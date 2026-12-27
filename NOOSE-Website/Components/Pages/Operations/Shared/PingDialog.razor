@@ -58,8 +58,8 @@
     private string? _subject;
     private string? _location;
     private string _target = string.Empty;
-    private string? _date = DateTime.Today.ToString(DateFormat, CultureInfo.InvariantCulture);
-    private string? _time;
+    private DateOnly? _date = DateOnly.FromDateTime(DateTime.Today);
+    private TimeOnly? _time;
     private string? _error;
 
     protected override void OnInitialized() => _mayClassify = EmergencyAlarmRules.MayClassify(User);
@@ -72,8 +72,7 @@
             _error = "Bitte angeben, worum es geht.";
             return false;
         }
-        if (!DateOnly.TryParseExact(_date, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            || !TimeOnly.TryParse(_time, CultureInfo.InvariantCulture, out var time))
+        if (_date is not { } date || _time is not { } time)
         {
             _error = "Bitte Datum und Uhrzeit angeben.";
             return false;
