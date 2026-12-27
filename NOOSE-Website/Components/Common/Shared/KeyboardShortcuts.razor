@@ -199,7 +199,7 @@
                 await _module.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException) { /* ignore */ }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException) { /* ignore */ }
         catch (ObjectDisposedException) { /* ignore */ }
         _ref?.Dispose();
     }

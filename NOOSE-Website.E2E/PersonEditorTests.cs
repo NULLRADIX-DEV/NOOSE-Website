@@ -132,8 +132,9 @@ public sealed class PersonEditorTests(E2EFixture fixture)
 
             await RecordLinks.OpenAsync(page, "/personen/zusammenfuehren");
 
-            await Assertions.Expect(page.Locator(".noose-access-denied")).ToBeVisibleAsync(
-                new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
+            // opened by its address, a forbidden page answers like an unknown one
+            await Assertions.Expect(page.Locator("#inhalt")).ToContainTextAsync("Seite nicht gefunden",
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#m-von")).ToHaveCountAsync(0);
             if (phone)
             {
