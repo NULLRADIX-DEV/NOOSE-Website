@@ -30,6 +30,7 @@ public class SceneTests
             Scenes.Figure("telefon"),
             Scenes.Web([(Markup, "/personen/1")], 0),
             Scenes.Timeline([Markup], 0),
+            Scenes.Trail(3),
             Scenes.Process([new SceneLabel("neben o", Markup)], 0),
             Scenes.Sheet(Markup, Markup, true),
             Scenes.Frame("profil", look),

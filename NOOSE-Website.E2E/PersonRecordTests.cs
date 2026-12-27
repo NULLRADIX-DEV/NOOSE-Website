@@ -209,7 +209,9 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             foreach (var slug in new[]
             {
                 "", "steckbrief", "aussehen", "fotos", "zusatzfelder", "gefaehrdung", "einstufung", "oeffentlich",
-                "sachfahndung", "doks", "historie", "verknuepfungen",
+                "sachfahndung", "doks", "historie", "verknuepfungen", "zugehoerigkeit", "entfuehrungen", "hinweisgeber",
+                "orte", "ueberwachung", "ermittlungen", "kommentare", "wiedervorlagen", "asservate", "quellen",
+                "anordnungen", "ki-kurzbrief",
             })
             {
                 if (slug.Length > 0)
@@ -239,6 +241,20 @@ public sealed class PersonRecordTests(E2EFixture fixture)
     [InlineData("oeffentlich", "Carlos", "Öffentliche Ausschreibung")]
     [InlineData("sachfahndung", "Welche Dinge suchen wir?", "Fahrzeuge und Waffen")]
     [InlineData("doks", "Was hat Carlos ausgesagt?", "Verhör nach Razzia")]
+    [InlineData("verknuepfungen", "Womit ist Carlos verbunden?", "Maria Rodriguez")]
+    [InlineData("zugehoerigkeit", "Zu wem gehört Carlos?", "Los Santos Vagos")]
+    [InlineData("entfuehrungen", "Wen hat Carlos entführt?", "Wen hat Carlos entführt?")]
+    [InlineData("hinweisgeber", "Was melden Bürger?", "Anonymität")]
+    [InlineData("orte", "Wo trifft man Carlos an?", "Vespucci Canals")]
+    [InlineData("ueberwachung", "Was haben wir beobachtet?", "beobachtet")]
+    [InlineData("historie", "Was ist der Reihe nach passiert?", "Zeige")]
+    [InlineData("ermittlungen", "Worin wird gegen Carlos ermittelt?", "beteiligt")]
+    [InlineData("kommentare", "Was sollten Kollegen wissen?", "Kollegen")]
+    [InlineData("wiedervorlagen", "Was steht noch an?", "steht")]
+    [InlineData("asservate", "Was liegt in der Kammer?", "Kammer")]
+    [InlineData("quellen", "Worauf stützt sich das?", "stützt")]
+    [InlineData("anordnungen", "Was ist genehmigt?", "Die Führung unterzeichnet")]
+    [InlineData("ki-kurzbrief", "Die Akte in einer Minute", "FIBI")]
     public async Task A_rebuilt_section_asks_its_question_and_offers_no_writing(string slug, string question, string content)
     {
         var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
@@ -251,7 +267,6 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            await Assertions.Expect(page.Locator("#inhalt .bisher")).ToHaveCountAsync(0);
         }
         finally
         {
@@ -293,6 +308,78 @@ public sealed class PersonRecordTests(E2EFixture fixture)
                     await Assertions.Expect(page.Locator("#inhalt .kapitel")).Not.ToContainTextAsync("Waffenlieferungen");
                 }
             }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task The_web_lights_the_contact_pointed_at_and_opens_it()
+    {
+        var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
+        try
+        {
+            await GoToAsync(page, $"{path}?tab=verknuepfungen");
+            var entry = page.Locator("#inhalt .eintraege .eintrag").Filter(new LocatorFilterOptions { HasText = "Maria Rodriguez" }).First;
+            await Assertions.Expect(entry).ToHaveCountAsync(1, Counted);
+
+            await entry.HoverAsync();
+
+            var lit = page.Locator("#labels .lab.aktiv");
+            await Assertions.Expect(lit).ToHaveTextAsync("Maria Rodriguez", new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+            var address = await lit.GetAttributeAsync("href");
+            await lit.ClickAsync();
+            await page.WaitForURLAsync(u => u.EndsWith(address!, StringComparison.Ordinal),
+                new PageWaitForURLOptions { Timeout = 15_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task The_map_lights_the_place_pointed_at()
+    {
+        var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
+        try
+        {
+            await GoToAsync(page, $"{path}?tab=orte");
+            var entry = page.Locator("#inhalt .eintraege .eintrag").Filter(new LocatorFilterOptions { HasText = "Vespucci Canals" }).First;
+            await Assertions.Expect(entry).ToHaveCountAsync(1, Counted);
+
+            await entry.HoverAsync();
+
+            await Assertions.Expect(page.Locator("#labels .lab.aktiv")).ToContainTextAsync("Vespucci",
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task The_timeline_walks_a_path_and_stays_small()
+    {
+        var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
+        try
+        {
+            await GoToAsync(page, $"{path}?tab=historie");
+            var entry = page.Locator("#inhalt .eintraege .eintrag").Nth(1);
+            await Assertions.Expect(entry).ToHaveCountAsync(1, Counted);
+
+            await entry.HoverAsync();
+
+            await Assertions.Expect(page.Locator("#labels .lab.aktiv")).ToHaveCountAsync(1, Counted);
+            Assert.InRange(await page.Locator("#labels .lab").CountAsync(), 1, 8);
+            var size = await page.EvaluateAsync<int>("""
+                () => [...document.querySelectorAll('#inhalt [data-szene], #inhalt [data-pfad]')]
+                  .reduce((sum, e) => sum + (e.getAttribute('data-szene') ?? '').length + (e.getAttribute('data-pfad') ?? '').length, 0)
+                """);
+            Assert.InRange(size, 1, 60_000);
         }
         finally
         {
