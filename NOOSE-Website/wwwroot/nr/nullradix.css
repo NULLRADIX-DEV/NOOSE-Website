@@ -450,6 +450,9 @@ html:has(.nr) body { background: none; }
 :where(.nr) .reihe > :is(.feld, .mud-input-control) { flex: 1 1 12rem; width: auto; min-width: 0; margin: 0; }
 :where(.nr) .reihe > p { flex-basis: 100%; }
 
+/* a ticking time keeps its width */
+:where(.nr) .restzeit { display: inline-block; min-width: 10ch; font-variant-numeric: tabular-nums; }
+
 /* pinned bars stay above the tool bar */
 html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .auswahl-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }

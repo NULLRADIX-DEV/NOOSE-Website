@@ -1,62 +1,60 @@
 @* Triggers an emergency alarm; the service freezes the recipients and pings them. *@
 @inject IEmergencyAlarmService AlarmService
-@inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
-            @if (_needsReason)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    <b>Gefahr im Verzug – die Führung wird benachrichtigt.</b>
-                    Ohne Führungsrang löst du einen Alarm nur aus, wenn Warten nicht geht. Sag in der Begründung, warum.
-                </MudAlert>
-            }
-            <TextDraft DraftKey='@DraftKeys.In(DraftScope, "lage")' OnRestore="@(t => _situation = t)">
-                <MudTextField @bind-Value="_situation" Label="Lage" Variant="Variant.Outlined" Lines="3"
-                              Immediate="true" AutoFocus="true" Required="true"
-                              MaxLength="@EmergencyAlarmRules.MaxSituation" Counter="@EmergencyAlarmRules.MaxSituation"
-                              HelperText="In einem Satz: Was ist los, und wofür braucht ihr Leute?" />
-            </TextDraft>
-            <MudTextField @bind-Value="_location" Label="Ort (optional)" Variant="Variant.Outlined"
-                          Immediate="true" MaxLength="@EmergencyAlarmRules.MaxLocation" Counter="@EmergencyAlarmRules.MaxLocation" />
-            @if (_mayClassify)
-            {
-                <MudCheckBox T="bool" @bind-Value="_classified" Color="Color.Warning" Dense="true"
-                             Label="Verschlusssache: nur HRT und Führung, eigener Discord-Kanal" />
-            }
-            <MudSelect T="Division?" @bind-Value="_target" Label="Ziel" Variant="Variant.Outlined" Disabled="_classified"
-                       HelperText="Wer heute abgemeldet ist, wird nicht alarmiert. Das Board nur bei „Alle Agenten“.">
-                <MudSelectItem T="Division?" Value="@((Division?)null)">@EmergencyAlarmDisplay.Target(null)</MudSelectItem>
-                @foreach (var d in DivisionDisplay.All)
-                {
-                    <MudSelectItem T="Division?" Value="@((Division?)d)">@DivisionDisplay.Name(d)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudNumericField T="int?" @bind-Value="_minutes" Label="Dauer (Minuten)" Variant="Variant.Outlined"
-                             Min="EmergencyAlarmRules.MinMinutes" Max="EmergencyAlarmRules.MaxMinutes" Immediate="true"
-                             HelperText="@DurationHelp" />
-            @if (_needsReason)
-            {
-                <TextDraft DraftKey='@DraftKeys.In(DraftScope, "begruendung")' OnRestore="@(t => _reason = t)">
-                    <MudTextField @bind-Value="_reason" Label="Begründung" Variant="Variant.Outlined" Lines="3"
-                                  Immediate="true" Required="true"
-                                  MaxLength="@CriticalChange.MaxReasonLength" Counter="@CriticalChange.MaxReasonLength" />
-                </TextDraft>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_sends">Abbrechen</MudButton>
-        <MudButton Color="Color.Error" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.NotificationsActive"
-                   OnClick="SubmitAsync" Disabled="@(_sends || !Complete)">Auslösen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Was ist los?" Hint="Alle Gerufenen bekommen sofort eine Nachricht." Verb="Alarm auslösen" Save="SubmitAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(_situation))">
+    @if (_needsReason)
+    {
+        <p class="muted"><b>Gefahr im Verzug: die Führung wird benachrichtigt.</b> Ohne Führungsrang löst du einen Alarm nur aus, wenn Warten nicht geht. Sag in der Begründung, warum.</p>
+    }
+    <label class="zeig" for="a-lage">Lage</label>
+    <TextDraft DraftKey='@DraftKeys.In(DraftScope, "lage")' OnRestore="@(t => _situation = t)">
+        <textarea class="feld kurz" id="a-lage" maxlength="@EmergencyAlarmRules.MaxSituation" autofocus
+                  placeholder="In einem Satz: Was ist los, und wofür braucht ihr Leute?"
+                  @bind="_situation" @bind:event="oninput"></textarea>
+    </TextDraft>
+    <label class="zeig" for="a-ort">Ort</label>
+    <input class="feld" id="a-ort" autocomplete="off" maxlength="@EmergencyAlarmRules.MaxLocation" @bind="_location" @bind:event="oninput" />
+    @if (_mayClassify)
+    {
+        <ChoiceChips Label="Verschlusssache" Multiple="true" Choices="Classified"
+                     Values="@(_classified ? [ClassifiedKey] : [])" Toggled="t => _classified = t.On" />
+    }
+    @if (!_classified)
+    {
+        <ChoiceChips Label="Wen rufst du?" Choices="Targets" @bind-Value="_target" />
+        <p class="muted">Wer heute abgemeldet ist, wird nicht alarmiert. Das Board nur bei „@EmergencyAlarmDisplay.Target(null)“.</p>
+    }
+    <label class="zeig" for="a-dauer">Dauer in Minuten</label>
+    <input class="feld" id="a-dauer" type="number" min="@EmergencyAlarmRules.MinMinutes" max="@EmergencyAlarmRules.MaxMinutes"
+           @bind="_minutes" @bind:event="oninput" />
+    <p class="muted">@DurationHelp</p>
+    @if (_needsReason)
+    {
+        <label class="zeig" for="a-grund">Begründung</label>
+        <TextDraft DraftKey='@DraftKeys.In(DraftScope, "begruendung")' OnRestore="@(t => _reason = t)">
+            <textarea class="feld kurz" id="a-grund" maxlength="@CriticalChange.MaxReasonLength"
+                      @bind="_reason" @bind:event="oninput"></textarea>
+        </TextDraft>
+    }
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
 
 @code {
     // dialog saves itself, so it drops the scope too
     private const string DraftScope = "einsatzalarm:ausloesen";
+
+    private const string ClassifiedKey = "vs";
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Classified =
+        [(ClassifiedKey, "Nur HRT und Führung, eigener Discord-Kanal")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Targets =
+        [("", EmergencyAlarmDisplay.Target(null)), .. DivisionDisplay.All.Select(d => (d.ToString(), DivisionDisplay.Name(d)))];
 
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
@@ -65,19 +63,22 @@
     private bool _needsReason;
     private bool _mayClassify;
     private bool _classified;
-    private bool _sends;
     private string? _situation;
     private string? _location;
-    private Division? _target;
+    private string _target = string.Empty;
     private string? _reason;
+    private string? _error;
     private int? _minutes = EmergencyAlarmRules.DefaultMinutes;
 
     private static readonly string DurationHelp =
         $"So lange können Agenten antworten, dann schließt sich der Alarm. {EmergencyAlarmRules.MinMinutes} bis {EmergencyAlarmRules.MaxMinutes} Minuten, leer lassen für die Vorgabe.";
 
-    private bool Complete => !string.IsNullOrWhiteSpace(_situation)
-        && (_minutes is not { } minutes || EmergencyAlarmRules.IsValidMinutes(minutes))
-        && (!_needsReason || !string.IsNullOrWhiteSpace(_reason));
+    private string? Missing
+        => string.IsNullOrWhiteSpace(_situation) ? "Bitte die Lage angeben."
+            : _minutes is { } minutes && !EmergencyAlarmRules.IsValidMinutes(minutes)
+                ? $"Die Dauer muss zwischen {EmergencyAlarmRules.MinMinutes} und {EmergencyAlarmRules.MaxMinutes} Minuten liegen."
+            : _needsReason && string.IsNullOrWhiteSpace(_reason) ? "Bitte begründen, warum Warten nicht geht."
+            : null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -86,37 +87,29 @@
         _minutes = await AlarmService.GetDefaultMinutesAsync();
     }
 
-    private async Task SubmitAsync()
+    // closes itself with the new id
+    private async Task<bool> SubmitAsync()
     {
-        if (_sends || !Complete)
+        if (Missing is { } missing)
         {
-            return;
+            _error = missing;
+            return false;
         }
-        _sends = true;
-        try
-        {
-            var id = await AlarmService.TriggerAsync(
-                new EmergencyAlarmInput(_situation!, _location, _target, _needsReason ? _reason : null, _minutes,
-                    _mayClassify && _classified), User);
-            // only once the alarm went out
-            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
-            MudDialog.Close(DialogResult.Ok(id));
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _sends = false;
-        }
+        Division? target = Enum.TryParse<Division>(_target, out var chosen) ? chosen : null;
+        var id = await AlarmService.TriggerAsync(
+            new EmergencyAlarmInput(_situation!, _location, target, _needsReason ? _reason : null, _minutes,
+                _mayClassify && _classified), User);
+        // only once the alarm went out
+        await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
+        MudDialog.Close(DialogResult.Ok(id));
+        return false;
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the dialog; the new alarm's id, or null on cancel.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
     {
         var parameters = new DialogParameters<EmergencyAlarmDialog> { { d => d.User, user } };
-        var reference = await dialog.ShowAsync<EmergencyAlarmDialog>("Einsatzalarm auslösen", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var reference = await dialog.ShowAsync<EmergencyAlarmDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string id } ? id : null;
     }

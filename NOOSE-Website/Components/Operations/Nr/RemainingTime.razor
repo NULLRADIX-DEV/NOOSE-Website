@@ -1,0 +1,47 @@
+@* The time left, ticking by itself; its width stays, so nothing around it moves. *@
+@implements IDisposable
+
+<span class="alarm restzeit">@AlarmWording.Countdown(Expiry - DateTime.UtcNow)</span>
+
+@code {
+    [Parameter, EditorRequired] public DateTime Expiry { get; set; }
+
+    /// <summary>Raised once when the time runs out.</summary>
+    [Parameter] public EventCallback Elapsed { get; set; }
+
+    private System.Threading.Timer? _clock;
+    private DateTime _elapsedFor;
+
+    protected override void OnInitialized()
+        => _clock = new System.Threading.Timer(_ => Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+    private void Tick()
+    {
+        try
+        {
+            _ = InvokeAsync(async () =>
+            {
+                try
+                {
+                    var expiry = Expiry;
+                    if (DateTime.UtcNow >= expiry && _elapsedFor != expiry)
+                    {
+                        _elapsedFor = expiry;
+                        await Elapsed.InvokeAsync();
+                    }
+                    StateHasChanged();
+                }
+                catch (Exception)
+                {
+                    /* next tick */
+                }
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            /* circuit gone */
+        }
+    }
+
+    public void Dispose() => _clock?.Dispose();
+}

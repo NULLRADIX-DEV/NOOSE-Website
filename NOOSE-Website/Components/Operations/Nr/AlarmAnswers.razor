@@ -1,0 +1,30 @@
+@* Who was called and what they answered. *@
+
+<EntryList Items="Entries" From="From" Empty="Niemand wurde gerufen." />
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<EmergencyAlarmRow> Rows { get; set; } = [];
+
+    /// <summary>Index of the first entry within its chapter.</summary>
+    [Parameter] public int From { get; set; }
+
+    /// <summary>Picture while an answer is pointed at.</summary>
+    [Parameter] public Scene? Scene { get; set; }
+
+    /// <summary>Marks the unanswered while somebody can still answer.</summary>
+    [Parameter] public bool Waiting { get; set; }
+
+    private IReadOnlyList<EntryView> Entries => Rows.Select(r => new EntryView(r.Codename, Meta(r),
+        Urgent: Waiting && r.Answer is null, Scene: Scene)).ToList();
+
+    private static string Meta(EmergencyAlarmRow row)
+    {
+        var word = row.Answer switch
+        {
+            EmergencyAlarmAnswer.Coming => "Kommt",
+            EmergencyAlarmAnswer.NotComing => "Kommt nicht",
+            _ => "Noch keine Antwort",
+        };
+        return row.AnsweredAt is { } at ? $"{word}, {at.ToLocalTime():HH:mm}" : word;
+    }
+}
