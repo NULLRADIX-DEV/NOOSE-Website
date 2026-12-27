@@ -77,7 +77,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         try
         {
             await Assertions.Expect(page.Locator("#register h2")).ToHaveTextAsync(
-                ["Steckbrief", "Gefahr", "Umfeld", "Orte", "Verlauf", "Unterlagen"]);
+                new[] { "Steckbrief", "Gefahr", "Umfeld", "Orte", "Verlauf", "Unterlagen" });
             await Assertions.Expect(page.Locator(Current)).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator(Current)).ToContainTextAsync("Überblick");
 
