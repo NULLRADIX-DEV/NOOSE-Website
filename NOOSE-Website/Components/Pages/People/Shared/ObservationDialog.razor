@@ -43,18 +43,16 @@
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Visibility"
                      HelperText="Wer die Observation durchgeführt hat – Vorbelegung ist der erfassende Agent.">
         <ItemTemplate Context="a">
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
-                <MudText Typo="Typo.body2">@a.Codename</MudText>
+            <span>
+                @a.Codename
                 @if (_mayRealName && !string.IsNullOrWhiteSpace(a.RealName))
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">(@a.RealName)</MudText>
+                    <span class="muted"> (@a.RealName)</span>
                 }
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@DivisionRules.RankName(a)</MudText>
-            </MudStack>
+                <span class="muted"> @DivisionRules.RankName(a)</span>
+            </span>
         </ItemTemplate>
     </MudAutocomplete>
 
@@ -70,14 +68,9 @@
                          @bind-Value="_target" SearchFunc="@SearchOrg" ToStringFunc="@(a => a?.Name ?? string.Empty)"
                          Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                          ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                         Adornment="Adornment.Start" AdornmentIcon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)"
                          HelperText="Bestehende Akte verknüpfen – oder leer lassen.">
             <ItemTemplate Context="a">
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                    <MudIcon Icon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)" Size="Size.Small" Color="Color.Primary" />
-                    <MudText Typo="Typo.body2">@a.Name</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
-                </MudStack>
+                <span>@a.Name (@a.CaseNumber)</span>
             </ItemTemplate>
         </MudAutocomplete>
     }
