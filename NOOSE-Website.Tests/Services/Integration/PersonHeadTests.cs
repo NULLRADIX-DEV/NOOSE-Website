@@ -74,6 +74,7 @@ public sealed class PersonHeadTests : IDisposable
     private static void Everything(Person p)
     {
         p.LifeStatus = LifeStatus.Dead;
+        p.Look = """{"bart":"voll"}""";
         p.DeadUntil = new DateTime(2099, 7, 1, 0, 0, 0, DateTimeKind.Utc);
         p.SecrecyLevel = DocumentClassification.Tru;
         p.AgingDisabled = true;

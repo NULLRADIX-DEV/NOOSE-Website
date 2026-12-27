@@ -218,6 +218,7 @@ public class PersonService(
             Id = p.Id,
             CaseNumber = p.CaseNumber,
             Name = p.Name,
+            Look = p.Look,
             LifeStatus = p.LifeStatus,
             DeadUntil = p.DeadUntil,
             Classification = p.Classification,
