@@ -3,9 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
+using NOOSE_Website.Models.Operations;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services.Public;
 
@@ -33,7 +35,8 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         => entityType switch
         {
             nameof(Person) => PersonAsync(entityId, viewer, news, loadNews, cancellationToken),
-            // operations and factions join here
+            nameof(Operation) => OperationAsync(entityId, viewer, news, loadNews, cancellationToken),
+            // factions join here
             _ => Task.FromResult<IReadOnlyList<UrgentView>>([]),
         };
 
@@ -63,19 +66,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
         if (Shows("wiedervorlagen"))
         {
-            var due = await db.Followups.AsNoTracking()
-                .Where(f => f.EntityType == nameof(Person) && f.EntityId == id && !f.Done && f.DueAt <= now)
-                .OrderBy(f => f.DueAt)
-                .Select(f => new { f.Id, f.DueAt, f.Note })
-                .ToListAsync(cancellationToken);
-            if (scope.PartnerAgency is { } agency)
-            {
-                due = await PartnerVisibility.FilterChildrenAsync(db, nameof(Person), id, nameof(Followup), due, f => f.Id,
-                    agency, scope.MeId, cancellationToken);
-            }
-
-            lines.AddRange(due.Take(FollowupLimit).Select(f => new UrgentView(
-                UrgencyRules.FollowupDue(f.DueAt, now), Note(f.Note), address + "wiedervorlagen", true)));
+            lines.AddRange(await FollowupsAsync(db, nameof(Person), id, scope, now, address, cancellationToken));
         }
 
         // orders and public notices never reach partners
@@ -95,11 +86,8 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
         if (Shows("historie"))
         {
-            var fresh = loadNews ? await NewsAsync(id, viewer, cancellationToken) : news;
-            if (fresh is { Count: > 0 })
-            {
-                lines.Add(new UrgentView(NewsTitle(fresh.Count), $"Zuletzt: {Cut(fresh[0].Title)}", address + "historie", false));
-            }
+            var fresh = loadNews ? await NewsAsync(nameof(Person), id, viewer, cancellationToken) : news;
+            AddNews(lines, fresh, address);
         }
 
         if (!scope.IsPartner
@@ -112,13 +100,98 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         return lines;
     }
 
+    private async Task<IReadOnlyList<UrgentView>> OperationAsync(string id, ClaimsPrincipal viewer,
+        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+    {
+        if (viewer.IsCitizen())
+        {
+            return [];
+        }
+
+        var scope = ViewerScope.From(viewer);
+        var now = DateTime.UtcNow;
+        var address = $"/operationen/{Uri.EscapeDataString(id)}?tab=";
+        var lines = new List<UrgentView>();
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Operation), id, scope, cancellationToken))
+        {
+            return [];
+        }
+
+        var tabs = scope.IsPartner
+            ? await partnerPolicy.GetVisibleTabsAsync(viewer, nameof(Operation), id, cancellationToken)
+            : null;
+        bool Shows(string tab) => tabs is null || tabs.Contains(tab);
+
+        if (Shows("wiedervorlagen"))
+        {
+            lines.AddRange(await FollowupsAsync(db, nameof(Operation), id, scope, now, address, cancellationToken));
+        }
+
+        // grounds and timing of a planned operation are internal matters, as on the list
+        if (!scope.IsPartner)
+        {
+            var planned = await db.Operations.AsNoTracking()
+                .Where(o => o.Id == id && o.Status == OperationStatus.Planned)
+                .Select(o => new { o.Legitimation, o.Start })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (planned is not null)
+            {
+                if (string.IsNullOrWhiteSpace(planned.Legitimation))
+                {
+                    lines.Add(new UrgentView(UrgencyRules.LegitimationMissing, "Vor dem Einsatz eintragen", address + "stammdaten", true));
+                }
+                if (planned.Start is { } start && start > now && start <= now + UrgencyRules.OperationSoon)
+                {
+                    lines.Add(new UrgentView(UrgencyRules.StartsSoon, $"Beginn {OperationFacts.Moment(start)}", address + "stammdaten", false));
+                }
+            }
+        }
+
+        if (Shows("historie"))
+        {
+            var fresh = loadNews ? await NewsAsync(nameof(Operation), id, viewer, cancellationToken) : news;
+            AddNews(lines, fresh, address);
+        }
+
+        return lines;
+    }
+
+    // most overdue first; a partner reads only released ones
+    private static async Task<IEnumerable<UrgentView>> FollowupsAsync(AppDbContext db, string type, string id, ViewerScope scope,
+        DateTime now, string address, CancellationToken cancellationToken)
+    {
+        var due = await db.Followups.AsNoTracking()
+            .Where(f => f.EntityType == type && f.EntityId == id && !f.Done && f.DueAt <= now)
+            .OrderBy(f => f.DueAt)
+            .Select(f => new { f.Id, f.DueAt, f.Note })
+            .ToListAsync(cancellationToken);
+        if (scope.PartnerAgency is { } agency)
+        {
+            due = await PartnerVisibility.FilterChildrenAsync(db, type, id, nameof(Followup), due, f => f.Id,
+                agency, scope.MeId, cancellationToken);
+        }
+
+        return due.Take(FollowupLimit).Select(f => new UrgentView(
+            UrgencyRules.FollowupDue(f.DueAt, now), Note(f.Note), address + "wiedervorlagen", true));
+    }
+
+    private static void AddNews(List<UrgentView> lines, IReadOnlyList<TimelineEntry>? fresh, string address)
+    {
+        if (fresh is { Count: > 0 })
+        {
+            lines.Add(new UrgentView(NewsTitle(fresh.Count), $"Zuletzt: {Cut(fresh[0].Title)}", address + "historie", false));
+        }
+    }
+
     // reads the stamp, never writes it
-    private async Task<IReadOnlyList<TimelineEntry>?> NewsAsync(string id, ClaimsPrincipal viewer,
+    private async Task<IReadOnlyList<TimelineEntry>?> NewsAsync(string type, string id, ClaimsPrincipal viewer,
         CancellationToken cancellationToken)
     {
-        var since = await accessLog.PreviousVisitAsync(nameof(Person), id, cancellationToken);
+        var since = await accessLog.PreviousVisitAsync(type, id, cancellationToken);
         return since is { } visit
-            ? await timeline.GetNewSinceAsync(nameof(Person), id, viewer, visit, cancellationToken)
+            ? await timeline.GetNewSinceAsync(type, id, viewer, visit, cancellationToken)
             : null;
     }
 
