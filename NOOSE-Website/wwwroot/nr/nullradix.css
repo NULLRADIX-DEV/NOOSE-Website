@@ -399,6 +399,9 @@ html:has(.nr) body { background: none; }
 :where(.nr) .menu form button:hover { color: var(--near); }
 :where(.nr) a.suchknopf { text-decoration: none; }
 
+/* urgent line without link */
+:where(.nr) .wichtig li > div { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr); align-items: baseline; min-height: 2.75rem; padding: 0.4rem 0; line-height: 1.4; }
+
 /* saved views inside a menu */
 :where(.nr) .menu div > button:disabled { color: var(--mid); }
 :where(.nr) .menu div > span.ansicht { gap: 0.75rem; color: var(--muted); font-size: inherit; }

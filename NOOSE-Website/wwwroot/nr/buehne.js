@@ -12,19 +12,42 @@ const GLYPHS = 'ABCDEFGHKLMNPRSTUVXYZ0123456789/+()il1!|';
 const local = address => typeof address === 'string' && /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/.test(address) ? address : null;
 const rowKey = row => row.getAttribute('data-id') ?? row.getAttribute('href');
 
-let inventory = ['', []];
-function records(typen) {
-    const key = JSON.stringify(typen);
-    if (inventory[0] !== key) inventory = [key, lage.akten(typen)];
-    return inventory[1];
+// cube parsed once
+let inventory = ['', [], []];
+function stock(json) {
+    if (inventory[0] !== json) {
+        const cells = JSON.parse(json);
+        inventory = [json, lage.akten(cells), cells];
+    }
+    const [, records, cells] = inventory;
+    // records, not particles
+    const count = (key, id) => lage.zahl(cells.reduce((sum, c) => c[key] === id ? sum + (c.echt ?? c.zahl) : sum, 0));
+    return { records, count };
 }
+
+// labels say true figures
+const relabel = ([shape, name, texts], label) => [shape, name, texts.map(label)];
 const STATISTICS = {
-    bestand: s => lage.bestand(records(s.typen), s.ordnung, s.hell),
-    verlauf: s => lage.verlauf(s.reihen, s.current),
-    puls: s => lage.puls(s.werte, s.tag, s.datum),
-    glas: s => lage.glas(s.antraege, s.current),
-    ring: s => lage.ring(s.massnahmen, s.current),
-    pflege: s => lage.pflege(records(s.typen), s.current),
+    bestand: (s, at) => {
+        const { records, count } = stock(at.cube);
+        const groups = lage.ORDNUNGEN[s.ordnung].gruppen;
+        return relabel(lage.bestand(records, s.ordnung, s.hell), (t, i) => ({ ...t, value: count(s.ordnung, groups[i][0]) }));
+    },
+    pflege: (s, at) => {
+        const { records, count } = stock(at.cube);
+        return relabel(lage.pflege(records, s.current), t => ({ ...t, value: count('alter', String(s.current < 0 ? 2 : s.current)) }));
+    },
+    verlauf: s => relabel(lage.verlauf(s.reihen, s.current), t => t.side === 'r wert gross' ? { ...t, value: String(s.reihen[s.current].stand) } : t),
+    puls: (s, at) => {
+        const day = at.day ?? s.tag;
+        return relabel(lage.puls(s.werte, day, s.daten[day]), t => ({ ...t, value: lage.zahl(s.echt[day]) }));
+    },
+    glas: (s, at) => {
+        const total = s.current < 0 ? s.echt.reduce((a, b) => a + b, 0) : s.echt[s.current];
+        const text = s.current < 0 ? (total === 1 ? 'offener Antrag' : 'offene Anträge') : s.antraege[s.current][0];
+        return relabel(lage.glas(s.antraege, s.current), t => ({ ...t, value: lage.zahl(total), text }));
+    },
+    ring: s => relabel(lage.ring(s.massnahmen, s.current), t => s.current < 0 && t.value === '1' ? { ...t, text: 'Maßnahme' } : t),
 };
 
 function read(json) {
@@ -33,11 +56,11 @@ function read(json) {
 }
 
 // anything the scripts cannot draw becomes the question mark
-function resolve(json) {
+function resolve(json, at = { cube: '[]' }) {
     try {
         const { shape, texts } = read(json);
         if (shape.kind === 'statistik') {
-            const [drawing, , names] = STATISTICS[shape.bild](shape);
+            const [drawing, , names] = STATISTICS[shape.bild](shape, at);
             return { shape: drawing, texts: names };
         }
         if (shape.kind !== 'vorschau') sceneFor(shape, 100, 100);
@@ -107,6 +130,8 @@ function stageFor(root) {
     const swarm = schwarm($('schwarm'), stage, calm);
 
     let [drawn, shown, wanted, gone] = [null, null, 0, false];
+    // shown shape kind
+    let asked = 'knoten';
     let [chapter, hovered, picked, pointed] = [null, null, null, -1];
     let [queued, scrolled, clock] = [0, 0, null];
     let [page, pending, listed, still] = [null, false, false, calm()];
@@ -145,12 +170,21 @@ function stageFor(root) {
         place();
     }
 
+    // statistics inputs
+    function context() {
+        const slider = main.querySelector('.regler');
+        return { cube: main.querySelector('[data-bestand]')?.getAttribute('data-bestand') ?? '[]', day: slider ? +slider.value : null };
+    }
+
     function show(element) {
         const json = element?.getAttribute('data-szene') ?? KNOT;
-        if (json === shown || !stage.offsetWidth) return;
-        shown = json;
+        const at = json.includes('"statistik"') ? context() : undefined;
+        const key = at ? `${json}\n${at.day}\n${at.cube}` : json;
+        if (key === shown || !stage.offsetWidth) return;
+        shown = key;
         const token = ++wanted;
-        const { shape, texts } = resolve(json);
+        const { shape, texts } = resolve(json, at);
+        asked = shape.kind;
         if (shape.kind !== 'vorschau') return void apply(shape, texts);
         picture(shape, swarm.wake).then(bild => {
             if (token === wanted && !gone) apply({ ...shape, bild }, texts);
@@ -196,7 +230,7 @@ function stageFor(root) {
     function rest() {
         preview(null);
         if (shown === null) return;
-        [shown, drawn] = [null, null];
+        [shown, asked, drawn] = [null, 'knoten', null];
         wanted++;
         swarm.rest();
         labels.replaceChildren();
@@ -411,13 +445,13 @@ function stageFor(root) {
         const inside = event.target.closest?.('.eintraege, .stufen, .faecher');
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
         // photos and sheets stay, else the pointer never reaches them
-        if (resolve(shown ?? KNOT).shape.kind === 'vorschau') return;
+        if (asked === 'vorschau') return;
         release();
         show(source());
     });
     on(root, 'click', event => {
         const target = event.target;
-        const jump = target.closest('#register a[data-k]');
+        const jump = target.closest('#register a[data-k], #inhalt a[data-k]');
         if (jump && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
             const box = main.querySelector(`.kapitel[data-k="${CSS.escape(jump.dataset.k)}"]`);
             // scroll without a history entry
@@ -432,6 +466,21 @@ function stageFor(root) {
         if (opener) return openLarge(resolve(opener.getAttribute('data-szene')).shape);
         touched(target);
     });
+    /* ---------- the day slider ---------- */
+    // no round trip
+    on(root, 'input', event => {
+        const slider = event.target.closest?.('.regler');
+        const box = slider?.closest('.kapitel');
+        const [count, line, day] = JSON.parse(slider?.dataset.tage ?? '[]')[+slider?.value] ?? [];
+        if (!box || line === undefined) return;
+        const text = box.querySelector('.tageswert');
+        // keep the nodes
+        text.querySelector('b').firstChild.data = count;
+        text.querySelector('span').firstChild.data = line;
+        slider.setAttribute('aria-valuetext', day);
+        show(box);
+    });
+
     /* ---------- keys in lists ---------- */
     on(window, 'keydown', event => {
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -544,7 +593,7 @@ function stageFor(root) {
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche'] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand'] });
     // chapter names may arrive later
     const side = $('register');
     if (side) observer.observe(side, { childList: true, subtree: true });

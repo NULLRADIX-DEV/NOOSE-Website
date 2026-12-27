@@ -13,20 +13,8 @@ export const ORDNUNGEN = {
     alter: { name: 'Aktualität', gruppen: [['0', 'Aktuell'], ['1', 'Wird älter'], ['2', 'Veraltet']] },
     zu: { name: 'Freigabe', gruppen: [['1', 'Eingestuft'], ['0', 'Offen im Dienst']] },
 };
-// one entry per record, from the counts per kind
-export const akten = typen => typen.flatMap(t => {
-    // features are scattered, the sums stay
-    const spread = (counts, step) => {
-        const values = counts.flatMap((n, i) => Array(n).fill(String(i)));
-        const gcd = (a, b) => b ? gcd(b, a % b) : a;
-        while (gcd(step, t.zahl) !== 1) step++;
-        return values.map((_, i) => values[(i * step) % t.zahl]);
-    };
-    const none = Array(t.zahl).fill('ohne');
-    const zu = t.zu ?? 0;
-    const [einstufung, gefahr, alter, closed] = [t.einstufung ? spread(t.einstufung, 7) : none, t.gefahr ? spread(t.gefahr, 11) : none, spread(t.alter, 5), spread([t.zahl - zu, zu], 3)];
-    return none.map((_, i) => ({ art: t.art, einstufung: einstufung[i], gefahr: gefahr[i], alter: alter[i], zu: closed[i] }));
-});
+// fixed order, records keep places
+export const akten = zellen => zellen.flatMap(({ zahl, echt, ...akte }) => Array(zahl).fill(akte));
 export const anzahl = (records, key, id) => records.filter(a => a[key] === id).length;
 
 // circles sized by count, set in rows like words
@@ -163,16 +151,23 @@ export function puls(werte, day, datum) {
 // antraege: [[name, count]]
 export function glas(antraege, current) {
     const kinds = antraege.flatMap(([, n], i) => Array(n).fill(i));
+    // shrink to fit
+    const wideRow = q => Math.floor((8.6 / q - 0.5) / 2);
+    const rows = q => Math.floor((9.4 / q - 2.05) / 1.76) + 1;
+    let shrink = 1;
+    while (rows(shrink) * wideRow(shrink) - Math.floor(rows(shrink) / 2) < kinds.length) shrink -= 0.01;
+    const full = wideRow(shrink);
+    const grains = Math.min(170, Math.floor(6200 / Math.max(1, kinds.length)));
     const form = (w, h) => {
         const wide = Math.min(w * 0.72, h * 0.62);
         const r = wide / 8.6;
-        return { r, l: (w - wide) / 2, right: (w + wide) / 2, b: h * 0.86, t: h * 0.86 - r * 9.4 };
+        return { r, ball: r * shrink, l: (w - wide) / 2, right: (w + wide) / 2, b: h * 0.86, t: h * 0.86 - r * 9.4 };
     };
     const place = (i, f) => {
-        // four and three per layer in turn
+        // layers alternate
         let [row, left] = [0, i];
-        while (left >= (row % 2 ? 3 : 4)) left -= row++ % 2 ? 3 : 4;
-        return [f.l + f.r * 1.3 + (left + (row % 2 ? 0.5 : 0)) * f.r * 2.02 * 0.99, f.b - f.r * 1.15 - row * f.r * 1.76];
+        while (left >= full - row % 2) left -= full - row++ % 2;
+        return [f.l + f.ball * 1.3 + (left + (row % 2 ? 0.5 : 0)) * f.ball * 2.02 * 0.99, f.b - f.ball * 1.15 - row * f.ball * 1.76];
     };
     return [{
         kind: 'statistik', current,
@@ -181,11 +176,11 @@ export function glas(antraege, current) {
             const out = kinds.flatMap((kind, i) => {
                 const [cx, cy] = place(i, f);
                 const light = current < 0 ? 0.72 : kind === current ? 1 : 0.16;
-                return Array.from({ length: 170 }, (_, k) => {
-                    const far = f.r * 0.9 * Math.sqrt((k + 0.5) / 170);
+                return Array.from({ length: grains }, (_, k) => {
+                    const far = f.ball * 0.9 * Math.sqrt((k + 0.5) / grains);
                     // lit from top left, balls not discs
                     const [dx, dy] = [Math.cos(k * GOLD) * far, Math.sin(k * GOLD) * far];
-                    return [cx + dx, cy + dy, Math.max(0.08, light * (0.72 - (dx + dy) / f.r * 0.32)), Math.max(1.5, f.r * 0.085)];
+                    return [cx + dx, cy + dy, Math.max(0.08, light * (0.72 - (dx + dy) / f.ball * 0.32)), Math.max(1.5, f.ball * 0.085)];
                 });
             });
             const path = [[f.l, f.t], [f.l, f.b - 22], [f.l + 22, f.b], [f.right - 22, f.b], [f.right, f.b - 22], [f.right, f.t]];
@@ -201,7 +196,7 @@ export function glas(antraege, current) {
             return out;
         },
         orte(w, h) { const f = form(w, h); return [[w / 2, f.t + f.r * 0.4]]; },
-        treffer(x, y, w, h) { const f = form(w, h); return kinds[kinds.findIndex((_, i) => { const [cx, cy] = place(i, f); return Math.hypot(x - cx, y - cy) < f.r; })] ?? -1; },
+        treffer(x, y, w, h) { const f = form(w, h); return kinds[kinds.findIndex((_, i) => { const [cx, cy] = place(i, f); return Math.hypot(x - cx, y - cy) < f.ball; })] ?? -1; },
     }, 'glas', [{ side: 'o wert gross', value: String(current < 0 ? kinds.length : antraege[current][1]), text: current < 0 ? 'offene Anträge' : antraege[current][0] }]];
 }
 
