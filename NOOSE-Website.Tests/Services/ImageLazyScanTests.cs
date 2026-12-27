@@ -24,7 +24,6 @@ public sealed partial class ImageLazyScanTests
         ["ServiceIdPrint.razor"] = "print view",
         ["SourcesPanel.razor"] = "single attachment preview in a record",
         ["Status.razor"] = "single attachment preview in a portal page",
-        ["BewerbungDetail.razor"] = "single attachment preview in a record",
         ["TipsDetail.razor"] = "single attachment preview in a record",
     };
 

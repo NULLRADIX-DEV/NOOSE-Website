@@ -87,6 +87,18 @@ public static class MockupValues
         new("/einsatzalarme", ".zeile .wo", Inter, 15, "400"),
         new("/einsatzalarme", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
 
+        new("/bewerbungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/bewerbungen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/bewerbungen", ".zeile .stufe", Inter, 15, "400"),
+        new("/bewerbungen", ".zeile .wo", Inter, 15, "400"),
+        // the status line stands above the search
+        new("/bewerbungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/bewerbungen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/personen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/personen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/personen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

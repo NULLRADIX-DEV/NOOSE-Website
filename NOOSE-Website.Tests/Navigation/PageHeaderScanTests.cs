@@ -45,7 +45,6 @@ public sealed class PageHeaderScanTests
         ["Components/Pages/Documents/DocumentView.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
         ["Components/Pages/Documents/DocumentEditor.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
         ["Components/Pages/Laws/LawView.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
-        ["Components/Pages/Recruiting/BewerbungDetail.razor"] = "Name des Bewerbers mit Untertitel und Statusaktionen, umbrechende Zeile",
         ["Components/Pages/Recruiting/BewerbungVorlagenEditor.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
     };
 

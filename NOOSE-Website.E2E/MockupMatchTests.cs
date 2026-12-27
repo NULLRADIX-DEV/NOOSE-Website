@@ -20,10 +20,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
     private static readonly (int Width, int Height)[] _sizes = [(Width, Height), (1280, 720), (375, 812)];
 
     /// <summary>Pages not rebuilt yet; remove a page once it is.</summary>
-    private static readonly HashSet<string> Pending = new(StringComparer.Ordinal)
-    {
-        "/bewerbungen", "/bewerbungen/{id}",
-    };
+    private static readonly HashSet<string> Pending = new(StringComparer.Ordinal);
 
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 

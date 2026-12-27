@@ -7,6 +7,7 @@ using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Services;
 using NSubstitute;
@@ -1287,5 +1288,43 @@ public sealed class BewerbungServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.PostAsApplicantAsync("b1", "hallo", Junior("me")));
+    }
+
+    [Fact]
+    public async Task The_look_never_reaches_the_applicant()
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            db.Bewerbungen.Add(Bew());
+            await db.SaveChangesAsync();
+        }
+        var svc = Build(ctx).Svc;
+
+        await svc.SetLookAsync("b1", new PersonLook { Hair = HairStyle.Short }, Hrb());
+
+        Assert.NotNull((await svc.GetForHrbAsync("b1", Hrb()))!.Look);
+        Assert.Null((await svc.GetOwnAsync(Applicant()))!.Look);
+        Assert.Null((await svc.GetForFileAccessAsync("b1", Applicant()))!.Look);
+    }
+
+    [Theory]
+    [InlineData("applicant")]
+    [InlineData("junior")]
+    [InlineData("reader")]
+    [InlineData("partner")]
+    public async Task Only_staffing_writers_set_the_look(string who)
+    {
+        using var ctx = new SqliteTestContext();
+        var actor = who switch
+        {
+            "applicant" => Applicant(),
+            "junior" => Junior(),
+            "reader" => OnlyReader(),
+            _ => Partner(),
+        };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => Build(ctx).Svc.SetLookAsync("b1", new PersonLook { Hair = HairStyle.Short }, actor));
     }
 }
