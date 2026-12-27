@@ -98,7 +98,7 @@ public sealed class RecordDetailsTests
         var provider = context.Render<MudDialogProvider>();
         var dialogs = context.Services.GetRequiredService<IDialogService>();
 
-        await provider.InvokeAsync(() => dialogs.ShowAsync<Sheet>(null, FormSheet.Options));
+        await provider.InvokeAsync(() => dialogs.ShowAsync<Sheet>((string?)null, FormSheet.Options));
 
         provider.WaitForAssertion(() =>
         {
