@@ -28,7 +28,7 @@
     private static RenderFragment Inner(UrgentView entry) => __builder =>
     {
         <i class="@(entry.Pressing ? "ja" : null)" aria-hidden="true"></i>
-        <span class="t">@entry.Title</span>
+        <span class="t">@if (entry.Pressing) {<span class="visually-hidden">Dringend </span>}@entry.Title</span>
         <span class="s">@entry.Sub</span>
     };
 }

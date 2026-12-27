@@ -2,11 +2,11 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog Class="@Class">
+<MudDialog Class="@Class" AriaLabelledBy="@_headingId">
     <DialogContent>
         <div class="nr">
             <form novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-                <h2>@Title</h2>
+                <h2 id="@_headingId">@Title</h2>
                 @if (!string.IsNullOrWhiteSpace(Hint))
                 {
                     <p class="muted">@Hint</p>
@@ -52,6 +52,8 @@
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
 
     private bool _busy;
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
 
     private async Task SubmitAsync()
     {

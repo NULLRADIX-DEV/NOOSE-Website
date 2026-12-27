@@ -98,7 +98,7 @@ kbd { min-width: 1.6rem; padding: 0.1rem 0.45rem; border: 1px solid var(--far); 
 #register [aria-current]::before, #register [aria-pressed="true"]::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; margin-right: -0.25rem; border-radius: 50%; background: var(--near); }
 #register li span { flex: 1; }
 #register b { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--mid); }
-#register b.null { color: var(--far); }
+#register b.null { color: var(--mid); }
 
 main { position: relative; z-index: 1; width: var(--text); margin-left: calc(var(--edge) + var(--rail) + 3rem); padding: calc(var(--head) + 1.5rem) 0 6rem; outline: none; }
 

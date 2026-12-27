@@ -79,6 +79,10 @@ else
                                      IconColor="@(unread ? Color.Primary : Color.Default)"
                                      OnClick="@(() => OpenAsync(n))">
                             <MudStack Spacing="0">
+                                @if (unread)
+                                {
+                                    <span class="noose-sr-only">Ungelesen</span>
+                                }
                                 <MudText Typo="Typo.body2" Style="@(unread ? "font-weight:600;" : "")">@n.Title</MudText>
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                                     @n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
@@ -148,7 +152,7 @@ else
 
     private static RenderFragment Line(Notification n) => __builder =>
     {
-        <span>@n.Title<small>@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</small></span>
+        <span>@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@n.Title<small>@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</small></span>
     };
 
     private async Task OpenAsync(Notification n)

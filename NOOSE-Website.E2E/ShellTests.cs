@@ -250,6 +250,55 @@ public sealed class ShellTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task Search_is_a_combobox_that_says_what_it_found()
+    {
+        var page = await fixture.NewPageAsync(Width, Height);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            await page.Locator("#suchen").ClickAsync();
+            var input = page.Locator("#sprung-q[role='combobox']");
+            await input.FillAsync("a");
+            await Assertions.Expect(page.Locator("#sprung [role='status']")).ToHaveTextAsync(
+                new Regex("Treffer|Nichts gefunden"), new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(input).ToHaveAttributeAsync("aria-expanded", "true");
+
+            await input.PressAsync("ArrowDown");
+            var active = page.Locator("#sprung [role='option'][aria-selected='true']");
+            await Assertions.Expect(active).ToHaveCountAsync(1);
+            await Assertions.Expect(input).ToHaveAttributeAsync("aria-activedescendant", "sprung-o1");
+            await Assertions.Expect(active).ToHaveAttributeAsync("id", "sprung-o1");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Focus_returns_to_the_menu_a_dialog_came_from()
+    {
+        var page = await fixture.NewPageAsync(Width, Height);
+        try
+        {
+            await RecordAsync(page);
+            var summary = page.Locator("#inhalt .taten details.menu > summary").First;
+            await summary.ClickAsync();
+            await page.Locator("#inhalt .taten details.menu button:has-text('Löschen')").First.ClickAsync();
+            var dialog = page.Locator(".mud-dialog");
+            await Assertions.Expect(dialog).ToBeVisibleAsync(Shown);
+            await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Abbrechen" }).ClickAsync();
+            await Assertions.Expect(dialog).ToBeHiddenAsync();
+
+            await Assertions.Expect(summary).ToBeFocusedAsync();
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task Phone_menu_reaches_every_catalog_entry()
     {
         var desktop = await fixture.NewPageAsync(Width, Height);
@@ -325,6 +374,8 @@ public sealed class ShellTests(E2EFixture fixture)
                   .map(e => e.textContent.trim())
                 """);
             Assert.True(outside.Length == 0, $"ragt über den Rand: {string.Join(", ", outside)}");
+            var home = await page.Locator(".kopf .marke").BoundingBoxAsync();
+            Assert.True(home!.Height >= 43.5, $"Startlink nur {home.Height:0.#} px hoch");
 
             await page.Locator(Account).ClickAsync();
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Abmelden" })).ToBeVisibleAsync();

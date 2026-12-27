@@ -4,10 +4,10 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudDialog>
+<MudDialog AriaLabelledBy="@_headingId">
     <DialogContent>
         <div class="nr">
-            <h2>Was wurde beobachtet?</h2>
+            <h2 id="@_headingId">Was wurde beobachtet?</h2>
             <FactGrid Facts="Facts" />
             @if (!string.IsNullOrWhiteSpace(Obs.Sighting))
             {
@@ -34,6 +34,9 @@
 </MudDialog>
 
 @code {
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public Observation Obs { get; set; } = default!;

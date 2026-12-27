@@ -76,7 +76,11 @@
 
         // a choice or a click elsewhere closes
         var menu = target.closest('.nr details.menu');
-        var chosen = !!target.closest('.menu div a, .menu div button');
+        var chosen = target.closest('.menu div a, .menu div button');
+        // before the menu closes: a dialog remembers this and returns here
+        if (menu && chosen && (chosen.tagName === 'BUTTON' || chosen.target === '_blank')) {
+            menu.querySelector('summary').focus();
+        }
         document.querySelectorAll('.nr details.menu[open]').forEach(function (open) {
             if (open !== menu || chosen) { open.open = false; }
         });

@@ -94,7 +94,7 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 :where(.nr) #register [aria-current]::before, :where(.nr) #register [aria-pressed="true"]::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; margin-right: -0.25rem; border-radius: 50%; background: var(--near); }
 :where(.nr) #register li span { flex: 1; }
 :where(.nr) #register b { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--mid); }
-:where(.nr) #register b.null { color: var(--far); }
+:where(.nr) #register b.null { color: var(--mid); }
 
 :where(.nr) main { position: relative; z-index: 1; width: var(--text); margin-left: calc(var(--edge) + var(--rail) + 3rem); padding: calc(var(--head) + 1.5rem) 0 6rem; outline: none; }
 
@@ -388,6 +388,10 @@ html:has(.nr) .mud-snackbar:not(.noose-nachbild) { animation: auf var(--dur) var
 html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 @media (max-width: 75rem) { html:has(.nr) { --head: 8.375rem; } }
 @media (max-width: 56rem) { html:has(.nr) { --head: 3.55rem; } }
+/* the home link is a full touch target on phones, nothing moves */
+@media (max-width: 56rem) { :where(.nr) .marke { min-height: 2.75rem; margin-block: -0.125rem; } }
+/* an open area shows its counts inside */
+:where(.nr) #baum details[name="bereich"][open] > summary b { display: none; }
 /* one surface from header to footer */
 html:has(.nr) body { background: none; }
 

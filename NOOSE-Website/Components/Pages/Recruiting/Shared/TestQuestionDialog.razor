@@ -1,10 +1,10 @@
 @* Edits a local copy and saves the question whole. *@
 @inject IBewerbungTestService TestService
 
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="@_headingId">
     <DialogContent>
         <div class="nr">
-            <h2>@(QuestionId is null ? "Frage hinzufügen" : $"Frage {Number} bearbeiten")</h2>
+            <h2 id="@_headingId">@(QuestionId is null ? "Frage hinzufügen" : $"Frage {Number} bearbeiten")</h2>
             @if (_savedCount > 0)
             {
                 <p class="muted" role="status">@_savedCount gespeichert</p>
@@ -107,6 +107,9 @@
 </MudDialog>
 
 @code {
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter] public string TestId { get; set; } = string.Empty;

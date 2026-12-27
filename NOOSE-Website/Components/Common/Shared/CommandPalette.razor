@@ -19,13 +19,17 @@
 <dialog id="sprung" aria-label="Alles durchsuchen" @ref="_dialog">
     <label class="visually-hidden" for="sprung-q">Suchbegriff</label>
     <input id="sprung-q" type="search" autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
+           role="combobox" aria-autocomplete="list" aria-controls="sprung-liste"
+           aria-expanded="@(_found.Count > 0 ? "true" : "false")"
+           aria-activedescendant="@(_at < _found.Count ? OptionId(_at) : null)"
            @oninput="OnInputAsync" @onkeydown="OnKeyAsync" />
-    <ul id="sprung-liste">
+    <ul id="sprung-liste" role="listbox" aria-label="Treffer">
         @for (var i = 0; i < _found.Count; i++)
         {
             var item = _found[i];
-            <li>
+            <li role="presentation">
                 <a href="@(item.Run is null ? item.Url : "#")" class="@(i == _at ? "an" : null)"
+                   id="@OptionId(i)" role="option" aria-selected="@(i == _at ? "true" : "false")" tabindex="-1"
                    @onclick="@(() => SelectedAsync(item))" @onclick:preventDefault>
                     <span class="t">@item.Label</span><span class="m">@Badge(item)</span><span class="s">@item.Sub</span>
                 </a>
@@ -33,9 +37,10 @@
         }
         @if (_found.Count == 0)
         {
-            <li class="leer muted">Dazu gibt es nichts.</li>
+            <li class="leer muted" role="presentation">Dazu gibt es nichts.</li>
         }
     </ul>
+    <p class="visually-hidden" role="status">@_said</p>
 </dialog>
 
 @code {
@@ -48,6 +53,9 @@
     private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(250));
     private List<PaletteItem> _found = new();
     private int _at;
+    // spoken once typing rests
+    private readonly SearchDebounce _rest = new(TimeSpan.FromMilliseconds(700));
+    private string _said = string.Empty;
     private IJSObjectReference? _module;
     private DotNetObjectReference<CommandPalette>? _ref;
     private List<PaletteItem> _commands = new();
@@ -172,6 +180,8 @@
         await Usage.TrackAsync(_user, UsageCatalog.PaletteOpen);
         await LoadQuickAccessAsync();
         _debounce.Begin();
+        _rest.Begin();
+        _said = string.Empty;
         _found = Static(string.Empty);
         _at = 0;
         await InvokeAsync(StateHasChanged);
@@ -253,10 +263,12 @@
     {
         var v = e.Value?.ToString()?.Trim() ?? string.Empty;
         var token = _debounce.Begin();
+        var rest = _rest.Begin();
         _found = Static(v);
         _at = 0;
         if (v.Length == 0 || _user is null)
         {
+            _said = string.Empty;
             return;
         }
         StateHasChanged();
@@ -301,7 +313,22 @@
                 "/ki-assistent?frage=" + Uri.EscapeDataString(v), PaletteKind.Noosei));
         }
         _found = [.. Static(v), .. records];
+        StateHasChanged();
+        if (await _rest.WaitAsync(rest))
+        {
+            _said = Said(_found.Count(i => i.Kind is not (PaletteKind.Search or PaletteKind.Noosei)));
+        }
     }
+
+    private static string OptionId(int index) => $"sprung-o{index}";
+
+    // the two ways onward are no results
+    private static string Said(int hits) => hits switch
+    {
+        0 => "Nichts gefunden.",
+        1 => "1 Treffer",
+        _ => $"{hits} Treffer",
+    };
 
     private async Task OnKeyAsync(KeyboardEventArgs e)
     {
@@ -353,6 +380,7 @@
         }
         _ref?.Dispose();
         _debounce.Dispose();
+        _rest.Dispose();
     }
 
     /// <summary>What a row is, for the trailing chip. Icons come from the catalog, so the palette and the result

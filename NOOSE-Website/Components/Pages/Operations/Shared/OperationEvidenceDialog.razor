@@ -11,10 +11,10 @@
 
 <NavigationLock OnBeforeInternalNavigation="BeforeLeaveAsync" />
 @* the sheet form without a form element: Enter in a field must not save *@
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="@_headingId">
     <DialogContent>
         <div class="nr">
-            <h2>@(Stored is null ? "Neues Beweismittelprotokoll" : $"Beweismittelprotokoll #{Stored.Number}")</h2>
+            <h2 id="@_headingId">@(Stored is null ? "Neues Beweismittelprotokoll" : $"Beweismittelprotokoll #{Stored.Number}")</h2>
             @if (_form is null)
             {
                 <BlankLines Count="4" />
@@ -213,6 +213,9 @@
 </MudDialog>
 
 @code {
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public string OperationId { get; set; } = default!;

@@ -1,5 +1,9 @@
 @* "In dieser Akte suchen": filters what a record page has loaded, section by section. *@
 
+@{
+    var hits = Loading || string.IsNullOrWhiteSpace(_search) ? null : Hits;
+}
+
 <Chapter View="@View" Number="0" Single="true">
     <h1 class="anker mittel">@Heading</h1>
     <label class="visually-hidden" for="in-akte">In dieser Akte suchen</label>
@@ -9,14 +13,16 @@
     {
         <BlankLines Count="3" />
     }
-    else if (!string.IsNullOrWhiteSpace(_search))
+    else if (hits is not null)
     {
-        <EntryList Items="Hits" Empty="Dazu steht nichts in dieser Akte." />
+        <EntryList Items="hits" Empty="Dazu steht nichts in dieser Akte." />
     }
     @if (!Loading && Unsearched.Count > 0)
     {
         <p class="fuss">Nicht durchsucht: @(string.Join(", ", Unsearched)).</p>
     }
+    @* there before it speaks *@
+    <p class="visually-hidden" role="status">@(hits is null ? null : $"{hits.Count} Treffer")</p>
 </Chapter>
 
 @code {
