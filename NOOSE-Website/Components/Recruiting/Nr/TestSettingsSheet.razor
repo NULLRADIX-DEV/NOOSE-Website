@@ -1,0 +1,101 @@
+@* The settings of a test, edited on a copy. *@
+
+<FormSheet Title="Einstellungen" Verb="Speichern" Save="SaveAsync" Dirty="Changed" Class="noose-dialog-lang"
+           Hint="Die Uhr läuft ab dem Start durch, auch bei geschlossenem Fenster; bei Ablauf wird abgegeben, was eingetragen ist. Während jemand den Test bearbeitet, sind die Fragen gesperrt.">
+    <label class="zeig" for="e-titel">Titel</label>
+    <input class="feld" id="e-titel" autocomplete="off" maxlength="200" @bind="_copy.Title" @bind:event="oninput" />
+    <label class="zeig" for="e-text">Beschreibung, sieht, wer den Test ablegt</label>
+    <textarea class="feld" id="e-text" @bind="_copy.Description" @bind:event="oninput"></textarea>
+    <ChoiceChips Label="Verwendung" Choices="Usages" Value="@_copy.Usage.ToString()" ValueChanged="PickUsage" />
+    <label class="zeig" for="e-grenze">Bestehen ab %, leer heißt ohne</label>
+    <input class="feld" id="e-grenze" type="number" min="0" max="100" @bind="_copy.PassPercent" />
+    <label class="zeig" for="e-zeit">Zeit in Minuten, leer heißt unbegrenzt</label>
+    <input class="feld" id="e-zeit" type="number" min="1" max="@TestDeadline.MaxMinutes" @bind="_copy.TimeLimitMinutes" />
+    @if (TestUsageDisplay.ForAgents(_copy.Usage))
+    {
+        <label class="zeig" for="e-modul">Ausbildungsmodul bei Bestehen</label>
+        <select class="feld" id="e-modul" @onchange="PickModule">
+            <option value="" selected="@string.IsNullOrEmpty(_copy.TrainingModuleId)">Keines</option>
+            @foreach (var m in Modules)
+            {
+                <option value="@m.Id" selected="@(m.Id == _copy.TrainingModuleId)">@m.Name@(m.IsActive ? "" : " (inaktiv)")</option>
+            }
+        </select>
+        <p class="muted">Wird abgehakt, sobald die Korrektur bestanden abschließt.</p>
+        <ChoiceChips Label="Gesperrte Seiten während des Tests" Multiple="true" Choices="Lockable" Values="_blocked" Toggled="Block" />
+        <p class="muted">Auch im zweiten Tab, in der Suche und im Discord-Bot. FIBI ist dann ganz gesperrt.</p>
+    }
+    <ChoiceChips Label="Vergabe" Choices="States" Value="@(_copy.IsActive ? "an" : "aus")" ValueChanged="PickState" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public BewerbungTest Test { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<TrainingModule> Modules { get; set; } = [];
+
+    [Parameter, EditorRequired] public Func<BewerbungTest, IReadOnlyCollection<string>, Task> Save { get; set; } = default!;
+
+    private static readonly (string Key, string Label)[] States = [("an", "Aktiv: kann vergeben werden"), ("aus", "Inaktiv")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Usages
+        = TestUsageDisplay.All.Select(u => (u.ToString(), TestUsageDisplay.Name(u))).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Lockable
+        = TestLockRules.Lockable.Select(e => (e.Key, e.Label)).ToList();
+
+    private BewerbungTest _copy = new();
+    private readonly HashSet<string> _blocked = new(StringComparer.Ordinal);
+    private bool _changed;
+
+    private bool Changed => _changed || _copy.Title != Test.Title || (_copy.Description ?? string.Empty) != (Test.Description ?? string.Empty)
+        || _copy.PassPercent != Test.PassPercent || _copy.TimeLimitMinutes != Test.TimeLimitMinutes;
+
+    protected override void OnInitialized()
+    {
+        _copy = new BewerbungTest
+        {
+            Id = Test.Id, Title = Test.Title, Description = Test.Description, IsActive = Test.IsActive,
+            PassPercent = Test.PassPercent, TimeLimitMinutes = Test.TimeLimitMinutes, Usage = Test.Usage,
+            TrainingModuleId = Test.TrainingModuleId, BlockedPages = Test.BlockedPages,
+        };
+        _blocked.UnionWith(TestLockRules.Parse(Test.BlockedPages));
+    }
+
+    private void PickUsage(string key)
+    {
+        _copy.Usage = Enum.Parse<TestUsage>(key);
+        _changed = true;
+    }
+
+    private void PickState(string key)
+    {
+        _copy.IsActive = key == "an";
+        _changed = true;
+    }
+
+    private void PickModule(ChangeEventArgs e)
+    {
+        var id = e.Value as string;
+        _copy.TrainingModuleId = string.IsNullOrEmpty(id) ? null : id;
+        _changed = true;
+    }
+
+    private void Block((string Key, bool On) pick)
+    {
+        if (pick.On)
+        {
+            _blocked.Add(pick.Key);
+        }
+        else
+        {
+            _blocked.Remove(pick.Key);
+        }
+        _changed = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        await Save(_copy, _blocked);
+        return true;
+    }
+}

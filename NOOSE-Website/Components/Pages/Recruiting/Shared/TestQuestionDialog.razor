@@ -1,149 +1,109 @@
 @* Edits a local copy and saves the question whole. *@
 @inject IBewerbungTestService TestService
 
-<MudDialog>
-    <TitleContent>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudIcon Icon="@TestQuestionCard.TypeIcon(_input.Type)" />
-            <MudText Typo="Typo.h6">@(QuestionId is null ? "Neue Frage" : $"Frage {Number} bearbeiten")</MudText>
+<MudDialog Class="noose-dialog-lang">
+    <DialogContent>
+        <div class="nr">
+            <h2>@(QuestionId is null ? "Frage hinzufügen" : $"Frage {Number} bearbeiten")</h2>
             @if (_savedCount > 0)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Check">
-                    @_savedCount gespeichert
-                </MudChip>
+                <p class="muted" role="status">@_savedCount gespeichert</p>
             }
-        </MudStack>
-    </TitleContent>
-    <DialogContent>
-        <div class="noose-tq-editor">
             @if (QuestionId is null)
             {
-                <MudToggleGroup T="TestQuestionType" Value="_input.Type" ValueChanged="SetType" Color="Color.Primary"
-                                Size="Size.Small" Outlined="true" CheckMark="false" Class="mb-3">
-                    @foreach (var t in Enum.GetValues<TestQuestionType>())
-                    {
-                        <MudToggleItem Value="t">
-                            <MudIcon Icon="@TestQuestionCard.TypeIcon(t)" Size="Size.Small" Class="mr-1" />@TestQuestionTypeDisplay.Name(t)
-                        </MudToggleItem>
-                    }
-                </MudToggleGroup>
+                <ChoiceChips Label="Art" Choices="Types" Value="@_input.Type.ToString()" ValueChanged="SetType" />
             }
 
-            <MudTextField @ref="_promptField" T="string" @bind-Value="_input.Prompt" Immediate="true" Label="Frage"
-                          Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" MaxLines="10" Class="mb-4"
-                          Error="@(_tried && string.IsNullOrWhiteSpace(_input.Prompt))" ErrorText="Bitte einen Fragetext eingeben." />
+            <label class="zeig" for="f-frage">Frage</label>
+            <textarea class="feld" id="f-frage" @ref="_promptField" @bind="_input.Prompt" @bind:event="oninput"></textarea>
+            @if (_tried && string.IsNullOrWhiteSpace(_input.Prompt))
+            {
+                <p class="muted" role="alert">Bitte einen Fragetext eingeben.</p>
+            }
 
             @switch (_input.Type)
             {
                 case TestQuestionType.MultipleChoice:
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">Antworten</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                        Haken links markiert die richtigen Antworten. Enter legt die nächste an.
-                    </MudText>
+                    <p class="zeig">Antworten</p>
+                    <p class="muted">Der Haken links markiert die richtigen. Enter legt die nächste an.</p>
                     @for (var i = 0; i < _input.Options.Count; i++)
                     {
                         var index = i;
                         var option = _input.Options[index];
-                        <div @key="option" class="noose-tq-zeile @(option.IsCorrect ? "noose-tq-richtig" : "")">
-                            <MudTooltip Text="@(option.IsCorrect ? "Richtig" : "Als richtig markieren")">
-                                <MudIconButton Icon="@CorrectIcon(option.IsCorrect)" Color="@(option.IsCorrect ? Color.Success : Color.Default)"
-                                               Size="Size.Small" OnClick="@(() => ToggleCorrect(option))"
-                                               aria-label="Richtig umschalten" />
-                            </MudTooltip>
-                            <MudTextField @ref="_optionFields[option]" T="string" @bind-Value="option.Label" Immediate="true"
-                                          Placeholder="@($"Antwort {index + 1}")" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                          MaxLength="500" Class="flex-grow-1" OnKeyDown="@(e => OnOptionKeyAsync(e, index))" />
-                            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(index == 0)"
-                                           OnClick="@(() => MoveOption(index, -1))" aria-label="Nach oben" Class="noose-mobil-aus" />
-                            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(index == _input.Options.Count - 1)"
-                                           OnClick="@(() => MoveOption(index, 1))" aria-label="Nach unten" Class="noose-mobil-aus" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => _input.Options.RemoveAt(index))"
-                                           aria-label="Antwort entfernen" />
+                        <div class="reihe" @key="option">
+                            <label>
+                                <input type="checkbox" checked="@option.IsCorrect" @onchange="() => ToggleCorrect(option)" />
+                                Richtig
+                            </label>
+                            <input class="feld" @ref="_optionFields[option]" autocomplete="off" maxlength="500"
+                                   aria-label="@($"Antwort {index + 1}")" placeholder="@($"Antwort {index + 1}")"
+                                   @bind="option.Label" @bind:event="oninput" @onkeydown="e => OptionKey(e, index)" />
+                            <button type="button" class="leise" disabled="@(index == 0)" @onclick="() => MoveOption(index, -1)">Nach oben</button>
+                            <button type="button" class="leise" disabled="@(index == _input.Options.Count - 1)" @onclick="() => MoveOption(index, 1)">Nach unten</button>
+                            <button type="button" class="leise" @onclick="() => _input.Options.RemoveAt(index)">Entfernen</button>
                         </div>
                     }
-                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Class="mt-1"
-                               OnClick="@(() => AddOptionAsync())">Antwort</MudButton>
-
-                    <div class="noose-tq-schalter mt-3">
-                        <MudSwitch T="bool" @bind-Value="_input.AllowMultiple" Color="Color.Primary"
-                                   Label="Mehrere Antworten ankreuzbar" />
-                        @if (_input.AllowMultiple)
-                        {
-                            <MudSwitch T="bool" @bind-Value="_input.PartialCredit" Color="Color.Primary"
-                                       Label="Teilpunkte: je richtiges Kreuz ein Anteil, falsche ziehen ab" />
-                        }
-                        <MudSwitch T="bool" @bind-Value="_input.KeepOptionOrder" Color="Color.Primary"
-                                   Label="Reihenfolge festhalten (sonst gemischt)" />
-                    </div>
+                    <button type="button" class="leise" @onclick="() => AddOption(null)">Antwort hinzufügen</button>
+                    <ChoiceChips Label="Ankreuzen" Multiple="true" Choices="Flags" Values="FlagValues" Toggled="SetFlag" />
                     break;
 
                 case TestQuestionType.YesNo:
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Lösung</MudText>
-                    <MudToggleGroup T="int" @bind-Value="YesNoKey" Color="Color.Primary" Size="Size.Small"
-                                    Outlined="true" CheckMark="false">
-                        <MudToggleItem Value="1">Ja</MudToggleItem>
-                        <MudToggleItem Value="0">Nein</MudToggleItem>
-                        <MudToggleItem Value="-1">Keine (von Hand)</MudToggleItem>
-                    </MudToggleGroup>
+                    <ChoiceChips Label="Lösung" Choices="YesNoChoices" Value="@YesNoKey" ValueChanged="SetYesNo" />
                     break;
 
                 default:
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">Automatische Bewertung</MudText>
-                    <MudTextField T="string" @bind-Value="_input.Keywords" Immediate="true" Label="Schlagwörter"
-                                  Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" MaxLines="6"
-                                  HelperText="Eines je Zeile oder mit Komma getrennt; kleine Tippfehler zählen mit. Leer = von Hand bewerten." />
+                    <label class="zeig" for="f-woerter">Schlagwörter für die automatische Bewertung</label>
+                    <textarea class="feld" id="f-woerter" @bind="_input.Keywords" @bind:event="oninput"></textarea>
+                    <p class="muted">Eines je Zeile oder mit Komma getrennt; kleine Tippfehler zählen mit. Leer heißt: von Hand bewerten.</p>
                     @if (!string.IsNullOrWhiteSpace(_input.Keywords))
                     {
-                        <MudNumericField T="int?" @bind-Value="_input.MinKeywordHits" Immediate="true" Label="Mindestens Treffer" Min="1" Clearable="true"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" Style="max-width:200px;"
-                                         HelperText="Leer = alle" />
+                        <label class="zeig" for="f-treffer">Mindestens Treffer, leer heißt alle</label>
+                        <input class="feld" id="f-treffer" type="number" min="1" @bind="_input.MinKeywordHits" />
                     }
                     break;
             }
 
-            <MudDivider Class="my-4" />
-
-            <div class="noose-tq-raster">
-                <MudNumericField T="int?" @bind-Value="_points" Immediate="true" Label="Punkte" Min="0" Max="100"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense"
-                                 Error="@(_tried && _points is null)" ErrorText="Bitte Punkte angeben." />
-                <MudTextField T="string" @bind-Value="_input.Category" Immediate="true" Label="Kategorie" MaxLength="100" Clearable="true"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudTextField T="string" @bind-Value="_input.Section" Immediate="true" Label="Bereich (z. B. Gesetz)" MaxLength="100"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudSwitch T="bool" @bind-Value="_input.Required" Color="Color.Primary" Label="Pflichtfrage" Class="align-self-center" />
-            </div>
+            <label class="zeig" for="f-punkte">Punkte</label>
+            <input class="feld" id="f-punkte" type="number" min="0" max="100" @bind="_points" />
+            @if (_tried && _points is null)
+            {
+                <p class="muted" role="alert">Bitte Punkte angeben.</p>
+            }
+            <label class="zeig" for="f-kategorie">Kategorie</label>
+            <input class="feld" id="f-kategorie" autocomplete="off" maxlength="100" @bind="_input.Category" @bind:event="oninput" />
             @if (CategorySuggestions.Count > 0)
             {
-                <div class="d-flex flex-wrap align-center gap-1 mt-1">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mr-1">Kategorien:</MudText>
+                <div class="reihe">
                     @foreach (var c in CategorySuggestions)
                     {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ma-0" OnClick="@(() => _input.Category = c)">@c</MudChip>
+                        <button type="button" class="leise" @onclick="() => _input.Category = c">@c</button>
                     }
                 </div>
             }
+            <label class="zeig" for="f-bereich">Bereich (z. B. Gesetz)</label>
+            <input class="feld" id="f-bereich" autocomplete="off" maxlength="100" @bind="_input.Section" @bind:event="oninput" />
+            <ChoiceChips Label="Pflicht" Multiple="true" Choices="RequiredChoice" Values="RequiredValues"
+                         Toggled="p => _input.Required = p.On" />
 
             @foreach (var warning in TestQuestionChecks.DraftWarnings(_input))
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-3">@warning</MudAlert>
+                <p class="muted">@warning</p>
             }
             @if (_error is not null)
             {
-                <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+                <p class="lead" role="alert">@_error</p>
             }
+
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@_busy" @onclick="() => SaveAsync(next: false)">Frage speichern</button>
+                @if (QuestionId is null)
+                {
+                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="() => SaveAsync(next: true)">Speichern und nächste</button>
+                }
+                <button type="button" class="leise" disabled="@_busy" @onclick="Close">@(_savedCount > 0 && QuestionId is null ? "Fertig" : "Abbrechen")</button>
+            </div>
         </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close" Disabled="_busy">@(_savedCount > 0 && QuestionId is null ? "Fertig" : "Abbrechen")</MudButton>
-        @if (QuestionId is null)
-        {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => SaveAsync(next: true))" Disabled="_busy"
-                       StartIcon="@Icons.Material.Filled.PlaylistAdd">Speichern und nächste</MudButton>
-        }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => SaveAsync(next: false))" Disabled="_busy"
-                   StartIcon="@Icons.Material.Filled.Save">Speichern</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -156,9 +116,16 @@
     [Parameter] public IReadOnlyList<string> Categories { get; set; } = [];
     [Parameter] public ClaimsPrincipal User { get; set; } = default!;
 
+    private static readonly IReadOnlyList<(string Key, string Label)> Types = Enum.GetValues<TestQuestionType>()
+        .Select(t => (t.ToString(), TestQuestionTypeDisplay.Name(t))).ToList();
+
+    private static readonly (string Key, string Label)[] YesNoChoices = [("ja", "Ja"), ("nein", "Nein"), ("keine", "Keine (von Hand)")];
+
+    private static readonly (string Key, string Label)[] RequiredChoice = [("pflicht", "Pflichtfrage")];
+
     private TestQuestionInput _input = new();
-    private readonly Dictionary<TestOptionInput, MudTextField<string>> _optionFields = new();
-    private MudTextField<string>? _promptField;
+    private readonly Dictionary<TestOptionInput, ElementReference> _optionFields = new();
+    private ElementReference _promptField;
     private TestOptionInput? _focus;
     private bool _focusPrompt = true;
     private bool _tried;
@@ -178,7 +145,7 @@
     {
         try
         {
-            if (_focusPrompt && _promptField is not null)
+            if (_focusPrompt)
             {
                 _focusPrompt = false;
                 await _promptField.FocusAsync();
@@ -204,21 +171,54 @@
         }
     }
 
-    private void SetType(TestQuestionType type)
+    private void SetType(string key)
     {
-        _input.Type = type;
+        _input.Type = Enum.Parse<TestQuestionType>(key);
         EnsureOptions();
     }
 
-    private int YesNoKey
+    private string YesNoKey => _input.CorrectYesNo switch { true => "ja", false => "nein", _ => "keine" };
+
+    private void SetYesNo(string key) => _input.CorrectYesNo = key switch { "ja" => true, "nein" => false, _ => null };
+
+    private IReadOnlyList<(string Key, string Label)> Flags
     {
-        get => _input.CorrectYesNo switch { true => 1, false => 0, _ => -1 };
-        set => _input.CorrectYesNo = value switch { 1 => true, 0 => false, _ => null };
+        get
+        {
+            var flags = new List<(string Key, string Label)> { ("mehrere", "Mehrere Antworten ankreuzbar") };
+            if (_input.AllowMultiple)
+            {
+                flags.Add(("teil", "Teilpunkte: je richtiges Kreuz ein Anteil, falsche ziehen ab"));
+            }
+            flags.Add(("fest", "Reihenfolge festhalten (sonst gemischt)"));
+            return flags;
+        }
     }
 
-    private string CorrectIcon(bool correct) => _input.AllowMultiple
-        ? correct ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank
-        : correct ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.RadioButtonUnchecked;
+    private IReadOnlyCollection<string> FlagValues => new[]
+    {
+        _input.AllowMultiple ? "mehrere" : null,
+        _input.PartialCredit ? "teil" : null,
+        _input.KeepOptionOrder ? "fest" : null,
+    }.OfType<string>().ToList();
+
+    private IReadOnlyCollection<string> RequiredValues => _input.Required ? ["pflicht"] : [];
+
+    private void SetFlag((string Key, bool On) flag)
+    {
+        switch (flag.Key)
+        {
+            case "mehrere":
+                _input.AllowMultiple = flag.On;
+                break;
+            case "teil":
+                _input.PartialCredit = flag.On;
+                break;
+            default:
+                _input.KeepOptionOrder = flag.On;
+                break;
+        }
+    }
 
     /// <summary>Single choice keeps one mark.</summary>
     private void ToggleCorrect(TestOptionInput option)
@@ -241,25 +241,25 @@
         (_input.Options[index], _input.Options[target]) = (_input.Options[target], _input.Options[index]);
     }
 
-    private Task AddOptionAsync(int? after = null)
+    private void AddOption(int? after)
     {
         var option = new TestOptionInput();
         _input.Options.Insert(after is int i ? i + 1 : _input.Options.Count, option);
         _focus = option;
-        return Task.CompletedTask;
     }
 
-    private async Task OnOptionKeyAsync(KeyboardEventArgs e, int index)
+    private void OptionKey(KeyboardEventArgs e, int index)
     {
-        if (e.Key == "Enter" && !e.ShiftKey)
+        if (e.Key != "Enter" || e.ShiftKey)
         {
-            if (index + 1 < _input.Options.Count && string.IsNullOrWhiteSpace(_input.Options[index + 1].Label))
-            {
-                _focus = _input.Options[index + 1];
-                return;
-            }
-            await AddOptionAsync(index);
+            return;
         }
+        if (index + 1 < _input.Options.Count && string.IsNullOrWhiteSpace(_input.Options[index + 1].Label))
+        {
+            _focus = _input.Options[index + 1];
+            return;
+        }
+        AddOption(index);
     }
 
     /// <summary>Existing categories matching what is typed, the current one left out.</summary>
@@ -348,8 +348,7 @@
         };
         var options = new DialogOptions
         {
-            MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, BackdropClick = false,
-            CloseOnEscapeKey = false,
+            NoHeader = true, MaxWidth = MaxWidth.Medium, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = false,
         };
         var reference = await dialogs.ShowAsync<TestQuestionDialog>(null, parameters, options);
         var result = await reference.Result;

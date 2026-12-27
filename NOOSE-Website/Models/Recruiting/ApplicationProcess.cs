@@ -161,4 +161,72 @@ public static class ApplicationProcess
 
     /// <summary>"1 Punkt" or "3 Punkte".</summary>
     public static string Count(int number, string one, string many) => $"{number} {(number == 1 ? one : many)}";
+
+    /// <summary>Questions shown per step of the pool.</summary>
+    public const int PoolStep = 50;
+
+    /// <summary>The categories of a pool, each once.</summary>
+    public static IReadOnlyList<string> PoolCategories(IReadOnlyList<TestQuestionEdit> questions)
+        => questions.Select(q => q.Question.Category?.Trim()).OfType<string>().Where(v => v.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>The questions that pass the filter, each with its place in the whole pool.</summary>
+    public static IReadOnlyList<(TestQuestionEdit Question, int Number)> FilterPool(
+        IReadOnlyList<TestQuestionEdit> questions, PoolFilter filter)
+    {
+        var search = filter.Search.Trim();
+        return questions.Select((q, i) => (Question: q, Number: i + 1))
+            .Where(x => filter.Kind is null || x.Question.Question.Type == filter.Kind)
+            .Where(x => filter.Category is null
+                || string.Equals(x.Question.Question.Category?.Trim() ?? string.Empty, filter.Category,
+                    StringComparison.OrdinalIgnoreCase))
+            .Where(x => !filter.OnlyIncomplete || TestQuestionChecks.Problem(x.Question) is not null)
+            .Where(x => search.Length == 0
+                || x.Question.Question.Prompt.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || x.Question.Options.Any(o => o.Label.Contains(search, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    /// <summary>How many questions one attempt gets under the rules; all of them without any.</summary>
+    public static int Drawn(IReadOnlyList<DrawRuleSpec> rules, IReadOnlyList<TestQuestionEdit> questions)
+    {
+        if (rules.Count == 0)
+        {
+            return questions.Count;
+        }
+        var pool = TestQuestionChecks.Candidates(questions);
+        // categories first
+        var taken = rules.Where(r => !r.IsAny).Sum(r => Math.Min(r.Count, TestQuestionDraw.Available(pool, r.Category)));
+        foreach (var rule in rules.Where(r => r.IsAny))
+        {
+            taken += Math.Min(rule.Count, Math.Max(0, TestQuestionDraw.Available(pool, null) - taken));
+        }
+        return taken;
+    }
+
+    /// <summary>The facts above the question pool.</summary>
+    public static IReadOnlyList<FactView> TestFacts(TestEditModel model, string? module)
+    {
+        var test = model.Test;
+        var total = model.Questions.Count;
+        var specs = model.DrawRules.Select(r => new DrawRuleSpec(r.Category, r.DrawCount)).ToList();
+        var locked = TestLockRules.Labels(TestLockRules.Parse(test.BlockedPages));
+        var drawn = specs.Count == 0 ? "Alle Fragen" : specs is [{ IsAny: true }] ? "Zufällig" : "Zufällig je Kategorie";
+        return
+        [
+            new("Fragen je Versuch", model.IsPool ? $"{Drawn(specs, model.Questions)} von {total}" : $"{total}"),
+            new("Zeit", test.TimeLimitMinutes is { } minutes ? $"{minutes} Minuten" : "Unbegrenzt"),
+            new("Bestanden ab", test.PassPercent is { } percent ? $"{percent} %" : "Ohne Grenze"),
+            new("Gezogen", drawn),
+            new("Verwendung", TestUsageDisplay.Name(test.Usage)),
+            new("Gesperrt im Test", TestUsageDisplay.ForAgents(test.Usage) ? (locked.Count == 0 ? "Nichts" : string.Join(", ", locked)) : null),
+            new("Punkte", $"{model.Questions.Sum(q => q.Question.Points)}"),
+            new("Vergabe", test.IsActive ? "Aktiv" : "Inaktiv"),
+            new("Ausbildungsmodul", TestUsageDisplay.ForAgents(test.Usage) ? module : null),
+        ];
+    }
 }
+
+/// <summary>What the question pool is narrowed to; a null kind or category means every one.</summary>
+/// <param name="Category">Empty for questions without a category.</param>
+public sealed record PoolFilter(string Search = "", TestQuestionType? Kind = null, string? Category = null, bool OnlyIncomplete = false);
