@@ -2,7 +2,7 @@
 
 <FormSheet Title="@Title" Verb="Übernehmen" Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Save="SaveAsync"
            Dirty="@(_value != Current)">
-    @if (List)
+    @if (AsList)
     {
         <label class="zeig" for="w-wahl">Vorlage</label>
         <select class="feld" id="w-wahl" @bind="_value">
@@ -29,7 +29,7 @@
 
     [Parameter] public string? Current { get; set; }
 
-    [Parameter] public bool List { get; set; }
+    [Parameter] public bool AsList { get; set; }
 
     [Parameter, EditorRequired] public Action<string> Apply { get; set; } = default!;
 

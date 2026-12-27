@@ -115,7 +115,7 @@
             { x => x.Title, title },
             { x => x.Choices, choices },
             { x => x.Current, current },
-            { x => x.List, list },
+            { x => x.AsList, list },
             { x => x.Apply, apply },
         };
         var dialog = await DialogService.ShowAsync<ApplicationChoiceSheet>(null, parameters, FormSheet.Options);
