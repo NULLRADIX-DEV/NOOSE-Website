@@ -1,0 +1,248 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace NOOSE_Website.Models.People;
+
+/// <summary>Frisur.</summary>
+public enum HairStyle { Bald, Shaved, Receding, Short, Quiff, Spiky, Mohawk, Curls, Afro, Bob, Long, Ponytail, Braid, Bun, Dreadlocks }
+
+/// <summary>Haarfarbe.</summary>
+public enum HairColour { Black, Brown, Red, Blond, Grey, White, Dyed }
+
+/// <summary>Bart.</summary>
+public enum BeardStyle { None, Stubble, Moustache, Goatee, Full, Long }
+
+/// <summary>Kopfform.</summary>
+public enum HeadShape { Narrow, Round, Square, Long }
+
+/// <summary>Nase.</summary>
+public enum NoseShape { Small, Straight, Large, Hooked, Upturned }
+
+/// <summary>Kinn.</summary>
+public enum ChinShape { Receding, Strong, Double }
+
+/// <summary>Brille.</summary>
+public enum Eyewear { None, Glasses, Sunglasses }
+
+/// <summary>Kopfbedeckung.</summary>
+public enum Headwear { None, Cap, Beanie, Hat, Hood, Helmet }
+
+/// <summary>Gesicht.</summary>
+public enum FaceCover { Open, Scarf, Hood }
+
+/// <summary>Statur.</summary>
+public enum BodyBuild { Slim, Sturdy }
+
+/// <summary>Merkmale.</summary>
+public enum BodyMark { Scar, Brow, Earring, Tattoo }
+
+/// <summary>What someone looks like; stored and drawn with the keys of gesicht.js.</summary>
+[JsonConverter(typeof(PersonLookJsonConverter))]
+public sealed record PersonLook
+{
+    public HairStyle? Hair { get; init; }
+    public HairColour? Colour { get; init; }
+    public BeardStyle? Beard { get; init; }
+    public HeadShape? Shape { get; init; }
+    public NoseShape? Nose { get; init; }
+    public ChinShape? Chin { get; init; }
+    public Eyewear? Glasses { get; init; }
+    public Headwear? Headwear { get; init; }
+    public FaceCover? Cover { get; init; }
+    public BodyBuild? Build { get; init; }
+    public IReadOnlyList<BodyMark> Marks { get; init; } = [];
+
+    /// <summary>Hair, real headwear or a balaclava; less is no honest picture.</summary>
+    public bool Drawable => Hair is not null || Headwear is not (null or People.Headwear.None) || Cover == FaceCover.Hood;
+
+    /// <summary>One choice: its key and the word it adds to the description.</summary>
+    public sealed record Choice(string Key, string? Word);
+
+    private static readonly Choice[] HairChoices =
+    [
+        new("glatze", "Glatze"), new("geschoren", "geschorener Kopf"), new("halbglatze", "Halbglatze"), new("kurz", "kurze Haare"),
+        new("tolle", "Tolle"), new("stacheln", "abstehende Haare"), new("irokese", "Irokese"), new("locken", "Locken"),
+        new("afro", "Afro"), new("bob", "Bob"), new("lang", "lange Haare"), new("zopf", "Pferdeschwanz"),
+        new("geflochten", "geflochtener Zopf"), new("dutt", "Dutt"), new("dreads", "Dreadlocks"),
+    ];
+
+    private static readonly Choice[] ColourChoices =
+    [
+        new("schwarz", "schwarzhaarig"), new("braun", "braunhaarig"), new("rot", "rothaarig"), new("blond", "blond"),
+        new("grau", "grauhaarig"), new("weiss", "weißhaarig"), new("gefaerbt", "bunt gefärbt"),
+    ];
+
+    private static readonly Choice[] BeardChoices =
+    [
+        new("keiner", "kein Bart"), new("stoppeln", "Stoppeln"), new("schnurrbart", "Schnurrbart"),
+        new("kinnbart", "Kinnbart"), new("voll", "Vollbart"), new("lang", "langer Bart"),
+    ];
+
+    private static readonly Choice[] ShapeChoices =
+        [new("schmal", "schmaler Kopf"), new("rund", "runder Kopf"), new("kantig", "kantiger Kopf"), new("lang", "länglicher Kopf")];
+
+    private static readonly Choice[] NoseChoices =
+    [
+        new("klein", "kleine Nase"), new("gerade", "gerade Nase"), new("gross", "große Nase"),
+        new("haken", "Hakennase"), new("stups", "Stupsnase"),
+    ];
+
+    private static readonly Choice[] ChinChoices =
+        [new("fliehend", "fliehendes Kinn"), new("markant", "markantes Kinn"), new("doppel", "Doppelkinn")];
+
+    private static readonly Choice[] GlassesChoices = [new("keine", null), new("brille", "Brille"), new("sonne", "Sonnenbrille")];
+
+    private static readonly Choice[] HeadwearChoices =
+    [
+        new("nichts", null), new("kappe", "Kappe"), new("muetze", "Mütze"), new("hut", "Hut"),
+        new("kapuze", "Kapuze"), new("helm", "Helm"),
+    ];
+
+    private static readonly Choice[] CoverChoices = [new("frei", null), new("tuch", "Tuch vor dem Gesicht"), new("haube", "Sturmhaube")];
+
+    private static readonly Choice[] BuildChoices = [new("schmal", "schmale Statur"), new("kraeftig", "kräftige Statur")];
+
+    private static readonly Choice[] MarkChoices =
+    [
+        new("narbe", "Narbe auf der Wange"), new("braue", "Narbe an der Braue"),
+        new("ohrring", "Ohrring"), new("tattoo", "Tattoo am Hals"),
+    ];
+
+    /// <summary>Every part with its choices, in description order and in the order of the enum values.</summary>
+    public static IReadOnlyList<(string Part, IReadOnlyList<Choice> Choices)> Vocabulary { get; } =
+    [
+        ("haar", HairChoices), ("farbe", ColourChoices), ("bart", BeardChoices), ("kopf", ShapeChoices),
+        ("nase", NoseChoices), ("kinn", ChinChoices), ("brille", GlassesChoices), ("auf", HeadwearChoices),
+        ("maske", CoverChoices), ("statur", BuildChoices),
+    ];
+
+    /// <summary>The marks, stored as a list under "merkmale".</summary>
+    public static IReadOnlyList<Choice> MarkVocabulary => MarkChoices;
+
+    // enum value per part, in Vocabulary order
+    private int?[] Values() =>
+    [
+        (int?)Hair, (int?)Colour, (int?)Beard, (int?)Shape, (int?)Nose,
+        (int?)Chin, (int?)Glasses, (int?)Headwear, (int?)Cover, (int?)Build,
+    ];
+
+    /// <summary>The look in words, as gesicht.js says it.</summary>
+    public string Describe()
+    {
+        var words = Values()
+            .Select((value, part) => value is { } v ? Vocabulary[part].Choices[v].Word : null)
+            .Concat(Marks.Select(m => MarkChoices[(int)m].Word))
+            .OfType<string>();
+        var text = string.Join(", ", words);
+        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
+    /// <summary>The stored text; members without a value are left out.</summary>
+    public string ToJson() => JsonSerializer.Serialize(this);
+
+    /// <summary>Reads the stored text; unknown values are dropped, broken text is null.</summary>
+    public static PersonLook? Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return Read(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    internal static PersonLook? Read(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        int? Value(int part)
+            => root.TryGetProperty(Vocabulary[part].Part, out var entry) ? IndexOf(Vocabulary[part].Choices, entry) : null;
+
+        var marks = root.TryGetProperty("merkmale", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(e => IndexOf(MarkChoices, e)).OfType<int>().Distinct().Select(i => (BodyMark)i).ToList()
+            : [];
+
+        return new PersonLook
+        {
+            Hair = (HairStyle?)Value(0),
+            Colour = (HairColour?)Value(1),
+            Beard = (BeardStyle?)Value(2),
+            Shape = (HeadShape?)Value(3),
+            Nose = (NoseShape?)Value(4),
+            Chin = (ChinShape?)Value(5),
+            Glasses = (Eyewear?)Value(6),
+            Headwear = (Headwear?)Value(7),
+            Cover = (FaceCover?)Value(8),
+            Build = (BodyBuild?)Value(9),
+            Marks = marks,
+        };
+    }
+
+    private static int? IndexOf(IReadOnlyList<Choice> choices, JsonElement entry)
+    {
+        if (entry.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var key = entry.GetString();
+        for (var i = 0; i < choices.Count; i++)
+        {
+            if (choices[i].Key == key)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    internal void Write(Utf8JsonWriter writer)
+    {
+        writer.WriteStartObject();
+        var values = Values();
+        for (var part = 0; part < values.Length; part++)
+        {
+            if (values[part] is { } value)
+            {
+                writer.WriteString(Vocabulary[part].Part, Vocabulary[part].Choices[value].Key);
+            }
+        }
+
+        if (Marks.Count > 0)
+        {
+            writer.WriteStartArray("merkmale");
+            foreach (var mark in Marks)
+            {
+                writer.WriteStringValue(MarkChoices[(int)mark].Key);
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>Writes and reads a look with the keys of gesicht.js.</summary>
+public sealed class PersonLookJsonConverter : JsonConverter<PersonLook>
+{
+    public override PersonLook? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        return PersonLook.Read(document.RootElement);
+    }
+
+    public override void Write(Utf8JsonWriter writer, PersonLook value, JsonSerializerOptions options) => value.Write(writer);
+}
