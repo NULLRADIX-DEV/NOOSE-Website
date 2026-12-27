@@ -3,15 +3,17 @@ using NOOSE_Website.Models.Scenes;
 namespace NOOSE_Website.Models.Nr;
 
 /// <summary>One entry of a record list; <paramref name="Href"/> is a local address.</summary>
+/// <param name="Large">A click opens the entry's photo in full screen.</param>
 public sealed record EntryView(string Title, string? Meta = null, string? Sub = null, string? More = null, string? Href = null,
-    bool Urgent = false, Scene? Scene = null);
+    bool Urgent = false, Scene? Scene = null, bool Large = false);
 
 /// <summary>One line of "Jetzt wichtig"; <paramref name="Href"/> is a local address, without one the line is text.</summary>
 /// <param name="Chapter">Position of the chapter the line scrolls to.</param>
 public sealed record UrgentView(string Title, string Sub, string? Href, bool Pressing, int? Chapter = null);
 
 /// <summary>One labelled value; blank values are left out.</summary>
-public sealed record FactView(string Label, string? Value, bool Urgent = false, string? Href = null);
+/// <param name="Level">Bars in front of the value; the value is their word.</param>
+public sealed record FactView(string Label, string? Value, bool Urgent = false, string? Href = null, LevelView? Level = null);
 
 /// <summary>One chapter of a record page; without a heading the content writes its own h1.</summary>
 public sealed record ChapterView(string Key, string Name, string? Heading = null, Scene? Scene = null);
