@@ -18,13 +18,13 @@ public static class PeoplePages
     public static IReadOnlyList<SectionLink> For(bool leadership, bool mayMerge)
     {
         var pages = new List<SectionLink> { new(List, "Personen", "", "Wen suchst du?", "/personen") };
-        if (leadership)
-        {
-            pages.Add(new(Trash, "Papierkorb", "", "Was wurde gelöscht?", "/papierkorb?tab=personen"));
-        }
         if (mayMerge)
         {
             pages.Add(new(Merge, "Zusammenführen", "", "Welche Akten sind dieselbe Person?", MergeRoute));
+        }
+        if (leadership)
+        {
+            pages.Add(new(Trash, "Papierkorb", "", "Was wurde gelöscht?", "/papierkorb?tab=personen"));
         }
         return pages;
     }

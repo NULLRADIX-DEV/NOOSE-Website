@@ -11,7 +11,7 @@ public sealed class PeoplePagesTests
     [Fact]
     public void Each_viewer_gets_the_pages_they_may_open()
     {
-        Assert.Equal(["Personen", "Papierkorb", "Zusammenführen"], Names(leadership: true, mayMerge: true));
+        Assert.Equal(["Personen", "Zusammenführen", "Papierkorb"], Names(leadership: true, mayMerge: true));
         // the demo account leads but only reads
         Assert.Equal(["Personen", "Papierkorb"], Names(leadership: true, mayMerge: false));
         Assert.Equal(["Personen"], Names(leadership: false, mayMerge: false));
