@@ -1,0 +1,73 @@
+@* The particle stage, its labels, the full screen view and the clock canvas; buehne.js draws into them. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div id="buehne" aria-hidden="true"></div>
+<canvas id="schwarm" aria-hidden="true"></canvas>
+<canvas id="uhr-feld" aria-hidden="true"></canvas>
+<div class="vorn" aria-hidden="true"><div id="labels"></div><span id="zahl-gross" hidden></span></div>
+<dialog id="gross" aria-labelledby="gross-titel">
+    <div id="gross-bild"></div>
+    <div class="gross-fuss">
+        <p><b id="gross-titel"></b><span id="gross-zeile"></span></p>
+        <button class="leise" type="button" id="gross-vor">Voriges</button>
+        <button class="leise" type="button" id="gross-nach">Nächstes</button>
+        <button class="knopf zwei" type="button" id="gross-zu">Schließen</button>
+    </div>
+</dialog>
+
+@code {
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _stage;
+    private bool _gone;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Buehne);
+            _stage = await _module.InvokeAsync<IJSObjectReference>("start");
+            // gone while the import ran
+            if (_gone)
+            {
+                await ReleaseAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* plain page without pictures */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        try
+        {
+            await ReleaseAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            /* circuit already gone */
+        }
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (stage, module) = (_stage, _module);
+        (_stage, _module) = (null, null);
+        if (stage is not null)
+        {
+            await stage.InvokeVoidAsync("dispose");
+            await stage.DisposeAsync();
+        }
+        if (module is not null)
+        {
+            await module.DisposeAsync();
+        }
+    }
+}

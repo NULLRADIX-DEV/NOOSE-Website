@@ -21,4 +21,5 @@ public static class ModuleImports
     public const string Pruefung = "./js/pruefung.js";
     public const string TextSearch = "./js/textsearch.js";
     public const string Vorladen = "./js/vorladen.js";
+    public const string Buehne = "./nr/buehne.js";
 }

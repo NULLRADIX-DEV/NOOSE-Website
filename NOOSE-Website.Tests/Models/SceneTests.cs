@@ -60,7 +60,7 @@ public class SceneTests
         {
             var attribute = scene.ToAttribute();
 
-            Assert.DoesNotContain('<', attribute);
+            Assert.DoesNotContain("<", attribute);
             var root = Parse(scene);
             if (!root.TryGetProperty("labels", out var labels))
                 continue;
@@ -169,12 +169,13 @@ public class SceneTests
 
         Assert.Equal(PersonLook.MarkVocabulary.Select(c => (c.Key, c.Word!)), Pairs(marks));
         Assert.Equal(
-            [
+            new[]
+            {
                 Enum.GetValues<HairStyle>().Length, Enum.GetValues<HairColour>().Length, Enum.GetValues<BeardStyle>().Length,
                 Enum.GetValues<HeadShape>().Length, Enum.GetValues<NoseShape>().Length, Enum.GetValues<ChinShape>().Length,
                 Enum.GetValues<Eyewear>().Length, Enum.GetValues<Headwear>().Length, Enum.GetValues<FaceCover>().Length,
                 Enum.GetValues<BodyBuild>().Length,
-            ],
+            },
             PersonLook.Vocabulary.Select(v => v.Choices.Count));
         Assert.Equal(Enum.GetValues<BodyMark>().Length, PersonLook.MarkVocabulary.Count);
     }

@@ -27,7 +27,8 @@
 
 <CascadingValue Value="ShellState" IsFixed="true">
     @* noose-intern: icon-only buttons in app.css *@
-    <div class="nr noose-intern" data-view="@(CurrentLocation.Current.IsRecord ? "akte" : "liste")"
+    <div class="nr noose-intern @(_fluid == FluidLevel.Aus ? "calm" : null)"
+         data-view="@(ShellState.View ?? (CurrentLocation.Current.IsRecord ? ShellPageState.RecordView : ShellPageState.ListView))"
          data-breit="@(ShellState.UsesColumn ? null : "")">
         <div class="geist" aria-hidden="true">FIB</div>
         <ShellHeader Viewer="_viewer" AvatarUrl="@_avatarUrl" HasLogo="@(_configuration?.HasLogo == true)"
@@ -78,8 +79,7 @@
             </div>
         </main>
 
-        <div id="buehne" aria-hidden="true"></div>
-        <canvas id="uhr-feld" aria-hidden="true"></canvas>
+        <ShellStage />
 
         <ShellTools Viewer="_viewer" MenuOpen="_menuOpen" OnMenu="ToggleMenu" OnSearch="OpenPaletteAsync" OnShortcuts="ShowShortcuts" />
 
@@ -117,7 +117,7 @@
         var level = _fluid;
         try
         {
-            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Mittel ? "mittel" : "krass");
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Krass ? "krass" : "mittel");
             _fluidSent = level;
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
@@ -149,14 +149,14 @@
         Nav.LocationChanged -= OnLocationChanged;
     }
 
-    private bool _columnShown;
+    private (bool Column, string? View) _shown;
 
-    // only the width concerns the layout
+    // only width and view concern the layout
     private void OnShellChanged()
     {
-        if (_columnShown != ShellState.UsesColumn)
+        if (_shown != (ShellState.UsesColumn, ShellState.View))
         {
-            _columnShown = ShellState.UsesColumn;
+            _shown = (ShellState.UsesColumn, ShellState.View);
             _ = InvokeAsync(StateHasChanged);
         }
     }

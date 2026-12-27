@@ -10,6 +10,12 @@ public sealed class ShellPageState
     private readonly List<SideContent> _sides = [];
     private readonly List<Column> _columns = [];
 
+    /// <summary>A list page, with room for the preview under the stage.</summary>
+    public const string ListView = "liste";
+
+    /// <summary>A record page, the stage takes the full height.</summary>
+    public const string RecordView = "akte";
+
     /// <summary>Raised after anything published changed.</summary>
     public event Action? Changed;
 
@@ -25,6 +31,9 @@ public sealed class ShellPageState
     /// <summary>True when the page asked for the narrow text column.</summary>
     public bool UsesColumn => _columns.Count > 0;
 
+    /// <summary>View the page asked for; null leaves it to the address.</summary>
+    public string? View => _columns.Count > 0 ? _columns[^1].View : null;
+
     /// <summary>Offers the page's sections until disposed.</summary>
     public IDisposable Publish(IReadOnlyList<PageSection> sections, string? activeSlug, Func<string, Task> open)
         => Add(_sections, new SectionSet(this, sections, activeSlug, open));
@@ -33,7 +42,7 @@ public sealed class ShellPageState
     public IDisposable PublishSide(RenderFragment side) => Add(_sides, new SideContent(this, side));
 
     /// <summary>Keeps the page in the text column until disposed; pages are wide otherwise.</summary>
-    public IDisposable UseColumn() => Add(_columns, new Column(this));
+    public IDisposable UseColumn(string? view = null) => Add(_columns, new Column(this, view));
 
     /// <summary>Opens a published section.</summary>
     public Task OpenAsync(string slug) => _sections.Count > 0 ? _sections[^1].Open(slug) : Task.CompletedTask;
@@ -70,8 +79,10 @@ public sealed class ShellPageState
         public void Dispose() => owner.Remove(owner._sides, this);
     }
 
-    private sealed class Column(ShellPageState owner) : IDisposable
+    private sealed class Column(ShellPageState owner, string? view) : IDisposable
     {
+        public string? View { get; } = view;
+
         public void Dispose() => owner.Remove(owner._columns, this);
     }
 }

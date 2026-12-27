@@ -407,7 +407,7 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
     :where(.nr)[data-breit] main { padding-top: calc(var(--head) + 0.75rem); }
     html:has(.nr):has([data-breit]) { scroll-padding-top: var(--head); }
 }
-:where(.nr)[data-breit] #buehne { display: none; }
+:where(.nr)[data-breit] #buehne, :where(.nr)[data-breit] .vorn { display: none; }
 /* browser defaults for text the template resets */
 :where(.nr):where([data-breit]) :where(.noose-seite-inhalt) :where(p, ul, ol, dl, dd, h1, h2, h3, h4) { margin: revert; padding: revert; }
 :where(.nr):where([data-breit]) :where(.noose-seite-inhalt) :where(ul) { list-style: revert; }
@@ -418,7 +418,7 @@ html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
 
 @media print {
-    :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) #uhr-feld, :where(.nr) #sprung { display: none !important; }
+    :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
     html:has(.nr), html:has(.nr) body { background: white; color: black; }
 }
