@@ -652,12 +652,15 @@ public sealed class PageHeaderScanTests
             Assert.Contains($"Label=\"{label}\"", tag);
         }
 
+        // the shell offers quick capture instead, outside the page's boundary and behind the same right
         var layout = files["Components/Layout/MainLayout.razor"];
-        var button = layout.IndexOf("<QuickCreateButton", StringComparison.Ordinal);
+        var tools = layout.IndexOf("<ShellTools", StringComparison.Ordinal);
         var boundaryEnd = layout.IndexOf("</PageErrorBoundary>", StringComparison.Ordinal);
         Assert.True(boundaryEnd >= 0, "MainLayout: keine PageErrorBoundary um die Seite");
-        Assert.True(button > boundaryEnd, "Knopf in der ErrorBoundary der Seite");
-        Assert.Equal(button, layout.LastIndexOf("<QuickCreateButton", StringComparison.Ordinal));
+        Assert.True(tools > boundaryEnd, "Werkzeugleiste in der ErrorBoundary der Seite");
+        Assert.DoesNotContain("<QuickCreateButton", layout, StringComparison.Ordinal);
+        Assert.Matches(@"<AuthorizeView Policy=""@Policies\.WriteAccess""[^>]*>\s*<button [^>]*data-werk=""erfassen""",
+            files["Components/Layout/Shell/ShellTools.razor"]);
     }
 
     [Fact]

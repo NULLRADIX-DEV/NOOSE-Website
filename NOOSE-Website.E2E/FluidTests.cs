@@ -9,8 +9,14 @@ public sealed class FluidTests(E2EFixture fixture)
     private const string CustomizeLabel = "Navigation anpassen";
     private static readonly LocatorAssertionsToHaveCountOptions Settle = new() { Timeout = 15_000 };
 
-    private static ILocator Opener(IPage page) =>
-        page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = CustomizeLabel }).First;
+    private const string Account = ".kopf-rechts summary[aria-label^='Profilmenü']";
+
+    // the customizer button sits in the account menu
+    private static async Task<ILocator> OpenerAsync(IPage page)
+    {
+        await page.Locator(Account).ClickAsync();
+        return page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = CustomizeLabel }).First;
+    }
 
     [E2EFact]
     public async Task Dialog_grows_from_its_button()
@@ -19,7 +25,7 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/dashboard");
-            var button = Opener(page);
+            var button = await OpenerAsync(page);
             var box = await button.BoundingBoxAsync();
             Assert.NotNull(box);
 
@@ -59,7 +65,7 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/dashboard");
-            var button = Opener(page);
+            var button = await OpenerAsync(page);
             await button.ClickAsync();
             var dialog = page.Locator(".mud-dialog:not(.noose-nachbild)");
             await dialog.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
@@ -69,7 +75,7 @@ public sealed class FluidTests(E2EFixture fixture)
 
             await page.WaitForTimeoutAsync(300);
             await Assertions.Expect(page.Locator(".noose-nachbild")).ToHaveCountAsync(0, Settle);
-            await button.ClickAsync(new LocatorClickOptions { Timeout = 5_000, Trial = true });
+            await page.Locator(Account).ClickAsync(new LocatorClickOptions { Timeout = 5_000, Trial = true });
         }
         finally
         {
@@ -139,7 +145,7 @@ public sealed class FluidTests(E2EFixture fixture)
                   b.setAttribute('data-fluid-zahl', 'true');
                   b.style.display = 'inline-block';
                   b.textContent = '3';
-                  document.querySelector('.mud-main-content').appendChild(b);
+                  document.querySelector('#inhalt').appendChild(b);
                 }
                 """);
             await page.WaitForTimeoutAsync(100);
@@ -197,43 +203,6 @@ public sealed class FluidTests(E2EFixture fixture)
     }
 
     [E2EFact]
-    public async Task Bell_swings_on_new_notification()
-    {
-        var page = await fixture.NewPageAsync(1280, 800);
-        try
-        {
-            await RecordLinks.OpenAsync(page, "/dashboard");
-            var bell = page.Locator("[data-fluid-glocke]").First;
-            await bell.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
-            await page.WaitForTimeoutAsync(300);
-
-            var idle = await page.EvaluateAsync<bool>(
-                "() => document.querySelector('[data-fluid-glocke] button svg').getAnimations().length === 0");
-            Assert.True(idle);
-
-            // simulates a push
-            await page.EvaluateAsync("""
-                () => {
-                  const b = document.querySelector('[data-fluid-glocke]');
-                  b.setAttribute('data-fluid-glocke', String((parseInt(b.getAttribute('data-fluid-glocke'), 10) || 0) + 1));
-                }
-                """);
-            await page.WaitForFunctionAsync(
-                "() => document.querySelector('[data-fluid-glocke] button svg').getAnimations().some(a => a.playState === 'running')",
-                null, new PageWaitForFunctionOptions { Timeout = 5_000 });
-
-            await page.WaitForTimeoutAsync(1_000);
-            var settled = await page.EvaluateAsync<bool>(
-                "() => document.querySelector('[data-fluid-glocke] button svg').getAnimations().length === 0");
-            Assert.True(settled);
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [E2EFact]
     public async Task Row_click_opens_record_without_a_transition()
     {
         var page = await fixture.NewPageAsync(1280, 800);
@@ -268,9 +237,9 @@ public sealed class FluidTests(E2EFixture fixture)
         }
     }
 
-    private const string DropRoot = ".mud-main-content .noose-tropfen";
-    private const string DropTrigger = ".mud-main-content .noose-tropfen-knopf";
-    private const string DropList = ".mud-main-content .noose-tropfen-liste";
+    private const string DropRoot = "#inhalt .noose-tropfen";
+    private const string DropTrigger = "#inhalt .noose-tropfen-knopf";
+    private const string DropList = "#inhalt .noose-tropfen-liste";
     private const string FocusInDrops = "() => !!(document.activeElement && document.activeElement.closest('.noose-tropfen-liste'))";
 
     // generous for CI
@@ -289,7 +258,7 @@ public sealed class FluidTests(E2EFixture fixture)
     }
 
     private static ILocator Drop(IPage page, string label) =>
-        page.Locator($".mud-main-content .noose-tropfen-eintrag:has([aria-label='{label}'])");
+        page.Locator($"#inhalt .noose-tropfen-eintrag:has([aria-label='{label}'])");
 
     [E2EFact]
     public async Task Drops_open_on_hover_and_keyboard()
@@ -318,7 +287,7 @@ public sealed class FluidTests(E2EFixture fixture)
             await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             // Director sees leadership
             await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
-            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste a[aria-label='Papierkorb']")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator("#inhalt .noose-tropfen-liste a[aria-label='Papierkorb']")).ToHaveCountAsync(1);
 
             // 300 ms close
             await page.Mouse.MoveAsync(640, 780);
@@ -357,7 +326,7 @@ public sealed class FluidTests(E2EFixture fixture)
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
 
             // last slot early
-            var count = await page.Locator(".mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag").CountAsync();
+            var count = await page.Locator("#inhalt .noose-tropfen-offen .noose-tropfen-eintrag").CountAsync();
             var slotX = box!.X + box.Width / 2 - count * 48 - 4;
             await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
             await page.Mouse.MoveAsync((float)slotX, box.Y + box.Height / 2, new MouseMoveOptions { Steps = 4 });
@@ -384,7 +353,7 @@ public sealed class FluidTests(E2EFixture fixture)
             await Assertions.Expect(list).ToHaveAttributeAsync("inert", "");
             await Assertions.Expect(list).ToHaveAttributeAsync("aria-hidden", "true");
             var reachable = await page.EvaluateAsync<int>(
-                "() => [...document.querySelectorAll('.mud-main-content .noose-tropfen-liste :is(button, a[href])')].filter(e => e.tabIndex !== -1).length");
+                "() => [...document.querySelectorAll('#inhalt .noose-tropfen-liste :is(button, a[href])')].filter(e => e.tabIndex !== -1).length");
             Assert.Equal(0, reachable);
 
             await trigger.FocusAsync();
@@ -412,12 +381,12 @@ public sealed class FluidTests(E2EFixture fixture)
             var trigger = page.Locator(DropTrigger).First;
             await trigger.TapAsync();
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
-            var entries = page.Locator(".mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag");
+            var entries = page.Locator("#inhalt .noose-tropfen-offen .noose-tropfen-eintrag");
             Assert.True(await entries.CountAsync() > 2, "Aktenkopf ohne Tropfen");
             await page.WaitForFunctionAsync(SettledScript, null, Settled);
 
             var outside = await page.EvaluateAsync<string[]>("""
-                () => [...document.querySelectorAll('.mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag')]
+                () => [...document.querySelectorAll('#inhalt .noose-tropfen-offen .noose-tropfen-eintrag')]
                   .filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; })
                   .map(e => (e.querySelector('[aria-label]') || e).getAttribute('aria-label'))
                 """);

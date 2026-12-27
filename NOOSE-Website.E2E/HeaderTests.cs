@@ -11,14 +11,14 @@ public sealed class HeaderTests(E2EFixture fixture)
     private const int Height = 812;
 
     // every width
-    private const string DropButton = ".mud-main-content .noose-tropfen-knopf >> visible=true";
-    private const string MenuButton = ".mud-main-content .noose-kopfmenue-knopf button >> visible=true";
+    private const string DropButton = "#inhalt .noose-tropfen-knopf >> visible=true";
+    private const string MenuButton = "#inhalt .noose-kopfmenue-knopf button >> visible=true";
     private static readonly LocatorAssertionsToHaveAttributeOptions Landed = new() { Timeout = 10_000 };
 
     // The header row and its visible controls, measured against the screen.
     private const string HeaderScript = """
         () => {
-          const row = document.querySelector('.mud-main-content .noose-kopf-umbruch');
+          const row = document.querySelector('#inhalt .noose-kopf-umbruch');
           if (!row) return null;
           const vv = window.visualViewport;
           const shown = e => { for (let n = e; n; n = n.parentElement) { if (n.hasAttribute('inert') || getComputedStyle(n).opacity === '0') return false; } return true; };
@@ -60,7 +60,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             // waits for layout: a busy runner checked before the stylesheet applied; Blazor stays blocked meanwhile
             await Assertions.Expect(page.Locator(DropButton))
                 .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
-            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste").First).ToHaveAttributeAsync("inert", "");
+            await Assertions.Expect(page.Locator("#inhalt .noose-tropfen-liste").First).ToHaveAttributeAsync("inert", "");
         }
         finally
         {
@@ -77,7 +77,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/personen");
             await FluidTests.ReadyDropAsync(page);
 
-            var inlineCsv = page.Locator(".mud-main-content .noose-kopf-umbruch button:has-text('CSV')");
+            var inlineCsv = page.Locator("#inhalt .noose-kopf-umbruch button:has-text('CSV')");
             Assert.False(await inlineCsv.IsVisibleAsync(), "CSV steht bei 375 px noch in der Kopfzeile");
 
             await page.Locator(DropButton).TapAsync();
@@ -104,7 +104,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/personen");
             await FluidTests.ReadyDropAsync(page);
 
-            var row = page.Locator(".mud-main-content .noose-kopf-umbruch");
+            var row = page.Locator("#inhalt .noose-kopf-umbruch");
             // demo cannot write
             await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToHaveCountAsync(0);
             await Assertions.Expect(row.Locator(".noose-tropfen-knopf >> visible=true")).ToBeVisibleAsync();
@@ -120,5 +120,5 @@ public sealed class HeaderTests(E2EFixture fixture)
     }
 
     private static ILocator Drop(IPage page, string label)
-        => page.Locator($".mud-main-content .noose-tropfen-eintrag:has([aria-label='{label}'])");
+        => page.Locator($"#inhalt .noose-tropfen-eintrag:has([aria-label='{label}'])");
 }

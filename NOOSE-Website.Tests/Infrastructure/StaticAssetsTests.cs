@@ -114,7 +114,7 @@ public partial class StaticAssetsTests
     }
 
     [Theory]
-    [InlineData("Components/Layout/MainLayout.razor")]
+    [InlineData("Components/Layout/Shell/ShellAccount.razor")]
     [InlineData("Components/Common/Shared/PublicHeader.razor")]
     [InlineData("Components/Layout/LegalLayout.razor")]
     [InlineData("Components/Layout/PublicLayout.razor")]

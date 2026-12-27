@@ -16,7 +16,7 @@ public static class RecordLinks
     // @onclick (cursor:pointer). Marked with data-e2e-candidate so the test can click them one by one.
     private const string MarkCandidatesScript = """
         () => {
-          const root = document.querySelector('.mud-main-content') || document.body;
+          const root = document.querySelector('#inhalt, .mud-main-content') || document.body;
           const skip = 'a, button, input, select, textarea, label, [role=button], [role=tab], [role=menuitem], .mud-input-control, .mud-chip, nav, header, .mud-table-head, .mud-table-pagination';
           const found = [];
           for (const el of root.querySelectorAll('tbody tr.mud-table-row, [style*="cursor"], .cursor-pointer, .mud-list-item-clickable')) {
@@ -43,7 +43,8 @@ public static class RecordLinks
         for (var attempt = 0; attempt < 10; attempt++)
         {
             var hrefs = await page.EvaluateAsync<string[]>(
-                "() => [...document.querySelectorAll('a[href]')].map(a => a.pathname)");
+                // content only, the shell links records too
+                "() => [...(document.querySelector('#inhalt') || document).querySelectorAll('a[href]')].map(a => a.pathname)");
             var hit = hrefs.FirstOrDefault(h => RouteCatalog.IsDetailPath(h, prefix));
             if (hit is not null)
                 return hit;

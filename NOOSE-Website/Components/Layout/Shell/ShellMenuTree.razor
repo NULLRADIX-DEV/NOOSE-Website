@@ -10,7 +10,7 @@
     @if (Open)
     {
         <ul>
-            @foreach (var entry in Viewer.Entries(NavArea.Primary))
+            @foreach (var entry in Fixed)
             {
                 @Entry(entry)
             }
@@ -67,6 +67,10 @@
 
     // the personal area sits in the account menu
     private NavArea[] Areas => Viewer.PartnerEntries.Count > 0 ? [NavArea.Partner] : NavAreaCatalog.Areas;
+
+    // fixed, like row one
+    private IEnumerable<NavEntry> Fixed
+        => NavAreaCatalog.ListedEntries(NavArea.Primary).Where(e => e.Section == NavSection.Primary || Viewer.Allowed(e));
 
     private NavEntry? Page => Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri));
 

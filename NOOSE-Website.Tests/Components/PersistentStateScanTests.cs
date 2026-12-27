@@ -31,7 +31,7 @@ public sealed class PersistentStateScanTests
         Assert.Matches(PersistentSnapshot, Source("Components/Layout/MainLayout.razor"));
 
         // one persisted copy
-        foreach (var child in new[] { "Components/Layout/NavMenu.razor", "Components/Layout/NotificationBell.razor" })
+        foreach (var child in new[] { "Components/Layout/Shell/ShellFavorites.razor", "Components/Layout/NotificationBell.razor" })
         {
             var text = Source(child);
             Assert.True(text.Contains("LayoutSnapshotLoader", StringComparison.Ordinal),
