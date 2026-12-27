@@ -1,0 +1,90 @@
+using System.Globalization;
+
+namespace NOOSE_Website.E2E;
+
+/// <summary>Computed style and box of one element, as the browser shows it.</summary>
+public sealed record ShownElement(string Font, double SizePx, string Weight, string Color, double Left, double Top, double Height);
+
+/// <summary>Expected look of one element at 1440×900; a null field is not checked.</summary>
+public sealed record MockupValue(
+    string Page, string Selector, string? Font = null, double? SizePx = null, string? Weight = null, string? Color = null,
+    double? Left = null, double? Top = null, double? Height = null)
+{
+    private const double PositionTolerance = 1;
+    private const double SizeTolerance = 0.1;
+
+    /// <summary>One line per field that is off, or one line naming the missing selector.</summary>
+    public IEnumerable<string> Differences(ShownElement? shown)
+    {
+        if (shown is null)
+        {
+            yield return $"{Selector}: missing";
+            yield break;
+        }
+        if (Font is not null && !string.Equals(Font, shown.Font, StringComparison.OrdinalIgnoreCase))
+            yield return Line("font", Font, shown.Font);
+        if (SizePx is { } size && Math.Abs(size - shown.SizePx) > SizeTolerance)
+            yield return Line("size", size, shown.SizePx);
+        if (Weight is not null && Weight != shown.Weight)
+            yield return Line("weight", Weight, shown.Weight);
+        if (Color is not null && Color != shown.Color)
+            yield return Line("colour", Color, shown.Color);
+        if (Left is { } left && Math.Abs(left - shown.Left) > PositionTolerance)
+            yield return Line("left", left, shown.Left);
+        if (Top is { } top && Math.Abs(top - shown.Top) > PositionTolerance)
+            yield return Line("top", top, shown.Top);
+        if (Height is { } height && Math.Abs(height - shown.Height) > PositionTolerance)
+            yield return Line("height", height, shown.Height);
+    }
+
+    private string Line(string field, object expected, object actual)
+        => string.Create(CultureInfo.InvariantCulture, $"{Selector}: {field} is {actual}, expected {expected}");
+}
+
+/// <summary>The measured values each rebuilt page has to show.</summary>
+public static class MockupValues
+{
+    /// <summary>Rows with this page are checked everywhere.</summary>
+    private const string Everywhere = "all";
+
+    private const string Flex = "Roboto Flex";
+    private const string Inter = "Inter";
+    private const string Grotesk = "Space Grotesk";
+    private const string Near = "rgb(250, 250, 251)";
+    private const string Mid = "rgb(132, 132, 139)";
+
+    public static IReadOnlyList<MockupValue> All { get; } =
+    [
+        new(Everywhere, "#kopf", Left: 0, Top: 0, Height: 100),
+        new(Everywhere, ".marke", Flex, 28, "800", Near, Left: 32, Top: 12, Height: 40),
+        new(Everywhere, "#zeile-1 .an", Flex, 17, "740", Near, Top: 12, Height: 40),
+        new(Everywhere, "#zeile-1 button:not(.an)", Flex, 17, "500", Mid, Top: 12, Height: 40),
+        new(Everywhere, "#zeile-2 .an", Flex, 15, "740", Near, Top: 52, Height: 34),
+        new(Everywhere, "#register > :first-child", Left: 32, Top: 124),
+        new(Everywhere, "#register li a", Inter, 15, "400", Left: 32, Height: 24),
+        new(Everywhere, "#register h2", Grotesk, 11.2, "600", Mid, Left: 32),
+        new(Everywhere, "main", Left: 296),
+        new(Everywhere, ".leiste", Left: 0, Top: 848, Height: 52),
+
+        new("/personen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/personen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/personen", ".zeile .stufe", Inter, 15, "400"),
+        new("/personen", ".zeile .wo", Inter, 15, "400"),
+        new("/personen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/personen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/personen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/personen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/personen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
+        new("/dashboard", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/dashboard", ".wichtig h2", Flex, 18, "640", Near, Left: 296),
+        new("/dashboard", ".wichtig i", Left: 296, Height: 8),
+        new("/dashboard", ".werte b", Flex, 36, Color: Near),
+        new("/dashboard", ".eintrag .t", Flex, 17, Color: Near),
+    ];
+
+    /// <summary>The shared rows plus the rows of this page.</summary>
+    public static IReadOnlyList<MockupValue> For(string page)
+        => All.Where(v => v.Page == Everywhere || v.Page == page).ToList();
+}

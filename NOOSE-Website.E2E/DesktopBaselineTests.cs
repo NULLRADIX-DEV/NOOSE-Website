@@ -100,19 +100,9 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     private const string HiddenSinceMaster = "";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
-    private static readonly Dictionary<string, string> RedesignedSinceMaster = new(StringComparer.Ordinal)
-    {
-        ["/einstellungen"] = "section rail redesigned, the page scrolls as a whole",
-        ["/kasse"] = "section rail redesigned, the page scrolls as a whole",
-        ["/personen/{id}"] = "section rail and record card redesigned; secondary actions in a drop menu; quick create button for writers",
-        ["/dashboard"] = "card grid and onboarding progress redesigned",
-        ["/personen"] = "icon-only buttons with tooltips; secondary actions in a drop menu; quick create button for writers",
-        ["/fraktionen"] = "icon-only buttons with tooltips; secondary actions in a drop menu; quick create button for writers",
-        ["/aufgaben"] = "icon-only buttons with tooltips",
-        ["/"] = "grouped public tab bar",
-        ["/gesucht"] = "grouped public tab bar",
-        ["/portal"] = "grouped public tab bar",
-    };
+    private static readonly Dictionary<string, string> RedesignedSinceMaster = _targets.Keys
+        .Where(RouteCatalog.IsInternal)
+        .ToDictionary(route => route, _ => "internal area rebuilt in the Nullradix design", StringComparer.Ordinal);
 
     /// <summary>Regions still English on master, masked until merged.</summary>
     private static readonly string[] MaskedSinceMaster = [".mud-table-pagination"];

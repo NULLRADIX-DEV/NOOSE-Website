@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 
 namespace NOOSE_Website.E2E;
@@ -60,6 +61,19 @@ public static class RouteCatalog
         var rest = path[prefix.Length..];
         return rest.Length > 0 && !rest.Contains('/') && !StaticRoutes().Contains(path, StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>True when the page behind a route template renders in the default, internal layout.</summary>
+    public static bool IsInternal(string template)
+    {
+        var shape = Shape(template);
+        var page = typeof(NOOSE_Website.Components.App).Assembly.GetTypes().FirstOrDefault(t =>
+            t.GetCustomAttributes<RouteAttribute>(inherit: false)
+                .Any(a => Shape(a.Template).Equals(shape, StringComparison.OrdinalIgnoreCase)));
+        return page is not null && page.GetCustomAttribute<LayoutAttribute>(inherit: false) is null;
+    }
+
+    // parameter names differ
+    private static string Shape(string template) => Regex.Replace(template, @"\{[^}]*\}", "{}");
 
     private static IReadOnlyList<string> LoadStaticRoutes()
     {
