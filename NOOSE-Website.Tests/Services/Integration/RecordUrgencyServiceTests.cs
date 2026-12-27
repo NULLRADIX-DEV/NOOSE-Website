@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Caching.Memory;
-using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Warrants;
