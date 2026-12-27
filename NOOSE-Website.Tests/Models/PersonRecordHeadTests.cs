@@ -3,6 +3,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Scenes;
 
 namespace NOOSE_Website.Tests.Models;
 
@@ -100,8 +101,11 @@ public sealed class PersonRecordHeadTests
         person.Aliases.Add(new PersonAlias { AliasName = "Ghost" });
         var data = new PersonRecordData { Relations = [], Links = new List<LinkDisplay>() };
 
-        var sections = PersonEntries.BySection(person, data, null, null, null, true,
-            Links(new("p1", "Milo Varga", IsPartner: true, VisibleTabs: new HashSet<string> { "steckbrief" })));
+        var links = Links(new("p1", "Milo Varga", IsPartner: true, VisibleTabs: new HashSet<string> { "steckbrief" }));
+        var picture = PersonPicture.For(person, links, profileLoaded: true);
+
+        var sections = PersonEntries.BySection(person, picture, data, null, null, null, true, links);
+        Assert.Equal(1, PersonEntries.Counts(person, picture, data, null, null, null, true, links)["steckbrief"]);
 
         Assert.Equal(["steckbrief"], sections.Keys.Where(k => k is "steckbrief" or "verknuepfungen" or "fotos").ToArray());
         Assert.Equal("Ghost", Assert.Single(sections["steckbrief"]).Title);
@@ -114,13 +118,66 @@ public sealed class PersonRecordHeadTests
         Assert.Equal("/personen/p1?tab=aussehen", PersonEntries.Appearance("p1", null, mayWrite: true)!.Href);
     }
 
+    [Theory]
+    [InlineData("fotos")]
+    [InlineData("steckbrief")]
+    public void A_picture_is_made_only_of_what_the_viewer_sees(string released)
+    {
+        var person = new Person
+        {
+            Id = "p1", Name = "Milo Varga", ThreatScore = 40,
+            Look = new PersonLook { Hair = HairStyle.Short, Beard = BeardStyle.Goatee }.ToJson(),
+        };
+        person.Photos.Add(new PersonPhoto { Id = "f1", OriginalName = "a.png", CreatedAt = Now });
+        var context = new PersonSectionContext("p1", "Milo Varga", IsPartner: true, VisibleTabs: new HashSet<string> { released });
+        var links = Links(context);
+        var picture = PersonPicture.For(person, links, profileLoaded: true);
+
+        var scenes = PersonSections.All.Select(s => PersonEntries.SectionScene(s.Slug, picture))
+            .Append(picture.Portrait)
+            .Concat(PersonEntries.BySection(person, picture, new PersonRecordData(), null, null, null, true, links)
+                .SelectMany(s => s.Value).Select(e => e.Scene).OfType<Scene>())
+            .Select(s => s.ToAttribute())
+            .ToList();
+
+        if (released == "fotos")
+        {
+            Assert.DoesNotContain(scenes, s => s.Contains("\"look\"", StringComparison.Ordinal));
+            Assert.Contains(scenes, s => s.Contains("/dateien/personen/foto/f1", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.DoesNotContain(scenes, s => s.Contains("/dateien/personen/foto/", StringComparison.Ordinal));
+            Assert.Contains(scenes, s => s.Contains("\"look\"", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_hundred_contacts_keep_the_chapter_small()
+    {
+        var relations = Enumerable.Range(0, 100)
+            .Select(i => new RelationDisplay($"r{i}", RelationType.Ally, new string('n', 300), $"o{i}",
+                $"Kontakt Nummer {i} mit langem Namen", $"P-{i}"))
+            .ToList();
+
+        var entries = PersonEntries.Ties(relations, [], PersonEntries.ChapterLimit);
+        var chapter = PersonEntries.Web(entries.Select(e => (e.Title, e.Href)).ToList(), -1);
+
+        Assert.Equal(PersonEntries.ChapterLimit, entries.Count);
+        Assert.True(entries.Sum(e => e.Scene!.ToAttribute().Length) + chapter.ToAttribute().Length < 60 * 1024);
+        // a search hit far down still stands in its own web
+        var last = PersonEntries.Ties(relations, [])[99].Scene!;
+        Assert.Contains("Kontakt Nummer 99 ", last.ToAttribute(), StringComparison.Ordinal);
+        Assert.True(last.Labels!.Count <= PersonEntries.DrawnLimit);
+    }
+
     [Fact]
     public void A_photo_entry_opens_full_screen()
     {
         var person = new Person { Id = "p1" };
         person.Photos.Add(new PersonPhoto { Id = "f1", OriginalName = "a\"<b>.png", CreatedAt = Now });
 
-        var entry = Assert.Single(PersonEntries.Photos(person));
+        var entry = Assert.Single(PersonEntries.Photos([.. person.Photos]));
 
         Assert.True(entry.Large);
         Assert.Equal("vorschau", entry.Scene!.Kind);

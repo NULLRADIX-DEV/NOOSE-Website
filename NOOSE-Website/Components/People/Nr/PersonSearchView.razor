@@ -18,8 +18,8 @@
 @code {
     [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
 
-    /// <summary>The entries of each section the viewer gets.</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<SectionEntries> Sections { get; set; } = [];
+    /// <summary>Builds the entries of each section; asked only once something is typed.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<SectionEntries>> Sections { get; set; } = default!;
 
     /// <summary>True while the page still loads what is searched.</summary>
     [Parameter] public bool Loading { get; set; }
@@ -27,10 +27,14 @@
     [Parameter] public NOOSE_Website.Models.Scenes.Scene? Scene { get; set; }
 
     private string? _search;
+    private IReadOnlyList<SectionEntries>? _built;
+
+    // the page draws again when its data changed
+    protected override void OnParametersSet() => _built = null;
 
     private ChapterView View => new("suche", "In dieser Akte suchen", Scene: Scene);
 
-    private List<EntryView> Hits => RecordPageSearch.Find(Sections, _search)
+    private List<EntryView> Hits => RecordPageSearch.Find(_built ??= Sections(), _search)
         .SelectMany(s => s.Entries.Select(e => e with { Meta = s.Section.Name, Href = e.Href ?? s.Section.Href, Large = false }))
         .ToList();
 }

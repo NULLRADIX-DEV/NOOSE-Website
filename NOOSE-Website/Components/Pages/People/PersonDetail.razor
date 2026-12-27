@@ -31,6 +31,7 @@
 @inject IRecordKeeperService Keepers
 @inject IRecencyService Recency
 @inject ITagService TagService
+@inject IJSRuntime JS
 @implements IAsyncDisposable
 
 @* the frame: loads the record, then shows the overview, the search inside it or one section *@
@@ -49,7 +50,7 @@
         <BlankLines Count="4" />
     </section>
 }
-else if (_person is null || view.Active is null || view.Context is null || view.Head is null)
+else if (_person is null || view.Active is null || view.Context is null || view.Head is null || view.Picture is null)
 {
     <section class="kapitel start seite">
         <p class="lead" role="alert">Akte nicht gefunden oder nicht zugänglich (vielleicht eingestuft).</p>
@@ -64,12 +65,12 @@ else if (view.Active.Slug == PersonSections.Overview)
 }
 else if (view.Active.Slug == PersonSections.Search)
 {
-    <PersonSearchView @key="@($"{_person.Id}:inhalt")" Name="@_person.Name" Sections="view.Entries" Loading="@(!RecordLoaded)"
-                      Scene="@(PersonEntries.Portrait(TabOn("steckbrief") ? PersonLook.Parse(_person.Look) : null, TabOn("fotos") ? PersonEntries.NewestPhoto(_person) : null))" />
+    <PersonSearchView @key="@($"{_person.Id}:inhalt")" Name="@_person.Name" Sections="@(() => SearchEntries(view))"
+                      Loading="@(!RecordLoaded)" Scene="@view.Picture.Portrait" />
 }
 else
 {
-    <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}")" Link="view.Active" Person="_person" User="_user" IsPartner="_isPartner"
+    <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}")" Link="view.Active" Person="_person" Picture="view.Picture" User="_user" IsPartner="_isPartner"
                        ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" MayInline="_mayInline" Patch="PatchAsync"
                        Changed="NewLoadAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
                        ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden" Since="_since" HistoryKey="_historyKey"
@@ -101,6 +102,8 @@ else
     private ThreatScoreDetail? _detail;
     // section of the last load
     private string? _shownTab;
+    // a section starts at its beginning
+    private bool _toTop;
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
@@ -123,10 +126,7 @@ else
 
     private sealed record PageView(IReadOnlyList<SectionLink> Links, SectionLink? Active = null, PersonSectionContext? Context = null,
         PersonHeadFacts? Head = null, ThreatScoreDetail? Detail = null, IReadOnlyDictionary<string, int>? Counts = null,
-        IReadOnlyList<SectionEntries>? Loaded = null)
-    {
-        public IReadOnlyList<SectionEntries> Entries => Loaded ?? [];
-    }
+        PersonPicture? Picture = null);
 
     private PersonSectionContext ContextOf(Person person)
         => new(person.Id, person.Name, _isPartner, _user.MayWrite(), _visibleTabs, person.IsWanted, _data.Routes is { Count: > 0 });
@@ -136,7 +136,7 @@ else
         => _person is { } person && PersonSections.Find(ContextOf(person), Tab).Slug is PersonSections.Overview or PersonSections.Search;
 
     private bool RecordLoaded
-        => _profileLoaded && _data.Urgent is not null && (!TabOn("historie") || _data.Timeline is not null);
+        => _profileLoaded && _data.Urgent is not null && (!TabOn("historie") || _data.TimelineComplete);
 
     private PageView Compose()
     {
@@ -148,13 +148,24 @@ else
         var links = PersonSections.For(context);
         var active = PersonSections.Find(context, Tab);
         var detail = DetailOf(person);
-        var sections = PersonEntries.BySection(person, _data, _affiliationsLoaded ? _affiliations : null,
+        var picture = PersonPicture.For(person, links, _profileLoaded);
+        var counts = PersonEntries.Counts(person, picture, _data, _affiliationsLoaded ? _affiliations : null,
             TabOn("gefaehrdung") ? detail : null, _historyLoaded ? _classificationHistory : null, _profileLoaded, links);
-        var loaded = links.Where(l => sections.ContainsKey(l.Slug))
+        return new PageView(links, active, context, PersonFacts.Choose(FactsOf(person), DateTime.UtcNow), detail, counts, picture);
+    }
+
+    // built only when the search asks
+    private IReadOnlyList<SectionEntries> SearchEntries(PageView view)
+    {
+        if (_person is not { } person || view.Picture is null)
+        {
+            return [];
+        }
+        var sections = PersonEntries.BySection(person, view.Picture, _data, _affiliationsLoaded ? _affiliations : null,
+            TabOn("gefaehrdung") ? view.Detail : null, _historyLoaded ? _classificationHistory : null, _profileLoaded, view.Links);
+        return view.Links.Where(l => sections.ContainsKey(l.Slug))
             .Select(l => new SectionEntries(l, l.Slug == "steckbrief" ? [.. sections[l.Slug], .. DescriptionEntry(person)] : sections[l.Slug]))
             .ToList();
-        return new PageView(links, active, context, PersonFacts.Choose(FactsOf(person), DateTime.UtcNow), detail,
-            sections.ToDictionary(s => s.Key, s => s.Value.Count), loaded);
     }
 
     private static IEnumerable<EntryView> DescriptionEntry(Person person)
@@ -458,9 +469,28 @@ else
             return;
         }
         _shownTab = Tab;
+        _toTop = true;
         if (ShowsRecord)
         {
             await ReloadRecordAsync();
+        }
+    }
+
+    // only the query changed, so the router keeps the place
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_toTop)
+        {
+            return;
+        }
+        _toTop = false;
+        try
+        {
+            await JS.InvokeVoidAsync("scrollTo", new { top = 0, behavior = "instant" });
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            /* the place stays */
         }
     }
 
@@ -616,8 +646,21 @@ else
         }
         if (TabOn("historie"))
         {
-            yield return Extra("timeline", c => TimelineService.GetTimelineAsync(nameof(Person), id, user, c),
-                timeline => data.Timeline = timeline, () => data.Timeline = []);
+            // the overview shows a few, only the search reads them all
+            var all = _person is { } person && PersonSections.Find(ContextOf(person), Tab).Slug == PersonSections.Search;
+            yield return Extra("timeline", c => all
+                    ? TimelineService.GetTimelineAsync(nameof(Person), id, user, c)
+                    : TimelineService.GetNewestAsync(nameof(Person), id, user, PersonOverview.RecentShown, c),
+                timeline =>
+                {
+                    data.Timeline = timeline;
+                    data.TimelineComplete = all;
+                },
+                () =>
+                {
+                    data.Timeline = [];
+                    data.TimelineComplete = all;
+                });
         }
         if (TabOn("doks"))
         {

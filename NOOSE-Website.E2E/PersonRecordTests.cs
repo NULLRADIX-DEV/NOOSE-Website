@@ -98,6 +98,31 @@ public sealed class PersonRecordTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task A_section_opens_at_its_beginning()
+    {
+        var (page, path) = await OpenAsync();
+        try
+        {
+            await page.EvaluateAsync("() => window.scrollTo({ top: 1500, behavior: 'instant' })");
+            await page.WaitForFunctionAsync("() => window.scrollY > 400", null, Wait);
+
+            await page.Locator($"#register a[href='{path}?tab=fotos']").ClickAsync();
+
+            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToHaveCountAsync(1, Counted);
+            await page.WaitForFunctionAsync(
+                "() => window.scrollY < 5 && document.querySelector('#inhalt h1').getBoundingClientRect().top >= 0", null, Wait);
+
+            await page.GoBackAsync();
+            await Assertions.Expect(page.Locator(Loaded)).ToHaveCountAsync(1, Counted);
+            await page.WaitForFunctionAsync("() => window.scrollY < 5", null, Wait);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task Record_to_record_navigation_shows_the_new_person_and_picture()
     {
         var page = await fixture.NewPageAsync(1440, 900);

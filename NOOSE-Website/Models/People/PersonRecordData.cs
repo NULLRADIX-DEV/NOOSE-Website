@@ -18,6 +18,9 @@ public sealed class PersonRecordData
     public IReadOnlyList<RelationDisplay>? Relations { get; set; }
     public IReadOnlyList<LinkDisplay>? Links { get; set; }
     public IReadOnlyList<TimelineEntry>? Timeline { get; set; }
+
+    /// <summary>False while <see cref="Timeline"/> holds only the newest entries.</summary>
+    public bool TimelineComplete { get; set; }
     public IReadOnlyList<PersonDocDisplay>? Docs { get; set; }
     public IReadOnlyList<ObservationDisplay>? Observations { get; set; }
     public IReadOnlyList<Comment>? Comments { get; set; }

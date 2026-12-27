@@ -151,6 +151,9 @@
 
     [Parameter, EditorRequired] public Person Person { get; set; } = default!;
 
+    /// <summary>What the stage may be given.</summary>
+    [Parameter, EditorRequired] public PersonPicture Picture { get; set; } = default!;
+
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     [Parameter] public bool IsPartner { get; set; }
@@ -189,7 +192,7 @@
     private ChapterView View => new(Link.Slug, Link.Name,
         Scene: Link.Slug == "aussehen" && _draftLook is not null
             ? Scenes.Portrait(_draftLook)
-            : PersonEntries.SectionScene(Link.Slug, Person, ProfileLoaded ? Person.Locations : []));
+            : PersonEntries.SectionScene(Link.Slug, Picture));
 
     private string? Of(PersonField field) => PersonFieldFormat.Of(field, PersonInput.From(Person));
 

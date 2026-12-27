@@ -15,9 +15,57 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.People;
 
+/// <summary>What a person's pictures may be made of: only what the viewer's sections show.</summary>
+public sealed class PersonPicture
+{
+    private PersonPicture()
+    {
+    }
+
+    /// <summary>Set with the section "steckbrief".</summary>
+    public PersonLook? Look { get; private init; }
+
+    /// <summary>Newest first; empty without the section "fotos".</summary>
+    public IReadOnlyList<PersonPhoto> Photos { get; private init; } = [];
+
+    /// <summary>Loaded places, set with the section "orte".</summary>
+    public IReadOnlyList<PersonLocation> Locations { get; private init; } = [];
+
+    /// <summary>Set with the section "gefaehrdung".</summary>
+    public int? Score { get; private init; }
+
+    /// <summary>Stands in the head of everyone who opens the record.</summary>
+    public Classification Classification { get; private init; }
+
+    public static PersonPicture For(Person person, IReadOnlyList<SectionLink> links, bool profileLoaded)
+    {
+        bool Shows(string slug) => links.Any(l => l.Slug == slug);
+        return new PersonPicture
+        {
+            Look = Shows("steckbrief") ? PersonLook.Parse(person.Look) : null,
+            Photos = Shows("fotos") ? person.Photos.OrderByDescending(p => p.CreatedAt).ToList() : [],
+            Locations = Shows("orte") && profileLoaded ? person.Locations : [],
+            Score = Shows("gefaehrdung") ? person.ThreatScore : null,
+            Classification = person.Classification,
+        };
+    }
+
+    /// <summary>The head in profile; else the newest photo; else the question mark.</summary>
+    public Scene Portrait
+        => Look is { Drawable: true } ? Scenes.Scenes.Portrait(Look)
+            : Photos.Count > 0 ? PersonEntries.PhotoScene(Photos[0])
+            : Scenes.Scenes.Figure("frage");
+}
+
 /// <summary>Turns what a person page has loaded into entries with their pictures; plain text only.</summary>
 public static class PersonEntries
 {
+    /// <summary>Entries a chapter lists before the rest is only named.</summary>
+    public const int ChapterLimit = 8;
+
+    /// <summary>Contacts, pins and parts one picture draws at most.</summary>
+    public const int DrawnLimit = 12;
+
     private const int TextLimit = 600;
 
     /// <summary>Long text without markup and mentions, cut without splitting a sign; null when empty.</summary>
@@ -40,19 +88,23 @@ public static class PersonEntries
         return local.ToString(local.Year == DateTime.Now.Year ? "dd.MM." : "dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Address of the newest photo.</summary>
-    public static PersonPhoto? NewestPhoto(Person person) => person.Photos.OrderByDescending(p => p.CreatedAt).FirstOrDefault();
-
     public static string PhotoUrl(PersonPhoto photo) => $"/dateien/personen/foto/{photo.Id}";
 
-    /// <summary>The head in profile; else the newest photo; else the question mark.</summary>
-    public static Scene Portrait(PersonLook? look, PersonPhoto? photo)
-        => look is { Drawable: true } ? Scenes.Scenes.Portrait(look)
-            : photo is not null ? PhotoScene(photo)
-            : Scenes.Scenes.Figure("frage");
-
-    private static Scene PhotoScene(PersonPhoto photo)
+    public static Scene PhotoScene(PersonPhoto photo)
         => Scenes.Scenes.Photo(PhotoUrl(photo), photo.OriginalName, Date(photo.CreatedAt));
+
+    /// <summary>The web around the record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
+    public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
+    {
+        var start = current < 0 ? 0 : current / DrawnLimit * DrawnLimit;
+        return Scenes.Scenes.Web(contacts.Skip(start).Take(DrawnLimit).ToList(), current < 0 ? -1 : current - start);
+    }
+
+    private static Scene Map(IReadOnlyList<MapPin> pins, int current)
+    {
+        var start = current / DrawnLimit * DrawnLimit;
+        return Scenes.Scenes.Map(pins.Skip(start).Take(DrawnLimit).ToList(), current - start);
+    }
 
     /// <summary>Vehicles, phones and weapons.</summary>
     public static List<EntryView> Things(Person person)
@@ -85,10 +137,8 @@ public static class PersonEntries
     public static EntryView? Tags(IReadOnlyList<Tag> tags)
         => tags.Count == 0 ? null : new EntryView(string.Join(", ", tags.Select(t => t.Name)), "Tags");
 
-    public static List<EntryView> Photos(Person person)
-        => person.Photos.OrderByDescending(p => p.CreatedAt)
-            .Select(p => new EntryView(p.OriginalName, Date(p.CreatedAt), Scene: PhotoScene(p), Large: true))
-            .ToList();
+    public static List<EntryView> Photos(IReadOnlyList<PersonPhoto> photos)
+        => photos.Select(p => new EntryView(p.OriginalName, Date(p.CreatedAt), Scene: PhotoScene(p), Large: true)).ToList();
 
     /// <summary>One entry per part of the score, each lighting its share of the ring.</summary>
     public static List<EntryView> Reasons(ThreatScoreDetail? detail, int? score)
@@ -98,7 +148,7 @@ public static class PersonEntries
             return [];
         }
         var parts = detail.PartialScores.Where(p => p.Points > 0).ToList();
-        var shares = parts.Select(p => (int)Math.Round(p.Points)).ToList();
+        var shares = Shares(detail);
         return parts.Select((p, i) => new EntryView(p.Name,
                 $"{p.Points.ToString("0.#", CultureInfo.GetCultureInfo("de-DE"))} Punkte",
                 p.Driver.Count == 0 ? null : string.Join(", ", p.Driver),
@@ -106,16 +156,24 @@ public static class PersonEntries
             .ToList();
     }
 
-    /// <summary>Relations and links, newest relations first, with the web around the record.</summary>
-    public static List<EntryView> Ties(IReadOnlyList<RelationDisplay> relations, IReadOnlyList<LinkDisplay> links)
+    /// <summary>The parts of the ring.</summary>
+    public static List<int> Shares(ThreatScoreDetail? detail)
+        => detail?.PartialScores.Where(p => p.Points > 0).Take(DrawnLimit).Select(p => (int)Math.Round(p.Points)).ToList() ?? [];
+
+    /// <summary>Relations and links, newest relations first; all of them are contacts, <paramref name="take"/> become entries.</summary>
+    public static List<EntryView> Ties(IReadOnlyList<RelationDisplay> relations, IReadOnlyList<LinkDisplay> links,
+        int take = int.MaxValue)
     {
-        var ties = relations.Select(r => (Entry: new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type),
-                Plain(r.Note), Href: $"/personen/{Uri.EscapeDataString(r.OtherPersonId)}"), r.OtherPersonName))
-            .Concat(links.Select(l => (Entry: new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType),
-                l.Label, Href: Scene.LocalAddress(l.Href)), l.OtherDesignation)))
+        var contacts = relations.Select(r => (Name: r.OtherPersonName, Href: (string?)$"/personen/{Uri.EscapeDataString(r.OtherPersonId)}"))
+            .Concat(links.Select(l => (Name: l.OtherDesignation, Href: Scene.LocalAddress(l.Href))))
             .ToList();
-        var contacts = ties.Select(t => (t.Item2, t.Entry.Href)).ToList();
-        return ties.Select((t, i) => t.Entry with { Scene = Scenes.Scenes.Web(contacts, i) }).ToList();
+        var entries = relations.Take(take)
+            .Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), Plain(r.Note),
+                Href: $"/personen/{Uri.EscapeDataString(r.OtherPersonId)}"))
+            .Concat(links.Take(Math.Max(0, take - relations.Count))
+                .Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
+                    Href: Scene.LocalAddress(l.Href))));
+        return entries.Select((e, i) => e with { Scene = Web(contacts, i) }).ToList();
     }
 
     public static List<EntryView> Affiliations(IReadOnlyList<PersonAffiliation> affiliations)
@@ -129,17 +187,17 @@ public static class PersonEntries
         => affiliation.Type == nameof(PersonGroup) ? $"/personengruppen/{affiliation.Id}" : $"/fraktionen/{affiliation.Id}";
 
     /// <summary>Known places; the map counts over the places that have a pin.</summary>
-    public static List<EntryView> Places(IReadOnlyList<PersonLocation> locations)
+    public static List<EntryView> Places(IReadOnlyList<PersonLocation> locations, int take = int.MaxValue)
     {
         var pins = Pins(locations);
-        var at = 0;
-        return locations.Select(l => new EntryView(l.Text, Sub: l.Note,
-                Scene: MapPlaces.Find(l.Text) is null ? null : Scenes.Scenes.Map(pins, at++)))
+        return locations.Take(take).Select(l => new EntryView(l.Text, Sub: l.Note,
+                Scene: MapPlaces.Find(l.Text) is { } pin ? Map(pins, pins.IndexOf(pin)) : null))
             .ToList();
     }
 
+    /// <summary>Each pin once.</summary>
     public static List<MapPin> Pins(IReadOnlyList<PersonLocation> locations)
-        => locations.Select(l => MapPlaces.Find(l.Text)).OfType<MapPin>().ToList();
+        => locations.Select(l => MapPlaces.Find(l.Text)).OfType<MapPin>().Distinct().ToList();
 
     /// <summary>Newest first; the path has one knot per entry.</summary>
     public static List<EntryView> Timeline(IReadOnlyList<TimelineEntry> entries, int take = int.MaxValue)
@@ -204,30 +262,67 @@ public static class PersonEntries
     public static List<EntryView> Routes(IReadOnlyList<DrugRoute> routes)
         => routes.Select(r => new EntryView(r.Designation, Href: $"/drogenrouten/{r.Id}")).ToList();
 
-    /// <summary>Photos, docs, evidence and orders, newest first.</summary>
-    public static List<EntryView> Papers(Person person, IReadOnlyList<PersonDocDisplay> docs,
-        IReadOnlyList<EvidenceEntryDisplay> evidence, IReadOnlyList<WarrantView> warrants, bool photos, int take)
+    /// <summary>Photos, docs, evidence and orders, newest first; only the shown ones are built.</summary>
+    public static List<EntryView> Papers(string personId, IReadOnlyList<PersonPhoto> photos, IReadOnlyList<PersonDocDisplay> docs,
+        IReadOnlyList<EvidenceEntryDisplay> evidence, IReadOnlyList<WarrantView> warrants, int take)
     {
+        var newestPhotos = photos.OrderByDescending(p => p.CreatedAt).Take(take).ToList();
+        var newestDocs = docs.OrderByDescending(d => d.Doc.Timestamp).Take(take).ToList();
+        var newestEvidence = evidence.OrderByDescending(e => e.Entry.Timestamp).Take(take).ToList();
+        var newestWarrants = warrants.OrderByDescending(w => w.Warrant.CreatedAt).Take(take).ToList();
+
         var all = new List<(DateTime At, EntryView Entry)>();
-        if (photos)
-        {
-            var shown = person.Photos.OrderByDescending(p => p.CreatedAt).ToList();
-            all.AddRange(Photos(person).Select((e, i) => (shown[i].CreatedAt, e with { Meta = "Foto", Sub = Date(shown[i].CreatedAt) })));
-        }
-        all.AddRange(Docs(person.Id, docs).Select((e, i) => (docs[i].Doc.Timestamp, e with { Meta = "Dok", Sub = e.Meta, More = null })));
-        all.AddRange(Evidence(evidence).Select((e, i) => (evidence[i].Entry.Timestamp, e)));
-        all.AddRange(Warrants(warrants).Select((e, i) => (warrants[i].Warrant.CreatedAt, e)));
+        all.AddRange(Photos(newestPhotos).Select((e, i) => (newestPhotos[i].CreatedAt, e with { Meta = "Foto", Sub = e.Meta })));
+        all.AddRange(Docs(personId, newestDocs).Select((e, i) => (newestDocs[i].Doc.Timestamp, e with { Meta = "Dok", Sub = e.Meta, More = null })));
+        all.AddRange(Evidence(newestEvidence).Select((e, i) => (newestEvidence[i].Entry.Timestamp, e)));
+        all.AddRange(Warrants(newestWarrants).Select((e, i) => (newestWarrants[i].Warrant.CreatedAt, e)));
         return all.OrderByDescending(x => x.At).Take(take).Select(x => x.Entry).ToList();
     }
 
-    /// <summary>Entries of every section that has its data loaded, among those the viewer gets.</summary>
-    public static Dictionary<string, List<EntryView>> BySection(Person person, PersonRecordData data,
+    /// <summary>Numbers behind the side list, read off the loaded lists; a section without its data has none.</summary>
+    public static Dictionary<string, int> Counts(Person person, PersonPicture picture, PersonRecordData data,
+        IReadOnlyList<PersonAffiliation>? affiliations, ThreatScoreDetail? detail,
+        IReadOnlyList<ClassificationHistory>? history, bool profileLoaded, IReadOnlyList<SectionLink> links)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        void Add(string slug, int? count)
+        {
+            if (count is { } value && links.Any(l => l.Slug == slug))
+            {
+                counts[slug] = value;
+            }
+        }
+
+        Add("fotos", picture.Photos.Count);
+        Add("zugehoerigkeit", affiliations?.Count);
+        Add("einstufung", history?.Count);
+        if (profileLoaded)
+        {
+            Add("steckbrief", person.Vehicles.Count + person.PhoneNumbers.Count + person.Weapons.Count + person.Aliases.Count);
+            Add("orte", person.Locations.Count);
+        }
+        Add("aussehen", picture.Look?.Describe() is { Length: > 0 } ? 1 : null);
+        Add("gefaehrdung", detail?.PartialScores.Count(p => p.Points > 0));
+        Add("verknuepfungen", data.Relations?.Count + data.Links?.Count);
+        // the newest few say nothing about the number
+        Add("historie", data.TimelineComplete ? data.Timeline?.Count : null);
+        Add("doks", data.Docs?.Count);
+        Add("ueberwachung", data.Observations?.Count);
+        Add("kommentare", data.Comments?.Count);
+        Add("asservate", data.Evidence?.Count);
+        Add("anordnungen", data.Warrants?.Count);
+        Add("drogenrouten", data.Routes?.Count);
+        return counts;
+    }
+
+    /// <summary>Entries of every section that has its data loaded, for the search inside the record.</summary>
+    public static Dictionary<string, List<EntryView>> BySection(Person person, PersonPicture picture, PersonRecordData data,
         IReadOnlyList<PersonAffiliation>? affiliations, ThreatScoreDetail? detail,
         IReadOnlyList<ClassificationHistory>? history, bool profileLoaded, IReadOnlyList<SectionLink> links)
     {
         var sections = new Dictionary<string, List<EntryView>>(StringComparer.Ordinal)
         {
-            ["fotos"] = Photos(person),
+            ["fotos"] = Photos(picture.Photos),
         };
         if (affiliations is not null)
         {
@@ -243,13 +338,13 @@ public static class PersonEntries
             sections["steckbrief"] = [.. Things(person), .. Aliases(person)];
             sections["orte"] = Places(person.Locations);
         }
-        if (PersonLook.Parse(person.Look)?.Describe() is { Length: > 0 } words)
+        if (picture.Look?.Describe() is { Length: > 0 } words)
         {
             sections["aussehen"] = [new EntryView(words, "Aussehen")];
         }
         if (detail is not null)
         {
-            sections["gefaehrdung"] = Reasons(detail, person.ThreatScore);
+            sections["gefaehrdung"] = Reasons(detail, picture.Score);
         }
         if (data.Relations is { } relations && data.Links is { } linked)
         {
@@ -287,26 +382,23 @@ public static class PersonEntries
         return sections.Where(s => offered.Contains(s.Key)).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
     }
 
-    /// <summary>The picture of a section page.</summary>
-    public static Scene SectionScene(string slug, Person person, IReadOnlyList<PersonLocation> locations)
-    {
-        var look = PersonLook.Parse(person.Look);
-        var photo = NewestPhoto(person);
-        return slug switch
+    /// <summary>The picture of a section page, made of what the viewer may see.</summary>
+    public static Scene SectionScene(string slug, PersonPicture picture)
+        => slug switch
         {
-            "steckbrief" => Portrait(look, photo),
-            "aussehen" => Scenes.Scenes.Portrait(look),
-            "fotos" => photo is null ? Portrait(look, null) : PhotoScene(photo),
+            "steckbrief" => picture.Portrait,
+            "aussehen" => Scenes.Scenes.Portrait(picture.Look),
+            "fotos" => picture.Photos.Count > 0 ? PhotoScene(picture.Photos[0]) : picture.Portrait,
             "zusatzfelder" => Scenes.Scenes.Lines(4, -1, true),
-            "gefaehrdung" => person.ThreatScore is { } score ? Scenes.Scenes.Ring(score, [], -1) : Scenes.Scenes.Figure("frage"),
+            "gefaehrdung" => picture.Score is { } score ? Scenes.Scenes.Ring(score, [], -1) : Scenes.Scenes.Figure("frage"),
             "einstufung" => Scenes.Scenes.Steps(ClassificationDisplay.All.Select(ClassificationDisplay.Name).ToList(),
-                ClassificationDisplay.All.ToList().IndexOf(person.Classification)),
-            "oeffentlich" => Scenes.Scenes.Frame("profil", look),
+                ClassificationDisplay.All.ToList().IndexOf(picture.Classification)),
+            "oeffentlich" => Scenes.Scenes.Frame("profil", picture.Look),
             "sachfahndung" => Scenes.Scenes.Figure("wagen"),
             "zugehoerigkeit" => Scenes.Scenes.Figure("gruppe"),
             "entfuehrungen" => Scenes.Scenes.Figure("schellen"),
             "hinweisgeber" => Scenes.Scenes.Figure("umschlag"),
-            "orte" => Scenes.Scenes.Map(Pins(locations), 0),
+            "orte" => Map(Pins(picture.Locations), 0),
             "ueberwachung" => Scenes.Scenes.Figure("auge"),
             "historie" or "doks" or "kommentare" => Scenes.Scenes.Figure("schrift"),
             "ermittlungen" => Scenes.Scenes.Figure("lupe"),
@@ -317,5 +409,4 @@ public static class PersonEntries
             "ki-kurzbrief" => Scenes.Scenes.Lines(5, -1),
             _ => Scenes.Scenes.Figure("knoten"),
         };
-    }
 }

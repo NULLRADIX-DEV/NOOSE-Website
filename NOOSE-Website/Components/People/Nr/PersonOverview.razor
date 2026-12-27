@@ -26,28 +26,28 @@
 
     @if (Shows("steckbrief"))
     {
-        <Chapter View="@(View("steckbrief", "Steckbrief", $"Woran erkennt man {Short}?", PersonEntries.Portrait(Look, Photo)))" Number="1">
-            <PersonProfileChapter Entries="ProfileEntries" Lead="@Lead" MayWrite="Context.MayWrite" Links="@(Group("Steckbrief"))" />
+        <Chapter View="@(View("steckbrief", "Steckbrief", $"Woran erkennt man {Short}?", Picture.Portrait))" Number="1">
+            <PersonProfileChapter Entries="ProfileEntries" Lead="@Lead" MayWrite="Context.MayWrite" Links="@(Group("Steckbrief", ("steckbrief", ThingCount, "Angaben")))" />
         </Chapter>
     }
     @if (Shows("gefaehrdung"))
     {
         var reasons = Reasons;
-        <Chapter View="@(View("gefahr", "Gefahr", $"Wie gefährlich ist {Short}?", reasons?.FirstOrDefault() is null ? PersonEntries.SectionScene("gefaehrdung", Person, []) : Scenes.Ring(Person.ThreatScore ?? 0, Shares, -1)))" Number="2">
-            <PersonHazardChapter Entries="reasons" Score="Person.ThreatScore" Failed="@(Data.Failed.Contains("threat"))" Links="@(Group("Gefahr"))" />
+        <Chapter View="@(View("gefahr", "Gefahr", $"Wie gefährlich ist {Short}?", reasons is { Count: > 0 } ? Scenes.Ring(Person.ThreatScore ?? 0, PersonEntries.Shares(Detail), -1) : PersonEntries.SectionScene("gefaehrdung", Picture)))" Number="2">
+            <PersonHazardChapter Entries="reasons" Score="Person.ThreatScore" Failed="@(Data.Failed.Contains("threat"))" Links="@(Group("Gefahr", ("gefaehrdung", ReasonCount, "Gründe")))" />
         </Chapter>
     }
     @if (Shows("verknuepfungen") || Shows("zugehoerigkeit"))
     {
         var ties = Ties;
         <Chapter View="@(View("umfeld", "Umfeld", $"Mit wem hat {Short} zu tun?", Around(ties)))" Number="3">
-            <PersonTiesChapter Entries="ties" MayWrite="Context.MayWrite" Failed="@(Data.Failed.Contains("ties"))" Links="@(Group("Umfeld"))" />
+            <PersonTiesChapter Entries="ties" MayWrite="Context.MayWrite" Failed="@(Data.Failed.Contains("ties"))" Links="@(TiesLinks)" />
         </Chapter>
     }
     @if (Shows("orte") || Shows("ueberwachung"))
     {
-        <Chapter View="@(View("orte", "Orte", $"Wo trifft man {Short} an?", PersonEntries.SectionScene("orte", Person, ProfileLoaded ? Person.Locations : [])))" Number="4">
-            <PersonPlacesChapter Entries="PlaceEntries" MayWrite="Context.MayWrite" Links="@(Group("Orte"))" />
+        <Chapter View="@(View("orte", "Orte", $"Wo trifft man {Short} an?", PersonEntries.SectionScene("orte", Picture)))" Number="4">
+            <PersonPlacesChapter Entries="PlaceEntries" MayWrite="Context.MayWrite" Links="@(Group("Orte", ("orte", PlaceCount, "Orte")))" />
         </Chapter>
     }
     @if (Shows("historie"))
@@ -60,7 +60,7 @@
     @if (Shows("fotos") || Shows("doks") || Shows("asservate"))
     {
         var papers = Papers;
-        <Chapter View="@(View("unterlagen", "Unterlagen", $"Was liegt zu {Short} vor?", papers?.FirstOrDefault()?.Scene ?? PersonEntries.Portrait(Look, Photo)))" Number="6">
+        <Chapter View="@(View("unterlagen", "Unterlagen", $"Was liegt zu {Short} vor?", papers?.FirstOrDefault()?.Scene ?? Picture.Portrait))" Number="6">
             <PersonPapersChapter Entries="papers" Failed="@PapersFailed" Links="@(Group("Unterlagen"))" />
         </Chapter>
     }
@@ -69,7 +69,8 @@
 @code {
     // newest entries of a chapter
     private const int Shown = 6;
-    private const int RecentShown = 5;
+    /// <summary>Timeline entries the overview asks for.</summary>
+    public const int RecentShown = 5;
 
     [Parameter, EditorRequired] public Person Person { get; set; } = default!;
 
@@ -109,9 +110,7 @@
 
     private string Short => PersonSections.ShortName(Person.Name);
 
-    private PersonLook? Look => Profile ? PersonLook.Parse(Person.Look) : null;
-
-    private PersonPhoto? Photo => Shows("fotos") ? PersonEntries.NewestPhoto(Person) : null;
+    private PersonPicture Picture => PersonPicture.For(Person, Links, ProfileLoaded);
 
     private string Aliases => Profile ? string.Join(", ", Person.Aliases.Select(a => a.AliasName)) : string.Empty;
 
@@ -122,11 +121,40 @@
         ? text
         : null;
 
-    private ChapterView Head => new("ueberblick", "Überblick", Scene: PersonEntries.Portrait(Look, Photo));
+    private ChapterView Head => new("ueberblick", "Überblick", Scene: Picture.Portrait);
 
     private static ChapterView View(string key, string name, string heading, Scene scene) => new(key, name, heading, scene);
 
-    private List<SectionLink> Group(string group) => Links.Where(l => l.Group == group && l.Slug != PersonSections.Edit).ToList();
+    // a section cut short says how much it holds
+    private List<SectionLink> Group(string group, params (string Slug, int Total, string Word)[] cut)
+        => Links.Where(l => l.Group == group && l.Slug != PersonSections.Edit)
+            .Select(l =>
+            {
+                var more = cut.FirstOrDefault(c => c.Slug == l.Slug && c.Total > PersonEntries.ChapterLimit);
+                return more.Slug is null ? l : l with { Name = $"Alle {more.Total} {more.Word}" };
+            })
+            .ToList();
+
+    private int ThingCount => ProfileLoaded ? Person.Vehicles.Count + Person.PhoneNumbers.Count + Person.Weapons.Count : 0;
+
+    private int ReasonCount => Detail?.PartialScores.Count(p => p.Points > 0) ?? 0;
+
+    private int PlaceCount => ProfileLoaded ? Person.Locations.Count : 0;
+
+    private int TieCount => Shows("verknuepfungen") ? (Data.Relations?.Count ?? 0) + (Data.Links?.Count ?? 0) : 0;
+
+    private List<SectionLink> TiesLinks
+    {
+        get
+        {
+            var room = PersonEntries.ChapterLimit - Math.Min(TieCount, PersonEntries.ChapterLimit);
+            // memberships fill the rest of the list, so they may be cut earlier
+            var memberships = Shows("zugehoerigkeit") && Affiliations.Count > room ? Affiliations.Count : 0;
+            return Group("Umfeld", ("verknuepfungen", TieCount, "Verknüpfungen"))
+                .Select(l => l.Slug == "zugehoerigkeit" && memberships > 0 ? l with { Name = $"Alle {memberships} Zugehörigkeiten" } : l)
+                .ToList();
+        }
+    }
 
     private List<EntryView>? ProfileEntries
     {
@@ -136,8 +164,8 @@
             {
                 return null;
             }
-            var entries = PersonEntries.Things(Person);
-            if (PersonEntries.Appearance(Person.Id, Look, Context.MayWrite) is { } appearance)
+            var entries = PersonEntries.Things(Person).Take(PersonEntries.ChapterLimit).ToList();
+            if (PersonEntries.Appearance(Person.Id, Picture.Look, Context.MayWrite) is { } appearance)
             {
                 entries.Add(appearance);
             }
@@ -149,9 +177,8 @@
         }
     }
 
-    private List<int> Shares => Detail?.PartialScores.Where(p => p.Points > 0).Select(p => (int)Math.Round(p.Points)).ToList() ?? [];
-
-    private List<EntryView>? Reasons => ThreatLoaded ? PersonEntries.Reasons(Detail, Person.ThreatScore) : null;
+    private List<EntryView>? Reasons
+        => ThreatLoaded ? PersonEntries.Reasons(Detail, Person.ThreatScore).Take(PersonEntries.ChapterLimit).ToList() : null;
 
     private List<EntryView>? Ties
     {
@@ -162,10 +189,10 @@
             {
                 return null;
             }
-            var ties = links ? PersonEntries.Ties(Data.Relations!, Data.Links!) : [];
+            var ties = links ? PersonEntries.Ties(Data.Relations!, Data.Links!, PersonEntries.ChapterLimit) : [];
             if (Shows("zugehoerigkeit"))
             {
-                ties.AddRange(PersonEntries.Affiliations(Affiliations));
+                ties.AddRange(PersonEntries.Affiliations(Affiliations).Take(PersonEntries.ChapterLimit - ties.Count));
             }
             return ties;
         }
@@ -173,10 +200,11 @@
 
     private Scene Around(List<EntryView>? ties)
         => ties is { Count: > 0 }
-            ? Scenes.Web(ties.Select(t => (t.Title, t.Href)).ToList(), -1)
-            : PersonEntries.Portrait(Look, Photo);
+            ? PersonEntries.Web(ties.Select(t => (t.Title, t.Href)).ToList(), -1)
+            : Picture.Portrait;
 
-    private List<EntryView>? PlaceEntries => !Shows("orte") ? [] : ProfileLoaded ? PersonEntries.Places(Person.Locations) : null;
+    private List<EntryView>? PlaceEntries
+        => !Shows("orte") ? [] : ProfileLoaded ? PersonEntries.Places(Person.Locations, PersonEntries.ChapterLimit) : null;
 
     private List<EntryView>? Recent => Data.Timeline is { } timeline ? PersonEntries.Timeline(timeline, RecentShown) : null;
 
@@ -189,7 +217,7 @@
             {
                 return null;
             }
-            return PersonEntries.Papers(Person, Data.Docs ?? [], Data.Evidence ?? [], Data.Warrants ?? [], Shows("fotos"), Shown);
+            return PersonEntries.Papers(Person.Id, Picture.Photos, Data.Docs ?? [], Data.Evidence ?? [], Data.Warrants ?? [], Shown);
         }
     }
 
