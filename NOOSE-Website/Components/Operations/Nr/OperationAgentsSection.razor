@@ -37,7 +37,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _isLeadership = User.IsLeadership();
+        // the demo account ranks as leadership but only reads
+        _isLeadership = User.IsLeadership() && User.MayWrite();
         await LoadAsync();
     }
 
@@ -47,7 +48,7 @@
         _entries = OperationEntries.Agents(_agents);
         // leadership or an investigation lead may manage
         var myId = User.GetAgentId();
-        _canManage = _isLeadership || _agents.Any(a => a.AgentId == myId && a.IsInvestigationLead);
+        _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && a.IsInvestigationLead));
         _load = false;
     }
 

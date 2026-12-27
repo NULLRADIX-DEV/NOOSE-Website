@@ -439,6 +439,18 @@ html:has(.nr) body { background: none; }
 :where(.nr) li.mit-mehr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1.25rem; }
 :where(.nr) li.mit-mehr .menu summary { min-height: 2.75rem; }
 :where(.nr) li > .unter { grid-column: 1 / -1; }
+/* the line belongs below the details, not between */
+:where(.nr) li:has(> .unter) { padding-bottom: 0.85rem; border-bottom: 1px solid var(--line); }
+:where(.nr) li:has(> .unter) > .eintrag { border-bottom: 0; padding-bottom: 0.25rem; }
+/* on phones a long date must not squeeze the name: two lines that wrap on their own */
+@media (max-width: 56rem) {
+    :where(.nr) .zeile { display: flex; flex-wrap: wrap; justify-content: space-between; }
+    :where(.nr) .zeile::before { content: ""; order: 1; flex: 0 0 100%; }
+    :where(.nr) .zeile .name { flex: 1 1 8rem; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+    :where(.nr) .zeile .wo { order: 2; flex: 1 1 8rem; min-width: 0; }
+    :where(.nr) .zeile .lage { order: 2; flex: 0 1 auto; max-width: 60%; white-space: normal; }
+    :where(.nr) .zeile .kurz { order: 3; flex: 0 0 100%; }
+}
 :where(.nr) div.eintrag { cursor: default; }
 /* a sentence of several lines inside an entry */
 :where(.nr) .eintrag .mehr.text { white-space: pre-wrap; overflow-wrap: anywhere; }
