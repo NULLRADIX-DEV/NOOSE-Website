@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.People;
 using NOOSE_Website.Services;
@@ -64,6 +65,33 @@ public sealed class PersonServiceTests
         };
         configure?.Invoke(input);
         return input;
+    }
+
+    // ---------- the look, saved from "Aussehen" ----------
+
+    [Fact]
+    public async Task PatchFieldAsync_StoresTheLook_AndRefusesTheDemoVisitor()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1"));
+            db.SaveChanges();
+        }
+        var (svc, _, _, _, _) = Build(ctx);
+        var (part, choices) = PersonLook.Vocabulary.First();
+        var draft = new LookDraft();
+        draft.Choose(part, choices[0].Key);
+        var patch = new FieldPatch<PersonField>(PersonField.Look, null, PersonLook.Stored(draft.Look));
+        var demo = ClaimsPrincipalBuilder.Agent("demo").WithRank(Rank.Director).AsDemo().Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PatchFieldAsync("p1", patch, null, demo));
+        var result = await svc.PatchFieldAsync("p1", patch, null, Leader());
+
+        Assert.True(result.Saved);
+        using var db2 = ctx.NewContext();
+        var stored = await db2.People.FirstAsync(p => p.Id == "p1");
+        Assert.Equal(PersonLook.Stored(draft.Look), PersonLook.Stored(PersonLook.Parse(stored.Look)));
     }
 
     // ---------- GetListAsync ----------

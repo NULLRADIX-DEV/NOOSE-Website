@@ -33,6 +33,42 @@ public sealed class PersonSectionsTests
         }
     }
 
+    [Theory]
+    [InlineData("steckbrief")]
+    [InlineData("aussehen")]
+    [InlineData("fotos")]
+    [InlineData("zusatzfelder")]
+    [InlineData("gefaehrdung")]
+    [InlineData("einstufung")]
+    [InlineData("oeffentlich")]
+    [InlineData("sachfahndung")]
+    [InlineData("doks")]
+    public void A_rebuilt_section_opens_for_writers_and_readers_of_the_agency(string slug)
+    {
+        Assert.Equal(slug, PersonSections.Find(Internal(), slug).Slug);
+        Assert.Equal(slug, PersonSections.Find(Internal() with { MayWrite = false }, slug).Slug);
+    }
+
+    [Theory]
+    [InlineData("steckbrief", "steckbrief")]
+    [InlineData("aussehen", "steckbrief")]
+    [InlineData("fotos", "fotos")]
+    [InlineData("zusatzfelder", "zusatzfelder")]
+    [InlineData("gefaehrdung", "gefaehrdung")]
+    [InlineData("einstufung", "einstufung")]
+    [InlineData("doks", "doks")]
+    public void A_partner_opens_it_only_with_its_release(string slug, string release)
+    {
+        Assert.Equal(slug, PersonSections.Find(Partner(release), slug).Slug);
+        Assert.Equal(PersonSections.Overview, PersonSections.Find(Partner("historie"), slug).Slug);
+    }
+
+    [Theory]
+    [InlineData("oeffentlich")]
+    [InlineData("sachfahndung")]
+    public void A_partner_never_opens_the_manhunt(string slug)
+        => Assert.Equal(PersonSections.Overview, PersonSections.Find(Partner(null), slug).Slug);
+
     [Fact]
     public void Sections_stand_in_their_groups()
     {

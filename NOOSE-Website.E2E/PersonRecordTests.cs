@@ -206,7 +206,11 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         var (page, path) = await OpenAsync(phone: true);
         try
         {
-            foreach (var slug in new[] { "", "steckbrief", "historie", "verknuepfungen" })
+            foreach (var slug in new[]
+            {
+                "", "steckbrief", "aussehen", "fotos", "zusatzfelder", "gefaehrdung", "einstufung", "oeffentlich",
+                "sachfahndung", "doks", "historie", "verknuepfungen",
+            })
             {
                 if (slug.Length > 0)
                 {
@@ -217,6 +221,111 @@ public sealed class PersonRecordTests(E2EFixture fixture)
 
                 await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null, Wait);
             }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    // the demo account reads only
+    [E2ETheory]
+    [InlineData("steckbrief", "Was wissen wir über Carlos?", "Declasse Tornado")]
+    [InlineData("aussehen", "Wie sieht Carlos aus?", "Gespeichert wird nichts")]
+    [InlineData("fotos", "Welche Bilder gibt es von Carlos?", "Noch keine Fotos.")]
+    [InlineData("zusatzfelder", "Was gibt es noch zu Carlos?", "Noch kein Zusatzfeld ausgefüllt.")]
+    [InlineData("gefaehrdung", "Wie gefährlich ist Carlos?", "Wie sicher ist der Wert?")]
+    [InlineData("einstufung", "Wie ist Carlos eingestuft?", "Gesichert staatsgefährdend")]
+    [InlineData("oeffentlich", "Carlos", "Öffentliche Ausschreibung")]
+    [InlineData("sachfahndung", "Welche Dinge suchen wir?", "Fahrzeuge und Waffen")]
+    [InlineData("doks", "Was hat Carlos ausgesagt?", "Verhör nach Razzia")]
+    public async Task A_rebuilt_section_asks_its_question_and_offers_no_writing(string slug, string question, string content)
+    {
+        var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
+        try
+        {
+            await GoToAsync(page, $"{path}?tab={slug}");
+
+            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync(question,
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content,
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.Locator("#inhalt .bisher")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_dok_has_its_own_page_and_address()
+    {
+        var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
+        try
+        {
+            await GoToAsync(page, $"{path}?tab=doks");
+            var entry = page.Locator("#inhalt .eintraege a.eintrag").First;
+            await Assertions.Expect(entry).ToHaveAttributeAsync("data-szene", new Regex("papier"),
+                new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
+            var address = await entry.GetAttributeAsync("href");
+            Assert.Matches("\\?tab=doks&dok=", address);
+
+            await entry.ClickAsync();
+
+            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToHaveTextAsync("Verhör nach Razzia",
+                new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#inhalt .fakten")).ToContainTextAsync("Carlos Rodriguez");
+            await Assertions.Expect(page.Locator("#inhalt .taten")).ToContainTextAsync("Alle Doks");
+            await Assertions.Expect(page.Locator("#inhalt .taten .knopf")).ToHaveCountAsync(0);
+
+            // unknown, and a dok of somebody else
+            var other = await FindAsync(page, "Vinnie Moretti");
+            var id = address![(address.IndexOf("dok=", StringComparison.Ordinal) + 4)..];
+            foreach (var refused in new[] { $"{path}?tab=doks&dok=gibt-es-nicht", $"{other}?tab=doks&dok={id}" })
+            {
+                await RecordLinks.OpenAsync(page, refused);
+                await Assertions.Expect(page.Locator("#inhalt [role='alert']")).ToHaveTextAsync("Dieses Dok gibt es nicht mehr.",
+                    new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+                if (refused.StartsWith(other, StringComparison.Ordinal))
+                {
+                    await Assertions.Expect(page.Locator("#inhalt .kapitel")).Not.ToContainTextAsync("Waffenlieferungen");
+                }
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    // drafting only: the demo account stores nothing
+    [E2EFact]
+    public async Task The_portrait_follows_a_choice_and_the_page_stays()
+    {
+        var (page, path) = await OpenAsync(name: "Carlos Rodriguez");
+        try
+        {
+            await GoToAsync(page, $"{path}?tab=aussehen");
+            var chapter = page.Locator("#kapitel-aussehen");
+            var sentence = page.Locator("#inhalt form p.lead[role='status']");
+            await Assertions.Expect(sentence).ToHaveCountAsync(1, Counted);
+            var stored = await sentence.InnerTextAsync();
+            var picture = await chapter.GetAttributeAsync("data-szene");
+
+            var choice = page.Locator("#inhalt fieldset.arten").First.Locator("label:not(:has(:checked))").Nth(2);
+            await choice.ScrollIntoViewIfNeededAsync();
+            var before = await page.EvaluateAsync<double>("() => window.scrollY");
+            await choice.ClickAsync();
+
+            await Assertions.Expect(chapter).Not.ToHaveAttributeAsync("data-szene", picture!);
+            Assert.Equal(before, await page.EvaluateAsync<double>("() => window.scrollY"));
+
+            await page.Locator("#inhalt .taten a.leise").ClickAsync();
+            await Assertions.Expect(page.Locator(Loaded)).ToHaveCountAsync(1, Counted);
+            await RecordLinks.OpenAsync(page, $"{path}?tab=aussehen");
+            await Assertions.Expect(sentence).ToHaveTextAsync(stored, new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
         }
         finally
         {
