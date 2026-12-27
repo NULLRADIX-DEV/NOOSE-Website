@@ -21,15 +21,12 @@ public sealed record PersonListFilter(Classification? Classification = null, Rec
     }
 }
 
-/// <summary>One entry under "Zeigen".</summary>
-public sealed record PersonPreset(string Key, string Label, PersonListFilter Filter, bool InternalOnly = false);
-
 /// <summary>The presets of the people list; counts and clicks read the same filters.</summary>
 public static class PersonListPresets
 {
     public const string All = "alle";
 
-    private static readonly PersonPreset[] Everything =
+    private static readonly IReadOnlyList<FilterPreset<PersonListFilter>> Everything =
     [
         new(All, "Alle Akten", new()),
         new("meine", "Nur meine Akten", new(Keeper: KeeperFilter.Mine), InternalOnly: true),
@@ -42,12 +39,11 @@ public static class PersonListPresets
     ];
 
     /// <summary>The presets a viewer is offered.</summary>
-    public static IReadOnlyList<PersonPreset> For(bool partner)
-        => partner ? Everything.Where(p => !p.InternalOnly).ToList() : Everything;
+    public static IReadOnlyList<FilterPreset<PersonListFilter>> For(bool partner)
+        => FilterPresets.Offered(Everything, partner);
 
     /// <summary>The preset these filters amount to; null for a combination of one's own.</summary>
-    public static string? KeyOf(PersonListFilter filter, bool partner)
-        => For(partner).FirstOrDefault(p => p.Filter == filter)?.Key;
+    public static string? KeyOf(PersonListFilter filter, bool partner) => FilterPresets.KeyOf(For(partner), filter);
 }
 
 /// <summary>The orders under "Ordnen".</summary>

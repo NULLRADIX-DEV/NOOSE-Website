@@ -7,7 +7,11 @@ namespace NOOSE_Website.Models.Nr;
 
 /// <summary>One list row as the design shows it; <paramref name="Href"/> is a local address.</summary>
 public sealed record RowView(string Id, string Href, string Name, string? Side, string Place, LevelView? Level, string? Status,
-    bool StatusUrgent, string? Group, Scene Scene, PreviewView Preview);
+    bool StatusUrgent, string? Group, Scene Scene, PreviewView Preview)
+{
+    /// <summary>The line under a phone row where it differs from the summary; empty leaves it out.</summary>
+    public string? Short { get; init; }
+}
 
 /// <summary>A level as bars and a word; no bars when <paramref name="Of"/> is 0, an urgent word is marked.</summary>
 public sealed record LevelView(string Word, int Filled, int Of = 4, bool Urgent = false)

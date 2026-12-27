@@ -42,7 +42,9 @@ public sealed class ListFirstPagePrefetcher(
 
     public static CaseListQuery CasesQuery() => new(FirstPage(), ArchiveFilter.Active, null, null, null);
 
-    public static OperationListQuery OperationsQuery() => new(FirstPage(), ArchiveFilter.Active, null, null, null);
+    /// <summary>The operation list as it opens.</summary>
+    public static OperationListQuery OperationsQuery()
+        => new OperationListFilter().Query(OperationListOrders.FirstRequest(), null);
 
     public static GroupListQuery GroupsQuery() => new(FirstPage(), ArchiveFilter.Active, null);
 

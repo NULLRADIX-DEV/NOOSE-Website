@@ -68,9 +68,7 @@
             p.Slug == PeoplePages.List))
         .ToList();
 
-    private IReadOnlyList<ListPreset> Presets => PersonListPresets.For(_partner)
-        .Select(p => new ListPreset(p.Key, p.Label, _counts.TryGetValue(p.Key, out var count) ? count : null))
-        .ToList();
+    private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(PersonListPresets.For(_partner), _counts);
 
     private string Preset => PersonListPresets.KeyOf(_filter, _partner) ?? ListFilters.CustomKey;
 

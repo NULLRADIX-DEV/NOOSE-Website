@@ -430,6 +430,46 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             .Take(ListLimit), cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<string, EmergencyAlarmRowExtras>> GetRowExtrasAsync(IReadOnlyList<string> alarmIds,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        if (!EmergencyAlarmRules.MayRead(actor) || alarmIds.Count == 0)
+        {
+            return new Dictionary<string, EmergencyAlarmRowExtras>();
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var alarms = await OnlyReadable(db.EmergencyAlarms.AsNoTracking(), actor)
+            .Where(a => alarmIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.Location, a.Reason, a.Expiry })
+            .ToListAsync(cancellationToken);
+        // recipients of the readable ones only
+        var readable = alarms.Select(a => a.Id).ToList();
+        var rows = (await db.EmergencyAlarmRecipients.AsNoTracking()
+                .Where(r => readable.Contains(r.AlarmId))
+                .Select(r => new { r.AlarmId, r.AgentId, r.Agent!.Codename, r.Answer, r.AnsweredAt })
+                .ToListAsync(cancellationToken))
+            .ToLookup(r => r.AlarmId);
+        return alarms.ToDictionary(a => a.Id, a => new EmergencyAlarmRowExtras(a.Location, a.Reason, a.Expiry,
+            rows[a.Id]
+                .OrderBy(r => AnswerOrder(r.Answer))
+                .ThenBy(r => r.Codename, StringComparer.OrdinalIgnoreCase)
+                .Select(r => new EmergencyAlarmRow(r.AgentId, r.Codename, r.Answer, r.AnsweredAt))
+                .ToList()));
+    }
+
+    public async Task<int> CountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        if (!EmergencyAlarmRules.MayRead(actor))
+        {
+            return 0;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await OnlyReadable(db.EmergencyAlarms.AsNoTracking(), actor)
+            .OrderByDescending(a => a.TriggeredAt)
+            .Take(ListLimit)
+            .CountAsync(cancellationToken);
+    }
+
     public async Task<List<EmergencyAlarmSummary>> GetOpenForMeAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {

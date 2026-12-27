@@ -2,8 +2,8 @@
 @using NOOSE_Website.Models.Lists
 
 <FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
-    <ChoiceChips Label="Einstufung" Choices="Classes" @bind-Value="_draft.Classification" />
-    <ChoiceChips Label="Aktualität" Choices="Recencies" @bind-Value="_draft.Recency" />
+    <ChoiceChips Label="Einstufung" Choices="FilterChoices.Classes" @bind-Value="_draft.Classification" />
+    <ChoiceChips Label="Aktualität" Choices="FilterChoices.Recencies" @bind-Value="_draft.Recency" />
     @if (!Partner)
     {
         <ChoiceChips Label="Aktenführung" Choices="Keepers" @bind-Value="_draft.Keeper" />
@@ -11,9 +11,9 @@
     }
     @if (Levels.Count > 1)
     {
-        <ChoiceChips Label="Freigabe" Choices="LevelChoices" @bind-Value="_draft.Secrecy" />
+        <ChoiceChips Label="Freigabe" Choices="FilterChoices.Levels(Levels)" @bind-Value="_draft.Secrecy" />
     }
-    <ChoiceChips Label="Archiv" Choices="Archives" @bind-Value="_draft.Archive" />
+    <ChoiceChips Label="Archiv" Choices="FilterChoices.Archives" @bind-Value="_draft.Archive" />
 </FormSheet>
 
 @code {
@@ -29,24 +29,11 @@
     /// <summary>Receives the chosen filters before the sheet closes.</summary>
     [Parameter, EditorRequired] public Action<PersonListFilter> Picked { get; set; } = default!;
 
-    private static readonly IReadOnlyList<(string Key, string Label)> Classes =
-        [("", "Alle"), .. ClassificationDisplay.All.Select(c => (c.ToString(), ClassificationDisplay.Name(c)))];
-
-    private static readonly IReadOnlyList<(string Key, string Label)> Recencies =
-        [("", "Alle"), .. Enum.GetValues<RecencyLevel>().Select(r => (r.ToString(), RecencyLevelDisplay.Name(r)))];
-
     private static readonly IReadOnlyList<(string Key, string Label)> Keepers =
         [("", "Alle"), (nameof(KeeperFilter.Mine), "Meine Akten"), (nameof(KeeperFilter.Unkept), "Ohne Aktenführung")];
 
     private static readonly IReadOnlyList<(string Key, string Label)> Board =
         [("", "Alle"), (PersonFilterDraft.WantedKey, "Zur Fahndung")];
-
-    private static readonly IReadOnlyList<(string Key, string Label)> Archives =
-        [(nameof(ArchiveFilter.Active), "Aktiv"), (nameof(ArchiveFilter.Including), "Mit Archiv"), (nameof(ArchiveFilter.Only), "Nur Archiv")];
-
-    private IReadOnlyList<(string Key, string Label)> LevelChoices =>
-        [("", "Alle"), .. Levels.Select(l => (l.ToString(), l == DocumentClassification.None
-            ? DocumentClassificationDisplay.Label(l) : DocumentClassificationDisplay.ChipLabel(l)))];
 
     private PersonFilterDraft _draft = new();
 

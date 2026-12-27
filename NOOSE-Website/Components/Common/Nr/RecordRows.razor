@@ -72,7 +72,7 @@
                             @view.Status
                         }
                     </span>
-                    <span class="kurz">@view.Preview.Summary</span>
+                    <span class="kurz">@(view.Short ?? view.Preview.Summary)</span>
                 </a>
             </li>
         }

@@ -8,6 +8,15 @@ public static class UrgencyRules
     /// <summary>Signed orders running out within this are urgent.</summary>
     public static readonly TimeSpan WarrantSoon = TimeSpan.FromDays(3);
 
+    /// <summary>A planned operation starting within this is urgent.</summary>
+    public static readonly TimeSpan OperationSoon = TimeSpan.FromHours(12);
+
+    /// <summary>Line for such an operation.</summary>
+    public const string StartsSoon = "Beginn in weniger als 12 Stunden";
+
+    /// <summary>Line for a planned operation without grounds.</summary>
+    public const string LegitimationMissing = "Legitimation fehlt noch";
+
     /// <summary>Line for a due follow-up.</summary>
     public static string FollowupDue(DateTime dueUtc, DateTime nowUtc)
         => $"Wiedervorlage {ListWording.Since(dueUtc, nowUtc)} fällig";

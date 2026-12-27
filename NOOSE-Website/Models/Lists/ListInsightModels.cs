@@ -10,3 +10,10 @@ namespace NOOSE_Website.Models.Lists;
 /// <param name="Urgent">First urgent point; never set for partners.</param>
 public sealed record PersonRowExtras(string? Summary, string? Seen, string? Group, string? Keeper, bool Wanted,
     string? Urgent, PersonLook? Look);
+
+/// <summary>What an operation row shows beyond its list columns; only what this viewer may open.</summary>
+/// <param name="Summary">First sentence of the course, else of the result.</param>
+/// <param name="Lead">Codenames of the investigation leads; never set for partners.</param>
+/// <param name="Agents">Allocated agents; none for partners.</param>
+/// <param name="Urgent">First urgent point; never set for partners.</param>
+public sealed record OperationRowExtras(string? Summary, string? Lead, int Agents, string? Urgent);

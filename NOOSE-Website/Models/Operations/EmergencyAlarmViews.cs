@@ -22,3 +22,6 @@ public record EmergencyAlarmDetail(EmergencyAlarmSummary Summary, string? Locati
     bool MayAnswer, EmergencyAlarmAnswer? MyAnswer, bool MayReping, bool MayEnd, bool MayConvert,
     bool MayCreateOperation,
     IReadOnlyList<EmergencyAlarmRow> Rows);
+
+/// <summary>What a list row shows beyond the summary.</summary>
+public record EmergencyAlarmRowExtras(string? Location, string? Reason, DateTime Expiry, IReadOnlyList<EmergencyAlarmRow> Rows);
