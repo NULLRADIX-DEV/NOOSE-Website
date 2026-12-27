@@ -1,0 +1,50 @@
+@* "Drogenrouten": the routes a person takes part in; the map shows the stations of the route pointed at. *@
+@inject IDrugRouteService RouteService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(_entries.FirstOrDefault()?.Scene ?? Scenes.Figure("frage"))">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Auf keiner Route bekannt." />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string PersonId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var scope = ViewerScope.From(User);
+        var entries = new List<EntryView>();
+        foreach (var route in await RouteService.GetForPersonAsync(PersonId, scope))
+        {
+            // the service trims the stations to what the viewer may see
+            var stations = await RouteService.GetStationsAsync(route.Id, scope);
+            var pins = stations.Select(s => MapPlaces.Find(s.Location)).OfType<MapPin>().Distinct()
+                .Take(PersonEntries.DrawnLimit).ToList();
+            var about = string.Join(", ", new[]
+            {
+                route.CaseNumber, route.Substance,
+                route.IsArchived ? "Archiviert" : null,
+                DocumentClassificationRules.IsRestricted(route.SecrecyLevel) ? "Verschlusssache" : null,
+            }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            entries.Add(new EntryView(route.Designation, Sub: about, Href: $"/drogenrouten/{route.Id}",
+                Scene: Scenes.Map(pins, 0)));
+        }
+        _entries = entries;
+        _load = false;
+    }
+}

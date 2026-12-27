@@ -1,11 +1,11 @@
-@* "Eintrag schreiben": writes a note on the person through the note service. *@
+@* A new note on any record, through the note service. *@
 @inject ICommentService CommentService
 @inject ISnackbar Snackbar
 
-<FormSheet Title="Was ist passiert?" Hint="Steht danach als Notiz in der Akte." Verb="Festhalten" Save="SaveAsync" Dirty="@(_text.Length > 0)">
+<FormSheet Title="@Title" Hint="Steht danach als Notiz in der Akte." Verb="Festhalten" Save="SaveAsync" Dirty="@(_text.Length > 0)">
     <MentionInput @ref="_input" @bind-Text="_text" Label="Notiz" Lines="4" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                  OnSubmit="SubmitKeyAsync" ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
-                  DraftKey="@($"vermerk:neu:{nameof(Person)}:{PersonId}")" />
+                  OnSubmit="SubmitKeyAsync" ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                  DraftKey="@($"vermerk:neu:{EntityType}:{EntityId}")" />
 </FormSheet>
 
 @code {
@@ -13,7 +13,12 @@
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    [Parameter, EditorRequired] public string PersonId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    /// <summary>The sheet's question.</summary>
+    [Parameter] public string Title { get; set; } = "Was ist passiert?";
 
     private string _text = string.Empty;
     private MentionInput? _input;
@@ -28,7 +33,7 @@
         _saves = true;
         try
         {
-            await CommentService.CreateAsync(nameof(Person), PersonId, _text, (await AuthStateTask).User);
+            await CommentService.CreateAsync(EntityType, EntityId, _text, (await AuthStateTask).User);
             if (_input is not null)
             {
                 await _input.MarkSavedAsync();

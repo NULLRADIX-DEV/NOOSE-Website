@@ -1,22 +1,22 @@
-@* "Angabe hinzufügen" and "Angabe ändern": one row of a profile list, saved through the profile update. *@
+@* "Angabe hinzufügen", "Ort hinzufügen" and their changes: one row of a profile list, saved through the profile update. *@
 @inject IProfileSuggestionService Suggestions
 
-<FormSheet Title="@(Existing is null ? "Angabe hinzufügen" : "Angabe ändern")" Verb="@(Existing is null ? "Festhalten" : "Speichern")"
+<FormSheet Title="@($"{Noun} {(Existing is null ? "hinzufügen" : "ändern")}")" Verb="@(Existing is null ? "Festhalten" : "Speichern")"
            Save="SaveAsync" Dirty="Dirty">
-    @if (Existing is null)
+    @if (Existing is null && Fixed is null)
     {
         <ChoiceChips Label="Art" Choices="PersonThings.Kinds" Value="@_kind.ToString()" ValueChanged="ChooseAsync" />
     }
-    <span class="zeig">Angabe</span>
+    <span class="zeig">@Field</span>
     @if (_suggestions.Count > 0)
     {
         <MudAutocomplete T="string" @bind-Value="_value" SearchFunc="Search" CoerceText="false" CoerceValue="true"
                          ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true" MaxItems="20"
-                         Variant="Variant.Outlined" aria-label="Angabe" />
+                         Variant="Variant.Outlined" aria-label="@Field" />
     }
     else
     {
-        <input class="feld" autocomplete="off" aria-label="Angabe" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
+        <input class="feld" autocomplete="off" aria-label="@Field" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
     }
     @if (PersonThings.NoteLabel(_kind) is { } label)
     {
@@ -44,6 +44,13 @@
 
     [Parameter, EditorRequired] public Func<PersonField, string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
 
+    /// <summary>The only kind the sheet writes; null lets the writer choose.</summary>
+    [Parameter] public ThingKind? Fixed { get; set; }
+
+    private string Noun => Fixed == ThingKind.Location ? "Ort" : "Angabe";
+
+    private string Field => Noun;
+
     private ThingKind _kind = ThingKind.Phone;
     private string? _value = string.Empty;
     private string? _note;
@@ -56,6 +63,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _kind = Fixed ?? _kind;
         if (Existing is not null)
         {
             _kind = Existing.Kind;
@@ -80,6 +88,7 @@
         {
             ThingKind.Vehicle => await Suggestions.GetAsync(SuggestionType.Vehicle),
             ThingKind.Weapon => await Suggestions.GetAsync(SuggestionType.Weapon),
+            ThingKind.Location => await Suggestions.GetAsync(SuggestionType.Location),
             _ => [],
         };
     }

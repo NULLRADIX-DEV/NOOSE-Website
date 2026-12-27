@@ -1,0 +1,50 @@
+@* "Hinweise": tips of the citizen accounts tied to this file. A promised anonymity keeps a tip out of here entirely. *@
+@inject ITipService Tips
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("umschlag")"
+             Lead="Hinweise mit zugesagter Anonymität erscheinen hier nicht.">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (_failed)
+    {
+        <p class="lead muted">Die Hinweise ließen sich nicht laden.</p>
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch keine Hinweise." />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string PersonId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _failed;
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _entries = PersonEntries.Tips(await Tips.GetForLinkedPersonAsync(PersonId, User));
+        }
+        catch (Exception ex)
+        {
+            _failed = true;
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _load = false;
+        }
+    }
+}

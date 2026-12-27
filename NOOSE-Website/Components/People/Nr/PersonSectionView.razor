@@ -1,4 +1,4 @@
-@* One section of a person record: rebuilt ones are components of their own, the rest still show their panel. *@
+@* One section of a person record: its own component, or a panel shared with other records in its section form. *@
 
 @switch (Link.Slug)
 {
@@ -33,78 +33,51 @@
     case "doks":
         <PersonDocsSection Link="Link" Person="Person" User="User" DokId="@DokId" Changed="Changed" Notices="Notices" />
         break;
-    default:
-        <Chapter View="@View" Number="0" Single="true">
-            <h1 class="anker mittel">@Link.Question</h1>
-            @Notices
-            <div class="bisher">
-            @switch (Link.Slug)
-            {
-                case "orte":
-                    @if (ProfileLoaded)
-                    {
-                        <InlineProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Editable="MayInline" Value="@Of(PersonField.Locations)" Save="@(SaveOf(PersonField.Locations))" Type="SuggestionType.Location" MainPlaceholder="Ort" ExtraPlaceholder="Notiz (optional)" />
-                        @if (Person.Locations.Count == 0 && !MayInline)
-                        {
-                            <p class="lead muted">Noch keine Orte bekannt.</p>
-                        }
-                    }
-                    else
-                    {
-                        <BlankLines Count="3" />
-                    }
-                    break;
-                case "ueberwachung":
-                    <ObservationPanel PersonId="@Person.Id" User="User" Changed="Changed" />
-                    break;
-                case "entfuehrungen":
-                    <AbductionsPanel PerpetratorType="@nameof(Person)" PerpetratorId="@Person.Id" />
-                    break;
-                case "asservate":
-                    <EvidenceOwnerPanel OwnerType="@nameof(Person)" OwnerId="@Person.Id" />
-                    break;
-                case "hinweisgeber":
-                    <TipHistoryPanel PersonId="@Person.Id" User="User" />
-                    break;
-                case "anordnungen":
-                    <WarrantsPanel PersonId="@Person.Id" User="User" />
-                    break;
-                case "ermittlungen":
-                    <PersonInvestigationsPanel PersonId="@Person.Id" User="User" />
-                    break;
-                case "quellen":
-                    <SourcesPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
-                    break;
-                case "wiedervorlagen":
-                    <FollowupPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
-                    break;
-                case "verknuepfungen":
-                    <LinkPanel PersonId="@Person.Id" User="User" />
-                    @* internal only *@
-                    @if (!IsPartner)
-                    {
-                        <MudDivider Class="my-4" />
-                        <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
-                    }
-                    break;
-                case "zugehoerigkeit":
-                    <AffiliationsPanel PersonId="@Person.Id" User="User" Changed="Changed" @key="HistoryKey" />
-                    break;
-                case "drogenrouten":
-                    <PersonDrugRoutesPanel PersonId="@Person.Id" User="User" @key="@($"drogenrouten-{HistoryKey}")" />
-                    break;
-                case "kommentare":
-                    <CommentPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
-                    break;
-                case "historie":
-                    <TimelinePanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" NewSince="Since" @key="HistoryKey" />
-                    break;
-                case "ki-kurzbrief":
-                    <KiBriefPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
-                    break;
-            }
-            </div>
-        </Chapter>
+    case "verknuepfungen":
+        <PersonLinksSection Link="Link" Person="Person" User="User" IsPartner="IsPartner" Notices="Notices" />
+        break;
+    case "zugehoerigkeit":
+        <PersonAffiliationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" @key="HistoryKey" />
+        break;
+    case "entfuehrungen":
+        <AbductionsPanel Section="Link" Notices="Notices" PerpetratorType="@nameof(Person)" PerpetratorId="@Person.Id" />
+        break;
+    case "hinweisgeber":
+        <PersonTipsSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
+        break;
+    case "orte":
+        <PersonPlacesSection Link="Link" Person="Person" Picture="Picture" ProfileLoaded="ProfileLoaded" MayInline="MayInline" Patch="Patch"
+                             Notices="Notices" />
+        break;
+    case "ueberwachung":
+        <PersonObservationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" />
+        break;
+    case "drogenrouten":
+        <PersonRoutesSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
+        break;
+    case "historie":
+        <TimelinePanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" NewSince="Since" @key="HistoryKey" />
+        break;
+    case "ermittlungen":
+        <PersonInvestigationsSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
+        break;
+    case "kommentare":
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        break;
+    case "wiedervorlagen":
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        break;
+    case "asservate":
+        <EvidenceOwnerPanel Section="Link" Notices="Notices" OwnerType="@nameof(Person)" OwnerId="@Person.Id" />
+        break;
+    case "quellen":
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        break;
+    case "anordnungen":
+        <WarrantsPanel Section="Link" Notices="Notices" PersonId="@Person.Id" User="User" />
+        break;
+    case "ki-kurzbrief":
+        <KiBriefPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
         break;
 }
 
@@ -147,7 +120,7 @@
 
     [Parameter] public EventCallback<PersonLook?> SaveLook { get; set; }
 
-    /// <summary>Sentences above the panel.</summary>
+    /// <summary>Sentences above the section.</summary>
     [Parameter] public RenderFragment? Notices { get; set; }
 
     /// <summary>Breakdown of the score; null until loaded or never computed.</summary>
@@ -158,11 +131,4 @@
 
     /// <summary>The dok of <c>?dok=</c>.</summary>
     [Parameter] public string? DokId { get; set; }
-
-    private ChapterView View => new(Link.Slug, Link.Name, Scene: PersonEntries.SectionScene(Link.Slug, Picture));
-
-    private string? Of(PersonField field) => PersonFieldFormat.Of(field, PersonInput.From(Person));
-
-    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PersonField field)
-        => (expected, value) => Patch(field, expected, value);
 }

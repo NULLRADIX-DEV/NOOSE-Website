@@ -27,6 +27,11 @@
 @inject IEvidenceService EvidenceService
 @inject IWarrantService WarrantService
 @inject IDrugRouteService RouteService
+@inject IAbductionService AbductionService
+@inject NOOSE_Website.Services.Public.ITipService TipService
+@inject IInvestigationService InvestigationService
+@inject IFollowupService FollowupService
+@inject ISourceService SourceService
 @inject IInformantService Informants
 @inject IRecordKeeperService Keepers
 @inject IRecencyService Recency
@@ -66,7 +71,7 @@ else if (view.Active.Slug == PersonSections.Overview)
 else if (view.Active.Slug == PersonSections.Search)
 {
     <PersonSearchView @key="@($"{_person.Id}:inhalt")" Name="@_person.Name" Sections="@(() => SearchEntries(view))"
-                      Loading="@(!RecordLoaded)" Scene="@view.Picture.Portrait" />
+                      Loading="@(!RecordLoaded)" Scene="@view.Picture.Portrait" Unsearched="@Unsearched(view.Links)" />
 }
 else
 {
@@ -170,6 +175,21 @@ else
             .Select(l => new SectionEntries(l, l.Slug == "steckbrief" ? [.. sections[l.Slug], .. DescriptionEntry(person)] : sections[l.Slug]))
             .ToList();
     }
+
+    // never read for the search, or not read this time
+    private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
+        => links.Where(l => PersonSections.NeverSearched.Contains(l.Slug)
+                || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
+            .Select(l => l.Name)
+            .ToList();
+
+    // the load behind each section's entries
+    private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
+    {
+        ["verknuepfungen"] = "ties", ["historie"] = "timeline", ["doks"] = "docs", ["ueberwachung"] = "sightings",
+        ["kommentare"] = "notes", ["asservate"] = "evidence", ["anordnungen"] = "warrants", ["wiedervorlagen"] = "followups",
+        ["quellen"] = "sources", ["entfuehrungen"] = "abductions", ["hinweisgeber"] = "tips", ["ermittlungen"] = "investigations",
+    };
 
     private static IEnumerable<EntryView> DescriptionEntry(Person person)
         => PersonEntries.Plain(person.Description, int.MaxValue) is { } text
@@ -679,10 +699,31 @@ else
             yield return Extra("notes", c => CommentService.GetForRecordAsync(nameof(Person), id, scope, c),
                 notes => data.Comments = notes, () => data.Comments = []);
         }
+        // a failed load leaves no count, never a false none
+        if (TabOn("wiedervorlagen"))
+        {
+            yield return Extra<IReadOnlyList<FollowupItem>>("followups",
+                async c => await FollowupService.GetForRecordAsync(nameof(Person), id, user, c),
+                followups => data.Followups = followups, () => data.Followups = null);
+        }
+        if (TabOn("quellen"))
+        {
+            yield return Extra<IReadOnlyList<Source>>("sources",
+                async c => await SourceService.GetForRecordAsync(nameof(Person), id, scope, c),
+                sources => data.Sources = sources, () => data.Sources = null);
+        }
         if (_isPartner)
         {
             yield break;
         }
+        yield return Extra<IReadOnlyList<AbductionDisplay>>("abductions",
+            async c => await AbductionService.GetForPerpetratorAsync(nameof(Person), id, scope, c),
+            abductions => data.Abductions = abductions, () => data.Abductions = null);
+        yield return Extra<IReadOnlyList<TipHistoryRow>>("tips", c => TipService.GetForLinkedPersonAsync(id, user, c),
+            tips => data.Tips = tips, () => data.Tips = null);
+        yield return Extra<IReadOnlyList<InvestigationListItem>>("investigations",
+            async c => await InvestigationService.GetListAsync(user, personId: id, cancellationToken: c),
+            investigations => data.Investigations = investigations, () => data.Investigations = null);
         yield return Extra("evidence", c => EvidenceService.GetEntriesForOwnerAsync(nameof(Person), id, scope, c),
             evidence => data.Evidence = evidence, () => data.Evidence = []);
         yield return Extra("warrants", c => WarrantService.GetForPersonAsync(id, user, c),
@@ -903,8 +944,8 @@ else
         {
             return;
         }
-        var parameters = new DialogParameters<PersonNoteSheet> { { x => x.PersonId, person.Id } };
-        var dialog = await DialogService.ShowAsync<PersonNoteSheet>(null, parameters, FormSheet.Options);
+        var parameters = new DialogParameters<NoteSheet> { { x => x.EntityType, nameof(Person) }, { x => x.EntityId, person.Id } };
+        var dialog = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
         if (await dialog.Result is { Canceled: false })
         {
             await ReloadRecordAsync();

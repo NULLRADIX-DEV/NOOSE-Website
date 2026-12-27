@@ -4,48 +4,65 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-@if (!_load && _list.Count == 0 && MayAdd)
+@if (AsNr)
 {
-    @* no empty group heading: this sits in every links area, an "Ermittlungen (0)" there would only be noise *@
-    <div>
-        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Gavel"
-                   Class="noose-mit-text" OnClick="AddAsync">Ermittlung verknüpfen</MudButton>
-    </div>
+    if (!_load && _list.Count > 0)
+    {
+        <h2 class="klein">Ermittlungen</h2>
+        <EntryList Items="Entries" From="From" Tools="@(MayWrite ? Tools : null)" />
+    }
+    if (!_load && MayAdd)
+    {
+        <p class="weiter"><button class="leise" type="button" @onclick="AddAsync">Ermittlung verknüpfen</button></p>
+    }
 }
-else if (!_load && _list.Count > 0)
+else
 {
-    <div>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch mb-1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <MudIcon Icon="@Icons.Material.Filled.Gavel" Color="Color.Primary" Size="Size.Small" />
-                <MudText Typo="Typo.subtitle2">Ermittlungen (@_list.Count)</MudText>
+    <text>
+    @if (!_load && _list.Count == 0 && MayAdd)
+    {
+        @* no empty group heading: this sits in every links area, an "Ermittlungen (0)" there would only be noise *@
+        <div>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Gavel"
+                       Class="noose-mit-text" OnClick="AddAsync">Ermittlung verknüpfen</MudButton>
+        </div>
+    }
+    else if (!_load && _list.Count > 0)
+    {
+        <div>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch mb-1">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.Gavel" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.subtitle2">Ermittlungen (@_list.Count)</MudText>
+                </MudStack>
+                @if (MayAdd)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.AddLink"
+                               OnClick="AddAsync">Ermittlung verknüpfen</MudButton>
+                }
             </MudStack>
-            @if (MayAdd)
+            @foreach (var v in _list)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.AddLink"
-                           OnClick="AddAsync">Ermittlung verknüpfen</MudButton>
-            }
-        </MudStack>
-        @foreach (var v in _list)
-        {
-            <MudPaper Class="pa-3 mb-2" Elevation="1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap noose-eintrag-titel">
-                        <MudLink Href="@v.Href" Typo="Typo.body2"><b>@v.Display</b></MudLink>
-                        @if (!string.IsNullOrWhiteSpace(v.Label))
+                <MudPaper Class="pa-3 mb-2" Elevation="1">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap noose-eintrag-titel">
+                            <MudLink Href="@v.Href" Typo="Typo.body2"><b>@v.Display</b></MudLink>
+                            @if (!string.IsNullOrWhiteSpace(v.Label))
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">@v.Label</MudChip>
+                            }
+                        </MudStack>
+                        @if (MayWrite && v.MayRemove)
                         {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">@v.Label</MudChip>
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                           OnClick="@(() => RemoveAsync(v))" aria-label="Verknüpfung zur Ermittlung entfernen" />
                         }
                     </MudStack>
-                    @if (MayWrite && v.MayRemove)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                       OnClick="@(() => RemoveAsync(v))" aria-label="Verknüpfung zur Ermittlung entfernen" />
-                    }
-                </MudStack>
-            </MudPaper>
-        }
-    </div>
+                </MudPaper>
+            }
+        </div>
+    }
+    </text>
 }
 
 @code {
@@ -58,6 +75,27 @@ else if (!_load && _list.Count > 0)
 
     /// <summary>How many files this group lists, after each load; the host counts them in and drops its empty text.</summary>
     [Parameter] public EventCallback<int> CountChanged { get; set; }
+
+    /// <summary>Entries in the form of the rebuilt pages.</summary>
+    [Parameter] public bool AsNr { get; set; }
+
+    /// <summary>Index of the first entry among those of the page.</summary>
+    [Parameter] public int From { get; set; }
+
+    private List<EntryView> Entries => _list
+        .Select(v => new EntryView(v.Display, v.Label, Href: v.Href, Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("lupe")))
+        .ToList();
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var link = _list[index];
+        if (link.MayRemove)
+        {
+            <MoreMenu Down="true">
+                <button type="button" @onclick="() => RemoveAsync(link)">Verknüpfung entfernen</button>
+            </MoreMenu>
+        }
+    };
 
     private bool _load = true;
     private string? _loadedKey;

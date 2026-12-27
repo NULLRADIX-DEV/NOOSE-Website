@@ -1,4 +1,8 @@
 using System.Globalization;
+using NOOSE_Website.Services.Public;
+using NOOSE_Website.Models.Public;
+using NOOSE_Website.Models.Investigations;
+using NOOSE_Website.Models.Abductions;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Groups;
@@ -310,7 +314,10 @@ public static class PersonEntries
                 e.Lines.Count == 0 ? e.Entry.CaseNumber : string.Join(", ", e.Lines.Select(l => $"{l.Quantity} x {l.ItemName}")),
                 EvidenceEntryTypeDisplay.Name(e.Entry.Type), $"{e.Entry.CaseNumber}, {Date(e.Entry.Timestamp)}",
                 Href: $"/asservatenkammer/eintrag/{e.Entry.Id}",
-                Scene: Scenes.Scenes.Sheet("Asservat", e.Entry.CaseNumber, i % 2 == 1)))
+                Scene: e.Lines.FirstOrDefault(l => l.HasImage) is { } pictured
+                    // the first item with a picture stands for the entry
+                    ? Scenes.Scenes.Photo($"/dateien/asservate/{pictured.ItemId}", pictured.ItemName, Date(e.Entry.Timestamp))
+                    : Scenes.Scenes.Sheet("Asservat", e.Entry.CaseNumber, i % 2 == 1)))
             .ToList();
 
     public static List<EntryView> Comments(IReadOnlyList<Comment> comments)
@@ -325,6 +332,44 @@ public static class PersonEntries
 
     public static List<EntryView> Routes(IReadOnlyList<DrugRoute> routes)
         => routes.Select(r => new EntryView(r.Designation, Href: $"/drogenrouten/{r.Id}")).ToList();
+
+    /// <summary>Cases in which the record is named as the perpetrator.</summary>
+    public static List<EntryView> Abductions(IReadOnlyList<AbductionDisplay> rows)
+        => rows.Select(r => new EntryView(r.VictimCodename, AbductionOutcomeDisplay.Name(r.Abduction.Outcome),
+                string.Join(", ", new[]
+                {
+                    r.Abduction.CaseNumber,
+                    Date(r.Abduction.Timestamp),
+                    r.Abduction.InformationLeaked ? $"Abfluss: {LeakSeverityDisplay.Name(r.Abduction.LeakSeverity)}" : "kein Abfluss",
+                    r.CompromisedActiveCount > 0 ? $"{r.CompromisedActiveCount} kompromittierte Akte(n)" : null,
+                }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                Href: $"/entfuehrungen/{r.Abduction.Id}", Scene: Scenes.Scenes.Figure("schellen")))
+            .ToList();
+
+    /// <summary>Tips of linked citizens; the service already leaves promised anonymity out.</summary>
+    public static List<EntryView> Tips(IReadOnlyList<TipHistoryRow> rows)
+        => rows.Select(r => new EntryView(Plain(r.Excerpt, 120) ?? r.CaseNumber, TipStatusDisplay.Name(r.Status),
+                string.Join(", ", new[] { r.CaseNumber, r.CitizenName, TipTrust.Label(r.TrustTier), Date(r.CreatedAt) }
+                    .Where(x => !string.IsNullOrWhiteSpace(x))),
+                Href: $"/hinweise/{r.Id}", Scene: Scenes.Scenes.Figure("umschlag")))
+            .ToList();
+
+    public static List<EntryView> Investigations(IReadOnlyList<InvestigationListItem> rows)
+        => rows.Select(r => new EntryView(r.Title, InvestigationDisplay.Name(r.Status),
+                string.Join(", ", new[] { r.CaseNumber, r.TaskforceName }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                Href: $"/ermittlungen/{r.Id}?tab={InvestigationTabs.People}", Scene: Scenes.Scenes.Figure("lupe")))
+            .ToList();
+
+    public static List<EntryView> Followups(IReadOnlyList<FollowupItem> items)
+        => items.Select(w => new EntryView(ListWording.Summary(w.Note) ?? "Wiedervorlage", Date(w.DueAt),
+                w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(w.Note),
+                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder")))
+            .ToList();
+
+    public static List<EntryView> Sources(IReadOnlyList<Source> sources)
+        => sources.Select(q => new EntryView(q.Title, SourceTypeDisplay.Name(q.Type), Date(q.CreatedAt), Plain(q.Description),
+                Scene: Scenes.Scenes.Figure("klammer")))
+            .ToList();
 
     /// <summary>Photos, docs, evidence and orders, newest first; only the shown ones are built.</summary>
     public static List<EntryView> Papers(string personId, IReadOnlyList<PersonPhoto> photos, IReadOnlyList<PersonDocDisplay> docs,
@@ -376,6 +421,12 @@ public static class PersonEntries
         Add("asservate", data.Evidence?.Count);
         Add("anordnungen", data.Warrants?.Count);
         Add("drogenrouten", data.Routes?.Count);
+        Add("entfuehrungen", data.Abductions?.Count);
+        Add("hinweisgeber", data.Tips?.Count);
+        Add("ermittlungen", data.Investigations?.Count);
+        // what is still to do
+        Add("wiedervorlagen", data.Followups?.Count(w => !w.Done));
+        Add("quellen", data.Sources?.Count);
         return counts;
     }
 
@@ -441,6 +492,26 @@ public static class PersonEntries
         if (data.Routes is { } routes)
         {
             sections["drogenrouten"] = Routes(routes);
+        }
+        if (data.Abductions is { } abductions)
+        {
+            sections["entfuehrungen"] = Abductions(abductions);
+        }
+        if (data.Tips is { } tips)
+        {
+            sections["hinweisgeber"] = Tips(tips);
+        }
+        if (data.Investigations is { } investigations)
+        {
+            sections["ermittlungen"] = Investigations(investigations);
+        }
+        if (data.Followups is { } followups)
+        {
+            sections["wiedervorlagen"] = Followups(followups);
+        }
+        if (data.Sources is { } sources)
+        {
+            sections["quellen"] = Sources(sources);
         }
         var offered = links.Select(l => l.Slug).ToHashSet(StringComparer.Ordinal);
         return sections.Where(s => offered.Contains(s.Key)).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);

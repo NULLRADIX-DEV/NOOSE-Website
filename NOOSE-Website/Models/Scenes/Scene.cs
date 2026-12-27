@@ -114,6 +114,9 @@ public static class Scenes
                 Data(("steps", dates.Count), ("current", current)),
                 dates.Select((d, i) => new SceneLabel($"neben {(still ? "still " : "")}{(i % 2 == 1 ? "u" : "o")}", d)).ToList());
 
+    /// <summary>One entry of a long path; the dates stand once on the page in <c>data-pfad</c>.</summary>
+    public static Scene Trail(int at) => new("pfad", Data(("at", at)));
+
     /// <summary>The path of a procedure, walked up to the current step.</summary>
     public static Scene Process(IReadOnlyList<SceneLabel> steps, int current)
         => new("weg", Data(("forward", true), ("steps", steps.Count), ("done", current), ("current", current)), steps);

@@ -1,34 +1,63 @@
 @* Warrants concerning one person or filed under one case; internal sections only. *@
 @inject IWarrantService WarrantService
 
-<MudStack Spacing="3">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Durchsuchungs-, Beschlagnahme- und Festnahmeanordnungen. Die Führung unterzeichnet; erst dann gilt das Papier.
-        </MudText>
-        <MudSpacer />
+@if (Section is { } link)
+{
+    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Notices" Scene="@Scenes.Figure("unterschrift")">
+        @if (_load)
+        {
+            <BlankLines Count="3" />
+        }
+        else
+        {
+            <EntryList Items="Entries" Empty="Keine Anordnungen." />
+        }
         @if (_mayRequest)
         {
-            <MudButton Href="@RequestHref" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Anordnung beantragen</MudButton>
+            <div class="taten"><a class="knopf" href="@RequestHref">Anordnung beantragen</a></div>
         }
-    </MudStack>
+        <p class="fuss">Die Führung unterzeichnet; erst dann gilt das Papier.</p>
+    </SectionPage>
+}
+else
+{
+    <text>
+        <MudStack Spacing="3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Durchsuchungs-, Beschlagnahme- und Festnahmeanordnungen. Die Führung unterzeichnet; erst dann gilt das Papier.
+                </MudText>
+                <MudSpacer />
+                @if (_mayRequest)
+                {
+                    <MudButton Href="@RequestHref" Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add">Anordnung beantragen</MudButton>
+                }
+            </MudStack>
 
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_rows.Count == 0)
-    {
-        <EmptyState Icon="@Icons.Material.Filled.Approval" Title="Keine Anordnungen" />
-    }
-    else
-    {
-        <WarrantTable Rows="_rows" ShowPerson="@(PersonId is null)" />
-    }
-</MudStack>
+            @if (_load)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_rows.Count == 0)
+            {
+                <EmptyState Icon="@Icons.Material.Filled.Approval" Title="Keine Anordnungen" />
+            }
+            else
+            {
+                <WarrantTable Rows="_rows" ShowPerson="@(PersonId is null)" />
+            }
+        </MudStack>
+    </text>
+}
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter] public SectionLink? Section { get; set; }
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter] public string? PersonId { get; set; }
     [Parameter] public string? CaseId { get; set; }
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
@@ -41,6 +70,17 @@
     private string RequestHref => PersonId is not null
         ? $"/anordnungen/neu?person={Uri.EscapeDataString(PersonId)}"
         : $"/anordnungen/neu?vorgang={Uri.EscapeDataString(CaseId ?? string.Empty)}";
+
+    private List<EntryView> Entries => PersonEntries.Warrants(_rows)
+        .Select((e, i) => e with
+        {
+            Sub = string.Join(", ", new[]
+            {
+                _rows[i].Warrant.CaseNumber, PersonId is null ? _rows[i].PersonName : null, e.Sub,
+                _rows[i].Warrant.ValidUntil is { } until ? $"gültig bis {PersonEntries.Date(until)}" : null,
+            }.Where(x => !string.IsNullOrWhiteSpace(x))),
+        })
+        .ToList();
 
     protected override async Task OnParametersSetAsync()
     {

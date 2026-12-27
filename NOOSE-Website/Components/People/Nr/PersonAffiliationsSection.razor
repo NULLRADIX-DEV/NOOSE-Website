@@ -1,0 +1,143 @@
+@* "Zugehörigkeit": current and former factions and groups; writers add and remove. *@
+@inject IPersonService PersonService
+@inject IFactionService FactionService
+@inject IPersonGroupService GroupService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch keine Fraktion und keine Gruppe bekannt." Tools="@(_mayWrite ? Tools : null)" />
+        @if (_former.Count > 0)
+        {
+            <h2 class="klein">Ehemalige</h2>
+            <EntryList Items="_past" From="_entries.Count" />
+        }
+    }
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">Gruppe hinzufügen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string PersonId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private List<PersonAffiliation> _current = [];
+    private List<PersonAffiliation> _former = [];
+    private List<EntryView> _entries = [];
+    private List<EntryView> _past = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var scope = ViewerScope.From(User);
+        _current = await PersonService.GetAffiliationsAsync(PersonId, scope);
+        _former = await PersonService.GetFormerAffiliationsAsync(PersonId, scope);
+        _entries = PersonEntries.Affiliations(_current)
+            .Select((e, i) => e with { Sub = Join(e.Sub, $"seit {PersonEntries.Date(_current[i].JoinedAt)}") })
+            .ToList();
+        _past = PersonEntries.Affiliations(_former)
+            .Select((e, i) => e with
+            {
+                Sub = Join(e.Sub, $"{PersonEntries.Date(_former[i].JoinedAt)} bis {(_former[i].EndedAt is { } end ? PersonEntries.Date(end) : "unbekannt")}"),
+            })
+            .ToList();
+        _load = false;
+    }
+
+    private static string Join(string? left, string right) => string.IsNullOrWhiteSpace(left) ? right : $"{left}, {right}";
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var affiliation = _current[index];
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => RemoveAsync(affiliation)">Entfernen</button>
+        </MoreMenu>
+    };
+
+    private async Task RefreshAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var factionIds = _current.Where(z => z.Type == nameof(Faction)).Select(z => z.Id).ToList();
+        var groupIds = _current.Where(z => z.Type == nameof(PersonGroup)).Select(z => z.Id).ToList();
+        var choice = await AffiliationDialog.ShowAsync(DialogService, ViewerScope.From(User), factionIds, groupIds);
+        if (choice is null)
+        {
+            return;
+        }
+        try
+        {
+            if (choice.Type == nameof(Faction))
+            {
+                await FactionService.MemberAddAsync(choice.TargetId,
+                    new MemberInput { PersonId = PersonId, Rank = choice.RankRole, IsLead = choice.IsLead }, User);
+            }
+            else
+            {
+                await GroupService.MemberAddAsync(choice.TargetId,
+                    new GroupMemberInput { PersonId = PersonId, Role = choice.RankRole, IsLead = choice.IsLead }, User);
+            }
+            Snackbar.Add("Zugehörigkeit hinzugefügt.", Severity.Success);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveAsync(PersonAffiliation affiliation)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Zugehörigkeit entfernen?",
+                $"Die Mitgliedschaft in „{affiliation.Name}“ wird entfernt.", "Entfernen"))
+        {
+            return;
+        }
+        try
+        {
+            if (affiliation.Type == nameof(Faction))
+            {
+                await FactionService.MemberRemoveAsync(affiliation.MemberId, User);
+            }
+            else
+            {
+                await GroupService.MemberRemoveAsync(affiliation.MemberId, User);
+            }
+            Snackbar.Add("Zugehörigkeit entfernt.", Severity.Success);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

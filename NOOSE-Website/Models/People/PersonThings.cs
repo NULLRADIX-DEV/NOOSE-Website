@@ -11,6 +11,7 @@ public enum ThingKind
     Vehicle,
     Weapon,
     Alias,
+    Location,
 }
 
 /// <summary>One stored row of a profile list; the note is a number's designation or a plate.</summary>
@@ -30,6 +31,7 @@ public static class PersonThings
         ThingKind.Phone => PersonField.PhoneNumbers,
         ThingKind.Vehicle => PersonField.Vehicles,
         ThingKind.Weapon => PersonField.Weapons,
+        ThingKind.Location => PersonField.Locations,
         _ => PersonField.Aliases,
     };
 
@@ -38,6 +40,7 @@ public static class PersonThings
     {
         ThingKind.Phone => "Bezeichnung (optional)",
         ThingKind.Vehicle => "Kennzeichen (optional)",
+        ThingKind.Location => "Anmerkung (optional)",
         _ => null,
     };
 
@@ -50,6 +53,10 @@ public static class PersonThings
             .. person.Weapons.Select(w => new ThingRow(ThingKind.Weapon, w.Text)),
             .. person.Aliases.Select(a => new ThingRow(ThingKind.Alias, a.AliasName)),
         ];
+
+    /// <summary>The known places, in the order of the list; they have a section of their own.</summary>
+    public static List<ThingRow> Places(Person person)
+        => person.Locations.Select(l => new ThingRow(ThingKind.Location, l.Text, l.Note)).ToList();
 
     public static bool Holds(string? packed, string value)
         => FieldList.Unpack(packed).Any(r => string.Equals(r.Main, value.Trim(), StringComparison.OrdinalIgnoreCase));

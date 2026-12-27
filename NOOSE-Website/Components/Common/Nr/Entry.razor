@@ -1,15 +1,28 @@
-@* One entry of a record list: a link when it leads somewhere, else a button that chooses it. *@
+@* One entry of a record list: a link when it leads somewhere, else a button that chooses it, or still text. *@
 
 <li class="@(Tools is null ? null : "mit-mehr")">
     @if (Scene.LocalAddress(Item.Href) is { } href)
     {
-        <a class="eintrag" href="@href" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()">@Inner</a>
+        <a class="eintrag" href="@href" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()">@(Body ?? Inner)</a>
+    }
+    else if (External is not null)
+    {
+        <a class="eintrag" href="@External" target="_blank" rel="noopener noreferrer" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()">@(Body ?? Inner)</a>
+    }
+    else if (Still)
+    {
+        @* text with links of its own; focus still reaches the picture *@
+        <div class="eintrag" tabindex="0" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()">@(Body ?? Inner)</div>
     }
     else
     {
-        <button type="button" class="eintrag" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-gross="@(Item.Large ? "true" : null)" @onclick="OnPick">@Inner</button>
+        <button type="button" class="eintrag" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-gross="@(Item.Large ? "true" : null)" @onclick="OnPick">@(Body ?? Inner)</button>
     }
     @Tools
+    @if (Below is not null)
+    {
+        <div class="unter">@Below</div>
+    }
 </li>
 
 @code {
@@ -23,6 +36,18 @@
 
     /// <summary>A menu beside the entry.</summary>
     [Parameter] public RenderFragment? Tools { get; set; }
+
+    /// <summary>Own content in place of title, meta and text.</summary>
+    [Parameter] public RenderFragment? Body { get; set; }
+
+    /// <summary>Text under the entry that holds links of its own.</summary>
+    [Parameter] public RenderFragment? Below { get; set; }
+
+    /// <summary>An address on another site, opened in a new tab.</summary>
+    [Parameter] public string? External { get; set; }
+
+    /// <summary>Neither link nor button.</summary>
+    [Parameter] public bool Still { get; set; }
 
     private RenderFragment Inner => __builder =>
     {

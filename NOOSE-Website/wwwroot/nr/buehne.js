@@ -55,10 +55,23 @@ function read(json) {
     return { shape: { ...data, kind, href: local(data.href), url: local(data.url) }, texts: labels };
 }
 
+// knots of a long path around the chosen entry
+const WINDOW = 8;
+function trail(chosen, dates) {
+    const from = Math.max(0, Math.min(chosen - WINDOW / 2, dates.length - WINDOW));
+    const shown = dates.slice(from, from + WINDOW);
+    if (!shown.length) return { shape: { kind: 'frage' }, texts: [] };
+    return {
+        shape: { kind: 'weg', steps: shown.length, current: chosen - from, color: 'sage' },
+        texts: shown.map((date, i) => ({ side: `neben still ${i % 2 ? 'u' : 'o'}`, text: String(date) })),
+    };
+}
+
 // anything the scripts cannot draw becomes the question mark
 function resolve(json, at = { cube: '[]' }) {
     try {
         const { shape, texts } = read(json);
+        if (shape.kind === 'pfad') return trail(shape.at ?? 0, JSON.parse(at.path ?? '[]'));
         if (shape.kind === 'statistik') {
             const [drawing, , names] = STATISTICS[shape.bild](shape, at);
             return { shape: drawing, texts: names };
@@ -178,8 +191,9 @@ function stageFor(root) {
 
     function show(element) {
         const json = element?.getAttribute('data-szene') ?? KNOT;
-        const at = json.includes('"statistik"') ? context() : undefined;
-        const key = at ? `${json}\n${at.day}\n${at.cube}` : json;
+        const at = json.includes('"statistik"') ? context()
+            : json.includes('"pfad"') ? { path: main.querySelector('[data-pfad]')?.getAttribute('data-pfad') ?? '[]' } : undefined;
+        const key = at ? `${json}\n${at.day}\n${at.cube}\n${at.path}` : json;
         if (key === shown || !stage.offsetWidth) return;
         shown = key;
         const token = ++wanted;

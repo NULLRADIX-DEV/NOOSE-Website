@@ -2,96 +2,86 @@
 @inject IFactionService FactionService
 @inject IPersonGroupService GroupService
 
-<MudDialog Class="noose-dialog-lang">
-    <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
-                <MudGrid>
-                    <MudItem xs="12" sm="7">
-                        <MudDatePicker Label="Beginn (Datum)" @bind-Date="_startDate" Required="true"
-                                       RequiredError="Beginn ist erforderlich" DateFormat="dd.MM.yyyy" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_startTime" />
-                    </MudItem>
-                </MudGrid>
+<FormSheet Title="@(IsEdit ? "Was stimmt an der Überwachung nicht?" : "Was wurde beobachtet?")" Class="noose-dialog-lang"
+           Verb="@(IsEdit ? "Änderungen speichern" : "Überwachung speichern")" Save="SaveAsync">
+    <MudGrid>
+        <MudItem xs="12" sm="7">
+            <MudDatePicker Label="Beginn (Datum)" @bind-Date="_startDate" Required="true"
+                           RequiredError="Beginn ist erforderlich" DateFormat="dd.MM.yyyy" />
+        </MudItem>
+        <MudItem xs="12" sm="5">
+            <MudTimePicker Label="Uhrzeit" @bind-Time="_startTime" />
+        </MudItem>
+    </MudGrid>
 
-                <MudGrid>
-                    <MudItem xs="12" sm="7">
-                        <MudDatePicker Label="Ende (Datum, optional)" @bind-Date="_endDate" Clearable="true" DateFormat="dd.MM.yyyy"
-                                       HelperText="Leer lassen, wenn die Observation noch läuft / kein Ende erfasst wird." />
-                    </MudItem>
-                    <MudItem xs="12" sm="5">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_endTime" Clearable="true" />
-                    </MudItem>
-                </MudGrid>
+    <MudGrid>
+        <MudItem xs="12" sm="7">
+            <MudDatePicker Label="Ende (Datum, optional)" @bind-Date="_endDate" Clearable="true" DateFormat="dd.MM.yyyy"
+                           HelperText="Leer lassen, wenn die Observation noch läuft / kein Ende erfasst wird." />
+        </MudItem>
+        <MudItem xs="12" sm="5">
+            <MudTimePicker Label="Uhrzeit" @bind-Time="_endTime" Clearable="true" />
+        </MudItem>
+    </MudGrid>
 
-                <MudTextField @bind-Value="_input.Location" Label="Ort" Variant="Variant.Outlined" />
-                @* an observation has no secrecy flag of its own, so a pasted picture hangs on the person akte *@
-                <MentionInput Text="@(_input.Sighting ?? string.Empty)" TextChanged="@(v => _input.Sighting = v)"
-                              Label="Beobachtung" Lines="3" HelperText="@MentionInput.Hint"
-                              ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
-                              DraftKey='@DraftKeys.In(DraftScope, "beobachtung")' />
-                <MentionInput Text="@(_input.Result ?? string.Empty)" TextChanged="@(v => _input.Result = v)"
-                              Label="Ergebnis / Folgerung" Lines="2"
-                              ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
-                              DraftKey='@DraftKeys.In(DraftScope, "ergebnis")' />
-
-                <MudAutocomplete T="Agent" Label="Beobachtender Agent" @bind-Value="_agent"
-                                 SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
-                                 Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Visibility"
-                                 HelperText="Wer die Observation durchgeführt hat – Vorbelegung ist der erfassende Agent.">
-                    <ItemTemplate Context="a">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
-                            <MudText Typo="Typo.body2">@a.Codename</MudText>
-                            @if (_mayRealName && !string.IsNullOrWhiteSpace(a.RealName))
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">(@a.RealName)</MudText>
-                            }
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@DivisionRules.RankName(a)</MudText>
-                        </MudStack>
-                    </ItemTemplate>
-                </MudAutocomplete>
-
-                @* Linked record not resolvable (classified/deleted): preserve, don't silently delete. *@
-                @if (_orgHidden)
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+    <label class="zeig" for="o-ort">Ort</label>
+    <input class="feld" id="o-ort" autocomplete="off" value="@_input.Location" @oninput="e => _input.Location = e.Value as string" />
+    @* an observation has no secrecy flag of its own, so a pasted picture hangs on the person akte *@
+    <MentionInput Text="@(_input.Sighting ?? string.Empty)" TextChanged="@(v => _input.Sighting = v)"
+                  Label="Beobachtung" Lines="3" HelperText="@MentionInput.Hint"
+                  ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
+                  DraftKey='@DraftKeys.In(DraftScope, "beobachtung")' />
+    <MentionInput Text="@(_input.Result ?? string.Empty)" TextChanged="@(v => _input.Result = v)"
+                  Label="Ergebnis / Folgerung" Lines="2"
+                  ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
+                  DraftKey='@DraftKeys.In(DraftScope, "ergebnis")' />
+    <MudAutocomplete T="Agent" Label="Beobachtender Agent" @bind-Value="_agent"
+                     SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
+                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
+                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Visibility"
+                     HelperText="Wer die Observation durchgeführt hat – Vorbelegung ist der erfassende Agent.">
+        <ItemTemplate Context="a">
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
+                <MudText Typo="Typo.body2">@a.Codename</MudText>
+                @if (_mayRealName && !string.IsNullOrWhiteSpace(a.RealName))
                 {
-                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                        Verknüpfte Akte ist hier nicht sichtbar (eingestuft oder gelöscht), sie bleibt beim Speichern erhalten.
-                    </MudAlert>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">(@a.RealName)</MudText>
                 }
-                else
-                {
-                    <MudRadioGroup T="string" @bind-Value="Type">
-                        <MudRadio T="string" Value="@nameof(Faction)" Color="Color.Primary" Dense="true">Fraktion</MudRadio>
-                        <MudRadio T="string" Value="@nameof(PersonGroup)" Color="Color.Primary" Dense="true">Personengruppe</MudRadio>
-                    </MudRadioGroup>
-                    <MudAutocomplete T="AffiliationDialog.RecordHit" Label="Fraktion / Gruppe (verknüpft, optional)"
-                                     @bind-Value="_target" SearchFunc="@SearchOrg" ToStringFunc="@(a => a?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)"
-                                     HelperText="Bestehende Akte verknüpfen – oder leer lassen.">
-                        <ItemTemplate Context="a">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@a.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                }
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@DivisionRules.RankName(a)</MudText>
             </MudStack>
-        </MudForm>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">@(IsEdit ? "Änderungen speichern" : "Observation speichern")</MudButton>
-    </DialogActions>
-</MudDialog>
+        </ItemTemplate>
+    </MudAutocomplete>
+
+    @* Linked record not resolvable (classified/deleted): preserve, don't silently delete. *@
+    @if (_orgHidden)
+    {
+        <p class="muted">Verknüpfte Akte ist hier nicht sichtbar (eingestuft oder gelöscht), sie bleibt beim Speichern erhalten.</p>
+    }
+    else
+    {
+        <ChoiceChips Label="Verknüpfte Akte" Choices="OrgTypes" Value="@Type" ValueChanged="v => Type = v" />
+        <MudAutocomplete T="AffiliationDialog.RecordHit" Label="Fraktion / Gruppe (verknüpft, optional)"
+                         @bind-Value="_target" SearchFunc="@SearchOrg" ToStringFunc="@(a => a?.Name ?? string.Empty)"
+                         Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                         ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
+                         Adornment="Adornment.Start" AdornmentIcon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)"
+                         HelperText="Bestehende Akte verknüpfen – oder leer lassen.">
+            <ItemTemplate Context="a">
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudIcon Icon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)" Size="Size.Small" Color="Color.Primary" />
+                    <MudText Typo="Typo.body2">@a.Name</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
+                </MudStack>
+            </ItemTemplate>
+        </MudAutocomplete>
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -114,7 +104,10 @@
 
     private bool IsEdit => Exists is not null;
 
-    private MudForm _form = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> OrgTypes =
+        [(nameof(Faction), "Fraktion"), (nameof(PersonGroup), "Personengruppe")];
+
+    private string? _error;
     private readonly ObservationInput _input = new();
     private DateTime? _startDate = DateTime.Now;
     private TimeSpan? _startTime = DateTime.Now.TimeOfDay;
@@ -204,15 +197,15 @@
         return groups.Select(g => new AffiliationDialog.RecordHit(g.Id, g.Name, g.CaseNumber));
     }
 
-    private async Task Save()
+    private Task<bool> SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        if (_startDate is null)
         {
-            return;
+            _error = "Beginn ist erforderlich.";
+            return Task.FromResult(false);
         }
         // Input is local time → store as UTC. Blazor Server treats "Local" as the SERVER timezone, so the VPS must run TZ=Europe/Berlin for the 20-min death window to be correct.
-        var startDate = (_startDate ?? DateTime.Now).Date;
+        var startDate = _startDate.Value.Date;
         var startTime = _startTime ?? TimeSpan.Zero;
         _input.Start = DateTime.SpecifyKind(startDate + startTime, DateTimeKind.Local).ToUniversalTime();
 
@@ -238,10 +231,10 @@
             _input.OrgId = _target?.Id;
             _input.OrgType = _target is null ? null : _orgType;
         }
+        // the sheet closes with the input, the caller stores it
         MudDialog.Close(DialogResult.Ok(_input));
+        return Task.FromResult(false);
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Draft scope of a new observation on this person.</summary>
     public static string NewDraftScope(string? personId) => $"observation:neu:{personId}";
@@ -261,7 +254,7 @@
             { x => x.PersonId, personId },
             { x => x.DraftScope, NewDraftScope(personId) },
         };
-        var reference = await dialog.ShowAsync<ObservationDialog>("Neue Observation", parameters);
+        var reference = await dialog.ShowAsync<ObservationDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: ObservationInput e } ? e : null;
     }
@@ -290,7 +283,7 @@
             { x => x.PersonId, obs.PersonId },
             { x => x.DraftScope, EditDraftScope(obs.Id) },
         };
-        var reference = await dialog.ShowAsync<ObservationDialog>("Observation bearbeiten", parameters);
+        var reference = await dialog.ShowAsync<ObservationDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: ObservationInput e } ? e : null;
     }

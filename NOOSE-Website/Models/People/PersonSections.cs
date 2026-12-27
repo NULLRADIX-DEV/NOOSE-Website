@@ -18,6 +18,9 @@ public static class PersonSections
 
     public const string Edit = "bearbeiten";
 
+    /// <summary>Sections whose content the search inside a record never reads.</summary>
+    public static IReadOnlyList<string> NeverSearched { get; } = ["zusatzfelder", "oeffentlich", "sachfahndung", "ki-kurzbrief"];
+
     // first words that are no name of their own
     private static readonly HashSet<string> Leading = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -24,6 +24,7 @@ using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services.Public;
 
@@ -145,6 +146,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 title = $"{title}: {member.Name}";
                 href = member.Href;
+            }
+            // a dok has a page of its own
+            if (entityType == nameof(Person) && log.EntityType == nameof(PersonDoc))
+            {
+                href = PersonDocPage.Address(entityId, log.EntityId);
             }
             // hidden person's details
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,

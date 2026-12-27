@@ -4,107 +4,146 @@
 @inject ISnackbar Snackbar
 @inject IPartnerShareService PartnerShareService
 
-<MudStack Spacing="3">
-    <span class="noose-unterkopf ma-0">
-        <MudIcon Icon="@Icons.Material.Filled.StickyNote2" Size="Size.Small" />
-        Notizen
-        <span class="noose-pille">@_entries.Count</span>
-    </span>
-
-    @if (_mayWrite)
-    {
-        <MudStack Spacing="2">
-            <MentionInput @ref="_newInput" @bind-Text="_newText" Label="Neue Notiz" Placeholder="@Placeholder" OnSubmit="AddAsync"
-                          Lines="3" AutoGrow="true" MaxLines="14"
-                          ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                          DraftKey='@($"vermerk:neu:{EntityType}:{EntityId}")' />
-            <MudStack Row="true" Justify="Justify.FlexEnd">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="AddAsync" Disabled="@(_saves || string.IsNullOrWhiteSpace(_newText))">
-                    Notiz speichern
-                </MudButton>
-            </MudStack>
-        </MudStack>
-    }
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_entries.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Notizen.</MudText>
-    }
-    else
-    {
-        @foreach (var e in _entries)
+@if (Section is { } link)
+{
+    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
+        @if (_load)
         {
-            <div class="noose-notiz">
-                @if (_editingId == e.K.Id)
+            <BlankLines Count="3" />
+        }
+        else if (_entries.Count == 0)
+        {
+            <p class="lead muted">Noch keine Notizen.</p>
+        }
+        else
+        {
+            <ul class="eintraege">
+                @for (var i = 0; i < _entries.Count; i++)
                 {
-                    <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                                  Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
-                                  ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                                  DraftKey='@($"vermerk:{e.K.Id}")' />
-                    <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
-                        <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                                   OnClick="CancelEdit">Abbrechen</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
-                                   Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</MudButton>
-                    </MudStack>
+                    @Row(_entries[i], i)
                 }
-                else
-                {
-                    <div class="noose-notiz-text">
-                        <MentionText Segments="e.Segments" />
-                    </div>
-                }
-                <div class="noose-notiz-fuss">
-                    <span class="noose-notiz-angabe">
-                        @e.K.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
-                        @if (e.K.ModifiedAt is not null)
-                        {
-                            <text> · bearbeitet</text>
-                        }
-                    </span>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Class="noose-mobil-aus">
-                        <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" />
-                        @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
-                                           OnClick="@(() => BeginEdit(e.K))" aria-label="Notiz bearbeiten" />
-                        }
-                        @if (_mayWrite && MayDelete(e.K))
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => DeleteAsync(e.K))" aria-label="Notiz löschen" />
-                        }
-                    </MudStack>
-                    @* the same actions behind the same checks, as a ⋮ menu below 600px *@
-                    @if (_canShareChildren || (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id) || (_mayWrite && MayDelete(e.K)))
-                    {
-                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                                 AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" AsMenuItem="true" />
-                            @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
-                            {
-                                <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEdit(e.K))">Bearbeiten</MudMenuItem>
-                            }
-                            @if (_mayWrite && MayDelete(e.K))
-                            {
-                                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
-                                             OnClick="@(() => DeleteAsync(e.K))">Löschen</MudMenuItem>
-                            }
-                        </MudMenu>
-                    }
-                </div>
+            </ul>
+        }
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="WriteAsync">Notiz schreiben</button>
             </div>
         }
-    }
-</MudStack>
+    </SectionPage>
+}
+else
+{
+    <text>
+        <MudStack Spacing="3">
+            <span class="noose-unterkopf ma-0">
+                <MudIcon Icon="@Icons.Material.Filled.StickyNote2" Size="Size.Small" />
+                Notizen
+                <span class="noose-pille">@_entries.Count</span>
+            </span>
+
+            @if (_mayWrite)
+            {
+                <MudStack Spacing="2">
+                    <MentionInput @ref="_newInput" @bind-Text="_newText" Label="Neue Notiz" Placeholder="@Placeholder" OnSubmit="AddAsync"
+                                  Lines="3" AutoGrow="true" MaxLines="14"
+                                  ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                                  DraftKey='@($"vermerk:neu:{EntityType}:{EntityId}")' />
+                    <MudStack Row="true" Justify="Justify.FlexEnd">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                                   OnClick="AddAsync" Disabled="@(_saves || string.IsNullOrWhiteSpace(_newText))">
+                            Notiz speichern
+                        </MudButton>
+                    </MudStack>
+                </MudStack>
+            }
+
+            @if (_load)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_entries.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Notizen.</MudText>
+            }
+            else
+            {
+                @foreach (var e in _entries)
+                {
+                    <div class="noose-notiz">
+                        @if (_editingId == e.K.Id)
+                        {
+                            <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                                          Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
+                                          ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                                          DraftKey='@($"vermerk:{e.K.Id}")' />
+                            <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
+                                <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                                           OnClick="CancelEdit">Abbrechen</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                           StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
+                                           Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</MudButton>
+                            </MudStack>
+                        }
+                        else
+                        {
+                            <div class="noose-notiz-text">
+                                <MentionText Segments="e.Segments" />
+                            </div>
+                        }
+                        <div class="noose-notiz-fuss">
+                            <span class="noose-notiz-angabe">
+                                @e.K.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
+                                @if (e.K.ModifiedAt is not null)
+                                {
+                                    <text> · bearbeitet</text>
+                                }
+                            </span>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Class="noose-mobil-aus">
+                                <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" />
+                                @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                                   OnClick="@(() => BeginEdit(e.K))" aria-label="Notiz bearbeiten" />
+                                }
+                                @if (_mayWrite && MayDelete(e.K))
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                                   OnClick="@(() => DeleteAsync(e.K))" aria-label="Notiz löschen" />
+                                }
+                            </MudStack>
+                            @* the same actions behind the same checks, as a ⋮ menu below 600px *@
+                            @if (_canShareChildren || (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id) || (_mayWrite && MayDelete(e.K)))
+                            {
+                                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
+                                         AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                                    <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" AsMenuItem="true" />
+                                    @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
+                                    {
+                                        <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEdit(e.K))">Bearbeiten</MudMenuItem>
+                                    }
+                                    @if (_mayWrite && MayDelete(e.K))
+                                    {
+                                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
+                                                     OnClick="@(() => DeleteAsync(e.K))">Löschen</MudMenuItem>
+                                    }
+                                </MudMenu>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </MudStack>
+    </text>
+}
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter] public SectionLink? Section { get; set; }
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
@@ -123,9 +162,80 @@
     private string? _editingId;
     private string _editText = string.Empty;
     private bool _editSaving;
-    private List<Entry> _entries = new();
+    private List<Note> _entries = new();
 
-    private sealed record Entry(Comment K, IReadOnlyList<MentionSegment> Segments);
+    private sealed record Note(Comment K, IReadOnlyList<MentionSegment> Segments);
+
+    // the sheet keeps the composer's draft key
+    private async Task WriteAsync()
+    {
+        var parameters = new DialogParameters<NoteSheet>
+        {
+            { x => x.EntityType, EntityType },
+            { x => x.EntityId, EntityId },
+            { x => x.Title, "Was sollten Kollegen wissen?" },
+        };
+        var dialog = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private RenderFragment Row(Note e, int index) => __builder =>
+    {
+        var editing = _editingId == e.K.Id;
+        var mayEdit = _mayWrite && MayEdit(e.K) && !editing;
+        var mayDelete = _mayWrite && MayDelete(e.K);
+        var menu = _canShareChildren || mayEdit || mayDelete ? Menu(e.K, mayEdit, mayDelete) : null;
+        var view = new EntryView(ListWording.Summary(e.K.Text) ?? "Notiz",
+            PersonEntries.Date(e.K.CreatedAt), Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"));
+        @if (editing)
+        {
+            <li @key="e.K.Id">
+                <div class="unter">
+                    <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                                  Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
+                                  ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                                  DraftKey='@($"vermerk:{e.K.Id}")' />
+                    <div class="taten">
+                        <button class="knopf" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
+                        <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
+                    </div>
+                </div>
+            </li>
+        }
+        else
+        {
+            <Entry @key="e.K.Id" Item="view" Index="index" Still="true" Tools="menu">
+                <Body>
+                    <span class="t">@view.Title</span>
+                    <span class="m">@view.Meta</span>
+                    <span class="s">
+                        <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />@(e.K.ModifiedAt is null ? null : ", bearbeitet")
+                    </span>
+                </Body>
+                <Below>
+                    <p class="muted"><MentionText Segments="e.Segments" /></p>
+                </Below>
+            </Entry>
+        }
+    };
+
+    private RenderFragment Menu(Comment comment, bool mayEdit, bool mayDelete) => __builder =>
+    {
+        <MoreMenu Down="true">
+            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@comment.Id" />
+            @if (mayEdit)
+            {
+                <button type="button" @onclick="() => BeginEdit(comment)">Bearbeiten</button>
+            }
+            @if (mayDelete)
+            {
+                <button type="button" @onclick="() => DeleteAsync(comment)">Löschen</button>
+            }
+        </MoreMenu>
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -148,7 +258,7 @@
         // resolve all comment mentions in one batch
         var segments = await MentionService.ResolveManyAsync(
             comments.Select(k => (string?)k.Text).ToList(), ViewerScope.From(User));
-        _entries = comments.Select((k, i) => new Entry(k, segments[i])).ToList();
+        _entries = comments.Select((k, i) => new Note(k, segments[i])).ToList();
         _load = false;
     }
 

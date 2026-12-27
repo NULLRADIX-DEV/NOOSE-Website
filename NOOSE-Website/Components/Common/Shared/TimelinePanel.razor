@@ -1,108 +1,167 @@
 @* Unified record timeline: audit plus domain events, newest first, with category filter. Read-only. *@
 @using NOOSE_Website.Models.Timeline
 @inject ITimelineService TimelineService
+@inject IDialogService DialogService
 
-@if (_load)
+@if (Section is { } link)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_all.Count == 0)
-{
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Verlauf vorhanden.</MudText>
-}
-else
-{
-    <MudStack Spacing="3">
-        <MudStack Row="true" Spacing="1" Class="flex-wrap" AlignItems="AlignItems.Center">
-            @if (_newCount > 0)
-            {
-                <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.FiberNew"
-                         Variant="@(_onlyNew ? Variant.Filled : Variant.Outlined)"
-                         Color="Color.Warning" OnClick="ToggleNew">
-                    Neu (@_newCount)
-                </MudChip>
-            }
-            @foreach (var k in _exists)
-            {
-                <MudChip T="string" Size="Size.Small"
-                         Variant="@(_active.Contains(k) ? Variant.Filled : Variant.Outlined)"
-                         Color="@Colour(k)" OnClick="@(() => Toggle(k))">
-                    @Name(k) (@_counter[k])
-                </MudChip>
-            }
-        </MudStack>
-
-        @{
-            var filtered = Filtered().ToList();
-            var shown = TimelinePaging.Take(filtered, _limit);
-            var rest = TimelinePaging.Remaining(filtered.Count, _limit);
-        }
-        @if (filtered.Count == 0)
+    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Notices"
+                 Scene="@(_all.Count > 0 ? NOOSE_Website.Models.Scenes.Scenes.Trail(0) : NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"))">
+        @if (_load)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Ereignisse für die gewählten Kategorien.</MudText>
+            <BlankLines Count="4" />
+        }
+        else if (_all.Count == 0)
+        {
+            <p class="lead muted">Noch nichts passiert.</p>
         }
         else
         {
-            <MudTimeline TimelinePosition="TimelinePosition.Start">
-                @foreach (var e in shown)
-                {
-                    <MudTimelineItem Color="@Colour(e.Category)" Size="Size.Small">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
-                                <MudIcon Icon="@Symbol(e.Category)" Size="Size.Small" Color="@Colour(e.Category)" />
-                                @if (!string.IsNullOrEmpty(e.Href))
-                                {
-                                    <MudLink Href="@e.Href" Typo="Typo.body1"><b>@e.Title</b></MudLink>
-                                }
-                                else
-                                {
-                                    <MudText Typo="Typo.body1"><b>@e.Title</b></MudText>
-                                }
-                                @if (IsNew(e))
-                                {
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                                             Class="ma-0">Neu</MudChip>
-                                }
-                            </MudStack>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @e.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" />
-                            </MudText>
-                            @if (!string.IsNullOrWhiteSpace(e.Detail))
-                            {
-                                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@e.Detail</MudText>
-                            }
-                            @if (!string.IsNullOrEmpty(e.ImageUrl))
-                            {
-                                <a href="@e.ImageUrl" target="_blank" rel="noopener" title="Foto in voller Größe öffnen"
-                                   style="display:inline-block; line-height:0; max-width:100%;">
-                                    <img src="@e.ImageUrl" alt="@e.Title" loading="lazy"
-                                         style="max-width:100%; max-height:160px; object-fit:contain; border-radius:4px; border:1px solid var(--mud-palette-lines-default);" decoding="async" />
-                                </a>
-                            }
-                            @if (e.Changes is { Count: > 0 } changes)
-                            {
-                                <MudStack Spacing="0" Class="mt-1">
-                                    @foreach (var a in changes)
-                                    {
-                                        <MudText Typo="Typo.caption">
-                                            <b>@a.Field:</b> <span class="mud-text-secondary">@a.Alt → @a.New</span>
-                                        </MudText>
-                                    }
-                                </MudStack>
-                            }
-                        </MudStack>
-                    </MudTimelineItem>
-                }
-            </MudTimeline>
+            var filtered = Filtered().ToList();
+            var shown = TimelinePaging.Take(filtered, _limit);
+            var rest = TimelinePaging.Remaining(filtered.Count, _limit);
+            var rows = TimelineRows.Of(shown, IsNew);
+            <ChoiceChips Label="Zeige" Multiple="true" Choices="Chips" Values="Chosen" Toggled="Choose" />
+            @if (rows.Count == 0)
+            {
+                <p class="lead muted">Keine Ereignisse für die gewählten Kategorien.</p>
+            }
+            else
+            {
+                <div data-pfad="@TimelineRows.Dates(shown)">
+                    <ul class="eintraege">
+                        @for (var i = 0; i < rows.Count; i++)
+                        {
+                            @Row(shown[i], rows[i], i)
+                        }
+                    </ul>
+                </div>
+            }
             @if (rest > 0)
             {
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="LoadMore">Weitere laden (@rest)</MudButton>
+                <p class="weiter"><button class="leise" type="button" @onclick="LoadMore">Mehr laden (@rest)</button></p>
             }
         }
-    </MudStack>
+        @if (User.MayWrite())
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="WriteAsync">Eintrag schreiben</button>
+            </div>
+        }
+    </SectionPage>
+}
+else
+{
+    <text>
+        @if (_load)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (_all.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Verlauf vorhanden.</MudText>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudStack Row="true" Spacing="1" Class="flex-wrap" AlignItems="AlignItems.Center">
+                    @if (_newCount > 0)
+                    {
+                        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.FiberNew"
+                                 Variant="@(_onlyNew ? Variant.Filled : Variant.Outlined)"
+                                 Color="Color.Warning" OnClick="ToggleNew">
+                            Neu (@_newCount)
+                        </MudChip>
+                    }
+                    @foreach (var k in _exists)
+                    {
+                        <MudChip T="string" Size="Size.Small"
+                                 Variant="@(_active.Contains(k) ? Variant.Filled : Variant.Outlined)"
+                                 Color="@Colour(k)" OnClick="@(() => Toggle(k))">
+                            @Name(k) (@_counter[k])
+                        </MudChip>
+                    }
+                </MudStack>
+
+                @{
+                    var filtered = Filtered().ToList();
+                    var shown = TimelinePaging.Take(filtered, _limit);
+                    var rest = TimelinePaging.Remaining(filtered.Count, _limit);
+                }
+                @if (filtered.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Ereignisse für die gewählten Kategorien.</MudText>
+                }
+                else
+                {
+                    <MudTimeline TimelinePosition="TimelinePosition.Start">
+                        @foreach (var e in shown)
+                        {
+                            <MudTimelineItem Color="@Colour(e.Category)" Size="Size.Small">
+                                <MudStack Spacing="1">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
+                                        <MudIcon Icon="@Symbol(e.Category)" Size="Size.Small" Color="@Colour(e.Category)" />
+                                        @if (!string.IsNullOrEmpty(e.Href))
+                                        {
+                                            <MudLink Href="@e.Href" Typo="Typo.body1"><b>@e.Title</b></MudLink>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body1"><b>@e.Title</b></MudText>
+                                        }
+                                        @if (IsNew(e))
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
+                                                     Class="ma-0">Neu</MudChip>
+                                        }
+                                    </MudStack>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @e.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" />
+                                    </MudText>
+                                    @if (!string.IsNullOrWhiteSpace(e.Detail))
+                                    {
+                                        <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@e.Detail</MudText>
+                                    }
+                                    @if (!string.IsNullOrEmpty(e.ImageUrl))
+                                    {
+                                        <a href="@e.ImageUrl" target="_blank" rel="noopener" title="Foto in voller Größe öffnen"
+                                           style="display:inline-block; line-height:0; max-width:100%;">
+                                            <img src="@e.ImageUrl" alt="@e.Title" loading="lazy"
+                                                 style="max-width:100%; max-height:160px; object-fit:contain; border-radius:4px; border:1px solid var(--mud-palette-lines-default);" decoding="async" />
+                                        </a>
+                                    }
+                                    @if (e.Changes is { Count: > 0 } changes)
+                                    {
+                                        <MudStack Spacing="0" Class="mt-1">
+                                            @foreach (var a in changes)
+                                            {
+                                                <MudText Typo="Typo.caption">
+                                                    <b>@a.Field:</b> <span class="mud-text-secondary">@a.Alt → @a.New</span>
+                                                </MudText>
+                                            }
+                                        </MudStack>
+                                    }
+                                </MudStack>
+                            </MudTimelineItem>
+                        }
+                    </MudTimeline>
+                    @if (rest > 0)
+                    {
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="LoadMore">Weitere laden (@rest)</MudButton>
+                    }
+                }
+            </MudStack>
+        }
+    </text>
 }
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter] public SectionLink? Section { get; set; }
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
@@ -120,7 +179,65 @@ else
     private bool _onlyNew;
     private int _limit = TimelinePaging.PageSize;
 
-    protected override async Task OnInitializedAsync()
+    private const string NewKey = "neu";
+
+    private List<(string Key, string Label)> Chips =>
+    [
+        .. _newCount > 0 ? [(NewKey, $"Neu ({_newCount})")] : Array.Empty<(string, string)>(),
+        .. _exists.Select(k => (k.ToString(), $"{Name(k)} ({_counter[k]})")),
+    ];
+
+    private List<string> Chosen =>
+    [
+        .. _onlyNew ? [NewKey] : Array.Empty<string>(),
+        .. _active.Select(k => k.ToString()),
+    ];
+
+    private void Choose((string Key, bool On) chip)
+    {
+        if (chip.Key == NewKey)
+        {
+            ToggleNew();
+        }
+        else
+        {
+            Toggle(Enum.Parse<TimelineCategory>(chip.Key));
+        }
+    }
+
+    // text and changes stand under the row, the actor's real name only for those who may read it
+    private RenderFragment Row(TimelineEntry e, EntryView view, int index) => __builder =>
+    {
+        <Entry Item="view" Index="index" Still="@(view.Href is null && !view.Large)">
+            <Body>
+                <span class="t">@view.Title</span>
+                <span class="m @(view.Urgent ? "alarm" : null)">@view.Meta</span>
+                <span class="s">@view.Sub, <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" /></span>
+                @if (!string.IsNullOrWhiteSpace(view.More))
+                {
+                    <span class="mehr text">@view.More</span>
+                }
+                @foreach (var change in e.Changes ?? [])
+                {
+                    <span class="s">@change.Field: vorher @(change.Alt), jetzt @change.New</span>
+                }
+            </Body>
+        </Entry>
+    };
+
+    private async Task WriteAsync()
+    {
+        var parameters = new DialogParameters<NoteSheet> { { x => x.EntityType, EntityType }, { x => x.EntityId, EntityId } };
+        var dialog = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
     {
         _meId = User.GetAgentId();
         _all = await TimelineService.GetTimelineAsync(EntityType, EntityId, User);

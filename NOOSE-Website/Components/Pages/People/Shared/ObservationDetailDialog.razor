@@ -6,56 +6,31 @@
 
 <MudDialog>
     <DialogContent>
-        <MudStack Spacing="2">
-            <MudText Typo="Typo.body2">
-                <b>@Obs.Start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</b>
-                @if (Obs.End is { } end)
-                {
-                    <span> – @end.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
-                }
-            </MudText>
-            @if (Obs.Person is not null)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Person: @Obs.Person.Name (@Obs.Person.CaseNumber)
-                </MudText>
-            }
-            @if (!string.IsNullOrWhiteSpace(AgentCodename))
-            {
-                <MudText Typo="Typo.body2"><b>Beobachtender Agent:</b> @AgentCodename</MudText>
-            }
-            @if (!string.IsNullOrWhiteSpace(Obs.Location))
-            {
-                <MudText Typo="Typo.body2"><b>Ort:</b> @Obs.Location</MudText>
-            }
-            @if (OrgRoute is not null)
-            {
-                <MudText Typo="Typo.body2"><b>Verknüpft:</b> <MudLink Href="@OrgRoute">@OrgName</MudLink></MudText>
-            }
+        <div class="nr">
+            <h2>Was wurde beobachtet?</h2>
+            <FactGrid Facts="Facts" />
             @if (!string.IsNullOrWhiteSpace(Obs.Sighting))
             {
-                <div>
-                    <MudText Typo="Typo.subtitle2">Beobachtung</MudText>
-                    <MudText Typo="Typo.body2"><MentionDisplay Text="@Obs.Sighting" /></MudText>
-                </div>
+                <p class="lead"><MentionDisplay Text="@Obs.Sighting" /></p>
             }
             @if (!string.IsNullOrWhiteSpace(Obs.Result))
             {
-                <div>
-                    <MudText Typo="Typo.subtitle2">Ergebnis / Folgerung</MudText>
-                    <MudText Typo="Typo.body2"><MentionDisplay Text="@Obs.Result" /></MudText>
-                </div>
+                <h3 class="klein">Ergebnis</h3>
+                <p class="lead"><MentionDisplay Text="@Obs.Result" /></p>
             }
-        </MudStack>
+            <div class="taten">
+                @if (MayEdit)
+                {
+                    <button class="knopf" type="button" @onclick="EditAsync">Bearbeiten</button>
+                }
+                @if (ShowToRecord)
+                {
+                    <button class="leise" type="button" @onclick="ToRecord">Zur Akte</button>
+                }
+                <button class="leise" type="button" @onclick="Close">Schließen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton StartIcon="@Icons.Material.Filled.Edit" OnClick="EditAsync">Bearbeiten</MudButton>
-        @if (ShowToRecord)
-        {
-            <MudButton StartIcon="@Icons.Material.Filled.Badge" OnClick="ToRecord">Zur Akte</MudButton>
-        }
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">Schließen</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -66,6 +41,19 @@
     [Parameter] public bool ShowToRecord { get; set; } = true;
 
     [Parameter] public string? AgentCodename { get; set; }
+
+    /// <summary>False hides editing from those the service would refuse.</summary>
+    [Parameter] public bool MayEdit { get; set; } = true;
+
+    private List<FactView> Facts =>
+    [
+        new FactView("Person", Obs.Person is { } person ? $"{person.Name} ({person.CaseNumber})" : null),
+        new FactView("Beginn", Obs.Start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
+        new FactView("Ende", Obs.End?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
+        new FactView("Beobachtet von", AgentCodename),
+        new FactView("Ort", Obs.Location),
+        new FactView("Verknüpft", OrgRoute is null ? null : OrgName, Href: OrgRoute),
+    ];
 
     @* Resolved display data of the linked record (classification-filtered); null → no link. *@
     [Parameter] public string? OrgName { get; set; }
@@ -101,7 +89,8 @@
     }
 
     /// <summary>Shows the observation detail view; returns true if the entry was edited (so the caller can reload).</summary>
-    public static async Task<bool> ShowAsync(IDialogService dialog, ObservationDisplay display, ClaimsPrincipal user, bool showToRecord = true)
+    public static async Task<bool> ShowAsync(IDialogService dialog, ObservationDisplay display, ClaimsPrincipal user, bool showToRecord = true,
+        bool mayEdit = true)
     {
         var obs = display.Obs;
         var parameters = new DialogParameters<ObservationDetailDialog>
@@ -109,13 +98,13 @@
             { x => x.Obs, obs },
             { x => x.User, user },
             { x => x.ShowToRecord, showToRecord },
+            { x => x.MayEdit, mayEdit },
             { x => x.AgentCodename, display.AgentCodename },
             { x => x.OrgName, display.OrgName },
             { x => x.OrgCaseNumber, display.OrgCaseNumber },
             { x => x.OrgRoute, display.OrgRoute },
         };
-        var title = obs.Person is not null ? $"Observation · {obs.Person.Name}" : "Observation";
-        var reference = await dialog.ShowAsync<ObservationDetailDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<ObservationDetailDialog>(null, parameters, new DialogOptions { NoHeader = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: bool modified } && modified;
     }

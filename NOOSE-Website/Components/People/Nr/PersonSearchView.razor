@@ -13,6 +13,10 @@
     {
         <EntryList Items="Hits" Empty="Dazu steht nichts in dieser Akte." />
     }
+    @if (!Loading && Unsearched.Count > 0)
+    {
+        <p class="fuss">Nicht durchsucht: @string.Join(", ", Unsearched).</p>
+    }
 </Chapter>
 
 @code {
@@ -25,6 +29,9 @@
     [Parameter] public bool Loading { get; set; }
 
     [Parameter] public NOOSE_Website.Models.Scenes.Scene? Scene { get; set; }
+
+    /// <summary>Names of the sections the search leaves out.</summary>
+    [Parameter] public IReadOnlyList<string> Unsearched { get; set; } = [];
 
     private string? _search;
     private IReadOnlyList<SectionEntries>? _built;
