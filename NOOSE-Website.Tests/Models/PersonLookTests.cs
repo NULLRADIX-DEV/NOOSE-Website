@@ -13,6 +13,16 @@ public sealed class PersonLookTests
         Assert.Equal(["\"narbe\"", "\"braue\""], PersonLook.FragmentsFor("narbe"));
     }
 
+    [Fact]
+    public void No_beard_is_found_only_by_asking_for_none()
+    {
+        var beards = PersonLook.FragmentsFor("Bart");
+
+        Assert.Contains("\"bart\":\"voll\"", beards);
+        Assert.DoesNotContain("\"bart\":\"keiner\"", beards);
+        Assert.Equal(["\"bart\":\"keiner\""], PersonLook.FragmentsFor("kein Bart"));
+    }
+
     // key names are no words
     [Theory]
     [InlineData("maske")]

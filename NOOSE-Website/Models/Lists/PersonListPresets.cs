@@ -10,8 +10,15 @@ public sealed record PersonListFilter(Classification? Classification = null, Rec
     ArchiveFilter Archive = ArchiveFilter.Active, DocumentClassification? Secrecy = null, KeeperFilter? Keeper = null,
     bool Wanted = false)
 {
+    /// <summary>The query of list and export; a search under "Alle Akten" reaches into the archive.</summary>
+    /// <remarks>Any other preset or combination keeps narrowing the search; address and saved views keep the chosen filter.</remarks>
     public PersonListQuery Query(ListRequest request, string? actingAgentId)
-        => new(request, Archive, Classification, Recency, Keeper, actingAgentId, Secrecy, Wanted ? true : null);
+    {
+        var archive = this == new PersonListFilter() && !string.IsNullOrWhiteSpace(request.Search)
+            ? ArchiveFilter.Including
+            : Archive;
+        return new(request, archive, Classification, Recency, Keeper, actingAgentId, Secrecy, Wanted ? true : null);
+    }
 }
 
 /// <summary>One entry under "Zeigen".</summary>

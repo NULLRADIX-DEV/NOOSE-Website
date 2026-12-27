@@ -2,24 +2,25 @@
 @using NOOSE_Website.Models.Lists
 
 <FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
-    <ChoiceChips Label="Einstufung" Choices="Classes" @bind-Value="_classification" />
-    <ChoiceChips Label="Aktualität" Choices="Recencies" @bind-Value="_recency" />
+    <ChoiceChips Label="Einstufung" Choices="Classes" @bind-Value="_draft.Classification" />
+    <ChoiceChips Label="Aktualität" Choices="Recencies" @bind-Value="_draft.Recency" />
     @if (!Partner)
     {
-        <ChoiceChips Label="Aktenführung" Choices="Keepers" @bind-Value="_keeper" />
+        <ChoiceChips Label="Aktenführung" Choices="Keepers" @bind-Value="_draft.Keeper" />
+        <ChoiceChips Label="Fahndung" Choices="Board" @bind-Value="_draft.Wanted" />
     }
     @if (Levels.Count > 1)
     {
-        <ChoiceChips Label="Freigabe" Choices="LevelChoices" @bind-Value="_secrecy" />
+        <ChoiceChips Label="Freigabe" Choices="LevelChoices" @bind-Value="_draft.Secrecy" />
     }
-    <ChoiceChips Label="Archiv" Choices="Archives" @bind-Value="_archive" />
+    <ChoiceChips Label="Archiv" Choices="Archives" @bind-Value="_draft.Archive" />
 </FormSheet>
 
 @code {
     /// <summary>The filters the list shows now.</summary>
     [Parameter, EditorRequired] public PersonListFilter Filter { get; set; } = new();
 
-    /// <summary>Partners get no keeper filter.</summary>
+    /// <summary>Partners get neither keeper nor wanted filter.</summary>
     [Parameter] public bool Partner { get; set; }
 
     /// <summary>Clearance levels this viewer can read.</summary>
@@ -37,6 +38,9 @@
     private static readonly IReadOnlyList<(string Key, string Label)> Keepers =
         [("", "Alle"), (nameof(KeeperFilter.Mine), "Meine Akten"), (nameof(KeeperFilter.Unkept), "Ohne Aktenführung")];
 
+    private static readonly IReadOnlyList<(string Key, string Label)> Board =
+        [("", "Alle"), (PersonFilterDraft.WantedKey, "Zur Fahndung")];
+
     private static readonly IReadOnlyList<(string Key, string Label)> Archives =
         [(nameof(ArchiveFilter.Active), "Aktiv"), (nameof(ArchiveFilter.Including), "Mit Archiv"), (nameof(ArchiveFilter.Only), "Nur Archiv")];
 
@@ -44,32 +48,13 @@
         [("", "Alle"), .. Levels.Select(l => (l.ToString(), l == DocumentClassification.None
             ? DocumentClassificationDisplay.Label(l) : DocumentClassificationDisplay.ChipLabel(l)))];
 
-    private string _classification = string.Empty;
-    private string _recency = string.Empty;
-    private string _keeper = string.Empty;
-    private string _secrecy = string.Empty;
-    private string _archive = string.Empty;
+    private PersonFilterDraft _draft = new();
 
-    protected override void OnInitialized()
-    {
-        _classification = Filter.Classification?.ToString() ?? string.Empty;
-        _recency = Filter.Recency?.ToString() ?? string.Empty;
-        _keeper = Filter.Keeper?.ToString() ?? string.Empty;
-        _secrecy = Filter.Secrecy?.ToString() ?? string.Empty;
-        _archive = Filter.Archive.ToString();
-    }
+    protected override void OnInitialized() => _draft = PersonFilterDraft.From(Filter);
 
     private Task<bool> SaveAsync()
     {
-        Picked(new PersonListFilter(
-            Parse<Classification>(_classification),
-            Parse<RecencyLevel>(_recency),
-            Parse<ArchiveFilter>(_archive) ?? ArchiveFilter.Active,
-            Parse<DocumentClassification>(_secrecy),
-            Parse<KeeperFilter>(_keeper)));
+        Picked(_draft.ToFilter(Partner));
         return Task.FromResult(true);
     }
-
-    private static TEnum? Parse<TEnum>(string key) where TEnum : struct, Enum
-        => Enum.TryParse<TEnum>(key, out var value) ? value : null;
 }

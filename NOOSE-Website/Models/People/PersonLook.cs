@@ -152,7 +152,10 @@ public sealed record PersonLook
             return [];
         }
 
-        bool Hit(Choice choice) => choice.Word?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+        // "kein Bart" answers only who asks for it
+        var negated = term.Contains("kein", StringComparison.OrdinalIgnoreCase);
+        bool Hit(Choice choice) => choice.Word is { } word && word.Contains(term, StringComparison.OrdinalIgnoreCase)
+            && (negated || !word.StartsWith("kein", StringComparison.OrdinalIgnoreCase));
 
         // the key with its part, so "lang" hair never finds a long beard
         return Vocabulary

@@ -141,6 +141,29 @@ public sealed class PersonListPageTests
     }
 
     [Fact]
+    public async Task A_search_under_all_records_reaches_the_archive_and_other_presets_keep_narrowing()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, P("a", "Otto Alt", "1", p => { p.IsArchived = true; p.KeeperId = "lead"; }),
+            P("b", "Otto Neu", "2", p => p.KeeperId = "lead"));
+        var svc = Build(ctx);
+        var mine = PersonListPresets.For(false).Single(p => p.Key == "meine").Filter;
+
+        async Task<string[]> Ids(PersonListFilter filter, string search)
+        {
+            var query = filter.Query(new ListRequest(0, 50, [], search), "lead");
+            var page = await svc.GetPageAsync(query, Leader());
+            var export = await svc.GetExportAsync(query, Leader());
+            Assert.Equal(page.Items.Select(r => r.Id).Order(), export.Select(r => r.Id).Order());
+            return page.Items.Select(r => r.Id).Order().ToArray();
+        }
+
+        Assert.Equal(new[] { "a", "b" }, await Ids(new PersonListFilter(), "Otto"));
+        Assert.Equal(new[] { "b" }, await Ids(mine, "Otto"));
+        Assert.Equal(new[] { "b" }, await Ids(new PersonListFilter(), ""));
+    }
+
+    [Fact]
     public async Task Archive_filter_is_applied_before_paging()
     {
         using var ctx = new SqliteTestContext();
