@@ -87,13 +87,6 @@ public class CasesListSortKeyTests
         => SortKeyScan.EveryPropertyColumnHasKey("Cases", "CasesList.razor", "CaseListRow");
 }
 
-public class OperationsListSortKeyTests
-{
-    [Fact]
-    public void Every_property_column_has_a_sort_key()
-        => SortKeyScan.EveryPropertyColumnHasKey("Operations", "OperationsList.razor", "OperationListRow");
-}
-
 public class GroupsListSortKeyTests
 {
     [Fact]

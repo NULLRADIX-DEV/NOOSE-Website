@@ -22,7 +22,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
     /// <summary>Pages not rebuilt yet; remove a page once it is.</summary>
     private static readonly HashSet<string> Pending = new(StringComparer.Ordinal)
     {
-        "/operationen", "/operationen/{id}", "/einsatzalarme",
+        "/operationen/{id}",
         "/bewerbungen", "/bewerbungen/{id}",
     };
 

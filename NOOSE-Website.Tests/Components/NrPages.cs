@@ -52,5 +52,13 @@ public static class NrPages
         "Components/Pages/People/PersonEditor.razor",
         "Components/Pages/People/PersonMerge.razor",
         "Components/Pages/People/Shared/DuplicateDialog.razor",
+        "Components/Pages/Operations/OperationsList.razor",
+        "Components/Common/Nr/OperationFilterDialog.razor",
+        "Components/Pages/Operations/EmergencyAlarmList.razor",
+        "Components/Pages/Operations/EmergencyAlarmDetail.razor",
+        "Components/Operations/Nr/AlarmAnswers.razor",
+        "Components/Operations/Nr/RemainingTime.razor",
+        "Components/Pages/Operations/Shared/EmergencyAlarmDialog.razor",
+        "Components/Pages/Operations/Shared/PingDialog.razor",
     ];
 }

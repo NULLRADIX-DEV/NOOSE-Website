@@ -230,8 +230,9 @@ public sealed class ListFirstPagePrefetcherTests
         };
 
         Assert.StartsWith(route + "\n{", key);
-        // the rebuilt people list loads fifty
-        Assert.Contains(route == ListFirstPagePrefetcher.People ? "\"PageSize\":50" : "\"PageSize\":25", key);
+        // the rebuilt lists load fifty
+        var rebuilt = route is ListFirstPagePrefetcher.People or ListFirstPagePrefetcher.Operations;
+        Assert.Contains(rebuilt ? "\"PageSize\":50" : "\"PageSize\":25", key);
         Assert.Contains("\"Archive\":0", key);
     }
 
@@ -387,7 +388,7 @@ public sealed class ListFirstPagePrefetcherTests
         string[] files =
         [
             Path.Combine("Factions", "FactionsList.razor"),
-            Path.Combine("Cases", "CasesList.razor"), Path.Combine("Operations", "OperationsList.razor"),
+            Path.Combine("Cases", "CasesList.razor"),
             Path.Combine("Groups", "GroupsList.razor"), Path.Combine("Parties", "PartiesList.razor"),
         ];
         return files.Select(f => (Path.GetFileName(f), File.ReadAllText(Path.Combine(pages, f)))).ToList();

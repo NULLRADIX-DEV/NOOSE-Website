@@ -324,12 +324,6 @@ public sealed class PageHeaderScanTests
             "Platzhalter | else von else von if (_load), if (_operation is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
             "Print | else von else von if (_load), if (_operation is null)",
         ],
-        ["Components/Pages/Operations/OperationsList.razor"] =
-        [
-            "Delete | Policy @Policies.Leadership",
-            "ListExportButton | ",
-            "SavedViewButton | ",
-        ],
         ["Components/Pages/Parties/PartyDetail.razor"] =
         [
             "Archive | else von else von if (_load), if (_party is null) > Policy @Policies.WriteAccess > if (!_party.IsArchived)",

@@ -75,6 +75,18 @@ public static class MockupValues
         new("/personen", ".zeile .wo", Inter, 15, "400"),
         new("/personen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
 
+        new("/operationen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/operationen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/operationen", ".zeile .stufe", Inter, 15, "400"),
+        new("/operationen", ".zeile .wo", Inter, 15, "400"),
+        new("/operationen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/einsatzalarme", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/einsatzalarme", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/einsatzalarme", ".zeile .stufe", Inter, 15, "400"),
+        new("/einsatzalarme", ".zeile .wo", Inter, 15, "400"),
+        new("/einsatzalarme", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
         new("/personen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/personen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/personen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

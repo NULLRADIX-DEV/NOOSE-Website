@@ -1791,7 +1791,7 @@ public sealed class MySqlTranslationTests : IDisposable
     {
         var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
         var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
-        string[] keys = ["aktenzeichen", "titel", "agenten", "typ", "status", "beginn", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        string[] keys = ["aktenzeichen", "titel", "agenten", "typ", "status", "beginn", "einstufung", "verschluss", "aktualitaet", "zuletzt", "phase", "datum"];
         var scopes = new[]
         {
             new ViewerScope(true, true, "me", null, MayRealName: true),
@@ -1806,7 +1806,8 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
-                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap);
+                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap,
+                    NOOSE_Website.Models.Lists.OperationPhase.Open, "me");
                 var page = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
