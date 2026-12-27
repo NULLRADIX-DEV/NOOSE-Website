@@ -19,6 +19,14 @@ else
     {
         <p class="muted">Die Verläufe ließen sich nicht laden.</p>
     }
+    if (People?.Count > 0 || Factions?.Count > 0)
+    {
+        @* the faction list takes no order from its address *@
+        <div class="weiter">
+            <a href="/personen?ordnung=gefahr">Alle Personen nach Gefährdung</a>
+            <a href="/fraktionen">Alle Fraktionen</a>
+        </div>
+    }
 }
 
 @code {

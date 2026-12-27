@@ -125,6 +125,24 @@ public sealed class DashboardTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task The_hazard_chapter_leads_to_the_whole_list()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await ScrollToAsync(page, "gefahr");
+            await page.Locator("#kapitel-gefahr .weiter a", new PageLocatorOptions { HasText = "Alle Personen nach Gefährdung" }).ClickAsync();
+
+            await page.WaitForURLAsync(u => new Uri(u).PathAndQuery == "/personen?ordnung=gefahr",
+                new PageWaitForURLOptions { Timeout = 15_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task Hovering_a_picture_highlights_its_row_and_back()
     {
         var page = await OpenAsync();
