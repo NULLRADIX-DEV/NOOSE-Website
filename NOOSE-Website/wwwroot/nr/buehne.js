@@ -65,6 +65,38 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
     return element;
 }
 
+// text only, never markup
+function write(tag, text) {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    return element;
+}
+
+function summary(json) {
+    let data = null;
+    try {
+        data = JSON.parse(json);
+    } catch { /* no preview */ }
+    if (!data) return [];
+    const box = write('div');
+    if (data.summary) box.append(write('p', data.summary));
+    if (data.hint) {
+        const hint = write('p', data.hint);
+        hint.className = 'hinweis';
+        box.append(hint);
+    }
+    if (data.facts?.length) {
+        const list = write('dl');
+        for (const [name, value] of data.facts) {
+            const pair = write('div');
+            pair.append(write('dt', name), write('dd', value));
+            list.append(pair);
+        }
+        box.append(list);
+    }
+    return [box];
+}
+
 function stageFor(root) {
     const $ = id => root.querySelector(`#${id}`);
     const [stage, labels, number, main, gross] = ['buehne', 'labels', 'zahl-gross', 'inhalt', 'gross'].map($);
@@ -80,6 +112,7 @@ function stageFor(root) {
     let [page, pending, listed, still] = [null, false, false, calm()];
     let [title, titleText, decoding, cover] = [null, '', 0, null];
     let [series, spot] = [[], 0];
+    let told = '';
 
     /* ---------- picture ---------- */
     function place() {
@@ -122,7 +155,24 @@ function stageFor(root) {
         });
     }
 
+    // the chosen row's short version
+    function preview(row) {
+        const json = row?.getAttribute('data-vorschau') ?? '';
+        if (json === told) return;
+        told = json;
+        $('vorschau')?.replaceChildren(...summary(json));
+    }
+
+    // the side list follows the chapter
+    function mark(box) {
+        for (const link of root.querySelectorAll('#register a[data-k]')) {
+            if (link.dataset.k === box?.dataset.k) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
+    }
+
     function rest() {
+        preview(null);
         if (shown === null) return;
         [shown, drawn] = [null, null];
         wanted++;
@@ -150,6 +200,7 @@ function stageFor(root) {
             other.style.setProperty('--n', [1, 0.42, 0.14][Math.abs(i - at)] ?? 0);
         });
         picked = rowKey(row);
+        preview(row);
     }
 
     function release() {
@@ -165,6 +216,7 @@ function stageFor(root) {
             select(row);
             return row;
         }
+        preview(null);
         chapter = atChapter();
         if (hovered && !hovered.isConnected) hovered = null;
         return hovered ?? (chapter?.hasAttribute('data-szene') ? chapter : null);
@@ -279,6 +331,7 @@ function stageFor(root) {
             swarm.wake();
         }
         watchClock();
+        mark(atChapter());
         if (!stage.offsetWidth) return rest();
         show(source());
         heading();
@@ -340,14 +393,61 @@ function stageFor(root) {
     });
     on(root, 'click', event => {
         const target = event.target;
+        const jump = target.closest('#register a[data-k]');
+        if (jump && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
+            const box = main.querySelector(`.kapitel[data-k="${CSS.escape(jump.dataset.k)}"]`);
+            // scroll without a history entry
+            if (box) {
+                event.preventDefault();
+                box.scrollIntoView({ behavior: calm() ? 'instant' : 'smooth' });
+            }
+            return;
+        }
         if (target.closest('[data-do="gross"]')) return openLarge(drawn?.shape);
         const opener = target.closest('[data-gross][data-szene]');
         if (opener) return openLarge(resolve(opener.getAttribute('data-szene')).shape);
         touched(target);
     });
+    /* ---------- keys in lists ---------- */
+    on(window, 'keydown', event => {
+        if (!listed || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (gross.open || document.querySelector('.mud-dialog')) return;
+        const { target, key } = event;
+        const search = target.id === 'q';
+        const inList = !!target.closest?.('.zeilen');
+        if (!search && !inList && target !== document.body && target !== main) return;
+        const rows = [...main.querySelectorAll('.zeile[data-szene]')];
+        const at = rows.findIndex(row => rowKey(row) === picked);
+        if (key === 'Enter') {
+            // on a row the link does it
+            if (search && rows[at]) {
+                event.preventDefault();
+                rows[at].click();
+            }
+            return;
+        }
+        // the field keeps its caret keys, the page its ends
+        const to = {
+            ArrowDown: at + 1,
+            ArrowUp: at - 1,
+            ArrowRight: search ? null : at + 1,
+            ArrowLeft: search ? null : at - 1,
+            Home: inList ? 0 : null,
+            End: inList ? rows.length - 1 : null,
+        }[key] ?? null;
+        const row = to === null ? null : rows[Math.max(0, Math.min(rows.length - 1, to))];
+        if (!row) return;
+        event.preventDefault();
+        if (!search) row.focus({ preventScroll: true });
+        select(row);
+        show(row);
+        row.scrollIntoView({ block: 'nearest', behavior: calm() ? 'instant' : 'smooth' });
+    });
+
     on(window, 'scroll', () => {
         scrolled ||= requestAnimationFrame(() => {
             scrolled = 0;
+            if (!listed) mark(atChapter());
             if (!stage.offsetWidth) return;
             if (listed) {
                 // without a mouse, scrolling picks the row
@@ -415,7 +515,10 @@ function stageFor(root) {
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene'] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau'] });
+    // chapter names may arrive later
+    const side = $('register');
+    if (side) observer.observe(side, { childList: true, subtree: true });
     observer.observe(root, { attributes: true, attributeFilter: ['class', 'data-breit', 'data-view'] });
     const resized = new ResizeObserver(() => {
         if (drawn && stage.offsetWidth) apply(drawn.shape, drawn.texts);
@@ -440,6 +543,7 @@ function stageFor(root) {
             stopClock();
             swarm.end();
             labels.replaceChildren();
+            preview(null);
         },
     };
 }
@@ -448,7 +552,8 @@ let running = null;
 /** Exactly one stage, swarm and clock per tab. */
 export function start() {
     running?.dispose();
-    const root = document.querySelector('.nr');
-    running = root?.querySelector('#buehne') ? stageFor(root) : { dispose() { } };
+    // dialogs carry the scope class too
+    const root = document.getElementById('buehne')?.closest('.nr');
+    running = root ? stageFor(root) : { dispose() { } };
     return running;
 }

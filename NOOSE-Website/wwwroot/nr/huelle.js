@@ -84,7 +84,7 @@
         if (target.closest('#bereiche')) {
             var list = document.getElementById('register');
             side(!!list && !list.classList.contains('auf'));
-        } else if (target.closest('#register a')) {
+        } else if (target.closest('#register a, #register .wahl button')) {
             side(false);
         }
 
