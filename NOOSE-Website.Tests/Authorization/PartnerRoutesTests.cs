@@ -89,6 +89,7 @@ public class PartnerRoutesTests
     [InlineData("gesetze/neu")]
     [InlineData("parteien/neu")]
     [InlineData("personengruppen/abc/bearbeiten")]
+    [InlineData("personen/zusammenfuehren")]
     public void IsAllowed_BlockedSuffixOnAllowedPrefix_ReturnsFalse(string path)
     {
         Assert.False(PartnerRoutes.IsAllowed(path));

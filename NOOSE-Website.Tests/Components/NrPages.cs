@@ -44,5 +44,13 @@ public static class NrPages
         "Components/Pages/People/Shared/AffiliationDialog.razor",
         "Components/Pages/People/Shared/ObservationDialog.razor",
         "Components/Pages/People/Shared/ObservationDetailDialog.razor",
+        "Components/Common/Nr/FieldRow.razor",
+        "Components/Common/Nr/RowList.razor",
+        "Components/Common/Nr/SuggestInput.razor",
+        "Components/Common/Nr/SaveBar.razor",
+        "Components/Common/Nr/UnsavedGuard.razor",
+        "Components/Pages/People/PersonEditor.razor",
+        "Components/Pages/People/PersonMerge.razor",
+        "Components/Pages/People/Shared/DuplicateDialog.razor",
     ];
 }

@@ -350,11 +350,13 @@ public sealed class ListFirstPagePrefetcherTests
 
     /// <summary>A location changing handler costs every link click one more server round trip.</summary>
     [Fact]
-    public void Only_the_test_page_and_one_dialog_may_hold_a_navigation()
+    public void Only_the_test_page_one_dialog_and_the_editor_guard_may_hold_a_navigation()
     {
         var root = SourceRoot();
         string[] allowed =
         [
+            // only on editor pages
+            Path.Combine("Components", "Common", "Nr", "UnsavedGuard.razor"),
             // only while open
             Path.Combine("Components", "Pages", "Operations", "Shared", "OperationEvidenceDialog.razor"),
             Path.Combine("Components", "Pages", "Tests", "TestTake.razor"),

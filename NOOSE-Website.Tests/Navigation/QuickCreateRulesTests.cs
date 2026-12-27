@@ -9,6 +9,7 @@ public sealed class QuickCreateRulesTests
     [InlineData("/personen/abc", true)]
     [InlineData("/personen/abc?tab=historie", true)]
     [InlineData("/personen/neu", false)]
+    [InlineData("/personen/zusammenfuehren", false)]
     [InlineData("/personen/abc/bearbeiten", false)]
     [InlineData("/personen/abc/druck", false)]
     [InlineData("/dashboard", false)]
