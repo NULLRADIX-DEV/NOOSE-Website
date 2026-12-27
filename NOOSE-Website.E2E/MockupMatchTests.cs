@@ -20,16 +20,10 @@ public sealed class MockupMatchTests(E2EFixture fixture)
     private static readonly (int Width, int Height)[] _sizes = [(Width, Height), (1280, 720), (375, 812)];
 
     /// <summary>Pages not rebuilt yet; remove a page once it is.</summary>
-    private static readonly Dictionary<string, string> Pending = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> Pending = new(StringComparer.Ordinal)
     {
-        ["/personen"] = "Task 7",
-        ["/personen/{id}"] = "Task 8",
-        ["/dashboard"] = "Task 10",
-        ["/operationen"] = "Task 11",
-        ["/operationen/{id}"] = "Task 11",
-        ["/einsatzalarme"] = "Task 11",
-        ["/bewerbungen"] = "Task 12",
-        ["/bewerbungen/{id}"] = "Task 12",
+        "/personen", "/personen/{id}", "/dashboard", "/operationen", "/operationen/{id}", "/einsatzalarme",
+        "/bewerbungen", "/bewerbungen/{id}",
     };
 
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
@@ -84,7 +78,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
     [MemberData(nameof(Pages))]
     public async Task Page_matches_the_mockup(string page)
     {
-        Skip.If(Pending.TryGetValue(page, out var task), $"{page}: built in {task}");
+        Skip.If(Pending.Contains(page), $"{page}: not rebuilt yet");
         var browser = await fixture.NewPageAsync(Width, Height);
         try
         {
