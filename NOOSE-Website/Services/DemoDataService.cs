@@ -42,7 +42,7 @@ public partial class DemoDataService(
         var mAdded = await SeedMembersAsync(db, people, factions, cancellationToken);
         var rAdded = await SeedRelationsAsync(db, people, cancellationToken);
         var lAdded = await SeedFactionLinksAsync(db, factions, cancellationToken);
-        var dAdded = SeedDocs(db, people, newPeople);
+        var dAdded = SeedDocs(db, people, newPeople, factions);
         var oAdded = SeedObservations(db, people, newPeople);
 
         added += fAdded + pAdded + mAdded + rAdded + lAdded + dAdded + oAdded;
@@ -392,7 +392,8 @@ public partial class DemoDataService(
     }
 
     // docs/observations have no natural key; only seed them for freshly created people so re-runs don't duplicate
-    private static int SeedDocs(AppDbContext db, Dictionary<string, Person> people, HashSet<string> newNames)
+    private static int SeedDocs(AppDbContext db, Dictionary<string, Person> people, HashSet<string> newNames,
+        Dictionary<string, Faction> factions)
     {
         var added = 0;
         foreach (var spec in DemoDataSeed.Docs)
@@ -407,6 +408,9 @@ public partial class DemoDataService(
                 Timestamp = DateTime.UtcNow.AddDays(-spec.DaysAgo),
                 Reason = spec.Reason,
                 Faction = spec.Faction,
+                // tied to the file, so the faction lists its doks
+                OrgType = factions.ContainsKey(spec.Faction) ? nameof(Faction) : null,
+                OrgId = factions.GetValueOrDefault(spec.Faction)?.Id,
                 Outcome = spec.Outcome,
                 TruthSerum = spec.TruthSerum,
                 ReceivedInformation = spec.Info,
