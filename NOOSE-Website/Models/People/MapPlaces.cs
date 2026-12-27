@@ -35,7 +35,7 @@ public static class MapPlaces
     };
 
     private static readonly (string Words, MapPin Pin)[] Index =
-        Places.Select(p => (Normalize(p.Name), p)).OrderByDescending(p => p.p.Name.Length).ToArray();
+        Places.OrderByDescending(p => p.Name.Length).Select(p => (Normalize(p.Name), p)).ToArray();
 
     /// <summary>The longest known place the text names, else null.</summary>
     public static MapPin? Find(string location)

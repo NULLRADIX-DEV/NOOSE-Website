@@ -11,5 +11,6 @@ public static class NrPages
         "Components/Pages/Dashboard/PulseChapter.razor", "Components/Pages/Dashboard/RequestsChapter.razor",
         "Components/Pages/Dashboard/MeasuresChapter.razor", "Components/Pages/Dashboard/UpkeepChapter.razor",
         "Components/Pages/Dashboard/HonoursChapter.razor", "Components/Pages/Dashboard/PartnerChapter.razor",
+        "Components/People/Nr/LookBuilder.razor",
     ];
 }

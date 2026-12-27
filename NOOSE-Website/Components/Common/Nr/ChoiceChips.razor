@@ -1,11 +1,19 @@
-@* One of several answers as chips. *@
+@* One or several of some answers as chips. *@
 
 <fieldset class="arten">
     <legend>@Label</legend>
     @foreach (var choice in Choices)
     {
         <label>
-            <input type="radio" name="@_name" value="@choice.Key" checked="@(choice.Key == Value)" @onchange="() => ValueChanged.InvokeAsync(choice.Key)" />
+            @if (Multiple)
+            {
+                <input type="checkbox" name="@_name" value="@choice.Key" checked="@Values.Contains(choice.Key)"
+                       @onchange="e => Toggled.InvokeAsync((choice.Key, e.Value is true))" />
+            }
+            else
+            {
+                <input type="radio" name="@_name" value="@choice.Key" checked="@(choice.Key == Value)" @onchange="() => ValueChanged.InvokeAsync(choice.Key)" />
+            }
             @choice.Label
         </label>
     }
@@ -19,6 +27,13 @@
     [Parameter] public string? Value { get; set; }
 
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>Several answers at once, read from <see cref="Values"/>.</summary>
+    [Parameter] public bool Multiple { get; set; }
+
+    [Parameter] public IReadOnlyCollection<string> Values { get; set; } = [];
+
+    [Parameter] public EventCallback<(string Key, bool On)> Toggled { get; set; }
 
     private readonly string _name = $"wahl-{Guid.NewGuid():N}";
 }

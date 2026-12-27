@@ -126,6 +126,66 @@ public sealed record PersonLook
         (int?)Chin, (int?)Glasses, (int?)Headwear, (int?)Cover, (int?)Build,
     ];
 
+    /// <summary>The chosen key of a part, else null.</summary>
+    public string? KeyOf(string part)
+    {
+        var index = PartIndex(part);
+        return index >= 0 && Values()[index] is { } value ? Vocabulary[index].Choices[value].Key : null;
+    }
+
+    /// <summary>A copy with one part chosen; null or an unknown key leaves it open.</summary>
+    public PersonLook With(string part, string? key)
+    {
+        var index = PartIndex(part);
+        if (index < 0)
+        {
+            return this;
+        }
+
+        var found = Vocabulary[index].Choices.ToList().FindIndex(c => c.Key == key);
+        int? value = found < 0 ? null : found;
+        return index switch
+        {
+            0 => this with { Hair = (HairStyle?)value },
+            1 => this with { Colour = (HairColour?)value },
+            2 => this with { Beard = (BeardStyle?)value },
+            3 => this with { Shape = (HeadShape?)value },
+            4 => this with { Nose = (NoseShape?)value },
+            5 => this with { Chin = (ChinShape?)value },
+            6 => this with { Glasses = (Eyewear?)value },
+            7 => this with { Headwear = (Headwear?)value },
+            8 => this with { Cover = (FaceCover?)value },
+            _ => this with { Build = (BodyBuild?)value },
+        };
+    }
+
+    /// <summary>A copy with one mark set or cleared, in vocabulary order.</summary>
+    public PersonLook WithMark(string key, bool on)
+    {
+        var index = MarkChoices.ToList().FindIndex(c => c.Key == key);
+        if (index < 0)
+        {
+            return this;
+        }
+
+        var mark = (BodyMark)index;
+        var marks = Marks.Where(m => m != mark);
+        return this with { Marks = (on ? marks.Append(mark) : marks).Order().ToList() };
+    }
+
+    private static int PartIndex(string part)
+    {
+        for (var i = 0; i < Vocabulary.Count; i++)
+        {
+            if (Vocabulary[i].Part == part)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>The look in words, as gesicht.js says it.</summary>
     public string Describe()
     {
