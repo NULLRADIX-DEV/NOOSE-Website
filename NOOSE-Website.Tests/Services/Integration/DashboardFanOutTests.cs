@@ -110,8 +110,8 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
         var warm = gate.Entered - cold;
 
         output.WriteLine($"cold {cold}, warm {warm}");
-        Assert.Equal(19, cold);
-        Assert.Equal(10, warm);
+        Assert.Equal(22, cold);
+        Assert.Equal(11, warm);
         Assert.True(cold <= DbFanOutGate.DefaultSlots, "a cold dashboard no longer fits the gate");
     }
 }

@@ -25,6 +25,8 @@ public enum DashboardSection
     FactionHazards,
     PeopleHazards,
     Sparklines,
+    Inventory,
+    Pulse,
     PartnerEntries,
     ToSign,
     MyInvestigations,
@@ -49,6 +51,8 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     private List<DashboardFactionHazard>? _peopleHazards;
     private IReadOnlyDictionary<string, IReadOnlyList<int>>? _factionTrends;
     private IReadOnlyDictionary<string, IReadOnlyList<int>>? _peopleTrends;
+    private IReadOnlyList<InventoryCell>? _inventory;
+    private DashboardPulse? _pulse;
     private IReadOnlyList<NavEntry>? _partnerEntries;
     private List<WarrantView>? _toSign;
     private List<InvestigationListItem>? _myInvestigations;
@@ -63,6 +67,8 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     public List<DashboardFactionHazard>? PeopleHazards { get => Volatile.Read(ref _peopleHazards); internal set => Volatile.Write(ref _peopleHazards, value); }
     public IReadOnlyDictionary<string, IReadOnlyList<int>>? FactionTrends { get => Volatile.Read(ref _factionTrends); internal set => Volatile.Write(ref _factionTrends, value); }
     public IReadOnlyDictionary<string, IReadOnlyList<int>>? PeopleTrends { get => Volatile.Read(ref _peopleTrends); internal set => Volatile.Write(ref _peopleTrends, value); }
+    public IReadOnlyList<InventoryCell>? Inventory { get => Volatile.Read(ref _inventory); internal set => Volatile.Write(ref _inventory, value); }
+    public DashboardPulse? Pulse { get => Volatile.Read(ref _pulse); internal set => Volatile.Write(ref _pulse, value); }
     public IReadOnlyList<NavEntry>? PartnerEntries { get => Volatile.Read(ref _partnerEntries); internal set => Volatile.Write(ref _partnerEntries, value); }
     public List<WarrantView>? ToSign { get => Volatile.Read(ref _toSign); internal set => Volatile.Write(ref _toSign, value); }
     public List<InvestigationListItem>? MyInvestigations { get => Volatile.Read(ref _myInvestigations); internal set => Volatile.Write(ref _myInvestigations, value); }
@@ -100,6 +106,7 @@ public sealed class DashboardLoader(
     [
         DashboardSection.Metrics, DashboardSection.Distributions, DashboardSection.Chronicle, DashboardSection.DueFollowups,
         DashboardSection.UpdateNeed, DashboardSection.FactionHazards, DashboardSection.PeopleHazards, DashboardSection.Sparklines,
+        DashboardSection.Inventory, DashboardSection.Pulse,
     ];
 
     private static readonly DashboardSection[] _partnerSections =
@@ -148,6 +155,10 @@ public sealed class DashboardLoader(
             async () => snapshot.FactionHazards = await dashboard.GetFactionsByHazardAsync(scope, ct), ct);
         var people = Run(snapshot, DashboardSection.PeopleHazards,
             async () => snapshot.PeopleHazards = await dashboard.GetPeopleByHazardAsync(scope, ct), ct);
+        var inventory = Run(snapshot, DashboardSection.Inventory,
+            async () => snapshot.Inventory = await dashboard.GetInventoryAsync(scope, ct), ct);
+        var pulse = Run(snapshot, DashboardSection.Pulse,
+            async () => snapshot.Pulse = await dashboard.GetPulseAsync(scope, ct), ct);
         var sparklines = Run(snapshot, DashboardSection.Sparklines, async () =>
         {
             // follow visible rows
@@ -169,7 +180,8 @@ public sealed class DashboardLoader(
             snapshot.PeopleTrends = peopleTrends is null ? null : await peopleTrends;
         }, ct);
 
-        await Task.WhenAll(metrics, distributions, chronicle, due, updateNeed, factions, people, sparklines);
+        await Task.WhenAll(metrics, distributions, chronicle, due, updateNeed, factions, people, sparklines,
+            inventory, pulse);
     }
 
     private async Task LoadPartnerAsync(ClaimsPrincipal user, CancellationToken ct)

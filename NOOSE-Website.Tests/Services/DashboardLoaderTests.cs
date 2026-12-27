@@ -46,6 +46,8 @@ public sealed class DashboardLoaderTests
                 new List<DashboardFactionHazard> { new("f1", "Fraktion", "F-1", "/fraktionen/f1", HazardLevel.High) });
             Dashboard.GetPeopleByHazardAsync(default, default).ReturnsForAnyArgs(
                 new List<DashboardFactionHazard> { new("p1", "Person", "P-1", "/personen/p1", HazardLevel.High) });
+            Dashboard.GetInventoryAsync(default, default).ReturnsForAnyArgs(Array.Empty<InventoryCell>());
+            Dashboard.GetPulseAsync(default, default).ReturnsForAnyArgs(new DashboardPulse(true, []));
             Chronik.GetRecentAsync(default, default!, default).ReturnsForAnyArgs(Array.Empty<ChronikEvent>());
             Followups.GetMyDueAsync(default!, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
             Trends.GetSparklinesAsync(default!, default!, default, default).ReturnsForAnyArgs(
@@ -87,7 +89,7 @@ public sealed class DashboardLoaderTests
         var loader = rig.Build();
 
         var load = loader.LoadAsync(Internal(), CancellationToken.None);
-        await UntilAsync(() => rig.Ready.Count >= 7);
+        await UntilAsync(() => rig.Ready.Count >= 9);
 
         Assert.DoesNotContain(DashboardSection.Chronicle, rig.Ready);
         Assert.False(load.IsCompleted);
@@ -101,7 +103,7 @@ public sealed class DashboardLoaderTests
         Assert.Contains(DashboardSection.Chronicle, rig.Ready);
         Assert.NotNull(loader.Snapshot.Chronicle);
         Assert.True(loader.Snapshot.IsComplete);
-        Assert.Equal(8, rig.Ready.Count);
+        Assert.Equal(10, rig.Ready.Count);
     }
 
     [Fact]
@@ -123,7 +125,25 @@ public sealed class DashboardLoaderTests
         Assert.NotNull(snapshot.FactionTrends);
         Assert.False(snapshot.IsFailed(DashboardSection.Metrics));
         Assert.True(snapshot.IsComplete);
-        Assert.Equal(8, rig.Ready.Count);
+        Assert.Equal(10, rig.Ready.Count);
+    }
+
+    [Fact]
+    public async Task A_failing_inventory_keeps_the_pulse_and_the_tiles()
+    {
+        var rig = new Rig();
+        rig.Dashboard.GetInventoryAsync(default, default)
+            .ReturnsForAnyArgs(Task.FromException<IReadOnlyList<InventoryCell>>(new InvalidOperationException("boom")));
+        var loader = rig.Build();
+
+        await loader.LoadAsync(Internal(), CancellationToken.None);
+
+        var snapshot = loader.Snapshot;
+        Assert.True(snapshot.IsFailed(DashboardSection.Inventory));
+        Assert.Null(snapshot.Inventory);
+        Assert.NotNull(snapshot.Pulse);
+        Assert.NotNull(snapshot.Metrics);
+        Assert.True(snapshot.IsComplete);
     }
 
     [Fact]
@@ -153,19 +173,21 @@ public sealed class DashboardLoaderTests
         rig.Dashboard.GetUpdateNeedAsync(default, default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardStaleRecord>()));
         rig.Dashboard.GetFactionsByHazardAsync(default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardFactionHazard>()));
         rig.Dashboard.GetPeopleByHazardAsync(default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardFactionHazard>()));
+        rig.Dashboard.GetInventoryAsync(default, default).ReturnsForAnyArgs(_ => Gated<IReadOnlyList<InventoryCell>>([]));
+        rig.Dashboard.GetPulseAsync(default, default).ReturnsForAnyArgs(_ => Gated(new DashboardPulse(true, [])));
         rig.Chronik.GetRecentAsync(default, default!, default).ReturnsForAnyArgs(_ => Gated<IReadOnlyList<ChronikEvent>>([]));
         rig.Followups.GetMyDueAsync(default!, default).ReturnsForAnyArgs(_ => Gated(new List<FollowupDashboardItem>()));
         var loader = rig.Build();
 
         var load = loader.LoadAsync(Internal(), CancellationToken.None);
-        await UntilAsync(() => Volatile.Read(ref started) == 7);
+        await UntilAsync(() => Volatile.Read(ref started) == 9);
 
         Assert.True(Volatile.Read(ref peak) > 1);
         Assert.Empty(rig.Ready);
 
         gate.SetResult();
         await load;
-        Assert.Equal(7, Volatile.Read(ref peak));
+        Assert.Equal(9, Volatile.Read(ref peak));
         Assert.True(loader.Snapshot.IsComplete);
     }
 
@@ -192,6 +214,8 @@ public sealed class DashboardLoaderTests
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetUpdateNeedAsync(default, default, default);
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetFactionsByHazardAsync(default, default);
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetPeopleByHazardAsync(default, default);
+        await rig.Dashboard.DidNotReceiveWithAnyArgs().GetInventoryAsync(default, default);
+        await rig.Dashboard.DidNotReceiveWithAnyArgs().GetPulseAsync(default, default);
         await rig.Chronik.DidNotReceiveWithAnyArgs().GetRecentAsync(default, default!, default);
         await rig.Followups.DidNotReceiveWithAnyArgs().GetMyDueAsync(default!, default);
         await rig.Trends.DidNotReceiveWithAnyArgs().GetSparklinesAsync(default!, default!, default, default);
@@ -311,18 +335,18 @@ public sealed class DashboardLoaderTests
         rig.Authorization.AuthorizeAsync(default!, default, default(string)!).ReturnsForAnyArgs(share.Task);
         rig.Dashboard.GetMetricsAsync(default, default, default).ReturnsForAnyArgs(figures.Task);
         var loader = rig.Build();
-        var seven = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var others = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         loader.SectionReady += _ =>
         {
-            if (rig.Ready.Count >= 7)
+            if (rig.Ready.Count >= 9)
             {
-                seven.TrySetResult();
+                others.TrySetResult();
             }
         };
         using var cts = new CancellationTokenSource();
 
         var load = loader.LoadAsync(Internal(), cts.Token);
-        await seven.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await others.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
         share.SetException(new InvalidOperationException("left"));
         figures.SetCanceled(cts.Token);
@@ -342,7 +366,7 @@ public sealed class DashboardLoaderTests
         using var cts = new CancellationTokenSource();
 
         var load = loader.LoadAsync(Internal(), cts.Token);
-        await UntilAsync(() => rig.Ready.Count >= 7);
+        await UntilAsync(() => rig.Ready.Count >= 9);
         cts.Cancel();
         hang.SetCanceled(cts.Token);
         await load;
