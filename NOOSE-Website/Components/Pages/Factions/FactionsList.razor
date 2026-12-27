@@ -192,7 +192,7 @@
         var members = _partner ? string.Empty : row.MemberCount == 1 ? "1 Mitglied" : $"{row.MemberCount} Mitglieder";
         var scene = RecordAvatar.Url(nameof(Faction), extras?.PhotoId) is { } url
             ? Scenes.Photo(url, row.Name, kind)
-            : Scenes.Figure("gruppe");
+            : Scenes.Group(_partner ? null : row.MemberCount);
         return new RowView(row.Id, $"/fraktionen/{row.Id}", row.Name, kind, members, level, status, false, null, scene, preview);
     }
 

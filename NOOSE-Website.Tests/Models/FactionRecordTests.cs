@@ -44,7 +44,7 @@ public sealed class FactionRecordTests
     public void The_internal_side_list_keeps_every_section()
     {
         Assert.Equal(new[] { "alle-akten" }.Concat(Internal), Links().Select(l => l.Slug));
-        Assert.Equal(new[] { "", "Akte", "Struktur", "Ermittlung", "Anhänge", "Verlauf", "Analyse" }, Links().Select(l => l.Group).Distinct());
+        Assert.Equal(new[] { "", "Akte", "Struktur", "Ermittlung", "Anhänge", "Verlauf" }, Links().Select(l => l.Group).Distinct());
     }
 
     [Fact]
@@ -82,6 +82,8 @@ public sealed class FactionRecordTests
         Assert.Null(bare.Score);
         Assert.Null(bare.Estimated);
         Assert.Equal("gruppe", bare.Image.Kind);
+        // the number stays hidden in the picture too
+        Assert.Equal(3, FactionPicture.For(Record(), Body(), Links(true), 80).Image.Data!["heads"]);
         Assert.Empty(FactionEntries.Master(bare));
     }
 

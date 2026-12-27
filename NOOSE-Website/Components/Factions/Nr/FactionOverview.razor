@@ -24,7 +24,7 @@
 
     @if (Shows(FactionSections.Members))
     {
-        <Chapter View="@(View("mitglieder", "Mitglieder", "Wer gehört dazu?", Scenes.Figure("gruppe")))" Number="1">
+        <Chapter View="@(View("mitglieder", "Mitglieder", "Wer gehört dazu?", Scenes.Group(Picture.MemberCount)))" Number="1">
             <ChapterEntries Entries="Members" Empty="@(Data.Failed.Contains("members") ? "Die Mitglieder ließen sich nicht laden." : "Noch keine Mitglieder erfasst.")"
                             Links="@(Group("Struktur", (FactionSections.Members, Data.Members?.Count ?? 0, "Mitglieder")))" />
         </Chapter>

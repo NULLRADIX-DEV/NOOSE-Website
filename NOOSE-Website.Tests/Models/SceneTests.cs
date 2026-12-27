@@ -196,4 +196,13 @@ public class SceneTests
 
     private static string WebRoot([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", "wwwroot"));
+
+    [Theory]
+    [InlineData(null, 3)]
+    [InlineData(0, 1)]
+    [InlineData(10, 1)]
+    [InlineData(11, 2)]
+    [InlineData(400, 9)]
+    public void A_group_has_one_head_per_ten_members(int? members, int heads)
+        => Assert.Equal(heads, Scenes.Group(members).Data!["heads"]);
 }

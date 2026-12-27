@@ -49,6 +49,7 @@ public static class FactionSections
         new(Classification, "Einstufung", "Akte", c => OrgSections.Released(c, Classification), c => $"Wie ist {c.Name} eingestuft?"),
         new(Hazard, "Gefährdung", "Akte", c => OrgSections.Released(c, Hazard), c => $"Wie gefährlich ist {c.Name}?"),
         new("zusatzfelder", "Zusatzfelder", "Akte", c => OrgSections.Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {c.Name}?"),
+        new("ki-kurzbrief", "Kurzbrief", "Akte", OrgSections.Internal, _ => "Die Fraktion in einer Minute"),
         new(Public, "Öffentliches Profil", "Akte", OrgSections.Internal, _ => "Was weiß die Öffentlichkeit?"),
         new(OrgSections.Edit, "Bearbeiten", "Akte", c => c.MayWrite, _ => "Was hat sich geändert?"),
 
@@ -69,8 +70,6 @@ public static class FactionSections
         new(Timeline, "Zeitstrahl", "Verlauf", c => OrgSections.Released(c, Timeline), _ => "Was ist der Reihe nach passiert?"),
         new("kommentare", "Notizen", "Verlauf", c => OrgSections.Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
         new("wiedervorlagen", "Wiedervorlagen", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
-
-        new("ki-kurzbrief", "FIBI-Kurzbrief", "Analyse", OrgSections.Internal, _ => "Die Fraktion in einer Minute"),
     ];
 
     /// <summary>The sections this viewer gets.</summary>

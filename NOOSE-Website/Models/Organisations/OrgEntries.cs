@@ -111,7 +111,7 @@ public static class OrgEntries
             ? Scenes.Scenes.Photo(url, photo.Name, RecordEntries.Date(photo.CreatedAt))
             : Scenes.Scenes.Figure("gruppe");
 
-    /// <summary>The title image inside the line, else the group figure.</summary>
-    public static Scene Picture(string entityType, IReadOnlyList<OrgPhoto> photos)
-        => photos.FirstOrDefault(p => p.IsTitle) is { } title ? PhotoScene(entityType, title) : Scenes.Scenes.Figure("gruppe");
+    /// <summary>The title image inside the line, else the group figure with a head per ten members.</summary>
+    public static Scene Picture(string entityType, IReadOnlyList<OrgPhoto> photos, int? members = null)
+        => photos.FirstOrDefault(p => p.IsTitle) is { } title ? PhotoScene(entityType, title) : Scenes.Scenes.Group(members);
 }

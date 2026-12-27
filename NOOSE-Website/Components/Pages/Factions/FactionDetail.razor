@@ -140,7 +140,7 @@ else
         }
         var context = ContextOf(faction);
         var links = FactionSections.For(context);
-        var picture = FactionPicture.For(faction, _bodyLoaded ? _body : null, links);
+        var picture = FactionPicture.For(faction, _bodyLoaded ? _body : null, links, _data.Members?.Count);
         var freshness = _data.Recency is { } settings
             ? FactionFreshness.For(faction, settings, !_isPartner, DateTime.UtcNow)
             : null;
@@ -156,7 +156,7 @@ else
         Score = picture.Score,
         State = faction.IsStateFaction,
         Bad = faction.IsBadFaction,
-        Members = picture.Members ? _data.Members?.Count : null,
+        Members = picture.MemberCount,
         Estimated = picture.Estimated,
         Leads = _isPartner ? [] : _investigationLead,
         Secrecy = faction.SecrecyLevel,

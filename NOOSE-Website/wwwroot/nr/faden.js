@@ -306,10 +306,26 @@ const scenes = {
         return { ...figure(points, spots[clamp(current, 0, 3)], w, h, color, 0.42, spots[clamp(current, 0, 3)]), spots: spots.map(unit) };
     },
 
-    gruppe({ color }, w, h) {
-        const one = (x, k) => [...curve([[x - 0.42 * k, 0.6], [x - 0.36 * k, 0.6 - 0.3 * k], [x - 0.1 * k, 0.6 - 0.42 * k]]), ...arc(x, 0.6 - 0.72 * k, 0.27 * k, 0.29 * k, Math.PI * 0.64, Math.PI * 2.36, 36),
-            ...curve([[x + 0.1 * k, 0.6 - 0.42 * k], [x + 0.36 * k, 0.6 - 0.3 * k], [x + 0.42 * k, 0.6]])];
-        return figure([[-1.12, 0.62], ...one(-0.66, 0.82), ...one(0, 1.18), ...one(0.66, 0.82), [1.12, 0.62]], [0, 0.6 - 0.72 * 1.18], w, h, color);
+    // one to nine heads, from four on in two rows
+    gruppe({ color, heads = 3 }, w, h) {
+        const one = (x, k, y = 0.6) => [...curve([[x - 0.42 * k, y], [x - 0.36 * k, y - 0.3 * k], [x - 0.1 * k, y - 0.42 * k]]), ...arc(x, y - 0.72 * k, 0.27 * k, 0.29 * k, Math.PI * 0.64, Math.PI * 2.36, 36),
+            ...curve([[x + 0.1 * k, y - 0.42 * k], [x + 0.36 * k, y - 0.3 * k], [x + 0.42 * k, y]])];
+        if (heads === 3) return figure([[-1.12, 0.62], ...one(-0.66, 0.82), ...one(0, 1.18), ...one(0.66, 0.82), [1.12, 0.62]], [0, 0.6 - 0.72 * 1.18], w, h, color);
+        if (heads < 3) {
+            const row = heads === 2 ? [[-0.5, 1.05], [0.5, 1.05]] : [[0, 1.35]];
+            return figure([[-1.12, 0.62], ...row.flatMap(([x, k]) => one(x, k)), [1.12, 0.62]], [row[0][0], 0.6 - 0.72 * row[0][1]], w, h, color);
+        }
+        const back = Math.floor((Math.min(heads, 9) - 1) / 2);
+        const front = Math.min(heads, 9) - back;
+        const gap = 2.1 / front;
+        const k = gap / 0.9;
+        const [low, high] = [1.06 * k, -0.06 * k];
+        const spread = count => Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * gap);
+        const [ahead, behind] = [spread(front), spread(back).reverse()];
+        const edge = ahead[front - 1] + 0.42 * k;
+        const turn = arc(edge, (low + high) / 2, 0.3 * k, 0.56 * k, Math.PI / 2, -Math.PI / 2, 24);
+        return figure([[-1.2, low + 0.02], ...ahead.flatMap(x => one(x, k, low)), ...turn, ...behind.flatMap(x => one(x, k, high).reverse())],
+            [ahead[Math.floor(front / 2)], low - 0.72 * k], w, h, color);
     },
 
     korb: ({ color }, w, h) => figure([[-1.05, -0.3], [-0.8, -0.42], [0.58, -0.42], [0.46, -0.42], [0.36, 0.68], [-0.36, 0.68], [-0.46, -0.42], [-0.18, -0.42], [-0.15, -0.6], [0.15, -0.6], [0.18, -0.42]],

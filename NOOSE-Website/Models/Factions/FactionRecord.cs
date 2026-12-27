@@ -86,7 +86,10 @@ public sealed class FactionPicture
 
     public int? Estimated { get; private init; }
 
-    public static FactionPicture For(Faction faction, FactionBody? body, IReadOnlyList<SectionLink> links)
+    /// <summary>Listed members; null without the section or while loading.</summary>
+    public int? MemberCount { get; private init; }
+
+    public static FactionPicture For(Faction faction, FactionBody? body, IReadOnlyList<SectionLink> links, int? listed = null)
     {
         bool Shows(string slug) => links.Any(l => l.Slug == slug);
         var master = Shows(FactionSections.Master);
@@ -118,11 +121,12 @@ public sealed class FactionPicture
             Confidence = hazard && !faction.IsStateFaction ? faction.ThreatConfidence : null,
             Members = members,
             Estimated = members ? faction.EstimatedMemberCount : null,
+            MemberCount = members ? listed : null,
         };
     }
 
     /// <summary>The title image inside the line, else the group figure.</summary>
-    public Scene Image => OrgEntries.Picture(nameof(Faction), Photos);
+    public Scene Image => OrgEntries.Picture(nameof(Faction), Photos, MemberCount);
 
     /// <summary>The one sentence under the name: the description, else the targets.</summary>
     public string? Summary => ListWording.Summary(Description) ?? ListWording.Summary(Targets);

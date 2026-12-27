@@ -133,7 +133,7 @@ public sealed class FactionPagesTests(E2EFixture fixture)
         try
         {
             await Assertions.Expect(page.Locator("#register h2"))
-                .ToHaveTextAsync(new[] { "Akte", "Struktur", "Ermittlung", "Anhänge", "Verlauf", "Analyse" });
+                .ToHaveTextAsync(new[] { "Akte", "Struktur", "Ermittlung", "Anhänge", "Verlauf" });
             await page.Locator($"#register a[href='{path}?tab=mitglieder']").ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToHaveTextAsync("Wer gehört dazu?",
                 new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
