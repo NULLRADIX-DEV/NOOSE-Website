@@ -14316,6 +14316,11 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(64)")
                         .HasColumnName("PersonId");
 
+                    b.Property<string>("Look")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)")
+                        .HasColumnName("Aussehen");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("GeaendertAm");

@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -480,13 +481,20 @@ public partial class DemoDataService
 
     private sealed record ApplicantSpec(
         string Id, string DiscordName, string Name, int Age, string Employer, string Experience,
-        BewerbungStatus Status, int SubmittedDaysAgo, string? AssignedTo, (bool FromApplicant, BewerbungMessageAudience Audience, string Text)[] Messages);
+        BewerbungStatus Status, int SubmittedDaysAgo, string? AssignedTo, (bool FromApplicant, BewerbungMessageAudience Audience, string Text)[] Messages)
+    {
+        /// <summary>Drawn in list and record; without one the question mark shows.</summary>
+        public PersonLook? Look { get; init; }
+    }
 
     private static readonly ApplicantSpec[] Applicants =
     [
         new("demo-bewerber-ward", "j.ward", "Julian Ward", 29, "Los Santos Police Department",
             "Vier Jahre Streifendienst, zuletzt in der Ermittlungsgruppe Drogen.",
-            BewerbungStatus.Eingereicht, 1, null, []),
+            BewerbungStatus.Eingereicht, 1, null, [])
+        {
+            Look = new() { Hair = HairStyle.Short, Colour = HairColour.Brown, Chin = ChinShape.Strong },
+        },
         new("demo-bewerber-sato", "emi.sato", "Emi Sato", 33, "San Andreas Medical Services",
             "Rettungsdienst, Notfallsanitäterin, Erfahrung mit Lagen mit vielen Verletzten.",
             BewerbungStatus.InSicherheitspruefung, 6, Fuchs,
@@ -494,7 +502,10 @@ public partial class DemoDataService
                 (false, BewerbungMessageAudience.Bewerber, "Vielen Dank für Ihre Bewerbung. Wir führen jetzt die Sicherheitsüberprüfung durch und melden uns."),
                 (true, BewerbungMessageAudience.Bewerber, "Danke! Brauchen Sie noch Unterlagen von mir?"),
                 (false, BewerbungMessageAudience.Intern, "Referenz beim LSMD angefragt, Rückmeldung steht aus."),
-            ]),
+            ])
+        {
+            Look = new() { Hair = HairStyle.Bun, Colour = HairColour.Black, Glasses = Eyewear.Glasses },
+        },
         new("demo-bewerber-grant", "d.grant", "Desmond Grant", 41, "Department of Justice",
             "Zwölf Jahre Staatsanwaltschaft, Schwerpunkt organisierte Kriminalität.",
             BewerbungStatus.ImVorstellungsgespraech, 14, Kranich,
@@ -558,6 +569,7 @@ public partial class DemoDataService
                 CoverLetter = "Ich möchte meine Erfahrung dort einbringen, wo schwere Kriminalität bekämpft wird. "
                     + "Das FIB arbeitet behördenübergreifend und gründlich, genau so will ich arbeiten.",
                 StreamConsent = true,
+                Look = PersonLook.Stored(spec.Look),
                 Status = spec.Status,
                 AssignedAgentId = spec.AssignedTo,
                 AssignedAgentName = spec.AssignedTo is null ? null : CodenameOf(spec.AssignedTo),

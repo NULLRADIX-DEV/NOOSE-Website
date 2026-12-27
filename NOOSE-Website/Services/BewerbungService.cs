@@ -9,6 +9,7 @@ using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
 
 namespace NOOSE_Website.Services;
@@ -36,10 +37,11 @@ public class BewerbungService(
             return null;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Bewerbungen.AsNoTracking()
+        var own = await db.Bewerbungen.AsNoTracking()
             .Where(b => b.ApplicantUserId == userId)
             .OrderByDescending(b => b.SubmittedAt)
             .FirstOrDefaultAsync(cancellationToken);
+        return WithoutInternal(own);
     }
 
     public async Task<Bewerbung> SubmitAsync(BewerbungSubmitModel model, Stream? attachment, string? originalName,
@@ -217,7 +219,27 @@ public class BewerbungService(
             return null;
         }
         var isOwner = bewerbung.ApplicantUserId == actor.GetAgentId();
-        return isOwner || actor.MayStaffing() ? bewerbung : null;
+        return isOwner || actor.MayStaffing() ? WithoutInternal(bewerbung) : null;
+    }
+
+    // what the applicant must never get, even unread
+    private static Bewerbung? WithoutInternal(Bewerbung? bewerbung)
+    {
+        if (bewerbung is not null)
+        {
+            bewerbung.Look = null;
+        }
+        return bewerbung;
+    }
+
+    public async Task SetLookAsync(string id, PersonLook? look, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireStaffingWrite(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        bewerbung.Look = PersonLook.Stored(look);
+        await db.SaveChangesAsync(cancellationToken);
+        broadcaster.Report(id);
     }
 
     public async Task AssignSelfAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

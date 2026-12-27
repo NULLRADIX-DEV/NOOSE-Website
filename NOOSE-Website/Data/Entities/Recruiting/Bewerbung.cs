@@ -68,6 +68,10 @@ public class Bewerbung : IAuditable, ISoftDelete
     [Column("PersonId")]
     public string? LinkedPersonId { get; set; }
 
+    /// <summary>Stored look as JSON; internal only, never shown to the applicant.</summary>
+    [Column("Aussehen")]
+    public string? Look { get; set; }
+
     /// <summary>"Bewerbungsverfahren" case older applications got automatically; no longer created.</summary>
     [Column("VorgangId")]
     public string? LinkedCaseId { get; set; }

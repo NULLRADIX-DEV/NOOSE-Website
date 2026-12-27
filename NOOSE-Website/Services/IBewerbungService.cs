@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
 
 namespace NOOSE_Website.Services;
@@ -42,6 +43,9 @@ public interface IBewerbungService
 
     /// <summary>Link or unlink an existing Person file. HRB/leadership only.</summary>
     Task LinkPersonAsync(string id, string? personId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Store what the applicant looks like; null clears it. Staffing with write access only.</summary>
+    Task SetLookAsync(string id, PersonLook? look, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Info about the linked Person (threat score), or null. HRB/leadership only.</summary>
     Task<LinkedPersonInfo?> GetLinkedPersonAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
