@@ -29,7 +29,9 @@
     @* noose-intern: icon-only buttons in app.css *@
     <div class="nr noose-intern @(_fluid == FluidLevel.Aus ? "calm" : null)"
          data-view="@(ShellState.View ?? (CurrentLocation.Current.IsRecord ? ShellPageState.RecordView : ShellPageState.ListView))"
-         data-breit="@(ShellState.UsesColumn ? null : "")">
+         data-breit="@(ShellState.Wide ? "" : null)"
+         data-gross="@(ShellState.LargeStage ? "" : null)"
+         data-amt="@(ShellState.Public ? "" : null)">
         <div class="geist" aria-hidden="true">FIB</div>
         <ShellHeader Viewer="_viewer" AvatarUrl="@_avatarUrl" HasLogo="@(_configuration?.HasLogo == true)"
                      IsPartner="_isPartner" OnSearch="OpenPaletteAsync" OnCustomize="CustomizeNavAsync" />
@@ -149,14 +151,15 @@
         Nav.LocationChanged -= OnLocationChanged;
     }
 
-    private (bool Column, string? View) _shown;
+    private (bool Wide, bool LargeStage, bool Public, string? View) _shown = (true, false, false, null);
 
     // only width and view concern the layout
     private void OnShellChanged()
     {
-        if (_shown != (ShellState.UsesColumn, ShellState.View))
+        var now = (ShellState.Wide, ShellState.LargeStage, ShellState.Public, ShellState.View);
+        if (_shown != now)
         {
-            _shown = (ShellState.UsesColumn, ShellState.View);
+            _shown = now;
             _ = InvokeAsync(StateHasChanged);
         }
     }

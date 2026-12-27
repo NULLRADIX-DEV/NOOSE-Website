@@ -22,4 +22,38 @@ public sealed class ShellPageStateTests
         Assert.Null(state.View);
         Assert.Equal(2, changes);
     }
+
+    [Fact]
+    public void Layout_marks_are_restored_on_dispose()
+    {
+        var state = new ShellPageState();
+        Assert.True(state.Wide);
+        Assert.False(state.LargeStage);
+        Assert.False(state.Public);
+
+        using (state.UseLargeStage())
+        {
+            Assert.True(state.LargeStage);
+            Assert.False(state.Wide);
+            Assert.Equal(ShellPageState.RecordView, state.View);
+        }
+        using (state.UsePublic())
+        {
+            Assert.True(state.Public);
+        }
+        using (state.UseColumn())
+        {
+            Assert.False(state.Wide);
+            using (state.UseWide())
+            {
+                Assert.True(state.Wide);
+            }
+            Assert.False(state.Wide);
+        }
+
+        Assert.True(state.Wide);
+        Assert.False(state.LargeStage);
+        Assert.False(state.Public);
+        Assert.Null(state.View);
+    }
 }
