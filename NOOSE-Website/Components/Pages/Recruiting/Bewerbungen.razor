@@ -1,5 +1,15 @@
 @page "/bewerbungen"
 @using NOOSE_Website.Components.Recruiting.Nr
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
+@implements IDisposable
+@inject IApplicationListInsightService Insights
+@inject IBewerbungssperreService SperreService
+@inject IBewerbungTemplateService TemplateService
+@inject IBewerbungTestService TestService
+@inject BewerbungBroadcaster Broadcaster
+@inject ILogger<Bewerbungen> Logger
 @attribute [Authorize(Policy = Policies.Staffing)]
 
 <PageTitle>Bewerbungen · FIB</PageTitle>
@@ -7,41 +17,91 @@
 <PageSwitch Current="bewerbungen" />
 
 @* the side list names the sections *@
-<RecordSectionRail>
-    <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox">
+<RecordSectionRail Linked="Correction">
+    <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox" Badge="_open">
         <ApplicationList />
     </RecordSection>
-    <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Icon="@Icons.Material.Filled.Block">
-        <ApplicationProcessFrame Question="Wer darf sich nicht bewerben?">
-            <SperrenPanel />
-        </ApplicationProcessFrame>
+    <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Icon="@Icons.Material.Filled.Block" Badge="_bans">
+        <SperrenPanel CountChanged="@(n => _bans = n)" />
     </RecordSection>
 
-    <RecordSection Group="Material" Slug="vorlagen" Label="Anschreiben-Vorlagen" Icon="@Icons.Material.Filled.MarkEmailRead">
-        <ApplicationProcessFrame Question="Was schreiben wir immer wieder?"
-                                 Lead="NAME, DATUM, UHRZEIT und DIENSTGRAD werden beim Einfügen ersetzt.">
-            <VorlagenPanel />
-        </ApplicationProcessFrame>
+    <RecordSection Group="Material" Slug="vorlagen" Label="Vorlagen" Icon="@Icons.Material.Filled.MarkEmailRead" Badge="_templates">
+        <VorlagenPanel CountChanged="@(n => _templates = n)" />
     </RecordSection>
-    <RecordSection Group="Material" Slug="tests" Label="Eignungstests" Icon="@Icons.Material.Filled.Quiz">
-        <ApplicationProcessFrame Question="Was müssen Bewerber wissen?">
-            <TestsPanel />
-        </ApplicationProcessFrame>
+    <RecordSection Group="Material" Slug="tests" Label="Tests" Icon="@Icons.Material.Filled.Quiz" Badge="_tests">
+        <ApplicationTestsSection CountChanged="@(n => _tests = n)" />
     </RecordSection>
     <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen" Icon="@Icons.Material.Filled.Checklist">
-        <ApplicationProcessFrame Question="Was verlangen wir?" Lead="Diese Liste steht öffentlich auf der Karriereseite.">
-            <AnforderungenPanel />
-        </ApplicationProcessFrame>
+        <AnforderungenPanel />
     </RecordSection>
-    <RecordSection Group="Material" Slug="bewertung" Label="Bewertungskategorien" Icon="@Icons.Material.Filled.Leaderboard">
-        <ApplicationProcessFrame Question="Wonach bewerten wir?">
-            <BewertungskategorienPanel />
-        </ApplicationProcessFrame>
+    <RecordSection Group="Material" Slug="bewertung" Label="Bewertung" Icon="@Icons.Material.Filled.Leaderboard">
+        <BewertungskategorienPanel />
     </RecordSection>
 
     <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik" Icon="@Icons.Material.Filled.AutoMode">
-        <ApplicationProcessFrame Question="Was passiert von selbst?">
-            <AutomatikPanel />
-        </ApplicationProcessFrame>
+        <AutomatikPanel />
     </RecordSection>
 </RecordSectionRail>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private bool _disposed;
+    private int? _open;
+    private int? _toGrade;
+    private int? _bans;
+    private int? _templates;
+    private int? _tests;
+
+    private PageSection Correction => new("korrektur", "Korrektur", null, _toGrade is > 0 ? _toGrade : null,
+        ApplicationProcess.CorrectionRoute);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        Broadcaster.Modified += OnModified;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CountAsync();
+            StateHasChanged();
+        }
+    }
+
+    // a side list without numbers beats no page
+    private async Task CountAsync()
+    {
+        try
+        {
+            var presets = await Insights.GetPresetCountsAsync(ViewerScope.From(_user));
+            _open = presets.TryGetValue("offen", out var open) ? open : null;
+            _toGrade = (await TestService.GetBlindQueueAsync(_user)).Count;
+            _bans = (await SperreService.ListActiveAsync(_user)).Count;
+            _templates = (await TemplateService.ListAsync(_user)).Count;
+            _tests = (await TestService.GetCatalogAsync(_user)).Count(r => TestUsageDisplay.ForApplicants(r.Test.Usage));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Zahlen der Bewerbungsseiten ließen sich nicht laden.");
+        }
+    }
+
+    private void OnModified(string id) => _ = InvokeAsync(async () =>
+    {
+        if (!_disposed)
+        {
+            await CountAsync();
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.Modified -= OnModified;
+    }
+}

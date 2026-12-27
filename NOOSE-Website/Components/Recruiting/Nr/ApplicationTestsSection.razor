@@ -1,0 +1,98 @@
+@* "Tests": the catalogue for applicants; one test is built on its own page. *@
+@inject IBewerbungTestService TestService
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<ApplicationProcessPage Key="tests" Name="Tests" Heading="Was müssen Bewerber wissen?" Scene="ApplicationProcess.Test(0)"
+                        Loaded="!_load">
+    <EntryList Items="_rows" Empty="Noch keine Tests. Lege den ersten an." Tools="@(_mayWrite ? Tools : null)" />
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button type="button" class="knopf" @onclick="CreateAsync">Test anlegen</button>
+        </div>
+    }
+</ApplicationProcessPage>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter] public EventCallback<int> CountChanged { get; set; }
+
+    private ClaimsPrincipal _user = default!;
+    private bool _mayWrite;
+    private bool _load = true;
+    private List<TestCatalogRow> _tests = [];
+    private List<EntryView> _rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayStaffingWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var all = await TestService.GetCatalogAsync(_user);
+        _tests = all.Where(r => TestUsageDisplay.ForApplicants(r.Test.Usage)).ToList();
+        _rows = _tests.Select(ApplicationProcess.CatalogTest).ToList();
+        _load = false;
+        await CountChanged.InvokeAsync(_tests.Count);
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var row = _tests[index];
+        <MoreMenu Down="true">
+            <a href="@($"/bewerbungs-tests/{row.Test.Id}")">Bearbeiten</a>
+            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task CreateAsync()
+    {
+        string? created = null;
+        var parameters = new DialogParameters<ApplicationNewTestSheet>
+        {
+            {
+                x => x.Save, async (title, minutes, description) =>
+                {
+                    var test = await TestService.CreateTestAsync(title, description, _user);
+                    created = test.Id;
+                    if (minutes is not null)
+                    {
+                        await TestService.UpdateTestAsync(test.Id, test.Title, test.Description, test.IsActive,
+                            test.PassPercent, minutes, _user);
+                    }
+                }
+            },
+        };
+        var dialog = await DialogService.ShowAsync<ApplicationNewTestSheet>(null, parameters, FormSheet.Options);
+        await dialog.Result;
+        // created even when the time could not be set
+        if (created is not null)
+        {
+            Nav.NavigateTo($"/bewerbungs-tests/{created}");
+        }
+    }
+
+    private async Task DeleteAsync(TestCatalogRow row)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync("Test löschen?",
+            $"„{row.Test.Title}“ mit {row.QuestionCount} Fragen wird gelöscht. Abgeschlossene Versuche behalten ihr Ergebnis.",
+            yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+        {
+            return;
+        }
+        try
+        {
+            await TestService.DeleteTestAsync(row.Test.Id, _user);
+            Snackbar.Add("Test gelöscht.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+    }
+}

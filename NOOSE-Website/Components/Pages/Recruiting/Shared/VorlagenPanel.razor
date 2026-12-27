@@ -1,64 +1,56 @@
+@* "Vorlagen": the letters written again and again; one is edited on its own page. *@
+@using NOOSE_Website.Components.Recruiting.Nr
 @inject IBewerbungTemplateService TemplateService
+@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-
-<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-1">
-    <MudButton Href="/bewerbungs-vorlagen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Vorlage</MudButton>
-</MudStack>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Wiederverwendbare Anschreiben an Bewerber. Beim Einfügen in die Bewerber-Kommunikation wird der Name automatisch
-    geschwärzt; DATUM, UHRZEIT und DIENSTGRAD werden ausgefüllt.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_templates.Count == 0)
-{
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Noch keine Vorlagen vorhanden.</MudAlert>
-}
-else
-{
-    <MudTable Items="_templates" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
-        <HeaderContent>
-            <MudTh>Name</MudTh><MudTh>Status</MudTh><MudTh></MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Name">@context.Name</MudTd>
-            <MudTd DataLabel="Status">
-                <MudChip T="string" Size="Size.Small" Color="@(context.IsActive ? Color.Success : Color.Default)">
-                    @(context.IsActive ? "Aktiv" : "Inaktiv")
-                </MudChip>
-            </MudTd>
-            <MudTd>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Href="@($"/bewerbungs-vorlagen/{context.Id}/bearbeiten")" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteAsync(context.Id))" />
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
+<ApplicationProcessPage Key="vorlagen" Name="Vorlagen" Heading="Was schreiben wir immer wieder?"
+                        Lead="NAME, DATUM, UHRZEIT und DIENSTGRAD werden beim Einfügen ersetzt."
+                        Scene="ApplicationProcess.Templates" Loaded="!_load">
+    <EntryList Items="_rows" Empty="Noch keine Vorlagen." Tools="@(_mayWrite ? Tools : null)" />
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <a class="knopf" href="/bewerbungs-vorlagen/neu">Vorlage anlegen</a>
+        </div>
+    }
+</ApplicationProcessPage>
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    [Parameter] public EventCallback<int> CountChanged { get; set; }
+
     private ClaimsPrincipal _user = default!;
     private bool _load = true;
-    private List<DocumentTemplate> _templates = new();
+    private bool _mayWrite;
+    private List<DocumentTemplate> _templates = [];
+    private List<EntryView> _rows = [];
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayStaffingWrite();
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        _load = true;
         _templates = await TemplateService.ListAsync(_user);
+        _rows = _templates.Select(ApplicationProcess.Template).ToList();
         _load = false;
+        await CountChanged.InvokeAsync(_templates.Count);
     }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var template = _templates[index];
+        <MoreMenu Down="true">
+            <a href="@($"/bewerbungs-vorlagen/{template.Id}/bearbeiten")">Bearbeiten</a>
+            <button type="button" @onclick="() => DeleteAsync(template.Id)">Löschen</button>
+        </MoreMenu>
+    };
 
     private async Task DeleteAsync(string id)
     {

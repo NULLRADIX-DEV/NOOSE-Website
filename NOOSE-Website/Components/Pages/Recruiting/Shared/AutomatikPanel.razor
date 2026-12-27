@@ -1,84 +1,86 @@
+@* "Automatik": what happens by itself; each value opens its own sheet, "Speichern" keeps them. *@
+@using NOOSE_Website.Components.Recruiting.Nr
 @using NOOSE_Website.Infrastructure
 @inject IRecruitingAutomationService AutomationService
 @inject IDocumentTemplateService TemplateService
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Weist sich ein Agent der Administration Division eine Bewerbung zu oder startet er die Sicherheitsüberprüfung,
-    wird automatisch ein Dokument „Name | Sicherheitsüberprüfung vom Datum“ aus der gewählten Vorlage erstellt. Es steht an
-    der Bewerbung unter „Quellen &amp; Anhänge“ und trägt die Freigabestufe AAP.
-    Platzhalter im Dokument werden dabei ausgefüllt, {{Name}} und {{Aktenzeichen}} mit denen der Bewerbung.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudStack Spacing="4" Style="max-width: 640px;">
-        <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary"
-                   Label="Dokument automatisch erstellen" />
-
-        <MudSelect T="string" @bind-Value="_templateId" Label="Vorlage für die Sicherheitsüberprüfung"
-                   Disabled="@(!_enabled)" Dense="true" Variant="Variant.Outlined">
-            @foreach (var t in _templates)
+<ApplicationProcessPage Key="automatik" Name="Automatik" Heading="Was passiert von selbst?" Scene="ApplicationProcess.Automation"
+                        Loaded="!_load">
+    <ul class="eintraege">
+        <Entry Item="DocumentView" Index="0" Still="!_mayEdit" OnPick="EditEnabledAsync" />
+        <Entry Item="TemplateView" Index="1" Still="!_mayEdit" OnPick="EditTemplateAsync" />
+        <Entry Item="OralView" Index="2" Still="!_mayEdit" OnPick="EditOralAsync" />
+        <Entry Item="OralTemplateView" Index="3" Still="!_mayEdit" OnPick="EditOralTemplateAsync" />
+    </ul>
+    @if (_templates.Count == 0)
+    {
+        <p class="lead muted">Keine passende Dokument-Vorlage vorhanden. Lege eine allgemeine Vorlage unter Einstellungen, Vorlagen an.</p>
+    }
+    @if (_mayEdit)
+    {
+        <div class="taten">
+            <button type="button" class="knopf" disabled="@_saving" @onclick="SaveAsync">Speichern</button>
+            @if (Dirty)
             {
-                <MudSelectItem T="string" Value="@t.Id">@t.Name</MudSelectItem>
+                <span class="muted" role="status">Noch nicht gespeichert.</span>
             }
-        </MudSelect>
-        @if (_templates.Count == 0)
-        {
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Keine passende Dokument-Vorlage vorhanden. Lege eine allgemeine Vorlage an (unter Einstellungen → Vorlagen).
-            </MudAlert>
-        }
-
-        <MudDivider />
-        <MudText Typo="Typo.subtitle2">Mündliche Bewerbung</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Eingeschaltet erscheint auf der Karriereseite der Knopf „Mündliche Bewerbung“: dasselbe Formular ohne
-            Anschreiben, danach Gespräch, kleine Sicherheitsüberprüfung und Annahme, ohne Test. Ausschalten nimmt den
-            Knopf weg, laufende mündliche Bewerbungen gehen normal weiter.
-        </MudText>
-        <MudSwitch T="bool" @bind-Value="_oralEnabled" Color="Color.Primary" Label="Mündliche Bewerbungen annehmen" />
-        <MudSelect T="string" @bind-Value="_oralTemplateId" Label="Vorlage für die kleine Sicherheitsüberprüfung"
-                   HelperText="Leer: dieselbe Vorlage wie oben" Clearable="true" Dense="true" Variant="Variant.Outlined">
-            @foreach (var t in _templates)
-            {
-                <MudSelectItem T="string" Value="@t.Id">@t.Name</MudSelectItem>
-            }
-        </MudSelect>
-
-        <div>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                       OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
         </div>
-    </MudStack>
-}
+    }
+</ApplicationProcessPage>
+
+<UnsavedGuard IsDirty="() => Dirty" />
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private static readonly (string Key, string Label)[] OnOff = [("ein", "Ein"), ("aus", "Aus")];
+
     private ClaimsPrincipal _user = default!;
     private bool _load = true;
     private bool _saving;
+    private bool _mayEdit;
     private bool _enabled;
     private string? _templateId;
     private bool _oralEnabled;
     private string? _oralTemplateId;
-    private List<DocumentTemplate> _templates = new();
+    private (bool, string?, bool, string?) _saved;
+    private List<DocumentTemplate> _templates = [];
+
+    private bool Dirty => !_load && _saved != (_enabled, _templateId, _oralEnabled, _oralTemplateId);
+
+    private EntryView DocumentView => new("Dokument für die Sicherheitsüberprüfung", _enabled ? "Ein" : "Aus",
+        "Entsteht von selbst, sobald du dir eine Bewerbung zuweist oder die Überprüfung startest",
+        "Es heißt „Name | Sicherheitsüberprüfung vom Datum“, steht an der Bewerbung unter „Quellen & Anhänge“ und trägt "
+            + "die Freigabestufe AAP. {{Name}} und {{Aktenzeichen}} werden ausgefüllt.",
+        Urgent: _enabled, Scene: ApplicationProcess.Automation);
+
+    private EntryView TemplateView => new("Vorlage dafür", NameOf(_templateId) ?? "Keine", "Gilt für schriftliche Bewerbungen",
+        Scene: ApplicationProcess.Automation);
+
+    private EntryView OralView => new("Mündliche Bewerbungen annehmen", _oralEnabled ? "Ein" : "Aus",
+        "Ohne Test, mit kleiner Überprüfung",
+        "Auf der Karriereseite erscheint der Knopf „Mündliche Bewerbung“: dasselbe Formular ohne Anschreiben, danach Gespräch, "
+            + "kleine Sicherheitsüberprüfung und Annahme. Ausschalten nimmt den Knopf weg, laufende Bewerbungen gehen weiter.",
+        Urgent: _oralEnabled, Scene: ApplicationProcess.Automation);
+
+    private EntryView OralTemplateView => new("Vorlage für die kleine Überprüfung", NameOf(_oralTemplateId) ?? "Dieselbe",
+        "Leer heißt: dieselbe Vorlage wie oben", Scene: ApplicationProcess.Automation);
+
+    private string? NameOf(string? id) => _templates.FirstOrDefault(t => t.Id == id)?.Name;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        // service guard twin
+        _mayEdit = _user.MayStaffingWrite();
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        _load = true;
         // exclude the recruiting letter templates (bare-word token scheme; not general documents)
         _templates = (await TemplateService.GetActiveAsync())
             .Where(t => t.Category != RecruitingSeeder.TemplateCategory)
@@ -88,7 +90,36 @@ else
         _templateId = config.TemplateId;
         _oralEnabled = config.OralEnabled;
         _oralTemplateId = config.OralTemplateId;
+        _saved = (_enabled, _templateId, _oralEnabled, _oralTemplateId);
         _load = false;
+    }
+
+    private Task EditEnabledAsync() => SheetAsync("Dokument von selbst anlegen", OnOff, _enabled ? "ein" : "aus", false,
+        v => _enabled = v == "ein");
+
+    private Task EditOralAsync() => SheetAsync("Mündliche Bewerbungen annehmen", OnOff, _oralEnabled ? "ein" : "aus", false,
+        v => _oralEnabled = v == "ein");
+
+    private Task EditTemplateAsync() => SheetAsync("Vorlage für die Sicherheitsüberprüfung",
+        _templates.Select(t => (t.Id, t.Name)).ToList(), _templateId, true, v => _templateId = v);
+
+    private Task EditOralTemplateAsync() => SheetAsync("Vorlage für die kleine Überprüfung",
+        _templates.Select(t => (t.Id, t.Name)).Prepend((string.Empty, "Dieselbe wie oben")).ToList(), _oralTemplateId ?? string.Empty,
+        true, v => _oralTemplateId = v.Length == 0 ? null : v);
+
+    private async Task SheetAsync(string title, IReadOnlyList<(string Key, string Label)> choices, string? current, bool list,
+        Action<string> apply)
+    {
+        var parameters = new DialogParameters<ApplicationChoiceSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Choices, choices },
+            { x => x.Current, current },
+            { x => x.List, list },
+            { x => x.Apply, apply },
+        };
+        var dialog = await DialogService.ShowAsync<ApplicationChoiceSheet>(null, parameters, FormSheet.Options);
+        await dialog.Result;
     }
 
     private async Task SaveAsync()
@@ -98,6 +129,7 @@ else
         {
             await AutomationService.SaveAsync(new RecruitingAutomationConfig(_enabled, _templateId ?? string.Empty,
                 _oralEnabled, _oralTemplateId), _user);
+            _saved = (_enabled, _templateId, _oralEnabled, _oralTemplateId);
             Snackbar.Add("Automatik-Einstellungen gespeichert.", Severity.Success);
         }
         catch (Exception ex)

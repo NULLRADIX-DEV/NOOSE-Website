@@ -1,0 +1,46 @@
+@* One rating category: its name and whether it still counts. *@
+
+<FormSheet Title="@(Name is null ? "Kategorie hinzufügen" : "Kategorie bearbeiten")" Verb="Übernehmen"
+           Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Save="SaveAsync" Dirty="@(_name != (Name ?? string.Empty) || _archived != Archived)">
+    <label class="zeig" for="k-name">Name</label>
+    <input class="feld" id="k-name" autocomplete="off" maxlength="@RatingCategoryService.MaxNameLength" @bind="_name" @bind:event="oninput" />
+    <ChoiceChips Label="Stand" Choices="States" Value="@(_archived ? "alt" : "aktiv")" ValueChanged="Pick" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Null for a new category.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public bool Archived { get; set; }
+
+    [Parameter, EditorRequired] public Action<string, bool> Apply { get; set; } = default!;
+
+    private static readonly (string Key, string Label)[] States = [("aktiv", "Aktiv"), ("alt", "Archiviert")];
+
+    private string _name = string.Empty;
+    private bool _archived;
+    private string? _error;
+
+    private void Pick(string key) => _archived = key == "alt";
+
+    protected override void OnInitialized()
+    {
+        _name = Name ?? string.Empty;
+        _archived = Archived;
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _error = "Jede Kategorie braucht einen Namen.";
+            return Task.FromResult(false);
+        }
+        Apply(_name.Trim(), _archived);
+        return Task.FromResult(true);
+    }
+}

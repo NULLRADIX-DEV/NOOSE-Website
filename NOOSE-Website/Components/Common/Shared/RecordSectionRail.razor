@@ -131,6 +131,9 @@ else
     /// <summary>Lets the page renew section inputs.</summary>
     [Parameter] public EventCallback Opening { get; set; }
 
+    /// <summary>A neighbouring page listed after the first section; the shell draws it as a plain link.</summary>
+    [Parameter] public PageSection? Linked { get; set; }
+
     private readonly List<RecordSection> _sections = [];
     private readonly string _anchorId = $"abschnitt-{Guid.NewGuid():N}";
     private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
@@ -189,6 +192,10 @@ else
         var sections = _sections
             .Select(s => new PageSection(s.Slug, s.Label, s.Group, s.Badge is > 0 ? s.Badge : null))
             .ToList();
+        if (Linked is not null && sections.Count > 0)
+        {
+            sections.Insert(1, Linked);
+        }
         var signature = Active?.Slug + "\n" + string.Join("\n", sections);
         if (signature == _publishedAs)
         {

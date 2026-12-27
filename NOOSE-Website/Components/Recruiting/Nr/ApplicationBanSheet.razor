@@ -1,0 +1,29 @@
+@* The end date of a temporary ban. *@
+@inject ISnackbar Snackbar
+
+<FormSheet Title="Sperre anpassen" Verb="Speichern" Save="SaveAsync" Dirty="@(_date != _start)">
+    <p class="zeig">Gesperrt bis</p>
+    <MudDatePicker @bind-Date="_date" Variant="Variant.Outlined" Margin="Margin.Dense" />
+</FormSheet>
+
+@code {
+    [Parameter] public DateTime? Until { get; set; }
+
+    [Parameter, EditorRequired] public Func<DateTime, Task> Save { get; set; } = default!;
+
+    private DateTime? _date;
+    private DateTime? _start;
+
+    protected override void OnInitialized() => _date = _start = Until;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_date is not { } until)
+        {
+            Snackbar.Add("Bitte ein Datum wählen.", Severity.Warning);
+            return false;
+        }
+        await Save(until);
+        return true;
+    }
+}
