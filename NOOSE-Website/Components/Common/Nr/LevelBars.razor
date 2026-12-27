@@ -1,0 +1,16 @@
+@* A level as bars followed by its word. *@
+
+@if (Level.Of > 0)
+{
+    <span class="punkte" aria-hidden="true">
+        @for (var i = 0; i < Level.Of; i++)
+        {
+            <b class="@(i < Level.Filled ? "an" : null)"></b>
+        }
+    </span>
+}
+@Level.Word
+
+@code {
+    [Parameter, EditorRequired] public LevelView Level { get; set; } = default!;
+}

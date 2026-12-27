@@ -1,0 +1,52 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Scenes;
+
+namespace NOOSE_Website.Models.Nr;
+
+/// <summary>One list row as the design shows it; <paramref name="Href"/> is a local address.</summary>
+public sealed record RowView(string Id, string Href, string Name, string? Side, string Place, LevelView? Level, string? Status,
+    bool StatusUrgent, string? Group, Scene Scene, PreviewView Preview);
+
+/// <summary>A level as bars and a word; no bars when <paramref name="Of"/> is 0.</summary>
+public sealed record LevelView(string Word, int Filled, int Of = 4)
+{
+    /// <summary>Bars of a hazard level.</summary>
+    public static LevelView From(HazardLevel level)
+        => new(level == HazardLevel.No ? "Keine Gefahr" : HazardLevelLogic.Name(level), (int)level);
+
+    /// <summary>Bars of a score from 0 to 100; no score is still open.</summary>
+    public static LevelView FromScore(int? score)
+        => score is null ? new("Noch offen", 0) : From(HazardLevelLogic.From(score));
+}
+
+/// <summary>What the chosen row shows below the picture; plain text only.</summary>
+public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(string Label, string Value)> Facts)
+{
+    /// <summary>Facts the preview has room for.</summary>
+    public const int FactLimit = 3;
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>The data-vorschau value; null when there is nothing to say.</summary>
+    public string? ToAttribute()
+    {
+        var facts = Facts.Where(f => !string.IsNullOrWhiteSpace(f.Value))
+            .Take(FactLimit)
+            .Select(f => new[] { f.Label, f.Value })
+            .ToList();
+        var summary = string.IsNullOrWhiteSpace(Summary) ? null : Summary;
+        var hint = string.IsNullOrWhiteSpace(Hint) ? null : Hint;
+        return summary is null && hint is null && facts.Count == 0
+            ? null
+            : JsonSerializer.Serialize(new { summary, hint, facts }, Json);
+    }
+}
+
+/// <summary>One choice in the side list; the count stands behind it.</summary>
+public sealed record ListPreset(string Key, string Label, int? Count = null);
