@@ -3,7 +3,13 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
-@if (_active.Count > 0)
+@if (_active.Count > 0 && AsPlain)
+{
+    <AuthorizeView Policy="@Policies.WriteAccess">
+        <button type="button" @onclick="ClearAllAsync">Kompromittierung bereinigt</button>
+    </AuthorizeView>
+}
+else if (_active.Count > 0)
 {
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
         <MudTooltip Text="@_tooltip">
@@ -22,6 +28,9 @@
 @code {
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
+
+    /// <summary>Only the way to clear it, as a plain button; the page says the rest.</summary>
+    [Parameter] public bool AsPlain { get; set; }
 
     /// <summary>Raised after the flag is cleared, so the host can refresh.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }

@@ -2,7 +2,11 @@
 @inject ISnackbar Snackbar
 
 @* hide for read-only supervisors: follow is a mutation *@
-@if (_mayWrite && AsMenuItem)
+@if (_mayWrite && AsPlain)
+{
+    <button type="button" disabled="@_busy" @onclick="ToggleAsync">@(_followed ? "Nicht mehr folgen" : "Akte folgen")</button>
+}
+else if (_mayWrite && AsMenuItem)
 {
     <MudMenuItem Icon="@(_followed ? Icons.Material.Filled.Star : Icons.Material.Filled.StarBorder)"
                  IconColor="@(_followed ? Color.Warning : Color.Default)"
@@ -34,6 +38,8 @@ else if (_mayWrite)
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a plain button, for a menu of the new design.</summary>
+    [Parameter] public bool AsPlain { get; set; }
     /// <summary>Renders the action as a drop, behind the same check.</summary>
     [Parameter] public bool AsDrop { get; set; }
     /// <summary>Follow state loaded with the head; skips the own load.</summary>

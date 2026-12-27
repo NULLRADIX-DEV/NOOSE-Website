@@ -7,7 +7,7 @@
     }
     else
     {
-        <button type="button" class="eintrag" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" @onclick="OnPick">@Inner</button>
+        <button type="button" class="eintrag" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-gross="@(Item.Large ? "true" : null)" @onclick="OnPick">@Inner</button>
     }
 </li>
 

@@ -1,0 +1,76 @@
+@* The side list of a record page: its sections under their groups; takes the column and replaces the built-in blocks. *@
+@implements IDisposable
+@using NOOSE_Website.Navigation.Shell
+
+@code {
+    /// <summary>The sections this viewer gets, in page order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    /// <summary>Slug of the open section.</summary>
+    [Parameter] public string Active { get; set; } = string.Empty;
+
+    /// <summary>Entries per section, only where they are loaded.</summary>
+    [Parameter] public IReadOnlyDictionary<string, int>? Counts { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IReadOnlyList<SideBlock> _blocks = [];
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        _blocks = RecordSideList.Build(Links, Active, Counts);
+        // publishing redraws the shell, so only on a change
+        var state = string.Join('|', _blocks.SelectMany(b => b.Links).Select(l => $"{l.Href}:{l.Label}:{l.Count}:{l.Current}"));
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side, alone: true);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        @foreach (var block in _blocks)
+        {
+            <section class="seiten">
+                @if (block.Title is not null)
+                {
+                    <h2>@block.Title</h2>
+                }
+                <ul>
+                    @foreach (var link in block.Links)
+                    {
+                        <li>
+                            <a href="@link.Href" aria-current="@(link.Current ? "page" : null)">
+                                <span>@link.Label</span>
+                                @if (link.Count is { } count)
+                                {
+                                    <b class="@(count == 0 ? "null" : null)">@count</b>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

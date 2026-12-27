@@ -2,7 +2,17 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-@if (_members is not null)
+@if (_members is not null && AsPlain)
+{
+    <p class="lead">
+        SAP-Liste (@_members.Count): @(_members.Count == 0 ? "Kein aktiver Agent." : string.Join(", ", _members.Select(SapAgentOptions.NameOf)))
+        @if (_mayEdit)
+        {
+            <button class="leise" type="button" disabled="@_busy" @onclick="EditAsync">Liste ändern</button>
+        }
+    </p>
+}
+else if (_members is not null)
 {
     <section class="noose-karte mb-4" aria-label="SAP-Liste">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
@@ -19,6 +29,10 @@
         </MudStack>
     </section>
 }
+else if (_failed && AsPlain)
+{
+    <p class="lead muted">Die SAP-Liste lässt sich gerade nicht laden.</p>
+}
 else if (_failed)
 {
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Die SAP-Liste lässt sich gerade nicht laden.</MudText>
@@ -31,6 +45,9 @@ else if (_failed)
 
     /// <summary>Raised after a change; the page reloads, since the viewer may have left the list.</summary>
     [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>A sentence in the new design instead of a panel.</summary>
+    [Parameter] public bool AsPlain { get; set; }
 
     /// <summary>Another number loads the list again.</summary>
     [Parameter] public int Version { get; set; }

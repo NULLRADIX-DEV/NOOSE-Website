@@ -8,7 +8,7 @@
 
 <aside id="register" aria-label="Verzeichnis">
     <nav aria-label="Seiten">
-        @foreach (var block in Blocks)
+        @foreach (var block in State.SideAlone ? [] : Blocks)
         {
             <section class="seiten">
                 @if (block.Title is not null)

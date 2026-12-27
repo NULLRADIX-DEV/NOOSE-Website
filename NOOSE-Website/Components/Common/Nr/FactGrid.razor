@@ -12,6 +12,10 @@
                     {
                         <a href="@href">@fact.Value</a>
                     }
+                    else if (fact.Level is { } level)
+                    {
+                        <LevelBars Level="level" />
+                    }
                     else if (fact.Urgent)
                     {
                         <span class="alarm">@fact.Value</span>

@@ -28,6 +28,9 @@ public sealed class ShellPageState
     /// <summary>Extra content for the side list.</summary>
     public RenderFragment? Side => _sides.Count > 0 ? _sides[^1].Content : null;
 
+    /// <summary>True when the side content is the whole side list.</summary>
+    public bool SideAlone => _sides.Count > 0 && _sides[^1].Alone;
+
     /// <summary>True when the page asked for the narrow text column.</summary>
     public bool UsesColumn => _columns.Count > 0;
 
@@ -38,8 +41,8 @@ public sealed class ShellPageState
     public IDisposable Publish(IReadOnlyList<PageSection> sections, string? activeSlug, Func<string, Task> open)
         => Add(_sections, new SectionSet(this, sections, activeSlug, open));
 
-    /// <summary>Fills the side list until disposed.</summary>
-    public IDisposable PublishSide(RenderFragment side) => Add(_sides, new SideContent(this, side));
+    /// <summary>Fills the side list until disposed; alone, it replaces the built-in blocks.</summary>
+    public IDisposable PublishSide(RenderFragment side, bool alone = false) => Add(_sides, new SideContent(this, side, alone));
 
     /// <summary>Tells the shell that published content changed.</summary>
     public void Refresh() => Changed?.Invoke();
@@ -75,9 +78,10 @@ public sealed class ShellPageState
         public void Dispose() => owner.Remove(owner._sections, this);
     }
 
-    private sealed class SideContent(ShellPageState owner, RenderFragment content) : IDisposable
+    private sealed class SideContent(ShellPageState owner, RenderFragment content, bool alone) : IDisposable
     {
         public RenderFragment Content { get; } = content;
+        public bool Alone { get; } = alone;
 
         public void Dispose() => owner.Remove(owner._sides, this);
     }
