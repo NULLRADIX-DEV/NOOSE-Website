@@ -6,6 +6,7 @@ using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
@@ -154,6 +155,39 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         // blocks beat releases
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var blocked = await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken);
+        return Without(tabs, blocked, typeKey);
+    }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlySet<string>?>> GetVisibleTabsManyAsync(PartnerAgency agency,
+        string? meId, string typeKey, IReadOnlyCollection<string> recordIds, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var entry = (await units.GetAsync(await UnitIdAsync(db, meId, cancellationToken), cancellationToken))?.Visibility;
+        var blocked = await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken);
+
+        // individually released records and led taskforces show in full
+        var whole = new HashSet<string>();
+        if (entry is not null && meId is not null)
+        {
+            whole.UnionWith(await PartnerVisibility.ActiveShares(db)
+                .Where(s => s.EntityType == typeKey && recordIds.Contains(s.EntityId) && s.PartnerAgentId == meId && s.Agency == agency)
+                .Select(s => s.EntityId)
+                .ToListAsync(cancellationToken));
+            if (typeKey == nameof(Taskforce))
+            {
+                whole.UnionWith(await PartnerVisibility.LeadTaskforceIds(db, agency, meId)
+                    .Where(id => recordIds.Contains(id))
+                    .ToListAsync(cancellationToken));
+            }
+        }
+
+        var narrowed = Without(entry is null ? null : UnitDefault(entry, typeKey), blocked, typeKey);
+        var full = Without(null, blocked, typeKey);
+        return recordIds.Distinct().ToDictionary(id => id, id => whole.Contains(id) ? full : narrowed);
+    }
+
+    private static IReadOnlySet<string>? Without(IReadOnlySet<string>? tabs, PartnerContent blocked, string typeKey)
+    {
         if (blocked == PartnerContent.None)
         {
             return tabs;
@@ -162,6 +196,11 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         visible.ExceptWith(PartnerContentCatalog.BlockedTabs(blocked));
         return visible;
     }
+
+    // listed type without a tab restriction = all tabs; unlisted type = no tabs
+    private static IReadOnlySet<string>? UnitDefault(PartnerUnitVisibility entry, string typeKey)
+        => entry.Tabs.TryGetValue(typeKey, out var slugs) ? new HashSet<string>(slugs)
+            : entry.Types.Contains(typeKey) ? null : new HashSet<string>();
 
     /// <summary>The account's unit as stored now; claims may lag behind a move.</summary>
     private static Task<string?> UnitIdAsync(AppDbContext db, string? meId, CancellationToken cancellationToken)
@@ -196,11 +235,6 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
             }
         }
 
-        if (entry.Tabs.TryGetValue(typeKey, out var slugs))
-        {
-            return new HashSet<string>(slugs);
-        }
-        // listed type without a tab restriction = all tabs; unlisted type = no tabs
-        return entry.Types.Contains(typeKey) ? null : new HashSet<string>();
+        return UnitDefault(entry, typeKey);
     }
 }

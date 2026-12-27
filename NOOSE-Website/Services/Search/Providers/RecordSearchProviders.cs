@@ -9,6 +9,8 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services.Search.Providers;
 
@@ -30,14 +32,16 @@ public sealed class PersonSearchProvider(IDbContextFactory<AppDbContext> dbFacto
         {
             var s = query.Text;
             var deep = query.Deep;
-            q = q.Where(p => p.Name.Contains(s) || p.CaseNumber.Contains(s)
+            // the words of the look, for internal viewers
+            var looks = query.Scope.PartnerAgency is null ? PersonLook.FragmentsFor(s) : [];
+            q = q.Where(LookSearch.Or(p => p.Name.Contains(s) || p.CaseNumber.Contains(s)
                 || (p.Description != null && p.Description.Contains(s))
                 || p.Aliases.Any(a => a.AliasName.Contains(s))
                 || (deep && (
                        p.PhoneNumbers.Any(t => t.Number.Contains(s) || (t.Designation != null && t.Designation.Contains(s)))
                     || p.Vehicles.Any(f => f.Designation.Contains(s) || (f.LicensePlate != null && f.LicensePlate.Contains(s)))
                     || p.Locations.Any(o => o.Text.Contains(s) || (o.Note != null && o.Note.Contains(s)))
-                    || p.Weapons.Any(w => w.Text.Contains(s)))));
+                    || p.Weapons.Any(w => w.Text.Contains(s)))), looks));
         }
         var hits = await q.OrderBy(p => p.Name).Take(query.PerCategory)
             .Select(p => new SearchHit(nameof(Person), p.Id, p.Name, p.Description ?? string.Empty, p.CaseNumber))

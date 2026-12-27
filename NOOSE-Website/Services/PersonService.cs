@@ -106,11 +106,25 @@ public class PersonService(
                 ? people.Where(p => me != null && (p.KeeperId == me || p.DeputyId == me))
                 : people.Where(p => p.KeeperId == null);
         }
+        // partners skip it too
+        if (scope.PartnerAgency is null && q.Wanted is { } onBoard)
+        {
+            people = people.Where(p => p.IsWanted == onBoard);
+        }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
-            people = people.Where(p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
-                || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
-                || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape)));
+            // places and looks sit in sections a partner unit may hide
+            people = scope.PartnerAgency is null
+                ? people.Where(LookSearch.Or(
+                    p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
+                        || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
+                        || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape))
+                        || p.Locations.Any(l => EF.Functions.Like(l.Text, pattern, ListSearch.Escape))
+                        || p.Observations.Any(o => o.Location != null && EF.Functions.Like(o.Location, pattern, ListSearch.Escape)),
+                    PersonLook.FragmentsFor(q.Request.Search)))
+                : people.Where(p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
+                    || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
+                    || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape)));
         }
 
         var sorts = q.Request.Sorts.Count > 0 ? q.Request.Sorts : [new ListSort("gefaehrdung", true)];

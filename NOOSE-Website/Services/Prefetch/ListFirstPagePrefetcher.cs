@@ -33,8 +33,9 @@ public sealed class ListFirstPagePrefetcher(
     /// <summary>First page, default sort, no search.</summary>
     public static ListRequest FirstPage(params ListSort[] sorts) => new(0, FirstPageSize, sorts, string.Empty);
 
+    /// <summary>The people list as it opens: its own page size and order.</summary>
     public static PersonListQuery PeopleQuery(ClaimsPrincipal user)
-        => new(FirstPage(new ListSort("gefaehrdung", true)), ArchiveFilter.Active, null, null, null, user.GetAgentId());
+        => new PersonListFilter().Query(PersonListOrders.FirstRequest(), user.GetAgentId());
 
     public static FactionListQuery FactionsQuery()
         => new(FirstPage(new ListSort("gefaehrdung", true)), ArchiveFilter.Active, null, null, false);

@@ -242,6 +242,7 @@ builder.Services.AddScoped<ITicketConversionService, TicketConversionService>();
 builder.Services.AddScoped<ITextImageStorageService, TextImageStorageService>();
 builder.Services.AddScoped<ICaseNumberService, CaseNumberService>();
 builder.Services.AddScoped<IPersonService, PersonService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IPersonListInsightService, NOOSE_Website.Services.Lists.PersonListInsightService>();
 builder.Services.AddScoped<IPersonDocService, PersonDocService>();
 builder.Services.AddScoped<IAbductionService, AbductionService>();
 builder.Services.AddScoped<IEvidenceService, EvidenceService>();
