@@ -194,8 +194,9 @@ else
         var mayEdit = _mayWrite && MayEdit(e.K) && !editing;
         var mayDelete = _mayWrite && MayDelete(e.K);
         var menu = _canShareChildren || mayEdit || mayDelete ? Menu(e.K, mayEdit, mayDelete) : null;
-        var view = new EntryView(ListWording.Summary(e.K.Text) ?? "Notiz",
-            PersonEntries.Date(e.K.CreatedAt), Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"));
+        var parts = NoteText.Split(e.Segments);
+        var view = new EntryView(string.Empty, PersonEntries.Date(e.K.CreatedAt),
+            Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"));
         @if (editing)
         {
             <li @key="e.K.Id">
@@ -212,14 +213,26 @@ else
         {
             <Entry @key="e.K.Id" Item="view" Index="index" Still="true" Tools="menu">
                 <Body>
-                    <span class="t">@view.Title</span>
+                    <span class="t">
+                        @if (parts.Title.Count > 0)
+                        {
+                            <MentionText Segments="parts.Title" />
+                        }
+                        else if (parts.Rest.Count == 0)
+                        {
+                            @:Notiz
+                        }
+                    </span>
                     <span class="m">@view.Meta</span>
                     <span class="s">
                         <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />@(e.K.ModifiedAt is null ? null : ", bearbeitet")
                     </span>
                 </Body>
                 <Below>
-                    <p class="muted"><MentionText Segments="e.Segments" /></p>
+                    @if (parts.Rest.Count > 0)
+                    {
+                        <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                    }
                 </Below>
             </Entry>
         }
@@ -256,7 +269,11 @@ else
 
     private async Task LoadAsync()
     {
-        _load = true;
+        // on a section page the list stays until the new one is there
+        if (Section is null)
+        {
+            _load = true;
+        }
         var comments = await CommentService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User));
         // resolve all comment mentions in one batch
         var segments = await MentionService.ResolveManyAsync(

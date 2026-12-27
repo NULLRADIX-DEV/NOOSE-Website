@@ -233,7 +233,7 @@ else
                 }
                 @foreach (var change in e.Changes ?? [])
                 {
-                    <span class="s">@change.Field: vorher @(change.Alt), jetzt @change.New</span>
+                    <span class="s">@TimelineRows.Change(change)</span>
                 }
             </Body>
         </Entry>
@@ -257,10 +257,19 @@ else
         _all = await TimelineService.GetTimelineAsync(EntityType, EntityId, User);
         _exists = _all.Select(e => e.Category).Distinct().OrderBy(k => (int)k).ToList();
         _counter = _all.GroupBy(e => e.Category).ToDictionary(g => g.Key, g => g.Count());
-        _active.Clear();
-        foreach (var k in _exists)
+        if (Section is null)
         {
-            _active.Add(k);
+            // the old form starts with every category on
+            _active.Clear();
+            foreach (var k in _exists)
+            {
+                _active.Add(k);
+            }
+        }
+        else
+        {
+            // nothing chosen means all; a choice outlives a reload
+            _active.IntersectWith(_exists);
         }
         _load = false;
         CountNew();
@@ -278,7 +287,8 @@ else
     private bool IsNew(TimelineEntry e) => RecordVisits.IsNew(e, NewSince, _meId);
 
     private IEnumerable<TimelineEntry> Filtered()
-        => _all.Where(e => _active.Contains(e.Category) && (!_onlyNew || IsNew(e)));
+        => (Section is null ? _all.Where(e => _active.Contains(e.Category)) : TimelineRows.Narrow(_all, _active))
+            .Where(e => !_onlyNew || IsNew(e));
 
     private void Toggle(TimelineCategory k)
     {

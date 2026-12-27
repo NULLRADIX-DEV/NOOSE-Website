@@ -118,7 +118,11 @@ else
 
     private async Task LoadAsync()
     {
-        _load = true;
+        // on a section page the list stays until the new one is there
+        if (!AsNr)
+        {
+            _load = true;
+        }
         _list = await Links.GetForRecordAsync(EntityType, EntityId, User);
         _load = false;
         // only on a change: the host re-renders on every report, and that must not loop back here

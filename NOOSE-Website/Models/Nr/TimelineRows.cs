@@ -23,6 +23,24 @@ public static class TimelineRows
                 photo is not null && href is null);
         }).ToList();
 
+    /// <summary>The events of the chosen categories; nothing chosen means all of them.</summary>
+    public static IEnumerable<TimelineEntry> Narrow(IEnumerable<TimelineEntry> entries, IReadOnlySet<TimelineCategory> chosen)
+        => chosen.Count == 0 ? entries : entries.Where(e => chosen.Contains(e.Category));
+
+    /// <summary>One changed field as a line; a first value and a removed one say so.</summary>
+    public static string Change(AuditDisplay.FieldChange change)
+    {
+        // the audit writes a dash for no value
+        static bool None(string value) => string.IsNullOrWhiteSpace(value) || value == "—";
+        return (None(change.Alt), None(change.New)) switch
+        {
+            (true, true) => $"{change.Field}: leer",
+            (true, false) => $"{change.Field}: {change.New}",
+            (false, true) => $"{change.Field}: vorher {change.Alt}, jetzt leer",
+            _ => $"{change.Field}: vorher {change.Alt}, jetzt {change.New}",
+        };
+    }
+
     /// <summary>The value of <c>data-pfad</c>: the date of every knot, in the order of the entries.</summary>
     public static string Dates(IReadOnlyList<TimelineEntry> entries)
         => JsonSerializer.Serialize(entries.Select(e => PersonEntries.Date(e.Timestamp)));

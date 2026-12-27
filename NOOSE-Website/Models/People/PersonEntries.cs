@@ -244,6 +244,14 @@ public static class PersonEntries
         return entries.Select((e, i) => e with { Scene = Web(contacts, i) }).ToList();
     }
 
+    /// <summary>Entries the section "Verknüpfungen" lists at first and adds with each step.</summary>
+    public const int LinkedStep = 40;
+
+    /// <summary>The first <paramref name="shown"/> connections, each with the web lighting it among all contacts.</summary>
+    public static List<EntryView> Linked(IReadOnlyList<EntryView> entries, IReadOnlyList<(string Name, string? Href)> contacts,
+        int shown)
+        => entries.Take(shown).Select((e, i) => e with { Scene = Web(contacts, i) }).ToList();
+
     public static List<EntryView> Affiliations(IReadOnlyList<PersonAffiliation> affiliations)
         => affiliations.Select(a => new EntryView(a.Name, a.Type == nameof(PersonGroup) ? "Gruppe" : "Fraktion",
                 string.Join(", ", new[] { a.IsSuspected ? "Verdacht" : null, a.IsLead ? "Leitung" : null, a.Role }
@@ -321,9 +329,12 @@ public static class PersonEntries
             .ToList();
 
     public static List<EntryView> Comments(IReadOnlyList<Comment> comments)
-        => comments.Select(c => new EntryView(ListWording.Summary(c.Text) ?? "Notiz", Date(c.CreatedAt), c.AuthorName,
-                Plain(c.Text), Scene: Scenes.Scenes.Figure("schrift")))
-            .ToList();
+        => comments.Select(c =>
+        {
+            var (title, rest) = NoteText.Plain(c.Text);
+            return new EntryView(title.Length == 0 && rest is null ? "Notiz" : title, Date(c.CreatedAt), c.AuthorName,
+                Plain(rest), Scene: Scenes.Scenes.Figure("schrift"));
+        }).ToList();
 
     public static List<EntryView> Observations(IReadOnlyList<ObservationDisplay> observations)
         => observations.Select(o => new EntryView(Plain(o.Obs.Location, 120) ?? "Ohne Ort", Date(o.Obs.Start),
@@ -361,10 +372,13 @@ public static class PersonEntries
             .ToList();
 
     public static List<EntryView> Followups(IReadOnlyList<FollowupItem> items)
-        => items.Select(w => new EntryView(ListWording.Summary(w.Note) ?? "Wiedervorlage", Date(w.DueAt),
-                w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(w.Note),
-                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder")))
-            .ToList();
+        => items.Select(w =>
+        {
+            var (title, rest) = NoteText.Plain(w.Note);
+            return new EntryView(title.Length == 0 && rest is null ? "Wiedervorlage" : title, Date(w.DueAt),
+                w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(rest),
+                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder"));
+        }).ToList();
 
     public static List<EntryView> Sources(IReadOnlyList<Source> sources)
         => sources.Select(q => new EntryView(q.Title, SourceTypeDisplay.Name(q.Type), Date(q.CreatedAt), Plain(q.Description),

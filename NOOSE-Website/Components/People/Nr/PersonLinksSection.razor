@@ -14,6 +14,10 @@
     else
     {
         <EntryList Items="_entries" Empty="@(_fileLinks == 0 ? "Noch keine Verbindungen." : null)" Tools="@(_mayWrite ? Tools : null)" />
+        @if (_all.Count > _entries.Count)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="ShowMore">Mehr zeigen (@(_all.Count - _entries.Count))</button></p>
+        }
     }
     @* files live apart from the link engine and are filtered by participation *@
     <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" MayWrite="_mayWrite"
@@ -55,7 +59,10 @@
     private List<LinkDisplay> _colleagues = [];
     private List<DerivedRelation> _derived = [];
     private List<(string Name, string? Href)> _contacts = [];
+    // every connection, and those listed
+    private List<EntryView> _all = [];
     private List<EntryView> _entries = [];
+    private int _shown = PersonEntries.LinkedStep;
 
     protected override async Task OnInitializedAsync()
     {
@@ -86,7 +93,7 @@
             .. _manual.Concat(_colleagues).Select(l => (l.OtherDesignation, Scene.LocalAddress(l.Href))),
             .. _derived.Select(d => (d.PersonName, (string?)Record(d.PersonId))),
         ];
-        List<EntryView> entries =
+        _all =
         [
             .. _relations.Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), r.OtherPersonCaseNumber,
                 PersonEntries.Plain(r.Note), Record(r.OtherPersonId))),
@@ -96,7 +103,13 @@
             .. _derived.Select(d => new EntryView(d.PersonName, d.Kind == LinkKind.Alliance ? "Verbündeter" : "Gegner",
                 $"{d.CaseNumber}, über {d.SourceName} und {d.PartnerName}", DerivedReason(d.Kind == LinkKind.Alliance), Record(d.PersonId))),
         ];
-        _entries = entries.Select((e, i) => e with { Scene = PersonEntries.Web(_contacts, i) }).ToList();
+        _entries = PersonEntries.Linked(_all, _contacts, _shown);
+    }
+
+    private void ShowMore()
+    {
+        _shown += PersonEntries.LinkedStep;
+        _entries = PersonEntries.Linked(_all, _contacts, _shown);
     }
 
     private static string Record(string personId) => $"/personen/{Uri.EscapeDataString(personId)}";

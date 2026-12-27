@@ -202,11 +202,26 @@ else
     {
         var entry = PersonEntries.Followups([w])[0];
         var menu = _canShareChildren || w.MayEdit ? Menu(w) : null;
-        <Entry @key="w.Id" Item="@(entry with { More = null })" Index="index" Still="true" Tools="menu">
+        var parts = NoteText.Split(Segments(w));
+        <Entry @key="w.Id" Item="entry" Index="index" Still="true" Tools="menu">
+            <Body>
+                <span class="t">
+                    @if (parts.Title.Count > 0)
+                    {
+                        <MentionText Segments="parts.Title" />
+                    }
+                    else if (parts.Rest.Count == 0)
+                    {
+                        @:Wiedervorlage
+                    }
+                </span>
+                <span class="m @(entry.Urgent ? "alarm" : null)">@entry.Meta</span>
+                <span class="s">@entry.Sub</span>
+            </Body>
             <Below>
-                @if (!string.IsNullOrWhiteSpace(w.Note))
+                @if (parts.Rest.Count > 0)
                 {
-                    <p class="muted"><MentionText Segments="Segments(w)" /></p>
+                    <p class="muted"><MentionText Segments="parts.Rest" /></p>
                 }
             </Below>
         </Entry>
@@ -248,7 +263,11 @@ else
 
     private async Task LoadAsync()
     {
-        _load = true;
+        // on a section page the list stays until the new one is there
+        if (Section is null)
+        {
+            _load = true;
+        }
         var all = await FollowupService.GetForRecordAsync(EntityType, EntityId, User);
         _open = all.Where(w => !w.Done).ToList();
         _done = all.Where(w => w.Done).ToList();

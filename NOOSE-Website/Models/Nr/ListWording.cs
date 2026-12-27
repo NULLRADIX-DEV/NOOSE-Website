@@ -36,14 +36,9 @@ public static partial class ListWording
             return null;
         }
 
-        foreach (Match end in SentenceEnd().Matches(text))
+        if (SentenceLength(text) is > 0 and var length)
         {
-            if (end.Value == "." && !ClosesSentence(text, end.Index))
-            {
-                continue;
-            }
-            text = text[..(end.Index + 1)];
-            break;
+            text = text[..length];
         }
 
         if (text.Length <= SummaryLimit)
@@ -52,6 +47,19 @@ public static partial class ListWording
         }
         var cut = text.LastIndexOf(' ', SummaryLimit - 1);
         return text[..(cut > 0 ? cut : SummaryLimit - 1)].TrimEnd(',', ';', ':') + "…";
+    }
+
+    /// <summary>Characters of the first sentence with its end mark; 0 without one.</summary>
+    public static int SentenceLength(string text)
+    {
+        foreach (Match end in SentenceEnd().Matches(text))
+        {
+            if (end.Value != "." || ClosesSentence(text, end.Index))
+            {
+                return end.Index + 1;
+            }
+        }
+        return 0;
     }
 
     /// <summary>"zwei" to "sechs", above that and below in digits.</summary>

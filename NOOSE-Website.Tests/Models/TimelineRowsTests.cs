@@ -62,4 +62,21 @@ public sealed class TimelineRowsTests
 
     private static string Project([System.Runtime.CompilerServices.CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
+
+    [Fact]
+    public void Nothing_chosen_means_everything()
+    {
+        TimelineEntry[] events = [Event(1), Event(2) with { Category = TimelineCategory.Doc }];
+
+        Assert.Equal(2, TimelineRows.Narrow(events, new HashSet<TimelineCategory>()).Count());
+        Assert.Equal("Eintrag 2", Assert.Single(TimelineRows.Narrow(events, new HashSet<TimelineCategory> { TimelineCategory.Doc })).Title);
+    }
+
+    [Theory]
+    [InlineData("—", "X", "Feld: X")]
+    [InlineData("", "X", "Feld: X")]
+    [InlineData("X", "—", "Feld: vorher X, jetzt leer")]
+    [InlineData("A", "B", "Feld: vorher A, jetzt B")]
+    public void A_change_never_names_an_empty_value(string before, string after, string line)
+        => Assert.Equal(line, TimelineRows.Change(new NOOSE_Website.Services.AuditDisplay.FieldChange("Feld", before, after)));
 }

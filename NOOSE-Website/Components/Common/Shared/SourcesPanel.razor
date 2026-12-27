@@ -27,18 +27,22 @@
                     }
                 </ul>
             }
+            @if (_busy)
+            {
+                <p class="lead muted" role="status">Lädt hoch …</p>
+            }
             @if (_mayWrite)
             {
                 <div class="taten">
                     <button class="knopf" type="button" @onclick="NewAsync">Quelle hinzufügen</button>
                     <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadImagesAsync" Accept="image/*" MaximumFileCount="20">
                         <CustomContent>
-                            <button class="leise" type="button" disabled="@_load" @onclick="context.OpenFilePickerAsync">Bilder hochladen</button>
+                            <button class="leise" type="button" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Bilder hochladen</button>
                         </CustomContent>
                         <SelectedTemplate />
                     </MudFileUpload>
                     <PasteImageButton AsPlain="true" OnPasted="AddPastedAsync" MaxBytes="SourcesStorage.MaxBytes" IsAllowedType="IsAllowedImage"
-                                      Disabled="_load" />
+                                      Disabled="_busy" />
                 </div>
             }
             else if (_isPartner)
@@ -147,7 +151,14 @@ else
                         @switch (q.Type)
                         {
                             case SourceType.Link:
-                                <MudLink Href="@q.Url" Target="_blank" Typo="Typo.body2" Class="d-block mt-1">@q.Url</MudLink>
+                                if (WebAddress.Link(q.Url) is { } address)
+                                {
+                                    <MudLink Href="@address" Target="_blank" Typo="Typo.body2" Class="d-block mt-1">@q.Url</MudLink>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2" Class="d-block mt-1">@q.Url</MudText>
+                                }
                                 break;
                             case SourceType.Upload when IsImage(q.ContentType):
                                 <div @onclick="@(() => OpenImageAsync(q))" style="cursor:pointer;width:max-content;" class="mt-1">
@@ -210,6 +221,7 @@ else
     private bool _mayWrite;
     private bool _isPartner;
     private bool _canShareChildren;
+    private bool _busy;
     private List<Source> _sources = new();
 
     protected override async Task OnInitializedAsync()
@@ -238,14 +250,6 @@ else
         _ => null,
     };
 
-    // a written address that runs no script
-    private static string? Outside(Source source)
-        => source is { Type: SourceType.Link, Url: { } url }
-            && !url.TrimStart().StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
-            && !url.TrimStart().StartsWith("data:", StringComparison.OrdinalIgnoreCase)
-                ? url
-                : null;
-
     private static NOOSE_Website.Models.Scenes.Scene PictureOf(Source source)
     {
         if (source.Type == SourceType.Upload && IsImage(source.ContentType))
@@ -263,7 +267,8 @@ else
     {
         var image = source.Type == SourceType.Upload && IsImage(source.ContentType);
         var file = source.Type == SourceType.Upload && !image ? FileUrl(source) : null;
-        var outside = Outside(source);
+        // only web addresses become a link, anything else is read as text
+        var outside = source.Type == SourceType.Link ? WebAddress.Link(source.Url) : null;
         // text with mentions keeps its links, so it stands below the row
         var mentions = MentionParser.Parse(source.Description).Count > 0;
         var about = string.Join(", ", new[]
@@ -271,7 +276,7 @@ else
             PersonEntries.Date(source.CreatedAt),
             source.Pinned ? "Angepinnt" : null,
             source.IsInternalOnly ? "Nur intern" : null,
-            outside ?? (file is null ? null : source.OriginalName ?? "Datei herunterladen"),
+            source.Type == SourceType.Link ? source.Url : file is null ? null : source.OriginalName ?? "Datei herunterladen",
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var view = new EntryView(Title(source), outside is null ? SourceTypeDisplay.Name(source.Type) : "Externer Link", about,
             mentions ? null : PersonEntries.Plain(source.Description), Place(source), Scene: PictureOf(source), Large: image);
@@ -303,7 +308,11 @@ else
 
     private async Task LoadAsync()
     {
-        _load = true;
+        // on a section page the list stays until the new one is there
+        if (Section is null)
+        {
+            _load = true;
+        }
         _sources = await SourceService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User));
         _load = false;
     }
@@ -360,7 +369,11 @@ else
     /// <summary>Stores a picture pasted from the clipboard as an upload source.</summary>
     private async Task AddPastedAsync(PasteImageButton.Pasted image)
     {
-        _load = true;
+        _busy = true;
+        if (Section is null)
+        {
+            _load = true;
+        }
         try
         {
             var input = new SourceInput
@@ -382,13 +395,18 @@ else
         }
         finally
         {
+            _busy = false;
             _load = false;
         }
     }
 
     private async Task UploadImagesAsync(IReadOnlyList<IBrowserFile> files)
     {
-        _load = true;
+        _busy = true;
+        if (Section is null)
+        {
+            _load = true;
+        }
         try
         {
             var uploaded = 0;
@@ -435,6 +453,7 @@ else
         }
         finally
         {
+            _busy = false;
             _load = false;
         }
     }

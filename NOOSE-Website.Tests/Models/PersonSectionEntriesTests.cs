@@ -97,4 +97,34 @@ public sealed class PersonSectionEntriesTests
         Assert.Equal(PersonField.Locations, PersonThings.Field(ThingKind.Location));
         Assert.DoesNotContain(PersonThings.Kinds, k => k.Key == nameof(ThingKind.Location));
     }
+
+    [Fact]
+    public void A_hundred_connections_start_as_forty_and_stay_small()
+    {
+        var contacts = Enumerable.Range(0, 100)
+            .Select(i => ($"Kontakt Nummer {i}", (string?)$"/personen/{Guid.NewGuid()}"))
+            .ToList();
+        var all = contacts.Select(c => new EntryView(c.Item1, Href: c.Item2)).ToList();
+
+        var shown = PersonEntries.Linked(all, contacts, PersonEntries.LinkedStep);
+        var size = shown.Sum(e => e.Scene!.ToAttribute().Length) + PersonEntries.Web(contacts, -1).ToAttribute().Length;
+
+        Assert.Equal(40, shown.Count);
+        Assert.InRange(size, 1, 60_000);
+        // the eighteenth entry lights the sixth contact of the second page
+        Assert.Equal("Kontakt Nummer 17", shown[17].Title);
+        Assert.Equal(5, shown[17].Scene!.Data!["current"]);
+        Assert.Equal("Kontakt Nummer 17", shown[17].Scene!.Labels![5].Text);
+        Assert.Equal(80, PersonEntries.Linked(all, contacts, 2 * PersonEntries.LinkedStep).Count);
+    }
+
+    [Fact]
+    public void A_short_reminder_is_said_once()
+    {
+        var entry = Assert.Single(PersonEntries.Followups(
+            [new FollowupItem("f", DateTime.UtcNow, "Nachsehen", null, null, false, null, false, false)]));
+
+        Assert.Equal("Nachsehen", entry.Title);
+        Assert.Null(entry.More);
+    }
 }

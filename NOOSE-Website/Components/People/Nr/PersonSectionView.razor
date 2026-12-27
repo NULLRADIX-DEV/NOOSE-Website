@@ -37,7 +37,7 @@
         <PersonLinksSection Link="Link" Person="Person" User="User" IsPartner="IsPartner" Notices="Notices" />
         break;
     case "zugehoerigkeit":
-        <PersonAffiliationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" @key="HistoryKey" />
+        <PersonAffiliationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" />
         break;
     case "entfuehrungen":
         <AbductionsPanel Section="Link" Notices="Notices" PerpetratorType="@nameof(Person)" PerpetratorId="@Person.Id" />
