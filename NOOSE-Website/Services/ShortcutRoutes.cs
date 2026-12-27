@@ -80,12 +80,12 @@ public static class ShortcutRoutes
     /// <remarks>
     /// Exactly two segments: a type and an id. Anything longer is already a sub-page - and on
     /// <c>/personen/{id}/bearbeiten</c> the answer must be null rather than a second "bearbeiten".
-    /// The literal "neu" is not an id, so a create form does not answer either.
+    /// The literals "neu" and "zusammenfuehren" are no ids, so those forms do not answer either.
     /// </remarks>
     public static string? EditRouteFor(string? path)
     {
         var parts = Segments(path);
-        if (parts.Length != 2 || !Editable.Contains(parts[0]) || string.Equals(parts[1], "neu", StringComparison.Ordinal))
+        if (parts.Length != 2 || !Editable.Contains(parts[0]) || parts[1] is "neu" or "zusammenfuehren")
         {
             return null;
         }

@@ -22,9 +22,6 @@
         <MoreMenu Down="true">
             <ListExportButton AsPlain="true" T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
             <SavedViewButton AsPlain="true" BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
-            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
-                <button type="button" @onclick="MergeAsync">Zusammenführen</button>
-            </AuthorizeView>
         </MoreMenu>
     </Actions>
 </ListHead>
@@ -60,14 +57,16 @@
     private ClaimsPrincipal _user = new();
     private bool _partner;
     private bool _leadership;
+    private bool _mayMerge;
     private string? _meId;
     // only the first load may take the prefetched page
     private bool _fresh = true;
 
-    private IReadOnlyList<SideLink> Pages => _leadership
-        ? [new("Personen", "/personen", _counts.TryGetValue(PersonListPresets.All, out var all) ? all : null, true),
-           new("Papierkorb", "/papierkorb?tab=personen", null, false)]
-        : [];
+    private IReadOnlyList<SideLink> Pages => PeoplePages.For(_leadership, _mayMerge)
+        .Select(p => new SideLink(p.Name, p.Href,
+            p.Slug == PeoplePages.List && _counts.TryGetValue(PersonListPresets.All, out var all) ? all : null,
+            p.Slug == PeoplePages.List))
+        .ToList();
 
     private IReadOnlyList<ListPreset> Presets => PersonListPresets.For(_partner)
         .Select(p => new ListPreset(p.Key, p.Label, _counts.TryGetValue(p.Key, out var count) ? count : null))
@@ -105,6 +104,7 @@
         _user = (await AuthStateTask).User;
         _partner = _user.IsPartner();
         _leadership = (await Access.AuthorizeAsync(_user, Policies.Leadership)).Succeeded;
+        _mayMerge = (await Access.AuthorizeAsync(_user, Policies.LeadershipWrite)).Succeeded;
         _meId = _user.GetAgentId();
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
@@ -254,14 +254,5 @@
     {
         var request = new ListRequest(0, ListRequest.MaxPageSize, PersonListOrders.Sorts(_order), _search);
         return await PersonService.GetExportAsync(_filter.Query(request, _meId), ViewerScope.From(_user));
-    }
-
-    private async Task MergeAsync()
-    {
-        var targetId = await PersonMergeDialog.ShowAsync(DialogService);
-        if (targetId is not null)
-        {
-            Nav.NavigateTo($"/personen/{targetId}");
-        }
     }
 }

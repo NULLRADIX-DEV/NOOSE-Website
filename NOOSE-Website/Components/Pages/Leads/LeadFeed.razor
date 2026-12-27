@@ -4,7 +4,6 @@
 @inject ILeadService LeadService
 @inject ILinkService LinkService
 @inject ISnackbar Snackbar
-@inject IDialogService DialogService
 
 <PageTitle>Ermittlungshinweise · FIB</PageTitle>
 
@@ -73,9 +72,10 @@ else
                                         }
                                         @if (lead.Kind == LeadKind.Duplicate && _mayMerge && lead.SecondaryId is not null)
                                         {
+                                            @* primary is the older record, the natural target *@
                                             <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
                                                        StartIcon="@Icons.Material.Filled.CallMerge"
-                                                       OnClick="@(() => MergeAsync(lead))">Zusammenführen</MudButton>
+                                                       Href="@PeoplePages.MergeHref(lead.SecondaryId, lead.PrimaryId)">Zusammenführen</MudButton>
                                         }
                                         @if (_mayWrite)
                                         {
@@ -155,23 +155,6 @@ else
         }
         catch { /* best effort */ }
         Snackbar.Add("Verknüpfung angelegt.", Severity.Success);
-        await ReloadAsync();
-    }
-
-    private async Task MergeAsync(Lead lead)
-    {
-        // primary is the older record, the natural target
-        var targetId = await PersonMergeDialog.ShowAsync(DialogService, lead.SecondaryId, lead.PrimaryId);
-        if (targetId is null)
-        {
-            return;
-        }
-        try
-        {
-            // the raw candidates are cached ~5 min; without this the merged pair would linger
-            await LeadService.IgnoreAsync(lead.Key, lead.Kind, _user);
-        }
-        catch { /* best effort */ }
         await ReloadAsync();
     }
 

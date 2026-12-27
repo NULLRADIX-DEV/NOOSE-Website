@@ -11,7 +11,7 @@ public static class QuickCreateRules
     private static readonly FrozenSet<string> TypeSet = Types.ToFrozenSet(StringComparer.Ordinal);
 
     // not records
-    private static readonly FrozenSet<string> NotRecords = new[] { "neu", "papierkorb" }.ToFrozenSet(StringComparer.Ordinal);
+    private static readonly FrozenSet<string> NotRecords = new[] { "neu", "papierkorb", "zusammenfuehren" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True on list and record pages of the four types, never editors or print.</summary>
     public static bool Shows(string? path)
