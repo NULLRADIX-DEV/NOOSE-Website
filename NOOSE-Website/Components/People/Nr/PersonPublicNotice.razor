@@ -1,58 +1,39 @@
 @* Public wanted notice of this file: create, edit and publish the snapshot that goes outside. *@
-@using System.Security.Claims
 @using NOOSE_Website.Models.Public
-@using NOOSE_Website.Services.Public
 @inject IPublicWantedService Wanted
 @inject ISnackbar Snackbar
 
-@* no MudPaper of its own: RecordSectionRail already hands the section a padded surface, and a card in a card
-   was one nesting level of pure noise *@
+<h2 class="klein">Öffentliche Ausschreibung</h2>
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines Count="3" />
 }
 else if (_row is null)
 {
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Für diese Akte gibt es keine öffentliche Ausschreibung.
-            </MudText>
-            <MudSpacer />
-            <MudButton Href="/fahndung?tab=oeffentlich" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.List">Alle Ausschreibungen</MudButton>
-        </MudStack>
-        @* spelled out here, where there is no header to hang the tooltip on *@
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">@SnapshotHint</MudText>
+    <p class="lead muted">Für diese Akte gibt es keine öffentliche Ausschreibung.</p>
+    <p class="muted">@SnapshotHint</p>
+    <div class="taten">
         @if (_mayWrite)
         {
-            <div>
-                <MudButton OnClick="CreateAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
-                           StartIcon="@Icons.Material.Filled.Add">Ausschreibung anlegen</MudButton>
-            </div>
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="CreateAsync">Ausschreibung anlegen</button>
         }
-    </MudStack>
+        <a class="leise" href="/fahndung?tab=oeffentlich">Alle Ausschreibungen</a>
+    </div>
 }
 else
 {
-    @* every internal agent may open the notice of a file he can see — a rank 1-2 agent has to, or he could file
+    @* every internal agent may open the notice of a file he can see; a rank 1-2 agent has to, or he could file
        a draft and never reach the request that is the whole point of the rank switch *@
-    <PublicWantedEditor Id="@_row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync">
+    <PublicWantedEditor AsNr="true" Id="@_row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync">
         <HeaderContent>
             @if (_row.Status is PublicWantedStatus.Veroeffentlicht or PublicWantedStatus.Gefasst
                 or PublicWantedStatus.Abgelaufen)
             {
                 @* the counter is an internal figure and lives on an internal projection, so it cannot reach a public page *@
-                <MudTooltip Text="Öffentliche Aufrufe — interne Zahl, sie erreicht keine öffentliche Seite.">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
-                             Icon="@Icons.Material.Filled.Visibility">@_row.ViewCount</MudChip>
-                </MudTooltip>
+                <p class="muted">@_row.ViewCount öffentliche Aufrufe. Diese Zahl sehen nur wir.</p>
             }
-            <MudTooltip Text="@SnapshotHint">
-                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Class="mud-text-secondary" />
-            </MudTooltip>
-            <MudButton Href="/fahndung?tab=oeffentlich" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.List">Alle Ausschreibungen</MudButton>
+            <p class="muted">@SnapshotHint</p>
+            <p class="weiter"><a href="/fahndung?tab=oeffentlich">Alle Ausschreibungen</a></p>
         </HeaderContent>
     </PublicWantedEditor>
 }
@@ -134,7 +115,7 @@ else
         try
         {
             await Wanted.CreateDraftFromPersonAsync(PersonId, User);
-            Snackbar.Add("Entwurf angelegt — er ist noch nicht öffentlich.", Severity.Success);
+            Snackbar.Add("Entwurf angelegt, er ist noch nicht öffentlich.", Severity.Success);
             await ReloadAsync();
         }
         catch (Exception ex)

@@ -15,8 +15,15 @@ else
         }
         <ChoiceChips Label="@LookLabels.Marks" Multiple="true" Choices="Marks" Values="ChosenMarks" Toggled="MarkAsync" />
         <p class="lead" role="status">@_draft.Sentence</p>
+        @if (TryOnly)
+        {
+            <p class="lead muted">Hier kannst du es ausprobieren. Gespeichert wird nichts.</p>
+        }
         <div class="taten">
-            <button class="knopf" type="submit" disabled="@_busy">Speichern</button>
+            @if (!TryOnly)
+            {
+                <button class="knopf" type="submit" disabled="@_busy">Speichern</button>
+            }
             <button class="leise" type="button" @onclick="ClearAsync">Alles zurücksetzen</button>
             <a class="leise" href="@CancelHref" @onclick="CancelAsync">Abbrechen</a>
         </div>
@@ -32,6 +39,9 @@ else
 
     /// <summary>Without write access: the description only.</summary>
     [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>The choices work, nothing is stored.</summary>
+    [Parameter] public bool TryOnly { get; set; }
 
     /// <summary>The draft after every choice, for the chapter's picture.</summary>
     [Parameter] public EventCallback<PersonLook> DraftChanged { get; set; }
@@ -93,7 +103,7 @@ else
 
     private async Task SaveAsync()
     {
-        if (_busy || ReadOnly)
+        if (_busy || ReadOnly || TryOnly)
         {
             return;
         }

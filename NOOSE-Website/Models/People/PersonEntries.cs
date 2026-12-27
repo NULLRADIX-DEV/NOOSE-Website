@@ -68,6 +68,9 @@ public static class PersonEntries
 
     private const int TextLimit = 600;
 
+    // ratings the curve draws at most
+    private const int CurveLimit = 30;
+
     /// <summary>Long text without markup and mentions, cut without splitting a sign; null when empty.</summary>
     public static string? Plain(string? text, int limit = TextLimit)
     {
@@ -119,7 +122,7 @@ public static class PersonEntries
     }
 
     public static List<EntryView> Aliases(Person person)
-        => person.Aliases.Select(a => new EntryView(a.AliasName, "Deckname")).ToList();
+        => person.Aliases.Select(a => new EntryView(a.AliasName, "Deckname", Scene: Scenes.Scenes.Figure("maske"))).ToList();
 
     /// <summary>The described look; writers are offered to start one.</summary>
     public static EntryView? Appearance(string personId, PersonLook? look, bool mayWrite)
@@ -155,6 +158,67 @@ public static class PersonEntries
                 Scene: Scenes.Scenes.Ring(value, shares, i)))
             .ToList();
     }
+
+    /// <summary>The section "Gefährdung": every part of the score, its course and how sure it is.</summary>
+    public static List<EntryView> Hazard(ThreatScoreDetail? detail, int? score, int? confidence,
+        IReadOnlyList<ThreatScorePoint> history)
+    {
+        var entries = new List<EntryView>();
+        if (score is not { } value)
+        {
+            return entries;
+        }
+        var shares = Shares(detail);
+        var german = CultureInfo.GetCultureInfo("de-DE");
+        var lit = 0;
+        foreach (var part in detail?.PartialScores ?? [])
+        {
+            var current = part.Points > 0 ? lit++ : -1;
+            entries.Add(new EntryView(part.Name,
+                $"{part.Points.ToString("0.#", german)} von {part.Cap.ToString("0", german)} Punkten",
+                part.Driver.Count == 0 ? null : string.Join(", ", part.Driver),
+                Scene: Scenes.Scenes.Ring(value, shares, current < DrawnLimit ? current : -1)));
+        }
+
+        var scores = history.Where(p => p.Score is not null).ToList();
+        var course = Course(scores.Select(p => p.Score!.Value).ToList());
+        entries.Add(scores.Count < 2
+            ? new EntryView("Entwicklung", course, "Dafür braucht es mindestens zwei Bewertungen.",
+                Scene: Scenes.Scenes.Ring(value, shares, -1))
+            : new EntryView("Entwicklung", course, Trend(history),
+                Scene: Scenes.Scenes.Curve(scores.TakeLast(CurveLimit).Select(p => p.Score!.Value).ToList())));
+
+        if (confidence is { } sure)
+        {
+            entries.Add(new EntryView("Wie sicher ist der Wert?", $"{sure} %",
+                "So vollständig ist die Akte erfasst. Ein niedriger Wert senkt die Gefährdung nie.",
+                Scene: Scenes.Scenes.Ring(value, shares, -1)));
+        }
+        return entries;
+    }
+
+    /// <summary>The history of the score in words; null below two ratings.</summary>
+    public static string? Trend(IReadOnlyList<ThreatScorePoint> history)
+    {
+        var scores = history.Where(p => p.Score is not null).ToList();
+        if (scores.Count < 2)
+        {
+            return null;
+        }
+        var first = scores[0];
+        var last = scores[^1].Score!.Value;
+        var since = Date(first.Timestamp);
+        var from = first.Score!.Value;
+        return from == last
+            ? $"Seit dem {since} gleich bei {last}, {scores.Count} Bewertungen."
+            : $"Seit dem {since} von {from} auf {last}, {scores.Count} Bewertungen.";
+    }
+
+    // first against last: a dip in between is not a direction
+    private static string Course(IReadOnlyList<int> scores)
+        => scores.Count < 2 ? "Noch kein Verlauf"
+            : scores[^1] > scores[0] ? "Gestiegen"
+            : scores[^1] < scores[0] ? "Gefallen" : "Gleich geblieben";
 
     /// <summary>The parts of the ring.</summary>
     public static List<int> Shares(ThreatScoreDetail? detail)
@@ -215,9 +279,9 @@ public static class PersonEntries
 
     public static List<EntryView> Docs(string personId, IReadOnlyList<PersonDocDisplay> docs)
     {
-        var address = $"/personen/{Uri.EscapeDataString(personId)}?tab=doks";
         return docs.Select((d, i) =>
         {
+            var address = PersonDocPage.Address(personId, d.Doc.Id);
             var title = Plain(d.Doc.Reason, 120) ?? "Dok";
             var date = Date(d.Doc.Timestamp);
             var about = string.Join(", ", new[]

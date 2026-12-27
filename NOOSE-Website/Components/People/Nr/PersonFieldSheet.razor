@@ -1,7 +1,13 @@
-@* One head field of a person: name or life status, saved against the value the sheet started with. *@
+@* One field of a person: name, life status or description, saved against the value the sheet started with. *@
 
-<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_value != _expected)">
-    @if (Choices is null)
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_value != _expected)" Class="@(PersonId is null ? null : "noose-dialog-lang")">
+    @if (PersonId is not null)
+    {
+        <MentionInput @ref="_input" @bind-Text="_value" Label="@Label" Lines="4" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                      HelperText="@MentionInput.Hint" ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
+                      DraftKey="@DraftKeys.In($"person:{PersonId}", "beschreibung")" />
+    }
+    else if (Choices is null)
     {
         <label class="zeig" for="p-feld">@Label</label>
         <input class="feld" id="p-feld" autocomplete="off" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
@@ -27,9 +33,13 @@
     /// <summary>Set for a choice; without it a text field.</summary>
     [Parameter] public IReadOnlyList<(string Key, string Label)>? Choices { get; set; }
 
+    /// <summary>Set for the long text: mentions, pasted pictures and a draft; it may be emptied.</summary>
+    [Parameter] public string? PersonId { get; set; }
+
     /// <summary>Saves the new value against the expected one.</summary>
     [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
 
+    private MentionInput? _input;
     private string _value = string.Empty;
     private string _expected = string.Empty;
     private string? _error;
@@ -38,14 +48,18 @@
 
     private async Task<bool> SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(_value))
+        if (PersonId is null && string.IsNullOrWhiteSpace(_value))
         {
             _error = "Ohne Eintrag geht es nicht.";
             return false;
         }
-        var outcome = await Save(_expected, _value);
+        var outcome = await Save(InlineEditingRules.Normalize(_expected), InlineEditingRules.Normalize(_value));
         if (outcome.Saved)
         {
+            if (_input is not null)
+            {
+                await _input.MarkSavedAsync();
+            }
             return true;
         }
         if (!outcome.Cancelled)

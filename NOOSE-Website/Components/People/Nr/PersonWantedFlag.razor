@@ -1,0 +1,78 @@
+@* The internal wanted flag of a person (write-gated); it puts the person on the Fahndung board. *@
+@inject IPersonService PersonService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (IsWanted)
+{
+    <ul class="eintraege">
+        <li>
+            <div class="eintrag">
+                <span class="t">Intern ausgeschrieben</span>
+                <span class="m">Aktiv</span>
+                @if (!string.IsNullOrWhiteSpace(WantedReason))
+                {
+                    <span class="mehr"><MentionDisplay Text="@WantedReason" User="User" /></span>
+                }
+            </div>
+        </li>
+    </ul>
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf zwei" type="button" @onclick="() => SetAsync(false)">Fahndung aufheben</button>
+        </div>
+    }
+}
+else if (_mayWrite)
+{
+    <p class="muted">Schreibt die Person unabhängig von Einstufung und Lebensstatus zur Fahndung aus (erscheint auf dem Fahndungs-Board).</p>
+    <MentionInput @bind-Text="_reason" Label="Fahndungsgrund (optional)" Lines="2" HelperText="@MentionInput.Hint" />
+    <div class="taten">
+        <button class="knopf" type="button" @onclick="() => SetAsync(true)">Zur Fahndung ausschreiben</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string PersonId { get; set; } = default!;
+    [Parameter] public bool IsWanted { get; set; }
+    [Parameter] public string? WantedReason { get; set; }
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private bool _mayWrite;
+    private string? _reason;
+    private string? _lastPersonId;
+
+    protected override void OnInitialized() => _mayWrite = User.MayWrite();
+
+    // seed the editor only when the person changes, so a parent re-render doesn't wipe in-progress typing
+    protected override void OnParametersSet()
+    {
+        if (_lastPersonId != PersonId)
+        {
+            _reason = WantedReason;
+            _lastPersonId = PersonId;
+        }
+    }
+
+    private async Task SetAsync(bool wanted)
+    {
+        // lifting needs its own reason; the wanted reason goes with the flag
+        var reason = wanted ? _reason : await CriticalReasonPrompt.WantedLiftAsync(DialogService);
+        if (!wanted && reason is null)
+        {
+            return;
+        }
+        try
+        {
+            await PersonService.WantedSetAsync(PersonId, wanted, reason, User);
+            Snackbar.Add(wanted ? "Person zur Fahndung ausgeschrieben." : "Fahndung aufgehoben.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

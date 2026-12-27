@@ -1,0 +1,148 @@
+@* "Angabe hinzufügen" and "Angabe ändern": one row of a profile list, saved through the profile update. *@
+@inject IProfileSuggestionService Suggestions
+
+<FormSheet Title="@(Existing is null ? "Angabe hinzufügen" : "Angabe ändern")" Verb="@(Existing is null ? "Festhalten" : "Speichern")"
+           Save="SaveAsync" Dirty="Dirty">
+    @if (Existing is null)
+    {
+        <ChoiceChips Label="Art" Choices="PersonThings.Kinds" Value="@_kind.ToString()" ValueChanged="ChooseAsync" />
+    }
+    <span class="zeig">Angabe</span>
+    @if (_suggestions.Count > 0)
+    {
+        <MudAutocomplete T="string" @bind-Value="_value" SearchFunc="Search" CoerceText="false" CoerceValue="true"
+                         ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true" MaxItems="20"
+                         Variant="Variant.Outlined" aria-label="Angabe" />
+    }
+    else
+    {
+        <input class="feld" autocomplete="off" aria-label="Angabe" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
+    }
+    @if (PersonThings.NoteLabel(_kind) is { } label)
+    {
+        <label class="zeig" for="a-anmerkung">@label</label>
+        <input class="feld" id="a-anmerkung" autocomplete="off" value="@_note" @oninput="e => _note = e.Value as string" />
+    }
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+    @if (Existing is not null)
+    {
+        <p class="weiter"><button type="button" class="leise" @onclick="RemoveAsync">Entfernen</button></p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>The row to change; null adds one.</summary>
+    [Parameter] public ThingRow? Existing { get; set; }
+
+    /// <summary>The packed list of a field as the sheet found it.</summary>
+    [Parameter, EditorRequired] public Func<PersonField, string?> Current { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<PersonField, string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    private ThingKind _kind = ThingKind.Phone;
+    private string? _value = string.Empty;
+    private string? _note;
+    private string? _expected;
+    private string? _error;
+    private bool _busy;
+    private IReadOnlyList<string> _suggestions = [];
+
+    private bool Dirty => (_value ?? string.Empty) != (Existing?.Value ?? string.Empty) || (_note ?? string.Empty) != (Existing?.Note ?? string.Empty);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Existing is not null)
+        {
+            _kind = Existing.Kind;
+            _value = Existing.Value;
+            _note = Existing.Note;
+        }
+        await LoadKindAsync();
+    }
+
+    private Task ChooseAsync(string key)
+    {
+        _kind = Enum.Parse<ThingKind>(key);
+        _error = null;
+        return LoadKindAsync();
+    }
+
+    // vehicles and weapons come with the catalog
+    private async Task LoadKindAsync()
+    {
+        _expected = Current(PersonThings.Field(_kind));
+        _suggestions = _kind switch
+        {
+            ThingKind.Vehicle => await Suggestions.GetAsync(SuggestionType.Vehicle),
+            ThingKind.Weapon => await Suggestions.GetAsync(SuggestionType.Weapon),
+            _ => [],
+        };
+    }
+
+    private Task<IEnumerable<string>> Search(string value, CancellationToken token)
+        => Task.FromResult(string.IsNullOrWhiteSpace(value)
+            ? _suggestions.AsEnumerable()
+            : _suggestions.Where(v => v.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private async Task<bool> SaveAsync()
+    {
+        var value = _value?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            _error = "Ohne Eintrag geht es nicht.";
+            return false;
+        }
+        var renamed = !string.Equals(value, Existing?.Value, StringComparison.OrdinalIgnoreCase);
+        if (renamed && PersonThings.Holds(_expected, value))
+        {
+            _error = "Steht schon in der Akte.";
+            return false;
+        }
+        return await StoreAsync(new ThingRow(_kind, value, _note));
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (await StoreAsync(null))
+            {
+                Dialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task<bool> StoreAsync(ThingRow? next)
+    {
+        var outcome = await Save(PersonThings.Field(_kind), _expected, PersonThings.Change(_expected, Existing, next));
+        if (outcome.Saved)
+        {
+            return true;
+        }
+        if (!outcome.Cancelled)
+        {
+            // saving again applies the change to the newer list
+            _expected = outcome.Current;
+            _error = "Jemand anderes hat die Angaben gerade geändert. Speichere erneut, um deine Änderung dazuzunehmen.";
+        }
+        return false;
+    }
+}

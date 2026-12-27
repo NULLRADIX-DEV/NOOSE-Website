@@ -1,0 +1,194 @@
+@* "Sachfahndung": vehicle and weapon notices drawn from this file; they carry no name and no photo outside. *@
+@using NOOSE_Website.Models.Public
+@inject IPublicWantedService Wanted
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="Fahrzeuge und Waffen kommen aus dem Steckbrief."
+             Scene="@Scenes.Figure("wagen")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (!_mayOpen)
+    {
+        @* never "there is none": that would be a statement about a file this role may not read here *@
+        <p class="lead muted">Öffentliche Ausschreibungen sieht nur ein interner Agent.</p>
+    }
+    else
+    {
+        _shown = Entries;
+        <EntryList Items="_shown" Empty="Für diese Akte ist kein Fahrzeug und keine Waffe ausgeschrieben." OnPick="Toggle" />
+        @foreach (var row in _rows.Where(r => _open.Contains(r.Id)))
+        {
+            @* only an open notice builds an editor: each one carries a Quill instance and its own bounty panel *@
+            <h2 class="klein" @key="@($"titel-{row.Id}")">@row.DisplayName</h2>
+            <PublicWantedEditor @key="row.Id" AsNr="true" Id="@row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync" />
+        }
+        @if (_mayWrite)
+        {
+            if (_sources.Count == 0)
+            {
+                <p class="lead muted">Der Steckbrief dieser Akte führt kein Fahrzeug und keine Waffe.</p>
+            }
+            else
+            {
+                <label class="zeig" for="s-quelle">Aus dem Steckbrief</label>
+                <select class="feld" id="s-quelle" @onchange="e => _selected = e.Value as string">
+                    <option value="" selected="@string.IsNullOrEmpty(_selected)">Bitte wählen</option>
+                    @foreach (var source in _sources)
+                    {
+                        <option value="@source.Id" disabled="@source.Advertised" selected="@(_selected == source.Id)">
+                            @PublicWantedKindDisplay.Name(source.Kind): @source.Label@(source.Advertised ? " (bereits ausgeschrieben)" : string.Empty)
+                        </option>
+                    }
+                </select>
+                <div class="taten">
+                    <button class="knopf" type="button" disabled="@(_busy || string.IsNullOrEmpty(_selected))" @onclick="CreateAsync">Ausschreibung anlegen</button>
+                </div>
+            }
+        }
+        <p class="fuss">@OutwardHint</p>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter] public RenderFragment? Notices { get; set; }
+    [Parameter, EditorRequired] public string PersonId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>What travels outward for an item notice; unchanged from the paragraph it replaced.</summary>
+    private const string OutwardHint =
+        "Nach außen geht das Kennzeichen beziehungsweise die Bezeichnung, nicht der Name der Halterin, und auch kein "
+        + "Foto. Intern bleibt der Aktenbezug: verliert die Akte die Freigabestufe „Offen“, geht auch das Kennzeichen offline.";
+
+    private IReadOnlyList<PublicWantedEdit> _rows = [];
+    private IReadOnlyList<PublicWantedItemSource> _sources = [];
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private string? _selected;
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayWrite;
+    private bool _mayOpen;
+    private string? _loadedId;
+    // the entries on screen
+    private List<EntryView> _shown = [];
+
+    protected override void OnInitialized()
+    {
+        _mayWrite = User.MayWrite() && !User.IsCitizen();
+        // mirrors Permission.RequirePublicWantedRecordRead; which notices actually resolve is decided by the file
+        _mayOpen = !User.IsPartner() && !User.IsCitizen();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == PersonId)
+        {
+            return;
+        }
+        _loadedId = PersonId;
+        await LoadAsync();
+    }
+
+    private Task LoadAsync() => LoadAsync(showSpinner: true);
+
+    private async Task LoadAsync(bool showSpinner)
+    {
+        if (showSpinner)
+        {
+            _load = true;
+        }
+        try
+        {
+            _rows = _mayOpen ? await Wanted.GetItemsForPersonAsync(PersonId, User) : [];
+            _sources = _mayWrite ? await Wanted.GetItemSourcesAsync(PersonId, User) : [];
+            // the picked row may be gone: the file's profile children are replaced on every save of the file
+            if (_selected is not null && _sources.All(s => s.Id != _selected))
+            {
+                _selected = null;
+            }
+        }
+        catch
+        {
+            /* best effort */
+            _rows = [];
+            _sources = [];
+        }
+        finally
+        {
+            _load = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    /// <summary>Refresh without the spinner; it would tear down every open accordion and rebuild each editor
+    /// inside it back on its first tab.</summary>
+    private async Task ReloadQuietlyAsync()
+    {
+        await LoadAsync(showSpinner: false);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        var source = _sources.FirstOrDefault(s => s.Id == _selected);
+        if (source is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            if (source.Kind == PublicWantedKind.Fahrzeug)
+            {
+                await Wanted.CreateDraftFromVehicleAsync(source.Id, User);
+            }
+            else
+            {
+                await Wanted.CreateDraftFromWeaponAsync(source.Id, User);
+            }
+            _selected = null;
+            Snackbar.Add("Entwurf angelegt, er ist noch nicht öffentlich.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private List<EntryView> Entries => _rows
+        .Select(r => new EntryView(r.DisplayName, PublicWantedStatusDisplay.Name(r.Status),
+            string.Join(", ", new[] { PublicWantedKindDisplay.Name(r.Kind), r.CaseNumber }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            Scene: Picture(r.Kind)))
+        .ToList();
+
+    private static Scene Picture(PublicWantedKind kind)
+        => Scenes.Figure(kind == PublicWantedKind.Waffe ? "waffe" : "wagen");
+
+    private void Toggle(EntryView entry)
+    {
+        var at = _shown.IndexOf(entry);
+        if (at < 0 || at >= _rows.Count)
+        {
+            return;
+        }
+        var id = _rows[at].Id;
+        if (!_open.Remove(id))
+        {
+            _open.Add(id);
+        }
+    }
+}

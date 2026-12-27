@@ -70,16 +70,18 @@ else if (view.Active.Slug == PersonSections.Search)
 }
 else
 {
-    <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}")" Link="view.Active" Person="_person" Picture="view.Picture" User="_user" IsPartner="_isPartner"
+    <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}:{Dok}")" Link="view.Active" Person="_person" Picture="view.Picture" User="_user" IsPartner="_isPartner"
                        ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" MayInline="_mayInline" Patch="PatchAsync"
                        Changed="NewLoadAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
                        ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden" Since="_since" HistoryKey="_historyKey"
-                       SaveLook="SaveLookAsync" Notices="@Notices(view.Head)" />
+                       SaveLook="SaveLookAsync" Notices="@Notices(view.Head)" Detail="view.Detail" DokId="@Dok"
+                       Published="@(_publicBanner is { Status: PublicWantedStatus.Veroeffentlicht })" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
     [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "dok")] public string? Dok { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
@@ -100,8 +102,9 @@ else
     private bool _keeperBusy;
     private string? _detailJson;
     private ThreatScoreDetail? _detail;
-    // section of the last load
+    // section and dok of the last load
     private string? _shownTab;
+    private string? _shownDok;
     // a section starts at its beginning
     private bool _toTop;
     private ClaimsPrincipal _user = default!;
@@ -455,7 +458,7 @@ else
         {
             return;
         }
-        _shownTab = Tab;
+        (_shownTab, _shownDok) = (Tab, Dok);
         var parts = Parts(id, scope);
         StateHasChanged();
         await _phases.RunAsync(run, parts);
@@ -464,11 +467,11 @@ else
     // entries may have changed in the section left behind
     private async Task EnterSectionAsync()
     {
-        if (_load || _person is null || _shownTab == Tab)
+        if (_load || _person is null || (_shownTab == Tab && _shownDok == Dok))
         {
             return;
         }
-        _shownTab = Tab;
+        (_shownTab, _shownDok) = (Tab, Dok);
         _toTop = true;
         if (ShowsRecord)
         {

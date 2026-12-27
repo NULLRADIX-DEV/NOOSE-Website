@@ -79,7 +79,6 @@ public sealed partial class ImageLazyScanTests
             ["GroupPhotoGallery.razor"] = "MediumUrl",
             ["PartyPhotoGallery.razor"] = "MediumUrl",
             ["DrugRouteStationsPanel.razor"] = "MediumUrl",
-            ["PhotoGallery.razor"] = "MediumUrl",
         };
 
         foreach (var (name, marker) in expected)

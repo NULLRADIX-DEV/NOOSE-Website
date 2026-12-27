@@ -1,0 +1,25 @@
+@* "Aussehen": the look builder; the portrait follows every choice. The demo visitor may try it out. *@
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
+             Scene="@Scenes.Portrait(_draft ?? Picture.Look)">
+    <LookBuilder RecordId="@Person.Id" Look="Picture.Look" ReadOnly="@(!User.MayWrite() && !User.IsDemo())" TryOnly="@User.IsDemo()"
+                 CancelHref="@($"/personen/{Person.Id}")" DraftChanged="look => _draft = look" Save="Save" />
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PersonPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback<PersonLook?> Save { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private PersonLook? _draft;
+
+    private string? Lead => User.MayWrite() || User.IsDemo() ? "Wähle nur, was jemand gesehen hat. Alles andere bleibt offen." : null;
+}
