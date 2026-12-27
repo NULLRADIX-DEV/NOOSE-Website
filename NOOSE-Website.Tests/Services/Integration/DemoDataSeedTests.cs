@@ -105,6 +105,17 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.Announcements.AnyAsync());
         Assert.True(await db.Documents.AnyAsync());
         Assert.True(await db.Bewerbungen.AnyAsync());
+        // the process pages have something to show
+        var attempts = await db.BewerbungTestAssignments.ToListAsync();
+        Assert.Equal(2, attempts.Count);
+        Assert.Single(attempts, x => x.CompletedAt != null && x.GradedAt == null);
+        Assert.Single(attempts, x => x.GradedAt != null && x.FinalPoints * 100 >= x.FinalMaxPoints * x.FinalPassPercent);
+        Assert.Equal(2, await db.Bewertungsboegen.CountAsync());
+        Assert.Single(await db.Bewerbungssperren.ToListAsync());
+        Assert.All(await db.Bewerbungen.Where(x => x.Status == BewerbungStatus.Angenommen || x.Status == BewerbungStatus.Abgelehnt).ToListAsync(),
+            x => Assert.False(string.IsNullOrWhiteSpace(x.DecisionNote)));
+        Assert.Equal(1, await db.Bewerbungen.CountAsync(x => x.Status == BewerbungStatus.Angenommen));
+        Assert.Equal(1, await db.Bewerbungen.CountAsync(x => x.Status == BewerbungStatus.Abgelehnt));
         Assert.True(await db.Warrants.CountAsync() >= 4);
         Assert.True(await db.Requests.AnyAsync());
         Assert.True(await db.PresentationSlides.AnyAsync());
