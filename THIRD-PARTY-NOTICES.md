@@ -158,3 +158,12 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## Roboto Flex, Inter, Space Grotesk
+
+`NOOSE-Website/wwwroot/lib/roboto-flex`, `lib/inter` und `lib/space-grotesk` enthalten je eine Teilmenge der Schrift
+als WOFF2. Alle drei stehen unter der SIL Open Font License 1.1; der Lizenztext liegt je Ordner in `OFL.txt`.
+
+- Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)
+- Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+- Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)

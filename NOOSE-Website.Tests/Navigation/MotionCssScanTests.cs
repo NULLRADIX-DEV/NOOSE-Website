@@ -18,6 +18,14 @@ public sealed class MotionCssScanTests
     private static readonly string[] AllowedProperties =
         ["opacity", "transform", "background-color", "color", "border-color", "outline-color", "grid-template-rows"];
 
+    private const string NrSheet = "nr/nullradix.css";
+    private const string NrCurve = "cubic-bezier(0.2, 1, 0.3, 1)";
+
+    private static readonly double[] NrDurations = [200, 420, 900];
+
+    // weight and width morphs, the design sheet only
+    private static readonly string[] NrProperties = ["font-variation-settings", "font-weight", "width"];
+
     private static readonly string[] AllowedKeyframeProperties = ["opacity", "transform", "grid-template-rows"];
 
     private static readonly string[] FluidProperties = ["filter", "clip-path"];
@@ -100,11 +108,15 @@ public sealed class MotionCssScanTests
     private static bool InFluiditySection(Source source, int index)
         => source.Name == "app.css" && FluidityBounds.Value is var (start, end) && index >= start && index < end;
 
-    /// <summary>app.css, every scoped stylesheet and every component, comments removed.</summary>
+    private static string NrCssText() => File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "nr", "nullradix.css"));
+
+    /// <summary>app.css, the design sheet, every scoped stylesheet and every component, comments removed.</summary>
     private static List<Source> StyleSources()
     {
         var files = Files("*.razor.css").Concat(Files("*.razor")).Append(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
-        return files.Select(p => new Source(Path.GetFileName(p), StripComments(p, File.ReadAllText(p)).Replace("@@", "@"))).ToList();
+        return files.Select(p => new Source(Path.GetFileName(p), StripComments(p, File.ReadAllText(p)).Replace("@@", "@")))
+            .Append(new Source(NrSheet, StripCssComments(NrCssText())))
+            .ToList();
     }
 
     /// <summary>Splits at one separator outside of parentheses, so cubic-bezier and var() stay whole.</summary>
@@ -153,9 +165,9 @@ public sealed class MotionCssScanTests
         return items;
     }
 
-    /// <summary>Duration tokens from app.css, larger level wins.</summary>
+    /// <summary>Duration tokens from app.css and the design sheet, larger level wins.</summary>
     private static Dictionary<string, double> DurationTokens()
-        => Regex.Matches(AppCssText(), @"(--noose-(?:dauer|fluss)[\w-]*)\s*:\s*([\d.]+)ms")
+        => Regex.Matches(AppCssText() + NrCssText(), @"(--noose-(?:dauer|fluss)[\w-]*|--(?:fast|dur|slow)(?![\w-]))\s*:\s*([\d.]+)ms")
             .GroupBy(m => m.Groups[1].Value)
             .ToDictionary(g => g.Key, g => g.Max(m => double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)));
 
@@ -176,6 +188,7 @@ public sealed class MotionCssScanTests
             else if (token.StartsWith("var(", StringComparison.Ordinal))
             {
                 var name = Regex.Match(token, @"^var\((--[\w-]+)\)$").Groups[1].Value;
+                if (item.File == NrSheet && name == "--ease") continue;
                 if (name == "--noose-kurve" || item.Fluid && name is "--noose-feder" or "--noose-feder-ruhig") continue;
                 if (!tokens.TryGetValue(name, out var resolved)) return (times, $"unbekannte Variable {token}");
                 times.Add(resolved);
@@ -207,11 +220,20 @@ public sealed class MotionCssScanTests
     {
         var (times, error) = Times(item, tokens);
         if (error is not null) return error;
+        if (item.File == NrSheet) return NrProblem(item, times);
         if (IsVisibilityStep(item, times)) return null;
         if (times.Count == 0)
             return item.File.EndsWith(".razor", StringComparison.Ordinal) && !NoTimeAllowed(item) ? "keine Zeitangabe" : null;
         if (times.Count > 1) return $"Verzögerung nicht erlaubt ({string.Join(", ", times)} ms)";
         return InRange(times[0], item.Fluid, UsesShimmer(item)) ? null : $"{times[0]} ms";
+    }
+
+    /// <summary>The design sheet moves with its own three steps and one curve.</summary>
+    private static string? NrProblem(Item item, List<double> times)
+    {
+        if (item.Tokens[0] == "none") return null;
+        if (times.Count != 1 || !NrDurations.Contains(times[0])) return $"Dauer nicht 200, 420 oder 900 ms ({string.Join(", ", times)})";
+        return item.Tokens.Contains("var(--ease)") ? null : "andere Kurve";
     }
 
     private static bool Waived(Item item, string property)
@@ -266,9 +288,25 @@ public sealed class MotionCssScanTests
         {
             var property = item.Tokens[0];
             if (AllowedProperties.Contains(property) || item.Fluid && FluidProperties.Contains(property)) continue;
+            if (item.File == NrSheet && (property == "none" || NrProperties.Contains(property))) continue;
             if (property == "visibility" && Times(item, tokens) is { Error: null } t && IsVisibilityStep(item, t.Times)) continue;
             if (!Waived(item, property)) offenders.Add($"{Describe(item)} animiert {property}");
         }
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Design_sheet_keeps_its_curve_and_widens_only_the_clock()
+    {
+        var css = StripCssComments(NrCssText());
+        Assert.Contains($"--ease: {NrCurve};", css);
+
+        var offenders = Regex.Matches(css, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
+            .Where(m => TransitionProperties(m.Groups["body"].Value).Contains("width"))
+            .Select(m => m.Groups["sel"].Value.Trim())
+            .Where(selector => !selector.EndsWith("#uhr", StringComparison.Ordinal))
+            .ToList();
 
         Assert.Empty(offenders);
     }

@@ -1,0 +1,23 @@
+<style>
+    @((MarkupString)FontFaces)
+</style>
+
+@code {
+    /// <summary>Roboto Flex below wwwroot, for headings, names, numbers and navigation.</summary>
+    public const string DisplayPath = "lib/roboto-flex/roboto-flex.woff2";
+
+    /// <summary>Inter below wwwroot, for running text.</summary>
+    public const string BodyPath = "lib/inter/inter.woff2";
+
+    /// <summary>Space Grotesk below wwwroot, for small labels.</summary>
+    public const string LabelPath = "lib/space-grotesk/space-grotesk.woff2";
+
+    // fetched only where used
+    private string FontFaces =>
+        Face("Roboto Flex", Assets[DisplayPath], "font-weight: 100 1000; font-stretch: 25% 151%") +
+        Face("Inter", Assets[BodyPath], "font-weight: 100 900") +
+        Face("Space Grotesk", Assets[LabelPath], "font-weight: 300 700");
+
+    private static string Face(string family, string url, string metrics) =>
+        $"@font-face {{ font-family: \"{family}\"; src: url({url}) format(\"woff2\"); {metrics}; font-display: swap; }}";
+}
