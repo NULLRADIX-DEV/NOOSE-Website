@@ -19,7 +19,6 @@ public class ScoreTrendWiringTests
     [
         ["Pages", "Factions", "FactionsList.razor"],
         ["Pages", "Watchlist", "MyBeobachteten.razor"],
-        ["Common", "Shared", "HazardList.razor"],
     ];
 
     [Fact]

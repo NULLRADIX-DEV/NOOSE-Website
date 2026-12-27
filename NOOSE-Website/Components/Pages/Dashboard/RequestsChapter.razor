@@ -1,0 +1,47 @@
+@* What waits for a decision; one ball per request. *@
+@using NOOSE_Website.Models.Dashboard
+
+@if (Failed)
+{
+    <p class="lead muted">Die Anträge ließen sich nicht laden.</p>
+}
+else if (Kinds is null)
+{
+    <BlankLines />
+}
+else if (Kinds.Sum(k => k.Count) is var total && total == 0)
+{
+    <p class="lead muted">Gerade wartet kein Antrag auf eine Entscheidung.</p>
+}
+else
+{
+    var per = DashboardScenes.PerBall(Kinds);
+    <p class="lead">
+        @DashboardWording.BallSentence(per)
+        @(MayDecide ? "Entscheidest du einen, ist er weg." : "Ist einer entschieden, ist er weg.")
+    </p>
+    <EntryList Items="Entries(total)" />
+    if (MayOpen)
+    {
+        <div class="taten"><a class="knopf" href="@Inbox">Zum Posteingang</a></div>
+    }
+}
+
+@code {
+    private const string Inbox = "/admin/freigaben";
+
+    /// <summary>Null while loading.</summary>
+    [Parameter] public IReadOnlyList<DistributionSegment>? Kinds { get; set; }
+
+    [Parameter] public bool Failed { get; set; }
+
+    /// <summary>May open the inbox.</summary>
+    [Parameter] public bool MayOpen { get; set; }
+
+    [Parameter] public bool MayDecide { get; set; }
+
+    private IReadOnlyList<EntryView> Entries(int total)
+        => (Kinds ?? []).Select((k, i) => new EntryView(k.Designation, DashboardWording.Number(k.Count),
+            $"{DashboardWording.Percent(k.Count, total)} der offenen Anträge", Href: MayOpen ? Inbox : null,
+            Scene: DashboardScenes.Balls(Kinds!, i))).ToList();
+}

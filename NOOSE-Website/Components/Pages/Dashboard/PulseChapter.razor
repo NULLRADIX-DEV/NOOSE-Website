@@ -1,0 +1,81 @@
+@* Changes per day with a slider, then the latest ones; the script follows the slider. *@
+@using System.Text.Json
+@using NOOSE_Website.Models.Dashboard
+@using NOOSE_Website.Models.Timeline
+
+@if (PulseFailed)
+{
+    <p class="lead muted">Der Puls ließ sich nicht laden.</p>
+}
+else if (Pulse is null)
+{
+    <BlankLines Count="3" />
+}
+else if (Pulse.Days.All(d => d.Count == 0))
+{
+    <p class="lead muted">In den letzten 30 Tagen gab es keine Änderung.</p>
+}
+else
+{
+    var days = Pulse.Days;
+    var last = days[^1];
+    var busiest = days.MaxBy(d => d.Count)!;
+    var average = (int)Math.Round(days.Average(d => d.Count), MidpointRounding.AwayFromZero);
+    var per = DashboardScenes.PerBead(days);
+    <p class="tageswert" role="status"><b>@DashboardWording.Number(last.Count)</b> <span>@DashboardWording.PulseLine(last.Day, last.Count, today: true)</span></p>
+    <input class="regler" type="range" min="0" max="@(days.Count - 1)" value="@(days.Count - 1)" aria-label="Tag wählen"
+           aria-valuetext="@DashboardWording.LongDay(last.Day)" data-tage="@Texts(days)" />
+    <p class="muted">
+        Im Schnitt @(average == 1 ? "eine Änderung" : $"{DashboardWording.Number(average)} Änderungen") am Tag.
+        Am meisten los war am @DashboardWording.LongDay(busiest.Day) mit @(DashboardWording.Number(busiest.Count)).
+        @DashboardWording.BeadSentence(per)
+    </p>
+}
+
+<h3 class="klein">Letzte Änderungen</h3>
+@if (ChangesFailed)
+{
+    <p class="lead muted">Die Änderungen ließen sich nicht laden.</p>
+}
+else if (Changes is null)
+{
+    <BlankLines Count="6" />
+}
+else
+{
+    <EntryList Items="Entries(Changes)" Empty="Noch ist keine Änderung erfasst." />
+}
+<AuthorizeView Policy="@Policies.InternalAgent" Context="intern">
+    <div class="weiter"><a href="/nachweis?tab=chronik">Zur Chronik</a></div>
+</AuthorizeView>
+
+@code {
+    private const int Shown = 6;
+
+    /// <summary>Null while loading.</summary>
+    [Parameter] public DashboardPulse? Pulse { get; set; }
+
+    [Parameter] public bool PulseFailed { get; set; }
+
+    /// <summary>Null while loading.</summary>
+    [Parameter] public IReadOnlyList<ChronikEvent>? Changes { get; set; }
+
+    [Parameter] public bool ChangesFailed { get; set; }
+
+    // figure, line, day
+    private static string Texts(IReadOnlyList<ChartDay> days)
+        => JsonSerializer.Serialize(days.Select((d, i) => new[]
+        {
+            DashboardWording.Number(d.Count),
+            DashboardWording.PulseLine(d.Day, d.Count, i == days.Count - 1),
+            DashboardWording.LongDay(d.Day),
+        }));
+
+    private static IReadOnlyList<EntryView> Entries(IReadOnlyList<ChronikEvent> changes)
+        => changes.Take(Shown).Select(x => new EntryView(
+            x.Name,
+            MeetingTime.Local(x.Timestamp).ToString("d.M. HH:mm", DashboardWording.Culture),
+            $"{RecordTypeDisplay.Name(x.EntityType)}: {x.Title}, {x.ActorName ?? "System"}{(x.RecordDeleted ? " (im Papierkorb)" : "")}",
+            x.Detail,
+            x.RecordDeleted ? null : x.Href)).ToList();
+}

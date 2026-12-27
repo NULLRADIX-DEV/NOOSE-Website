@@ -1,0 +1,87 @@
+@* The first chapter: greeting, what presses and the large figures. *@
+
+<h1 class="anker">@Heading</h1>
+<p class="kern">@(Summary ?? "\u00a0")</p>
+
+@if (Urgent is null)
+{
+    <section class="wichtig" aria-hidden="true">
+        <h2>Jetzt wichtig</h2>
+        <ul>
+            <li><div><span class="s">&nbsp;</span><span class="s">&nbsp;</span></div></li>
+            <li><div><span class="s">&nbsp;</span><span class="s">&nbsp;</span></div></li>
+        </ul>
+    </section>
+}
+else
+{
+    <UrgentList Items="Urgent" />
+    if (MoreDue)
+    {
+        <div class="weiter"><a href="@FollowupPlanRules.Route">Alle Wiedervorlagen</a></div>
+    }
+}
+@if (DueFailed)
+{
+    <p class="muted">Deine Wiedervorlagen ließen sich nicht laden.</p>
+}
+@if (StepsTotal > StepsDone)
+{
+    <p class="muted">Erste Schritte: @StepsDone von @StepsTotal erledigt. Die Punkte haken sich selbst ab.</p>
+}
+
+<ul class="werte stufen">
+    @foreach (var figure in Figures)
+    {
+        var chapter = figure.Chapter is { } key ? Array.IndexOf(Keys, key) : (int?)null;
+        <li @key="figure.Name">
+            <a href="@figure.Href" data-i="@figure.Index" data-k="@chapter"
+               data-szene="@(Ready ? DashboardScenes.Stock(DashboardScenes.DefaultOrder, (figure.Order, figure.Group)).ToAttribute() : null)">
+                <b>@(Ready ? DashboardWording.Number(figure.Count) : Failed ? "–" : "\u00a0")</b><span>@figure.Name</span>
+            </a>
+        </li>
+    }
+</ul>
+@if (Failed)
+{
+    <p class="muted">Der Bestand ließ sich nicht laden.</p>
+}
+
+<AuthorizeView Policy="@Policies.InternalAgent" Context="intern">
+    <div class="taten">
+        <a class="knopf" href="@ShiftRules.Route">Meine Schicht</a>
+        <MoreMenu>
+            <a href="@FollowupPlanRules.Route">Alle Wiedervorlagen</a>
+            <a href="/statistik">Zur Statistik</a>
+        </MoreMenu>
+    </div>
+</AuthorizeView>
+
+@code {
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
+
+    /// <summary>Null while its figures load.</summary>
+    [Parameter] public string? Summary { get; set; }
+
+    /// <summary>The lines of "Jetzt wichtig"; null while they load.</summary>
+    [Parameter] public IReadOnlyList<UrgentView>? Urgent { get; set; }
+
+    /// <summary>More follow-ups are due than the lines show.</summary>
+    [Parameter] public bool MoreDue { get; set; }
+
+    [Parameter] public bool DueFailed { get; set; }
+
+    [Parameter] public int StepsDone { get; set; }
+
+    [Parameter] public int StepsTotal { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardFigure> Figures { get; set; } = [];
+
+    /// <summary>The figures are counted.</summary>
+    [Parameter] public bool Ready { get; set; }
+
+    [Parameter] public bool Failed { get; set; }
+
+    /// <summary>Chapter keys in page order.</summary>
+    [Parameter, EditorRequired] public string[] Keys { get; set; } = [];
+}

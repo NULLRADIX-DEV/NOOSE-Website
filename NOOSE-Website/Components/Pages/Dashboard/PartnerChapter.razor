@@ -1,0 +1,89 @@
+@* One chapter of the partner view, which speaks to guests. *@
+
+@switch (Chapter)
+{
+    case "heute":
+        <h1 class="anker">@Heading</h1>
+        <p class="kern">Willkommen. Sie sehen die für Sie freigegebenen Akten und die Ermittlungen, an denen Sie beteiligt sind.</p>
+        if (Snapshot.ToSign is { Count: > 0 } waiting)
+        {
+            <UrgentList Items="Signing(waiting.Count)" />
+        }
+        if (Snapshot.IsFailed(DashboardSection.ToSign))
+        {
+            <p class="muted">Ihre Anordnungen ließen sich nicht laden.</p>
+        }
+        if (Snapshot.IsFailed(DashboardSection.MyInvestigations))
+        {
+            <p class="muted">Ihre Ermittlungen ließen sich nicht laden.</p>
+        }
+        if (Snapshot.IsFailed(DashboardSection.PartnerEntries))
+        {
+            <p class="muted">Die freigegebenen Akten ließen sich nicht laden.</p>
+        }
+        else if (Snapshot.PartnerEntries is null)
+        {
+            <BlankLines Count="3" />
+        }
+        else if (Snapshot.PartnerEntries.Count == 0)
+        {
+            <p class="muted">Für Sie ist noch keine Aktenart freigegeben.</p>
+        }
+        break;
+
+    case "zeichnen":
+        <p class="lead">Anordnungen aus Ermittlungen, in denen Sie Staatsanwalt sind. Ihre Unterschrift genügt, damit sie gilt.</p>
+        <EntryList Items="Warrants()" />
+        break;
+
+    case "ermittlungen":
+        <EntryList Items="Investigations()" />
+        if (Snapshot.MyInvestigations?.Count > Shown)
+        {
+            <div class="weiter"><a href="/ermittlungen">Alle @Snapshot.MyInvestigations.Count Ermittlungen</a></div>
+        }
+        break;
+
+    case "akten":
+        <EntryList Items="Releases()" />
+        break;
+}
+
+@code {
+    private const int Shown = 8;
+
+    [Parameter, EditorRequired] public string Chapter { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public DashboardSnapshot Snapshot { get; set; } = default!;
+
+    /// <summary>The greeting.</summary>
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
+
+    /// <summary>Position of the chapter with the warrants.</summary>
+    [Parameter] public int SigningChapter { get; set; }
+
+    private IReadOnlyList<UrgentView> Signing(int count)
+        => [new(count == 1 ? "Eine Anordnung wartet" : $"{count} Anordnungen warten", "Auf Ihre Unterschrift",
+            "/dashboard#kapitel-zeichnen", true, SigningChapter)];
+
+    private IReadOnlyList<EntryView> Warrants()
+        => (Snapshot.ToSign ?? []).Select(row => new EntryView(
+            row.PersonName,
+            WarrantStateDisplay.Name(row.State),
+            $"{row.Warrant.CaseNumber}, {WarrantTypeDisplay.Name(row.Warrant.Type)}{Until(row.Warrant.ValidUntil)}",
+            $"Beantragt von {row.Warrant.RequesterName ?? "unbekannt"} am {Stamp(row.Warrant.CreatedAt)}",
+            $"/anordnungen/{row.Warrant.Id}")).ToList();
+
+    private IReadOnlyList<EntryView> Investigations()
+        => (Snapshot.MyInvestigations ?? []).Take(Shown).Select(i => new EntryView(
+            i.CaseNumber, InvestigationDisplay.Name(i.Status), i.Title, Href: $"/ermittlungen/{i.Id}")).ToList();
+
+    private IReadOnlyList<EntryView> Releases()
+        => (Snapshot.PartnerEntries ?? []).Select(e => new EntryView(e.Label, Href: e.Route)).ToList();
+
+    private static string Until(DateTime? validUntil)
+        => validUntil is { } until ? $", gültig bis {Stamp(until)}" : "";
+
+    private static string Stamp(DateTime utc)
+        => MeetingTime.Local(utc).ToString("dd.MM.yyyy HH:mm", DashboardWording.Culture);
+}

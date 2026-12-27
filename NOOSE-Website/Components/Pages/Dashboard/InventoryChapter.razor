@@ -1,0 +1,50 @@
+@* The inventory in the chosen order; the same particles regroup. *@
+
+@if (Failed)
+{
+    <p class="lead muted">Der Bestand ließ sich nicht laden.</p>
+}
+else if (Cells is null)
+{
+    <BlankLines Count="6" />
+}
+else if (DashboardScenes.Total(Cells) is var total && total == 0)
+{
+    <p class="lead muted">Noch liegt keine Akte im Bestand.</p>
+}
+else
+{
+    var per = DashboardScenes.PerDot(total);
+    var chosen = Orders.FirstOrDefault(o => o.Key == Order) ?? Orders[0];
+    <p class="lead">@DashboardWording.DotSentence(per) Wähl eine Ordnung, und alle fliegen an ihren neuen Platz.</p>
+    <div class="ordnungen" role="group" aria-label="Ordnen nach">
+        @foreach (var order in Orders)
+        {
+            <button @key="order.Key" type="button" aria-pressed="@(order.Key == chosen.Key ? "true" : "false")"
+                    @onclick="() => OrderChanged.InvokeAsync(order.Key)">@order.Name</button>
+        }
+    </div>
+    <EntryList Items="Entries(chosen, total)" />
+}
+
+@code {
+    /// <summary>Null while the records are counted.</summary>
+    [Parameter] public IReadOnlyList<DashboardCell>? Cells { get; set; }
+
+    [Parameter] public bool Failed { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardOrder> Orders { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Order { get; set; } = DashboardScenes.DefaultOrder;
+
+    [Parameter] public EventCallback<string> OrderChanged { get; set; }
+
+    private IReadOnlyList<EntryView> Entries(DashboardOrder order, int total)
+        => order.Groups.Select(group =>
+        {
+            var count = DashboardScenes.Count(Cells ?? [], order.Key, group.Id);
+            return new EntryView(group.Name, DashboardWording.Number(count),
+                $"{group.Text} {DashboardWording.Percent(count, total)} aller Akten.", Href: group.Href,
+                Scene: DashboardScenes.Stock(order.Key, (order.Key, group.Id)));
+        }).ToList();
+}
