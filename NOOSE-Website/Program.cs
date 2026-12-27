@@ -244,6 +244,7 @@ builder.Services.AddScoped<ICaseNumberService, CaseNumberService>();
 builder.Services.AddScoped<IPersonService, PersonService>();
 builder.Services.AddScoped<NOOSE_Website.Services.Lists.IPersonListInsightService, NOOSE_Website.Services.Lists.PersonListInsightService>();
 builder.Services.AddScoped<IPersonDocService, PersonDocService>();
+builder.Services.AddScoped<IRecordUrgencyService, RecordUrgencyService>();
 builder.Services.AddScoped<IAbductionService, AbductionService>();
 builder.Services.AddScoped<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IKassenService, KassenService>();

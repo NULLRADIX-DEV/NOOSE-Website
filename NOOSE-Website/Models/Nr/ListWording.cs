@@ -54,6 +54,10 @@ public static partial class ListWording
         return text[..(cut > 0 ? cut : SummaryLimit - 1)].TrimEnd(',', ';', ':') + "…";
     }
 
+    /// <summary>"zwei" to "sechs", above that and below in digits.</summary>
+    public static string Count(int number)
+        => number is >= 2 and <= 6 ? Numbers[number - 2] : number.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>"Heute", "Gestern", "Vor drei Tagen" or "Am 24. Dezember".</summary>
     public static string Day(DateTime utc, DateTime nowUtc)
     {

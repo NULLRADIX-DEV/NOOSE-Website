@@ -16,9 +16,6 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
 {
     private static readonly TimeSpan CountLifetime = TimeSpan.FromSeconds(30);
 
-    // signed orders running out within this
-    private static readonly TimeSpan WarrantSoon = TimeSpan.FromDays(3);
-
     public async Task<IReadOnlyDictionary<string, PersonRowExtras>> GetExtrasAsync(IReadOnlyList<string> ids,
         ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -130,7 +127,7 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
     private static async Task<Dictionary<string, string>> UrgentAsync(AppDbContext db, List<string> ids,
         ViewerScope scope, DateTime now, CancellationToken cancellationToken)
     {
-        var soon = now + WarrantSoon;
+        var soon = now + UrgencyRules.WarrantSoon;
         // orders of an investigation have a finer gate, so they stay out
         var orders = await db.Warrants.AsNoTracking().OnlyVisible(db, scope)
             .Where(w => ids.Contains(w.PersonId) && w.InvestigationId == null && w.Status == WarrantStatus.Signed
@@ -143,10 +140,10 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             .ToListAsync(cancellationToken);
 
         var urgent = followups.GroupBy(f => f.EntityId)
-            .ToDictionary(g => g.Key, g => $"Wiedervorlage {ListWording.Since(g.Min(f => f.DueAt), now)} fällig");
+            .ToDictionary(g => g.Key, g => UrgencyRules.FollowupDue(g.Min(f => f.DueAt), now));
         foreach (var order in orders.GroupBy(o => o.PersonId))
         {
-            urgent[order.Key] = $"Anordnung läuft {ListWording.Until(order.Min(o => o.Until), now)} ab";
+            urgent[order.Key] = UrgencyRules.WarrantRunsOut(order.Min(o => o.Until), now);
         }
         return urgent;
     }
