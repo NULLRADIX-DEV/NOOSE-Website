@@ -35,7 +35,7 @@ public sealed class ApplicationPicture
     /// <summary>First sentence of the experience, else of the cover letter.</summary>
     public string? Summary => ListWording.Summary(_b.PriorExperience) ?? ListWording.Summary(_b.CoverLetter);
 
-    public Scene Portrait => Scenes.Portrait(Look);
+    public Scene Portrait => Scenes.Scenes.Portrait(Look);
 
     /// <summary>The path of the procedure; an oral application has no test.</summary>
     public Scene Path
@@ -51,7 +51,7 @@ public sealed class ApplicationPicture
             }
             var ended = BewerbungStatusDisplay.IsTerminal(_b.Status);
             var sides = new[] { "neben o", "neben r", "neben o", oral ? "neben o" : "neben u", "neben o" };
-            return Scenes.Process(steps
+            return Scenes.Scenes.Process(steps
                 .Select((step, i) => new SceneLabel(sides[i], i == at && ended ? ApplicationSteps.Word(_b.Status) : step))
                 .ToList(), at);
         }
