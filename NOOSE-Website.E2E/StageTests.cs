@@ -17,6 +17,15 @@ public sealed class StageTests(E2EFixture fixture)
     private const string PhotoRow =
         """<li><a class="zeile" href="#e2e-foto" data-szene='{"kind":"vorschau","data":{"url":"/e2e-foto.svg"}}'><span class="name">Foto</span></a></li>""";
 
+    private const string PhotoEntries = """
+        <section class="kapitel" data-szene='{"kind":"vorschau","data":{"url":"/e2e-foto.svg?n=1","title":"Erstes"}}'>
+          <ul class="eintraege">
+            <li><button type="button" data-i="0" data-szene='{"kind":"vorschau","data":{"url":"/e2e-foto.svg?n=1","title":"Erstes"}}'>Erstes</button></li>
+            <li><button type="button" data-i="1" data-szene='{"kind":"vorschau","data":{"url":"/e2e-foto.svg?n=2","title":"Zweites"}}'>Zweites</button></li>
+          </ul>
+        </section>
+        """;
+
     private const string FigureRow =
         """<li><a class="zeile" href="#e2e-tuer" data-szene='{"kind":"tuer","data":{"current":-1}}'><span class="name">Tür</span></a></li>""";
 
@@ -285,6 +294,34 @@ public sealed class StageTests(E2EFixture fixture)
             await page.WaitForTimeoutAsync(2500);
             var pressed = await page.EvaluateAsync<int>(RightmostRed, middle);
             Assert.InRange(pressed, resting - 70, resting - 10);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_chosen_photo_stays_on_the_way_to_the_stage()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await page.EvaluateAsync(Inject, PhotoEntries);
+            await page.WaitForFunctionAsync($"() => ({RedPixels})() > 10000", null, Wait);
+            var second = page.Locator("#e2e-buehne [data-i='1']");
+            await second.HoverAsync();
+            await page.WaitForTimeoutAsync(3000);
+
+            var box = await page.EvaluateAsync<int[]>(RedBox);
+            var (x, y) = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+            await page.Mouse.MoveAsync(x, y, new MouseMoveOptions { Steps = 10 });
+            await page.WaitForTimeoutAsync(500);
+
+            await Assertions.Expect(second).ToHaveClassAsync(new Regex("aktiv"));
+            await page.Mouse.ClickAsync(x, y);
+            await Assertions.Expect(page.Locator("#gross-titel")).ToHaveTextAsync("Zweites");
+            await Assertions.Expect(page.Locator("#gross-bild img")).ToHaveAttributeAsync("src", "/e2e-foto.svg?n=2");
         }
         finally
         {

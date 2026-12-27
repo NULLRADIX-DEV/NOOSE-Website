@@ -333,6 +333,8 @@ function stageFor(root) {
     on(root, 'pointerout', event => {
         const inside = event.target.closest?.('.eintraege, .stufen, .faecher');
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
+        // photos and sheets stay, else the pointer never reaches them
+        if (resolve(shown ?? KNOT).shape.kind === 'vorschau') return;
         release();
         show(source());
     });
