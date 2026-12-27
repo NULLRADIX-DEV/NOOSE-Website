@@ -1,0 +1,68 @@
+@* A month from Monday; on phones weitere.css turns it into a list of its days. *@
+@using System.Globalization
+
+<div class="monat">
+    @foreach (var (shortName, longName) in Weekdays)
+    {
+        <h2 @key="shortName"><span aria-hidden="true">@shortName</span><span class="visually-hidden">@longName</span></h2>
+    }
+    @foreach (var day in MonthDays.Of(Month))
+    {
+        var real = day.Month == Month.Month && day.Year == Month.Year;
+        var today = day == Today;
+        // neighbouring months stand empty
+        var items = real ? Items.Where(i => i.Day == day).OrderBy(i => i.Time).ToList() : [];
+        var open = _open.Contains(day);
+        var shown = open || items.Count <= Limit ? items.Count : Limit - 1;
+        <div @key="day.DayNumber" class="tag @(real ? null : "fremd") @(today ? "heute" : null) @(items.Count == 0 ? "leer-tag" : null)">
+            <b aria-hidden="true">@day.Day</b><span class="visually-hidden" aria-current="@(today ? "date" : null)">@day.ToString("dddd, d. MMMM", German)</span>
+            @foreach (var item in items.Take(shown))
+            {
+                <button @key="item.Id" type="button" @onclick="() => OnOpen.InvokeAsync(item)">
+                    @if (item.Time is { } time)
+                    {
+                        <time datetime="@time.ToString("HH:mm", CultureInfo.InvariantCulture)">@time.ToString("HH:mm", CultureInfo.InvariantCulture)</time>
+                    }
+                    @item.Title
+                </button>
+            }
+            @if (items.Count > Limit)
+            {
+                <button type="button" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(day)">@(open ? "weniger" : $"noch {items.Count - shown}")</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+
+    private static readonly (string Short, string Long)[] Weekdays =
+    [
+        ("Mo", "Montag"), ("Di", "Dienstag"), ("Mi", "Mittwoch"), ("Do", "Donnerstag"), ("Fr", "Freitag"),
+        ("Sa", "Samstag"), ("So", "Sonntag"),
+    ];
+
+    /// <summary>Any day of the month shown.</summary>
+    [Parameter, EditorRequired] public DateOnly Month { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<CalendarItemView> Items { get; set; } = [];
+
+    [Parameter] public EventCallback<CalendarItemView> OnOpen { get; set; }
+
+    /// <summary>The viewer's day, marked.</summary>
+    [Parameter] public DateOnly? Today { get; set; }
+
+    /// <summary>Lines a day shows before "noch n" takes the last one.</summary>
+    [Parameter] public int Limit { get; set; } = 3;
+
+    private readonly HashSet<DateOnly> _open = [];
+
+    private void Toggle(DateOnly day)
+    {
+        if (!_open.Remove(day))
+        {
+            _open.Add(day);
+        }
+    }
+}

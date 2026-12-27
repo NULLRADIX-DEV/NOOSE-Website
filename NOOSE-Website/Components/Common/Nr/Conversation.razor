@@ -1,0 +1,173 @@
+@* Questions and answers, newest at the bottom. gespraech.js keeps the reader's place. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<p class="visually-hidden" role="status">@_news</p>
+@if (HasOlder)
+{
+    <p class="weiter"><button class="leise" type="button" @onclick="() => OnOlder.InvokeAsync()">Ältere anzeigen</button></p>
+}
+<div class="gespraech" @ref="_list">
+    @if (Lines is null)
+    {
+        <p class="antwort" aria-hidden="true">&nbsp;</p>
+    }
+    else if (Lines.Count == 0 && !string.IsNullOrWhiteSpace(Empty))
+    {
+        <p class="antwort muted">@Empty</p>
+    }
+    else
+    {
+        foreach (var line in Lines)
+        {
+            <p @key="@($"z:{line.Id}")" class="@(line.Question ? "frage" : "antwort")" data-zeile="@line.Id">
+                @if (!string.IsNullOrWhiteSpace(line.Who))
+                {
+                    <span class="wer">@line.Who</span>
+                }
+                @if (Body is not null)
+                {
+                    @Body(line)
+                }
+                else
+                {
+                    <span data-text>@line.Text</span>
+                }
+            </p>
+            if (After is not null)
+            {
+                @After(line)
+            }
+        }
+    }
+</div>
+@if (Send is not null)
+{
+    <form class="schreiben" @onsubmit="SendAsync">
+        <label class="visually-hidden" for="@_field">@Label</label>
+        <input class="feld" id="@_field" autocomplete="off" placeholder="@Placeholder" @bind="_text" @bind:event="oninput" />
+        <button class="knopf" type="submit" disabled="@_sending">@Verb</button>
+    </form>
+}
+
+@code {
+    /// <summary>Oldest first, ids unique; null while loading.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ChatLine>? Lines { get; set; }
+
+    /// <summary>Own rendering of a line's text.</summary>
+    [Parameter] public RenderFragment<ChatLine>? Body { get; set; }
+
+    /// <summary>What stands under a line, such as its sources.</summary>
+    [Parameter] public RenderFragment<ChatLine>? After { get; set; }
+
+    [Parameter] public bool HasOlder { get; set; }
+
+    [Parameter] public EventCallback OnOlder { get; set; }
+
+    /// <summary>Takes the typed text, true once accepted; without it there is no input line.</summary>
+    [Parameter] public Func<string, Task<bool>>? Send { get; set; }
+
+    /// <summary>Name of the input field.</summary>
+    [Parameter] public string Label { get; set; } = "Deine Nachricht";
+
+    [Parameter] public string? Placeholder { get; set; }
+
+    [Parameter] public string Verb { get; set; } = "Senden";
+
+    /// <summary>Sentence while nothing was said.</summary>
+    [Parameter] public string? Empty { get; set; }
+
+    private readonly string _field = $"gespraech-{Guid.NewGuid():N}";
+    private readonly ConversationNews _seen = new();
+    private ElementReference _list;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private string _text = string.Empty;
+    private string _news = string.Empty;
+    private bool _sending;
+    private bool _gone;
+
+    protected override void OnParametersSet()
+    {
+        if (Lines is null)
+        {
+            return;
+        }
+        var fresh = _seen.Take(Lines);
+        if (fresh.Count > 0)
+        {
+            _news = string.Join(" ", fresh.Select(l => l.Who is null ? l.Text : $"{l.Who}: {l.Text}"));
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        var text = _text.Trim();
+        if (text.Length == 0 || _sending || Send is null)
+        {
+            return;
+        }
+        _sending = true;
+        try
+        {
+            if (await Send(text) && _text.Trim() == text)
+            {
+                _text = string.Empty;
+            }
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
+            _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _list);
+            // gone while the import ran
+            if (_gone)
+            {
+                await ReleaseAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* the browser keeps the place on its own */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (handle, module) = (_handle, _module);
+        (_handle, _module) = (null, null);
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
+    }
+}

@@ -1,12 +1,15 @@
 @* The "Mehr" menu; its items are links and buttons, wrapped by the caller where rights apply. *@
 
 <details class="menu @(Down ? "runter" : null)">
-    <summary>@Title</summary>
+    <summary aria-label="@Label">@Title</summary>
     <div>@ChildContent</div>
 </details>
 
 @code {
     [Parameter] public string Title { get; set; } = "Mehr";
+
+    /// <summary>Spoken name where several menus share the title.</summary>
+    [Parameter] public string? Label { get; set; }
 
     /// <summary>Opens downwards and to the left, for a menu near the top.</summary>
     [Parameter] public bool Down { get; set; }

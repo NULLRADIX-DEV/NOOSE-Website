@@ -1,0 +1,80 @@
+@* A text to read; its headings stand in the side list and the one being read is marked. *@
+@implements IDisposable
+@inject NavigationManager Nav
+
+<section class="kapitel seite" data-k="0" data-szene="@Scene?.ToAttribute()">
+    <article class="lesen">
+        <h1 class="mittel">@Title</h1>
+        @ChildContent
+    </article>
+    @if (Links is not null)
+    {
+        <div class="weiter">@Links</div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The text; its headings carry the ids named in <see cref="Contents"/>.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>Headings in page order.</summary>
+    [Parameter] public IReadOnlyList<(string Id, string Name)> Contents { get; set; } = [];
+
+    /// <summary>Links below the text.</summary>
+    [Parameter] public RenderFragment? Links { get; set; }
+
+    [Parameter] public Scene? Scene { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private string? _shown;
+    private string _address = string.Empty;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0];
+        // publishing redraws the layout, so only on a change
+        var state = $"{_address}\n{string.Join('|', Contents.Select(c => $"{c.Id}:{c.Name}"))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        @if (Contents.Count > 0)
+        {
+            <section class="seiten">
+                <h2>Inhalt</h2>
+                <ul>
+                    @foreach (var (id, name) in Contents)
+                    {
+                        <li><a href="@($"{_address}#{id}")" data-h="@id"><span>@name</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

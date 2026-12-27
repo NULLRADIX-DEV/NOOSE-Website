@@ -1,0 +1,17 @@
+@* Head of a wide page: the question and its actions in one line. *@
+
+<div class="kopfzeile">
+    <h1 class="mittel">@Title</h1>
+    @if (ChildContent is not null)
+    {
+        <div class="taten">@ChildContent</div>
+    }
+</div>
+
+@code {
+    /// <summary>The question the page answers.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>One main button, the rest quiet.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,53 @@
+@* The network on the large stage beside its records; netz.js draws data-netz, the list is the way in by keyboard. *@
+@implements IDisposable
+
+<section class="kapitel seite" data-k="0" data-netz="@_data" data-szene="@_all">
+    <h1 class="mittel">@Title</h1>
+    @if (!string.IsNullOrWhiteSpace(Lead))
+    {
+        <p class="lead">@Lead</p>
+    }
+    @ChildContent
+    <EntryList Items="_entries" Empty="@Empty" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Lead { get; set; }
+
+    /// <summary>A new instance draws anew.</summary>
+    [Parameter, EditorRequired] public NetGraph Graph { get; set; } = default!;
+
+    /// <summary>Sentence for a network without records.</summary>
+    [Parameter] public string Empty { get; set; } = "Noch gibt es hier nichts zu verbinden.";
+
+    /// <summary>Filters and actions above the list.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _stage;
+    private NetGraph? _drawn;
+    private string _data = string.Empty;
+    private readonly string _all = Scenes.Net(-1).ToAttribute();
+    private IReadOnlyList<EntryView> _entries = [];
+
+    protected override void OnInitialized() => _stage = Shell?.UseLargeStage();
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Graph, _drawn))
+        {
+            return;
+        }
+        _drawn = Graph;
+        _data = Graph.ToAttribute();
+        var degrees = Graph.Degrees();
+        _entries = Graph.Shown
+            .Select((n, i) => new EntryView(n.Name, degrees[i].ToString(), n.Word, Href: n.Href, Scene: Scenes.Net(i)))
+            .ToList();
+    }
+
+    public void Dispose() => _stage?.Dispose();
+}

@@ -1,0 +1,132 @@
+@* Columns of cards. A card is dragged or moved through its menu; the page decides, the board shows what it gets back. *@
+@typeparam TCard
+
+<p class="visually-hidden" role="status">@_announcement</p>
+<div class="brett">
+    @foreach (var column in Columns)
+    {
+        <section @key="column.Key" aria-label="@column.Name">
+            <h2>@column.Name<b>@column.Cards.Count</b></h2>
+            <ul class="@(_over == column.Key ? "ziel" : null)" @ondragenter="() => Enter(column.Key)" @ondragover:preventDefault
+                @ondrop="() => DropAsync(column.Key)" @ondrop:preventDefault>
+                @foreach (var card in column.Cards)
+                {
+                    var view = View(card);
+                    var movable = view.Movable && OnMove.HasDelegate && Columns.Count > 1;
+                    <li @key="view.Id" @ref="_items[view.Id]" tabindex="-1" class="@(_held?.Id == view.Id ? "zieht" : null)"
+                        draggable="@(movable ? "true" : "false")" @ondragstart="() => Hold(card, view, column.Key)" @ondragend="LetGo">
+                        @if (Scene.LocalAddress(view.Href) is { } href)
+                        {
+                            <a class="t" href="@href">@view.Title</a>
+                        }
+                        else
+                        {
+                            <span class="t">@view.Title</span>
+                        }
+                        @foreach (var line in view.Lines)
+                        {
+                            <span class="s">@line</span>
+                        }
+                        @if (movable)
+                        {
+                            <MoreMenu Title="Verschieben" Label="@($"Verschieben: {view.Title}")">
+                                @foreach (var target in Columns)
+                                {
+                                    if (target.Key != column.Key)
+                                    {
+                                        <button type="button" @onclick="() => MenuAsync(card, view, column.Key, target.Key)">Nach @target.Name</button>
+                                    }
+                                }
+                            </MoreMenu>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BoardColumn<TCard>> Columns { get; set; } = [];
+
+    /// <summary>What a card shows.</summary>
+    [Parameter, EditorRequired] public Func<TCard, BoardCardView> View { get; set; } = default!;
+
+    /// <summary>Someone wants a card elsewhere; without a listener nothing moves.</summary>
+    [Parameter] public EventCallback<BoardMove<TCard>> OnMove { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _items = new(StringComparer.Ordinal);
+    private (TCard Card, string Id, string Title, string From)? _held;
+    private (string Id, string Title, string To, bool Focus)? _asked;
+    private string? _over;
+    private string? _focus;
+    private string _announcement = string.Empty;
+
+    protected override void OnParametersSet() => Arrived();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } id || !_items.TryGetValue(id, out var item))
+        {
+            return;
+        }
+        _focus = null;
+        try
+        {
+            // the card is a new element in its new column
+            await item.FocusAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* focus stays where it is */
+        }
+    }
+
+    private void Hold(TCard card, BoardCardView view, string from) => _held = (card, view.Id, view.Title, from);
+
+    private void Enter(string column) => _over = _held is null ? null : column;
+
+    private void LetGo()
+    {
+        _held = null;
+        _over = null;
+    }
+
+    private async Task DropAsync(string to)
+    {
+        var held = _held;
+        LetGo();
+        if (held is { } card && card.From != to)
+        {
+            await AskAsync(card.Card, card.Id, card.Title, card.From, to, focus: false);
+        }
+    }
+
+    private Task MenuAsync(TCard card, BoardCardView view, string from, string to)
+        => AskAsync(card, view.Id, view.Title, from, to, focus: true);
+
+    private async Task AskAsync(TCard card, string id, string title, string from, string to, bool focus)
+    {
+        _announcement = string.Empty;
+        _asked = (id, title, to, focus);
+        await OnMove.InvokeAsync(new BoardMove<TCard>(card, from, to));
+        Arrived();
+    }
+
+    // said once the page shows the card there
+    private void Arrived()
+    {
+        if (_asked is not { } asked
+            || Columns.FirstOrDefault(c => c.Key == asked.To) is not { } column
+            || !column.Cards.Any(c => View(c).Id == asked.Id))
+        {
+            return;
+        }
+        _asked = null;
+        _announcement = $"{asked.Title} verschoben nach {column.Name}";
+        if (asked.Focus)
+        {
+            _focus = asked.Id;
+        }
+    }
+}
