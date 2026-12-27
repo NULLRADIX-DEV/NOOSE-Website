@@ -1,0 +1,198 @@
+@* One section of a person record: its question, then today's panel. *@
+
+<Chapter View="@View" Number="0" Single="true">
+    <h1 class="anker mittel">@Link.Question</h1>
+    @Notices
+    <div class="bisher">
+        @switch (Link.Slug)
+        {
+            case "steckbrief":
+                var hasProfile = MayInline || !string.IsNullOrWhiteSpace(Person.Description)
+                    || Person.Aliases.Count > 0 || Person.PhoneNumbers.Count > 0
+                    || Person.Vehicles.Count > 0 || Person.Weapons.Count > 0 || Person.Locations.Count > 0;
+                @if (!ProfileLoaded)
+                {
+                    <BlankLines Count="4" />
+                }
+                else if (!hasProfile)
+                {
+                    <p class="lead muted">Noch keine Steckbrief-Daten erfasst.</p>
+                }
+                else
+                {
+                    <div class="noose-karte-stapel">
+                        <InlineField Label="Beschreibung" Icon="@Icons.Material.Filled.Notes" Editable="MayInline" Value="@Person.Description"
+                                     DraftKey="@(DraftKeys.In($"person:{Person.Id}", "beschreibung"))" ImageOwnerType="@nameof(Person)" ImageOwnerId="@Person.Id"
+                                     Save="@(SaveOf(PersonField.Description))" />
+                        <div class="noose-profilraster">
+                            <InlineProfileList Title="Aliasse" Icon="@Icons.Material.Filled.Badge" Editable="MayInline" Value="@Of(PersonField.Aliases)" Save="@(SaveOf(PersonField.Aliases))" MainPlaceholder="Aliasname" />
+                            <InlineProfileList Title="Telefonnummern" Icon="@Icons.Material.Filled.Phone" Editable="MayInline" Value="@Of(PersonField.PhoneNumbers)" Save="@(SaveOf(PersonField.PhoneNumbers))" MainPlaceholder="Nummer" ExtraPlaceholder="Bezeichnung (optional)" />
+                            <InlineProfileList Title="Fahrzeuge" Icon="@Icons.Material.Filled.DirectionsCar" Editable="MayInline" Value="@Of(PersonField.Vehicles)" Save="@(SaveOf(PersonField.Vehicles))" Type="SuggestionType.Vehicle" MainPlaceholder="Fahrzeug" ExtraPlaceholder="Kennzeichen (optional)" />
+                            <InlineProfileList Title="Waffen" Icon="@Icons.Material.Filled.GpsFixed" Editable="MayInline" Value="@Of(PersonField.Weapons)" Save="@(SaveOf(PersonField.Weapons))" Type="SuggestionType.Weapon" MainPlaceholder="Waffe" />
+                            <InlineProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Editable="MayInline" Value="@Of(PersonField.Locations)" Save="@(SaveOf(PersonField.Locations))" Type="SuggestionType.Location" MainPlaceholder="Ort" ExtraPlaceholder="Notiz (optional)" />
+                        </div>
+                    </div>
+                }
+                break;
+            case "aussehen":
+                <LookBuilder RecordId="@Person.Id" Look="@PersonLook.Parse(Person.Look)" ReadOnly="@(!User.MayWrite())"
+                             CancelHref="@($"/personen/{Person.Id}")" DraftChanged="look => _draftLook = look" Save="SaveLook" />
+                break;
+            case "orte":
+                @if (ProfileLoaded)
+                {
+                    <InlineProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Editable="MayInline" Value="@Of(PersonField.Locations)" Save="@(SaveOf(PersonField.Locations))" Type="SuggestionType.Location" MainPlaceholder="Ort" ExtraPlaceholder="Notiz (optional)" />
+                    @if (Person.Locations.Count == 0 && !MayInline)
+                    {
+                        <p class="lead muted">Noch keine Orte bekannt.</p>
+                    }
+                }
+                else
+                {
+                    <BlankLines Count="3" />
+                }
+                break;
+            case "doks":
+                <DocPanel PersonId="@Person.Id" User="User" PersonChanged="Changed" />
+                break;
+            case "ueberwachung":
+                <ObservationPanel PersonId="@Person.Id" User="User" Changed="Changed" />
+                break;
+            case "entfuehrungen":
+                <AbductionsPanel PerpetratorType="@nameof(Person)" PerpetratorId="@Person.Id" />
+                break;
+            case "asservate":
+                <EvidenceOwnerPanel OwnerType="@nameof(Person)" OwnerId="@Person.Id" />
+                break;
+            case "oeffentlich":
+                <WantedPanel PersonId="@Person.Id" IsWanted="Person.IsWanted" WantedReason="@Person.WantedReason" User="User" Changed="Changed" />
+                <PublicWantedPanel PersonId="@Person.Id" User="User" Changed="Changed" />
+                break;
+            case "sachfahndung":
+                <PublicItemNoticePanel PersonId="@Person.Id" User="User" Changed="Changed" />
+                break;
+            case "hinweisgeber":
+                <TipHistoryPanel PersonId="@Person.Id" User="User" />
+                break;
+            case "anordnungen":
+                <WarrantsPanel PersonId="@Person.Id" User="User" />
+                break;
+            case "ermittlungen":
+                <PersonInvestigationsPanel PersonId="@Person.Id" User="User" />
+                break;
+            case "einstufung":
+                <MudStack Spacing="3">
+                    <ClassificationPanel Current="Person.Classification" History="ClassificationHistory" User="User" OnSet="ClassificationSet"
+                                         EntityType="@nameof(Person)" EntityId="@Person.Id" TargetDesignation="@($"{Person.Name} ({Person.CaseNumber})")" />
+                    @* partners keep reading the wanted flag here; internally it stands under "Fahndung" *@
+                    @if (IsPartner)
+                    {
+                        <WantedPanel PersonId="@Person.Id" IsWanted="Person.IsWanted" WantedReason="@Person.WantedReason" User="User" Changed="Changed" />
+                    }
+                </MudStack>
+                break;
+            case "gefaehrdung":
+                <SectionShown Shown="ThreatShown" Hidden="ThreatHidden" />
+                <DeathCountdown Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" Visible="true" />
+                @if (ThreatLoaded)
+                {
+                    <HazardPanel Score="Person.ThreatScore" Confidence="Person.ThreatConfidence" DetailJson="@Person.ThreatDetailJson" />
+                }
+                else
+                {
+                    <BlankLines Count="4" />
+                }
+                <MudDivider Class="my-4" />
+                <RecordThreatTrend EntityType="@nameof(Person)" EntityId="@Person.Id" />
+                break;
+            case "fotos":
+                <PhotoGallery PersonId="@Person.Id" Photos="Person.Photos" User="User" Changed="Changed" />
+                break;
+            case "quellen":
+                <SourcesPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+                break;
+            case "wiedervorlagen":
+                <FollowupPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+                break;
+            case "verknuepfungen":
+                <LinkPanel PersonId="@Person.Id" User="User" />
+                @* internal only *@
+                @if (!IsPartner)
+                {
+                    <MudDivider Class="my-4" />
+                    <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+                }
+                break;
+            case "zugehoerigkeit":
+                <AffiliationsPanel PersonId="@Person.Id" User="User" Changed="Changed" @key="HistoryKey" />
+                break;
+            case "drogenrouten":
+                <PersonDrugRoutesPanel PersonId="@Person.Id" User="User" @key="@($"drogenrouten-{HistoryKey}")" />
+                break;
+            case "kommentare":
+                <CommentPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+                break;
+            case "zusatzfelder":
+                <CustomFieldsPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+                break;
+            case "historie":
+                <TimelinePanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" NewSince="Since" @key="HistoryKey" />
+                break;
+            case "ki-kurzbrief":
+                <KiBriefPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+                break;
+        }
+    </div>
+</Chapter>
+
+@code {
+    /// <summary>The open section, already checked against the viewer's rights.</summary>
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    [Parameter] public bool ProfileLoaded { get; set; }
+
+    [Parameter] public bool ThreatLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter, EditorRequired] public Func<PersonField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public List<ClassificationHistory> ClassificationHistory { get; set; } = [];
+
+    [Parameter] public EventCallback<(Classification New, string? Justification)> ClassificationSet { get; set; }
+
+    [Parameter] public EventCallback ThreatShown { get; set; }
+
+    [Parameter] public Action? ThreatHidden { get; set; }
+
+    /// <summary>Previous visit, for the timeline's marks.</summary>
+    [Parameter] public DateTime? Since { get; set; }
+
+    [Parameter] public Guid HistoryKey { get; set; }
+
+    [Parameter] public EventCallback<PersonLook?> SaveLook { get; set; }
+
+    /// <summary>Sentences above the panel.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private PersonLook? _draftLook;
+
+    private ChapterView View => new(Link.Slug, Link.Name,
+        Scene: Link.Slug == "aussehen" && _draftLook is not null
+            ? Scenes.Portrait(_draftLook)
+            : PersonEntries.SectionScene(Link.Slug, Person, ProfileLoaded ? Person.Locations : []));
+
+    private string? Of(PersonField field) => PersonFieldFormat.Of(field, PersonInput.From(Person));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PersonField field)
+        => (expected, value) => Patch(field, expected, value);
+}

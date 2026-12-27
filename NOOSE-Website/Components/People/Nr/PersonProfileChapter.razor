@@ -1,0 +1,14 @@
+@* "Woran erkennt man ihn?": description, things and the look. *@
+
+<ChapterEntries Entries="Entries" Lead="@Lead" Links="Links"
+                Empty="@(MayWrite ? "Noch keine Angaben. Halte fest, woran man die Person erkennt." : "Noch keine Angaben.")" />
+
+@code {
+    [Parameter] public IReadOnlyList<EntryView>? Entries { get; set; }
+
+    [Parameter] public string? Lead { get; set; }
+
+    [Parameter] public bool MayWrite { get; set; }
+
+    [Parameter] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+}

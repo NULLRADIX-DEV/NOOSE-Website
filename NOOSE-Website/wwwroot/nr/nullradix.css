@@ -435,6 +435,10 @@ html:has(.nr) body { background: none; }
 :where(.nr):where([data-breit]) :where(.noose-seite-inhalt) :where(p, ul, ol, dl, dd, h1, h2, h3, h4) { margin: revert; padding: revert; }
 :where(.nr):where([data-breit]) :where(.noose-seite-inhalt) :where(ul) { list-style: revert; }
 
+/* panels of a record section that are not rebuilt yet */
+:where(.nr) :where(.bisher) :where(p, ul, ol, dl, dd, h1, h2, h3, h4) { margin: revert; padding: revert; }
+:where(.nr) :where(.bisher) :where(ul) { list-style: revert; }
+
 /* pinned bars stay above the tool bar */
 html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .auswahl-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }

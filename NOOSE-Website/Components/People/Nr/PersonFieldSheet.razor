@@ -1,0 +1,59 @@
+@* One head field of a person: name or life status, saved against the value the sheet started with. *@
+
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_value != _expected)">
+    @if (Choices is null)
+    {
+        <label class="zeig" for="p-feld">@Label</label>
+        <input class="feld" id="p-feld" autocomplete="off" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
+    }
+    else
+    {
+        <ChoiceChips Label="@Label" Choices="Choices" Value="@_value" ValueChanged="v => _value = v" />
+    }
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>The stored value the edit starts from.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    /// <summary>Set for a choice; without it a text field.</summary>
+    [Parameter] public IReadOnlyList<(string Key, string Label)>? Choices { get; set; }
+
+    /// <summary>Saves the new value against the expected one.</summary>
+    [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    private string _value = string.Empty;
+    private string _expected = string.Empty;
+    private string? _error;
+
+    protected override void OnInitialized() => _value = _expected = Current ?? string.Empty;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_value))
+        {
+            _error = "Ohne Eintrag geht es nicht.";
+            return false;
+        }
+        var outcome = await Save(_expected, _value);
+        if (outcome.Saved)
+        {
+            return true;
+        }
+        if (!outcome.Cancelled)
+        {
+            // saving again overwrites knowingly
+            _expected = outcome.Current ?? string.Empty;
+            _error = "Jemand anderes hat den Wert gerade geändert. Speichere erneut, um ihn zu überschreiben.";
+        }
+        return false;
+    }
+}

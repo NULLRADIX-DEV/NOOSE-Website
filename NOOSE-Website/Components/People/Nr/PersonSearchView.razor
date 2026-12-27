@@ -1,0 +1,36 @@
+@* "In dieser Akte suchen": filters what the page has loaded, section by section. *@
+
+<Chapter View="@View" Number="0" Single="true">
+    <h1 class="anker mittel">Alles zu @PersonSections.ShortName(Name)</h1>
+    <label class="visually-hidden" for="in-akte">In dieser Akte suchen</label>
+    <input class="feld" id="in-akte" type="search" autocomplete="off" placeholder="In dieser Akte suchen"
+           value="@_search" @oninput="e => _search = e.Value as string" />
+    @if (Loading)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_search))
+    {
+        <EntryList Items="Hits" Empty="Dazu steht nichts in dieser Akte." />
+    }
+</Chapter>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The entries of each section the viewer gets.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionEntries> Sections { get; set; } = [];
+
+    /// <summary>True while the page still loads what is searched.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    [Parameter] public NOOSE_Website.Models.Scenes.Scene? Scene { get; set; }
+
+    private string? _search;
+
+    private ChapterView View => new("suche", "In dieser Akte suchen", Scene: Scene);
+
+    private List<EntryView> Hits => RecordPageSearch.Find(Sections, _search)
+        .SelectMany(s => s.Entries.Select(e => e with { Meta = s.Section.Name, Href = e.Href ?? s.Section.Href, Large = false }))
+        .ToList();
+}

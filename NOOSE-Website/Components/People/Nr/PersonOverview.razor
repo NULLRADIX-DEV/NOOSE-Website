@@ -1,0 +1,197 @@
+@* The overview of a person: name, one sentence, facts, what presses, the actions and one chapter per group. *@
+
+<div data-geladen="@(Loaded ? "true" : "false")">
+    <Chapter View="Head" Number="0" Start="true">
+        <h1 class="anker">@Person.Name</h1>
+        @if (Aliases.Length > 0)
+        {
+            <p class="alias">Auch bekannt als @Aliases</p>
+        }
+        @if (Summary is not null)
+        {
+            <p class="kern">@Summary</p>
+        }
+        @Notices
+        <FactGrid Facts="Facts" />
+        @if (Data.Urgent is { Count: > 0 } urgent)
+        {
+            <UrgentList Items="urgent" />
+        }
+        @Actions
+        @if (NothingReleased)
+        {
+            <p class="lead muted">Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.</p>
+        }
+    </Chapter>
+
+    @if (Shows("steckbrief"))
+    {
+        <Chapter View="@(View("steckbrief", "Steckbrief", $"Woran erkennt man {Short}?", PersonEntries.Portrait(Look, Photo)))" Number="1">
+            <PersonProfileChapter Entries="ProfileEntries" Lead="@Lead" MayWrite="Context.MayWrite" Links="@(Group("Steckbrief"))" />
+        </Chapter>
+    }
+    @if (Shows("gefaehrdung"))
+    {
+        var reasons = Reasons;
+        <Chapter View="@(View("gefahr", "Gefahr", $"Wie gefährlich ist {Short}?", reasons?.FirstOrDefault() is null ? PersonEntries.SectionScene("gefaehrdung", Person, []) : Scenes.Ring(Person.ThreatScore ?? 0, Shares, -1)))" Number="2">
+            <PersonHazardChapter Entries="reasons" Score="Person.ThreatScore" Failed="@(Data.Failed.Contains("threat"))" Links="@(Group("Gefahr"))" />
+        </Chapter>
+    }
+    @if (Shows("verknuepfungen") || Shows("zugehoerigkeit"))
+    {
+        var ties = Ties;
+        <Chapter View="@(View("umfeld", "Umfeld", $"Mit wem hat {Short} zu tun?", Around(ties)))" Number="3">
+            <PersonTiesChapter Entries="ties" MayWrite="Context.MayWrite" Failed="@(Data.Failed.Contains("ties"))" Links="@(Group("Umfeld"))" />
+        </Chapter>
+    }
+    @if (Shows("orte") || Shows("ueberwachung"))
+    {
+        <Chapter View="@(View("orte", "Orte", $"Wo trifft man {Short} an?", PersonEntries.SectionScene("orte", Person, ProfileLoaded ? Person.Locations : [])))" Number="4">
+            <PersonPlacesChapter Entries="PlaceEntries" MayWrite="Context.MayWrite" Links="@(Group("Orte"))" />
+        </Chapter>
+    }
+    @if (Shows("historie"))
+    {
+        var recent = Recent;
+        <Chapter View="@(View("verlauf", "Verlauf", "Was ist zuletzt passiert?", recent?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift")))" Number="5">
+            <PersonHistoryChapter Entries="recent" MayWrite="Context.MayWrite" Failed="@(Data.Failed.Contains("timeline"))" Links="@(Group("Verlauf"))" />
+        </Chapter>
+    }
+    @if (Shows("fotos") || Shows("doks") || Shows("asservate"))
+    {
+        var papers = Papers;
+        <Chapter View="@(View("unterlagen", "Unterlagen", $"Was liegt zu {Short} vor?", papers?.FirstOrDefault()?.Scene ?? PersonEntries.Portrait(Look, Photo)))" Number="6">
+            <PersonPapersChapter Entries="papers" Failed="@PapersFailed" Links="@(Group("Unterlagen"))" />
+        </Chapter>
+    }
+</div>
+
+@code {
+    // newest entries of a chapter
+    private const int Shown = 6;
+    private const int RecentShown = 5;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PersonSectionContext Context { get; set; } = default!;
+
+    /// <summary>The sections this viewer gets.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    [Parameter, EditorRequired] public PersonRecordData Data { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<PersonAffiliation> Affiliations { get; set; } = [];
+
+    /// <summary>Breakdown of the score; null until loaded.</summary>
+    [Parameter] public ThreatScoreDetail? Detail { get; set; }
+
+    /// <summary>Tags of the record, internal viewers only.</summary>
+    [Parameter] public IReadOnlyList<Tag> Tags { get; set; } = [];
+
+    [Parameter] public bool ProfileLoaded { get; set; }
+
+    [Parameter] public bool ThreatLoaded { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
+
+    private bool Profile => Shows("steckbrief");
+
+    private bool NothingReleased => Context.IsPartner && Context.VisibleTabs is { Count: 0 };
+
+    private bool Loaded => ProfileLoaded && Data.Urgent is not null && (!Shows("historie") || Data.Timeline is not null);
+
+    private string Short => PersonSections.ShortName(Person.Name);
+
+    private PersonLook? Look => Profile ? PersonLook.Parse(Person.Look) : null;
+
+    private PersonPhoto? Photo => Shows("fotos") ? PersonEntries.NewestPhoto(Person) : null;
+
+    private string Aliases => Profile ? string.Join(", ", Person.Aliases.Select(a => a.AliasName)) : string.Empty;
+
+    private string? Summary => Profile && ProfileLoaded ? ListWording.Summary(Person.Description) : null;
+
+    // the longer text, unless the one sentence already says it all
+    private string? Lead => Profile && ProfileLoaded && PersonEntries.Plain(Person.Description) is { } text && text != Summary
+        ? text
+        : null;
+
+    private ChapterView Head => new("ueberblick", "Überblick", Scene: PersonEntries.Portrait(Look, Photo));
+
+    private static ChapterView View(string key, string name, string heading, Scene scene) => new(key, name, heading, scene);
+
+    private List<SectionLink> Group(string group) => Links.Where(l => l.Group == group && l.Slug != PersonSections.Edit).ToList();
+
+    private List<EntryView>? ProfileEntries
+    {
+        get
+        {
+            if (!ProfileLoaded)
+            {
+                return null;
+            }
+            var entries = PersonEntries.Things(Person);
+            if (PersonEntries.Appearance(Person.Id, Look, Context.MayWrite) is { } appearance)
+            {
+                entries.Add(appearance);
+            }
+            if (PersonEntries.Tags(Tags) is { } tags)
+            {
+                entries.Add(tags);
+            }
+            return entries;
+        }
+    }
+
+    private List<int> Shares => Detail?.PartialScores.Where(p => p.Points > 0).Select(p => (int)Math.Round(p.Points)).ToList() ?? [];
+
+    private List<EntryView>? Reasons => ThreatLoaded ? PersonEntries.Reasons(Detail, Person.ThreatScore) : null;
+
+    private List<EntryView>? Ties
+    {
+        get
+        {
+            var links = Shows("verknuepfungen");
+            if (links && (Data.Relations is null || Data.Links is null))
+            {
+                return null;
+            }
+            var ties = links ? PersonEntries.Ties(Data.Relations!, Data.Links!) : [];
+            if (Shows("zugehoerigkeit"))
+            {
+                ties.AddRange(PersonEntries.Affiliations(Affiliations));
+            }
+            return ties;
+        }
+    }
+
+    private Scene Around(List<EntryView>? ties)
+        => ties is { Count: > 0 }
+            ? Scenes.Web(ties.Select(t => (t.Title, t.Href)).ToList(), -1)
+            : PersonEntries.Portrait(Look, Photo);
+
+    private List<EntryView>? PlaceEntries => !Shows("orte") ? [] : ProfileLoaded ? PersonEntries.Places(Person.Locations) : null;
+
+    private List<EntryView>? Recent => Data.Timeline is { } timeline ? PersonEntries.Timeline(timeline, RecentShown) : null;
+
+    private List<EntryView>? Papers
+    {
+        get
+        {
+            if ((Shows("doks") && Data.Docs is null) || (Shows("asservate") && Data.Evidence is null)
+                || (Shows("anordnungen") && Data.Warrants is null))
+            {
+                return null;
+            }
+            return PersonEntries.Papers(Person, Data.Docs ?? [], Data.Evidence ?? [], Data.Warrants ?? [], Shows("fotos"), Shown);
+        }
+    }
+
+    private bool PapersFailed => Data.Failed.Contains("docs") || Data.Failed.Contains("evidence") || Data.Failed.Contains("warrants");
+}

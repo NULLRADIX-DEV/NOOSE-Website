@@ -1,7 +1,10 @@
 @page "/personen/{Id}"
+@using NOOSE_Website.Components.People.Nr
 @using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Models.Informants
 @using NOOSE_Website.Models.Records
+@using NOOSE_Website.Models.Timeline
+@using System.Text.Json
 @inject IPersonService PersonService
 @inject IRecordOpenService OpenService
 @inject PrefetchCache Prefetch
@@ -11,298 +14,71 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ISystemSettingService Settings
 @inject ISapGrantService SapGrants
 @inject NOOSE_Website.Services.Public.IPublicWantedService PublicWanted
+@inject IRecordUrgencyService Urgency
+@inject IRelationService RelationService
+@inject ILinkService LinkService
+@inject IPersonDocService DocService
+@inject IObservationService ObservationService
+@inject ICommentService CommentService
+@inject IEvidenceService EvidenceService
+@inject IWarrantService WarrantService
+@inject IDrugRouteService RouteService
+@inject IInformantService Informants
+@inject IRecordKeeperService Keepers
+@inject IRecencyService Recency
+@inject ITagService TagService
 @implements IAsyncDisposable
+
+@* the frame: loads the record, then shows the overview, the search inside it or one section *@
+@{
+    var view = Compose();
+}
 
 <PageTitle>@(_person?.Name ?? "Akte") · FIB</PageTitle>
 
+<RecordSide Links="view.Links" Active="@(view.Active?.Slug ?? string.Empty)" Counts="view.Counts" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_person is null)
+else if (_person is null || view.Active is null || view.Context is null || view.Head is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Akte nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Akte nicht gefunden oder nicht zugänglich (vielleicht eingestuft).</p>
+    </section>
+}
+else if (view.Active.Slug == PersonSections.Overview)
+{
+    <PersonOverview @key="_person.Id" Person="_person" Context="view.Context" Links="view.Links" Data="_data"
+                    Affiliations="_affiliations" Detail="view.Detail" Tags="@(_isPartner ? [] : _header?.Tags ?? [])"
+                    ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" Facts="view.Head.Facts"
+                    Notices="@Notices(view.Head)" Actions="Actions" />
+}
+else if (view.Active.Slug == PersonSections.Search)
+{
+    <PersonSearchView @key="@($"{_person.Id}:inhalt")" Name="@_person.Name" Sections="view.Entries" Loading="@(!RecordLoaded)"
+                      Scene="@(PersonEntries.Portrait(TabOn("steckbrief") ? PersonLook.Parse(_person.Look) : null, TabOn("fotos") ? PersonEntries.NewestPhoto(_person) : null))" />
 }
 else
 {
-    @if (_publicBanner is { } banner && banner.Status == PublicWantedStatus.Veroeffentlicht)
-    {
-        @* only the published state; "beantragt" is not outside yet and would leak a pending decision to a partner *@
-        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-4">
-            Diese Akte ist öffentlich ausgeschrieben (@banner.CaseNumber).
-        </MudAlert>
-    }
-    else if (_publicBanner is { Status: PublicWantedStatus.Beantragt } && !_isPartner)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            Für diese Akte liegt ein Antrag auf öffentliche Ausschreibung vor.
-        </MudAlert>
-    }
-
-    @if (_person.IsArchived)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                <div>
-                    <MudText Typo="Typo.body2">
-                        Archiviert am @(_person.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—") —
-                        erscheint nicht in Listen, Auswahllisten und der Standardsuche.
-                    </MudText>
-                    @if (!string.IsNullOrWhiteSpace(_person.ArchiveReason))
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Grund: @_person.ArchiveReason</MudText>
-                    }
-                </div>
-                <MudSpacer />
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="archiv">
-                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Unarchive"
-                               OnClick="UnarchiveAsync">Zurückholen</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </MudAlert>
-    }
-
-    <IdentityCard Person="_person" Affiliations="_affiliations" User="_user" Changed="NewLoadAsync"
-                  Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
-                  Footer="@(_isPartner ? null : Tags)">
-        <Actions>
-            @if (_header is not null)
-            {
-                <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-            }
-            <ActionDrops>
-                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/personen/{_person.Id}/druck")" Target="_blank" />
-                <DossierExportButton AsDrop="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
-                    <JobCreateButton AsDrop="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                    @if (_header is not null)
-                    {
-                        <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" AsDrop="true" />
-                    }
-                    else if (_hasChannels)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
-                    }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_person.IsArchived)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-                </AuthorizeView>
-            </ActionDrops>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/personen/{_person.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-        </Actions>
-    </IdentityCard>
-
-    @if (_person.SecrecyLevel == DocumentClassification.Sap)
-    {
-        <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
-    }
-
-    @if (_renderTabs.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-        </MudAlert>
-    }
-    else
-    {
-    @if (TabOn("historie"))
-    {
-        <SinceLastVisitBar EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
-    }
-    <RecordSectionRail>
-        @if (TabOn("steckbrief"))
-        {
-        <RecordSection Group="Akte" Slug="steckbrief" Label="Steckbrief" Icon="@Icons.Material.Filled.ContactPage">
-            @{
-                var hasProfile = _mayInline || !string.IsNullOrWhiteSpace(_person.Description)
-                    || _person.Aliases.Count > 0 || _person.PhoneNumbers.Count > 0
-                    || _person.Vehicles.Count > 0 || _person.Weapons.Count > 0 || _person.Locations.Count > 0;
-            }
-            @if (!_profileLoaded)
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
-            }
-            else if (!hasProfile)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.ContactPage" Title="Noch keine Steckbrief-Daten erfasst." />
-            }
-            else
-            {
-                <div class="noose-karte-stapel noose-eintritt">
-                    <InlineField Label="Beschreibung" Icon="@Icons.Material.Filled.Notes" Editable="_mayInline" Value="@_person.Description"
-                                 DraftKey="@(DraftKeys.In($"person:{_person.Id}", "beschreibung"))" ImageOwnerType="@nameof(Person)" ImageOwnerId="@_person.Id"
-                                 Save="@(SaveOf(PersonField.Description))" />
-                    <div class="noose-profilraster">
-                        <InlineProfileList Title="Aliasse" Icon="@Icons.Material.Filled.Badge" Editable="_mayInline" Value="@Of(PersonField.Aliases)" Save="@(SaveOf(PersonField.Aliases))" MainPlaceholder="Aliasname" />
-                        <InlineProfileList Title="Telefonnummern" Icon="@Icons.Material.Filled.Phone" Editable="_mayInline" Value="@Of(PersonField.PhoneNumbers)" Save="@(SaveOf(PersonField.PhoneNumbers))" MainPlaceholder="Nummer" ExtraPlaceholder="Bezeichnung (optional)" />
-                        <InlineProfileList Title="Fahrzeuge" Icon="@Icons.Material.Filled.DirectionsCar" Editable="_mayInline" Value="@Of(PersonField.Vehicles)" Save="@(SaveOf(PersonField.Vehicles))" Type="SuggestionType.Vehicle" MainPlaceholder="Fahrzeug" ExtraPlaceholder="Kennzeichen (optional)" />
-                        <InlineProfileList Title="Waffen" Icon="@Icons.Material.Filled.GpsFixed" Editable="_mayInline" Value="@Of(PersonField.Weapons)" Save="@(SaveOf(PersonField.Weapons))" Type="SuggestionType.Weapon" MainPlaceholder="Waffe" />
-                        <InlineProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Editable="_mayInline" Value="@Of(PersonField.Locations)" Save="@(SaveOf(PersonField.Locations))" Type="SuggestionType.Location" MainPlaceholder="Ort" ExtraPlaceholder="Notiz (optional)" />
-                    </div>
-                </div>
-            }
-        </RecordSection>
-        }
-        @if (TabOn("doks"))
-        {
-        <RecordSection Group="Ermittlung" Slug="doks" Label="Doks" Icon="@Icons.Material.Filled.Description">
-            <DocPanel PersonId="@_person.Id" User="_user" PersonChanged="NewLoadAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("ueberwachung"))
-        {
-        <RecordSection Group="Ermittlung" Slug="ueberwachung" Label="Überwachung" Icon="@Icons.Material.Filled.Visibility">
-            <ObservationPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
-        </RecordSection>
-        }
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Ermittlung" Slug="entfuehrungen" Label="Verübte Entführungen" Icon="@Icons.Material.Filled.PersonOff">
-            <AbductionsPanel PerpetratorType="@nameof(Person)" PerpetratorId="@_person.Id" />
-        </RecordSection>
-        <RecordSection Group="Akte" Slug="asservate" Label="Asservate" Icon="@Icons.Material.Filled.Inventory2">
-            <EvidenceOwnerPanel OwnerType="@nameof(Person)" OwnerId="@_person.Id" />
-        </RecordSection>
-        @* never partner-visible *@
-        <RecordSection Group="Akte" Slug="oeffentlich" Label="Öffentliche Fahndung" Icon="@Icons.Material.Filled.Public">
-            <PublicWantedPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
-        </RecordSection>
-        <RecordSection Group="Akte" Slug="sachfahndung" Label="Sachfahndung" Icon="@Icons.Material.Filled.DirectionsCar">
-            <PublicItemNoticePanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
-        </RecordSection>
-        @* internal only *@
-        <RecordSection Group="Ermittlung" Slug="hinweisgeber" Label="Hinweisgeber" Icon="@Icons.Material.Filled.TipsAndUpdates">
-            <TipHistoryPanel PersonId="@_person.Id" User="_user" />
-        </RecordSection>
-        @* never released *@
-        <RecordSection Group="Ermittlung" Slug="anordnungen" Label="Anordnungen" Icon="@Icons.Material.Filled.Approval">
-            <WarrantsPanel PersonId="@_person.Id" User="_user" />
-        </RecordSection>
-        @* internal only *@
-        <RecordSection Group="Ermittlung" Slug="ermittlungen" Label="Ermittlungen" Icon="@Icons.Material.Filled.Gavel">
-            <PersonInvestigationsPanel PersonId="@_person.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("einstufung"))
-        {
-        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-            <MudStack Spacing="3">
-                <ClassificationPanel Current="_person.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                                 EntityType="@nameof(Person)" EntityId="@_person.Id" TargetDesignation="@($"{_person.Name} ({_person.CaseNumber})")" />
-                <WantedPanel PersonId="@_person.Id" IsWanted="_person.IsWanted" WantedReason="@_person.WantedReason" User="_user" Changed="NewLoadAsync" />
-            </MudStack>
-        </RecordSection>
-        }
-        @if (TabOn("gefaehrdung"))
-        {
-        <RecordSection Group="Akte" Slug="gefaehrdung" Label="Gefährdung" Icon="@Icons.Material.Filled.Warning">
-            <SectionShown Shown="ThreatShownAsync" Hidden="ThreatHidden" />
-            <DeathCountdown Status="_person.LifeStatus" DeadUntil="_person.DeadUntil" Visible="true" />
-            @if (_threatLoaded)
-            {
-                <div class="noose-eintritt">
-                    <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
-                                 DetailJson="@_person.ThreatDetailJson" />
-                </div>
-            }
-            else
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="10rem" />
-            }
-            <MudDivider Class="my-4" />
-            <RecordThreatTrend EntityType="@nameof(Person)" EntityId="@_person.Id" />
-        </RecordSection>
-        }
-        @if (TabOn("fotos"))
-        {
-        <RecordSection Group="Anhänge" Slug="fotos" Label="Fotos" Icon="@Icons.Material.Filled.PhotoLibrary">
-            <PhotoGallery PersonId="@_person.Id" Photos="_person.Photos" User="_user" Changed="NewLoadAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("quellen"))
-        {
-        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("wiedervorlagen"))
-        {
-        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-            <FollowupPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("verknuepfungen"))
-        {
-        <RecordSection Group="Ermittlung" Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.AccountTree">
-            <LinkPanel PersonId="@_person.Id" User="_user" />
-            @* internal only *@
-            @if (!_isPartner)
-            {
-                <MudDivider Class="my-4" />
-                <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-            }
-        </RecordSection>
-        }
-        @if (TabOn("zugehoerigkeit"))
-        {
-        <RecordSection Group="Ermittlung" Slug="zugehoerigkeit" Label="Zugehörigkeit" Icon="@Icons.Material.Filled.Groups">
-            <AffiliationsPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_historyKey" />
-            <PersonDrugRoutesPanel PersonId="@_person.Id" User="_user" @key="@($"drogenrouten-{_historyKey}")" />
-        </RecordSection>
-        }
-        @if (TabOn("kommentare"))
-        {
-        <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("zusatzfelder"))
-        {
-        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-            <CustomFieldsPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-filtered timeline *@
-        @if (TabOn("historie"))
-        {
-        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" NewSince="_since" @key="_historyKey" />
-        </RecordSection>
-        }
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.SmartToy">
-            <KiBriefPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-        </RecordSection>
-        }
-    </RecordSectionRail>
-    }
+    <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}")" Link="view.Active" Person="_person" User="_user" IsPartner="_isPartner"
+                       ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" MayInline="_mayInline" Patch="PatchAsync"
+                       Changed="NewLoadAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
+                       ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden" Since="_since" HistoryKey="_historyKey"
+                       SaveLook="SaveLookAsync" Notices="@Notices(view.Head)" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
@@ -316,6 +92,15 @@ else
     private RecordHeaderState? _header;
     private List<ClassificationHistory> _classificationHistory = new();
     private List<PersonAffiliation> _affiliations = new();
+    private bool _affiliationsLoaded;
+    private bool _historyLoaded;
+    // what overview and search need beside the record
+    private PersonRecordData _data = new();
+    private bool _keeperBusy;
+    private string? _detailJson;
+    private ThreatScoreDetail? _detail;
+    // section of the last load
+    private string? _shownTab;
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
@@ -332,30 +117,234 @@ else
     // list panel reloads
     private int _sapVersion;
 
-    private RenderFragment Tags => __builder =>
-    {
-        if (_header is not null)
-        {
-            <TagChips EntityType="@nameof(Person)" EntityId="@_person!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-        }
-        else
-        {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
-        }
-    };
-
-    // Slugs of every section on this page; the rail owns which one is active.
-    private static readonly string[] _tabs =
-    {
-        "steckbrief", "doks", "ueberwachung", "einstufung", "gefaehrdung", "fotos", "quellen", "wiedervorlagen",
-        "verknuepfungen", "zugehoerigkeit", "kommentare", "zusatzfelder", "historie",
-    };
-
     // partner tab gating: null = no restriction (internal/unconfigured/individually released)
     private IReadOnlySet<string>? _visibleTabs;
-    private List<string> _renderTabs = new();
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
-    private void RebuildRenderTabs() => _renderTabs = _tabs.Where(TabOn).ToList();
+
+    private sealed record PageView(IReadOnlyList<SectionLink> Links, SectionLink? Active = null, PersonSectionContext? Context = null,
+        PersonHeadFacts? Head = null, ThreatScoreDetail? Detail = null, IReadOnlyDictionary<string, int>? Counts = null,
+        IReadOnlyList<SectionEntries>? Loaded = null)
+    {
+        public IReadOnlyList<SectionEntries> Entries => Loaded ?? [];
+    }
+
+    private PersonSectionContext ContextOf(Person person)
+        => new(person.Id, person.Name, _isPartner, _user.MayWrite(), _visibleTabs, person.IsWanted, _data.Routes is { Count: > 0 });
+
+    // overview and search read what only they load
+    private bool ShowsRecord
+        => _person is { } person && PersonSections.Find(ContextOf(person), Tab).Slug is PersonSections.Overview or PersonSections.Search;
+
+    private bool RecordLoaded
+        => _profileLoaded && _data.Urgent is not null && (!TabOn("historie") || _data.Timeline is not null);
+
+    private PageView Compose()
+    {
+        if (_load || _person is not { } person)
+        {
+            return new PageView([]);
+        }
+        var context = ContextOf(person);
+        var links = PersonSections.For(context);
+        var active = PersonSections.Find(context, Tab);
+        var detail = DetailOf(person);
+        var sections = PersonEntries.BySection(person, _data, _affiliationsLoaded ? _affiliations : null,
+            TabOn("gefaehrdung") ? detail : null, _historyLoaded ? _classificationHistory : null, _profileLoaded, links);
+        var loaded = links.Where(l => sections.ContainsKey(l.Slug))
+            .Select(l => new SectionEntries(l, l.Slug == "steckbrief" ? [.. sections[l.Slug], .. DescriptionEntry(person)] : sections[l.Slug]))
+            .ToList();
+        return new PageView(links, active, context, PersonFacts.Choose(FactsOf(person), DateTime.UtcNow), detail,
+            sections.ToDictionary(s => s.Key, s => s.Value.Count), loaded);
+    }
+
+    private static IEnumerable<EntryView> DescriptionEntry(Person person)
+        => PersonEntries.Plain(person.Description, int.MaxValue) is { } text
+            ? [new EntryView("Beschreibung", More: text)]
+            : [];
+
+    private ThreatScoreDetail? DetailOf(Person person)
+    {
+        if (_detailJson == person.ThreatDetailJson)
+        {
+            return _detail;
+        }
+        _detailJson = person.ThreatDetailJson;
+        _detail = null;
+        if (!string.IsNullOrWhiteSpace(_detailJson))
+        {
+            try
+            {
+                _detail = JsonSerializer.Deserialize<ThreatScoreDetail>(_detailJson, ThreatScoreService.JsonOptions);
+            }
+            catch (JsonException)
+            {
+                /* corrupt legacy data: not computed */
+            }
+        }
+        return _detail;
+    }
+
+    // leaves out what the viewer's sections hide
+    private PersonFactInput FactsOf(Person person)
+    {
+        var group = _affiliations.FirstOrDefault();
+        var sighting = TabOn("ueberwachung")
+            ? _data.Observations?.Where(o => o.Obs.Start <= DateTime.UtcNow).MaxBy(o => o.Obs.Start)
+            : null;
+        var keeper = _data.Keepers?.KeeperCodename;
+        if (keeper is not null && _data.Keepers?.DeputyCodename is { } deputy)
+        {
+            keeper = $"{keeper}, Vertretung {deputy}";
+        }
+        return new PersonFactInput
+        {
+            CaseNumber = person.CaseNumber,
+            Life = person.LifeStatus,
+            DeadUntil = person.DeadUntil,
+            Wanted = person.IsWanted && TabOn("einstufung"),
+            PublicCaseNumber = _publicBanner is { Status: PublicWantedStatus.Veroeffentlicht } banner ? banner.CaseNumber : null,
+            Score = TabOn("gefaehrdung") ? person.ThreatScore : null,
+            Classification = person.Classification,
+            Secrecy = person.SecrecyLevel,
+            Group = group?.Name,
+            GroupSuspected = group?.IsSuspected == true,
+            GroupHref = group is null ? null : PersonEntries.AffiliationHref(group),
+            SeenAt = sighting?.Obs.Start,
+            SeenPlace = sighting?.Obs.Location,
+            Keeper = keeper,
+            ChangedAt = person.ModifiedAt ?? person.CreatedAt,
+            Stale = _data.Recency == RecencyLevel.Stale && !RecencyAssessment.NeverAges(person.AgingDisabled, person.IsArchived),
+            Archived = person.IsArchived,
+            ArchivedAt = person.ArchivedAt,
+            ArchiveReason = person.ArchiveReason,
+            InformantHref = _data.Informant is { } marker ? $"/informanten/{marker.InformantId}" : null,
+        };
+    }
+
+    private RenderFragment Notices(PersonHeadFacts head) => __builder =>
+    {
+        if (_person is null)
+        {
+            return;
+        }
+        @foreach (var notice in head.Notices)
+        {
+            <p class="lead">
+                @notice.Text
+                @if (notice.Href is not null)
+                {
+                    <a href="@notice.Href">@notice.LinkText</a>
+                }
+            </p>
+        }
+        @if (_header is { Compromises.Count: > 0 })
+        {
+            var source = _header.Compromises[0];
+            <p class="lead">
+                <span class="alarm">Kompromittiert</span> durch
+                @if (_isPartner)
+                {
+                    @source.AbductionCaseNumber
+                }
+                else
+                {
+                    <a href="@($"/entfuehrungen/{source.AbductionId}")">@source.AbductionCaseNumber</a>
+                }
+            </p>
+        }
+        @if (_person.SecrecyLevel == DocumentClassification.Sap)
+        {
+            <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" AsPlain="true" />
+        }
+        @if (_person.IsArchived)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="zurueck">
+                <p class="weiter"><button type="button" class="leise" @onclick="UnarchiveAsync">Zurückholen</button></p>
+            </AuthorizeView>
+        }
+    };
+
+    // every action of the old head, each behind the same check
+    private RenderFragment Actions => __builder =>
+    {
+        if (_person is null)
+        {
+            return;
+        }
+        <div class="taten">
+            @if (_user.MayWrite())
+            {
+                <button class="knopf" type="button" @onclick="WriteEntryAsync">Eintrag schreiben</button>
+            }
+            <MoreMenu>
+                <span>Aktenzeichen @_person.CaseNumber</span>
+                <a href="@($"/personen/{_person.Id}/druck")" target="_blank">Drucken</a>
+                <DossierExportButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Followed="_headFollowed"
+                                  Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                    <JobCreateButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" AsPlain="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <button type="button" disabled>In Discord teilen</button>
+                    }
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
+                    <a href="@($"/personen/{_person.Id}/bearbeiten")">Bearbeiten</a>
+                </AuthorizeView>
+                @if (_mayInline)
+                {
+                    <button type="button" @onclick="EditNameAsync">Name ändern</button>
+                    <button type="button" @onclick="EditLifeStatusAsync">Lebensstatus ändern</button>
+                    <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
+                }
+                @if (!_isPartner && _user.MayWrite() && _header is not null)
+                {
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                }
+                @if (_data.Keepers is { } keepers)
+                {
+                    @if (keepers.MayClaim)
+                    {
+                        <button type="button" disabled="@_keeperBusy" @onclick="ClaimAsync">Aktenführung übernehmen</button>
+                    }
+                    @if (keepers.MayAssign)
+                    {
+                        <button type="button" disabled="@_keeperBusy" @onclick="AssignKeeperAsync">Aktenführung ändern</button>
+                    }
+                    @if (keepers.MayStepDown)
+                    {
+                        <button type="button" disabled="@_keeperBusy" @onclick="StepDownAsync">Aktenführung abgeben</button>
+                    }
+                }
+                <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
+                    <button type="button" @onclick="ToggleAgingAsync">@(_person.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+                </AuthorizeView>
+                @if (_header is not null)
+                {
+                    <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_person.IsArchived)
+                    {
+                        <button type="button" @onclick="ArchiveAsync">Archivieren</button>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </AuthorizeView>
+            </MoreMenu>
+        </div>
+    };
 
     protected override void OnInitialized()
     {
@@ -378,6 +367,7 @@ else
         // circuit only
         if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
+            await EnterSectionAsync();
             return;
         }
         _loadedId = Id;
@@ -386,6 +376,9 @@ else
         _header = null;
         _classificationHistory = new();
         _affiliations = new();
+        _affiliationsLoaded = false;
+        _historyLoaded = false;
+        _data = new();
         _publicBanner = null;
         _profileLoaded = false;
         _threatLoaded = false;
@@ -408,9 +401,10 @@ else
         var followed = HeaderService.IsFollowedAsync(nameof(Person), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
         var settings = Settings.GetAsync();
+        var routes = RouteService.GetForPersonAsync(id, scope, run);
         try
         {
-            await Task.WhenAll(opened, tabs, followed, channels, settings);
+            await Task.WhenAll(opened, tabs, followed, channels, settings, routes);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -427,8 +421,8 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _person is null ? null : await tabs;
+        _data.Routes = _person is null ? null : await routes;
         await ApplyInlineModeAsync((await settings).InlineEditing);
-        RebuildRenderTabs();
         if (_person is not null)
         {
             // parallel after visibility
@@ -450,12 +444,42 @@ else
         {
             return;
         }
+        _shownTab = Tab;
         var parts = Parts(id, scope);
         StateHasChanged();
         await _phases.RunAsync(run, parts);
     }
 
-    // rail stays mounted
+    // entries may have changed in the section left behind
+    private async Task EnterSectionAsync()
+    {
+        if (_load || _person is null || _shownTab == Tab)
+        {
+            return;
+        }
+        _shownTab = Tab;
+        if (ShowsRecord)
+        {
+            await ReloadRecordAsync();
+        }
+    }
+
+    private Task ReloadRecordAsync()
+    {
+        if (_person is not { } person)
+        {
+            return Task.CompletedTask;
+        }
+        var scope = ViewerScope.From(_user);
+        var parts = RecordExtras(person.Id, scope).ToList();
+        if (TabOn("gefaehrdung"))
+        {
+            parts.Add(ThreatPart(person.Id, scope).Keyed("threat"));
+        }
+        return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
+    }
+
+    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_person is null)
@@ -493,7 +517,6 @@ else
         _person = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
         await ApplyInlineModeAsync((await settings).InlineEditing);
-        RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
         if (fresh is null)
@@ -501,7 +524,7 @@ else
             return;
         }
         // reload when shown
-        _threatLoaded = _threatOpen && _threatLoaded;
+        _threatLoaded = (_threatOpen || ShowsRecord) && _threatLoaded;
         await _phases.RunAsync(run, [.. Parts(id, scope), RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner)]);
     }
 
@@ -543,23 +566,123 @@ else
 
     private RecordPart[] Parts(string id, ViewerScope scope)
     {
+        var data = _data;
         var parts = new List<RecordPart>
         {
-            RecordPart.Of(c => PersonService.GetAffiliationsAsync(id, scope, c), affiliations => _affiliations = affiliations),
+            RecordPart.Of(c => PersonService.GetAffiliationsAsync(id, scope, c), ApplyAffiliations),
             RecordPart.Of(c => PersonService.GetProfileAsync(id, scope, c), ApplyProfile),
             RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore).Keyed("score"),
             HeaderPart(id).Keyed("header"),
+            // the service decides who may know
+            Extra("informant", c => Informants.GetPersonMarkerAsync(id, _user, c), marker => data.Informant = marker, () => { }),
         };
         // known from head
         if (!_isPartner || TabOn("einstufung"))
         {
-            parts.Add(RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+            parts.Add(RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), ApplyHistory));
         }
-        if (_threatOpen)
+        var record = ShowsRecord;
+        if (_threatOpen || (record && TabOn("gefaehrdung")))
         {
             parts.Add(ThreatPart(id, scope).Keyed("threat"));
         }
+        if (record)
+        {
+            parts.AddRange(RecordExtras(id, scope));
+        }
         return [.. parts];
+    }
+
+    // only what the viewer's sections show is asked for
+    private IEnumerable<RecordPart> RecordExtras(string id, ViewerScope scope)
+    {
+        var data = _data;
+        var user = _user;
+        yield return Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c),
+            urgent => data.Urgent = urgent, () => data.Urgent = []);
+        yield return Extra("recency", c => Recency.AssessAsync(nameof(Person), _person?.ModifiedAt ?? _person?.CreatedAt ?? DateTime.UtcNow, c),
+            level => data.Recency = level, () => { });
+        if (TabOn("verknuepfungen"))
+        {
+            yield return Extra("ties", async c => (
+                    Relations: await RelationService.GetForPersonAsync(id, scope, c),
+                    Links: await LinkService.GetForRecordAsync(nameof(Person), id, scope, LinkKind.Default, c)),
+                ties => (data.Relations, data.Links) = (ties.Relations, ties.Links),
+                () =>
+                {
+                    data.Relations = [];
+                    data.Links = [];
+                });
+        }
+        if (TabOn("historie"))
+        {
+            yield return Extra("timeline", c => TimelineService.GetTimelineAsync(nameof(Person), id, user, c),
+                timeline => data.Timeline = timeline, () => data.Timeline = []);
+        }
+        if (TabOn("doks"))
+        {
+            yield return Extra("docs", c => DocService.GetForPersonAsync(id, scope, c), docs => data.Docs = docs, () => data.Docs = []);
+        }
+        if (TabOn("ueberwachung"))
+        {
+            yield return Extra("sightings", c => ObservationService.GetForPersonAsync(id, scope, c),
+                sightings => data.Observations = sightings, () => data.Observations = []);
+        }
+        if (TabOn("kommentare"))
+        {
+            yield return Extra("notes", c => CommentService.GetForRecordAsync(nameof(Person), id, scope, c),
+                notes => data.Comments = notes, () => data.Comments = []);
+        }
+        if (_isPartner)
+        {
+            yield break;
+        }
+        yield return Extra("evidence", c => EvidenceService.GetEntriesForOwnerAsync(nameof(Person), id, scope, c),
+            evidence => data.Evidence = evidence, () => data.Evidence = []);
+        yield return Extra("warrants", c => WarrantService.GetForPersonAsync(id, user, c),
+            warrants => data.Warrants = warrants, () => data.Warrants = []);
+        yield return Extra("keepers", c => Keepers.GetAsync(id, user, c), keepers => data.Keepers = keepers, () => { });
+    }
+
+    // a failed list never takes the page down
+    private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
+    {
+        var data = _data;
+        return RecordPart.Of(async c =>
+        {
+            try
+            {
+                return (Ok: true, Value: await load(c));
+            }
+            catch (Exception) when (!c.IsCancellationRequested)
+            {
+                return (Ok: false, Value: default(T)!);
+            }
+        }, result =>
+        {
+            if (result.Ok)
+            {
+                data.Failed.Remove(key);
+                apply(result.Value);
+            }
+            else
+            {
+                data.Failed.Add(key);
+                fail();
+            }
+        }).Keyed(key);
+    }
+
+    private void ApplyAffiliations(List<PersonAffiliation> affiliations)
+    {
+        _affiliations = affiliations;
+        _affiliationsLoaded = true;
+    }
+
+    private void ApplyHistory(List<ClassificationHistory> history)
+    {
+        _classificationHistory = history;
+        _historyLoaded = true;
     }
 
     private void ApplyProfile(PersonProfile? profile)
@@ -637,7 +760,7 @@ else
             }
             var scope = ViewerScope.From(_user);
             var score = RecordPart.Of(c => PersonService.GetScoreAsync(personId, scope, c), ApplyScore);
-            if (_threatOpen)
+            if (_threatOpen || ShowsRecord)
             {
                 await Task.WhenAll(_phases.RunLatestAsync("score", _run, score),
                     _phases.RunLatestAsync("threat", _run, ThreatPart(personId, scope)));
@@ -726,6 +849,153 @@ else
         await PersonService.DeleteAsync(_person.Id, reason, _user);
         Snackbar.Add("Akte in den Papierkorb verschoben.", Severity.Success);
         Nav.NavigateTo("/personen");
+    }
+
+    private async Task WriteEntryAsync()
+    {
+        if (_person is not { } person)
+        {
+            return;
+        }
+        var parameters = new DialogParameters<PersonNoteSheet> { { x => x.PersonId, person.Id } };
+        var dialog = await DialogService.ShowAsync<PersonNoteSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is { Canceled: false })
+        {
+            await ReloadRecordAsync();
+        }
+    }
+
+    private Task EditNameAsync() => EditFieldAsync(PersonField.Name, "Name ändern", null);
+
+    private Task EditLifeStatusAsync()
+        => EditFieldAsync(PersonField.LifeStatus, "Lebensstatus ändern",
+            LifeStatusDisplay.All.Select(s => (s.ToString(), LifeStatusDisplay.Name(s))).ToList());
+
+    private async Task EditFieldAsync(PersonField field, string title, IReadOnlyList<(string Key, string Label)>? choices)
+    {
+        if (_person is null)
+        {
+            return;
+        }
+        var parameters = new DialogParameters<PersonFieldSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Label, PersonFieldDisplay.Label(field) },
+            { x => x.Current, Of(field) },
+            { x => x.Choices, choices },
+            { x => x.Save, SaveOf(field) },
+        };
+        await DialogService.ShowAsync<PersonFieldSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task SaveLookAsync(PersonLook? look)
+    {
+        if (_person is not { } person)
+        {
+            return;
+        }
+        var result = await PersonService.PatchFieldAsync(person.Id,
+            new FieldPatch<PersonField>(PersonField.Look, Of(PersonField.Look), PersonLook.Stored(look)), null, _user);
+        await NewLoadAsync();
+        Snackbar.Add(result.Saved ? "Aussehen gespeichert." : "Das Aussehen wurde inzwischen von jemand anderem geändert.",
+            result.Saved ? Severity.Success : Severity.Warning);
+    }
+
+    private async Task EditTagsAsync()
+    {
+        if (_person is not { } person || _header is not { } header)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, header.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Person), person.Id, selected, _user);
+            await ReloadHeaderAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ToggleAgingAsync()
+    {
+        if (_person is not { } person)
+        {
+            return;
+        }
+        var disabled = !person.AgingDisabled;
+        try
+        {
+            await Recency.SetRecordExemptionAsync(nameof(Person), person.Id, disabled, _user);
+            Snackbar.Add(disabled ? "Veralterung für diese Akte deaktiviert." : "Veralterung wieder aktiv.", Severity.Success);
+            await NewLoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private Task ClaimAsync()
+        => _person is { } person
+            ? KeeperAsync(() => Keepers.ClaimAsync(person.Id, _user), "Du bist jetzt Aktenführer.")
+            : Task.CompletedTask;
+
+    private async Task AssignKeeperAsync()
+    {
+        if (_person is not { } person)
+        {
+            return;
+        }
+        var choice = await PersonKeeperDialog.ShowAsync(DialogService, _data.Keepers?.KeeperId, _data.Keepers?.DeputyId,
+            RealNameScope.For(_user));
+        if (choice is { } c)
+        {
+            await KeeperAsync(() => Keepers.AssignAsync(person.Id, c.Keeper, c.Deputy, _user), "Aktenführung gespeichert.");
+        }
+    }
+
+    private async Task StepDownAsync()
+    {
+        if (_person is not { } person)
+        {
+            return;
+        }
+        var held = _data.Keepers;
+        var keeper = held?.KeeperId == _user.GetAgentId();
+        var text = keeper && held?.DeputyId is not null
+            ? $"Die Vertretung „{held.DeputyCodename}“ wird Aktenführer."
+            : keeper ? "Die Akte hat danach keinen Aktenführer mehr." : "Du bist danach nicht mehr Vertretung.";
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Aktenführung abgeben?", text, "Abgeben"))
+        {
+            return;
+        }
+        await KeeperAsync(() => Keepers.StepDownAsync(person.Id, _user), "Aktenführung abgegeben.");
+    }
+
+    private async Task KeeperAsync(Func<Task> action, string done)
+    {
+        _keeperBusy = true;
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            await ReloadRecordAsync();
+            _keeperBusy = false;
+        }
     }
 
     public ValueTask DisposeAsync()
