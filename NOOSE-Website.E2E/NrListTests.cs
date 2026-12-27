@@ -7,7 +7,8 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class NrListTests(E2EFixture fixture)
 {
-    private const string Route = "/personen";
+    // a page without a list or search field of its own
+    private const string Route = "/einstellungen";
 
     private const string Rows = """
         <input id="q" type="search">

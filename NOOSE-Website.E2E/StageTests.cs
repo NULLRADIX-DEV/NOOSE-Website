@@ -5,13 +5,13 @@ using Microsoft.Playwright;
 namespace NOOSE_Website.E2E;
 
 /// <summary>
-/// Particle stage and clock. No rebuilt page carries scenes yet, so the tests put their own elements into the content
-/// and open the column the way the layout does.
+/// Particle stage and clock. The tests put their own elements into the content of a page without scenes and open the
+/// column the way the layout does.
 /// </summary>
 [Collection(E2ECollection.Name)]
 public sealed class StageTests(E2EFixture fixture)
 {
-    private const string Route = "/personen";
+    private const string Route = "/einstellungen";
     private const string Photo = "/e2e-foto.svg";
 
     private const string PhotoRow =
@@ -126,7 +126,7 @@ public sealed class StageTests(E2EFixture fixture)
         try
         {
             await page.EvaluateAsync("() => { document.getElementById('schwarm').__first = true; document.getElementById('uhr-feld').__first = true; }");
-            string[] routes = ["/operationen", "/fraktionen", "/dashboard", Route];
+            string[] routes = ["/operationen", "/personen", "/dashboard", Route];
             for (var i = 0; i < 20; i++)
             {
                 var route = routes[i % routes.Length];

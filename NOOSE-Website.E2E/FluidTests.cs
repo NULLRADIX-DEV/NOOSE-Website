@@ -89,9 +89,16 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
             var rows = page.Locator(".mud-table-body tr");
             await rows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+            // ten a page leaves a second one
+            await page.Locator(".mud-table-pagination-select").ClickAsync();
+            await page.Locator(".mud-popover-open .mud-list-item")
+                .Filter(new LocatorFilterOptions { HasTextRegex = new System.Text.RegularExpressions.Regex(@"^\s*10\s*$") })
+                .ClickAsync();
+            await Assertions.Expect(rows).ToHaveCountAsync(10);
+            await page.WaitForTimeoutAsync(500);
             var first = await rows.First.InnerTextAsync();
             // reused rows still
             await page.EvaluateAsync("() => document.querySelectorAll('.mud-table-body, .mud-table-body tr').forEach(r => r.setAttribute('data-e2e-alt', ''))");
@@ -208,11 +215,11 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
-            var link = page.Locator(".mud-table-body tr.mud-table-row a[href^='/personen/']").First;
+            await RecordLinks.OpenAsync(page, "/fraktionen");
+            var link = page.Locator(".mud-table-body tr.mud-table-row a[href^='/fraktionen/']").First;
             await link.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             var href = await link.GetAttributeAsync("href");
-            Assert.False(string.IsNullOrEmpty(href), "/personen: keine Zeile in den Demo-Daten");
+            Assert.False(string.IsNullOrEmpty(href), "/fraktionen: keine Zeile in den Demo-Daten");
             await page.EvaluateAsync("""
                 () => {
                   window.__vt = 0;
@@ -266,7 +273,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
             await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-haspopup", "true");
@@ -286,7 +293,7 @@ public sealed class FluidTests(E2EFixture fixture)
             await page.WaitForFunctionAsync(SettledScript, null, Settled);
             await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             // Director sees leadership
-            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
+            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             await Assertions.Expect(page.Locator("#inhalt .noose-tropfen-liste a[aria-label='Papierkorb']")).ToHaveCountAsync(1);
 
             // 300 ms close
@@ -316,7 +323,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
             await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var box = await trigger.BoundingBoxAsync();
@@ -345,7 +352,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
             await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var list = page.Locator(DropList).First;
@@ -407,13 +414,13 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
             await ReadyDropAsync(page);
             await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("[aria-label='Neu anlegen']")).ToHaveCountAsync(0);
 
-            var record = await RecordLinks.FindDetailPathAsync(page, "/personen/");
-            Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/fraktionen/");
+            Assert.False(record is null, "/fraktionen: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
             await ReadyDropAsync(page);
             await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
@@ -446,7 +453,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(375, 812);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
             await ReadyDropAsync(page);
             // demo lacks it
             await page.EvaluateAsync("html => document.body.insertAdjacentHTML('beforeend', html)", QuickMarkup);
