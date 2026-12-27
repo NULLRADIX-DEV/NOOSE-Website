@@ -33,3 +33,12 @@ public sealed record ApplicationRowExtras(string? Summary, string? Hint, string?
     /// <summary>Everything that waits, most pressing first.</summary>
     public IReadOnlyList<ApplicationHint> Hints { get; init; } = [];
 }
+
+/// <summary>What an organisation row shows beyond its list columns; only what this viewer may open.</summary>
+/// <param name="Summary">First sentence of the description, else of the targets.</param>
+/// <param name="Lead">Names of the leading members; null without the member list.</param>
+/// <param name="Trend">The score before the newest rating, when it moved.</param>
+/// <param name="Urgent">First urgent point; never set for partners.</param>
+/// <param name="PhotoId">Title image, only with the gallery shown.</param>
+/// <param name="State">State faction, which is not rated.</param>
+public sealed record OrgRowExtras(string? Summary, string? Lead, int? Trend, string? Urgent, string? PhotoId, bool State);
