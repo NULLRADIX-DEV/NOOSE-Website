@@ -399,6 +399,13 @@ html:has(.nr) body { background: none; }
 :where(.nr) .menu form button:hover { color: var(--near); }
 :where(.nr) a.suchknopf { text-decoration: none; }
 
+/* saved views inside a menu */
+:where(.nr) .menu div > button:disabled { color: var(--mid); }
+:where(.nr) .menu div > span.ansicht { gap: 0.75rem; color: var(--muted); font-size: inherit; }
+:where(.nr) .menu div > span.ansicht button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+:where(.nr) .menu div > span.ansicht button:first-child { flex: 1; min-width: 0; }
+:where(.nr) .menu div > span.ansicht button:hover { color: var(--near); }
+
 /* one line per notice, no box */
 :where(.nr) .hinweise:has(.mud-alert) { margin-top: -1.5rem; }
 :where(.nr) .hinweise .mud-alert { margin: 0 !important; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }

@@ -9,7 +9,18 @@
 @inject ILogger<SavedViewButton> Logger
 
 @* not for the public demo: every visitor shares one account, and a view name is free text the next one would read *@
-@if (!string.IsNullOrEmpty(_agentId) && !_isDemo && AsMenuItem)
+@if (!string.IsNullOrEmpty(_agentId) && !_isDemo && AsPlain)
+{
+    <button type="button" disabled="@(!HasFilter)" @onclick="SaveAsync">Diese Ansicht merken</button>
+    @foreach (var view in _mine)
+    {
+        <span class="ansicht" @key="view.Id">
+            <button type="button" @onclick="@(() => Apply(view))">@view.Label</button>
+            <button type="button" aria-label="@($"Ansicht „{view.Label}“ löschen")" @onclick="@(() => RemoveAsync(view))">Löschen</button>
+        </span>
+    }
+}
+else if (!string.IsNullOrEmpty(_agentId) && !_isDemo && AsMenuItem)
 {
     @* inside the header's ⋮ menu: the same entries, flat, without a menu of their own; put it first there, the line
        below parts the views from the page's other actions *@
@@ -52,6 +63,9 @@ else if (!string.IsNullOrEmpty(_agentId) && !_isDemo)
 
     /// <summary>Renders the menu as a drop; views still go to the list.</summary>
     [Parameter] public bool AsDrop { get; set; }
+
+    /// <summary>Renders bare buttons for the "Mehr" menu of a rebuilt page; views still go to the list.</summary>
+    [Parameter] public bool AsPlain { get; set; }
 
     private string? _agentId;
     private bool _isDemo;

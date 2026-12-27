@@ -4,7 +4,11 @@
 @inject ISnackbar Snackbar
 
 @* every internal agent: the file holds the rows the list already shows them *@
-@if (_mayExport && AsMenuItem)
+@if (_mayExport && AsPlain)
+{
+    <button type="button" disabled="@(Disabled || _busy)" @onclick="ExportAsync">CSV herunterladen</button>
+}
+else if (_mayExport && AsMenuItem)
 {
     <MudMenuItem Icon="@Icons.Material.Filled.Download" OnClick="ExportAsync" Disabled="@(Disabled || _busy)">
         CSV herunterladen
@@ -34,6 +38,8 @@ else if (_mayExport)
     [Parameter] public bool AsMenuItem { get; set; }
     /// <summary>Renders the action as a drop, behind the same check.</summary>
     [Parameter] public bool AsDrop { get; set; }
+    /// <summary>Renders a bare button for the "Mehr" menu of a rebuilt page, behind the same check.</summary>
+    [Parameter] public bool AsPlain { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _mayExport;
