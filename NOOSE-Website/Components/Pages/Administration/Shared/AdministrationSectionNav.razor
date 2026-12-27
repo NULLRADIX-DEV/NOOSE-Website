@@ -2,9 +2,17 @@
    Looks like RecordSectionRail, but every section is an address of its own, so the buttons are links. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Administration
 @inject NavBadgeState Badges
 
+@if (Shell is not null)
+{
+    @* the side list draws the sections *@
+    @ChildContent
+}
+else
+{
 <MudPaper Elevation="0" Class="record-rail-leiste noose-nur-schmal mb-3">
     <MudMenu FullWidth="true" RelativeWidth="DropdownWidth.Relative" MaxHeight="420" Dense="true"
              AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" AriaLabel="Bereich der Administration wechseln">
@@ -59,8 +67,15 @@
         @ChildContent
     </div>
 </MudPaper>
+}
 
 @code {
+    /// <summary>Set inside the internal shell only.</summary>
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _published;
+    private string? _publishedAs;
+
     [Parameter, EditorRequired] public AdministrationSections.Section Current { get; set; } = default!;
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -74,5 +89,33 @@
 
     private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Badges.Changed -= OnBadgesChanged;
+    protected override void OnAfterRender(bool firstRender) => PublishSections();
+
+    // only on change
+    private void PublishSections()
+    {
+        if (Shell is null)
+        {
+            return;
+        }
+        var sections = AdministrationSections.All
+            .Select(s => new PageSection(s.Slug, s.Label, s.Group, BadgeOf(s) > 0 ? BadgeOf(s) : null, AdministrationSections.Route(s)))
+            .ToList();
+        var signature = Current.Slug + "\n" + string.Join("\n", sections);
+        if (signature == _publishedAs)
+        {
+            return;
+        }
+        _publishedAs = signature;
+        var previous = _published;
+        // links, nothing to open
+        _published = Shell.Publish(sections, Current.Slug, _ => Task.CompletedTask);
+        previous?.Dispose();
+    }
+
+    public void Dispose()
+    {
+        Badges.Changed -= OnBadgesChanged;
+        _published?.Dispose();
+    }
 }

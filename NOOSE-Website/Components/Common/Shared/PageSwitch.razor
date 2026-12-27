@@ -6,7 +6,8 @@
 @inject IAuthorizationService Authorization
 @inject NavBadgeState Badges
 
-@if (_pages.Count > 1)
+@* the shell lists these in its side list *@
+@if (Shell is null && _pages.Count > 1)
 {
     <nav class="noose-mit-text d-flex flex-wrap ga-2 mb-3" aria-label="@_label">
         @foreach (var item in _pages)
@@ -25,6 +26,7 @@
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     /// <summary>Catalog key of the page that shows the switch.</summary>
     [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
@@ -35,7 +37,7 @@
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
-        if (user.IsPartner() || NavAreaCatalog.BundleOf(Current) is not { } bundle)
+        if (Shell is not null || user.IsPartner() || NavAreaCatalog.BundleOf(Current) is not { } bundle)
         {
             return;
         }

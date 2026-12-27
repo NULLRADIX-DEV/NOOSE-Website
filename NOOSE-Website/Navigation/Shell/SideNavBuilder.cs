@@ -1,10 +1,10 @@
 namespace NOOSE_Website.Navigation.Shell;
 
 /// <summary>A section a page offers in the side list.</summary>
-public sealed record PageSection(string Slug, string Label, string? Group, int? Badge);
+public sealed record PageSection(string Slug, string Label, string? Group, int? Badge, string? Href = null);
 
 /// <summary>One line of the side list.</summary>
-public sealed record SideLink(string Label, string Href, int? Count, bool Current);
+public sealed record SideLink(string Label, string Href, int? Count, bool Current, string? Slug = null);
 
 /// <summary>A run of side links under an optional title.</summary>
 public sealed record SideBlock(string? Title, IReadOnlyList<SideLink> Links);
@@ -33,8 +33,10 @@ public static class SideNavBuilder
         {
             var page = "/" + path.Split('?', '#')[0].Trim('/');
             var active = sections.FirstOrDefault(s => s.Slug == activeSlug) ?? sections[0];
+            // own address: plain link
             SideLink Link(PageSection s)
-                => new(s.Label, $"{page}?tab={Uri.EscapeDataString(s.Slug)}", s.Badge, s == active);
+                => new(s.Label, s.Href ?? $"{page}?tab={Uri.EscapeDataString(s.Slug)}", s.Badge, s == active,
+                    s.Href is null ? s.Slug : null);
 
             if (sections.Count >= LongPage && sections.Any(s => s.Group is not null))
             {

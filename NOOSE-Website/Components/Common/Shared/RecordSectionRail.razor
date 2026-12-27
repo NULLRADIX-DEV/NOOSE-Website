@@ -1,5 +1,6 @@
 @* Vertical, grouped section rail for record detail pages; keeps the active section in the ?tab= query. *@
 @using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -10,7 +11,16 @@
     @ChildContent
 </CascadingValue>
 
-@if (HideRailWhenSingle && _sections.Count <= 1)
+@if (Shell is not null)
+{
+    @* the side list draws the sections *@
+    <div id="@_shellId" class="@(Hidden ? "d-none" : null)">
+        <div class="@(_switch.Switched ? "noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : null)" @key="Active?.Slug">
+            @Active?.ChildContent
+        </div>
+    </div>
+}
+else if (HideRailWhenSingle && _sections.Count <= 1)
 {
     @* a 15rem rail holding one button is just a stripe; give the section the full width instead *@
     @Active?.ChildContent
@@ -95,6 +105,12 @@ else
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Set inside the internal shell only.</summary>
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _published;
+    private string? _publishedAs;
+
     /// <summary>Keeps the rail mounted but out of sight, e.g. while a page shows search results in its place.</summary>
     /// <remarks>Mounted rather than removed: a rail built anew reads ?tab= from <see cref="NavigationManager.Uri"/>,
     /// which lags behind the section the reader picked (<see cref="QueryState"/>), and would open the wrong one.</remarks>
@@ -154,7 +170,39 @@ else
             StateHasChanged();
         });
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _published?.Dispose();
+    }
+
+    // only on change, else it loops
+    private void PublishSections()
+    {
+        if (Shell is null)
+        {
+            return;
+        }
+        var sections = _sections
+            .Select(s => new PageSection(s.Slug, s.Label, s.Group, s.Badge is > 0 ? s.Badge : null))
+            .ToList();
+        var signature = Active?.Slug + "\n" + string.Join("\n", sections);
+        if (signature == _publishedAs)
+        {
+            return;
+        }
+        _publishedAs = signature;
+        var previous = _published;
+        _published = Shell.Publish(sections, Active?.Slug, OpenFromShellAsync);
+        previous?.Dispose();
+    }
+
+    private Task OpenFromShellAsync(string slug)
+        => InvokeAsync(async () =>
+        {
+            await ActivateAsync(slug);
+            StateHasChanged();
+        });
 
     internal void Register(RecordSection section)
     {
@@ -183,6 +231,12 @@ else
         {
             _redraw = false;
             StateHasChanged();
+        }
+        PublishSections();
+        // no own rail to fit
+        if (Shell is not null)
+        {
+            return;
         }
         if (!_fitted)
         {

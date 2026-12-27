@@ -570,6 +570,7 @@ builder.Services.AddScoped<INavPreferencesService, NavPreferencesService>();
 builder.Services.AddScoped<INavLabelService, NavLabelService>();
 builder.Services.AddScoped<ICurrentLocation, CurrentLocation>();
 builder.Services.AddScoped<NavBadgeState>();
+builder.Services.AddScoped<ShellPageState>();
 builder.Services.AddScoped<NOOSE_Website.Components.Common.Shared.QuickActions>();
 builder.Services.AddScoped<NOOSE_Website.Components.Layout.LayoutSnapshotLoader>();
 builder.Services.AddSingleton<INavBadgeCounts, NavBadgeCounts>();

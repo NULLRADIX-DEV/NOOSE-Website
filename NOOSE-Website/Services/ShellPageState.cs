@@ -1,0 +1,77 @@
+using Microsoft.AspNetCore.Components;
+using NOOSE_Website.Navigation.Shell;
+
+namespace NOOSE_Website.Services;
+
+/// <summary>What the current page tells the shell: sections, side content and layout width.</summary>
+public sealed class ShellPageState
+{
+    private readonly List<SectionSet> _sections = [];
+    private readonly List<SideContent> _sides = [];
+    private readonly List<Column> _columns = [];
+
+    /// <summary>Raised after anything published changed.</summary>
+    public event Action? Changed;
+
+    /// <summary>Sections of the latest publisher.</summary>
+    public IReadOnlyList<PageSection> Sections => _sections.Count > 0 ? _sections[^1].Sections : [];
+
+    /// <summary>Open section of the latest publisher.</summary>
+    public string? ActiveSlug => _sections.Count > 0 ? _sections[^1].ActiveSlug : null;
+
+    /// <summary>Extra content for the side list.</summary>
+    public RenderFragment? Side => _sides.Count > 0 ? _sides[^1].Content : null;
+
+    /// <summary>True when the page asked for the narrow text column.</summary>
+    public bool UsesColumn => _columns.Count > 0;
+
+    /// <summary>Offers the page's sections until disposed.</summary>
+    public IDisposable Publish(IReadOnlyList<PageSection> sections, string? activeSlug, Func<string, Task> open)
+        => Add(_sections, new SectionSet(this, sections, activeSlug, open));
+
+    /// <summary>Fills the side list until disposed.</summary>
+    public IDisposable PublishSide(RenderFragment side) => Add(_sides, new SideContent(this, side));
+
+    /// <summary>Keeps the page in the text column until disposed; pages are wide otherwise.</summary>
+    public IDisposable UseColumn() => Add(_columns, new Column(this));
+
+    /// <summary>Opens a published section.</summary>
+    public Task OpenAsync(string slug) => _sections.Count > 0 ? _sections[^1].Open(slug) : Task.CompletedTask;
+
+    private T Add<T>(List<T> list, T item)
+    {
+        list.Add(item);
+        Changed?.Invoke();
+        return item;
+    }
+
+    private void Remove<T>(List<T> list, T item)
+    {
+        if (list.Remove(item))
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    private sealed class SectionSet(ShellPageState owner, IReadOnlyList<PageSection> sections, string? activeSlug,
+        Func<string, Task> open) : IDisposable
+    {
+        public IReadOnlyList<PageSection> Sections { get; } = sections;
+        public string? ActiveSlug { get; } = activeSlug;
+        public Func<string, Task> Open { get; } = open;
+
+        public void Dispose() => owner.Remove(owner._sections, this);
+    }
+
+    private sealed class SideContent(ShellPageState owner, RenderFragment content) : IDisposable
+    {
+        public RenderFragment Content { get; } = content;
+
+        public void Dispose() => owner.Remove(owner._sides, this);
+    }
+
+    private sealed class Column(ShellPageState owner) : IDisposable
+    {
+        public void Dispose() => owner.Remove(owner._columns, this);
+    }
+}

@@ -5,7 +5,8 @@
 @inject ICurrentLocation Location
 @inject INavPreferencesService NavPrefs
 
-@if (_items.Count > 1)
+@* the shell has header rows and pins from Favoriten *@
+@if (Shell is null && _items.Count > 1)
 {
     <div class="d-flex align-center mb-3 no-print noose-pfad">
         <MudBreadcrumbs Items="_items" Class="pa-0" />
@@ -23,6 +24,7 @@
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     private List<BreadcrumbItem> _items = new();
     private NavLocation _location;
