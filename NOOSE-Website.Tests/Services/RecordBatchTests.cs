@@ -77,7 +77,12 @@ public sealed class RecordBatchTests
     {
         Assert.Equal(SearchCatalog.Clrs(SearchTraits.Tagged).Order(), RecordBatch.Taggable.Order());
         // and every one of them can show its tags on its own page
-        Assert.Subset(TypesCarrying("TagChips"), RecordBatch.Taggable.ToHashSet());
+        var showing = TypesCarrying("TagChips");
+        // the person page lists them as an entry
+        Assert.Contains("PersonEntries.Tags(Tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "People", "Nr", "PersonOverview.razor")), StringComparison.Ordinal);
+        showing.Add("Person");
+        Assert.Subset(showing, RecordBatch.Taggable.ToHashSet());
     }
 
     [Fact]

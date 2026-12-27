@@ -408,7 +408,8 @@ public sealed class ShellTests(E2EFixture fixture)
 
             await Assertions.Expect(page).ToHaveURLAsync(new Regex("[?&]tab="), new PageAssertionsToHaveURLOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator($"#register a[href='{href}']")).ToHaveAttributeAsync("aria-current", "page");
-            await Assertions.Expect(page.Locator("#register [aria-current]")).ToHaveCountAsync(1);
+            // the page among its siblings above is marked as well
+            await Assertions.Expect(page.Locator($"{SideTabs}[aria-current]")).ToHaveCountAsync(1);
             await page.WaitForFunctionAsync("() => window.__fade === 'noose-einblenden'", null, Wait);
         }
         finally
