@@ -1,0 +1,141 @@
+/* Seitentypen, die über Liste, Akte und Dashboard hinausgehen */
+
+/* ---------- breit: Tabelle, Kalender, Board. Kein Bild, die Seite gehört dem Inhalt ---------- */
+[data-breit] main { width: auto; margin-right: var(--edge); }
+[data-breit] #buehne, [data-breit] .vorn { display: none; }
+[data-breit] #schwarm { opacity: 0; }
+.kopfzeile { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.75rem; }
+.kopfzeile .taten { margin: 0; }
+
+.tafel { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
+.tafel th { padding: 0 1.25rem 0.5rem 0; border-bottom: 1px solid var(--far); font: 600 0.7rem/1.4 var(--label); letter-spacing: 0.2em; text-align: left; text-transform: uppercase; color: var(--mid); white-space: nowrap; }
+.tafel th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.tafel th button:hover, .tafel th[aria-sort]:not([aria-sort="none"]) { color: var(--near); }
+.tafel td { padding: 0.8rem 1.25rem 0.8rem 0; border-bottom: 1px solid var(--line); color: var(--muted); vertical-align: baseline; }
+.tafel td:first-child { color: var(--near); font-family: var(--display); font-size: 1.0625rem; font-variation-settings: "wght" 560, "wdth" 100; transition: font-variation-settings var(--dur) var(--ease); }
+.tafel td a { text-decoration: none; }
+.tafel tbody tr:hover td { border-color: var(--near); }
+.tafel tbody tr:hover td:first-child { font-variation-settings: "wght" 780, "wdth" 110; }
+.tafel .rechts { text-align: right; font-variant-numeric: tabular-nums; }
+.tafel .hell { color: var(--near); }
+
+.monat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.monat h2 { padding: 0 0 0.5rem; font: 600 0.7rem/1.4 var(--label); letter-spacing: 0.2em; text-transform: uppercase; color: var(--mid); }
+.tag { min-height: 6.75rem; padding: 0.5rem 0.75rem 0.75rem 0; border-top: 1px solid var(--line); }
+.tag > b { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; font: 500 1.0625rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.tag.fremd > b { color: var(--far); }
+.tag.heute { border-color: var(--near); }
+.tag.heute > b { border-radius: 50%; background: var(--near); color: var(--void); font-weight: 700; }
+.tag button { display: block; width: 100%; padding: 0.15rem 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; text-align: left; hyphens: auto; transition: color var(--fast) var(--ease); }
+.tag button:hover { color: var(--near); }
+.tag time { color: var(--near); font-variant-numeric: tabular-nums; }
+
+.brett { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 2.25rem; align-items: start; }
+.brett h2 { display: flex; justify-content: space-between; padding-bottom: 0.6rem; border-bottom: 1px solid var(--far); font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
+.brett h2 b { color: var(--mid); font-weight: 400; font-variant-numeric: tabular-nums; }
+.brett ul { min-height: 12rem; }
+.brett ul.ziel { background: linear-gradient(var(--surface), transparent); }
+.brett li { padding: 0.85rem 0; border-bottom: 1px solid var(--line); cursor: grab; }
+.brett li:hover { border-color: var(--near); }
+.brett li.zieht { opacity: 0.35; }
+.brett .t { display: block; font: 560 1.0625rem/1.35 var(--display); }
+.brett .s { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.9375rem; }
+
+/* ---------- große Bühne: das Netz braucht den Platz ---------- */
+[data-gross] main { width: 18rem; }
+[data-gross] #buehne, [data-gross] .vorn { left: calc(var(--edge) + var(--rail) + 3rem + 19rem); }
+
+/* ---------- Gespräch ---------- */
+.gespraech { display: grid; gap: 1.75rem; margin-bottom: 1.5rem; }
+.gespraech .frage { font: 640 1.3125rem/1.35 var(--display); letter-spacing: -0.01em; text-wrap: pretty; }
+.gespraech .antwort { color: color-mix(in oklab, var(--near) 86%, var(--void)); }
+.gespraech .antwort + .eintraege { margin-top: -1rem; }
+.schreiben { position: sticky; bottom: calc(var(--fuss) + 0.5rem); display: flex; gap: 0.75rem; padding: 1rem 0 0.5rem; background: linear-gradient(transparent, var(--void) 30%); }
+
+/* ---------- Lesen ---------- */
+.lesen { max-width: 62ch; }
+.lesen p { margin-bottom: 1rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
+.lesen h2 { margin: 2.25rem 0 0.75rem; }
+
+/* ---------- Schalter ---------- */
+.schalter { position: relative; flex: none; width: 2.75rem; height: 1.5rem; margin: 0; border: 1px solid var(--far); border-radius: 40px; appearance: none; background: none; cursor: pointer; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+.schalter::before { content: ""; position: absolute; top: 0.25rem; left: 0.25rem; width: 0.875rem; height: 0.875rem; border-radius: 50%; background: var(--mid); transition: transform var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.schalter:checked { border-color: var(--near); background: var(--near); }
+.schalter:checked::before { background: var(--void); transform: translateX(1.25rem); }
+label.gruppe.um { grid-template-columns: minmax(0, 1fr) auto; }
+.gruppe .s { grid-column: 1; color: var(--muted); font-size: 0.9375rem; }
+label.gruppe.um input { grid-row: 1 / span 2; grid-column: 2; width: 2.75rem; height: 1.5rem; }
+
+/* ---------- Kasse ---------- */
+.eintrag .m.betrag { color: var(--near); font: 560 1.0625rem/1.5 var(--display); font-variant-numeric: tabular-nums; }
+.eintrag .m.betrag.raus { color: var(--muted); font-weight: 400; }
+
+/* ---------- Schreiben ---------- */
+.paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; }
+.werkleiste { position: sticky; z-index: 2; top: var(--head); display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: 1rem; background: var(--void); }
+.schreibfeld { min-height: 22rem; max-width: none; padding: 1.25rem 1.5rem; line-height: 1.6; outline: none; }
+.schreibfeld h2 { margin: 1.5rem 0 0.35rem; font: 640 1.3125rem/1.3 var(--display); letter-spacing: -0.01em; }
+.schreibfeld > :first-child { margin-top: 0; }
+.schreibfeld ul { margin: 0 0 1rem; padding-left: 1.25rem; list-style: disc; }
+
+/* ---------- Test ---------- */
+h1.frage-titel { font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.5rem); }
+.antworten { margin: 0; padding: 0; border: 0; }
+.antworten legend { padding: 0 0 0.5rem; }
+.antworten input { border: 1px solid var(--mid); border-radius: 50%; appearance: none; background: none; }
+.antworten input[type="checkbox"] { border-radius: 4px; }
+.antworten input:checked { border-color: var(--near); background: var(--near); box-shadow: inset 0 0 0 0.2rem var(--void); }
+.stand + h1 { margin-top: 0.5rem; }
+.fragen { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 2.25rem; }
+.fragen button { min-width: 1.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--mid); font: 500 1.0625rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.fragen button.da { color: var(--near); }
+.fragen button[aria-current] { color: var(--near); font-weight: 800; }
+
+/* ---------- Folien ---------- */
+.taten.oben { margin: 0 0 1.25rem; }
+.eintrag[aria-current] .t { font-variation-settings: "wght" 780, "wdth" 110; }
+[data-gross] .kapitel > .arten { margin-top: 1.75rem; }
+button:disabled { color: var(--mid); cursor: default; }
+.knopf:disabled { background: var(--far); }
+
+/* ---------- Schriftwechsel ---------- */
+.taten + .eintraege { margin-top: 1.5rem; }
+.wer { display: block; margin-bottom: 0.25rem; color: var(--muted); font: 400 0.9375rem/1.4 var(--body); letter-spacing: 0; }
+
+/* ---------- öffentlicher Bereich: derselbe Rahmen, ohne Verzeichnis ---------- */
+.nur-amt { display: none !important; }
+[data-amt] { --rail: -3rem; --text: min(44vw, 44rem); }
+[data-amt] #register, [data-amt] #bereiche, [data-amt] #suchen, [data-amt] .kopf-rechts > details, [data-amt] #vorschau, [data-amt] .leiste > :not(svg, #uhr, .nur-amt, [data-werk="menue"]) { display: none !important; }
+[data-amt] .nur-amt { display: inline-flex !important; }
+[data-amt] .geist { display: none; }
+a.suchknopf { text-decoration: none; }
+[data-amt] #zeile-1 { padding-right: 14rem; }
+[data-amt] .start h1 { font-size: clamp(2.75rem, 1rem + 4.4vw, 5.25rem); }
+.gesuchte { margin-top: 0.5rem; }
+@media (min-width: 100rem) { [data-amt] .marke { width: auto; } }
+
+@media (max-width: 56rem) {
+    [data-breit] main, [data-gross] main { width: auto; margin: 0; }
+    [data-breit] main { padding-top: calc(var(--head) + 0.75rem); }
+    [data-gross] #buehne, [data-gross] .vorn { left: 0; }
+    [data-amt] { --text: auto; }
+    /* Tabelle wird zur Liste, jede Zelle nennt ihre Spalte */
+    .tafel thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .tafel, .tafel tbody, .tafel tr { display: block; }
+    .tafel tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+    .tafel td { padding: 0; border: 0; text-align: left !important; }
+    .tafel td:first-child { grid-column: 1 / -1; }
+    .tafel td:not(:first-child)::before { content: attr(data-name); display: block; font: 600 0.65rem/1.5 var(--label); letter-spacing: 0.18em; text-transform: uppercase; color: var(--mid); }
+    /* Monat wird zur Tagesliste, leere Tage fallen weg */
+    .monat { display: block; }
+    .monat h2, .tag.leer-tag:not(.heute) { display: none; }
+    .tag { min-height: 0; padding: 0.75rem 0; }
+    .tag button { min-height: 2.75rem; font-size: 1rem; }
+    .paar { grid-template-columns: 1fr; }
+    .werkleiste { position: static; }
+    [data-form="ablegen"] .menu > div { right: 0; left: auto; }
+    .fragen button { min-width: 2.75rem; text-align: left; }
+    .fragen { gap: 0; }
+    .brett { grid-template-columns: 1fr; gap: 2rem; }
+    .brett ul { min-height: 0; }
+}

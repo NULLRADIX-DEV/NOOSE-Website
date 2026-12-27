@@ -22,10 +22,10 @@ public sealed class NullradixCssScanTests
 
     private static string TestDir([CallerFilePath] string here = "") => Path.GetDirectoryName(here)!;
 
-    private static string Sheet()
-        => File.ReadAllText(Path.Combine(TestDir(), "..", "..", "NOOSE-Website", "wwwroot", "nr", "nullradix.css"));
+    private static string Sheet(string name = "nullradix.css")
+        => File.ReadAllText(Path.Combine(TestDir(), "..", "..", "NOOSE-Website", "wwwroot", "nr", name));
 
-    private static string Template() => File.ReadAllText(Path.Combine(TestDir(), "MockupCss.txt"));
+    private static string Template(string name = "MockupCss.txt") => File.ReadAllText(Path.Combine(TestDir(), name));
 
     private static string Normalise(string text) => Regex.Replace(text, @"\s+", " ").Trim();
 
@@ -93,17 +93,25 @@ public sealed class NullradixCssScanTests
         if (selector is ":root" or "html") return RootScope;
         if (Regex.IsMatch(selector, @"^body(?![\w-])")) return $"{RootScope} {selector}";
         // set on the root in the template, on the scope element here
-        if (selector.StartsWith("[data-view=", StringComparison.Ordinal) || Regex.IsMatch(selector, @"^\.calm(?![\w-])"))
+        if (Regex.IsMatch(selector, @"^\[data-(view=|breit\]|gross\]|amt\])") || Regex.IsMatch(selector, @"^\.calm(?![\w-])"))
             return Scope + selector;
         return $"{Scope} {selector}";
     }
 
     private static bool IsAtRule(Rule rule) => rule.Selectors.StartsWith('@');
 
-    [Fact]
-    public void Every_rule_sits_under_the_scope()
+    private static List<Rule> ScopedRules(string template)
+        => Rules(template)
+            .Where(r => r.Selectors != "@font-face")
+            .Select(r => IsAtRule(r) ? r : r with { Selectors = string.Join(", ", Selectors(r.Selectors).Select(Scoped)) })
+            .ToList();
+
+    [Theory]
+    [InlineData("nullradix.css")]
+    [InlineData("weitere.css")]
+    public void Every_rule_sits_under_the_scope(string name)
     {
-        var css = Sheet();
+        var css = Sheet(name);
         Assert.DoesNotContain("@font-face", css);
 
         var offenders = Rules(css)
@@ -118,7 +126,7 @@ public sealed class NullradixCssScanTests
     [Fact]
     public void Only_token_colours_appear()
     {
-        var rules = Rules(Sheet());
+        var rules = Rules(Sheet()).Concat(Rules(Sheet("weitere.css"))).ToList();
         var tokens = rules.Where(r => r.Selectors == RootScope && r.Body.Contains("--void:", StringComparison.Ordinal)).ToList();
         Assert.Single(tokens);
 
@@ -137,10 +145,20 @@ public sealed class NullradixCssScanTests
         var marker = css.IndexOf(MudMarker, StringComparison.Ordinal);
         Assert.True(marker >= 0, $"Abschnitt {MudMarker} fehlt");
 
-        var expected = Rules(Template())
-            .Where(r => r.Selectors != "@font-face")
-            .Select(r => IsAtRule(r) ? r : r with { Selectors = string.Join(", ", Selectors(r.Selectors).Select(Scoped)) })
-            .ToList();
+        var expected = ScopedRules(Template());
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, Rules(css[..marker]));
+    }
+
+    [Fact]
+    public void Further_sheet_equals_the_mockup_apart_from_scope()
+    {
+        var css = Sheet("weitere.css");
+        var marker = css.IndexOf("/* === App === */", StringComparison.Ordinal);
+        Assert.True(marker >= 0, "Abschnitt App fehlt");
+
+        var expected = ScopedRules(Template("MockupWeitereCss.txt"));
 
         Assert.NotEmpty(expected);
         Assert.Equal(expected, Rules(css[..marker]));

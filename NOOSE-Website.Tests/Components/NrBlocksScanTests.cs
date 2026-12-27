@@ -45,7 +45,8 @@ public sealed class NrBlocksScanTests
     [Fact]
     public void Blocks_emit_the_mockup_classes()
     {
-        var sheet = File.ReadAllText(Path.Combine(Project(), "wwwroot", "nr", "nullradix.css"));
+        var sheet = string.Concat(new[] { "nullradix.css", "weitere.css" }
+            .Select(name => File.ReadAllText(Path.Combine(Project(), "wwwroot", "nr", name))));
 
         var strangers = Blocks()
             .SelectMany(b => ClassNames(b.Text).Select(name => (b.Name, Class: name)))
