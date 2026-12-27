@@ -51,8 +51,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         ["/gesucht"] = new("/gesucht"),
         ["/portal"] = new("/portal"),
         // print views with print media emulation (Review Focus 5)
-        ["/personen/{id}/druck"] = new(SeedList: "/personen", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
-            SortBy: "Aktenzeichen",
+        // found by name, both the old and the rebuilt list read it from the address
+        ["/personen/{id}/druck"] = new(SeedList: "/personen?q=Carlos%20Rodriguez", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
             Masks: ["section:has(> h2:has-text('Steckbrief')) td", "section:has(> h2:has-text('Beziehungen')) tbody td"]),
         // awards in rail
         ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil?tab=leistung", SeedPrefix: "/urkunden/ehrung/", Print: true),
