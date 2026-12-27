@@ -24,6 +24,21 @@ public sealed class PersonSectionPagesScanTests
     [InlineData("oeffentlich", "PersonWantedSection")]
     [InlineData("sachfahndung", "PersonItemWantedSection")]
     [InlineData("doks", "PersonDocsSection")]
+    [InlineData("verknuepfungen", "PersonLinksSection")]
+    [InlineData("zugehoerigkeit", "PersonAffiliationsSection")]
+    [InlineData("entfuehrungen", "AbductionsPanel")]
+    [InlineData("hinweisgeber", "PersonTipsSection")]
+    [InlineData("orte", "PersonPlacesSection")]
+    [InlineData("ueberwachung", "PersonObservationsSection")]
+    [InlineData("drogenrouten", "PersonRoutesSection")]
+    [InlineData("historie", "TimelinePanel")]
+    [InlineData("ermittlungen", "PersonInvestigationsSection")]
+    [InlineData("kommentare", "CommentPanel")]
+    [InlineData("wiedervorlagen", "FollowupPanel")]
+    [InlineData("asservate", "EvidenceOwnerPanel")]
+    [InlineData("quellen", "SourcesPanel")]
+    [InlineData("anordnungen", "WarrantsPanel")]
+    [InlineData("ki-kurzbrief", "KiBriefPanel")]
     public void A_section_has_its_own_component(string slug, string component)
         => Assert.Matches($@"case ""{slug}"":\s*<{component} ", Source("People", "Nr", "PersonSectionView.razor"));
 
@@ -36,6 +51,10 @@ public sealed class PersonSectionPagesScanTests
     [InlineData("PersonWantedFlag", "_mayWrite", "Zur Fahndung ausschreiben")]
     [InlineData("PersonPublicNotice", "_mayWrite", "Ausschreibung anlegen")]
     [InlineData("PersonItemWantedSection", "_mayWrite", "Ausschreibung anlegen")]
+    [InlineData("PersonLinksSection", "_mayWrite", "Beziehung hinzufügen")]
+    [InlineData("PersonAffiliationsSection", "_mayWrite", "Gruppe hinzufügen")]
+    [InlineData("PersonPlacesSection", "MayInline", "Ort hinzufügen")]
+    [InlineData("PersonObservationsSection", "_mayWrite", "Überwachung eintragen")]
     public void An_action_stands_behind_its_check(string component, string check, string action)
     {
         var text = Section(component);
@@ -55,6 +74,33 @@ public sealed class PersonSectionPagesScanTests
         Assert.Contains("DocService.GetForPersonAsync(Person.Id, ViewerScope.From(User))", text, StringComparison.Ordinal);
         Assert.Contains("PersonDocPage.Find(_docs, Person.Id, DokId)", text, StringComparison.Ordinal);
     }
+
+    // panels other records use too keep their old form beside the section one
+    [Theory]
+    [InlineData("Common/Shared/CommentPanel", "_mayWrite", "Notiz schreiben")]
+    [InlineData("Common/Shared/SourcesPanel", "_mayWrite", "Quelle hinzufügen")]
+    [InlineData("Common/Shared/FollowupPanel", "MayPlan", "Erinnerung anlegen")]
+    [InlineData("Common/Shared/TimelinePanel", "User.MayWrite()", "Eintrag schreiben")]
+    [InlineData("Common/Shared/KiBriefPanel", "_canGenerate", "Kurzbrief erstellen")]
+    [InlineData("Pages/Warrants/Shared/WarrantsPanel", "_mayRequest", "Anordnung beantragen")]
+    public void A_shared_panel_offers_writing_only_behind_its_check(string panel, string check, string action)
+    {
+        var text = Source($"{panel}.razor".Split('/'));
+        var section = text[text.IndexOf("@if (Section is { } link)", StringComparison.Ordinal)..];
+        var at = section.IndexOf(action, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"{action} missing");
+
+        var conditions = Regex.Matches(section[..at], @"if \((?<test>[^\n]*)\)\n");
+        Assert.Contains(conditions, c => c.Groups["test"].Value.Contains(check, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Tips_are_read_through_the_call_that_leaves_anonymity_out()
+        => Assert.Contains("Tips.GetForLinkedPersonAsync(PersonId, User)", Section("PersonTipsSection"), StringComparison.Ordinal);
+
+    [Fact]
+    public void No_section_still_shows_an_old_panel()
+        => Assert.DoesNotContain("bisher", Source("People", "Nr", "PersonSectionView.razor"), StringComparison.Ordinal);
 
     [Fact]
     public void Deleting_a_photo_still_asks_first()

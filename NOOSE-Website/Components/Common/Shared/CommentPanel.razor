@@ -73,10 +73,7 @@ else
                     <div class="noose-notiz">
                         @if (_editingId == e.K.Id)
                         {
-                            <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                                          Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
-                                          ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                                          DraftKey='@($"vermerk:{e.K.Id}")' />
+                            @EditField
                             <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
                                 <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
                                            OnClick="CancelEdit">Abbrechen</MudButton>
@@ -182,6 +179,15 @@ else
         }
     }
 
+    // one field for both forms, so its draft is dropped in one place
+    private RenderFragment EditField => __builder =>
+    {
+        <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                      Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
+                      ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                      DraftKey='@($"vermerk:{_editingId}")' />
+    };
+
     private RenderFragment Row(Note e, int index) => __builder =>
     {
         var editing = _editingId == e.K.Id;
@@ -194,10 +200,7 @@ else
         {
             <li @key="e.K.Id">
                 <div class="unter">
-                    <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                                  Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
-                                  ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                                  DraftKey='@($"vermerk:{e.K.Id}")' />
+                    @EditField
                     <div class="taten">
                         <button class="knopf" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
                         <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
