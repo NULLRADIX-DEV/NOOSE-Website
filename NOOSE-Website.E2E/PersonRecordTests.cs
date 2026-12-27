@@ -220,6 +220,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
                     await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToHaveCountAsync(1, Counted);
                 }
                 await page.WaitForTimeoutAsync(1500);
+                await KeepAsync(page, $"handy-{(slug.Length == 0 ? "ueberblick" : slug)}");
 
                 await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null, Wait);
             }
@@ -266,12 +267,23 @@ public sealed class PersonRecordTests(E2EFixture fixture)
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            // the figure needs a moment to gather
+            await page.WaitForTimeoutAsync(1500);
+            await KeepAsync(page, slug);
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
         }
         finally
         {
             await page.Context.CloseAsync();
         }
+    }
+
+    // pictures for the comparison with the mockup
+    private static async Task KeepAsync(IPage page, string name)
+    {
+        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "akte");
+        Directory.CreateDirectory(folder);
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
     }
 
     [E2EFact]
@@ -293,6 +305,8 @@ public sealed class PersonRecordTests(E2EFixture fixture)
                 new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#inhalt .fakten")).ToContainTextAsync("Carlos Rodriguez");
             await Assertions.Expect(page.Locator("#inhalt .taten")).ToContainTextAsync("Alle Doks");
+            await page.WaitForTimeoutAsync(1500);
+            await KeepAsync(page, "dok");
             await Assertions.Expect(page.Locator("#inhalt .taten .knopf")).ToHaveCountAsync(0);
 
             // unknown, and a dok of somebody else
