@@ -390,6 +390,11 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 @media (max-width: 56rem) { html:has(.nr) { --head: 3.55rem; } }
 /* the home link is a full touch target on phones, nothing moves */
 @media (max-width: 56rem) { :where(.nr) .marke { min-height: 2.75rem; margin-block: -0.125rem; } }
+/* a mark inside a sentence never breaks in two, long words get a hyphen */
+:where(.nr) .lead .alarm { display: inline-block; }
+:where(.nr) .fakten dd { hyphens: auto; }
+/* chips right under a line of text */
+:where(.nr) .muted + .arten { margin-top: 1rem; }
 /* an open area shows its counts inside */
 :where(.nr) #baum details[name="bereich"][open] > summary b { display: none; }
 /* one surface from header to footer */

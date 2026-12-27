@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Recruiting;
@@ -21,6 +22,28 @@ public sealed class ApplicationProcessTests
         Question("Geisel", TestQuestionType.FreeText, null, null, 4),
         Question("Offen", category: "funk", yes: null),
     ];
+
+    [Fact]
+    public void The_ring_of_a_test_shows_its_own_figures()
+    {
+        var test = new BewerbungTest { Title = "Funk", PassPercent = 80 };
+
+        var all = ApplicationProcess.Test(new TestCatalogRow(test, 20, 25, null));
+        var drawn = ApplicationProcess.Test(new TestCatalogRow(test, 20, 25, 12));
+
+        Assert.Equal(80, all.Data!["percent"]);
+        Assert.Equal("20", all.Data!["middle"]);
+        Assert.Equal("12", drawn.Data!["middle"]);
+        Assert.Equal("frage", ApplicationProcess.Test(null).Kind);
+    }
+
+    [Fact]
+    public void A_letter_is_previewed_from_its_greeting()
+    {
+        var letter = new DocumentTemplate { Name = "Einladung", ContentHtml = "<p>Federal Investigation Bureau</p><p>Sehr geehrte Damen</p>" };
+
+        Assert.StartsWith("Sehr geehrte Damen", ApplicationProcess.Template(letter).More, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_pool_is_narrowed_and_keeps_the_places()

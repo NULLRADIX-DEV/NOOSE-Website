@@ -31,10 +31,16 @@ public static class ApplicationProcess
 
     public static Scene Question => Tinted(Scenes.Scenes.Figure("frage"), "lilac");
 
-    /// <summary>The ring of the test catalogue, then one line per test.</summary>
-    public static Scene Test(int index) => index <= 0
-        ? Tinted(Scenes.Scenes.Ring(70, [70], -1, "75"), "lilac")
-        : Tinted(Scenes.Scenes.Lines(5, index), "lilac");
+    /// <summary>The pass mark as a ring around the questions of one attempt; the question mark without a test.</summary>
+    public static Scene Test(TestCatalogRow? row)
+    {
+        if (row is null)
+        {
+            return Question;
+        }
+        var pass = row.Test.PassPercent ?? 100;
+        return Tinted(Scenes.Scenes.Ring(pass, [pass], -1, $"{row.DrawCount ?? row.QuestionCount}"), "lilac");
+    }
 
     /// <summary>One corner per category.</summary>
     public static Scene Categories(IReadOnlyList<string> names, int current)
@@ -65,10 +71,18 @@ public static class ApplicationProcess
 
     public static EntryView Template(DocumentTemplate template)
         => new(template.Name, template.IsActive ? "Aktiv" : "Inaktiv", template.Description,
-            RecordEntries.Plain(template.ContentHtml, 200), $"/bewerbungs-vorlagen/{template.Id}/bearbeiten",
+            RecordEntries.Plain(Letter(template.ContentHtml), 200), $"/bewerbungs-vorlagen/{template.Id}/bearbeiten",
             Scene: Templates);
 
-    public static EntryView CatalogTest(TestCatalogRow row, int index)
+    // every letter opens with the same letterhead
+    private static string? Letter(string? html)
+    {
+        var text = RecordEntries.Plain(html, int.MaxValue);
+        var greeting = text?.IndexOf("Sehr geehrte", StringComparison.Ordinal) ?? -1;
+        return greeting > 0 ? text![greeting..] : text;
+    }
+
+    public static EntryView CatalogTest(TestCatalogRow row)
     {
         var test = row.Test;
         var questions = row.DrawCount is { } drawn
@@ -84,7 +98,7 @@ public static class ApplicationProcess
             test.Description,
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
         return new EntryView(test.Title, questions, $"{time}, {pass}", more, $"/bewerbungs-tests/{test.Id}",
-            Scene: Test(index));
+            Scene: Test(row));
     }
 
     public static EntryView Requirement(CareerRequirement requirement)

@@ -62,6 +62,14 @@ public class NavCatalogPlacementTests
         Assert.Equal("Administration", listed.Label);
     }
 
+    [Theory]
+    [InlineData("/bewerbungs-tests/abc", "bewerbungen")]
+    [InlineData("/bewerbungs-vorlagen/neu", "bewerbungen")]
+    [InlineData("/admin/vorlagen/personal-vorlage/neu", "einstellungen")]
+    [InlineData("/lageberichte/archiv", "statistik")]
+    public void Pages_with_an_address_of_their_own_belong_to_an_entry(string route, string key)
+        => Assert.Equal(key, NavCatalog.ByRoute(route)!.Key);
+
     [Fact]
     public void Organisations_share_one_drawer_entry_and_the_trail_still_names_the_list()
     {

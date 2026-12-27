@@ -1,20 +1,23 @@
-@* Every abduction that compromises a record, in one sentence; the link leads to the first. *@
+@* Every abduction that compromises a record, in one sentence, each number leading to its file. *@
 @using NOOSE_Website.Models.Abductions
 
 @if (Sources.Count > 0)
 {
-    var first = Sources[0];
-    var others = string.Concat(Sources.Skip(1).Select(s => s.AbductionCaseNumber).Distinct()
-        .Where(n => n != first.AbductionCaseNumber).Select(n => ", " + n));
+    var sources = Sources.DistinctBy(s => s.AbductionId).ToList();
     <p class="lead">
         <span class="alarm">Kompromittiert</span> durch
-        @if (Linked)
+        @for (var i = 0; i < sources.Count; i++)
         {
-            <text><a href="@($"/entfuehrungen/{first.AbductionId}")">@first.AbductionCaseNumber</a>@others</text>
-        }
-        else
-        {
-            @(first.AbductionCaseNumber + others)
+            var source = sources[i];
+            @(i > 0 ? ", " : null)
+            @if (Linked)
+            {
+                <a href="@($"/entfuehrungen/{source.AbductionId}")">@source.AbductionCaseNumber</a>
+            }
+            else
+            {
+                @source.AbductionCaseNumber
+            }
         }
     </p>
 }

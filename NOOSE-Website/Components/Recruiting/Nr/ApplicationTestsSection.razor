@@ -4,7 +4,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<ApplicationProcessPage Key="tests" Name="Tests" Heading="Was müssen Bewerber wissen?" Scene="ApplicationProcess.Test(0)"
+<ApplicationProcessPage Key="tests" Name="Tests" Heading="Was müssen Bewerber wissen?" Scene="ApplicationProcess.Test(_tests.FirstOrDefault())"
                         Loaded="!_load">
     <EntryList Items="_rows" Empty="Noch keine Tests. Lege den ersten an." Tools="@(_mayWrite ? Tools : null)" />
     @if (_mayWrite)

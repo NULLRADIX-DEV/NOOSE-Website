@@ -39,7 +39,7 @@ public sealed class RecordDetailsTests
     [Theory]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
-    public async Task Every_compromising_abduction_is_named(bool linked, int links)
+    public async Task Every_compromising_abduction_is_named_and_leads_to_its_file(bool linked, int links)
     {
         await using var context = Context();
         IReadOnlyList<CompromisedRecord> sources = [Compromise("a", "ENT-1"), Compromise("b", "ENT-2")];
@@ -48,7 +48,7 @@ public sealed class RecordDetailsTests
 
         Assert.Equal("Kompromittiert durch ENT-1, ENT-2", Flat(notice.Find("p").TextContent));
         Assert.Equal(links, notice.FindAll("a[href='/entfuehrungen/a']").Count);
-        Assert.Equal(links, notice.FindAll("a").Count);
+        Assert.Equal(links, notice.FindAll("a[href='/entfuehrungen/b']").Count);
     }
 
     [Fact]

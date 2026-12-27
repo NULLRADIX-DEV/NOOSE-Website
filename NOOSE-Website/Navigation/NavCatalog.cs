@@ -216,6 +216,12 @@ public static class NavCatalog
     /// <summary>Catalog entry by stable key, or null.</summary>
     public static NavEntry? ByKey(string key) => ByKeyMap.GetValueOrDefault(key);
 
+    private static readonly (string Prefix, string Key)[] Homes =
+    [
+        ("bewerbungs-tests", "bewerbungen"), ("bewerbungs-vorlagen", "bewerbungen"),
+        ("admin/vorlagen", "einstellungen"), ("lageberichte", "statistik"),
+    ];
+
     /// <summary>Catalog entry whose route best matches a relative path (longest prefix wins), or null.</summary>
     public static NavEntry? ByRoute(string? relativePath)
     {
@@ -223,6 +229,15 @@ public static class NavCatalog
         if (path.Length == 0)
         {
             return ByKeyMap.GetValueOrDefault("dashboard");
+        }
+
+        // pages whose address does not begin with the entry they belong to
+        foreach (var (prefix, home) in Homes)
+        {
+            if (path == prefix || path.StartsWith(prefix + "/", StringComparison.Ordinal))
+            {
+                return ByKeyMap.GetValueOrDefault(home);
+            }
         }
 
         var candidate = path;
