@@ -132,16 +132,25 @@ else
 
     private async Task LoadAsync()
     {
-        _queue = await TestService.GetBlindQueueAsync(_user);
-        _assignment = null;
-        _eval = null;
-        if (!string.IsNullOrEmpty(AssignmentId))
+        // swapped in one go: a page that empties while it reloads would jump under the grader
+        var id = AssignmentId;
+        var queue = await TestService.GetBlindQueueAsync(_user);
+        BewerbungTestAssignment? assignment = null;
+        TestEvaluation? evaluation = null;
+        if (!string.IsNullOrEmpty(id))
         {
-            _assignment = await TestService.GetAssignmentByIdAsync(AssignmentId, _user);
+            assignment = await TestService.GetAssignmentByIdAsync(id, _user);
             // a running attempt has no evaluation, so it never shows up here
-            _eval = _assignment is null ? null : await TestService.GetEvaluationAsync(_assignment.Id, _user);
+            evaluation = assignment is null ? null : await TestService.GetEvaluationAsync(assignment.Id, _user);
         }
-        _nextId = BlindGrading.NextAfter(_queue, AssignmentId);
+        if (id != AssignmentId)
+        {
+            return;
+        }
+        _queue = queue;
+        _assignment = assignment;
+        _eval = evaluation;
+        _nextId = BlindGrading.NextAfter(queue, id);
         _first = false;
     }
 

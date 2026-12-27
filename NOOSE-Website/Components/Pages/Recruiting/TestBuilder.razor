@@ -29,6 +29,8 @@ else
     var found = Found;
     var start = Math.Min(_from, Math.Max(0, found.Count - 1));
     var shown = found.Skip(start).Take(_size).ToList();
+    // under a long list nobody would find them
+    var longPool = model.Questions.Count > ShortPool;
     <SectionPage Key="fragen" Name="Fragen" Heading="Welche Fragen stellen wir?" Scene="ApplicationProcess.Question">
         <div data-geladen="true">
             <p class="alias">@_savedTitle</p>
@@ -46,6 +48,10 @@ else
                 <p class="muted">Bewerber bekommen immer alle Fragen. Eine Zufallsauswahl gibt es nur, wenn der Test nur intern verwendet wird.</p>
             }
 
+            @if (longPool)
+            {
+                @Actions
+            }
             <h2 class="klein">Fragenpool</h2>
             @if (model.Questions.Count == 0)
             {
@@ -102,16 +108,9 @@ else
                     }
                 }
             }
-            @if (_canWrite)
+            @if (!longPool)
             {
-                <div class="taten">
-                    <button type="button" class="knopf" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
-                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="SettingsAsync">Einstellungen</button>
-                    @if (IsInternal)
-                    {
-                        <button type="button" class="knopf zwei" disabled="@_busy" @onclick="DrawAsync">Fragen je Versuch</button>
-                    }
-                </div>
+                @Actions
             }
         </div>
     </SectionPage>
@@ -124,6 +123,9 @@ else
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private const string EveryCategory = "__alle__";
+
+    // as many as the page shows without scrolling far
+    private const int ShortPool = 8;
 
     private static readonly (string Key, string Label)[] Kinds =
     [
@@ -247,6 +249,21 @@ else
         _from -= back;
         _size += back;
     }
+
+    private RenderFragment Actions => __builder =>
+    {
+        @if (_canWrite)
+        {
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
+                <button type="button" class="knopf zwei" disabled="@_busy" @onclick="SettingsAsync">Einstellungen</button>
+                @if (IsInternal)
+                {
+                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="DrawAsync">Fragen je Versuch</button>
+                }
+            </div>
+        }
+    };
 
     private RenderFragment Tools(TestQuestionEdit question, int number) => __builder =>
     {

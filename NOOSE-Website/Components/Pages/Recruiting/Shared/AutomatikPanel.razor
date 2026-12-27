@@ -55,7 +55,7 @@
         "Entsteht von selbst, sobald du dir eine Bewerbung zuweist oder die Überprüfung startest",
         "Es heißt „Name | Sicherheitsüberprüfung vom Datum“, steht an der Bewerbung unter „Quellen & Anhänge“ und trägt "
             + "die Freigabestufe AAP. {{Name}} und {{Aktenzeichen}} werden ausgefüllt.",
-        Urgent: _enabled, Scene: ApplicationProcess.Automation);
+        Scene: ApplicationProcess.Automation);
 
     private EntryView TemplateView => new("Vorlage dafür", NameOf(_templateId) ?? "Keine", "Gilt für schriftliche Bewerbungen",
         Scene: ApplicationProcess.Automation);
@@ -64,7 +64,7 @@
         "Ohne Test, mit kleiner Überprüfung",
         "Auf der Karriereseite erscheint der Knopf „Mündliche Bewerbung“: dasselbe Formular ohne Anschreiben, danach Gespräch, "
             + "kleine Sicherheitsüberprüfung und Annahme. Ausschalten nimmt den Knopf weg, laufende Bewerbungen gehen weiter.",
-        Urgent: _oralEnabled, Scene: ApplicationProcess.Automation);
+        Scene: ApplicationProcess.Automation);
 
     private EntryView OralTemplateView => new("Vorlage für die kleine Überprüfung", NameOf(_oralTemplateId) ?? "Dieselbe",
         "Leer heißt: dieselbe Vorlage wie oben", Scene: ApplicationProcess.Automation);
