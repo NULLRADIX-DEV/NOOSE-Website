@@ -87,7 +87,9 @@ function sheet(kind, title, meta, text) {
     g.fillRect(left, 118, wide, 2);
     let y = write(title, '640 50px "Roboto Flex", sans-serif', 206, 56, 3);
     if (meta) y = write(meta, '400 24px Inter, sans-serif', y + 6, 34, 3);
-    if (text) write(text, '400 30px Inter, sans-serif', y + 36, 46, 16);
+    // every paragraph starts anew
+    y += 36;
+    for (const part of text ? text.split('\n').filter(Boolean) : []) if (y < h - 90) y = write(part, '400 30px Inter, sans-serif', y, 46, Math.floor((h - 90 - y) / 46)) + 14;
     return canvas;
 }
 
@@ -100,5 +102,6 @@ export function picture(shape, changed) {
     const key = papier ? JSON.stringify([art, title, meta, text]) : url;
     const known = cache.get(key);
     if (known) return remember(key, known);
-    return remember(key, papier ? fonts().then(() => sheet(art, title, meta, text)) : photo(url, changed));
+    return remember(key, papier ? fonts().then(() => sheet(art, title, meta, text))
+        : photo(url, changed).then(canvas => Object.assign(canvas, { folie: !!shape.folie })));
 }

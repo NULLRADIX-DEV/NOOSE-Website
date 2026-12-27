@@ -23,4 +23,5 @@ public static class ModuleImports
     public const string Vorladen = "./js/vorladen.js";
     public const string Buehne = "./nr/buehne.js";
     public const string Liste = "./nr/liste.js";
+    public const string Gespraech = "./nr/gespraech.js";
 }

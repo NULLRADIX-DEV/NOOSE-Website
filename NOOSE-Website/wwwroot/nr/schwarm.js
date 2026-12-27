@@ -284,10 +284,12 @@ export function schwarm(canvas, stage, isCalm) {
             split = 0.6;
             wake();
         },
-        show(next) {
+        show(next, snap = false) {
             shape = next;
             const placed = place();
             if (!placed) return null;
+            // a moved picture follows the hand
+            if (snap && born) for (let i = 0; i < N; i++) [x[i], y[i], b[i], s[i], ox[i], oy[i], vx[i], vy[i]] = [tx[i], ty[i], tb[i], ts[i], 0, 0, 0, 0];
             if (!born) {
                 // the first time all comes from one point
                 born = true;

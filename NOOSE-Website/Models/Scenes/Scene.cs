@@ -65,6 +65,16 @@ public static class Scenes
             Data(("url", Scene.LocalAddress(imageUrl)), ("title", Cut(title, TitleLimit)), ("note", Cut(note, TitleLimit))),
             [new SceneLabel("u", "Ganz ansehen", Action: "gross")]);
 
+    /// <summary>A photo that is a slide: the line keeps its ratio.</summary>
+    public static Scene Slide(string imageUrl, string? title = null, string? note = null)
+    {
+        var photo = Photo(imageUrl, title, note);
+        return photo with { Data = new Dictionary<string, object?>(photo.Data!, StringComparer.Ordinal) { ["folie"] = true } };
+    }
+
+    /// <summary>The network of <c>data-netz</c> with one node chosen; -1 lights all.</summary>
+    public static Scene Net(int current) => new("statistik", Data(("bild", "netz"), ("current", current)));
+
     /// <summary>A dark sheet with the start of a document.</summary>
     public static Scene Paper(string kind, string title, string? meta, string? text, bool turned, string? href)
     {

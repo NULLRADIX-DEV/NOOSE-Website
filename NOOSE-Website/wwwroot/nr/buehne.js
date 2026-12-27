@@ -4,6 +4,7 @@ import { sceneFor, spots } from './faden.js';
 import { picture } from './vorschau.js';
 import { uhr } from './uhr.js';
 import * as lage from './lage-bilder.js';
+import * as netz from './netz.js';
 
 const KNOT = '{"kind":"knoten"}';
 // room between a label and the edge of the screen
@@ -50,6 +51,7 @@ const STATISTICS = {
         return relabel(lage.glas(s.antraege, s.current), t => ({ ...t, value: lage.zahl(total), text }));
     },
     ring: s => relabel(lage.ring(s.massnahmen, s.current), t => s.current < 0 && t.value === '1' ? { ...t, text: 'Maßnahme' } : t),
+    netz: (s, at) => [netz.net(at.graph, s.current, at.view), 'netz', []],
 };
 
 function read(json) {
@@ -152,6 +154,10 @@ function stageFor(root) {
     let [page, pending, listed, still] = [null, false, false, calm()];
     let [title, titleText, decoding, cover] = [null, '', 0, null];
     let [series, spot] = [[], 0];
+    // the network: its data, how it is moved, the pointers that move it
+    let [netData, graph, view] = ['', null, netz.home()];
+    const pointers = new Map();
+    let [travelled, moving] = [0, 0];
     let told = '';
     // Enter pressed before its rows were there
     let waiting = null;
@@ -160,8 +166,10 @@ function stageFor(root) {
     function place() {
         if (!drawn) return;
         const { shape } = drawn;
-        const texts = shape.bild?.failed ? drawn.texts.filter(t => !t.action) : drawn.texts;
         const { width, height } = stage.getBoundingClientRect();
+        // the network names what is in view
+        const texts = shape.namen ? shape.namen(width, height)
+            : shape.bild?.failed ? drawn.texts.filter(t => !t.action) : drawn.texts;
         if (!width || !texts.length) return void labels.replaceChildren();
         const where = shape.orte ? shape.orte(width, height) : spots(shape, width, height);
         const narrow = shape.kind === 'netz' && phone.matches;
@@ -179,10 +187,12 @@ function stageFor(root) {
         moves.forEach((by, i) => { if (by) labels.children[i].style.marginLeft = `${by}px`; });
     }
 
-    function apply(shape, texts) {
-        const scene = swarm.show(shape);
+    function apply(shape, texts, snap = false) {
+        const scene = swarm.show(shape, snap);
         drawn = { shape, texts, scene };
         stage.style.cursor = '';
+        // fingers move the network, not the page
+        stage.style.touchAction = shape.net ? 'none' : '';
         number.hidden = !scene?.ring;
         if (scene?.ring) {
             number.textContent = scene.count;
@@ -197,16 +207,36 @@ function stageFor(root) {
         return { cube: main.querySelector('[data-bestand]')?.getAttribute('data-bestand') ?? '[]', day: slider ? +slider.value : null };
     }
 
+    // read once per data, gone with the page
+    function network() {
+        const data = main.querySelector('[data-netz]')?.getAttribute('data-netz') ?? '';
+        if (data !== netData) {
+            [netData, graph, view] = [data, data ? netz.read(data) : null, netz.home()];
+            pointers.clear();
+        }
+        return data;
+    }
+
+    function redraw() {
+        moving ||= requestAnimationFrame(() => {
+            moving = 0;
+            if (drawn?.shape.net && stage.offsetWidth) apply(drawn.shape, drawn.texts, true);
+        });
+    }
+
     function show(element) {
         const json = element?.getAttribute('data-szene') ?? KNOT;
-        const at = json.includes('"statistik"') ? context()
+        const net = network();
+        const at = json.includes('"statistik"') ? { ...context(), net, graph, view }
             : json.includes('"pfad"') ? { path: main.querySelector('[data-pfad]')?.getAttribute('data-pfad') ?? '[]' } : undefined;
-        const key = at ? `${json}\n${at.day}\n${at.cube}\n${at.path}` : json;
+        const key = at ? `${json}\n${at.day}\n${at.cube}\n${at.path}\n${at.net}` : json;
         if (key === shown || !stage.offsetWidth) return;
         shown = key;
         const token = ++wanted;
         const { shape, texts } = resolve(json, at);
         asked = shape.kind;
+        // a node chosen in the list comes into view
+        if (shape.net) netz.reveal(graph, JSON.parse(json).data.current, view, stage.offsetWidth, stage.offsetHeight);
         if (shape.kind !== 'vorschau') return void apply(shape, texts);
         picture(shape, swarm.wake).then(bild => {
             if (token === wanted && !gone) apply({ ...shape, bild }, texts);
@@ -227,6 +257,21 @@ function stageFor(root) {
             if (link.dataset.k === box?.dataset.k) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');
         }
+        markHeading();
+    }
+
+    // and the heading being read
+    function markHeading() {
+        const links = [...root.querySelectorAll('#register a[data-h]')];
+        if (!links.length) return;
+        const heads = links.map(link => document.getElementById(link.dataset.h));
+        let at = 0;
+        heads.forEach((head, i) => { if (head && head.getBoundingClientRect().top <= innerHeight * 0.45) at = i; });
+        if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = links.length - 1;
+        links.forEach((link, i) => {
+            if (i === at) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
     }
 
     // a list that says which search its rows answer
@@ -410,6 +455,7 @@ function stageFor(root) {
         }
         watchClock();
         mark(atChapter());
+        network();
         if (stage.offsetWidth) {
             show(source());
             heading();
@@ -473,9 +519,10 @@ function stageFor(root) {
     });
     on(root, 'click', event => {
         const target = event.target;
-        const jump = target.closest('#register a[data-k], #inhalt a[data-k]');
+        const jump = target.closest('#register a[data-k], #inhalt a[data-k], #register a[data-h]');
         if (jump && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
-            const box = main.querySelector(`.kapitel[data-k="${CSS.escape(jump.dataset.k)}"]`);
+            const box = jump.dataset.h ? document.getElementById(jump.dataset.h)
+                : main.querySelector(`.kapitel[data-k="${CSS.escape(jump.dataset.k)}"]`);
             // scroll without a history entry
             if (box) {
                 event.preventDefault();
@@ -505,9 +552,17 @@ function stageFor(root) {
 
     /* ---------- keys in lists ---------- */
     on(window, 'keydown', event => {
-        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
         if (gross.open || document.querySelector('.mud-dialog')) return;
         const { target, key } = event;
+        // plus, minus and zero move the network
+        if (drawn?.shape.net && ['+', '-', '0'].includes(key) && !target.matches?.('input, textarea, select')) {
+            event.preventDefault();
+            if (key === '0') Object.assign(view, netz.home());
+            else netz.zoom(view, key === '+' ? 1.3 : 1 / 1.3, stage.offsetWidth / 2, stage.offsetHeight / 2, stage.offsetWidth, stage.offsetHeight);
+            return redraw();
+        }
+        if (event.shiftKey) return;
         const search = target.id === 'q';
         // on a row the link does it
         if (key === 'Enter') {
@@ -577,8 +632,44 @@ function stageFor(root) {
         pointed = i;
         row?.dispatchEvent(new PointerEvent(i >= 0 ? 'pointerover' : 'pointerout', { bubbles: true }));
     }
+    on(stage, 'pointerdown', event => {
+        if (!drawn?.shape.net || event.button) return;
+        if (!pointers.size) travelled = 0;
+        pointers.set(event.pointerId, [event.clientX, event.clientY]);
+    });
+    const lift = event => pointers.delete(event.pointerId);
+    on(window, 'pointerup', lift);
+    on(window, 'pointercancel', lift);
+    on(stage, 'wheel', event => {
+        if (!drawn?.shape.net) return;
+        event.preventDefault();
+        const [x, y, w, h] = inStage(event);
+        netz.zoom(view, Math.exp(-event.deltaY * 0.0015), x, y, w, h);
+        redraw();
+    }, { passive: false });
+
+    // one pointer drags, two pinch
+    function drag(event) {
+        const from = pointers.get(event.pointerId);
+        const to = [event.clientX, event.clientY];
+        const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+        pointers.set(event.pointerId, to);
+        travelled += Math.hypot(to[0] - from[0], to[1] - from[1]);
+        if (other) {
+            const [x, y, w, h] = inStage(event);
+            const [before, now] = [Math.hypot(from[0] - other[0], from[1] - other[1]), Math.hypot(to[0] - other[0], to[1] - other[1])];
+            if (before) netz.zoom(view, now / before, x + (other[0] - to[0]) / 2, y + (other[1] - to[1]) / 2, w, h);
+            travelled += 10;
+        } else {
+            view.x += to[0] - from[0];
+            view.y += to[1] - from[1];
+        }
+        redraw();
+    }
+
     on(stage, 'pointermove', event => {
         const shape = drawn?.shape;
+        if (shape?.net && pointers.has(event.pointerId)) return drag(event);
         if (!shape?.tag && !shape?.treffer && shape?.kind !== 'vorschau') return;
         const [x, y, w, h] = inStage(event);
         if (shape.tag) {
@@ -602,12 +693,15 @@ function stageFor(root) {
     on(stage, 'click', event => {
         const [x, y, w, h] = inStage(event);
         const shape = drawn?.shape;
+        // the end of a drag opens nothing
+        if (shape?.net && travelled > 4) return void (travelled = 0);
         if (shape?.kind === 'vorschau' && drawn.scene?.innen(x, y)) {
             if (!shape.papier) return openLarge(shape);
             if (shape.href) return window.Blazor ? window.Blazor.navigateTo(shape.href) : location.assign(shape.href);
         }
         const hit = shape?.treffer?.(x, y, w, h) ?? -1;
-        if (hit >= 0 && event.pointerType !== 'touch') (chapter ?? main).querySelector(`[data-i="${hit}"]`)?.click();
+        // a tap on a node of the network opens it too
+        if (hit >= 0 && (shape.net || event.pointerType !== 'touch')) (chapter ?? main).querySelector(`[data-i="${hit}"]`)?.click();
         else if (!calm()) swarm.stoss(event.clientX, event.clientY);
     });
 
@@ -615,11 +709,11 @@ function stageFor(root) {
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand'] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand', 'data-netz'] });
     // chapter names may arrive later
     const side = $('register');
     if (side) observer.observe(side, { childList: true, subtree: true });
-    observer.observe(root, { attributes: true, attributeFilter: ['class', 'data-breit', 'data-view'] });
+    observer.observe(root, { attributes: true, attributeFilter: ['class', 'data-breit', 'data-gross', 'data-view'] });
     const resized = new ResizeObserver(() => {
         if (drawn && stage.offsetWidth) apply(drawn.shape, drawn.texts);
         else schedule();
@@ -638,6 +732,10 @@ function stageFor(root) {
             resized.disconnect();
             cancelAnimationFrame(queued);
             cancelAnimationFrame(scrolled);
+            cancelAnimationFrame(moving);
+            pointers.clear();
+            graph = null;
+            stage.style.touchAction = '';
             uncover();
             if (gross.open) gross.close();
             stopClock();

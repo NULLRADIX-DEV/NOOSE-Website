@@ -198,8 +198,9 @@ const scenes = {
 
     // preview: the line frames the picture, upright or wide after it
     vorschau({ bild, papier, turned }, w, h) {
-        const ratio = papier ? 0.75 : bild.width >= bild.height ? 1.36 : 0.8;
-        const wide = Math.min(w * 0.84, h * 0.8 * ratio) / 2;
+        // slides keep their own ratio
+        const ratio = papier ? 0.75 : bild.folie ? bild.width / bild.height : bild.width >= bild.height ? 1.36 : 0.8;
+        const wide = Math.min(w * (bild.folie ? 0.94 : 0.84), h * 0.8 * ratio) / 2;
         const high = wide / ratio;
         const [cx, cy, corner] = [w * 0.5, h * 0.46, papier ? 14 : 3];
         const tilt = papier ? (turned ? 0.05 : -0.05) : 0;
