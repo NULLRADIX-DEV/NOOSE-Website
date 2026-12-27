@@ -98,6 +98,11 @@ public static class PersonFacts
             yield return new FactView("Stand", $"Veraltet, {ListWording.Since(input.ChangedAt, nowUtc)} unverändert");
         }
         yield return new FactView("Aktenzeichen", input.CaseNumber);
+        // "Stand" already says it
+        if (!input.Stale)
+        {
+            yield return new FactView("Geändert", ListWording.Day(input.ChangedAt, nowUtc));
+        }
     }
 
     private static FactView Situation(PersonFactInput input, DateTime nowUtc)

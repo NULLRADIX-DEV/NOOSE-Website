@@ -9,7 +9,7 @@ public sealed record NoticeView(string Text, string? LinkText = null, string? Hr
 public static class FactSelection
 {
     /// <summary>Most facts a record head shows.</summary>
-    public const int Limit = 6;
+    public const int Limit = 9;
 
     /// <summary>The first filled candidates, in the order given.</summary>
     public static IReadOnlyList<FactView> Take(IEnumerable<FactView?> candidates, int limit = Limit)

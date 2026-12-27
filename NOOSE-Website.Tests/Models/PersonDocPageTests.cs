@@ -38,4 +38,17 @@ public sealed class PersonDocPageTests
         Assert.Equal("/personen/p%201?tab=doks&dok=d1", entry.Href);
         Assert.Equal("/personen/p%201?tab=doks", PersonDocPage.List("p 1"));
     }
+
+    [Fact]
+    public void The_list_says_which_means_were_used()
+    {
+        var marked = Doc("d1", "p1");
+        marked.Doc.TruthSerum = true;
+        marked.Doc.MemoryDeleted = true;
+
+        var entries = PersonEntries.Docs("p1", [marked, Doc("d2", "p1")]);
+
+        Assert.EndsWith(", mit Wahrheitsserum, mit Gedächtnisverlust", entries[0].Sub, StringComparison.Ordinal);
+        Assert.DoesNotContain("mit ", entries[1].Sub, StringComparison.Ordinal);
+    }
 }

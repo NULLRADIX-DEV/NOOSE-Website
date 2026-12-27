@@ -238,7 +238,7 @@ public static class PersonEntries
 
     public static List<EntryView> Affiliations(IReadOnlyList<PersonAffiliation> affiliations)
         => affiliations.Select(a => new EntryView(a.Name, a.Type == nameof(PersonGroup) ? "Gruppe" : "Fraktion",
-                string.Join(", ", new[] { a.IsSuspected ? "Verdacht" : null, a.IsLead ? "Leitung" : null, a.Role }
+                string.Join(", ", new[] { a.CaseNumber, a.IsSuspected ? "Verdacht" : null, a.IsLead ? "Leitung" : null, a.Role }
                     .Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: AffiliationHref(a), Scene: Scenes.Scenes.Figure("gruppe")))
             .ToList();
@@ -275,7 +275,11 @@ public static class PersonEntries
                 $"Ausgang: {MeasureOutcomeDisplay.Name(d.Doc.Outcome)}", d.OrgName ?? d.Doc.Faction,
             }.Where(x => !string.IsNullOrWhiteSpace(x)));
             var text = Plain(d.Doc.ReceivedInformation);
-            return new EntryView(title, date, about, text, address,
+            var marks = string.Join(", ", new[]
+            {
+                about, d.Doc.TruthSerum ? "mit Wahrheitsserum" : null, d.Doc.MemoryDeleted ? "mit Gedächtnisverlust" : null,
+            }.Where(x => x is not null));
+            return new EntryView(title, date, marks, text, address,
                 Scene: Scenes.Scenes.Paper("Dok", title, $"{date}, {about}", text, i % 2 == 1, address));
         }).ToList();
     }

@@ -73,6 +73,12 @@ public static class ApplicationListRules
            && ApplicationOverview.MatchesStream(filter.Stream, b.StreamConsent)
            && ApplicationOverview.InTabTests(filter.Stage, b.Status, attempts, now);
 
+    /// <summary>How many applications stand in each stage of the filter sheet.</summary>
+    public static IReadOnlyDictionary<ApplicationListTab, int> StageCounts(IReadOnlyList<Bewerbung> all,
+        Func<string, IReadOnlyList<ITestAttempt>?> attempts, DateTime now)
+        => ApplicationOverview.Tabs.ToDictionary(t => t,
+            t => all.Count(b => ApplicationOverview.InTabTests(t, b.Status, attempts(b.Id), now)));
+
     public static bool IsMine(string? handlerId, string? meId) => !string.IsNullOrEmpty(meId) && handlerId == meId;
 
     public static string Group(Bewerbung b, string? meId)

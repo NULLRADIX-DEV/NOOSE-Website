@@ -62,7 +62,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
                     "kapitel-umfeld", "kapitel-orte", "kapitel-verlauf", "kapitel-unterlagen",
                 ],
                 order);
-            Assert.InRange(await page.Locator("#inhalt .fakten > div").CountAsync(), 1, 6);
+            Assert.InRange(await page.Locator("#inhalt .fakten > div").CountAsync(), 1, 9);
         }
         finally
         {

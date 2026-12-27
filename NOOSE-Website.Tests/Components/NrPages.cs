@@ -13,7 +13,7 @@ public static class NrPages
         "Components/Pages/Dashboard/HonoursChapter.razor", "Components/Pages/Dashboard/PartnerChapter.razor",
         "Components/People/Nr/LookBuilder.razor", "Components/Pages/People/PersonDetail.razor",
         "Components/People/Nr/PersonOverview.razor", "Components/People/Nr/PersonSectionView.razor",
-        "Components/Common/Nr/RecordSearchView.razor", "Components/Common/Nr/NoteSheet.razor",
+        "Components/Common/Nr/RecordSearchView.razor", "Components/Common/Nr/CompromisedNotice.razor", "Components/Common/Nr/NoteSheet.razor",
         "Components/Common/Nr/FieldSheet.razor", "Components/People/Nr/PersonProfileChapter.razor",
         "Components/People/Nr/PersonHazardChapter.razor", "Components/People/Nr/PersonTiesChapter.razor",
         "Components/People/Nr/PersonPlacesChapter.razor", "Components/People/Nr/PersonHistoryChapter.razor",

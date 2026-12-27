@@ -229,6 +229,7 @@
         var parameters = new DialogParameters<ApplicationFilterDialog>
         {
             { x => x.Filter, _filter },
+            { x => x.Counts, _all is null ? null : ApplicationListRules.StageCounts(_all, TestsOf, DateTime.UtcNow) },
             { x => x.Picked, value => picked = value },
         };
         var dialog = await DialogService.ShowAsync<ApplicationFilterDialog>(null, parameters, FormSheet.Options);

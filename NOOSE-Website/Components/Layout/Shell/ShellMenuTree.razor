@@ -23,7 +23,7 @@
                 }
                 <li>
                     <details name="bereich" open="@(Page?.Area == area)">
-                        <summary>@Label(NavAreaCatalog.Name(area), 0)</summary>
+                        <summary>@Label(NavAreaCatalog.Name(area), Sum(entries))</summary>
                         <ul>
                             @foreach (var entry in entries)
                             {
@@ -37,7 +37,7 @@
             {
                 <li>
                     <details name="bereich" open="@(Page?.Area == NavArea.Hilfe)">
-                        <summary>@Label("Hilfe und Nachschlagen", 0)</summary>
+                        <summary>@Label("Hilfe und Nachschlagen", Sum(help))</summary>
                         <ul>
                             @foreach (var entry in help)
                             {
@@ -71,6 +71,9 @@
     // fixed, like row one
     private IEnumerable<NavEntry> Fixed
         => NavAreaCatalog.ListedEntries(NavArea.Primary).Where(e => e.Section == NavSection.Primary || Viewer.Allowed(e));
+
+    // as the header counts an area
+    private int Sum(IEnumerable<NavEntry> entries) => entries.Sum(e => Badges.Count(e, Viewer.Allowed));
 
     private NavEntry? Page => Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri));
 

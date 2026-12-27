@@ -1,0 +1,27 @@
+@* Every abduction that compromises a record, in one sentence; the link leads to the first. *@
+@using NOOSE_Website.Models.Abductions
+
+@if (Sources.Count > 0)
+{
+    var first = Sources[0];
+    var others = string.Concat(Sources.Skip(1).Select(s => s.AbductionCaseNumber).Distinct()
+        .Where(n => n != first.AbductionCaseNumber).Select(n => ", " + n));
+    <p class="lead">
+        <span class="alarm">Kompromittiert</span> durch
+        @if (Linked)
+        {
+            <text><a href="@($"/entfuehrungen/{first.AbductionId}")">@first.AbductionCaseNumber</a>@others</text>
+        }
+        else
+        {
+            @(first.AbductionCaseNumber + others)
+        }
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CompromisedRecord> Sources { get; set; } = [];
+
+    /// <summary>Partners read the numbers without a way to the files.</summary>
+    [Parameter] public bool Linked { get; set; }
+}

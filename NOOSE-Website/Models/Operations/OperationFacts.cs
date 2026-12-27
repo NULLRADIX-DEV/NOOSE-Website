@@ -34,7 +34,7 @@ public static class OperationFacts
     private const string Open = "Offen";
 
     public static OperationHeadFacts Choose(OperationFactInput input, DateTime nowUtc)
-        => new(Notices(input, nowUtc), FactSelection.Take(Candidates(input)));
+        => new(Notices(input, nowUtc), FactSelection.Take(Candidates(input, nowUtc)));
 
     /// <summary>"28.12., 04:00 Uhr", with the year when it differs.</summary>
     public static string? Moment(DateTime? utc)
@@ -65,7 +65,7 @@ public static class OperationFacts
     }
 
     // the order is the priority: what no longer fits drops from the end
-    private static IEnumerable<FactView?> Candidates(OperationFactInput input)
+    private static IEnumerable<FactView?> Candidates(OperationFactInput input, DateTime nowUtc)
     {
         yield return new FactView("Status", OperationStatusDisplay.Name(input.Status));
         yield return new FactView("Beginn", Moment(input.Start) ?? Open);
@@ -78,6 +78,11 @@ public static class OperationFacts
         if (input.Classification != Classification.Unknown)
         {
             yield return new FactView("Einstufung", ClassificationDisplay.Name(input.Classification));
+        }
+        // the stale sentence already says it
+        if (!input.Stale)
+        {
+            yield return new FactView("Geändert", ListWording.Day(input.ChangedAt, nowUtc));
         }
     }
 }

@@ -62,7 +62,7 @@ public sealed class OperationRecordTests(E2EFixture fixture)
                 ],
                 order);
             await Assertions.Expect(page.Locator("#inhalt .fakten dt"))
-                .ToHaveTextAsync(new[] { "Status", "Beginn", "Ende", "Ort", "Leitung", "Freigabe" });
+                .ToHaveTextAsync(new[] { "Status", "Beginn", "Ende", "Ort", "Leitung", "Freigabe", "Einstufung", "Geändert" });
             await Assertions.Expect(page.Locator("#kapitel-beweise")).ToContainTextAsync("Protokoll 1");
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
             await KeepAsync(page, "ueberblick");

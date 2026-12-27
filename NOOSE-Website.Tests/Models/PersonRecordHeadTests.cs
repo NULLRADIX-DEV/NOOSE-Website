@@ -23,15 +23,24 @@ public sealed class PersonRecordHeadTests
         => PersonFacts.Choose(input, Now).Facts.Select(f => f.Label).ToArray();
 
     [Fact]
-    public void Six_facts_stand_in_a_fixed_order()
-        => Assert.Equal(["Lage", "Gefährdung", "Einstufung", "Freigabe", "Gruppe", "Zuletzt"], Labels(Full()));
+    public void Nine_facts_stand_in_a_fixed_order()
+        => Assert.Equal(["Lage", "Gefährdung", "Einstufung", "Freigabe", "Gruppe", "Zuletzt", "Aktenführung",
+            "Aktenzeichen", "Geändert"], Labels(Full()));
+
+    [Fact]
+    public void A_fully_filled_person_still_shows_keeper_age_and_case_number()
+    {
+        var facts = PersonFacts.Choose(Full() with { Stale = true, ChangedAt = Now.AddDays(-200) }, Now).Facts;
+
+        Assert.Equal(["Aktenführung", "Stand", "Aktenzeichen"], facts.Skip(6).Select(f => f.Label).ToArray());
+    }
 
     [Fact]
     public void An_empty_record_leaves_no_blank_or_unknown_fact()
     {
         var head = PersonFacts.Choose(new PersonFactInput { CaseNumber = "P-2", ChangedAt = Now }, Now);
 
-        Assert.Equal(["Lage", "Aktenzeichen"], head.Facts.Select(f => f.Label).ToArray());
+        Assert.Equal(["Lage", "Aktenzeichen", "Geändert"], head.Facts.Select(f => f.Label).ToArray());
         Assert.Equal("Auf freiem Fuß", head.Facts[0].Value);
         Assert.Empty(head.Notices);
     }

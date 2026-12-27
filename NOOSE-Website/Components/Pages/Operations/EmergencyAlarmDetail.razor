@@ -140,6 +140,7 @@ else
             // the ticking content replaces this while the alarm is open
             new(RemainingLabel, s.IsOpen ? AlarmWording.Countdown(_alarm.Expiry - DateTime.UtcNow) : "Beendet"),
             new("Kommen", $"{s.Coming}"),
+            new("Kommen nicht", $"{s.NotComing}"),
             new("Ohne Antwort", $"{s.Open}"),
             new("Dringlichkeit", s.IsEmergency ? "Gefahr im Verzug" : null),
             new("Einstufung", s.IsClassified ? "Verschlusssache" : null),

@@ -189,20 +189,9 @@ else
         {
             <p class="lead">@notice.Text</p>
         }
-        @if (_header is { Compromises.Count: > 0 })
+        @if (_header is not null)
         {
-            var source = _header.Compromises[0];
-            <p class="lead">
-                <span class="alarm">Kompromittiert</span> durch
-                @if (_isPartner)
-                {
-                    @source.AbductionCaseNumber
-                }
-                else
-                {
-                    <a href="@($"/entfuehrungen/{source.AbductionId}")">@source.AbductionCaseNumber</a>
-                }
-            </p>
+            <CompromisedNotice Sources="_header.Compromises" Linked="!_isPartner" />
         }
         @if (_operation.SecrecyLevel == DocumentClassification.Sap)
         {

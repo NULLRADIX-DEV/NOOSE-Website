@@ -135,7 +135,7 @@ public sealed class OperationRecordTests
     }
 
     [Fact]
-    public void Six_facts_stand_in_the_order_of_the_overview()
+    public void The_facts_stand_in_the_order_of_the_overview()
     {
         var facts = OperationFacts.Choose(new OperationFactInput
         {
@@ -143,8 +143,22 @@ public sealed class OperationRecordTests
             Classification = Classification.SuspicionCase, ChangedAt = Now,
         }, Now).Facts;
 
-        Assert.Equal(new[] { "Status", "Beginn", "Ende", "Ort", "Leitung", "Freigabe" }, facts.Select(f => f.Label));
+        Assert.Equal(new[] { "Status", "Beginn", "Ende", "Ort", "Leitung", "Freigabe", "Einstufung", "Geändert" },
+            facts.Select(f => f.Label));
         Assert.Equal("Offen", facts[2].Value);
+    }
+
+    [Fact]
+    public void A_fully_filled_operation_still_shows_its_classification()
+    {
+        var facts = OperationFacts.Choose(new OperationFactInput
+        {
+            Status = OperationStatus.Completed, Start = Now.AddDays(-2), End = Now.AddDays(-1), Place = "Kai",
+            Leads = ["Falke"], Secrecy = DocumentClassification.Leadership,
+            Classification = Classification.SuspicionCase, ChangedAt = Now, Stale = true,
+        }, Now).Facts;
+
+        Assert.Equal("Einstufung", facts[^1].Label);
     }
 
     [Fact]
@@ -152,7 +166,7 @@ public sealed class OperationRecordTests
     {
         var facts = OperationFacts.Choose(new OperationFactInput { IsPartner = true, ChangedAt = Now }, Now).Facts;
 
-        Assert.Equal(new[] { "Status", "Beginn", "Ende" }, facts.Select(f => f.Label));
+        Assert.Equal(new[] { "Status", "Beginn", "Ende", "Geändert" }, facts.Select(f => f.Label));
     }
 
     [Fact]
