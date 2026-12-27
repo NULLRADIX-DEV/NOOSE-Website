@@ -60,7 +60,7 @@ function photo(url, changed) {
 function sheet(kind, title, meta, text) {
     const canvas = Object.assign(document.createElement('canvas'), { width: 780, height: 1040 });
     const g = canvas.getContext('2d');
-    const w = canvas.width;
+    const [w, h] = [canvas.width, canvas.height];
     const [left, wide] = [76, w - 152];
     g.fillStyle = '#1b1b1e';
     g.fillRect(0, 0, w, canvas.height);

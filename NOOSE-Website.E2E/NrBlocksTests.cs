@@ -191,4 +191,27 @@ public sealed class NrBlocksTests(E2EFixture fixture)
             await page.Context.CloseAsync();
         }
     }
+
+    [E2EFact]
+    public async Task A_sheet_of_paper_is_drawn_with_its_paragraphs()
+    {
+        var page = await OpenAsync(1440, 900);
+        try
+        {
+            var size = await page.EvaluateAsync<string>("""
+                async () => {
+                  const { picture } = await import('/nr/vorschau.js');
+                  const text = `${'Wort '.repeat(200)}\nZweiter Absatz`;
+                  const canvas = await picture({ papier: true, art: 'Dok', title: 'Verhör', meta: '15.12.', text });
+                  return `${canvas.width}x${canvas.height}`;
+                }
+                """);
+
+            Assert.Equal("780x1040", size);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
 }
