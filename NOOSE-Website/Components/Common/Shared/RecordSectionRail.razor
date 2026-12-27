@@ -110,6 +110,7 @@ else
 
     private IDisposable? _published;
     private string? _publishedAs;
+    private bool _disposed;
 
     /// <summary>Keeps the rail mounted but out of sight, e.g. while a page shows search results in its place.</summary>
     /// <remarks>Mounted rather than removed: a rail built anew reads ?tab= from <see cref="NavigationManager.Uri"/>,
@@ -172,6 +173,7 @@ else
 
     public void Dispose()
     {
+        _disposed = true;
         Nav.LocationChanged -= OnLocationChanged;
         _published?.Dispose();
     }
@@ -179,7 +181,8 @@ else
     // only on change, else it loops
     private void PublishSections()
     {
-        if (Shell is null)
+        // children unregister after the rail left
+        if (Shell is null || _disposed)
         {
             return;
         }
@@ -210,6 +213,8 @@ else
         {
             _sections.Add(section);
             _redraw = true;
+            // the prerender has no after-render
+            PublishSections();
         }
     }
 
@@ -218,11 +223,16 @@ else
         if (_sections.Remove(section))
         {
             _redraw = true;
+            PublishSections();
         }
     }
 
     // a section's badge changed while the rail was rendering it
-    internal void Redraw() => _redraw = true;
+    internal void Redraw()
+    {
+        _redraw = true;
+        PublishSections();
+    }
 
     // children register and update while this component is already rendering, so redraw once they are all in
     protected override async Task OnAfterRenderAsync(bool firstRender)

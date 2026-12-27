@@ -106,7 +106,7 @@
         {
             foreach (var kind in Trash.Kinds)
             {
-                _commands.Add(new PaletteItem($"Papierkorb · {kind.Label}", null, Icons.Material.Filled.Delete, $"/papierkorb?tab={kind.Key}"));
+                _commands.Add(new PaletteItem($"Papierkorb, {kind.Label}", null, Icons.Material.Filled.Delete, $"/papierkorb?tab={kind.Key}"));
             }
         }
     }

@@ -89,6 +89,10 @@ else
 
     private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
 
+    // the prerender has no after-render
+    protected override void OnParametersSet() => PublishSections();
+
+    // badge counts arrive later
     protected override void OnAfterRender(bool firstRender) => PublishSections();
 
     // only on change

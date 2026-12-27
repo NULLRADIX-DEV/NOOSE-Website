@@ -125,6 +125,33 @@ public sealed class ShellTests(E2EFixture fixture)
         }
     }
 
+    // plain request, no script; record pages load in the circuit only
+    [E2ETheory]
+    [InlineData("/einstellungen?tab=discord", "/einstellungen?tab=discord")]
+    [InlineData("/administration", "/administration")]
+    [InlineData("/administration/agents", "/administration/agents")]
+    public async Task Side_list_is_there_before_any_script(string route, string current)
+    {
+        var page = await fixture.NewPageAsync(Width, Height);
+        try
+        {
+            // signs the context in
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            var response = await page.APIRequest.GetAsync(route);
+            Assert.True(response.Ok, $"{route}: {response.Status}");
+
+            var side = Regex.Match(await response.TextAsync(), "<aside id=\"register\".*?</aside>", RegexOptions.Singleline).Value;
+            var links = Regex.Matches(side, "<a href=\"/(einstellungen\\?tab=|administration)").Count;
+            Assert.True(links > 5, $"{route}: nur {links} Abschnitte in der ersten Auslieferung");
+            Assert.Single(Regex.Matches(side, "aria-current=\"page\""));
+            Assert.Contains($"<a href=\"{current}\" aria-current=\"page\"", side);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2ETheory]
     [InlineData(1, "/dashboard", "/meine-schicht")]
     [InlineData(2, "/personen", "/drogenrouten")]
