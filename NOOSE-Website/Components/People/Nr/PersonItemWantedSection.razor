@@ -180,7 +180,8 @@
 
     private void Toggle(EntryView entry)
     {
-        var at = _shown.IndexOf(entry);
+        // two entries may read the same
+        var at = _shown.FindIndex(e => ReferenceEquals(e, entry));
         if (at < 0 || at >= _rows.Count)
         {
             return;

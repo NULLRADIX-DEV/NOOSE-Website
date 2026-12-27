@@ -61,7 +61,8 @@
 
     private Task EditAsync(EntryView entry)
     {
-        var at = _entries.IndexOf(entry);
+        // two entries may read the same
+        var at = _entries.FindIndex(e => ReferenceEquals(e, entry));
         return MayInline && at >= 0 && at < _rows.Count ? OpenAsync(_rows[at]) : Task.CompletedTask;
     }
 
