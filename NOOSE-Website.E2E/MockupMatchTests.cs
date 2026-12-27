@@ -30,7 +30,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
 
     // first rendered match per selector, null when there is none
     private const string ReadScript = """
-        selectors => Object.fromEntries(selectors.map(selector => {
+        selectors => JSON.stringify(Object.fromEntries(selectors.map(selector => {
           const el = [...document.querySelectorAll(selector)].find(e => {
             const r = e.getBoundingClientRect();
             return r.width > 0 || r.height > 0;
@@ -47,7 +47,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
             top: r.top,
             height: r.height
           }];
-        }))
+        })))
         """;
 
     // endless animations never finish
@@ -87,8 +87,11 @@ public sealed class MockupMatchTests(E2EFixture fixture)
             await SettleAsync(browser);
 
             var expected = MockupValues.For(page);
-            var raw = await browser.EvaluateAsync<JsonElement>(ReadScript, expected.Select(v => v.Selector).ToArray());
-            var shown = raw.Deserialize<Dictionary<string, ShownElement?>>(_json)!;
+            // the notice of the demo mode moves everything below it
+            await browser.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+            // as text, objects come with reference marks
+            var raw = await browser.EvaluateAsync<string>(ReadScript, expected.Select(v => v.Selector).ToArray());
+            var shown = JsonSerializer.Deserialize<Dictionary<string, ShownElement?>>(raw, _json)!;
             var differences = expected.SelectMany(v => v.Differences(shown[v.Selector])).ToList();
             // Assert.Empty would cut the list
             Assert.True(differences.Count == 0, $"{path}:\n{string.Join('\n', differences)}");

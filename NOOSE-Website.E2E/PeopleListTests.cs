@@ -151,6 +151,25 @@ public sealed class PeopleListTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task The_pages_stand_above_the_filters_with_room_between()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await Assertions.Expect(page.Locator("#register .seiten a[aria-current='page']")).ToContainTextAsync("Personen");
+            var gap = await page.EvaluateAsync<double>("""
+                () => document.querySelector('#register .wahl').getBoundingClientRect().top
+                    - document.querySelector('#register .seiten').getBoundingClientRect().bottom
+                """);
+            Assert.InRange(gap, 50, 60);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task An_old_address_shows_its_preset_and_a_combination_is_ones_own()
     {
         var page = await OpenAsync(Route + "?einstufung=ReviewCase");

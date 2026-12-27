@@ -51,6 +51,7 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 :where(.nr) #zeile-1 { padding-right: 20rem; }
 :where(.nr) #zeile-2 { gap: 0 1.375rem; min-height: 2.125rem; font-size: 0.9375rem; }
 :where(.nr) #zeile-2:has(> :nth-child(10)) { column-gap: 1.125rem; }
+@media (max-width: 89.9rem) { :where(.nr) #zeile-2:has(> :nth-child(10)) { column-gap: 0.75rem; font-size: 0.84rem; } }
 :where(.nr) .navzeile :is(a, button) { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; padding: 0; border: 0; background: none; color: var(--mid); font: inherit; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 :where(.nr) #zeile-2 :is(a, button) { min-height: 2.125rem; }
 :where(.nr) .navzeile :is(a, button):hover, :where(.nr) .navzeile .an { color: var(--near); }
@@ -410,7 +411,7 @@ html:has(.nr) body { background: none; }
 :where(.nr) .menu div > span.ansicht button:hover { color: var(--near); }
 
 /* one line per notice, no box */
-:where(.nr) .hinweise:has(.mud-alert) { margin-top: -1.5rem; }
+:where(.nr) .hinweise:has(.mud-alert) { margin: -1.5rem 0 1rem; }
 :where(.nr) .hinweise .mud-alert { margin: 0 !important; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }
 :where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] { margin-bottom: 0.25rem !important; padding: 0 0.75rem; border-radius: 1.5rem; background: var(--near); color: var(--void); font-weight: 600; }
 :where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] .mud-button-filled { background: var(--void); color: var(--near); }

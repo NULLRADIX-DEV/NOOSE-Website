@@ -405,7 +405,7 @@
                 await module.DisposeAsync();
             }
         }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
         {
             /* circuit already gone */
         }

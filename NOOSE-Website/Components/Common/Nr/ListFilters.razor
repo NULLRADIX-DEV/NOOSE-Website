@@ -1,9 +1,13 @@
-@* "Zeigen" and "Ordnen" of a list, handed to the side list; on phones it opens under "Bereiche". *@
+@* Sibling pages, "Zeigen" and "Ordnen" of a list, handed to the side list; on phones it opens under "Bereiche". *@
+@using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 
 @code {
     /// <summary>Preset key of a combination chosen in the detailed filter.</summary>
     public const string CustomKey = "eigene";
+
+    /// <summary>The list and the pages beside it, above the filters; a single one is left out.</summary>
+    [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
 
     [Parameter, EditorRequired] public IReadOnlyList<ListPreset> Presets { get; set; } = [];
 
@@ -28,7 +32,7 @@
     protected override void OnParametersSet()
     {
         // publishing redraws the layout, so only on a change
-        var state = $"{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}";
+        var state = $"{string.Join('|', Pages)}\n{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}";
         if (state == _shown)
         {
             return;
@@ -46,6 +50,25 @@
 
     private RenderFragment Side => __builder =>
     {
+        @if (Pages.Count > 1)
+        {
+            <section class="seiten">
+                <ul>
+                    @foreach (var link in Pages)
+                    {
+                        <li>
+                            <a href="@link.Href" aria-current="@(link.Current ? "page" : null)">
+                                <span>@link.Label</span>
+                                @if (link.Count is { } number)
+                                {
+                                    <b class="@(number == 0 ? "null" : null)">@number</b>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
         <section class="wahl">
             <h2>Zeigen</h2>
             <ul>

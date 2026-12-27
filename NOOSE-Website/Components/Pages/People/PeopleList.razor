@@ -1,5 +1,6 @@
 @page "/personen"
 @using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Prefetch
 @inject IPersonService PersonService
@@ -7,6 +8,7 @@
 @inject PrefetchCache Prefetch
 @inject IDialogService DialogService
 @inject NavigationManager Nav
+@inject IAuthorizationService Access
 @inject IJSRuntime JS
 @inject ILogger<PeopleList> Logger
 
@@ -22,13 +24,12 @@
             <SavedViewButton AsPlain="true" BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <button type="button" @onclick="MergeAsync">Zusammenführen</button>
-                <a href="/papierkorb?tab=personen">Papierkorb</a>
             </AuthorizeView>
         </MoreMenu>
     </Actions>
 </ListHead>
 
-<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="PersonListOrders.All" Order="@_order"
+<ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="PersonListOrders.All" Order="@_order"
              OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
 
 <RecordRows TRow="PersonListRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="PersonListOrders.Sorts(_order)"
@@ -58,9 +59,15 @@
     private string _order = PersonListOrders.Default;
     private ClaimsPrincipal _user = new();
     private bool _partner;
+    private bool _leadership;
     private string? _meId;
     // only the first load may take the prefetched page
     private bool _fresh = true;
+
+    private IReadOnlyList<SideLink> Pages => _leadership
+        ? [new("Personen", "/personen", _counts.TryGetValue(PersonListPresets.All, out var all) ? all : null, true),
+           new("Papierkorb", "/papierkorb?tab=personen", null, false)]
+        : [];
 
     private IReadOnlyList<ListPreset> Presets => PersonListPresets.For(_partner)
         .Select(p => new ListPreset(p.Key, p.Label, _counts.TryGetValue(p.Key, out var count) ? count : null))
@@ -97,6 +104,7 @@
     {
         _user = (await AuthStateTask).User;
         _partner = _user.IsPartner();
+        _leadership = (await Access.AuthorizeAsync(_user, Policies.Leadership)).Succeeded;
         _meId = _user.GetAgentId();
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);

@@ -161,7 +161,8 @@ public sealed partial class ClearancePickerScanTests
 
     [Fact]
     public void Chips_are_drawn_in_one_place()
-        => Assert.Equal(["ClearanceChip.razor", "ClearanceFilter.razor"], AllRazor()
+        // rebuilt pages write the level as plain text
+        => Assert.Equal(["ClearanceChip.razor", "ClearanceFilter.razor", "PeopleList.razor", "PersonFilterDialog.razor"], AllRazor()
             .Where(f => f.Text.Contains("DocumentClassificationDisplay.ChipLabel(", StringComparison.Ordinal))
             .Select(f => f.Name).Order(StringComparer.Ordinal));
 

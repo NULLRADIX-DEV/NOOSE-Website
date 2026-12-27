@@ -36,7 +36,7 @@ public static class PersonListPresets
         new("fahndung", "Alle zur Fahndung", new(Wanted: true), InternalOnly: true),
         new("verdacht", "Alle Verdachtsfälle", new(Classification: Classification.SuspicionCase)),
         new("pruef", "Alle Prüffälle", new(Classification: Classification.ReviewCase)),
-        new("ohne", "Akten ohne Aktenführung", new(Keeper: KeeperFilter.Unkept), InternalOnly: true),
+        new("ohne", "Ohne Aktenführung", new(Keeper: KeeperFilter.Unkept), InternalOnly: true),
         new("alt", "Veraltete Akten", new(Recency: RecencyLevel.Stale)),
         new("archiv", "Das Archiv", new(Archive: ArchiveFilter.Only)),
     ];
