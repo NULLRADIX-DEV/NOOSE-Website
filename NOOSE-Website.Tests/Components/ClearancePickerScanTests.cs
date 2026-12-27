@@ -24,7 +24,7 @@ public sealed partial class ClearancePickerScanTests
 
     public static TheoryData<string> ServerLists => new()
     {
-        "People/PeopleList.razor", "Factions/FactionsList.razor", "Cases/CasesList.razor", "Operations/OperationsList.razor",
+        "Factions/FactionsList.razor", "Cases/CasesList.razor", "Operations/OperationsList.razor",
         "Groups/GroupsList.razor", "Parties/PartiesList.razor", "DrugRoutes/DrugRoutesList.razor",
     };
 
@@ -111,6 +111,18 @@ public sealed partial class ClearancePickerScanTests
             Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
                 StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void The_people_list_offers_only_readable_levels_and_filters_in_its_query()
+    {
+        var text = Page("People/PeopleList.razor");
+
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", _filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(_user).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains("_filter.Query(request, _meId)", text, StringComparison.Ordinal);
     }
 
     [Theory]

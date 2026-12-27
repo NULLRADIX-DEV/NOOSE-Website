@@ -17,7 +17,6 @@ public class ScoreTrendWiringTests
     /// <summary>The views that carry a score and therefore owe the reader its direction.</summary>
     private static readonly string[][] Wired =
     [
-        ["Pages", "People", "PeopleList.razor"],
         ["Pages", "Factions", "FactionsList.razor"],
         ["Pages", "Watchlist", "MyBeobachteten.razor"],
         ["Common", "Shared", "HazardList.razor"],

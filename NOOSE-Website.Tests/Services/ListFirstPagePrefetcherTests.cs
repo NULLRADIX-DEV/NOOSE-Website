@@ -7,6 +7,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Services.Prefetch;
@@ -229,7 +230,8 @@ public sealed class ListFirstPagePrefetcherTests
         };
 
         Assert.StartsWith(route + "\n{", key);
-        Assert.Contains("\"PageSize\":25", key);
+        // the rebuilt people list loads fifty
+        Assert.Contains(route == ListFirstPagePrefetcher.People ? "\"PageSize\":50" : "\"PageSize\":25", key);
         Assert.Contains("\"Archive\":0", key);
     }
 
@@ -258,7 +260,7 @@ public sealed class ListFirstPagePrefetcherTests
     public void Default_queries_follow_the_grid_markup()
     {
         var pages = ListPages();
-        var threatFirst = new[] { "PeopleList.razor", "FactionsList.razor" };
+        var threatFirst = new[] { "FactionsList.razor" };
 
         foreach (var (file, text) in pages)
         {
@@ -270,7 +272,7 @@ public sealed class ListFirstPagePrefetcherTests
                 Assert.Matches(@"x => x\.ThreatScore""[^>]*InitialDirection=""SortDirection\.Descending""", text);
             }
         }
-        Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.PeopleQuery(Leader).Request.Sorts);
+        Assert.Equal(new[] { new ListSort("zuletzt", true) }, ListFirstPagePrefetcher.PeopleQuery(Leader).Request.Sorts);
         Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.FactionsQuery().Request.Sorts);
         Assert.Empty(ListFirstPagePrefetcher.CasesQuery().Request.Sorts);
         Assert.Equal(ListDefaults.RowsPerPage, ListFirstPagePrefetcher.FirstPageSize);
@@ -285,6 +287,21 @@ public sealed class ListFirstPagePrefetcherTests
             Assert.True(text.Contains("Prefetch.TakeOrLoadAsync(", StringComparison.Ordinal), file);
             Assert.True(text.Contains("_loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(", StringComparison.Ordinal), file);
         }
+    }
+
+    [Fact]
+    public void The_people_list_takes_the_warmed_first_page_of_its_default_view()
+    {
+        var text = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Pages", "People", "PeopleList.razor"));
+
+        Assert.Contains("Prefetch.TakeOrLoadAsync(", text);
+        Assert.Contains("_fresh ? ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, query) : null", text);
+
+        // what the page builds on a bare address, with the request the list sends
+        var opened = new PersonListFilter().Query(
+            new ListRequest(0, RowPaging.PageSize, PersonListOrders.Sorts(PersonListOrders.Default), string.Empty), "lead");
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, opened),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, ListFirstPagePrefetcher.PeopleQuery(Leader)));
     }
 
     [Fact]
@@ -367,7 +384,7 @@ public sealed class ListFirstPagePrefetcherTests
         var pages = Path.Combine(SourceRoot(), "Components", "Pages");
         string[] files =
         [
-            Path.Combine("People", "PeopleList.razor"), Path.Combine("Factions", "FactionsList.razor"),
+            Path.Combine("Factions", "FactionsList.razor"),
             Path.Combine("Cases", "CasesList.razor"), Path.Combine("Operations", "OperationsList.razor"),
             Path.Combine("Groups", "GroupsList.razor"), Path.Combine("Parties", "PartiesList.razor"),
         ];

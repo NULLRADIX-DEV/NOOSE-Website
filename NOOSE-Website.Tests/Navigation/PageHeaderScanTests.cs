@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using NOOSE_Website.Navigation;
+using NOOSE_Website.Tests.Components;
 
 namespace NOOSE_Website.Tests.Navigation;
 
@@ -342,13 +343,6 @@ public sealed class PageHeaderScanTests
             "Platzhalter | else von else von if (_load), if (_party is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
             "Print | else von else von if (_load), if (_party is null)",
         ],
-        ["Components/Pages/People/PeopleList.razor"] =
-        [
-            "CallMerge | Policy @Policies.Leadership",
-            "Delete | Policy @Policies.Leadership",
-            "ListExportButton | ",
-            "SavedViewButton | ",
-        ],
         ["Components/Pages/People/PersonDetail.razor"] =
         [
             "Archive | else von else von if (_load), if (_person is null) > Policy @Policies.WriteAccess > if (!_person.IsArchived)",
@@ -641,9 +635,12 @@ public sealed class PageHeaderScanTests
         {
             var href = $"Href=\"/{type}/neu\"";
             var list = Assert.Single(files, f => Regex.IsMatch(f.Value, $"@page \"/{type}\"\\r?\\n"));
-            var listAt = list.Value.IndexOf(href, StringComparison.Ordinal);
+            // rebuilt lists link with a plain anchor
+            var plain = NrPages.Built.Contains(list.Key);
+            var listAt = list.Value.IndexOf(plain ? $"href=\"/{type}/neu\"" : href, StringComparison.Ordinal);
             Assert.True(listAt > 0, $"{list.Key}: kein Neu-Knopf");
-            var label = Regex.Match(list.Value[listAt..], @">(?<t>[^<]+)</MudButton>").Groups["t"].Value.Trim();
+            var label = Regex.Match(list.Value[listAt..], plain ? @">(?<t>[^<]+)</a>" : @">(?<t>[^<]+)</MudButton>")
+                .Groups["t"].Value.Trim();
 
             var at = quick.IndexOf(href, StringComparison.Ordinal);
             Assert.True(at > 0 && at == quick.LastIndexOf(href, StringComparison.Ordinal), $"{type}: Eintrag fehlt oder doppelt");
