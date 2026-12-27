@@ -25,20 +25,36 @@ public sealed class OperationListTests
         }
     }
 
+    [Fact]
+    public void Every_known_operation_type_has_a_figure()
+        => Assert.All(new[] { "Razzia", "Observation", "Infiltration", "Geiselrettung", "Verfolgung" },
+            type => Assert.NotEqual("lupe", OperationScenes.For(type).Kind));
+
+    // template names, demo data, compounds and spellings
     [Theory]
     [InlineData("Razzia", "tuer")]
     [InlineData("Observation", "auge")]
     [InlineData("Infiltration", "maske")]
     [InlineData("Geiselrettung", "schild")]
-    [InlineData(" verfolgung ", "ding")]
-    [InlineData("Objektschutz", "lupe")]
+    [InlineData("Verfolgung", "ding")]
+    [InlineData("Zugriff", "tuer")]
+    [InlineData("Durchsuchung", "tuer")]
+    [InlineData("Festnahme", "tuer")]
+    [InlineData("Verdeckte Ermittlung", "maske")]
+    [InlineData("Objektschutz", "schild")]
+    [InlineData("Hausdurchsuchung", "tuer")]
+    [InlineData("Fahrzeugkontrolle", "ding")]
+    [InlineData("STÜRMUNG", "tuer")]
+    [InlineData("Sturmung", "tuer")]
+    [InlineData("Ueberwachung", "auge")]
+    [InlineData(" aufklärung ", "auge")]
+    [InlineData("Gewalt", "lupe")]
+    [InlineData("Schmuggel", "lupe")]
+    [InlineData("Treffen", "lupe")]
+    [InlineData("", "lupe")]
     [InlineData(null, "lupe")]
     public void Every_type_has_a_figure(string? type, string kind)
         => Assert.Equal(kind, OperationScenes.For(type).Kind);
-
-    [Fact]
-    public void Every_known_operation_type_has_a_figure()
-        => Assert.All(OperationScenes.KnownTypes, type => Assert.DoesNotContain(OperationScenes.For(type).Kind, new[] { "lupe", "frage" }));
 
     [Fact]
     public void Every_preset_is_recognised_and_partners_get_no_own_ones()

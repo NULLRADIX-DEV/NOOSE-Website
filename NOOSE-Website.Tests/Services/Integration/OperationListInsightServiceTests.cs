@@ -69,6 +69,7 @@ public sealed class OperationListInsightServiceTests
             O("o1", OperationStatus.Planned, o =>
             {
                 o.Expiry = "Zugriff auf die Halle. Mehr folgt.";
+                o.Location = "Elysian Island";
                 o.Start = Now.AddDays(2);
             }),
             O("o2", OperationStatus.Running, o => o.Start = Now.AddDays(-5)),
@@ -167,16 +168,31 @@ public sealed class OperationListInsightServiceTests
         Assert.Null(shared.Value.Urgent);
     }
 
-    [Fact]
-    public async Task Partner_rows_leave_out_text_their_unit_hides()
+    // the unit shows the master data or nothing of it
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Partner_rows_carry_text_and_place_only_with_the_master_data(bool shown)
     {
         using var ctx = new SqliteTestContext();
         await SeedAsync(ctx);
         var policy = Substitute.For<IPartnerVisibilityPolicyService>();
+        IReadOnlySet<string> tabs = shown ? new HashSet<string> { "stammdaten" } : new HashSet<string>();
         policy.GetVisibleTabsManyAsync(default, default, default!, default!, default)
-            .ReturnsForAnyArgs(new Dictionary<string, IReadOnlySet<string>?> { ["o1"] = new HashSet<string>() });
+            .ReturnsForAnyArgs(new Dictionary<string, IReadOnlySet<string>?> { ["o1"] = tabs });
 
-        Assert.Null((await Build(ctx.Factory, policy).GetExtrasAsync(Ids, Partner()))["o1"].Summary);
+        var row = (await Build(ctx.Factory, policy).GetExtrasAsync(Ids, Partner()))["o1"];
+
+        Assert.Equal(shown ? "Zugriff auf die Halle." : null, row.Summary);
+        Assert.Equal(shown ? "Elysian Island" : null, row.Place);
+
+        // neither the list nor its export finds by place, whatever the unit shows
+        var operations = Operations(ctx.Factory);
+        var query = new OperationListFilter().Query(new ListRequest(0, 50, [], "Elysian"), "partner");
+        Assert.Empty((await operations.GetPageAsync(query, Partner())).Items);
+        Assert.Empty(await operations.GetExportAsync(query, Partner()));
+        Assert.Equal(["o1"], (await operations.GetPageAsync(query, Leader())).Items.Select(o => o.Id));
+        Assert.Equal("Elysian Island", (await Build(ctx.Factory).GetExtrasAsync(Ids, Leader()))["o1"].Place);
     }
 
     [Fact]

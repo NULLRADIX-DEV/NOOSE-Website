@@ -142,7 +142,7 @@ public sealed class EmergencyAlarmServiceTests
     // ---------- list rows ----------
 
     [Fact]
-    public async Task RowExtras_AndCount_HideClassifiedFromOthersAndAllFromPartners()
+    public async Task RowExtras_HideClassifiedFromOthersAndAllFromPartners()
     {
         using var ctx = new SqliteTestContext();
         Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"));
@@ -152,12 +152,9 @@ public sealed class EmergencyAlarmServiceTests
         var own = Assert.Single(await svc.GetRowExtrasAsync([id], Leader()));
         Assert.Equal("Davis", own.Value.Location);
         Assert.Contains(own.Value.Rows, r => r.AgentId == "lead" && r.Answer == EmergencyAlarmAnswer.Coming);
-        Assert.Equal(1, await svc.CountAsync(Leader()));
 
         Assert.Empty(await svc.GetRowExtrasAsync([id], Junior("a1")));
-        Assert.Equal(0, await svc.CountAsync(Junior("a1")));
         Assert.Empty(await svc.GetRowExtrasAsync([id], Partner()));
-        Assert.Equal(0, await svc.CountAsync(Partner()));
     }
 
     // ---------- trigger ----------

@@ -16,4 +16,5 @@ public sealed record PersonRowExtras(string? Summary, string? Seen, string? Grou
 /// <param name="Lead">Codenames of the investigation leads; never set for partners.</param>
 /// <param name="Agents">Allocated agents; none for partners.</param>
 /// <param name="Urgent">First urgent point; never set for partners.</param>
-public sealed record OperationRowExtras(string? Summary, string? Lead, int Agents, string? Urgent);
+/// <param name="Place">Where it happens; a partner gets it only with the master data shown.</param>
+public sealed record OperationRowExtras(string? Summary, string? Lead, int Agents, string? Urgent, string? Place);

@@ -457,19 +457,6 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
                 .ToList()));
     }
 
-    public async Task<int> CountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-    {
-        if (!EmergencyAlarmRules.MayRead(actor))
-        {
-            return 0;
-        }
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await OnlyReadable(db.EmergencyAlarms.AsNoTracking(), actor)
-            .OrderByDescending(a => a.TriggeredAt)
-            .Take(ListLimit)
-            .CountAsync(cancellationToken);
-    }
-
     public async Task<List<EmergencyAlarmSummary>> GetOpenForMeAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {

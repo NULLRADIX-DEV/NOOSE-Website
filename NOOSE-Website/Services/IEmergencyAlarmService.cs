@@ -43,9 +43,6 @@ public interface IEmergencyAlarmService
     Task<IReadOnlyDictionary<string, EmergencyAlarmRowExtras>> GetRowExtrasAsync(IReadOnlyList<string> alarmIds,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>How many alarms the list shows the caller.</summary>
-    Task<int> CountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
-
     /// <summary>One alarm with its answer list; null when missing or not readable.</summary>
     Task<EmergencyAlarmDetail?> GetDetailAsync(string alarmId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);

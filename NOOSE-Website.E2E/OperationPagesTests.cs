@@ -46,7 +46,8 @@ public sealed class OperationPagesTests(E2EFixture fixture)
             await page.Locator(Rows).Nth(1).HoverAsync();
             await Assertions.Expect(page.Locator(Rows).Nth(1)).ToHaveClassAsync(new Regex("aktiv"));
             await Assertions.Expect(page.Locator(Rows).Nth(1)).ToHaveAttributeAsync("data-szene", new Regex("kind"));
-            await Assertions.Expect(page.Locator("#register .seiten a[aria-current='page']")).ToContainTextAsync("Operationen");
+            // the second header row names both pages already
+            await Assertions.Expect(page.Locator("#register .seiten")).ToHaveCountAsync(0);
             await KeepAsync(page, "operationen");
         }
         finally

@@ -20,7 +20,7 @@ public enum OperationPhase
 public sealed record OperationListRow(string Id, string CaseNumber, string Title,
     IReadOnlyList<OperationListAgent> Agents, string Type, OperationStatus Status, DateTime? Start,
     Classification Classification, DocumentClassification SecrecyLevel, bool IsArchived,
-    RecencyLevel Level, DateTime Reference, string? Location = null)
+    RecencyLevel Level, DateTime Reference)
 {
     /// <summary>Codenames, leads marked as EL.</summary>
     public string AgentsText => string.Join(", ", Agents.Select(a => a.IsInvestigationLead ? $"{a.Codename} (EL)" : a.Codename));

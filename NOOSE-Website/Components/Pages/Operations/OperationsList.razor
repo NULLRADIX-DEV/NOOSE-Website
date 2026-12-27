@@ -1,21 +1,18 @@
 @page "/operationen"
 @using NOOSE_Website.Models.Lists
-@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Prefetch
 @inject IOperationService OperationService
 @inject IOperationListInsightService Insights
-@inject IEmergencyAlarmService AlarmService
 @inject PrefetchCache Prefetch
 @inject IDialogService DialogService
 @inject NavigationManager Nav
-@inject IAuthorizationService Access
 @inject IJSRuntime JS
 @inject ILogger<OperationsList> Logger
 
 <PageTitle>Operationen · FIB</PageTitle>
 
-<ListHead Title="Welcher Einsatz?" Placeholder="@(_partner ? "Name oder Ort" : "Name, Ort oder Agent")" Search="@_search"
+<ListHead Title="Welcher Einsatz?" Placeholder="@(_partner ? "Name oder Aktenzeichen" : "Name, Ort oder Agent")" Search="@_search"
           SearchChanged="SearchAsync">
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
@@ -24,11 +21,14 @@
         <MoreMenu Down="true">
             <ListExportButton AsPlain="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
             <SavedViewButton AsPlain="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <a href="/papierkorb?tab=operationen">Papierkorb</a>
+            </AuthorizeView>
         </MoreMenu>
     </Actions>
 </ListHead>
 
-<ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="OperationListOrders.All" Order="@_order"
+<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="OperationListOrders.All" Order="@_order"
              OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
 
 <RecordRows TRow="OperationListRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="OperationListOrders.Sorts(_order)"
@@ -54,13 +54,11 @@
 
     private readonly Dictionary<string, OperationRowExtras> _extras = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
-    private int? _alarms;
     private OperationListFilter _filter = new();
     private string _search = string.Empty;
     private string _order = OperationListOrders.Default;
     private ClaimsPrincipal _user = new();
     private bool _partner;
-    private bool _leadership;
     private string? _meId;
     // only the first load may take the prefetched page
     private bool _fresh = true;
@@ -68,9 +66,6 @@
     // agents are internal only
     private IReadOnlyList<ExportColumn<OperationListRow>> ExportColumns
         => _partner ? AllExportColumns.Where(c => c.Title != "Agenten").ToList() : AllExportColumns;
-
-    private IReadOnlyList<SideLink> Pages => OperationPages.Side(OperationPages.For(!_partner, _leadership), OperationPages.List,
-        _counts.TryGetValue(OperationListPresets.All, out var all) ? all : null, _alarms);
 
     private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(OperationListPresets.For(_partner), _counts);
 
@@ -106,7 +101,6 @@
     {
         _user = (await AuthStateTask).User;
         _partner = _user.IsPartner();
-        _leadership = (await Access.AuthorizeAsync(_user, Policies.Leadership)).Succeeded;
         _meId = _user.GetAgentId();
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
@@ -127,10 +121,6 @@
         try
         {
             _counts = await Insights.GetPresetCountsAsync(ViewerScope.From(_user));
-            if (!_partner)
-            {
-                _alarms = await AlarmService.CountAsync(_user);
-            }
         }
         catch (Exception ex)
         {
@@ -184,7 +174,7 @@
             ("Freigabe", FilterChoices.LevelName(row.SecrecyLevel)),
         ]);
         var when = row.IsArchived ? "Archiviert" : OperationWording.When(row.Status, row.Start, DateTime.UtcNow);
-        return new RowView(row.Id, $"/operationen/{row.Id}", row.Title, row.Type, row.Location ?? string.Empty,
+        return new RowView(row.Id, $"/operationen/{row.Id}", row.Title, row.Type, extras?.Place ?? string.Empty,
             new LevelView(OperationStatusDisplay.Name(row.Status), 0, 0), when, false, OperationGroups.Of(row.Status),
             OperationScenes.For(row.Type), preview);
     }

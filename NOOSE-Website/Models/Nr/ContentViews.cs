@@ -13,7 +13,9 @@ public sealed record UrgentView(string Title, string Sub, string? Href, bool Pre
 
 /// <summary>One labelled value; blank values are left out.</summary>
 /// <param name="Level">Bars in front of the value; the value is their word.</param>
-public sealed record FactView(string Label, string? Value, bool Urgent = false, string? Href = null, LevelView? Level = null);
+/// <param name="Scene">Picture while the fact is pointed at.</param>
+public sealed record FactView(string Label, string? Value, bool Urgent = false, string? Href = null, LevelView? Level = null,
+    Scene? Scene = null);
 
 /// <summary>One chapter of a record page; without a heading the content writes its own h1.</summary>
 public sealed record ChapterView(string Key, string Name, string? Heading = null, Scene? Scene = null);

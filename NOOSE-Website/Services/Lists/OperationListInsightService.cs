@@ -30,7 +30,7 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
             : db.Operations.OnlyVisible(db, scope);
         var rows = await visible.AsNoTracking()
             .Where(o => ids.Contains(o.Id))
-            .Select(o => new Row(o.Id, o.Expiry, o.Result, o.Legitimation, o.Status, o.Start))
+            .Select(o => new Row(o.Id, o.Expiry, o.Result, o.Legitimation, o.Status, o.Start, o.Location))
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
@@ -38,13 +38,15 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
         }
 
         var found = rows.Select(r => r.Id).ToList();
-        // partners: no agents, no hint, and no text their unit does not show
+        // partners: no agents, no hint, and no text or place their unit does not show
         if (scope.PartnerAgency is { } partner)
         {
             var tabs = await partnerPolicy.GetVisibleTabsManyAsync(partner, scope.MeId, nameof(Operation), found, cancellationToken);
-            return rows.ToDictionary(r => r.Id, r => new OperationRowExtras(
-                tabs.TryGetValue(r.Id, out var shown) && (shown is null || shown.Contains("stammdaten")) ? SummaryOf(r) : null,
-                null, 0, null));
+            return rows.ToDictionary(r => r.Id, r =>
+            {
+                var master = tabs.TryGetValue(r.Id, out var shown) && (shown is null || shown.Contains("stammdaten"));
+                return new OperationRowExtras(master ? SummaryOf(r) : null, null, 0, null, master ? r.Location : null);
+            });
         }
 
         var agents = (await db.OperationAgents.AsNoTracking()
@@ -70,7 +72,7 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
                 : string.IsNullOrWhiteSpace(r.Legitimation) ? UrgencyRules.LegitimationMissing
                 : r.Start is { } start && start > now && start <= now + UrgencyRules.OperationSoon ? UrgencyRules.StartsSoon
                 : null;
-            return new OperationRowExtras(SummaryOf(r), lead.Length == 0 ? null : lead, agents[r.Id].Count(), urgent);
+            return new OperationRowExtras(SummaryOf(r), lead.Length == 0 ? null : lead, agents[r.Id].Count(), urgent, r.Location);
         });
     }
 
@@ -98,7 +100,8 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
         return counts;
     }
 
-    private sealed record Row(string Id, string? Expiry, string? Result, string? Legitimation, OperationStatus Status, DateTime? Start);
+    private sealed record Row(string Id, string? Expiry, string? Result, string? Legitimation, OperationStatus Status, DateTime? Start,
+        string? Location);
 
     // the course of the operation, else how it ended
     private static string? SummaryOf(Row row) => ListWording.Summary(row.Expiry) ?? ListWording.Summary(row.Result);

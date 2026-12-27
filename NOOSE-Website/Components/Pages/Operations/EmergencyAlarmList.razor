@@ -2,17 +2,13 @@
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @implements IDisposable
 @using NOOSE_Website.Models.Lists
-@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Lists
 @inject IEmergencyAlarmService AlarmService
-@inject IOperationListInsightService Insights
 @inject EmergencyAlarmBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject QuickActions Actions
 @inject NavigationManager Nav
-@inject IAuthorizationService Access
 @inject IJSRuntime JS
-@inject ILogger<EmergencyAlarmList> Logger
 
 <PageTitle>Einsatzalarme · FIB</PageTitle>
 
@@ -31,7 +27,7 @@
     </Actions>
 </ListHead>
 
-<ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" />
+<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" />
 
 <RecordRows @ref="_rows" TRow="EmergencyAlarmSummary" Load="LoadAsync" View="ToView" Search="@_search" QueryKey="@Preset"
             EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
@@ -46,18 +42,13 @@
     private ClaimsPrincipal _user = new();
     private bool _mayTrigger;
     private bool _mayPing;
-    private bool _leadership;
     private bool _triggers;
     private bool _running;
     private string _search = string.Empty;
-    private int? _operations;
     private Task<Loaded>? _loading;
     private Loaded? _data;
 
     private string Preset => _running ? AlarmListPresets.Running : AlarmListPresets.All;
-
-    private IReadOnlyList<SideLink> Pages => OperationPages.Side(OperationPages.For(true, _leadership), OperationPages.Alarms,
-        _operations, _data?.Alarms.Count);
 
     private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(AlarmListPresets.Everything, Counts);
 
@@ -84,30 +75,10 @@
         _user = (await AuthStateTask).User;
         _mayTrigger = EmergencyAlarmRules.MayTrigger(_user);
         _mayPing = EmergencyAlarmRules.MayPing(_user);
-        _leadership = (await Access.AuthorizeAsync(_user, Policies.Leadership)).Succeeded;
         var query = new Uri(Nav.Uri).Query;
         _search = QueryState.Read(query, "q") ?? string.Empty;
         _running = QueryState.ReadFlag(query, "laeuft");
         Broadcaster.Modified += OnModified;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-        {
-            return;
-        }
-        // a list without numbers beats no list
-        try
-        {
-            var counts = await Insights.GetPresetCountsAsync(ViewerScope.From(_user));
-            _operations = counts.TryGetValue(OperationListPresets.All, out var all) ? all : null;
-            StateHasChanged();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Zahl der Operationen ließ sich nicht laden.");
-        }
     }
 
     private async Task<Loaded> FetchAsync()

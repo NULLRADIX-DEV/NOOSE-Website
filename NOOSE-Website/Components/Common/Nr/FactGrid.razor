@@ -1,14 +1,19 @@
 @* Labelled values side by side; a blank value leaves no empty label. *@
 
-@if (Shown.Count > 0)
+@if (_shown.Count > 0)
 {
     <dl class="fakten">
-        @foreach (var fact in Shown)
+        @for (var i = 0; i < _shown.Count; i++)
         {
-            <div>
+            var fact = _shown[i];
+            <div data-i="@(fact.Scene is null ? (int?)null : i)" data-szene="@fact.Scene?.ToAttribute()" tabindex="@(fact.Scene is null ? null : "0")">
                 <dt>@fact.Label</dt>
                 <dd>
-                    @if (Scene.LocalAddress(fact.Href) is { } href)
+                    @if (Contents is not null && Contents.TryGetValue(fact.Label, out var content))
+                    {
+                        @content
+                    }
+                    else if (Scene.LocalAddress(fact.Href) is { } href)
                     {
                         <a href="@href">@fact.Value</a>
                     }
@@ -33,5 +38,10 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
 
-    private IReadOnlyList<FactView> Shown => Facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+    /// <summary>Own content in place of a fact's value, by its label.</summary>
+    [Parameter] public IReadOnlyDictionary<string, RenderFragment>? Contents { get; set; }
+
+    private IReadOnlyList<FactView> _shown = [];
+
+    protected override void OnParametersSet() => _shown = Facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
 }
