@@ -116,7 +116,8 @@
     {
         if (Initial is null && _target is null)
         {
-            return false;
+            // the sheet stays open and says why
+            throw new InvalidOperationException("Wähle zuerst, wer beteiligt wird.");
         }
         var agentId = Initial is null ? _target?.AgentId : Initial.AgentId;
         var unitId = Initial is null ? (_target?.AgentId is null ? _target?.PartnerUnitId : null) : Initial.PartnerUnitId;
