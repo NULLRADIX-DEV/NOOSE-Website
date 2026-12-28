@@ -897,7 +897,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .kammerseite .suche .feld { width: 100%; }
 :where(.nr) .kammerseite .zurueck { align-self: flex-start; margin-bottom: 0.5rem; }
 :where(.nr) .kammerseite .eintrag.leer .t, :where(.nr) .kammerseite .eintrag.leer .m { color: var(--mid); }
-:where(.nr) .kammerseite h1.lang { font-size: 2.125rem; hyphens: auto; }
+:where(.nr) .kammerseite h1.lang { font-size: 2.125rem; }
 :where(.nr) .kammerseite .kern + .eintraege { margin-top: 1rem; }
 :where(.nr) .kammerseite .kasse { margin-top: 1rem; font-size: 0.875rem; }
 :where(.nr) .kammerseite .ding > .muted { margin-top: 0.75rem; }

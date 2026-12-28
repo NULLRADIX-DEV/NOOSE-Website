@@ -3,7 +3,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="redewechsel @Look @(Among ? "dazwischen" : null)">
+<div class="redewechsel @(Look) @(Among ? "dazwischen" : null)">
     @if (Lines is null)
     {
         <BlankLines Count="4" />

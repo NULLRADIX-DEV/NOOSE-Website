@@ -229,6 +229,6 @@ public sealed class EvidenceRoomTests
     // a partner never gets this far
     [Fact]
     public void The_page_is_for_internal_agents_only()
-        => Assert.Equal(Policies.InternalAgent,
-            typeof(EvidencePage).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>().Single().Policy);
+        => Assert.Contains(typeof(EvidencePage).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>(),
+            a => a.Policy == Policies.InternalAgent);
 }
