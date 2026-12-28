@@ -248,6 +248,20 @@ public sealed class MotionCssScanTests
     private const string MarkupPattern = @"</[A-Za-z]|^\s*@(code|page|inject)\b";
 
     [Fact]
+    public void A_lost_connection_is_told_once()
+    {
+        // blazor leaves "show" on the dialog while the next state joins it
+        var css = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Layout", "ReconnectModal.razor.css"));
+        var first = Regex.Match(css, @"\.components-reconnect-show:not\((?<later>[^)]*)\) \.components-reconnect-first-attempt-visible");
+
+        Assert.True(first.Success);
+        foreach (var state in new[] { "retrying", "failed", "paused", "resume-failed", "rejected" })
+        {
+            Assert.Contains($".components-reconnect-{state}", first.Groups["later"].Value.Split(", "));
+        }
+    }
+
+    [Fact]
     public void Razor_comment_stripping_never_removes_markup()
     {
         var offenders = Files("*.razor")
