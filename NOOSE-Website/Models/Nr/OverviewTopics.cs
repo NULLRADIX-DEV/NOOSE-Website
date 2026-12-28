@@ -11,7 +11,8 @@ public sealed record OverviewTopic(string Key, string Name, IReadOnlyList<EntryV
     SectionLink? Way = null, bool Latest = false, int Pressing = 0, string? Lead = null);
 
 /// <summary>One line of a topic: what it is, its name, a short word at the end and what the stage tells about it.</summary>
-public sealed record OverviewRow(string? Side, string Title, string? End, PreviewView Preview);
+/// <param name="Wordy">The end is a whole sentence.</param>
+public sealed record OverviewRow(string? Side, string Title, string? End, PreviewView Preview, bool Wordy = false);
 
 /// <summary>Builds the topics every record's overview has.</summary>
 public static class OverviewTopics
@@ -34,6 +35,8 @@ public static class OverviewTopics
     // longer words at the end of a line are repeated on the stage
     private const int EndLimit = 26;
     private const int PreviewLimit = 280;
+    // a sentence at the end of a line is for phones only, the stage has it on a wide screen
+    private const int WordyLimit = 40;
 
     // longer names are set smaller
     private const int NameLimit = 20;
@@ -93,7 +96,7 @@ public static class OverviewTopics
         }
         var repeated = entry.Sub is { Length: > EndLimit } ? entry.Sub : null;
         return new OverviewRow(entry.Meta, entry.Title, entry.Sub,
-            new PreviewView(entry.Title, null, [], Short(Sentences(repeated, entry.More))));
+            new PreviewView(entry.Title, null, [], Short(Sentences(repeated, entry.More))), entry.Sub is { Length: > WordyLimit });
     }
 
     /// <summary>Two texts as sentences behind each other.</summary>

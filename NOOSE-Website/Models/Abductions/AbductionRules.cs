@@ -130,7 +130,7 @@ public static class AbductionRules
         var a = row.Abduction;
         var held = a.Outcome == AbductionOutcome.StillHeld;
         var preview = new PreviewView(null, row.CompromisedActiveCount > 0
-            ? $"{row.CompromisedActiveCount} Akten kompromittiert"
+            ? row.CompromisedActiveCount == 1 ? "Eine Akte kompromittiert" : $"{row.CompromisedActiveCount} Akten kompromittiert"
             : null,
         [
             ("Täter", row.PerpetratorName ?? "unbekannt"),

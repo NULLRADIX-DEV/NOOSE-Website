@@ -17,11 +17,11 @@ public static class WantedPages
     private static readonly (string Tab, string Label, bool InternalOnly)[] All =
     [
         (Board, "Gesucht", false),
-        (Notices, "Öffentliche Ausschreibungen", true),
-        (Profiles, "Öffentliche Organisationsprofile", true),
+        (Notices, "Ausschreibungen", true),
+        (Profiles, "Organisationsprofile", true),
         (Objections, "Einsprüche", true),
         (Observations, "Observationen", false),
-        (Docs, "Vernehmungen und Maßnahmen", false),
+        (Docs, "Vernehmungen", false),
     ];
 
     /// <summary>Slugs a partner never gets.</summary>

@@ -459,7 +459,8 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
 /* on a wide screen the name of a line goes first, the word at its end takes what is left */
 @media (min-width: 56.0625rem) {
     :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, auto) minmax(5.5rem, 1fr); }
-    :where(.nr) .knapp .eintrag:not(:has(.m)) { grid-template-columns: 6.5rem minmax(0, 1fr); }
+    :where(.nr) .knapp .m.satz { display: none; }
+    :where(.nr) .knapp .eintrag:not(:has(.m:not(.satz))) { grid-template-columns: 6.5rem minmax(0, 1fr); }
     :where(.nr) .knapp .m { max-width: none; }
     :where(.nr) .sichten button { min-height: 2.25rem; }
 }

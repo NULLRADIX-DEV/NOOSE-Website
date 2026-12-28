@@ -61,6 +61,10 @@ public sealed class OverviewTopicsTests
         var note = new string('n', 60);
         Assert.Equal($"{note}. Mehr", OverviewTopics.Row(new EntryView("Okafor", "Verbündeter", note, "Mehr")).Preview.More);
 
+        // a whole sentence is not cut off at the end of a line
+        Assert.True(OverviewTopics.Row(new EntryView("Okafor", Sub: note, More: "Mehr")).Wordy);
+        Assert.False(plain.Wordy);
+
         var label = OverviewTopics.Row(new EntryView("Ergebnis", More: new string('e', 600)));
         Assert.Equal("Ergebnis", label.Side);
         Assert.Equal("Ergebnis", label.Preview.Summary);

@@ -32,9 +32,8 @@ public static class TipRecord
         var steps = TipSteps.For(tip.Status, tip.HandlerId is not null);
         var at = steps.Select((s, i) => (s, i)).Where(x => x.s.State is ProcedureStepState.Current or ProcedureStepState.Stopped)
             .Select(x => x.i).DefaultIfEmpty(steps.Count - 1).First();
-        var words = $"Schritt {at + 1} von {steps.Count}: {steps[at].Label}.";
         return TipSteps.NextStep(tip.Status, tip.HandlerId is not null) is { } next
-            ? $"{words} {next}"
+            ? $"Schritt {at + 1} von {steps.Count}: {next}"
             : $"Entschieden: {TipStatusDisplay.Name(tip.Status)}.";
     }
 

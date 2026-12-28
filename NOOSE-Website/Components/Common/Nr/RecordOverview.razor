@@ -144,7 +144,7 @@
         }
         @if (!string.IsNullOrWhiteSpace(row.End))
         {
-            <span class="m">@row.End</span>
+            <span class="m @(row.Wordy ? "satz" : null)">@row.End</span>
         }
     };
 }

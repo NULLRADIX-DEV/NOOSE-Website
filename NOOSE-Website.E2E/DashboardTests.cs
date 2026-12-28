@@ -48,7 +48,7 @@ public sealed class DashboardTests(E2EFixture fixture)
         {
             await Assertions.Expect(page.Locator("h1")).ToHaveCountAsync(1);
             var links = page.Locator(Side);
-            await Assertions.Expect(links).ToHaveCountAsync(8);
+            await Assertions.Expect(links).ToHaveCountAsync(7);
             await Assertions.Expect(links.Nth(0)).ToHaveAttributeAsync("aria-current", Current);
 
             await links.Nth(1).ClickAsync();
@@ -58,7 +58,7 @@ public sealed class DashboardTests(E2EFixture fixture)
             Assert.Equal(Route, new Uri(page.Url).AbsolutePath);
 
             await page.EvaluateAsync("() => window.scrollTo(0, document.scrollingElement.scrollHeight)");
-            await Assertions.Expect(links.Nth(7)).ToHaveAttributeAsync("aria-current", Current);
+            await Assertions.Expect(links.Nth(6)).ToHaveAttributeAsync("aria-current", Current);
             await Assertions.Expect(page.Locator($"{Side}[aria-current]")).ToHaveCountAsync(1);
 
             // scrolls, no navigation

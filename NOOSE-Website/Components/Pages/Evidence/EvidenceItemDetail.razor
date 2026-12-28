@@ -170,14 +170,14 @@ else
         var course = _course is { } events ? RecordEntries.Recent(events) : null;
         return
         [
-            new("bewegungen", "Zuletzt passiert", "Was ist zuletzt passiert?", moves?.FirstOrDefault()?.Scene ?? Scenes.Figure("kiste"),
+            new("verlauf", "Zuletzt passiert", "Was ist zuletzt passiert?", moves?.FirstOrDefault()?.Scene ?? Scenes.Figure("kiste"),
                 moves, "Noch nichts ein- oder ausgelagert.",
                 To(EvidenceRoomSections.Moves, _moves?.Count > EvidenceRecords.OverviewLimit
                     ? $"Alle {_moves.Count} Bewegungen"
                     : "Bewegungen")),
             new("notizen", "Notizen", "Was sollten Kollegen wissen?", Scenes.Figure("schrift"), notes, "Noch keine Notizen.",
                 To(EvidenceRoomSections.Notes, "Alle Notizen")),
-            new("verlauf", "Änderungen", "Was wurde geändert?", Scenes.Figure("schrift"), course, "Noch nichts geändert.",
+            new("aenderungen", "Änderungen", "Was wurde geändert?", Scenes.Figure("schrift"), course, "Noch nichts geändert.",
                 To(EvidenceRoomSections.History, "Ganzer Zeitstrahl")),
         ];
     }

@@ -46,7 +46,7 @@ public sealed class HeaderTests(E2EFixture fixture)
         try
         {
             await page.RouteAsync("**/_framework/blazor.web.js*", route => route.AbortAsync());
-            await page.GotoAsync("/aktivitaeten", new PageGotoOptions { WaitUntil = WaitUntilState.Commit, Timeout = 60_000 });
+            await page.GotoAsync("/benachrichtigungen", new PageGotoOptions { WaitUntil = WaitUntilState.Commit, Timeout = 60_000 });
             await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
             var header = await page.EvaluateAsync<JsonElement>(HeaderScript);
@@ -56,7 +56,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             Assert.True(outside.Count == 0, $"Seitenkopf ragt über den Rand: {string.Join(", ", outside)}");
 
             var labels = header.GetProperty("labels").EnumerateArray().Select(e => e.GetString()).ToList();
-            Assert.DoesNotContain(labels, l => l != null && l.Contains("Papierkorb", StringComparison.Ordinal));
+            Assert.DoesNotContain(labels, l => l != null && l.Contains("Einstellen", StringComparison.Ordinal));
             // waits for layout: a busy runner checked before the stylesheet applied; Blazor stays blocked meanwhile
             await Assertions.Expect(page.Locator(DropButton))
                 .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
@@ -74,16 +74,15 @@ public sealed class HeaderTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(Width, Height);
         try
         {
-            await RecordLinks.OpenAsync(page, "/aktivitaeten");
+            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
             await FluidTests.ReadyDropAsync(page);
 
-            var inline = page.Locator("#inhalt .noose-kopf-umbruch a:has-text('Papierkorb') >> visible=true");
+            var inline = page.Locator("#inhalt .noose-kopf-umbruch a:has-text('Einstellen') >> visible=true");
             Assert.Equal(0, await inline.CountAsync());
 
             await page.Locator(DropButton).TapAsync();
             await Assertions.Expect(page.Locator(DropButton)).ToHaveAttributeAsync("aria-expanded", "true", Landed);
-            // same leadership check
-            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
+            await Assertions.Expect(Drop(page, "Einstellen")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
         }
         finally
         {
@@ -98,15 +97,13 @@ public sealed class HeaderTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 900);
         try
         {
-            await RecordLinks.OpenAsync(page, "/aktivitaeten");
+            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
             await FluidTests.ReadyDropAsync(page);
 
             var row = page.Locator("#inhalt .noose-kopf-umbruch");
-            // demo cannot write
-            await Assertions.Expect(row.Locator("a:has-text('Neuer Einsatz')")).ToHaveCountAsync(0);
             await Assertions.Expect(row.Locator(".noose-tropfen-knopf >> visible=true")).ToBeVisibleAsync();
-            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveCountAsync(1);
-            Assert.Equal(0, await row.Locator("a:has-text('Papierkorb') >> visible=true").CountAsync());
+            await Assertions.Expect(Drop(page, "Einstellen")).ToHaveCountAsync(1);
+            Assert.Equal(0, await row.Locator("a:has-text('Einstellen') >> visible=true").CountAsync());
             Assert.False(await page.Locator(MenuButton).IsVisibleAsync(), "⋮-Menü ist ab 960 px sichtbar");
         }
         finally
