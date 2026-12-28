@@ -86,6 +86,8 @@ public static class MergedPageSections
     // sections from data
     public static readonly string[] Regulation = ["vorschriften", "aufgehoben", "papierkorb"];
 
+    public static readonly string[] Library = ["dateien"];
+
     public static readonly string[] Abductions = ["uebersicht", "kompromittiert"];
 
     public static readonly string[] Tips = ["eingang", "bearbeitung", "erledigt"];
@@ -104,7 +106,6 @@ public static class MergedPageSections
             ["/einstellungen"] = Settings,
             ["/bewerbungen"] = Recruiting,
             ["/feedback"] = Feedback,
-            ["/dienstverordnung"] = Regulation,
             ["/profil"] = Profile,
         };
 
@@ -113,6 +114,8 @@ public static class MergedPageSections
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             ["/handbuch"] = Handbook,
+            ["/dienstverordnung"] = Regulation,
+            ["/dokumente"] = Library,
             ["/fahndung"] = Wanted,
             ["/personal"] = Personnel,
             ["/tests"] = Tests,

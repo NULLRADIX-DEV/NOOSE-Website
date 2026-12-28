@@ -1,6 +1,8 @@
+@* The service regulation to read: what waits for the reader first, then one section at a time. *@
 @page "/dienstverordnung"
 @implements IAsyncDisposable
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Regulation.Nr
 @inject IRegulationService RegulationService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -10,191 +12,207 @@
 
 <PageTitle>Dienstverordnung · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Gavel"
-            Title="Dienstverordnung"
-            Subtitle="@Subtitle">
-    <Actions>
-        <MudButton Href="/dienstverordnung/druck" Target="_blank" Variant="Variant.Outlined" Color="Color.Default"
-                   StartIcon="@Icons.Material.Filled.Print">Drucken</MudButton>
-        @if (_doc?.MayManageSections == true)
+<RegulationSide Document="_doc" Place="@(Searching ? null : _place)" MayTrash="_mayTrash" />
+
+<div @ref="_marked">
+    <section class="kapitel seite dvo" data-k="0" data-szene="@Picture.ToAttribute()" aria-busy="@(_doc is null ? "true" : null)">
+        <ListHead Title="@Heading" Placeholder="Wort oder Überschrift" Search="@_search" SearchChanged="SearchAsync" Stand="@State">
+            <Actions>@Actions</Actions>
+        </ListHead>
+        @if (_doc is null)
         {
-            <AuthorizeView Policy="@Policies.LeadershipWrite" Context="write">
-                <MudButton OnClick="AddSectionAsync" Variant="Variant.Outlined" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.PlaylistAdd">Neuer Abschnitt</MudButton>
+            <BlankLines Count="6" />
+        }
+        else if (Searching)
+        {
+            <p class="kern" role="status">@Hits</p>
+            @if (_hits.Count == 0)
+            {
+                <p class="lead muted">Gesucht wird in Überschriften, Abschnitten und im Text. Jedes Wort muss vorkommen.</p>
+            }
+            <div class="dvo-suchbar">
+                @{ var start = 0; }
+                @foreach (var group in _hits)
+                {
+                    <h2 class="klein" @key="@($"{group.SectionId}:titel")">@group.Caption</h2>
+                    <EntryList @key="@(group.SectionId ?? RegulationPages.Repealed)" Items="Found(group)" From="@start" />
+                    start += group.Paragraphs.Count;
+                }
+            </div>
+        }
+        else if (_doc.Sections.Count == 0 && _doc.Repealed.Count == 0 && _place.Show != RegulationShow.Trash)
+        {
+            <p class="kern">Die Dienstverordnung ist noch leer.</p>
+            <p class="lead muted">Das Board legt Abschnitte an, die Führung füllt sie mit Absätzen.</p>
+        }
+        else if (_place.Show == RegulationShow.Overview)
+        {
+            @Overview(_doc)
+        }
+        else if (_place.Show == RegulationShow.Repealed)
+        {
+            <p class="lead">Diese Absätze gelten nicht mehr. Niemand muss sie zur Kenntnis nehmen, sie bleiben zum Nachlesen hier.</p>
+        }
+        else if (_place.Show == RegulationShow.Trash)
+        {
+            <AuthorizeView Policy="@Policies.LeadershipPage" Context="trash">
+                <RegulationTrash User="_user" MayRestore="_restorable.Contains" Restored="LoadAsync" />
             </AuthorizeView>
         }
-    </Actions>
-</PageHeader>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_doc is null || (_doc.Sections.Count == 0 && _doc.Repealed.Count == 0))
-{
-    <EmptyState Icon="@Icons.Material.Filled.Gavel" Title="Die Dienstverordnung ist noch leer"
-                Text="Das Board legt Abschnitte über „Neuer Abschnitt“ an, die Führung füllt sie mit Absätzen." />
-}
-else
-{
-    @if (_doc.OpenCount > 0)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap" Spacing="2">
-                <span>
-                    @(_doc.OpenCount == 1 ? "1 Absatz ist neu oder geändert und wartet" : $"{_doc.OpenCount} Absätze sind neu oder geändert und warten") auf deine Kenntnisnahme.
-                    Sie sind unten markiert.
-                </span>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ack">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.DoneAll"
-                               OnClick="AcknowledgeAllAsync" Disabled="_acknowledging">Alle gelesen</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </MudAlert>
-    }
-
-    <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Placeholder="In der Dienstverordnung suchen…"
-                  Immediate="true" DebounceInterval="250" Clearable="true" Adornment="Adornment.Start"
-                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense"
-                  Class="mb-4 noose-filter-feld" aria-label="In der Dienstverordnung suchen" />
-    @* always in the DOM, so a screen reader hears the first count too, not only later changes *@
-    <div role="status" aria-live="polite" class="noose-sr-only">@StatusText</div>
-
-    @if (_terms.Count > 0)
-    {
-        @SearchResults()
-    }
-    <RecordSectionRail @ref="_rail" Hidden="@(_terms.Count > 0)" Class="dvo-rail">
-        @* all sections in one tab, one below the other; the contents list jumps to a section *@
-        <RecordSection Slug="vorschriften" Label="Vorschriften" Icon="@Icons.Material.Filled.Article"
-                       Group="Dienstverordnung" Badge="@(_doc.OpenCount > 0 ? _doc.OpenCount : null)">
-            <MudStack Spacing="6">
-                @if (_doc.Sections.Count > 1)
-                {
-                    <nav aria-label="Inhalt der Dienstverordnung">
-                        <MudText Typo="Typo.subtitle2" Class="mb-1">Inhalt</MudText>
-                        <MudStack Spacing="0">
-                            @foreach (var section in _doc.Sections)
-                            {
-                                @* a plain anchor: the click scrolls in place, the href keeps it a keyboard-reachable link *@
-                                <a href="@($"#{SlugOf(section.Id)}")" class="mud-typography mud-typography-body2 mud-link mud-primary-text"
-                                   @onclick="@(() => ScrollToSection(section.Id))" @onclick:preventDefault="true">
-                                    @SectionRailLabel(section)@(section.OpenCount > 0 ? $" · {section.OpenCount} neu" : string.Empty)
-                                </a>
-                            }
-                        </MudStack>
-                    </nav>
-                }
-                @foreach (var section in _doc.Sections)
-                {
-                    <section id="@SlugOf(section.Id)" tabindex="-1" @key="section.Id">
-                        @SectionBody(section)
-                    </section>
-                }
-            </MudStack>
-        </RecordSection>
-        @if (_doc.Repealed.Count > 0)
+        else if (_place.Section is { Paragraphs.Count: 0 })
         {
-            <RecordSection Slug="aufgehoben" Label="Aufgehoben" Icon="@Icons.Material.Filled.Block" Group="Weiteres">
-                <MudStack Spacing="3">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        Aufgehobene Absätze gelten nicht mehr. Niemand muss sie zur Kenntnis nehmen, sie bleiben zum Nachlesen hier.
-                    </MudText>
-                    @foreach (var p in _doc.Repealed)
-                    {
-                        @ParagraphBlock(p, null, 0, 0)
-                    }
-                </MudStack>
-            </RecordSection>
+            <p class="lead muted">Dieser Abschnitt hat noch keine Absätze.</p>
         }
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="trash">
-            <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete" Group="Weiteres">
-                <TrashPanel Kind="dienstverordnung" CanRestore="@(item => _restorable.Contains(item.Id))" />
-            </RecordSection>
-        </AuthorizeView>
-    </RecordSectionRail>
-}
+    </section>
+    @if (Shown is { } shown)
+    {
+        @for (var i = 0; i < shown.Count; i++)
+        {
+            var paragraph = shown[i];
+            <RegulationText @key="paragraph.Id" Row="paragraph" User="_user" Number="@(i + 1)" Scene="RegulationPages.Cards(shown, i)" First="@(i == 0)" Last="@(i == shown.Count - 1)"
+                            Busy="@(_busy || _acknowledging)" Acknowledge="() => AcknowledgeAsync(paragraph)" Move="by => MoveParagraphAsync(paragraph, by)" />
+        }
+        @if (_place.Section is { } section)
+        {
+            var (before, after) = RegulationPages.Neighbours(_doc!, section);
+            <nav class="weiter dvo-weiter" aria-label="Weiterlesen">
+                @if (before is not null)
+                {
+                    <a href="@RegulationPages.OfSection(before.Id)" rel="prev">Davor: @before.Title</a>
+                }
+                @if (after is not null)
+                {
+                    <a href="@RegulationPages.OfSection(after.Id)" rel="next">Danach: @after.Title</a>
+                }
+            </nav>
+        }
+    }
+</div>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
+    private const string Waiting = "neu";
+    private const string Latest = "geaendert";
+    private const string Chapters = "abschnitte";
+
+    private ClaimsPrincipal _user = new();
+    private bool _mayTrash;
     private bool _acknowledging;
     private bool _busy;
     private RegulationDocument? _doc;
+    private RegulationPlace _place = new(RegulationShow.Overview);
+    private string? _topic;
     // trash rows this reader may restore; the service decides, the button only mirrors it
-    private HashSet<string> _restorable = new();
+    private HashSet<string> _restorable = [];
 
     // in-page search: the document is already loaded, so the filter runs here (RegulationTextSearch)
     private string _search = string.Empty;
     private IReadOnlyList<string> _terms = [];
     private List<RegulationSearchGroup> _hits = [];
-    private Dictionary<string, string> _folded = new();
-    private ElementReference _resultsRef;
+    private Dictionary<string, string> _folded = [];
+    // a hit was opened: its words stay marked in the text
+    private bool _opened;
+    private (string? Tab, string? Section, string? Paragraph, string? Search) _query;
+    private bool _read;
+
+    private ElementReference _marked;
     private string? _highlighted;
     private string? _scrollTo;
-    private string? _focusHandled;
+    // what the reader had before them
+    private string? _before;
     private IJSObjectReference? _module;
-    private RecordSectionRail? _rail;
 
-    /// <summary>Paragraph to scroll to on arrival (<c>?tab=…&amp;absatz=…</c>); a search hit's jump links here.</summary>
-    /// <remarks>In the URL rather than a field: the jump navigates, and the page may be built anew on the way.</remarks>
-    [SupplyParameterFromQuery(Name = "absatz")] public string? FocusParagraph { get; set; }
+    private bool Searching => _terms.Count > 0 && !_opened;
 
-    /// <summary>Section to scroll to on arrival (<c>?abschnitt=a-…</c>); older links carried it as <c>?tab=a-…</c>.</summary>
-    [SupplyParameterFromQuery(Name = "abschnitt")] public string? FocusSection { get; set; }
+    private IReadOnlyList<RegulationParagraphRow>? Shown => _doc is null || Searching ? null : _place.Show switch
+    {
+        RegulationShow.Section => _place.Section!.Paragraphs,
+        RegulationShow.Repealed => _doc.Repealed,
+        _ => null,
+    };
 
-    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    private string Heading => Searching ? "Wo steht das?" : _place.Show switch
+    {
+        RegulationShow.Section => RegulationPages.Name(_place.Section!),
+        RegulationShow.Repealed => "Was gilt nicht mehr?",
+        RegulationShow.Trash => "Was wurde gelöscht?",
+        _ => "Wie arbeiten wir?",
+    };
 
-    /// <summary>Anchor id of a section inside the Vorschriften tab.</summary>
-    public static string SlugOf(string sectionId) => "a-" + sectionId[..Math.Min(8, sectionId.Length)];
+    private string? State => _doc is { Sections.Count: > 0 } doc && !Searching && _place.Show == RegulationShow.Overview ? RegulationPages.State(doc) : null;
 
-    /// <summary>Link to a section of the regulation; the editor links back with it.</summary>
-    public static string SectionHref(string sectionId) => $"/dienstverordnung?abschnitt={SlugOf(sectionId)}";
+    private Scene Picture => _doc is null ? Scenes.Figure("schrift")
+        : _place.Show == RegulationShow.Trash ? LeadScenes.Bin(_restorable.Count)
+        : Shown is { Count: > 0 } shown ? RegulationPages.Cards(shown)
+        : RegulationPages.Cards(_doc.Sections);
 
-    private string Subtitle => _doc?.LastChangedAt is { } at
-        ? $"Wie das FIB intern arbeitet · Stand {at.ToLocalTime():dd.MM.yyyy}"
-        : "Wie das FIB intern arbeitet";
+    private string Hits => _hits.Sum(g => g.Paragraphs.Count) switch
+    {
+        0 => "Kein Absatz passt zur Suche.",
+        1 => "1 Absatz passt zur Suche.",
+        var count => $"{count} Absätze passen zur Suche.",
+    };
 
-    private static string SectionRailLabel(RegulationSectionView section)
-        // no-break space: a wrapped label keeps its number with the first word
-        => section.IsPreamble ? section.Title : $"{section.Number}. {section.Title}";
+    private IReadOnlyList<EntryView> Found(RegulationSearchGroup group)
+        => group.Paragraphs.Select(p => new EntryView(p.Heading, p.MustAcknowledge ? "Neu für dich" : null, RegulationTextSearch.Snippet(p, _terms),
+            Href: RegulationPages.InPlace(p, _search), Urgent: p.MustAcknowledge, Scene: RegulationPages.Sheet(p))).ToList();
 
     protected override async Task OnInitializedAsync()
     {
+        Nav.LocationChanged += OnLocationChanged;
         _user = (await AuthStateTask).User;
+        // same rule as the policy of the section
+        _mayTrash = _user.IsLeadership() || _user.IsOnlyReader();
         await LoadAsync();
     }
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => ReadQuery(new Uri(Nav.Uri).Query, again: false);
+
+    // the typed words are written by replaceState, so a link back to the same place must clear them itself
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        if (!string.IsNullOrEmpty(FocusParagraph) && FocusParagraph != _focusHandled)
+        var to = new Uri(e.Location);
+        if (!to.AbsolutePath.TrimEnd('/').Equals(RegulationPages.Route, StringComparison.OrdinalIgnoreCase))
         {
-            _focusHandled = FocusParagraph;
-            _scrollTo = AnchorOf(FocusParagraph);
+            return;
         }
-        else if (string.IsNullOrEmpty(FocusParagraph)
-                 && (FocusSection ?? (Tab is { } tab && tab.StartsWith("a-", StringComparison.Ordinal) ? tab : null)) is { } section
-                 && section != _focusHandled)
+        _ = InvokeAsync(() =>
         {
-            _focusHandled = section;
-            _scrollTo = section;
-        }
+            ReadQuery(to.Query, again: true);
+            StateHasChanged();
+        });
     }
 
-    private void ScrollToSection(string sectionId)
+    /// <param name="again">A navigation counts even when it leads to the same address.</param>
+    private void ReadQuery(string query, bool again)
     {
-        _scrollTo = SlugOf(sectionId);
-        StateHasChanged();
+        var now = (QueryState.Read(query, "tab"), QueryState.Read(query, "abschnitt"), QueryState.Read(query, "absatz"), QueryState.Read(query, "q"));
+        if (_read && !again && now == _query)
+        {
+            return;
+        }
+        (_read, _query) = (true, now);
+        _search = _query.Search ?? string.Empty;
+        _opened = _query.Paragraph is not null;
+        _scrollTo = _query.Paragraph is { } paragraph ? RegulationPages.Anchor(paragraph) : null;
+        RunSearch();
+        Settle();
+    }
+
+    private void Settle()
+    {
+        if (_doc is not null)
+        {
+            _place = RegulationPages.Find(_doc, _query.Tab, _query.Section, _query.Paragraph, _mayTrash);
+        }
     }
 
     private async Task LoadAsync()
     {
-        _doc = await RegulationService.GetDocumentAsync(_user);
-        _folded = _doc.Sections.SelectMany(s => s.Paragraphs).Concat(_doc.Repealed)
+        var doc = await RegulationService.GetDocumentAsync(_user);
+        _folded = doc.Sections.SelectMany(s => s.Paragraphs).Concat(doc.Repealed)
             .ToDictionary(p => p.Id, RegulationTextSearch.FoldedText);
-        RunSearch();
         if (RegulationRules.MayManage(_user))
         {
             var standing = RegulationStanding.Of(_user);
@@ -204,178 +222,120 @@ else
                     : r.Audience is { } audience && RegulationRules.MayEditParagraph(standing, audience))
                 .Select(r => r.Id).ToHashSet();
         }
-        _load = false;
-    }
-
-    private RenderFragment SectionBody(RegulationSectionView section) => __builder =>
-    {
-        <MudStack Spacing="4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap" Spacing="2">
-                <MudText Typo="Typo.h5">@section.Caption</MudText>
-                <AuthorizeView Policy="@Policies.LeadershipWrite" Context="sectionWrite">
-                    <MudStack Row="true" Spacing="1">
-                        @if (_doc!.MayAddParagraphs)
-                        {
-                            <MudButton Href="@($"/dienstverordnung/absatz/neu?abschnitt={section.Id}")" Size="Size.Small"
-                                       Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Absatz</MudButton>
-                        }
-                        @if (_doc.MayManageSections)
-                        {
-                            <MudTooltip Text="Abschnitt umbenennen">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Disabled="_busy"
-                                               OnClick="@(() => RenameSectionAsync(section))" aria-label="Abschnitt umbenennen" />
-                            </MudTooltip>
-                            @if (!section.IsPreamble)
-                            {
-                                var numbered = _doc.Sections.Where(s => !s.IsPreamble).ToList();
-                                var at = numbered.FindIndex(s => s.Id == section.Id);
-                                <MudTooltip Text="Abschnitt nach oben">
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(_busy || at <= 0)"
-                                                   OnClick="@(() => MoveSectionAsync(section, -1))" aria-label="Abschnitt nach oben" />
-                                </MudTooltip>
-                                <MudTooltip Text="Abschnitt nach unten">
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(_busy || at >= numbered.Count - 1)"
-                                                   OnClick="@(() => MoveSectionAsync(section, 1))" aria-label="Abschnitt nach unten" />
-                                </MudTooltip>
-                            }
-                            @if (section.Paragraphs.Count == 0 && !_doc.Repealed.Any(r => r.SectionId == section.Id))
-                            {
-                                <MudTooltip Text="Leeren Abschnitt löschen">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="_busy"
-                                                   OnClick="@(() => DeleteSectionAsync(section))" aria-label="Abschnitt löschen" />
-                                </MudTooltip>
-                            }
-                        }
-                    </MudStack>
-                </AuthorizeView>
-            </MudStack>
-            @if (section.Paragraphs.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Dieser Abschnitt hat noch keine Absätze.</MudText>
-            }
-            @for (var i = 0; i < section.Paragraphs.Count; i++)
-            {
-                @ParagraphBlock(section.Paragraphs[i], section, i, section.Paragraphs.Count)
-            }
-        </MudStack>
-    };
-
-    private RenderFragment ParagraphBlock(RegulationParagraphRow p, RegulationSectionView? section, int index, int count,
-        string? jumpSlug = null) => __builder =>
-    {
-        <MudPaper Outlined="true" id="@(jumpSlug is null ? AnchorOf(p.Id) : null)" tabindex="@(jumpSlug is null ? "-1" : null)" Class="@(p.MustAcknowledge ? "pa-4 dvo-absatz dvo-absatz-offen" : "pa-4 dvo-absatz")"
-                  Style="@(p.MustAcknowledge ? "border-color: var(--mud-palette-warning);" : null)">
-            <MudStack Spacing="2">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap" Spacing="2">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                        <MudText Typo="Typo.h6" Class="dvo-suchbar">@p.Heading</MudText>
-                        <RegulationAudienceChip Audience="@p.Audience" />
-                        @if (p.MustAcknowledge)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">Neu für dich</MudChip>
-                        }
-                    </MudStack>
-                    @if (p.MayEdit && section is not null)
-                    {
-                        <AuthorizeView Policy="@Policies.LeadershipWrite" Context="paragraphWrite">
-                            <MudStack Row="true" Spacing="1">
-                                <MudTooltip Text="Neue Fassung">
-                                    <MudIconButton Icon="@Icons.Material.Filled.NoteAdd" Size="Size.Small" Href="@($"/dienstverordnung/absatz/{p.Id}/neue-fassung")"
-                                                   aria-label="Neue Fassung" />
-                                </MudTooltip>
-                                <MudTooltip Text="Nach oben">
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(_busy || index == 0)"
-                                                   OnClick="@(() => MoveParagraphAsync(p, -1))" aria-label="Absatz nach oben" />
-                                </MudTooltip>
-                                <MudTooltip Text="Nach unten">
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(_busy || index >= count - 1)"
-                                                   OnClick="@(() => MoveParagraphAsync(p, 1))" aria-label="Absatz nach unten" />
-                                </MudTooltip>
-                            </MudStack>
-                        </AuthorizeView>
-                    }
-                </MudStack>
-                @if (p.ShownValidFrom > MeetingTime.Day(DateTime.UtcNow))
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Diese Fassung gilt ab @p.ShownValidFrom.ToString("dd.MM.yyyy").
-                        @(p.ValidVersion is { } valid ? $"Bis dahin gilt Fassung {valid}." : "Bis dahin gilt keine Fassung.")
-                    </MudAlert>
-                }
-                @if (p.IsRepealed && !string.IsNullOrWhiteSpace(p.RepealReason))
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;">
-                        Aufgehoben@(p.RepealedAt is { } r ? $" am {r.ToLocalTime():dd.MM.yyyy}" : string.Empty): @p.RepealReason
-                    </MudText>
-                }
-                @* dvo-suchbar: the only text the search reads, so the only text it highlights *@
-                <div class="dvo-suchbar"><RichHtml Html="@p.ShownHtml" User="@_user" Glossary="false" /></div>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap" Spacing="2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        <MudLink Href="@($"/dienstverordnung/absatz/{p.Id}")" Typo="Typo.caption">
-                            Fassung @p.ShownVersion · gültig ab @p.ShownValidFrom.ToString("dd.MM.yyyy") · Verlauf und Vergleich
-                        </MudLink>
-                    </MudText>
-                    @if (jumpSlug is not null)
-                    {
-                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowForward"
-                                   OnClick="@(() => Jump(jumpSlug, p.Id))">Im Abschnitt zeigen</MudButton>
-                    }
-                </MudStack>
-            </MudStack>
-        </MudPaper>
-    };
-
-    private static string AnchorOf(string paragraphId) => "absatz-" + paragraphId;
-
-    private RenderFragment SearchResults() => __builder =>
-    {
-        var count = _hits.Sum(g => g.Paragraphs.Count);
-        <div @ref="_resultsRef">
-            <MudStack Spacing="4">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" aria-hidden="true">
-                    @StatusText
-                    @if (count == 0)
-                    {
-                        <span> Gesucht wird in Überschriften, Abschnittstiteln und im Text, jedes Wort muss vorkommen.</span>
-                    }
-                </MudText>
-                @foreach (var group in _hits)
-                {
-                    <MudStack Spacing="3" @key="@(group.SectionId ?? "aufgehoben")">
-                        <MudText Typo="Typo.h6" Class="dvo-suchbar">@group.Caption</MudText>
-                        @foreach (var p in group.Paragraphs)
-                        {
-                            @ParagraphBlock(p, null, 0, 0, group.SectionId is not null ? "vorschriften" : "aufgehoben")
-                        }
-                    </MudStack>
-                }
-            </MudStack>
-        </div>
-    };
-
-    private string StatusText
-    {
-        get
-        {
-            if (_terms.Count == 0)
-            {
-                return string.Empty;
-            }
-            var count = _hits.Sum(g => g.Paragraphs.Count);
-            return count switch
-            {
-                0 => "Kein Absatz passt zur Suche.",
-                1 => "1 Absatz passt zur Suche.",
-                _ => $"{count} Absätze passen zur Suche.",
-            };
-        }
-    }
-
-    private void OnSearchChanged(string? value)
-    {
-        _search = value ?? string.Empty;
+        _doc = doc;
         RunSearch();
+        Settle();
+    }
+
+    // one topic at a time: what waits, what changed, all sections
+    private RenderFragment Overview(RegulationDocument doc) => __builder =>
+    {
+        var waiting = RegulationPages.Open(doc);
+        var topic = _topic ?? (waiting.Count > 0 ? Waiting : Latest);
+        IReadOnlyList<(string Key, string Name)> topics = waiting.Count > 0
+            ? [(Waiting, "Neu für dich"), (Latest, "Zuletzt geändert"), (Chapters, "Abschnitte")]
+            : [(Latest, "Zuletzt geändert"), (Chapters, "Abschnitte")];
+        var rows = topic switch
+        {
+            Waiting => waiting,
+            Chapters => RegulationPages.Sections(doc),
+            _ => RegulationPages.Changed(doc),
+        };
+        <p class="kern">@RegulationPages.Waiting(waiting.Count)</p>
+        <div class="sichten" role="tablist" aria-label="Dienstverordnung">
+            @foreach (var (key, name) in topics)
+            {
+                <button type="button" role="tab" id="@($"sicht-{key}")" aria-controls="sicht" aria-selected="@(key == topic ? "true" : "false")" @key="key" @onclick="() => _topic = key">
+                    <span data-name="@name">@name</span>
+                    @if (key == Waiting)
+                    {
+                        <b class="alarm">@waiting.Count</b>
+                    }
+                </button>
+            }
+        </div>
+        <div role="tabpanel" id="sicht" aria-labelledby="@($"sicht-{topic}")">
+            <ul class="eintraege knapp lange-liste" @key="topic">
+                @for (var i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    <Entry @key="@($"{topic}:{row.Href}")" Item="row" Index="i" Body="@Line(row)" />
+                }
+            </ul>
+        </div>
+        @if (topic == Waiting)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="ack">
+                <div class="taten">
+                    <button type="button" class="knopf" disabled="@_acknowledging" @onclick="AcknowledgeAllAsync">Alle gelesen</button>
+                    <span class="muted">Nimmt genau die Fassungen zur Kenntnis, die hier stehen.</span>
+                </div>
+            </AuthorizeView>
+        }
+    };
+
+    private static RenderFragment Line(EntryView row) => __builder =>
+    {
+        <span class="d">@row.Meta</span>
+        <span class="t">@row.Title</span>
+        <span class="m @(row.Urgent ? "alarm" : null)">@row.Sub</span>
+    };
+
+    // the regulation as a whole on the overview, the open section on its page
+    private RenderFragment Actions => __builder =>
+    {
+        @if (_doc is { } doc && !Searching)
+        {
+            @if (_place.Section is { } section)
+            {
+                <AuthorizeView Policy="@Policies.LeadershipWrite" Context="sectionWrite">
+                    @if (doc.MayAddParagraphs)
+                    {
+                        <a class="knopf zwei" href="@($"{RegulationPages.Route}/absatz/neu?abschnitt={Uri.EscapeDataString(section.Id)}")">Neuer Absatz</a>
+                    }
+                    @if (doc.MayManageSections)
+                    {
+                        var numbered = doc.Sections.Where(s => !s.IsPreamble).ToList();
+                        var at = numbered.FindIndex(s => s.Id == section.Id);
+                        <MoreMenu Down="true" Label="Mehr zum Abschnitt">
+                            <button type="button" disabled="@_busy" @onclick="() => RenameSectionAsync(section)">Abschnitt umbenennen</button>
+                            @if (at > 0)
+                            {
+                                <button type="button" disabled="@_busy" @onclick="() => MoveSectionAsync(section, -1)">Weiter nach vorn</button>
+                            }
+                            @if (at >= 0 && at < numbered.Count - 1)
+                            {
+                                <button type="button" disabled="@_busy" @onclick="() => MoveSectionAsync(section, 1)">Weiter nach hinten</button>
+                            }
+                            @if (!section.IsPreamble && section.Paragraphs.Count == 0 && !doc.Repealed.Any(r => r.SectionId == section.Id))
+                            {
+                                <hr />
+                                <button type="button" disabled="@_busy" @onclick="() => DeleteSectionAsync(section)">Abschnitt löschen</button>
+                            }
+                        </MoreMenu>
+                    }
+                </AuthorizeView>
+            }
+            else if (_place.Show == RegulationShow.Overview)
+            {
+                @if (doc.MayManageSections)
+                {
+                    <AuthorizeView Policy="@Policies.LeadershipWrite" Context="write">
+                        <button type="button" class="knopf zwei" disabled="@_busy" @onclick="AddSectionAsync">Neuer Abschnitt</button>
+                    </AuthorizeView>
+                }
+                <a class="leise" href="@($"{RegulationPages.Route}/druck")" target="_blank">Druckansicht</a>
+            }
+        }
+    };
+
+    private async Task SearchAsync(string value)
+    {
+        _search = value;
+        _opened = false;
+        RunSearch();
+        await QueryState.WriteAsync(JS, Nav, ("tab", _query.Tab), ("abschnitt", _place.Section is { } s ? RegulationPages.Slug(s.Id) : _query.Section),
+            ("absatz", null), ("q", _search));
     }
 
     private void RunSearch()
@@ -386,26 +346,25 @@ else
             : RegulationTextSearch.Filter(_doc, p => _folded.GetValueOrDefault(p.Id) ?? string.Empty, _search);
     }
 
-    // leaves the search, opens the paragraph's section and scrolls to it once the rail has drawn it
-    private async Task Jump(string slug, string paragraphId)
-    {
-        _search = string.Empty;
-        RunSearch();
-        // set here, not via the query round trip: the same URL twice would not re-supply ?absatz=
-        _scrollTo = AnchorOf(paragraphId);
-        _focusHandled = paragraphId;
-        _rail?.Show(slug);
-        // both pairs in one write: QueryState builds on the lagging NavigationManager.Uri, a lone write would drop tab
-        await QueryState.WriteAsync(JS, Nav, ("tab", slug), ("absatz", paragraphId));
-    }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_doc is null)
+        {
+            return;
+        }
+        var now = $"{_place.Show}{_place.Section?.Id}{Searching}";
+        var top = _before is not null && _before != now && _scrollTo is null;
+        _before = now;
         try
         {
-            // the hit ids too: a reload can swap the paragraphs while the words and the count stay the same
+            if (top)
+            {
+                await JS.InvokeVoidAsync("scrollTo", new { top = 0, behavior = "instant" });
+            }
+            // the paragraphs too: a reload can swap them while the words stay the same
+            var shown = Searching ? _hits.SelectMany(g => g.Paragraphs) : Shown ?? [];
             var key = _terms.Count > 0
-                ? string.Join(' ', _terms) + "|" + string.Join(',', _hits.SelectMany(g => g.Paragraphs).Select(p => p.Id + ":" + p.ShownVersion))
+                ? $"{Searching}|{string.Join(' ', _terms)}|{string.Join(',', shown.Select(p => $"{p.Id}:{p.ShownVersion}"))}"
                 : null;
             if (key != _highlighted)
             {
@@ -417,22 +376,14 @@ else
                 }
                 else
                 {
-                    await _module.InvokeAsync<int>("highlight", _resultsRef, _terms);
+                    await _module.InvokeAsync<int>("highlight", _marked, _terms);
                 }
             }
-            if (!_load && _scrollTo is { } target)
+            if (_scrollTo is { } target)
             {
                 _scrollTo = null;
                 _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.TextSearch);
-                // the rail mounts its sections over a couple of renders; wait for the paragraph briefly
-                for (var attempt = 0; attempt < 40; attempt++)
-                {
-                    if (await _module.InvokeAsync<bool>("scrollToId", target))
-                    {
-                        break;
-                    }
-                    await Task.Delay(50);
-                }
+                await _module.InvokeAsync<bool>("scrollToId", target);
             }
         }
         catch (JSDisconnectedException)
@@ -441,13 +392,14 @@ else
         }
         catch (Exception ex) when (ex is JSException or TaskCanceledException or InvalidOperationException)
         {
-            // highlighting and scrolling are conveniences; the filtered list is already on screen
+            // highlighting and scrolling are conveniences; the text is already on screen
             Logger.LogDebug(ex, "Regulation search highlight or scroll failed");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
+        Nav.LocationChanged -= OnLocationChanged;
         if (_module is not null)
         {
             try
@@ -466,6 +418,31 @@ else
         }
     }
 
+    // the version on show, which the reader has just read
+    private async Task AcknowledgeAsync(RegulationParagraphRow paragraph)
+    {
+        if (_acknowledging)
+        {
+            return;
+        }
+        _acknowledging = true;
+        try
+        {
+            await RegulationService.AcknowledgeAsync(paragraph.Id, paragraph.ShownVersion, _user);
+            Snackbar.Add("Zur Kenntnis genommen.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _acknowledging = false;
+        }
+        // also after a refusal: a newer version may be what the refusal is about
+        await LoadAsync();
+    }
+
     private async Task AcknowledgeAllAsync()
     {
         if (_doc is null || _acknowledging)
@@ -477,7 +454,7 @@ else
         {
             var result = await RegulationService.AcknowledgeAllAsync(_doc.OpenSeen, _user);
             Snackbar.Add(result.Changed > 0
-                    ? $"Zur Kenntnis genommen. {result.Changed} Absatz/Absätze wurde(n) inzwischen geändert und bleiben offen."
+                    ? $"Zur Kenntnis genommen. {(result.Changed == 1 ? "1 Absatz wurde" : $"{result.Changed} Absätze wurden")} inzwischen geändert und {(result.Changed == 1 ? "bleibt" : "bleiben")} offen."
                     : "Alle angezeigten Absätze zur Kenntnis genommen.",
                 result.Changed > 0 ? Severity.Warning : Severity.Success);
         }
@@ -489,6 +466,7 @@ else
         {
             _acknowledging = false;
         }
+        _topic = null;
         await LoadAsync();
     }
 
