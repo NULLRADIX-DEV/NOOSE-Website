@@ -24,6 +24,8 @@ public class SceneTests
             Scenes.Portrait(look),
             Scenes.Photo("/dateien/personen/foto/1", Markup, Markup),
             Scenes.Paper("Dok", Markup, Markup, Markup, false, "/dokumente/1"),
+            Scenes.Follow("Dok", Markup, Markup),
+            ReferenceScenes.Cards(8, 2, [1, 3]),
             Scenes.Map([new MapPin(Markup, 0.2, 0.3)], 0),
             Scenes.Ring(70, [40, 30], 1),
             Scenes.Figure("tuer"),

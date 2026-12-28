@@ -1,5 +1,6 @@
 @* The side list of a record page: its sections under their groups; takes the column and replaces the built-in blocks. *@
 @implements IDisposable
+@inject NavigationManager Nav
 @using NOOSE_Website.Navigation.Shell
 
 @code {
@@ -12,12 +13,16 @@
     /// <summary>Entries per section, only where they are loaded.</summary>
     [Parameter] public IReadOnlyDictionary<string, int>? Counts { get; set; }
 
+    /// <summary>Headings of the text on show, below the sections; the one being read is marked.</summary>
+    [Parameter] public IReadOnlyList<(string Id, string Name)> Contents { get; set; } = [];
+
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     private IReadOnlyList<SideBlock> _blocks = [];
     private IDisposable? _column;
     private IDisposable? _side;
     private string? _shown;
+    private string _address = string.Empty;
 
     protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
 
@@ -25,7 +30,8 @@
     {
         _blocks = RecordSideList.Build(Links, Active, Counts);
         // publishing redraws the shell, so only on a change
-        var state = string.Join('|', _blocks.SelectMany(b => b.Links).Select(l => $"{l.Href}:{l.Label}:{l.Count}:{l.Current}"));
+        _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0];
+        var state = $"{string.Join('|', _blocks.SelectMany(b => b.Links).Select(l => $"{l.Href}:{l.Label}:{l.Count}:{l.Current}"))}\n{string.Join('|', Contents)}";
         if (state == _shown)
         {
             return;
@@ -62,6 +68,18 @@
                                 }
                             </a>
                         </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (Contents.Count > 0)
+        {
+            <section class="seiten">
+                <h2>Inhalt</h2>
+                <ul>
+                    @foreach (var (id, name) in Contents)
+                    {
+                        <li><a href="@($"{_address}#{id}")" data-h="@id"><span>@name</span></a></li>
                     }
                 </ul>
             </section>

@@ -26,7 +26,7 @@
              OrderChanged="OrderAsync" OpenDetailed="Detailed" Details="Kind.FilterPairs(_filter).Except(Kind.FilterPairs(Kind.Everything))" />
 
 <RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
-            QueryKey="@($"{_filter}|{Version}")" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" Beside="Beside" />
+            QueryKey="@($"{_filter}|{Version}")" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" Beside="Beside" NewTab="NewTab" />
 
 @code {
     [Parameter, EditorRequired] public IRecordListKind<TRow, TFilter, TExtras> Kind { get; set; } = default!;
@@ -50,6 +50,9 @@
 
     /// <summary>What one can do with a row, beside or below it.</summary>
     [Parameter] public RenderFragment<TRow>? Beside { get; set; }
+
+    /// <summary>Rows open in a new tab, for files.</summary>
+    [Parameter] public bool NewTab { get; set; }
 
     /// <summary>A sentence about the whole list, below the search.</summary>
     [Parameter] public RenderFragment? Lead { get; set; }

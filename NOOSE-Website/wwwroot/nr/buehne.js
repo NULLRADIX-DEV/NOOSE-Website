@@ -12,6 +12,7 @@ import { SUCHE } from './such-bilder.js';
 import { FIBI } from './fibi-bilder.js';
 import { GELD } from './geld-bilder.js';
 import { LEITUNG } from './leitung-bilder.js';
+import { NACHSCHLAGEN } from './nachschlage-bilder.js';
 import { network } from './netz.js';
 import { chamber } from './kammer.js';
 import { kennzeichne, markierer } from './marken.js';
@@ -71,6 +72,7 @@ const STATISTICS = {
     ...FIBI,
     ...GELD,
     ...LEITUNG,
+    ...NACHSCHLAGEN,
 };
 
 function read(json) {
@@ -146,6 +148,33 @@ function settle(names, from, to, middle, chosen) {
     }
 }
 
+/* ---------- a sheet that follows its text ---------- */
+// words one sheet has room for
+const SHEET = 620;
+const words = element => element.textContent.replace(/\s+/g, ' ').trim();
+// paragraphs, points and table rows in reading order
+function parts(element) {
+    if (element.matches('ul, ol')) return [...element.children].map(item => ({ element: item, text: words(item) }));
+    const rows = element.matches('table, .ql-table-wrapper') ? [...element.querySelectorAll('tr')] : [];
+    if (rows.length) return rows.map(row => ({ element: row, text: [...row.children].map(words).filter(Boolean).join(', ') }));
+    return [{ element, text: words(element), head: element.matches('h1, h2, h3') }];
+}
+// a heading or a full sheet begins the next one
+function sheets(root) {
+    const all = [];
+    for (const part of [...root.children].flatMap(parts)) {
+        if (!part.text) continue;
+        const last = all.at(-1);
+        if (!last || (last.text.length && (part.head || last.long + part.text.length > SHEET)))
+            all.push({ element: part.element, title: part.head ? part.text : last?.title ?? '', text: [], long: 0 });
+        else if (part.head) last.title = part.text;
+        if (part.head) continue;
+        all.at(-1).text.push(part.text);
+        all.at(-1).long += part.text.length;
+    }
+    return all;
+}
+
 // text only, never markup
 function write(tag, text) {
     const element = document.createElement(tag);
@@ -209,7 +238,9 @@ function summary(json) {
 }
 
 function stageFor(root, { modus, sichern } = {}) {
-    const $ = id => root.querySelector(`#${id}`);
+    // a heading inside a document may carry the same id
+    const $ = id => [...root.querySelectorAll(`#${id}`)].find(e => !e.closest('.dokument-html, .google-import')) ?? null;
+    const headed = id => main.querySelector(`#${CSS.escape(id)}`);
     const [stage, labels, number, main, gross] = ['buehne', 'labels', 'zahl-gross', 'inhalt', 'gross'].map($);
     const end = new AbortController();
     const on = (target, type, handler, options) => target.addEventListener(type, handler, { signal: end.signal, ...options });
@@ -231,6 +262,9 @@ function stageFor(root, { modus, sichern } = {}) {
     kennzeichne();
     const books = library({ root, main, calm, phone });
     let told = '';
+    // the sheets of the text on this page, read once
+    let leaves = null;
+    let typed = 0;
     // Enter pressed before its rows were there
     let waiting = null;
 
@@ -295,16 +329,33 @@ function stageFor(root, { modus, sichern } = {}) {
         return { cube: main.querySelector('[data-bestand]')?.getAttribute('data-bestand') ?? '[]', day: slider ? +slider.value : null };
     }
 
+    // the sheet at the reading line
+    function leaf() {
+        const text = main.querySelector('[data-mitlesen]')?.querySelector('.ql-editor, .dokument-html');
+        leaves ??= text ? sheets(text) : [];
+        if (!leaves.length) return { text: '' };
+        const line = innerHeight * (phone.matches ? 0.62 : 0.45);
+        let at = leaves.findLastIndex(sheet => sheet.element.getBoundingClientRect().top <= line);
+        // the very bottom counts as the last one
+        if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = leaves.length - 1;
+        at = Math.max(0, at);
+        const { title, text: lines } = leaves[at];
+        return at ? { title, meta: `Blatt ${at + 1} von ${leaves.length}`, text: lines.join('\n'), turned: at % 2 === 1 }
+            : { text: [title, ...lines].filter(Boolean).join('\n') };
+    }
+
     function show(element) {
         if (room.there) return;
         const json = element?.getAttribute('data-szene') ?? KNOT;
+        const page = json.includes('"folgt"') ? leaf() : null;
         const at = net.there ? { net: net.read(), shape: net.shape } : json.includes('"statistik"') ? context()
             : json.includes('"pfad"') ? { path: main.querySelector('[data-pfad]')?.getAttribute('data-pfad') ?? '[]' } : undefined;
-        const key = at ? `${json}\n${at.day}\n${at.cube}\n${at.path}\n${at.net}` : json;
+        const key = page ? `${json}\n${page.meta}\n${page.title}\n${page.text}` : at ? `${json}\n${at.day}\n${at.cube}\n${at.path}\n${at.net}` : json;
         if (key === shown || !stage.offsetWidth) return;
         shown = key;
         const token = ++wanted;
         const { shape, texts } = resolve(json, at);
+        if (page) for (const [name, value] of Object.entries(page)) if (value) shape[name] = value;
         asked = shape.kind;
         if (shape.kind !== 'vorschau') return void apply(shape, texts);
         picture(shape, swarm.wake).then(bild => {
@@ -333,7 +384,7 @@ function stageFor(root, { modus, sichern } = {}) {
     function markHeading() {
         const links = [...root.querySelectorAll('#register a[data-h]')];
         if (!links.length) return;
-        const heads = links.map(link => document.getElementById(link.dataset.h));
+        const heads = links.map(link => headed(link.dataset.h));
         let at = 0;
         heads.forEach((head, i) => { if (head && head.getBoundingClientRect().top <= innerHeight * 0.45) at = i; });
         if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = links.length - 1;
@@ -533,6 +584,7 @@ function stageFor(root, { modus, sichern } = {}) {
     /* ---------- page changes ---------- */
     function sync() {
         queued = 0;
+        leaves = null;
         const query = new URLSearchParams(location.search);
         const next = [location.pathname, query.get('tab'), query.get('dok')].join();
         if (next !== page) {
@@ -565,10 +617,15 @@ function stageFor(root, { modus, sichern } = {}) {
     const schedule = () => { queued ||= requestAnimationFrame(sync); };
 
     /* ---------- full screen ---------- */
+    // a row may name a picture its sheet does not show
+    function photo(element) {
+        const url = local(element.getAttribute('data-gross'));
+        return url ? { kind: 'vorschau', url, title: element.querySelector('.name')?.textContent } : resolve(element.getAttribute('data-szene')).shape;
+    }
     function photos() {
         const found = new Map();
         for (const element of main.querySelectorAll('[data-szene]')) {
-            const { shape } = resolve(element.getAttribute('data-szene'));
+            const shape = photo(element);
             if (shape.kind === 'vorschau' && !shape.papier && shape.url) found.set(shape.url, shape);
         }
         return [...found.values()];
@@ -590,6 +647,9 @@ function stageFor(root, { modus, sichern } = {}) {
         series = photos();
         spot = series.findIndex(p => p.url === shape.url);
         if (spot < 0) [series, spot] = [[shape], 0];
+        large();
+    }
+    function large() {
         showLarge();
         gross.showModal();
         $('gross-zu').focus();
@@ -622,7 +682,7 @@ function stageFor(root, { modus, sichern } = {}) {
         const target = event.target;
         const jump = target.closest('#register a[data-k], #inhalt a[data-k], #register a[data-h]');
         if (jump && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
-            const box = jump.dataset.h ? document.getElementById(jump.dataset.h)
+            const box = jump.dataset.h ? headed(jump.dataset.h)
                 : main.querySelector(`.kapitel[data-k="${CSS.escape(jump.dataset.k)}"]`);
             // scroll without a history entry
             if (box) {
@@ -633,8 +693,22 @@ function stageFor(root, { modus, sichern } = {}) {
         }
         if (target.closest('[data-do="gross"]')) return openLarge(drawn?.shape);
         const opener = target.closest('[data-gross][data-szene]');
-        if (opener) return openLarge(resolve(opener.getAttribute('data-szene')).shape);
+        if (opener) return openLarge(photo(opener));
+        // a picture inside a text
+        const image = target.closest('.lesen .dokument-html img');
+        if (image && !image.closest('a')) {
+            const all = [...main.querySelectorAll('.lesen .dokument-html img')].filter(other => !other.closest('a'));
+            series = all.map(other => ({ kind: 'vorschau', url: other.src, title: other.closest('figure')?.querySelector('figcaption')?.textContent || other.alt || 'Bild' }));
+            spot = all.indexOf(image);
+            return large();
+        }
         touched(target);
+    });
+    // the sheet waits for a pause in the typing
+    on(root, 'input', event => {
+        if (!event.target.closest?.('[data-mitlesen]')) return;
+        clearTimeout(typed);
+        typed = setTimeout(schedule, 400);
     });
     /* ---------- the day slider ---------- */
     // no round trip, and the words of the days are read once
@@ -719,7 +793,10 @@ function stageFor(root, { modus, sichern } = {}) {
                 select(row);
                 return show(row);
             }
-            if (atChapter() === chapter) return;
+            if (atChapter() === chapter) {
+                if (drawn?.shape.folgt && !hovered) show(chapter);
+                return;
+            }
             release();
             show(source());
         });
@@ -818,6 +895,7 @@ function stageFor(root, { modus, sichern } = {}) {
             end.abort();
             observer.disconnect();
             resized.disconnect();
+            clearTimeout(typed);
             cancelAnimationFrame(queued);
             cancelAnimationFrame(scrolled);
             net.end();

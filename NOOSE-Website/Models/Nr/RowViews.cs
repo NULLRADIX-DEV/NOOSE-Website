@@ -12,6 +12,9 @@ public sealed record RowView(string Id, string Href, string Name, string? Side, 
 {
     /// <summary>The line under a phone row where it differs from the summary; empty leaves it out.</summary>
     public string? Short { get; init; }
+
+    /// <summary>Address of a picture a click opens in full screen, in place of <see cref="Href"/>.</summary>
+    public string? Picture { get; init; }
 }
 
 /// <summary>A level as bars and a word; no bars when <paramref name="Of"/> is 0, an urgent word is marked.</summary>

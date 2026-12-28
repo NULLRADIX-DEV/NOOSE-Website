@@ -95,6 +95,14 @@ public static class Scenes
             target is null ? [] : [new SceneLabel("u", $"{kind} öffnen", Href: target)]);
     }
 
+    /// <summary>The same sheet beside a text of the page (<c>data-mitlesen</c>); it shows the passage being read or written.</summary>
+    /// <remarks>The browser takes the words from the page, so the sheet never says more than the text beside it.</remarks>
+    public static Scene Follow(string kind, string title, string? meta = null)
+    {
+        var sheet = Paper(kind, title, meta, null, false, null);
+        return sheet with { Data = new Dictionary<string, object?>(sheet.Data!, StringComparer.Ordinal) { ["folgt"] = true } };
+    }
+
     /// <summary>A route over the map.</summary>
     public static Scene Map(IReadOnlyList<MapPin> pins, int current)
         => pins.Count == 0

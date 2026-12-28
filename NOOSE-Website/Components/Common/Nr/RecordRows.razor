@@ -51,6 +51,10 @@
                 {
                     <a class="zeile" href="@href" target="@(NewTab ? "_blank" : null)" rel="@(NewTab ? "noopener" : null)" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</a>
                 }
+                else if (Scene.LocalAddress(view.Picture) is { } picture)
+                {
+                    <button type="button" class="zeile" data-gross="@picture" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</button>
+                }
                 else
                 {
                     @* no page of its own *@
