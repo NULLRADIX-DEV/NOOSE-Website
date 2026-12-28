@@ -55,21 +55,21 @@
         {
             <h3>Schlägt an: @RuleWords.Trigger(_rule)</h3>
             <label class="zeig" for="r-schwelle">Ab wie vielen?</label>
-            <input class="feld" id="r-schwelle" type="number" min="1" @bind="_rule.Threshold" />
+            <NumberInput Id="r-schwelle" @bind-Value="_rule.Threshold" Min="1" />
             <ChoiceChips Label="Gezählt werden" Choices="CountChoices" Value="@_rule.CountMode.ToString()" ValueChanged="v => _rule.CountMode = Enum.Parse<CounterIntelCountMode>(v)" />
             <ChoiceChips Label="In welcher Spanne?" Choices="BucketChoices" Value="@_rule.Bucket.ToString()" ValueChanged="v => _rule.Bucket = Enum.Parse<CounterIntelBucket>(v)" />
             @if (_rule.Bucket == CounterIntelBucket.Sliding)
             {
                 <label class="zeig" for="r-minuten">Fenster in Minuten</label>
-                <input class="feld" id="r-minuten" type="number" min="1" max="@CounterIntelRuleDefinition.MaxSlidingMinutes" @bind="_rule.SlidingMinutes" />
+                <NumberInput Id="r-minuten" @bind-Value="_rule.SlidingMinutes" Min="1" Max="@CounterIntelRuleDefinition.MaxSlidingMinutes" />
             }
             <label class="zeig" for="r-tage">Wie viele Tage schaut sie zurück?</label>
-            <input class="feld" id="r-tage" type="number" min="1" max="@CounterIntelRuleDefinition.MaxWindowDays" @bind="_rule.WindowDays" />
+            <NumberInput Id="r-tage" @bind-Value="_rule.WindowDays" Min="1" Max="@CounterIntelRuleDefinition.MaxWindowDays" />
             <h3>Zeit: @RuleWords.Time(_rule)</h3>
             <label class="zeig" for="r-von">Von (Stunde)</label>
-            <input class="feld" id="r-von" type="number" min="0" max="23" @bind="_rule.FromHour" />
+            <NumberInput Id="r-von" @bind-Value="_rule.FromHour" Min="0" Max="23" />
             <label class="zeig" for="r-bis">Bis (Stunde)</label>
-            <input class="feld" id="r-bis" type="number" min="0" max="23" @bind="_rule.ToHour" />
+            <NumberInput Id="r-bis" @bind-Value="_rule.ToHour" Min="0" Max="23" />
             <p class="muted">Gleiche Stunden heißen ganzer Tag, 22 bis 6 geht über Mitternacht.</p>
             <ChoiceChips Label="Wochentage" Choices="DayChoices" Multiple="true" Values="Keys(_rule.Weekdays)" Toggled="c => Set(_rule.Weekdays, c)" />
         }
@@ -80,7 +80,7 @@
             <MentionInput @bind-Text="_about" Label="Wofür ist die Regel da? (optional)" Lines="2" HelperText="@MentionInput.Hint" />
             <ChoiceChips Label="Schwere" Choices="SeverityChoices" Value="@_severity.ToString()" ValueChanged="v => _severity = Enum.Parse<CounterIntelSeverity>(v)" />
             <label class="zeig" for="r-platz">Reihenfolge, kleinere zuerst</label>
-            <input class="feld" id="r-platz" type="number" @bind="_order" />
+            <NumberInput Id="r-platz" @bind-Value="_order" />
             <SwitchRow Label="Eingeschaltet" @bind-Value="_active" />
             <SwitchRow Label="Meldet sich in der Glocke" @bind-Value="_notify"
                        Hint="Neue Treffer gehen an die Führung, ohne einen Namen zu nennen. Gemeldet wird nur, was seit dem Einschalten oder der letzten Änderung der Bedingungen passiert." />

@@ -13,9 +13,6 @@ public sealed class SharedControlsScanTests
         "Components/Pages/Admin/", "Components/Pages/Handbook/Shared/", "Components/Pages/Laws/Shared/",
     ];
 
-    // moves over with the rebuild of the analysis pages
-    private static readonly string[] PlainNumbers = ["Components/Analysis/Nr/RuleSheet.razor"];
-
     private static string Project([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
@@ -35,7 +32,7 @@ public sealed class SharedControlsScanTests
     public void Numbers_use_the_shared_field()
     {
         Assert.True(Pages.Value.Count > 400, $"nur {Pages.Value.Count} Dateien gelesen");
-        Assert.Empty(With(@"type=""number""", PlainNumbers));
+        Assert.Empty(With(@"type=""number"""));
         Assert.Empty(With(@"<MudNumericField\b", MudNumbers));
     }
 
