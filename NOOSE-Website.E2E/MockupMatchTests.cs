@@ -152,9 +152,11 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         var path = page;
         if (page.EndsWith(IdSuffix, StringComparison.Ordinal))
         {
-            var list = page[..^IdSuffix.Length];
+            var prefix = page[..^IdSuffix.Length] + "/";
+            // some records are listed under another address
+            var list = RouteCatalog.DetailSeeds.FirstOrDefault(s => s.LinkPrefix == prefix).ListRoute ?? prefix.TrimEnd('/');
             await RecordLinks.OpenAsync(browser, list);
-            var record = await RecordLinks.FindDetailPathAsync(browser, list + "/");
+            var record = await RecordLinks.FindDetailPathAsync(browser, prefix);
             if (record is null)
                 return null;
             path = record;

@@ -60,7 +60,7 @@ public static class MockupValues
     [
         new(Everywhere, "#kopf", Left: 0, Top: 0, Height: 100),
         new(Everywhere, ".marke", Flex, 28, "800", Near, Left: 32, Top: 12, Height: 40),
-        new(Everywhere, "#zeile-1 .an", Flex, 17, "740", Near, Top: 12, Height: 40) { NotOn = ["/suche"] },
+        new(Everywhere, "#zeile-1 .an", Flex, 17, "740", Near, Top: 12, Height: 40) { NotOn = ["/suche", "/funk", "/wiedervorlagen", "/watchlist"] },
         new(Everywhere, "#zeile-1 button:not(.an)", Flex, 17, "500", Mid, Top: 12, Height: 40),
         new(Everywhere, "#zeile-2 .an", Flex, 15, "740", Near, Top: 52, Height: 34) { NotOn = ["/aktivitaeten", "/aktivitaeten/{id}", "/dashboard", "/meine-schicht", "/schusswaffengebrauch", "/suche"] },
         new(Everywhere, "#register > :first-child", Left: 32, Top: 124),

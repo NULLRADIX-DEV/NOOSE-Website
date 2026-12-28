@@ -7,6 +7,7 @@ namespace NOOSE_Website.E2E;
 public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
 {
     private const string Loaded = "#inhalt [data-geladen='true']";
+    private const string Questions = "#inhalt .fragenliste .frage";
     private const string Entries = "#inhalt .eintraege .eintrag";
     private const string Queue = "/bewerbungen/korrektur";
 
@@ -37,6 +38,14 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "bewerbung");
         Directory.CreateDirectory(folder);
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
+    }
+
+    // the questions of a test, every one a sheet of its own
+    private static async Task ShowsPoolAsync(IPage page)
+    {
+        await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Eignungstest Agent", Worded);
+        await Assertions.Expect(page.Locator(Questions).Filter(new LocatorFilterOptions { HasText = "Geisellage" }).First)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
     }
 
     private static async Task ShowsAsync(IPage page, string question, string shows)
@@ -93,13 +102,13 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
             await ShowsAsync(page, "Was müssen Bewerber wissen?", "Eignungstest Agent");
             await page.GotoAsync(await FirstAddressAsync(page, "Eignungstest Agent"));
 
-            await ShowsAsync(page, "Eignungstest Agent", "Geisellage");
-            await Assertions.Expect(page.Locator(Entries)).ToHaveCountAsync(5, Counted);
+            await ShowsPoolAsync(page);
+            await Assertions.Expect(page.Locator(Questions)).ToHaveCountAsync(5, Counted);
             await NothingToWriteAsync(page);
             await KeepAsync(page, "testbau");
 
             await page.Locator("#q").FillAsync("Geisellage");
-            await Assertions.Expect(page.Locator(Entries)).ToHaveCountAsync(1, Counted);
+            await Assertions.Expect(page.Locator(Questions)).ToHaveCountAsync(1, Counted);
 
             await page.GoBackAsync();
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was müssen Bewerber wissen?", Worded);
@@ -182,7 +191,7 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
                 if (tab == "tests")
                 {
                     await RecordLinks.OpenAsync(page, await FirstAddressAsync(page, shows));
-                    await ShowsAsync(page, "Eignungstest Agent", "Geisellage");
+                    await ShowsPoolAsync(page);
                     await AssertFitsAsync(page, "handy-testbau");
                 }
             }
