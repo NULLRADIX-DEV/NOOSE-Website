@@ -46,7 +46,7 @@ public static class MergedPageSections
     public static readonly string[] Wanted =
         ["fahndung", "oeffentlich", "organisationen", "einsprueche", "observationen", "doks"];
 
-    public static readonly string[] Absences = ["meine", "uebersicht", "papierkorb"];
+    public static readonly string[] Absences = ["team", "meine", "uebersicht", "anwesenheit", "papierkorb"];
 
     public static readonly string[] Recruiting = ["eingang", "sperren", "vorlagen", "tests", "anforderungen", "bewertung", "automatik"];
 
@@ -101,11 +101,7 @@ public static class MergedPageSections
         {
             ["/einstellungen"] = Settings,
             ["/papierkorb"] = Trash,
-            ["/abmeldungen"] = Absences,
             ["/bewerbungen"] = Recruiting,
-            ["/finanzierungen"] = Financing,
-            ["/verpflegung"] = Food,
-            ["/kasse"] = Cash,
             ["/tests"] = Tests,
             ["/tickets"] = Tickets,
             ["/feedback"] = Feedback,
@@ -125,6 +121,10 @@ public static class MergedPageSections
             ["/statistik"] = Statistics,
             ["/nachweis"] = Monitoring,
             ["/ki-assistent"] = KiAssistant,
+            ["/kasse"] = Cash,
+            ["/finanzierungen"] = Financing,
+            ["/verpflegung"] = Food,
+            ["/abmeldungen"] = Absences,
         };
 
     /// <summary>Every page a <c>?tab=</c> value may point into.</summary>

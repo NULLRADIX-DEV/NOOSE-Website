@@ -1,0 +1,94 @@
+@* Every absence with its note, what nobody has seen first. Leadership and read-only supervision only. *@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@inject IAbsenceService AbsenceService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<StaffSide Pages="Pages" Column="true" />
+
+<SectionPage Key="uebersicht" Name="Zur Kenntnis" Heading="Was hat noch niemand gesehen?" Scene="@Scenes.Figure("schrift")">
+    @if (_rows is not { } rows)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        var open = rows.Where(r => r.AcknowledgedAt is null).ToList();
+        var shown = _all ? rows : open;
+        <p class="kern">@AbsenceWords.Open(open.Count)</p>
+        <div class="sichten" role="group" aria-label="Abmeldungen">
+            <button type="button" aria-pressed="@(_all ? "false" : "true")" @onclick="() => Show(false)"><span data-name="Offen">Offen</span></button>
+            <button type="button" aria-pressed="@(_all ? "true" : "false")" @onclick="() => Show(true)"><span data-name="Alle">Alle</span></button>
+        </div>
+        <AbsenceLines Rows="shown.Take(_take).ToList()" Names="true" Tools="Menu"
+                      Empty="@(rows.Count == 0 ? "Noch hat sich niemand abgemeldet." : "Hier wartet nichts.")" />
+        @if (shown.Count > _take)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="() => _take += Step">Weitere</button></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    private const int Step = 6;
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<AbsenceRow>? _rows;
+    private bool _all;
+    private int _take = Step;
+
+    private RenderFragment<AbsenceRow> Menu => row => __builder =>
+    {
+        if (!User.MayWrite())
+        {
+            return;
+        }
+        <div class="handgriff">
+            @if (row.AcknowledgedAt is null)
+            {
+                <button class="leise" type="button" aria-label="@($"Abmeldung von {row.Codename} zur Kenntnis nehmen")" @onclick="() => AcknowledgeAsync(row)">Zur Kenntnis</button>
+            }
+            @if (row.MayEdit)
+            {
+                <MoreMenu Label="@($"Mehr zu {row.Codename}")">
+                    <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
+                    <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+                </MoreMenu>
+            }
+        </div>
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync() => _rows = await AbsenceService.GetListAsync(User, AbsenceViewScope.All);
+
+    private void Show(bool all) => (_all, _take) = (all, Step);
+
+    private async Task AcknowledgeAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.RunAsync(Snackbar, () => AbsenceService.AcknowledgeAsync(row.Id, User), "Zur Kenntnis genommen."))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.EditAsync(DialogService, AbsenceService, Snackbar, User, row, showReason: true))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.DeleteAsync(DialogService, AbsenceService, Snackbar, User, row))
+        {
+            await LoadAsync();
+        }
+    }
+}

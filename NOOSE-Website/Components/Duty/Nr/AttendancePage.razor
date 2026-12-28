@@ -1,0 +1,45 @@
+@* Who misses meetings and how absences spread. Leadership and read-only supervision only. *@
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject IAttendanceStatisticsService Attendance
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<StaffSide Pages="Pages" />
+
+@if (_view is null)
+{
+    <section class="kapitel seite auswertung" aria-busy="true">
+        <h1 class="anker mittel">Wer fehlt unentschuldigt?</h1>
+        <BlankLines Count="6" />
+    </section>
+}
+else
+{
+    <InsightPage View="_view" Topic="@_topic" TopicChanged="ChooseAsync" />
+}
+
+@code {
+    private const string TopicKey = "thema";
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private InsightView? _view;
+    private string? _topic;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _topic = QueryState.Read(Nav, TopicKey);
+        _view = AttendanceWords.View(await Attendance.GetReportAsync(User));
+    }
+
+    private Task ChooseAsync(string topic)
+    {
+        _topic = topic;
+        return QueryState.WriteAsync(JS, Nav, (TopicKey, topic == AttendanceWords.Conspicuous ? null : topic));
+    }
+}

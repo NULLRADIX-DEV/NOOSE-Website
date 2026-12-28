@@ -1,0 +1,85 @@
+@* One's own absences: what is coming, what was, and the sheet for a new one. *@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@inject IAbsenceService AbsenceService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject QuickActions Actions
+
+<StaffSide Pages="Pages" Column="true" />
+
+<SectionPage Key="meine" Name="Meine Abmeldungen" Heading="Wann bist du weg?" Scene="@Picture">
+    @if (_rows is not { } rows)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <p class="kern">@AbsenceWords.Own(rows, Today)</p>
+        @if (User.MayWrite())
+        {
+            <div class="taten"><button class="knopf" type="button" @onclick="FileAsync">Abmelden</button></div>
+        }
+        <AbsenceLines Rows="rows.Take(_shown).ToList()" Empty="Du hast dich bisher nicht abgemeldet." Tools="Menu" />
+        @if (rows.Count > _shown)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="() => _shown = rows.Count">Alle @rows.Count zeigen</button></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<AbsenceRow>? _rows;
+    private int _shown = 5;
+
+    private static DateOnly Today => MeetingTime.Day(DateTime.UtcNow);
+
+    // the month of the next one
+    private Scene? Picture => _rows is null ? null
+        : _rows.FirstOrDefault() is { } first ? AbsenceWords.Strip([first], first.FromDate, Today)
+        : AbsenceWords.Strip([], Today, Today);
+
+    // one's own row stays changeable for a while only, the service says how long
+    private RenderFragment<AbsenceRow> Menu => row => __builder =>
+    {
+        if (row.MayEdit && User.MayWrite())
+        {
+            <MoreMenu Label="@($"Mehr zur Abmeldung {AbsenceWords.Span(row.FromDate, row.ToDate)}")">
+                <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
+                <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+            </MoreMenu>
+        }
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync() => _rows = AbsenceWords.Upcoming(await AbsenceService.GetListAsync(User, AbsenceViewScope.Own), Today);
+
+    private async Task FileAsync()
+    {
+        if (await Actions.FileAbsenceAsync(User))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.EditAsync(DialogService, AbsenceService, Snackbar, User, row, showReason: true))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.DeleteAsync(DialogService, AbsenceService, Snackbar, User, row))
+        {
+            await LoadAsync();
+        }
+    }
+}

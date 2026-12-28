@@ -408,7 +408,8 @@ public sealed class AbsenceSearchProvider(IDbContextFactory<AppDbContext> dbFact
                 AbsenceVisibility.MayReadPrivateFields(granted, a.AgentId == meId) ? a.Reason ?? string.Empty : string.Empty,
                 string.Empty)
             {
-                Href = granted == AbsenceViewScope.All ? "/abmeldungen?tab=uebersicht" : "/abmeldungen?tab=meine",
+                Href = granted == AbsenceViewScope.All ? "/abmeldungen?tab=uebersicht"
+                    : a.AgentId == meId ? "/abmeldungen?tab=meine" : "/abmeldungen",
             })
             .ToList();
     }

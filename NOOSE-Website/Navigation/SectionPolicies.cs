@@ -22,7 +22,7 @@ public static class SectionPolicies
                 Group(Policies.InternalAgent, "bestenliste"),
                 Group(Policies.LeadershipPage, "inaktiv"),
                 Group(Policies.PersonnelReadPage, "gekuendigt")),
-            ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "papierkorb")),
+            ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "anwesenheit", "papierkorb")),
             ["/tests"] = Sections(Group(Policies.Staffing, "korrektur", "katalog")),
             ["/tickets"] = Sections(
                 Group(Policies.TicketDesk, "offen", "bearbeitung", "wartet", "geschlossen"),

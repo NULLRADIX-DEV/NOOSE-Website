@@ -77,8 +77,10 @@ public static class FeedbackPageTabs
 
     public static readonly FeedbackTab[] Absences =
     [
+        new("team", "Wer fehlt"),
         new("meine", "Meine Abmeldungen"),
-        new("uebersicht", "Anwesenheit"),
+        new("uebersicht", "Zur Kenntnis"),
+        new("anwesenheit", "Anwesenheit"),
         new("papierkorb", "Papierkorb"),
     ];
 
@@ -137,7 +139,7 @@ public static class FeedbackPageTabs
         new("meine", "Meine Anforderungen"),
         new("alle", "Alle Anforderungen"),
         new("katalog", "Katalog"),
-        new("limits", "Limits"),
+        new("limits", "Wochenlimits"),
         new("statistik", "Statistik"),
         new("papierkorb", "Papierkorb"),
     ];

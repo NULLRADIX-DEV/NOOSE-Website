@@ -1,0 +1,54 @@
+@* Absences with their note and who has seen them. *@
+@using NOOSE_Website.Models.Analysis
+
+@if (Rows.Count == 0)
+{
+    <p class="lead muted">@Empty</p>
+}
+else
+{
+    <ul class="eintraege">
+        @for (var i = 0; i < Rows.Count; i++)
+        {
+            var row = Rows[i];
+            <Entry @key="row.Id" Item="Item(row)" Index="i" Still="true" Preview="Preview(row)" Below="@(Note(row))" Tools="@(Tools?.Invoke(row))" />
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AbsenceRow> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Empty { get; set; } = string.Empty;
+
+    /// <summary>Whose absence it is, for a list of several agents.</summary>
+    [Parameter] public bool Names { get; set; }
+
+    [Parameter] public RenderFragment<AbsenceRow>? Tools { get; set; }
+
+    private static DateOnly Today => MeetingTime.Day(DateTime.UtcNow);
+
+    private EntryView Item(AbsenceRow row)
+    {
+        var when = NumberWords.Start(AbsenceWords.Period(row.FromDate, row.ToDate, Today));
+        var kind = $"{AbsenceWords.Days(row.Days)}, {AbsenceCategoryDisplay.Name(row.Category)}";
+        // the strip shows the month it begins in
+        return new EntryView(Names ? row.Codename : when, row.AcknowledgedAt is null ? "Noch nicht gesehen" : "Zur Kenntnis genommen",
+            Names ? $"{when}, {kind}" : NumberWords.Start(kind), Scene: AbsenceWords.Strip([row], row.FromDate, Today, 0));
+    }
+
+    private static PreviewView Preview(AbsenceRow row) => new($"{AbsenceWords.Heading(row, Today)}.", null,
+        row.AcknowledgedAt is { } at ? [("Gesehen von", row.AcknowledgedByName ?? "Führung"), ("Gesehen", MonthWords.Moment(at))] : []);
+
+    private static RenderFragment? Note(AbsenceRow row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Reason))
+        {
+            return null;
+        }
+        return __builder =>
+        {
+            <p><MentionDisplay Text="@row.Reason" /></p>
+        };
+    }
+}
