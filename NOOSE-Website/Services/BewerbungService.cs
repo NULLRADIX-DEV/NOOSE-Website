@@ -288,6 +288,11 @@ public class BewerbungService(
             bewerbung.DecidedByName = actor.GetCodename();
             bewerbung.DecidedAt = DateTime.UtcNow;
             bewerbung.DecisionNote = Trim(note);
+            // a changed decision leaves the case
+            if (!BewerbungStatusDisplay.IsTerminal(previous))
+            {
+                await ApplicationCaseClosing.CloseAsync(db, bewerbung, actor, cancellationToken);
+            }
         }
         await db.SaveChangesAsync(cancellationToken);
 
@@ -369,6 +374,7 @@ public class BewerbungService(
         bewerbung.DecidedByName = null;
         bewerbung.DecidedAt = null;
         bewerbung.DecisionNote = null;
+        await ApplicationCaseClosing.ReopenAsync(db, bewerbung, actor, cancellationToken);
 
         // the decision fields are cleared, so the internal thread keeps the trace
         var trimmedNote = Trim(note);
@@ -459,6 +465,7 @@ public class BewerbungService(
             bewerbung.DecidedByName = actor.GetCodename();
             bewerbung.DecidedAt = DateTime.UtcNow;
             bewerbung.DecisionNote = "Sicherheitsüberprüfung nicht bestanden.";
+            await ApplicationCaseClosing.CloseAsync(db, bewerbung, actor, cancellationToken);
         }
         await db.SaveChangesAsync(cancellationToken);
 

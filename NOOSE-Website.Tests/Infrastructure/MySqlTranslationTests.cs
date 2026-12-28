@@ -2250,6 +2250,22 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void DrugRoute_list_by_category_translates()
+    {
+        var request = NOOSE_Website.Models.Lists.DrugRouteListOrders.FirstRequest() with { Search = "geld" };
+        var query = DrugRouteService.ListQuery(_db, new NOOSE_Website.Models.Lists.DrugRouteListFilter(Category: "k1").Query(request),
+            TestScopes.Junior, PartnerContent.None);
+
+        Assert.Contains("`RoutenKategorien`", query.ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("GROUP BY", DrugRouteCategoryService.CountQuery(_db, TestScopes.Junior).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Decided_applications_with_an_open_case_translate()
+        => Assert.Contains("NOT EXISTS", ApplicationCaseClosing.DecidedWithOpenCase(_db).ToQueryString().Replace("NOT (EXISTS", "NOT EXISTS",
+            StringComparison.Ordinal), StringComparison.Ordinal);
+
+    [Fact]
     public void DrugRoute_sighting_comparison_translates()
     {
         var sql = NOOSE_Website.Services.Statistics.DrugRouteStatisticsService

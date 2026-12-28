@@ -435,6 +435,7 @@ builder.Services.AddScoped<IFactionService, FactionService>();
 builder.Services.AddScoped<IPersonGroupService, PersonGroupService>();
 builder.Services.AddScoped<IPartyService, PartyService>();
 builder.Services.AddScoped<IDrugRouteService, DrugRouteService>();
+builder.Services.AddScoped<IDrugRouteCategoryService, DrugRouteCategoryService>();
 builder.Services.AddScoped<IOperationService, OperationService>();
 builder.Services.AddScoped<IAgentActivityService, AgentActivityService>();
 builder.Services.AddScoped<IActivityTemplateService, ActivityTemplateService>();
@@ -890,6 +891,9 @@ using (var scope = app.Services.CreateScope())
     // the one workspace row comments and follow-ups hang on (idempotent)
     await SeedAsync("Administration", () => scope.ServiceProvider
         .GetRequiredService<NOOSE_Website.Services.Administration.IAdministrationService>().EnsureWorkspaceAsync());
+
+    // close the cases of applications decided earlier (once, marked by a setting; no notifications)
+    await SeedAsync("Vorgänge entschiedener Bewerbungen", () => NOOSE_Website.Services.ApplicationCaseClosing.CloseDecidedOnceAsync(db));
 
     // warm the static enum-label overrides so display classes show custom names
     var labelRows = await db.EnumLabelOverrides.Select(o => new { o.List, o.Key, o.Label }).ToListAsync();
