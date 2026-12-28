@@ -105,6 +105,7 @@ public partial class DemoDataService(
         // the attempts look the applications up
         await db.SaveChangesAsync(cancellationToken);
         added += await SeedRecruitingAsync(db, cancellationToken);
+        added += await SeedMoneyAsync(db, restamps, cancellationToken);
 
         added += await SeedCasesAsync(db, people, factions, records, restamps, cancellationToken);
         // before record history
