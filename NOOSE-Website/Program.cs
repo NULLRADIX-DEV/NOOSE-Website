@@ -219,6 +219,7 @@ builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantService(
     ImageVariantService.ResolveBasePath(sp.GetRequiredService<IWebHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FileUploadOptions>>().Value),
     sp.GetRequiredService<ILogger<ImageVariantService>>()));
+builder.Services.AddSingleton<IImageShapeService, ImageShapeService>();
 builder.Services.AddSingleton<ImagePreviewQueue>();
 builder.Services.AddSingleton<IImagePreviewQueue>(sp => sp.GetRequiredService<ImagePreviewQueue>());
 builder.Services.AddHostedService<ImagePreviewWorker>();
@@ -232,6 +233,7 @@ builder.Services.AddScoped<IDrugRoutePhotoStorageService, DrugRoutePhotoStorageS
 builder.Services.AddScoped<IInvestigationPhotoStorageService, InvestigationPhotoStorageService>();
 builder.Services.AddScoped<IOperationEvidencePhotoStorageService, OperationEvidencePhotoStorageService>();
 builder.Services.AddScoped<IEvidenceImageStorageService, EvidenceImageStorageService>();
+builder.Services.AddScoped<IEvidenceShapeService, EvidenceShapeService>();
 builder.Services.AddScoped<IAgentAvatarStorageService, AgentAvatarStorageService>();
 builder.Services.AddScoped<IPublicWantedPhotoStorageService, PublicWantedPhotoStorageService>();
 builder.Services.AddScoped<IPublicLeadershipPhotoStorageService, PublicLeadershipPhotoStorageService>();

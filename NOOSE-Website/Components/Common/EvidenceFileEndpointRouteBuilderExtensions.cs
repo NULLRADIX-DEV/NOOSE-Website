@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Infrastructure.Storage;
@@ -7,7 +9,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Common;
 
-/// <summary>Protected evidence-item image endpoint; readable by any active agent.</summary>
+/// <summary>Protected evidence-item images, and the shapes of all of them for the shelves of the room.</summary>
 public static class EvidenceFileEndpointRouteBuilderExtensions
 {
     public static IEndpointConventionBuilder MapNooseEvidenceFileEndpoints(this IEndpointRouteBuilder endpoints)
@@ -46,6 +48,26 @@ public static class EvidenceFileEndpointRouteBuilderExtensions
                 variants, ImageKinds.Evidence, () => storage.OpenRead(item.ImageFileName), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
+
+        // one answer for all shelves
+        group.MapGet("/formen", async (
+            [FromServices] IEvidenceShapeService shapes,
+            HttpContext http,
+            CancellationToken cancellationToken) =>
+        {
+            var sheet = await shapes.GetSheetAsync(http.User, cancellationToken);
+            http.Response.Headers.CacheControl = "private, no-cache";
+            http.Response.Headers.XContentTypeOptions = "nosniff";
+            http.Response.Headers.Vary = "Accept-Encoding";
+            var tag = new EntityTagHeaderValue($"\"{sheet.Tag}\"");
+            if (http.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase))
+            {
+                http.Response.Headers.ContentEncoding = "gzip";
+                return Results.Bytes(sheet.Packed, "application/octet-stream", entityTag: tag);
+            }
+            return Results.Stream(new GZipStream(new MemoryStream(sheet.Packed), CompressionMode.Decompress), "application/octet-stream", entityTag: tag);
+        })
+        .RequireAuthorization(Policies.ActiveAgent, Policies.InternalAgent);
 
         return group;
     }

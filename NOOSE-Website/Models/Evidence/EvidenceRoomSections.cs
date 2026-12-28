@@ -26,6 +26,9 @@ public static class EvidenceRoomSections
 
     public static string ItemAddress(string id) => $"{Address}/item/{Uri.EscapeDataString(id)}";
 
+    /// <summary>The shapes of all items, for the drawing of the room.</summary>
+    public const string ShapesAddress = "/dateien/asservate/formen";
+
     public static string ImageAddress(string itemId) => $"/dateien/asservate/{Uri.EscapeDataString(itemId)}";
 
     /// <summary>The sibling lists of the store.</summary>

@@ -388,6 +388,15 @@ public static class Permission
         }
     }
 
+    /// <summary>Require an active internal agent, as the page of the evidence room does.</summary>
+    public static void RequireEvidenceRoomRead(ClaimsPrincipal actor)
+    {
+        if (actor.IsPartner() || actor.GetStatus() != AgentStatus.Active || string.IsNullOrEmpty(actor.GetAgentId()))
+        {
+            throw new UnauthorizedAccessException("Die Asservatenkammer sieht nur ein interner Agent.");
+        }
+    }
+
     /// <summary>Require the right to file an evidence-room entry: depositing is open to every writing agent, taking something out needs Senior Special Agent.</summary>
     public static void RequireEvidenceEntryWrite(ClaimsPrincipal actor, EvidenceEntryType type)
     {
