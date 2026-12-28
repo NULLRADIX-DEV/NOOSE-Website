@@ -115,6 +115,15 @@ public sealed class DemoDataSeedTests
         Assert.Equal(2, attempts.Count);
         Assert.Single(attempts, x => x.CompletedAt != null && x.GradedAt == null);
         Assert.Single(attempts, x => x.GradedAt != null && x.FinalPoints * 100 >= x.FinalMaxPoints * x.FinalPassPercent);
+        // and so has the service area, for who corrects, listens or has to think of something
+        var internalTests = await db.AgentTestAssignments.ToListAsync();
+        Assert.Equal(2, internalTests.Count(x => x.CompletedAt != null && x.GradedAt == null));
+        Assert.Equal(2, internalTests.Count(x => x.CompletedAt == null));
+        Assert.Single(internalTests, x => x.GradedAt != null && x.Passed == true);
+        Assert.DoesNotContain(internalTests, x => x.AgentId == DemoIdentity.AgentId);
+        Assert.True(await db.Funkkanaele.CountAsync() >= 5);
+        Assert.True(await db.Followups.CountAsync(f => f.ResponsibleAgentId == DemoIdentity.AgentId && !f.Done) >= 4);
+        Assert.Equal(2, await db.Notifications.CountAsync(n => n.RecipientId == DemoIdentity.AgentId && n.Type == NotificationType.RecordModified));
         Assert.Equal(2, await db.Bewertungsboegen.CountAsync());
         Assert.Single(await db.Bewerbungssperren.ToListAsync());
         Assert.All(await db.Bewerbungen.Where(x => x.Status == BewerbungStatus.Angenommen || x.Status == BewerbungStatus.Abgelehnt).ToListAsync(),
