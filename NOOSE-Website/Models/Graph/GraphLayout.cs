@@ -3,17 +3,28 @@ namespace NOOSE_Website.Models.Graph;
 /// <summary>Place of a record in the net, in pixels at full size with the middle at 0.</summary>
 public readonly record struct GraphSpot(double X, double Y);
 
-/// <summary>Arranges a net: threads pull, records push, nobody lies on anybody. The same net always looks the same.</summary>
+/// <summary>An arranged net: the place of every record, the islands by their middle record, and who lies on which.</summary>
+/// <param name="Homes">Index into <paramref name="Centres"/>; -1 stands between islands.</param>
+public sealed record GraphGround(
+    IReadOnlyDictionary<string, GraphSpot> Spots,
+    IReadOnlyList<string> Centres,
+    IReadOnlyDictionary<string, int> Homes)
+{
+    public static readonly GraphGround Empty = new(new Dictionary<string, GraphSpot>(), [], new Dictionary<string, int>());
+}
+
+/// <summary>Arranges a net: every faction is an island with an empty belt around it. The same net always looks the same.</summary>
 public static class GraphLayout
 {
-    private const double Length = 120;
-    private const double Turn = 2.399963229728653;
+    /// <summary>Least water between the shores of two islands.</summary>
+    public const double Belt = 120;
+
+    /// <summary>From the outermost record to the shore; the script draws the same.</summary>
+    public const double Shore = 12;
 
     // steps of a path
     private const double PathStep = 230;
     private const double PathSway = 46;
-
-    private delegate void Meeting(int a, int b, double dx, double dy, double far);
 
     /// <summary>Radius of a record; the script draws the same.</summary>
     public static double Radius(int ties) => 8 + Math.Min(26, ties * 3.2);
@@ -23,223 +34,76 @@ public static class GraphLayout
         => nodes.Select((n, i) => (n.Id, Spot: new GraphSpot((i - (nodes.Count - 1) / 2.0) * PathStep, i % 2 == 0 ? -PathSway : PathSway)))
             .ToDictionary(p => p.Id, p => p.Spot, StringComparer.Ordinal);
 
-    /// <param name="groups">Records of one community gather.</param>
+    /// <summary>Only the places of <see cref="Settle"/>.</summary>
     public static IReadOnlyDictionary<string, GraphSpot> Arrange(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, bool groups = false)
+        => Settle(nodes, edges, groups).Spots;
+
+    /// <param name="groups">Communities are the islands instead of factions.</param>
+    public static GraphGround Settle(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, bool groups = false)
     {
+        if (nodes.Count == 0)
+        {
+            return GraphGround.Empty;
+        }
         // the order of the input does not matter
         var all = nodes.OrderByDescending(n => n.Degree).ThenBy(n => n.Id, StringComparer.Ordinal).ToList();
-        var count = all.Count;
-        var place = all.Select((n, i) => (n.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
-        var near = Neighbours(count, edges, place);
-        var links = near.SelectMany((set, a) => set.Where(b => a < b).Select(b => (A: a, B: b))).ToList();
-        var hold = all.FindIndex(n => n.IsFocus);
-        var (x, y) = Start(near, hold);
-        Settle(all, links, x, y, hold, groups);
-        Separate(all, x, y, hold);
-        return all.Select((n, i) => (n.Id, Spot: new GraphSpot(Math.Round(x[i]), Math.Round(y[i]))))
-            .ToDictionary(p => p.Id, p => p.Spot, StringComparer.Ordinal);
-    }
+        var ties = GraphTies.Of(all, edges);
+        var (centres, belongs) = groups ? GraphIslands.Communities(all) : GraphIslands.Factions(all, ties);
 
-    private static SortedSet<int>[] Neighbours(int count, IReadOnlyList<GraphEdge> edges, Dictionary<string, int> place)
-    {
-        var near = Enumerable.Range(0, count).Select(_ => new SortedSet<int>()).ToArray();
-        foreach (var edge in edges)
-        {
-            if (place.TryGetValue(edge.Source, out var a) && place.TryGetValue(edge.Target, out var b) && a != b)
-            {
-                near[a].Add(b);
-                near[b].Add(a);
-            }
-        }
-        return near;
-    }
-
-    // a tree per piece, the pieces on a spiral
-    private static (double[] X, double[] Y) Start(SortedSet<int>[] near, int hold)
-    {
-        var count = near.Length;
-        var (x, y, seen) = (new double[count], new double[count], new bool[count]);
-        var used = 0;
-        foreach (var root in (hold >= 0 ? [hold] : Array.Empty<int>()).Concat(Enumerable.Range(0, count)))
-        {
-            if (seen[root])
-            {
-                continue;
-            }
-            var away = used == 0 ? 0 : Length * Math.Sqrt(used) * 0.8;
-            var (cx, cy) = (Math.Cos(used * Turn) * away, Math.Sin(used * Turn) * away);
-            var queue = new List<(int Node, int Step)> { (root, 0) };
-            seen[root] = true;
-            for (var q = 0; q < queue.Count; q++)
-            {
-                var (node, step) = queue[q];
-                var far = Length * step * (1 + 0.02 * (q % 7));
-                (x[node], y[node]) = (cx + Math.Cos(q * Turn) * far, cy + Math.Sin(q * Turn) * far);
-                foreach (var next in near[node].Where(n => !seen[n]))
-                {
-                    seen[next] = true;
-                    queue.Add((next, step + 1));
-                }
-            }
-            used += queue.Count;
-        }
-        return (x, y);
-    }
-
-    private static void Settle(List<GraphNode> all, List<(int A, int B)> links, double[] x, double[] y, int hold, bool groups)
-    {
-        var count = all.Count;
-        var rounds = count <= 60 ? 420 : count <= 300 ? 260 : 120;
-        var reach = (count <= 60 ? 3.6 : 2.8) * Length;
-        var pull = count <= 60 ? 0.5 : count <= 300 ? 0.3 : 0.16;
-        var mass = all.Select(n => 1 + 0.09 * Math.Min(14, n.Degree)).ToArray();
-        var (fx, fy) = (new double[count], new double[count]);
-        for (var round = 0; round < rounds; round++)
-        {
-            var heat = Length * 0.5 * (1 - (double)round / rounds) + 1;
-            Array.Clear(fx);
-            Array.Clear(fy);
-            Pairs(x, y, reach, (a, b, dx, dy, far) =>
-            {
-                var force = Length * Length * mass[a] * mass[b] * 0.9 / (far * far);
-                fx[a] += dx * force;
-                fy[a] += dy * force;
-                fx[b] -= dx * force;
-                fy[b] -= dy * force;
-            });
-            foreach (var (a, b) in links)
-            {
-                var (dx, dy) = (x[b] - x[a], y[b] - y[a]);
-                var force = Math.Sqrt(dx * dx + dy * dy) / Length * (!groups || all[a].CommunityId == all[b].CommunityId ? 1 : 0.18);
-                fx[a] += dx * force;
-                fy[a] += dy * force;
-                fx[b] -= dx * force;
-                fy[b] -= dy * force;
-            }
-            if (groups)
-            {
-                Gather(all, x, y, fx, fy);
-            }
-            for (var i = 0; i < count; i++)
-            {
-                if (i == hold)
-                {
-                    continue;
-                }
-                // wider than high
-                fx[i] -= x[i] * pull;
-                fy[i] -= y[i] * pull * 1.45;
-                var far = Math.Sqrt(fx[i] * fx[i] + fy[i] * fy[i]);
-                if (far == 0)
-                {
-                    continue;
-                }
-                var step = Math.Min(far, heat) / far;
-                x[i] += fx[i] * step;
-                y[i] += fy[i] * step;
-            }
-        }
-    }
-
-    // towards the middle of the group
-    private static void Gather(List<GraphNode> all, double[] x, double[] y, double[] fx, double[] fy)
-    {
-        var middles = new Dictionary<int, (double X, double Y, int Count)>();
+        // records of the same islands stand together
+        var blocks = centres.Select(c => new GraphBlock(c)).ToList();
+        var between = new Dictionary<string, GraphBlock>(StringComparer.Ordinal);
+        var home = new int[all.Count];
         for (var i = 0; i < all.Count; i++)
         {
-            var sum = middles.GetValueOrDefault(all[i].CommunityId);
-            middles[all[i].CommunityId] = (sum.X + x[i], sum.Y + y[i], sum.Count + 1);
-        }
-        for (var i = 0; i < all.Count; i++)
-        {
-            var sum = middles[all[i].CommunityId];
-            if (sum.Count < 3)
+            GraphBlock? block;
+            if (belongs[i] is [var only])
             {
-                continue;
+                block = blocks[only];
             }
-            fx[i] += (sum.X / sum.Count - x[i]) * 0.6;
-            fy[i] += (sum.Y / sum.Count - y[i]) * 0.6;
+            else if (!between.TryGetValue(string.Join(',', belongs[i]), out block))
+            {
+                between[string.Join(',', belongs[i])] = block = new GraphBlock(-1) { Homes = belongs[i] };
+                blocks.Add(block);
+            }
+            if (block.Centre != i)
+            {
+                block.Members.Add(i);
+            }
+            home[i] = blocks.IndexOf(block);
         }
+
+        var rings = new GraphRings(all, ties);
+        foreach (var block in blocks)
+        {
+            rings.Lay(block, _ => null);
+        }
+        var (x, y) = new GraphPacking(blocks, centres.Count, ties, home).Place();
+        // now everybody faces his friends
+        foreach (var block in blocks)
+        {
+            rings.Lay(block, i => Facing(i, ties, home, x, y));
+        }
+
+        var focus = all.FindIndex(n => n.IsFocus);
+        var (left, top) = focus < 0 ? (0.0, 0.0) : (x[home[focus]] + rings.X[focus], y[home[focus]] + rings.Y[focus]);
+        return new GraphGround(
+            all.Select((n, i) => (n.Id, Spot: new GraphSpot(Math.Round(x[home[i]] + rings.X[i] - left), Math.Round(y[home[i]] + rings.Y[i] - top))))
+                .ToDictionary(p => p.Id, p => p.Spot, StringComparer.Ordinal),
+            centres.Select(c => all[c].Id).ToList(),
+            all.Select((n, i) => (n.Id, Home: home[i] < centres.Count ? home[i] : -1)).ToDictionary(p => p.Id, p => p.Home, StringComparer.Ordinal));
     }
 
-    private static void Separate(List<GraphNode> all, double[] x, double[] y, int hold)
+    private static double? Facing(int i, GraphTies ties, int[] home, double[] x, double[] y)
     {
-        for (var round = 0; round < 40; round++)
+        var (across, down) = (0.0, 0.0);
+        foreach (var tie in ties[i].Where(t => home[t.Other] != home[i]))
         {
-            var busy = false;
-            Pairs(x, y, 100, (a, b, dx, dy, far) =>
-            {
-                var room = Radius(all[a].Degree) + Radius(all[b].Degree) + 22;
-                if (far >= room)
-                {
-                    return;
-                }
-                busy = true;
-                var by = (room - far) / far / 2;
-                if (a != hold)
-                {
-                    x[a] += dx * by;
-                    y[a] += dy * by;
-                }
-                if (b != hold)
-                {
-                    x[b] -= dx * by;
-                    y[b] -= dy * by;
-                }
-            });
-            if (!busy)
-            {
-                break;
-            }
+            var (dx, dy) = (x[home[tie.Other]] - x[home[i]], y[home[tie.Other]] - y[home[i]]);
+            var far = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+            across += dx / far;
+            down += dy / far;
         }
-    }
-
-    // neighbours in a grid, so a large net stays quick
-    private static void Pairs(double[] x, double[] y, double reach, Meeting meet)
-    {
-        var cells = new Dictionary<(int, int), List<int>>();
-        (int Column, int Row) Cell(int i) => ((int)Math.Floor(x[i] / reach), (int)Math.Floor(y[i] / reach));
-        var at = new (int Column, int Row)[x.Length];
-        for (var i = 0; i < x.Length; i++)
-        {
-            at[i] = Cell(i);
-            if (!cells.TryGetValue(at[i], out var cell))
-            {
-                cells[at[i]] = cell = [];
-            }
-            cell.Add(i);
-        }
-        for (var i = 0; i < x.Length; i++)
-        {
-            for (var column = -1; column <= 1; column++)
-            {
-                for (var row = -1; row <= 1; row++)
-                {
-                    if (!cells.TryGetValue((at[i].Column + column, at[i].Row + row), out var cell))
-                    {
-                        continue;
-                    }
-                    foreach (var other in cell)
-                    {
-                        if (other <= i)
-                        {
-                            continue;
-                        }
-                        var (dx, dy) = (x[i] - x[other], y[i] - y[other]);
-                        var far = Math.Sqrt(dx * dx + dy * dy);
-                        if (far < 0.5)
-                        {
-                            // two on one spot
-                            (dx, dy) = (0.5 + other % 5 * 0.1, 0.3 + i % 3 * 0.1);
-                            far = Math.Sqrt(dx * dx + dy * dy);
-                        }
-                        if (far <= reach)
-                        {
-                            meet(i, other, dx, dy, far);
-                        }
-                    }
-                }
-            }
-        }
+        return across * across + down * down > 0.01 ? Math.Atan2(down, across) : null;
     }
 }

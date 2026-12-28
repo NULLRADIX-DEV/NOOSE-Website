@@ -1,5 +1,6 @@
 // The net of relations on the large stage. The page hands over records, threads and places; here they settle,
 // follow the hand and are drawn: in grains for a readable net, as plain lines and outlines for a crowded one.
+// Every faction is an island; threads between islands stay faint until one points at an end.
 const TAU = Math.PI * 2;
 const GOLDEN = 2.399963;
 const GRAINY = 150;
@@ -10,6 +11,9 @@ const PULL = [0.5, 0.18];
 const [SPRING, DAMP] = [30, 7];
 const SIGN = { full: 1, rim: 2, key: 4, focus: 8, old: 16 };
 const [TORN, DOUBLED] = [1, 2];
+// inside an island, from a record between islands to its shore, from island to island
+const [INNER, DOCK, CROSS] = [1, 2, 3];
+const SHORE = 12;
 const TEAR = [0.42, 0.58];
 const FONT = '14px Inter, system-ui, sans-serif';
 const NEAR = '#fafafb';
@@ -41,8 +45,8 @@ function load(json, before) {
     } catch {
         return null;
     }
-    const nodes = (data?.k ?? []).map(([id, name, word, outline, ties, signs, at, x, y, group]) => ({
-        id, name, word, ties, signs, at, group, hx: x, hy: y, x: 0, y: 0, vx: 0, vy: 0, off: null, near: new Set(),
+    const nodes = (data?.k ?? []).map(([id, name, word, outline, ties, signs, at, x, y, group, isle = -1]) => ({
+        id, name, word, ties, signs, at, group, isle, hx: x, hy: y, x: 0, y: 0, vx: 0, vy: 0, off: null, near: new Set(),
         rim: OUTLINES[outline] ?? OUTLINES.kreis, outline, r: data.weg ? 24 : size(ties), long: 0, side: 0,
     }));
     if (!nodes.length) return null;
@@ -54,17 +58,39 @@ function load(json, before) {
         const nth = pairs.get(pair) ?? 0;
         pairs.set(pair, nth + 1);
         const way = (nth % 2 ? -1 : 1) * (a < b ? 1 : -1);
-        return { a, b, kind, quiet: !!quiet, word, bend: way * (0.07 + 0.11 * Math.ceil(nth / 2)), dots: 0 };
+        return { a, b, kind, quiet: !!quiet, word, bend: way * (0.07 + 0.11 * Math.ceil(nth / 2)), dots: 0, way: 0 };
     });
+    const isles = (data.inseln ?? []).map(centre => ({ centre, r: 0, crew: [] }));
+    nodes.forEach((n, i) => isles[n.isle]?.crew.push(i));
     nodes.forEach(n => {
         const old = before?.get(n.id);
         // newcomers grow out of someone known
         const from = old ?? [...n.near].map(i => before?.get(nodes[i].id)).find(Boolean);
         [n.x, n.y] = from ? [from.x, from.y] : [n.hx * 0.1, n.hy * 0.1];
     });
+    shores(nodes, ties, isles);
     const grainy = nodes.length <= GRAINY;
     if (grainy) spend(nodes, ties);
-    return { nodes, ties, grainy, path: !!data.weg, groups: grouped(nodes, !!data.gruppen), focus: nodes.findIndex(n => n.signs & SIGN.focus) };
+    return { nodes, ties, isles, grainy, path: !!data.weg, groups: grouped(nodes, !!data.gruppen), focus: nodes.findIndex(n => n.signs & SIGN.focus) };
+}
+
+// how far each island reaches; one that a hand pulled apart is none any more
+function shores(nodes, ties, isles) {
+    for (const [i, isle] of isles.entries()) {
+        const { hx, hy, r } = nodes[isle.centre];
+        const ways = isle.crew.map(k => Math.hypot(nodes[k].hx - hx, nodes[k].hy - hy) + nodes[k].r).sort((a, b) => a - b);
+        let free = Infinity;
+        for (const n of nodes) if (n.isle !== i) free = Math.min(free, Math.hypot(n.hx - hx, n.hy - hy) - n.r);
+        const inside = ways.filter(way => way + SHORE < free);
+        isle.r = inside.length >= ways.length * 0.7 ? Math.max(r + 10, inside.at(-1)) + SHORE : 0;
+    }
+    const lies = n => isles[n.isle]?.r > 0;
+    for (const tie of ties) {
+        const [a, b] = [nodes[tie.a], nodes[tie.b]];
+        tie.open = tie.kind > 0 && isles[a.isle]?.centre === tie.a && isles[b.isle]?.centre === tie.b;
+        tie.way = lies(a) && a.isle === b.isle ? INNER : lies(a) && lies(b) ? CROSS
+            : (lies(a) && b.isle < 0) || (lies(b) && a.isle < 0) ? DOCK : 0;
+    }
 }
 
 // every record and thread keeps its grains
@@ -107,8 +133,10 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
     /* ---------- places ---------- */
     // the places leave room for the full size
     const zoomed = () => Math.min(1.7, view.k > 1 ? Math.sqrt(view.k) : view.k * 1.12);
-    const least = net => net.grainy ? 4 : 2.2;
-    const wide = (n, scale) => Math.max(least(net), n.r * scale);
+    const heart = n => net.isles[n.isle] && net.nodes[net.isles[n.isle].centre] === n;
+    const wide = (n, scale) => Math.max(net.grainy ? 4 : heart(n) ? (view.k < 0.1 ? 3.5 : 5.5) : Math.max(1.1, Math.min(2.2, view.k * 18)), n.r * scale);
+    // marks around a record shrink with the net
+    const shrunk = () => Math.min(1, view.k * 2.4 + 0.25);
     const project = (x, y) => flip
         ? [width / 2 + y * view.k + view.x, height / 2 + x * view.k + view.y]
         : [width / 2 + x * view.k + view.x, height / 2 + y * view.k + view.y];
@@ -135,7 +163,8 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const box = [Infinity, Infinity, -Infinity, -Infinity];
         for (const n of only ?? net.nodes) {
             const [x, y] = flip ? [n.hy, n.hx] : [n.hx, n.hy];
-            [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x - n.r), Math.min(box[1], y - n.r), Math.max(box[2], x + n.r), Math.max(box[3], y + n.r)];
+            const r = heart(n) ? Math.max(n.r, net.isles[n.isle].r) : n.r;
+            [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x - r), Math.min(box[1], y - r), Math.max(box[2], x + r), Math.max(box[3], y + r)];
         }
         const k = Math.max(LOW, Math.min(1.5, (width - 2 * side) / (box[2] - box[0]), (height - top - foot) / (box[3] - box[1])));
         goal = { k, x: -(box[0] + box[2]) / 2 * k, y: -(box[1] + box[3]) / 2 * k + (top - foot) / 2 };
@@ -202,14 +231,23 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         return { at, node: i => at < 0 || i === at || near.has(i), tie: tie => tie.a === at || tie.b === at };
     }
 
+    // where a thread leaves: at rest the shore of the island
+    function pier(n, tie, lit) {
+        const isle = net.isles[n.isle];
+        if (lit || !(tie.way === CROSS || tie.way === DOCK) || !isle?.r) return [spot(n), 0];
+        return [spot(net.nodes[isle.centre]), isle.r * view.k];
+    }
     // the visible part of a thread, from rim to rim
-    function way({ a, b, bend }, scale) {
+    function way(tie, scale, lit = false) {
+        const { a, b } = tie;
         const [from, to] = [net.nodes[a], net.nodes[b]];
         if (late(from) || late(to)) return null;
-        const [[ax, ay], [bx, by]] = [spot(from), spot(to)];
+        const [[[ax, ay], shoreA], [[bx, by], shoreB]] = [pier(from, tie, lit), pier(to, tie, lit)];
+        // all threads between two islands share one way
+        const bend = !lit && tie.way === CROSS && !tie.open ? (from.isle < to.isle ? 0.05 : -0.05) : !lit && tie.way === DOCK ? 0 : tie.bend;
         if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > width || Math.max(ay, by) < 0 || Math.min(ay, by) > height) return null;
         const long = Math.hypot(bx - ax, by - ay) || 1;
-        const [start, stop] = [(wide(from, scale) + 3) / long, 1 - (wide(to, scale) + 3) / long];
+        const [start, stop] = [((shoreA || wide(from, scale)) + 3) / long, 1 - ((shoreB || wide(to, scale)) + 3) / long];
         if (stop <= start) return null;
         const [dx, dy] = [bx - ax, by - ay];
         const lift = 4 * bend * Math.min(1, 340 / long);
@@ -230,9 +268,9 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const lit = light();
         const put = (x, y, glow, grain) => out.push([x, y, x >= 0 && x <= width && y >= 0 && y <= height ? glow : 0, grain]);
         for (const tie of net.ties) {
-            const line = way(tie, scale);
             const on = lit.at >= 0 && lit.tie(tie);
-            const base = lit.at < 0 ? (net.path ? 0.75 : tie.kind ? 0.6 : 0.42) : on ? 0.62 : 0.07;
+            const line = way(tie, scale, on);
+            const base = lit.at < 0 ? (net.path ? 0.75 : tie.way === CROSS && !tie.open ? 0.16 : tie.kind ? 0.6 : tie.way === INNER ? 0.34 : 0.42) : on ? 0.62 : 0.07;
             for (let k = 0; k < tie.dots; k++) {
                 if (!line) {
                     // dark, but never far from home
@@ -327,18 +365,24 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         g.clip();
         g.strokeStyle = g.fillStyle = NEAR;
         g.lineCap = g.lineJoin = 'round';
-        for (const group of net.groups) halo(g, group, scale);
         const strength = net.grainy ? [0.13, 0.42, 0.04] : [0.3, 0.95, 0.05];
-        // quiet, plain, lit, dimmed
-        const stacks = [[], [], [], []];
-        for (const tie of net.ties) stacks[lit.at < 0 ? (tie.quiet && !tie.kind ? 0 : 1) : lit.tie(tie) ? 2 : 3].push(tie);
-        [strength[0] * (net.grainy ? 1 : 0.6), strength[0] * (net.grainy ? 1 : 1.5), strength[1], strength[2]].forEach((alpha, s) => {
+        bundles(g, lit, scale);
+        land(g, lit);
+        for (const group of net.groups) halo(g, group, scale);
+        // quiet, plain, lit, dimmed, inside an island
+        const stacks = [[], [], [], [], []];
+        for (const tie of net.ties) {
+            const on = lit.at >= 0 && lit.tie(tie);
+            if (on) stacks[2].push(tie);
+            else if (tie.way !== CROSS || tie.open) stacks[lit.at >= 0 ? 3 : tie.way === INNER ? 4 : tie.way === DOCK || (tie.quiet && !tie.kind) ? 0 : 1].push(tie);
+        }
+        [strength[0] * (net.grainy ? 1 : 0.6), strength[0], strength[1], strength[2], strength[0] * (net.grainy ? 1 : 0.4)].forEach((alpha, s) => {
             if (!stacks[s].length) return;
             g.globalAlpha = alpha;
             g.lineWidth = s === 2 ? 1.4 : 1;
             g.beginPath();
             for (const tie of stacks[s]) {
-                const line = way(tie, scale);
+                const line = way(tie, scale, s === 2);
                 if (line) trace(g, line, tie);
             }
             g.stroke();
@@ -359,7 +403,62 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         g.restore();
     }
 
+    // one line for all threads between two islands, stronger with more
+    function bundles(g, lit, scale) {
+        const pairs = new Map();
+        for (const tie of net.ties) {
+            if (tie.way !== CROSS || tie.open || late(net.nodes[tie.a]) || late(net.nodes[tie.b])) continue;
+            const [a, b] = [net.nodes[tie.a].isle, net.nodes[tie.b].isle];
+            const key = Math.min(a, b) * net.isles.length + Math.max(a, b);
+            const pair = pairs.get(key) ?? { tie, count: 0 };
+            pair.count++;
+            pairs.set(key, pair);
+        }
+        const chosen = lit.at >= 0 && heart(net.nodes[lit.at]) ? net.nodes[lit.at].isle : -1;
+        // many of them step back
+        const calmer = Math.max(0.5, Math.min(1, 80 / pairs.size));
+        for (const { tie, count } of pairs.values()) {
+            const line = way(tie, scale);
+            if (!line) continue;
+            const own = chosen >= 0 && (net.nodes[tie.a].isle === chosen || net.nodes[tie.b].isle === chosen);
+            g.globalAlpha = own ? 0.55 : (lit.at >= 0 ? 0.04 : 0.1) * calmer * Math.min(2.2, 1 + Math.log2(count) * 0.35);
+            g.lineWidth = Math.min(6, 1 + Math.log2(count) * 0.9);
+            g.beginPath();
+            trace(g, line, { kind: 0 });
+            g.stroke();
+        }
+    }
+
+    // the islands themselves: threads pass below them
+    function land(g, lit) {
+        const chosen = lit.at >= 0 ? net.nodes[lit.at].isle : -1;
+        for (const [i, isle] of net.isles.entries()) {
+            const members = isle.crew.filter(k => !late(net.nodes[k])).length;
+            if (!isle.r || members < 2) continue;
+            const [x, y] = spot(net.nodes[isle.centre]);
+            const r = isle.r * view.k;
+            if (x < -r || y < -r || x > width + r || y > height + r) continue;
+            g.beginPath();
+            g.arc(x, y, r, 0, TAU);
+            g.globalAlpha = 1;
+            g.fillStyle = '#0c0c0d';
+            g.fill();
+            g.fillStyle = NEAR;
+            if (members < 4) continue;
+            g.globalAlpha = i === chosen ? 0.05 : 0.022;
+            g.fill();
+            // round dots along the shore
+            g.globalAlpha = i === chosen ? 0.8 : lit.at >= 0 ? 0.16 : 0.34;
+            g.lineWidth = 1.6;
+            const step = TAU * r / Math.max(12, Math.round(TAU * r / 7));
+            g.setLineDash([0.01, step]);
+            g.stroke();
+            g.setLineDash([]);
+        }
+    }
+
     function crowd(g, lit, scale) {
+        const by = shrunk();
         const stacks = new Map();
         net.nodes.forEach((n, i) => {
             if (late(n)) return;
@@ -387,12 +486,12 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             g.stroke();
             g.beginPath();
             for (const [n, at, r] of stack) {
-                if (n.signs & SIGN.rim) shell(g, at, r + 4, n.outline);
+                if (n.signs & SIGN.rim) shell(g, at, r + 4 * by, n.outline);
                 if (n.signs & SIGN.focus) shell(g, at, r + 11, 'kreis');
                 if (n.signs & SIGN.key) for (let k = 0; k < 12; k++) {
                     const [c, s] = [Math.cos(k * TAU / 12), Math.sin(k * TAU / 12)];
-                    g.moveTo(at[0] + c * (r * 1.25 + 4), at[1] + s * (r * 1.25 + 4));
-                    g.lineTo(at[0] + c * (r * 1.25 + 11), at[1] + s * (r * 1.25 + 11));
+                    g.moveTo(at[0] + c * (r * 1.25 + 4 * by), at[1] + s * (r * 1.25 + 4 * by));
+                    g.lineTo(at[0] + c * (r * 1.25 + 11 * by), at[1] + s * (r * 1.25 + 11 * by));
                 }
             }
             g.stroke();
@@ -437,14 +536,20 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
     /* ---------- names ---------- */
     const [TALL, HUBS, AFAR] = [23, 14, 45];
     const short = n => n.name.length > 26 ? `${n.name.slice(0, 25).trimEnd()}…` : n.name;
+    // an island bears the name of its middle on the shore, while it fits the window
+    const isleOf = n => heart(n) && net.isles[n.isle].crew.length > 3 ? net.isles[n.isle] : null;
+    function berth(n) {
+        const r = (isleOf(n)?.r ?? 0) * view.k;
+        return 2 * r < Math.min(width, height) * 0.95 ? r : 0;
+    }
     function room(n, strong) {
-        ruler.font = `${strong ? 600 : 400} ${FONT}`;
+        ruler.font = `${strong || isleOf(n) ? 600 : 400} ${FONT}`;
         if (strong) return ruler.measureText(n.name).width + ruler.measureText(n.word).width * 0.9 + 20;
         return n.long ||= ruler.measureText(short(n)).width + 12;
     }
     function corner(n, side, span, scale) {
         const [x, y] = spot(n);
-        const r = wide(n, scale) * (n.outline === 'dreieck' ? 0.8 : 1.05) + (n.signs & SIGN.focus ? 14 : n.signs & (SIGN.key | SIGN.rim) ? 8 : 0);
+        const r = berth(n) || wide(n, scale) * (n.outline === 'dreieck' ? 0.8 : 1.05) + (n.signs & SIGN.focus ? 14 : n.signs & (SIGN.key | SIGN.rim) ? 8 : 0);
         return [[x - span / 2, y + r + 4], [x - span / 2, y - r - 4 - TALL], [x + r + 6, y - TALL / 2], [x - r - 6 - span, y - TALL / 2]][side];
     }
 
@@ -452,11 +557,13 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         if (!net || !width) return;
         const scale = zoomed();
         const lit = light();
-        const rank = i => i === lit.at ? 1e9 : net.nodes[i].signs & SIGN.focus ? 1e8 : (lit.at >= 0 && lit.node(i) ? 1e6 : 0) + net.nodes[i].ties;
+        const rank = i => i === lit.at ? 1e9 : net.nodes[i].signs & SIGN.focus ? 1e8
+            : (lit.at >= 0 && lit.node(i) ? 1e6 : 0) + (isleOf(net.nodes[i])?.crew.length ?? 0) * 1e3 + net.nodes[i].ties;
         const seen = net.nodes.map((n, i) => i).filter(i => {
             const n = net.nodes[i];
             const [x, y] = spot(n);
-            return !late(n) && lit.node(i) && x > 0 && y > 0 && x < width && y < height;
+            // pointing never takes the names of the islands away
+            return !late(n) && (lit.node(i) || isleOf(n)) && x > 0 && y > 0 && x < width && y < height;
         }).sort((a, b) => rank(b) - rank(a) || a - b);
         const kept = [];
         const wanted = new Map();
@@ -466,19 +573,27 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         for (const [rankAt, i] of seen.entries()) {
             if (wanted.size >= most || (far && rankAt >= AFAR)) break;
             const n = net.nodes[i];
+            const isle = isleOf(n);
+            if (far && net.isles.length && !isle && !(n.signs & (SIGN.key | SIGN.focus))) continue;
             const strong = i === lit.at;
             const span = room(n, strong);
-            let found = null;
+            let [found, spare] = [null, null];
             // the chosen one takes the best place, but always one
             for (const side of [n.side, 0, 1, 2, 3]) {
                 const [x, y] = corner(n, side, span, scale);
                 const box = [x, y, x + span, y + TALL];
                 const inside = box[0] >= 2 && box[2] <= width - 2 && box[1] >= 2 && box[3] <= height - 2;
                 if (!inside || kept.some(o => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3])) continue;
-                if (covers(box, i, scale, !strong && (far || rankAt < HUBS))) continue;
+                if (covers(box, i, scale, !strong && (far || isle || rankAt < HUBS))) continue;
+                // better beside the neighbour than on it
+                if (isle && !strong && ashore(box, isle)) {
+                    spare ??= [side, box];
+                    continue;
+                }
                 found = [side, box];
                 break;
             }
+            found ??= spare;
             if (!found && strong) {
                 const [x, y] = corner(n, 0, span, scale);
                 const at = [Math.max(2, Math.min(width - span - 2, x)), Math.max(2, Math.min(height - TALL - 2, y))];
@@ -512,7 +627,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
                 written.set(key, element);
                 labels.append(element);
             }
-            const [kind, text] = tie ? ['lab wort', tie.word] : [`lab knoten${strong ? ' aktiv' : ''}`, strong ? net.nodes[i].name : short(net.nodes[i])];
+            const [kind, text] = tie ? ['lab wort', tie.word] : [`lab knoten${strong ? ' aktiv' : isleOf(net.nodes[i]) ? ' insel' : ''}`, strong ? net.nodes[i].name : short(net.nodes[i])];
             if (element.className === kind && element.dataset.t === text) continue;
             [element.className, element.dataset.t, element.textContent] = [kind, text, text];
             if (strong) {
@@ -531,6 +646,14 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             const [x, y] = spot(o);
             const far = wide(o, scale) * 0.8;
             return x + far > l && x - far < r && y + far > t && y - far < b;
+        });
+    }
+    // on the ground of another island
+    function ashore([l, t, r, b], own) {
+        return net.isles.some(isle => {
+            if (isle === own || !isle.r) return false;
+            const [x, y] = spot(net.nodes[isle.centre]);
+            return Math.hypot(Math.max(l - x, 0, x - r), Math.max(t - y, 0, y - b)) < isle.r * view.k;
         });
     }
     function follow() {
@@ -631,6 +754,11 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
 
     function grab(i) {
         const pull = new Map([[i, 1]]);
+        // the middle takes its island along
+        if (heart(net.nodes[i])) {
+            for (const k of net.isles[net.nodes[i].isle].crew) pull.set(k, 1);
+            return { i, pull, on: false, way: [0, 0] };
+        }
         let edge = [i];
         for (const part of PULL) {
             const next = [];
@@ -708,7 +836,10 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
                 }
                 n.off = null;
             }
-            if (placed.length) tell('platz', JSON.stringify(placed));
+            if (placed.length) {
+                shores(net.nodes, net.ties, net.isles);
+                tell('platz', JSON.stringify(placed));
+            }
         } else if (thread && done && travelled > 5) {
             const to = hit(x, y, 14);
             if (to >= 0 && to !== thread.i) tell('faden', JSON.stringify([net.nodes[thread.i].id, net.nodes[to].id]));
@@ -799,7 +930,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             g.fillRect(left - from.left, top - from.top, wide, tall);
             g.globalAlpha = 1;
             g.fillStyle = strong ? '#0c0c0d' : element.classList.contains('wort') ? '#84848b' : NEAR;
-            g.font = `${strong ? 600 : 400} ${FONT}`;
+            g.font = `${strong || element.classList.contains('insel') ? 600 : 400} ${FONT}`;
             g.fillText(element.dataset.t, left - from.left + 5.6, top - from.top + tall / 2);
             if (!strong) continue;
             const kind = element.querySelector('small').textContent;

@@ -106,6 +106,72 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         }
     }
 
+    // three factions of twenty, one record between the first two, drawn with the page's own script
+    private const string ThreeIslands = """
+        () => {
+          const k = [], f = [], centres = [[-420, 0], [420, 0], [0, 640]];
+          centres.forEach(([x, y], isle) => k.push([`f${isle}`, `Insel ${isle + 1}`, 'Fraktion', 'eck', 20, 0, 0, x, y, 0, isle]));
+          centres.forEach(([x, y], isle) => { for (let i = 0; i < 20; i++) {
+            f.push([k.length, isle, 0, 1, '']);
+            k.push([`p${isle}-${i}`, `Mitglied ${isle}-${i}`, 'Person', 'kreis', 1, 0, 0, x + Math.cos(i * Math.PI / 10) * 130, y + Math.sin(i * Math.PI / 10) * 130, 0, isle]);
+          } });
+          f.push([k.length, 0, 0, 1, ''], [k.length, 1, 0, 1, '']);
+          k.push(['z', 'Zwischen Zweien', 'Person', 'kreis', 2, 0, 0, 0, 0, 0, -1]);
+          document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({ k, f, inseln: [0, 1, 2] }));
+        }
+        """;
+
+    // where the pointer meets the middle of the first island
+    private const string FindMiddle = """
+        async () => {
+          const stage = document.querySelector('#buehne');
+          const box = stage.getBoundingClientRect();
+          for (let y = 20; y < box.height - 60; y += 6) for (let x = 20; x < box.width - 20; x += 6) {
+            stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: box.left + x, clientY: box.top + y, pointerId: 77, pointerType: 'mouse' }));
+            if (stage.style.cursor !== 'pointer') continue;
+            await new Promise(next => setTimeout(next, 60));
+            if (document.querySelector('#labels .lab.aktiv')?.dataset.t === 'Insel 1') return [box.left + x + 3, box.top + y + 3];
+          }
+          return [];
+        }
+        """;
+
+    [E2EFact]
+    public async Task Every_faction_is_an_island_whose_name_stands_clear_of_the_others()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            await page.EvaluateAsync(ThreeIslands);
+
+            await Assertions.Expect(page.Locator("#labels .lab.insel")).ToHaveCountAsync(3, new() { Timeout = 15_000 });
+            await page.WaitForFunctionAsync("""
+                () => {
+                  const all = [...document.querySelectorAll('#labels .lab.insel')].map(l => l.getBoundingClientRect());
+                  return all.every((a, i) => all.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+                }
+                """, null, Soon);
+            await KeepAsync(page, "graph-inseln");
+
+            // the middle takes its island along
+            await MoreAsync(page, "Frei anordnen");
+            await page.WaitForFunctionAsync("() => JSON.parse(document.querySelector('[data-stand]').dataset.stand).frei === true", null, Soon);
+            var middle = await page.EvaluateAsync<float[]>(FindMiddle);
+            Assert.Equal(2, middle.Length);
+            await page.Mouse.MoveAsync(middle[0], middle[1]);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(middle[0] + 40, middle[1] + 60, new MouseMoveOptions { Steps = 8 });
+            await page.Mouse.UpAsync();
+            // itself and its twenty members
+            await page.WaitForFunctionAsync(
+                "() => { const said = document.querySelector('[data-netz-ruf]').value; return said.startsWith('platz ') && JSON.parse(said.slice(6)).length === 21; }", null, Soon);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task A_deep_link_opens_the_surroundings_of_its_record()
     {

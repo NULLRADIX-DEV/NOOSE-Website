@@ -14,13 +14,12 @@ public sealed class GraphPicture
     private const int Focus = 8;
     private const int Old = 16;
 
-    private readonly IReadOnlyDictionary<string, GraphSpot> _spots;
+    private readonly GraphGround _ground;
     private readonly bool _groups;
 
-    private GraphPicture(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, IReadOnlyDictionary<string, GraphSpot> spots,
-        bool path, bool groups, bool truncated)
+    private GraphPicture(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, GraphGround ground, bool path, bool groups, bool truncated)
     {
-        (Nodes, Edges, _spots, IsPath, _groups, Truncated) = (nodes, edges, spots, path, groups, truncated);
+        (Nodes, Edges, _ground, IsPath, _groups, Truncated) = (nodes, edges, ground, path, groups, truncated);
     }
 
     public IReadOnlyList<GraphNode> Nodes { get; }
@@ -41,7 +40,7 @@ public sealed class GraphPicture
             .ThenBy(n => n.Designation, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(n => n.Id, StringComparer.Ordinal)
             .ToList();
-        return new GraphPicture(nodes, data.Edges, GraphLayout.Arrange(nodes, data.Edges, groups), false, groups, data.Truncated);
+        return new GraphPicture(nodes, data.Edges, GraphLayout.Settle(nodes, data.Edges, groups), false, groups, data.Truncated);
     }
 
     /// <summary>A found way, its records in walking order.</summary>
@@ -49,7 +48,7 @@ public sealed class GraphPicture
     {
         var ties = path.Edges.SelectMany(e => new[] { e.Source, e.Target }).CountBy(id => id).ToDictionary(StringComparer.Ordinal);
         var nodes = path.Node.Select(n => n with { Degree = ties.GetValueOrDefault(n.Id) }).ToList();
-        return new GraphPicture(nodes, path.Edges, GraphLayout.Path(nodes), true, false, false);
+        return new GraphPicture(nodes, path.Edges, GraphGround.Empty with { Spots = GraphLayout.Path(nodes) }, true, false, false);
     }
 
     /// <summary>The record of an id the browser sent; null when it is none of this net.</summary>
@@ -68,11 +67,12 @@ public sealed class GraphPicture
 
     /// <summary>The same net with some records elsewhere; places of unknown records are ignored.</summary>
     public GraphPicture Placed(IReadOnlyDictionary<string, GraphSpot> spots)
-        => new(Nodes, Edges, _spots.ToDictionary(s => s.Key, s => spots.GetValueOrDefault(s.Key, s.Value), StringComparer.Ordinal),
+        => new(Nodes, Edges,
+            _ground with { Spots = _ground.Spots.ToDictionary(s => s.Key, s => spots.GetValueOrDefault(s.Key, s.Value), StringComparer.Ordinal) },
             IsPath, _groups, Truncated);
 
     /// <summary>The places as a saved view keeps them.</summary>
-    public string Places() => JsonSerializer.Serialize(_spots.ToDictionary(s => s.Key, s => new { x = s.Value.X, y = s.Value.Y }));
+    public string Places() => JsonSerializer.Serialize(_ground.Spots.ToDictionary(s => s.Key, s => new { x = s.Value.X, y = s.Value.Y }));
 
     /// <summary>The places of a saved view; unreadable ones are left out.</summary>
     public static IReadOnlyDictionary<string, GraphSpot> ReadPlaces(string? json)
@@ -115,17 +115,20 @@ public sealed class GraphPicture
             k = Nodes.Select(n =>
             {
                 var kind = GraphWords.Kind(n.Type);
-                var spot = _spots[n.Id];
+                var spot = _ground.Spots[n.Id];
                 return new object[]
                 {
                     n.Id, n.Designation, kind.One, kind.Outline, n.Degree, Signs(n),
                     n.CreatedAt is { } created ? Moment(created) : 0L, spot.X, spot.Y, n.CommunityId,
+                    _ground.Homes.GetValueOrDefault(n.Id, -1),
                 };
             }),
             f = Edges.Where(e => e.Source != e.Target && place.ContainsKey(e.Source) && place.ContainsKey(e.Target))
                 .Select(e => new object[] { place[e.Source], place[e.Target], (int)e.Kind, e.Automatic ? 1 : 0, e.Label ?? string.Empty }),
             weg = IsPath,
             gruppen = _groups,
+            // record in the middle of each island
+            inseln = _ground.Centres.Select(id => place[id]),
         });
     }
 
