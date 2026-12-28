@@ -269,21 +269,21 @@ public sealed class ControlsTests(E2EFixture fixture)
         {
             await RecordLinks.OpenAsync(page, "/aktivitaeten");
             await page.Locator("#register .genauer button").ClickAsync(new() { Timeout = 15_000 });
-            var agent = page.Locator("#f-agent");
-            await Assertions.Expect(agent).ToBeVisibleAsync(Shown);
-            await page.WaitForFunctionAsync("() => document.querySelectorAll('#f-agent option').length > 1", null, Wait);
-            await agent.ClickAsync();
-            await page.WaitForFunctionAsync("() => document.querySelector('#f-agent').matches(':open')", null, Wait);
+            var kind = page.Locator("#f-art");
+            await Assertions.Expect(kind).ToBeVisibleAsync(Shown);
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('#f-art option').length > 1", null, Wait);
+            await kind.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#f-art').matches(':open')", null, Wait);
             await page.WaitForTimeoutAsync(400);
             await KeepAsync(page, "auswahl-offen");
 
             await page.Keyboard.PressAsync("ArrowDown");
             await page.Keyboard.PressAsync("Enter");
-            var chosen = await page.EvaluateAsync<string>("() => document.querySelectorAll('#f-agent option')[1].value");
-            await Assertions.Expect(agent).ToHaveValueAsync(chosen);
+            var chosen = await page.EvaluateAsync<string>("() => document.querySelectorAll('#f-art option')[1].value");
+            await Assertions.Expect(kind).ToHaveValueAsync(chosen);
             await Assertions.Expect(page.Locator(".mud-dialog")).ToBeVisibleAsync();
 
-            var look = await agent.EvaluateAsync<string>("e => getComputedStyle(e).appearance");
+            var look = await kind.EvaluateAsync<string>("e => getComputedStyle(e).appearance");
             Assert.Equal("base-select", look);
         }
         finally
