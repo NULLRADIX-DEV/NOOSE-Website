@@ -1,0 +1,93 @@
+@* A booking from a template: pick one, see what it does to the balance, book. *@
+@inject IKassenService Kasse
+@inject ISnackbar Snackbar
+
+<FormSheet Title="Was buchst du?" Verb="Buchen" Save="SaveAsync">
+    <ChoiceChips Label="Vorlage" Choices="Choices" Value="@_chosen" ValueChanged="Pick" />
+    @if (Template is { } template)
+    {
+        <p class="tageswert klein"><b>@CashWords.Template(template)</b>@Purpose(template)</p>
+        <p class="lead" role="status">@CashWords.Projection(template.Account, Before(template), After(template))</p>
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<KassenBuchungVorlage> Templates { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<KassenKontoSummary> Summaries { get; set; } = [];
+
+    /// <summary>The account in view; its templates come first.</summary>
+    [Parameter] public KassenKonto Account { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private string? _chosen;
+    private string? _problem;
+
+    private IReadOnlyList<(string Key, string Label)> Choices
+        => Templates.OrderBy(t => t.Account == Account ? 0 : 1).Select(t => (t.Id, t.Name)).ToList();
+
+    private KassenBuchungVorlage? Template => Templates.FirstOrDefault(t => t.Id == _chosen);
+
+    protected override void OnInitialized() => _chosen = Choices.Count > 0 ? Choices[0].Key : null;
+
+    private static string Purpose(KassenBuchungVorlage template)
+        => string.IsNullOrWhiteSpace(template.Reason) ? KassenKontoDisplay.Name(template.Account) : $"{KassenKontoDisplay.Name(template.Account)}, {template.Reason}";
+
+    private void Pick(string id) => (_chosen, _problem) = (id, null);
+
+    private decimal Before(KassenBuchungVorlage template) => Summaries.FirstOrDefault(s => s.Account == template.Account)?.Balance ?? 0m;
+
+    private decimal After(KassenBuchungVorlage template)
+        => template.Kind == KassenBuchungArt.Auszahlung ? Before(template) - template.Amount : Before(template) + template.Amount;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (Template is not { } template)
+        {
+            _problem = "Wähle zuerst eine Vorlage.";
+            return false;
+        }
+        if (After(template) < 0)
+        {
+            _problem = "Das geht nicht, die Kasse darf nie ins Minus.";
+            return false;
+        }
+        try
+        {
+            var created = await Kasse.BookAsync(new KassenBuchungInput
+            {
+                Account = template.Account,
+                Kind = template.Kind,
+                Amount = template.Amount,
+                Reason = template.Reason,
+            }, User);
+            Snackbar.Add($"Buchung {created.CaseNumber} eingetragen.", Severity.Success);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            _problem = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once something was booked.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, IReadOnlyList<KassenBuchungVorlage> templates,
+        IReadOnlyList<KassenKontoSummary> summaries, KassenKonto account, ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<TemplateBookingSheet>
+        {
+            { x => x.Templates, templates },
+            { x => x.Summaries, summaries },
+            { x => x.Account, account },
+            { x => x.User, user },
+        };
+        var reference = await dialog.ShowAsync<TemplateBookingSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

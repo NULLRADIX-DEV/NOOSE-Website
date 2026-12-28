@@ -1,0 +1,91 @@
+@* One template of a recurring booking. *@
+@inject IKassenTemplateService TemplateService
+@inject ISnackbar Snackbar
+
+<FormSheet Title="@(Template is null ? "Was soll die Vorlage buchen?" : "Was hat sich geändert?")" Verb="@(Template is null ? "Anlegen" : "Speichern")"
+           Save="SaveAsync" Dirty="@(Snapshot != _start)">
+    <label class="zeig" for="v-name">Name</label>
+    <input class="feld" id="v-name" autocomplete="off" maxlength="200" @bind="_input.Name" @bind:event="oninput" />
+    <ChoiceChips Label="Kasse" Choices="Accounts" Value="@_input.Account.ToString()" ValueChanged="v => _input.Account = Enum.Parse<KassenKonto>(v)" />
+    <ChoiceChips Label="Richtung" Choices="Kinds" Value="@_input.Kind.ToString()" ValueChanged="v => _input.Kind = Enum.Parse<KassenBuchungArt>(v)" />
+    <label class="zeig" for="v-betrag">Betrag in $</label>
+    <input class="feld" id="v-betrag" type="number" min="0" step="any" inputmode="decimal" @bind="_amount" @bind:event="oninput" />
+    <label class="zeig" for="v-grund">Wofür? (optional)</label>
+    <input class="feld" id="v-grund" autocomplete="off" maxlength="500" @bind="_input.Reason" @bind:event="oninput" />
+    <label class="zeig" for="v-platz">Platz in der Liste</label>
+    <input class="feld" id="v-platz" type="number" min="0" @bind="_input.Sorting" />
+    <SwitchRow Label="In Gebrauch" Hint="Nur dann steht sie unter „Aus Vorlage“." Value="_input.IsActive" ValueChanged="v => _input.IsActive = v" />
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Null for a new one.</summary>
+    [Parameter] public KassenBuchungVorlage? Template { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Accounts = KassenKontoDisplay.All.Select(k => (k.ToString(), KassenKontoDisplay.Name(k))).ToList();
+
+    // a preset balance makes no sense
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        new[] { KassenBuchungArt.Einzahlung, KassenBuchungArt.Auszahlung }.Select(k => (k.ToString(), KassenBuchungArtDisplay.Name(k))).ToList();
+
+    private KassenVorlageInput _input = new();
+    // empty while nothing is typed
+    private decimal? _amount;
+    private string _start = string.Empty;
+    private string? _problem;
+
+    private string Snapshot => string.Join('\u001f', _input.Name, _input.Account, _input.Kind, _amount, _input.Reason, _input.Sorting, _input.IsActive);
+
+    protected override void OnInitialized()
+    {
+        if (Template is { } t)
+        {
+            _input = new KassenVorlageInput
+            {
+                Name = t.Name, Account = t.Account, Kind = t.Kind, Reason = t.Reason, IsActive = t.IsActive, Sorting = t.Sorting,
+            };
+            _amount = t.Amount;
+        }
+        _start = Snapshot;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = null;
+        _input.Amount = _amount ?? 0m;
+        // the field takes a typed minus
+        _input.Sorting = Math.Max(0, _input.Sorting);
+        try
+        {
+            if (Template is null)
+            {
+                await TemplateService.CreateAsync(_input, User);
+                Snackbar.Add("Vorlage angelegt.", Severity.Success);
+            }
+            else
+            {
+                await TemplateService.RefreshAsync(Template.Id, _input, User);
+                Snackbar.Add("Vorlage geändert.", Severity.Success);
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            _problem = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once something was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, KassenBuchungVorlage? template, ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<BookingTemplateSheet> { { x => x.Template, template }, { x => x.User, user } };
+        var reference = await dialog.ShowAsync<BookingTemplateSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

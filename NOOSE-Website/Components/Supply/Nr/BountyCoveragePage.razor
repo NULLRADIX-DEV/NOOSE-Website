@@ -1,0 +1,42 @@
+@* What both cash accounts owe in bounties against what they hold. A warning, never a block. *@
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject IBountyService Bounty
+
+<StaffSide Pages="Pages" />
+
+@if (_view is null)
+{
+    <section class="kapitel seite auswertung" aria-busy="true">
+        <h1 class="anker mittel">Reicht es für das Kopfgeld?</h1>
+        <BlankLines Count="3" />
+    </section>
+}
+else
+{
+    <InsightPage View="_view" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private InsightView? _view;
+
+    protected override async Task OnInitializedAsync()
+    {
+        IReadOnlyList<BountyCoverage>? coverage = null;
+        try
+        {
+            coverage = await Bounty.GetCoverageAsync(User);
+        }
+        catch
+        {
+            /* best effort */
+        }
+        _view = CashWords.Bounties(coverage);
+    }
+}
