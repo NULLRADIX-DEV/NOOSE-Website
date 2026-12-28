@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Search;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -19,6 +20,7 @@ public sealed class RecordBatchTests
         var pattern = new Regex($"<{component}\\b[^>]*EntityType=\"@nameof\\((\\w+)\\)\"");
         return Directory.EnumerateFiles(Path.Combine(root, "Components"), "*.razor", SearchOption.AllDirectories)
             .SelectMany(f => pattern.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .Concat(OrgRecordTypes.Placed(root, component))
             .ToHashSet(StringComparer.Ordinal);
     }
 
@@ -85,6 +87,10 @@ public sealed class RecordBatchTests
         Assert.Contains("OperationEntries.Result(Picture, Tags)",
             File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Operations", "Nr", "OperationOverview.razor")), StringComparison.Ordinal);
         showing.Add("Operation");
+        // the organisation records as an entry of their shared overview
+        Assert.Contains("new EntryView(\"Tags\"",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgOverview.razor")), StringComparison.Ordinal);
+        showing.UnionWith(["Faction", "PersonGroup", "Party"]);
         Assert.Subset(showing, RecordBatch.Taggable.ToHashSet());
     }
 

@@ -8,8 +8,6 @@ public sealed class RecordFixWaveScanTests
 {
     public static TheoryData<string> LeadPages => new()
     {
-        Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
-        Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
         Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
@@ -17,9 +15,7 @@ public sealed class RecordFixWaveScanTests
     public static TheoryData<string> HistoryPages => new()
     {
         PageOf("People", "PersonDetail"),
-        PageOf("Factions", "FactionDetail"),
-        PageOf("Groups", "GroupDetail"),
-        PageOf("Parties", "PartyDetail"),
+        Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"),
         PageOf("Cases", "CaseDetail"),
         PageOf("Operations", "OperationDetail"),
         PageOf("DrugRoutes", "DrugRouteDetail"),
@@ -27,7 +23,6 @@ public sealed class RecordFixWaveScanTests
 
     public static TheoryData<string> NoHeaderForPartnerPages => new()
     {
-        PageOf("Parties", "PartyDetail"),
         PageOf("Cases", "CaseDetail"),
         PageOf("DrugRoutes", "DrugRouteDetail"),
         PageOf("Taskforces", "TaskforceDetail"),
@@ -39,7 +34,7 @@ public sealed class RecordFixWaveScanTests
 
     private static readonly string FactionPage = Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor");
 
-    public static TheoryData<string> BannerPages => new() { PersonPage, FactionPage };
+    public static TheoryData<string> BannerPages => new() { PersonPage };
 
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
@@ -82,9 +77,13 @@ public sealed class RecordFixWaveScanTests
     [Fact]
     public void Faction_banner_stays_internal_only()
     {
-        var load = Method(Page(FactionPage), "private async Task LoadAsync()");
+        var own = Method(Page(FactionPage), "public async Task<Action> BeforeShownAsync(");
+        var load = Method(Page(Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor")), "private async Task LoadAsync()");
 
-        Assert.Contains("var banner = _isPartner ? null : await", load, StringComparison.Ordinal);
+        Assert.Contains("var banner = partner ? null : await BannerAsync(id, cancellationToken);", own, StringComparison.Ordinal);
+        // with the head, assigned after the cancel check
+        Assert.Matches(@"ownTask = Kind\.BeforeShownAsync\(id, _isPartner, run\);\s*await Task\.WhenAll\(sinceTask, ownTask\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}", load);
+        Assert.True(load.IndexOf("apply();", StringComparison.Ordinal) < load.IndexOf("_load = false", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -113,8 +112,6 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Theory]
-    [InlineData("Groups", "GroupCard", "Loading")]
-    [InlineData("Parties", "PartyCard", "Loading")]
     [InlineData("Cases", "CaseCard", "Loading")]
     public void Card_passes_the_flag_to_the_lead_display(string folder, string card, string flag)
     {
@@ -256,9 +253,21 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Fact]
+    public void A_party_shows_partners_no_header_block()
+    {
+        var frame = Page(Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"));
+        var source = Page(Path.Combine("Components", "Organisations", "Nr", "PartyRecordSource.cs"));
+
+        Assert.Matches(@"if \(!_isPartner \|\| Kind\.HeaderForPartners\)\s*\{\s*parts\.Add\(HeaderPart\(id\)", frame);
+        Assert.Contains("HeaderForPartners => false;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Faction_routes_load_through_the_faction_service()
     {
-        var parts = PartsOf(FactionPage);
+        var text = Page(FactionPage);
+        var parts = text[text.IndexOf("public IEnumerable<RecordPart> Parts(", StringComparison.Ordinal)..
+            text.IndexOf("public IEnumerable<RecordPart> ReloadParts(", StringComparison.Ordinal)];
 
         Assert.Contains("FactionService.GetRoutesAsync(id, scope, c)", parts, StringComparison.Ordinal);
         Assert.DoesNotContain("DrugRouteService.GetForFactionAsync", parts, StringComparison.Ordinal);

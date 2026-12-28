@@ -16,9 +16,9 @@ public sealed class FactionRecordTests
 
     private static readonly string[] Internal =
     [
-        "", "inhalt", "stammdaten", "einstufung", "gefaehrdung", "zusatzfelder", "oeffentlich", "bearbeiten", "mitglieder",
+        "", "inhalt", "stammdaten", "einstufung", "gefaehrdung", "zusatzfelder", "ki-kurzbrief", "oeffentlich", "bearbeiten", "mitglieder",
         "agents", "bestaende", "beziehungen", "doks", "aktivitaeten", "informanten", "entfuehrungen", "asservate-mitglieder",
-        "fotos", "quellen", "historie", "kommentare", "wiedervorlagen", "ki-kurzbrief",
+        "fotos", "quellen", "historie", "kommentare", "wiedervorlagen",
     ];
 
     private static readonly string[] Releasable = PartnerTabCatalog.All.First(t => t.TypeKey == nameof(Faction))

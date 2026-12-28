@@ -105,6 +105,28 @@ public static class MockupValues
         new("/fraktionen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/fraktionen/{id}", ".fakten dd", Inter, 16, "560", Near),
 
+        new("/personengruppen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/personengruppen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/personengruppen", ".zeile .stufe", Inter, 15, "400"),
+        new("/personengruppen", ".zeile .wo", Inter, 15, "400"),
+        new("/personengruppen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/personengruppen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/personengruppen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/personengruppen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/personengruppen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
+        new("/parteien", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/parteien", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/parteien", ".zeile .stufe", Inter, 15, "400"),
+        new("/parteien", ".zeile .wo", Inter, 15, "400"),
+        new("/parteien", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/parteien/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/parteien/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/parteien/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/parteien/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

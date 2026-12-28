@@ -10,9 +10,8 @@ public sealed class RecordPageScanTests
     public static TheoryData<string> Pages => new()
     {
         Path.Combine("Components", "Pages", "People", "PersonDetail.razor"),
-        Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"),
-        Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
-        Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
+        // factions, person groups and parties share one frame
+        Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"),
         Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
         Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
         Path.Combine("Components", "Pages", "DrugRoutes", "DrugRouteDetail.razor"),
@@ -99,10 +98,11 @@ public sealed class RecordPageScanTests
     public void Record_page_takes_its_head_through_the_prefetch_cache(string page)
     {
         var text = Page(page);
-        var type = Regex.Match(text, @"OpenAsync\(nameof\((\w+)\)").Groups[1].Value;
+        // the frame holds the type in a local
+        var type = Regex.Match(text, @"OpenAsync\((nameof\(\w+\)|type),").Groups[1].Value;
 
         Assert.NotEmpty(type);
-        Assert.Contains($"RecordHeadPrefetcher.KeyFor(nameof({type}), id)", text, StringComparison.Ordinal);
+        Assert.Contains($"RecordHeadPrefetcher.KeyFor({type}, id)", text, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(text, Regex.Escape("TakeOrLoadAsync(")));
     }
 
@@ -191,8 +191,8 @@ public sealed class RecordPageScanTests
     {
         var rail = RecordRailPages();
 
-        // person, operation and faction records have their own frame
-        Assert.True(rail.Count >= 18, $"only {rail.Count} rail record pages found");
+        // person, operation and organisation records have their own frames
+        Assert.True(rail.Count >= 16, $"only {rail.Count} rail record pages found");
         Assert.Contains(rail, p => p.Name.EndsWith("InvestigationFile.razor", StringComparison.Ordinal));
         Assert.Empty(rail
             .Where(p => !PhaseExceptions.ContainsKey(Path.GetFileName(p.Name)))
@@ -236,26 +236,23 @@ public sealed class RecordPageScanTests
             Assert.DoesNotContain($"{field}.{name}", text, StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData("Parties", "PartyDetail", "PartyMembersPanel")]
-    public void Members_are_loaded_by_the_page_once(string folder, string page, string panel)
+    [Fact]
+    public void Group_and_party_members_are_loaded_by_the_page_once()
     {
-        var text = Page(Path.Combine("Components", "Pages", folder, page + ".razor"));
-        var panelText = Page(Path.Combine("Components", "Pages", folder, "Shared", panel + ".razor"));
+        var page = Page(Path.Combine("Components", "Organisations", "Nr", "PlainOrgRecord.razor"));
+        var section = Page(Path.Combine("Components", "Organisations", "Nr", "OrgRoleMembersSection.razor"));
 
-        Assert.Contains($"<{panel} ", text, StringComparison.Ordinal);
-        Assert.Contains("Preloaded=\"", text[text.IndexOf($"<{panel} ", StringComparison.Ordinal)..], StringComparison.Ordinal);
-        Assert.Contains("PreloadedList.OrLoadAsync(Preloaded,", panelText, StringComparison.Ordinal);
-        Assert.True(LoadsMembersOnlyThroughOrLoad(panelText), $"{panel}: OnInitializedAsync calls GetMembersAsync outside OrLoadAsync");
+        Assert.Contains("Preloaded=\"args.Data.Members\"", page, StringComparison.Ordinal);
+        Assert.Contains("PreloadedList.OrLoadAsync(Preloaded, Load)", section, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Faction_members_are_loaded_by_the_page_once()
     {
-        var view = Page(Path.Combine("Components", "Factions", "Nr", "FactionSectionView.razor"));
+        var view = Page(Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"));
         var section = Page(Path.Combine("Components", "Factions", "Nr", "FactionMembersSection.razor"));
 
-        Assert.Contains("Preloaded=\"Data.Members\"", view, StringComparison.Ordinal);
+        Assert.Contains("Preloaded=\"args.Data.Members\"", view, StringComparison.Ordinal);
         Assert.Contains("PreloadedList.OrLoadAsync(Preloaded, LoadMembersAsync)", section, StringComparison.Ordinal);
     }
 
@@ -269,19 +266,14 @@ public sealed class RecordPageScanTests
         Assert.False(LoadsMembersOnlyThroughOrLoad(bad));
     }
 
-    [Theory]
-    [InlineData("Parties", "PartyMembersPanel")]
-    public void Members_check_fails_when_OnInitializedAsync_also_calls_a_loading_helper(string folder, string panel)
+    [Fact]
+    public void Members_check_fails_when_OnInitializedAsync_also_calls_a_loading_helper()
     {
-        var panelText = Page(Path.Combine("Components", "Pages", folder, "Shared", panel + ".razor"));
-        const string line = "_adopted = Preloaded;";
+        var panelText = Page(Path.Combine("Components", "Factions", "Nr", "FactionMembersSection.razor"));
+        const string line = "_members = await PreloadedList.OrLoadAsync(Preloaded, LoadMembersAsync);";
         Assert.Contains(line, panelText, StringComparison.Ordinal);
-        Assert.Contains("GetMembersAsync(", panelText, StringComparison.Ordinal);
-        var helper = RazorCode.SplitMembers(panelText)
-            .Where(m => m.Contains("GetMembersAsync(", StringComparison.Ordinal) && !m.Contains("OnInitializedAsync", StringComparison.Ordinal))
-            .Select(RazorCode.MemberName).First(n => n.Length > 0);
 
-        var mutant = panelText.Replace(line, $"await {helper}();\n        {line}", StringComparison.Ordinal);
+        var mutant = panelText.Replace(line, $"await LoadMembersAsync();\n        {line}", StringComparison.Ordinal);
 
         Assert.True(LoadsMembersOnlyThroughOrLoad(panelText));
         Assert.False(LoadsMembersOnlyThroughOrLoad(mutant));

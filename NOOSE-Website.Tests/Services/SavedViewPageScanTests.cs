@@ -27,6 +27,12 @@ public sealed class SavedViewPageScanTests
             .ToList();
     }
 
+    // the organisation lists keep their filter state in the shared list below the button
+    private static string Holder((string Name, string Text) list)
+        => list.Text.Contains("<OrgListPage ", StringComparison.Ordinal)
+            ? list.Text + File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgListPage.razor"))
+            : list.Text;
+
     [Fact]
     public void The_six_lists_carry_the_button()
     {
@@ -59,8 +65,8 @@ public sealed class SavedViewPageScanTests
     {
         // one tuple list for both: a view built from a second copy would drift the first time a filter is added
         var offenders = ListsWithTheButton()
-            .Where(l => !Regex.IsMatch(l.Text, "<SavedViewButton[^>]*Filters=\"FilterState\"")
-                || !l.Text.Contains("QueryState.WriteAsync(JS, Nav, FilterState)", StringComparison.Ordinal))
+            .Where(l => !Regex.IsMatch(Holder(l), "<SavedViewButton[^>]*Filters=\"(list\\.Filters|FilterState)\"")
+                || !Holder(l).Contains("QueryState.WriteAsync(JS, Nav, FilterState)", StringComparison.Ordinal))
             .Select(l => l.Name)
             .ToArray();
 
@@ -71,11 +77,11 @@ public sealed class SavedViewPageScanTests
     public void Every_list_re_reads_its_filters_when_a_view_lands_on_it()
     {
         var offenders = ListsWithTheButton()
-            .Where(l => !Regex.IsMatch(l.Text, "<SavedViewButton[^>]*OnApply=\"ApplyViewAsync\"")
-                || !l.Text.Contains("private async Task ApplyViewAsync(string query)", StringComparison.Ordinal)
-                || !l.Text.Contains("ReadFilters(query);", StringComparison.Ordinal)
+            .Where(l => !Regex.IsMatch(Holder(l), "<SavedViewButton[^>]*OnApply=\"(list\\.)?ApplyViewAsync\"")
+                || !Holder(l).Contains("private async Task ApplyViewAsync(string query)", StringComparison.Ordinal)
+                || !Holder(l).Contains("ReadFilters(query);", StringComparison.Ordinal)
                 // the first read comes from the address the page was opened with, through the same method
-                || !l.Text.Contains("ReadFilters(new Uri(Nav.Uri).Query);", StringComparison.Ordinal))
+                || !Holder(l).Contains("ReadFilters(new Uri(Nav.Uri).Query);", StringComparison.Ordinal))
             .Select(l => l.Name)
             .ToArray();
 
@@ -87,8 +93,8 @@ public sealed class SavedViewPageScanTests
     {
         var offenders = ListsWithTheButton()
             // grid and row list cancel stale
-            .Where(l => !l.Text.Contains("ServerData=\"", StringComparison.Ordinal)
-                && !l.Text.Contains("<RecordRows", StringComparison.Ordinal))
+            .Where(l => !Holder(l).Contains("ServerData=\"", StringComparison.Ordinal)
+                && !Holder(l).Contains("<RecordRows", StringComparison.Ordinal))
             .Where(l =>
             {
                 var load = Regex.Match(l.Text, @"private async Task LoadAsync\(\)\s*\{(.*?)\n    \}", RegexOptions.Singleline);

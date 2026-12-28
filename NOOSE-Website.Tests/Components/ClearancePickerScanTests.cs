@@ -11,9 +11,8 @@ public sealed partial class ClearancePickerScanTests
     public static TheoryData<string, string> Editors => new()
     {
         { "Cases/Shared/CaseForm.razor", "Cases/CaseEditor.razor" },
-        { "Factions/FactionEditor.razor", "Factions/FactionEditor.razor" },
-        { "Groups/Shared/GroupForm.razor", "Groups/GroupEditor.razor" },
-        { "Parties/Shared/PartyForm.razor", "Parties/PartyEditor.razor" },
+        // factions, person groups and parties share one frame
+        { "../Organisations/Nr/OrgEditorFrame.razor", "../Organisations/Nr/OrgEditorFrame.razor" },
         { "Operations/OperationEditor.razor", "Operations/OperationEditor.razor" },
         { "DrugRoutes/Shared/DrugRouteForm.razor", "DrugRoutes/DrugRouteEditor.razor" },
         { "People/PersonEditor.razor", "People/PersonEditor.razor" },
@@ -24,8 +23,7 @@ public sealed partial class ClearancePickerScanTests
 
     public static TheoryData<string> ServerLists => new()
     {
-        "Cases/CasesList.razor",
-        "Groups/GroupsList.razor", "Parties/PartiesList.razor", "DrugRoutes/DrugRoutesList.razor",
+        "Cases/CasesList.razor", "DrugRoutes/DrugRoutesList.razor",
     };
 
     private static string Root([CallerFilePath] string here = "")
@@ -79,8 +77,6 @@ public sealed partial class ClearancePickerScanTests
         foreach (var (card, page) in new[]
                  {
                      ("Cases/Shared/CaseCard.razor", "Cases/CaseDetail.razor"),
-                     ("Groups/Shared/GroupCard.razor", "Groups/GroupDetail.razor"),
-                     ("Parties/Shared/PartyCard.razor", "Parties/PartyDetail.razor"),
                      ("DrugRoutes/Shared/DrugRouteCard.razor", "DrugRoutes/DrugRouteDetail.razor"),
                  })
         {
@@ -91,9 +87,10 @@ public sealed partial class ClearancePickerScanTests
         // the person record writes the level as a fact and edits it under "Mehr"
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("People/PersonDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("People/PersonDetail.razor"), StringComparison.Ordinal);
-        // the faction record the same way
-        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Factions/FactionDetail.razor"));
+        // the organisation records the same way, through their shared frame
+        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("../Organisations/Nr/OrgRecordFrame.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Factions/FactionDetail.razor"), StringComparison.Ordinal);
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("../Organisations/Nr/PlainOrgRecord.razor"), StringComparison.Ordinal);
         // the operation record the same way
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Operations/OperationDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
@@ -143,16 +140,19 @@ public sealed partial class ClearancePickerScanTests
         Assert.Contains("_filter.Query(request, _meId)", text, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void The_faction_list_offers_only_readable_levels_and_filters_in_its_query()
+    [Theory]
+    [InlineData("Factions/FactionsList.razor")]
+    [InlineData("Groups/GroupsList.razor")]
+    [InlineData("Parties/PartiesList.razor")]
+    public void The_organisation_lists_offer_only_readable_levels_and_filter_in_their_query(string list)
     {
-        var text = Page("Factions/FactionsList.razor");
+        var text = Page(list);
 
-        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), user)", text,
             StringComparison.Ordinal);
-        Assert.Contains("(\"freigabe\", _filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
-        Assert.Contains("ClearanceScope.From(_user).ReadableOptions()", text, StringComparison.Ordinal);
-        Assert.Contains("_filter.Query(request)", text, StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(user).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains("filter.Query(request)", text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -168,9 +168,6 @@ public sealed partial class ClearancePickerScanTests
 
     [Theory]
     [InlineData("People/PersonDetail.razor", "Person")]
-    [InlineData("Factions/FactionDetail.razor", "Faction")]
-    [InlineData("Groups/GroupDetail.razor", "PersonGroup")]
-    [InlineData("Parties/PartyDetail.razor", "Party")]
     [InlineData("Cases/CaseDetail.razor", "Case")]
     [InlineData("Operations/OperationDetail.razor", "Operation")]
     [InlineData("DrugRoutes/DrugRouteDetail.razor", "DrugRoute")]
@@ -182,6 +179,16 @@ public sealed partial class ClearancePickerScanTests
         Assert.Single(Regex.Matches(text, "<SapMembersPanel "));
         Assert.Matches(@"@if \(_\w+\.SecrecyLevel == DocumentClassification\.Sap\)\s*\{\s*<SapMembersPanel EntityType=""@nameof\("
             + type + @"\)""[^>]*Changed=""\w+""", text);
+    }
+
+    [Fact]
+    public void An_organisation_record_shows_the_list_only_on_sap()
+    {
+        var text = Page("../Organisations/Nr/OrgRecordFrame.razor");
+
+        Assert.Single(Regex.Matches(text, "<SapMembersPanel "));
+        Assert.Matches(@"@if \(_record\.SecrecyLevel == DocumentClassification\.Sap\)\s*\{\s*<SapMembersPanel EntityType=""@Kind\.EntityType""[^>]*Changed=""NewLoadAsync""",
+            text);
     }
 
     [Fact]

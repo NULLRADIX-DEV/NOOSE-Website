@@ -28,7 +28,7 @@ public sealed class RecordPolishScanTests
 
     private static readonly string[] RecordPages =
     [
-        "People/PersonDetail", "Factions/FactionDetail", "Groups/GroupDetail", "Parties/PartyDetail",
+        "People/PersonDetail", "Organisations/OrgRecordFrame",
         "Cases/CaseDetail", "Operations/OperationDetail", "DrugRoutes/DrugRouteDetail", "Taskforces/TaskforceDetail",
     ];
 
@@ -42,7 +42,11 @@ public sealed class RecordPolishScanTests
         return data;
     }
 
-    private static string Page(string page) => Src("Pages", page.Split('/')[0], page.Split('/')[1] + ".razor");
+    // the organisation frame is no page of its own
+    private static string Page(string page)
+        => page == "Organisations/OrgRecordFrame"
+            ? Src("Organisations", "Nr", "OrgRecordFrame.razor")
+            : Src("Pages", page.Split('/')[0], page.Split('/')[1] + ".razor");
 
     private static string Method(string text, string signature)
     {
@@ -74,7 +78,7 @@ public sealed class RecordPolishScanTests
         var news = page switch
         {
             "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)",
-            "Factions/FactionDetail" => "Urgency.GetWithNewsAsync(nameof(Faction), id, user, _sinceEntries, c)",
+            "Organisations/OrgRecordFrame" => "Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c)",
             "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c)",
             _ => "Preloaded=\"_sinceEntries\"",
         };
@@ -102,7 +106,7 @@ public sealed class RecordPolishScanTests
         Assert.Equal(1, follow);
         Assert.Equal(follow, held);
         var load = Method(text, "private async Task LoadAsync()");
-        Assert.Matches(@"HeaderService\.IsFollowedAsync\(nameof\(\w+\), id, _user, run\)", load);
+        Assert.Matches(@"HeaderService\.IsFollowedAsync\((nameof\(\w+\)|type), id, _user, run\)", load);
         Assert.Matches(@"Task\.WhenAll\(opened, tabs[^)]*followed", load);
         var setAt = load.IndexOf("_headFollowed = await followed;", StringComparison.Ordinal);
         Assert.True(setAt > 0 && setAt < load.IndexOf("_load = false;", StringComparison.Ordinal));
@@ -133,15 +137,12 @@ public sealed class RecordPolishScanTests
     }
 
     [Fact]
-    public void Group_progress_is_hidden_for_partners_and_loads_as_one_line()
+    public void Group_progress_is_hidden_for_partners()
     {
-        var card = Src("Pages", "Groups", "Shared", "GroupCard.razor");
-        var page = Src("Pages", "Groups", "GroupDetail.razor");
+        var picture = Src("..", "Models", "Groups", "GroupRecord.cs");
 
-        Assert.Contains("[Parameter] public bool ShowProgress { get; set; } = true;", card, StringComparison.Ordinal);
-        Assert.Matches(@"@if \(!ShowProgress\)", card);
-        Assert.Matches(@"<MudSkeleton SkeletonType=""SkeletonType\.Text"" Animation=""Animation\.False"" Width=""12rem""", card);
-        Assert.Contains("ShowProgress=\"@(!_isPartner)\"", page, StringComparison.Ordinal);
+        Assert.Contains("Estimated = members && !partner ? group.EstimatedMemberCount : null,", picture, StringComparison.Ordinal);
+        Assert.Contains("MemberCount = members && !partner ? listed : null,", picture, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -177,13 +178,8 @@ public sealed class RecordPolishScanTests
         Assert.Contains("IReadOnlyList<string> PendingMetrics", head, StringComparison.Ordinal);
         Assert.Matches(@"@foreach \(var label in PendingMetrics\)[\s\S]*?<MudSkeleton[^>]*Animation=""Animation\.False""[^>]*Width=""2rem"" Height=""1\.5rem""", head);
 
-        var party = Src("Pages", "Parties", "Shared", "PartyCard.razor");
         var route = Src("Pages", "DrugRoutes", "Shared", "DrugRouteCard.razor");
-        var group = Src("Pages", "Groups", "Shared", "GroupCard.razor");
-        Assert.Matches(@"PendingMetrics\(\) => Settled \? \[\] : \[""Mitglieder""\]", party);
         Assert.Contains("CountsLoading && (StationCount is null || PersonCount is null)", route, StringComparison.Ordinal);
-        // fact keeps row
-        Assert.Matches(@"else\s*\{[^{}]*<RecordFact Label=""Erfassungsfortschritt""[^{}]*<MudSkeleton[^>]*Animation=""Animation\.False""", group);
 
         var routePage = Src("Pages", "DrugRoutes", "DrugRouteDetail.razor");
         Assert.Contains("CountsLoading=\"@(!_isPartner)\"", routePage, StringComparison.Ordinal);
@@ -210,11 +206,8 @@ public sealed class RecordPolishScanTests
     [Fact]
     public void Party_partner_sees_no_member_count()
     {
-        var page = Src("Pages", "Parties", "PartyDetail.razor");
-        var card = Src("Pages", "Parties", "Shared", "PartyCard.razor");
+        var picture = Src("..", "Models", "Parties", "PartyRecord.cs");
 
-        Assert.Contains("MemberCount=\"@(_isPartner ? null : _members.Count)\"", page, StringComparison.Ordinal);
-        Assert.Contains("[Parameter] public int? MemberCount", card, StringComparison.Ordinal);
-        Assert.Contains("Settled && MemberCount is { } members", card, StringComparison.Ordinal);
+        Assert.Contains("MemberCount = members && !partner ? listed : null,", picture, StringComparison.Ordinal);
     }
 }

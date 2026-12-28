@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Operations;
+using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
@@ -69,6 +71,27 @@ public sealed class RecordUrgencyServiceTests
             new Warrant { CaseNumber = "A-4", PersonId = "p1", Status = WarrantStatus.Signed, ValidUntil = Now.AddDays(-1) });
         db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Person), EntityId = "p1", Agency = PartnerAgency.Parlament });
         await db.SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData("PersonGroup", "/personengruppen")]
+    [InlineData("Party", "/parteien")]
+    public async Task A_group_and_a_party_name_their_due_followups_and_news(string type, string list)
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            db.PersonGroups.Add(new PersonGroup { Id = "x1", CaseNumber = "G-1", Name = "Hafen" });
+            db.Parties.Add(new Party { Id = "x1", CaseNumber = "PT-1", Name = "Liste" });
+            db.Followups.Add(new Followup { EntityType = type, EntityId = "x1", DueAt = Now.AddDays(-1), Note = "Prüfen" });
+            await db.SaveChangesAsync();
+        }
+
+        var lines = await Build(ctx, since: Now.AddDays(-2), news: [Entry("Neue Notiz")]).GetAsync(type, "x1", Leader());
+
+        Assert.Equal(new[] { $"{list}/x1?tab=wiedervorlagen", $"{list}/x1?tab=historie" }, lines.Select(l => l.Href));
+        // an unreleased record says nothing to a partner
+        Assert.Empty(await Build(ctx).GetAsync(type, "x1", Partner()));
     }
 
     [Fact]

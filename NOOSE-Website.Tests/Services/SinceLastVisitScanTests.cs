@@ -38,13 +38,13 @@ public sealed class SinceLastVisitScanTests
         => Regex.Match(text, $"<{component}\\b[^>]*/>").Value;
 
     [Fact]
-    public void The_five_records_with_the_line_are_found()
+    public void The_records_with_the_line_are_found()
     {
         // if this ever drops, the guards below have quietly stopped guarding anything
         var names = RecordsWithATimelineSection().Select(r => Path.GetFileName(r.Name)).Order().ToArray();
 
         Assert.Equal(
-            ["CaseDetail.razor", "DrugRouteDetail.razor", "GroupDetail.razor", "PartyDetail.razor", "TaskforceDetail.razor"],
+            ["CaseDetail.razor", "DrugRouteDetail.razor", "TaskforceDetail.razor"],
             names);
     }
 
@@ -82,11 +82,11 @@ public sealed class SinceLastVisitScanTests
     }
 
     [Fact]
-    public void The_faction_record_does_the_same()
+    public void The_organisation_records_do_the_same()
     {
         var components = Path.Combine(SourceRoot(), "Components");
-        var page = File.ReadAllText(Path.Combine(components, "Pages", "Factions", "FactionDetail.razor")).ReplaceLineEndings("\n");
-        var section = File.ReadAllText(Path.Combine(components, "Factions", "Nr", "FactionSectionView.razor"));
+        var page = File.ReadAllText(Path.Combine(components, "Organisations", "Nr", "OrgRecordFrame.razor")).ReplaceLineEndings("\n");
+        var section = File.ReadAllText(Path.Combine(components, "Organisations", "Nr", "OrgSectionView.razor"));
 
         Assert.True(LogsItsViews(page));
         Assert.True(ReadsThePreviousVisit(page));

@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Appointments;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -54,6 +55,7 @@ public sealed partial class RecordTypeGuardScanTests
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .SelectMany(f => GuardedPanel().Matches(File.ReadAllText(f)))
             .Select(m => m.Groups["clr"].Value)
+            .Concat(OrgRecordTypes.Placed(root, "CommentPanel"))
             .ToHashSet(StringComparer.Ordinal);
     }
 

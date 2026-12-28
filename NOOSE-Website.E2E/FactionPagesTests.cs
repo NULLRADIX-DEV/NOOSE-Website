@@ -164,7 +164,7 @@ public sealed class FactionPagesTests(E2EFixture fixture)
     [InlineData("doks", "Was wurde gesagt?", "Verhör")]
     [InlineData("aktivitaeten", "Wann waren wir da?", "Razzia")]
     [InlineData("informanten", "Wer redet mit uns?", "Informanten-Akte")]
-    [InlineData("entfuehrungen", "Wen haben sie mitgenommen?", "Entführung")]
+    [InlineData("entfuehrungen", "Wen haben sie mitgenommen?", "FIB-ENT")]
     [InlineData("asservate-mitglieder", "Was wurde den Mitgliedern abgenommen?", "Mitgliedern")]
     [InlineData("fotos", "Wie sieht", "Fotos")]
     [InlineData("quellen", "Worauf stützt sich das?", "stützt")]

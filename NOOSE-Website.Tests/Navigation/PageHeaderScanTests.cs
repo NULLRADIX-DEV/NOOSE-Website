@@ -274,35 +274,11 @@ public sealed class PageHeaderScanTests
             "MyLocation | if (_focus is not null)",
             "PanTool | ",
         ],
-        ["Components/Pages/Groups/GroupDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_group is null) > Policy @Policies.WriteAccess > if (!_group.IsArchived)",
-            "ChannelShareButton | else von else von if (_load), if (_group is null) > if (!_isPartner) > if (_header is not null)",
-            "Delete | else von else von if (_load), if (_group is null) > Policy @Policies.Leadership",
-            "DossierExportButton | else von else von if (_load), if (_group is null)",
-            "FollowButton | else von else von if (_load), if (_group is null) > if (!_isPartner)",
-            "JobCreateButton | else von else von if (_load), if (_group is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_group is null) > Policy @Policies.WriteAccess",
-            "Platzhalter | else von else von if (_load), if (_group is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | else von else von if (_load), if (_group is null)",
-        ],
         ["Components/Pages/Notifications/NotificationInbox.razor"] =
         [
             "DoneAll | ",
             "SavedViewButton | ",
             "Tune | ",
-        ],
-        ["Components/Pages/Parties/PartyDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_party is null) > Policy @Policies.WriteAccess > if (!_party.IsArchived)",
-            "ChannelShareButton | else von else von if (_load), if (_party is null) > if (!_isPartner) > if (_header is not null)",
-            "Delete | else von else von if (_load), if (_party is null) > Policy @Policies.Leadership",
-            "DossierExportButton | else von else von if (_load), if (_party is null)",
-            "FollowButton | else von else von if (_load), if (_party is null) > if (!_isPartner)",
-            "JobCreateButton | else von else von if (_load), if (_party is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_party is null) > Policy @Policies.WriteAccess",
-            "Platzhalter | else von else von if (_load), if (_party is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | else von else von if (_load), if (_party is null)",
         ],
         ["Components/Pages/Personnel/PersonnelFileDetail.razor"] =
         [
