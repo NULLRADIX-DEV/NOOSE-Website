@@ -3,6 +3,7 @@ using NOOSE_Website.Models.Administration;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Models.Workspace;
+using NOOSE_Website.Navigation;
 using NOOSE_Website.Services.Administration;
 
 namespace NOOSE_Website.Tests.Models;
