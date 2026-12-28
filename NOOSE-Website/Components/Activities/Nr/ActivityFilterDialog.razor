@@ -1,0 +1,67 @@
+@* Kind, agent and period of the activity archive. *@
+@inject IAgentActivityService Activities
+
+<FormSheet Title="Welche Aktivitäten?" Verb="Zeigen" Save="SaveAsync">
+    <label class="zeig" for="f-art">Art</label>
+    <select class="feld" id="f-art" @bind="_kind">
+        <option value="">Alle</option>
+        @foreach (var kind in Kinds)
+        {
+            <option value="@kind">@kind</option>
+        }
+    </select>
+    <label class="zeig" for="f-agent">Agent</label>
+    <select class="feld" id="f-agent" @bind="_agent">
+        <option value="">Alle</option>
+        @foreach (var (id, name) in _agents)
+        {
+            <option value="@id">@name</option>
+        }
+    </select>
+    <MudDatePicker @bind-Date="_from" Label="Von" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+    <MudDatePicker @bind-Date="_to" Label="Bis" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+</FormSheet>
+
+@code {
+    [Parameter] public ActivityFilter Current { get; set; } = new();
+
+    [Parameter] public IReadOnlyList<string> Kinds { get; set; } = [];
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter] public Action<ActivityFilter> Given { get; set; } = default!;
+
+    private List<(string Id, string Name)> _agents = [];
+    private string _kind = string.Empty;
+    private string _agent = string.Empty;
+    private DateTime? _from;
+    private DateTime? _to;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (_kind, _agent) = (Current.Kind ?? string.Empty, Current.OwnerId ?? string.Empty);
+        (_from, _to) = (Current.From, Current.To);
+        _agents = await Activities.GetOwnersAsync();
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new ActivityFilter(_kind.Length == 0 ? null : _kind, _agent.Length == 0 ? null : _agent, _from?.Date, _to?.Date));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<ActivityFilter?> ShowAsync(IDialogService dialog, ActivityFilter current, IReadOnlyList<string> kinds)
+    {
+        ActivityFilter? picked = null;
+        Action<ActivityFilter> take = given => picked = given;
+        var parameters = new DialogParameters<ActivityFilterDialog>
+        {
+            { x => x.Current, current },
+            { x => x.Kinds, kinds },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<ActivityFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

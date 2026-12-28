@@ -1,197 +1,82 @@
-@* Everyone's activities, newest first; filter by text, date range, agent and kind. *@
 @page "/aktivitaeten"
-@using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Components.Activities.Nr
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
+@implements IRecordListKind<ActivityListRow, ActivityFilter, ActivityListRow>
 @inject IAgentActivityService ActivityService
-@inject NavigationManager Nav
+@inject IDialogService DialogService
 
 <PageTitle>Dienst-Aktivitäten · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Bolt" Title="Dienst-Aktivitäten" ShowHelp="false">
-    <MoreActions>
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=aktivitaeten" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=aktivitaeten">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/operationen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Radar">Neuer Einsatz</MudButton>
-        </AuthorizeView>
-    </Actions>
-</PageHeader>
-<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-    Einsätze erfasst du jetzt als <MudLink Href="/operationen">Operation</MudLink> mit Einsatztagebuch und Einsatzbericht.
-    Die Aktivitäten hier bleiben lesbar und zählen weiter für die Fraktionen; neue kommen nicht mehr dazu.
-</MudAlert>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Archiv der bisherigen Dienst-Aktivitäten. Jeder sieht alle; bearbeiten darf nur der Ersteller oder die Führung.
-</MudText>
-
-@if (_loader.Loading)
+@if (_kinds is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <ListLoading />
 }
-    @* a table on phones too (Breakpoint.None): fewer columns, the agent's choice. Below 600px the search takes the
-       row and the four filters fold behind "Filter (n)"; ml-sm-2 keeps the 8px gap from 600px up only, where the
-       filters stand side by side *@
-    <MudDataGrid @ref="_grid" T="ActivityListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" ToolBarWrapContent="true" Class="noose-filterleiste">
-        <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Titel, Art, Agent, Inhalt)…" Immediate="true" DebounceInterval="300"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
-            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
-                       Class="noose-nur-handy" OnClick="@(() => _filtersOpen = !_filtersOpen)">Filter (@ActiveFilters)</MudButton>
-            <MobileColumnPicker ListKey="aktivitaeten" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-            <MudSpacer />
-            <MudDatePicker Date="_from" DateChanged="FromChanged" Label="Von" Editable="true" Clearable="true"
-                           DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Style="max-width:150px;" Margin="Margin.Dense"
-                           Class="@($"noose-filter-feld {FilterFold}")" />
-            <MudDatePicker Date="_to" DateChanged="ToChanged" Label="Bis" Editable="true" Clearable="true"
-                           DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Style="max-width:150px;" Margin="Margin.Dense"
-                           Class="@($"ml-sm-2 noose-filter-feld {FilterFold}")" />
-            <MudSelect T="string" Value="_agentFilter" ValueChanged="AgentSelected" Label="Agent" Dense="true"
-                       Clearable="true" Variant="Variant.Outlined" Style="max-width:200px;" Class="@($"ml-sm-2 noose-filter-feld {FilterFold}")">
-                <MudSelectItem T="string" Value="@("")">Alle</MudSelectItem>
-                @foreach (var a in _agents)
-                {
-                    <MudSelectItem T="string" Value="@a.Id">@a.Name</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="string" Value="_kindFilter" ValueChanged="KindSelected" Label="Art" Dense="true"
-                       Clearable="true" Variant="Variant.Outlined" Style="max-width:180px;" Class="@($"ml-sm-2 noose-filter-feld {FilterFold}")">
-                <MudSelectItem T="string" Value="@("")">Alle</MudSelectItem>
-                @foreach (var k in _kinds)
-                {
-                    <MudSelectItem T="string" Value="@k">@k</MudSelectItem>
-                }
-            </MudSelect>
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.ActivityDate" Sortable="true" Title="Datum" HeaderClass="@Col("datum")" CellClass="@Col("datum")">
-                <CellTemplate>@context.Item.ActivityDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Title" Sortable="true" Title="Titel" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
-                <CellTemplate>
-                    <MudLink Href="@($"/aktivitaeten/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Title</MudLink>
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Kind" Title="Art" HeaderClass="@Col("art")" CellClass="@Col("art")" />
-            <PropertyColumn Property="x => x.OwnerName" Title="Agent" HeaderClass="@Col("agent")" CellClass="@Col("agent")" />
-            <PropertyColumn Property="x => x.Orgs" Sortable="false" Title="Verknüpft" HeaderClass="@Col("verknuepft")" CellClass="@Col("verknuepft")">
-                <CellTemplate>
-                    <MudStack Row="true" Spacing="1" Class="flex-wrap">
-                        @foreach (var org in context.Item.Orgs)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                     Color="@(org.TargetType == nameof(Faction) ? Color.Info : Color.Secondary)">@org.DisplayName</MudChip>
-                        }
-                    </MudStack>
-                </CellTemplate>
-            </PropertyColumn>
-        </Columns>
-        <NoRecordsContent>
-            @if (_loader.LoadedOnce)
-            {
-                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                    <MudIcon Icon="@Icons.Material.Filled.Bolt" Color="Color.Default" Size="Size.Large" />
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Aktivitäten im Archiv.</MudText>
-                </MudStack>
-            }
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="ActivityListRow" />
-        </PagerContent>
-    </MudDataGrid>
+else
+{
+    <RecordListPage TRow="ActivityListRow" TFilter="ActivityFilter" TExtras="ActivityListRow" Kind="this" Title="Was war im Dienst los?"
+                    Placeholder="Titel, Art, Agent oder Inhalt" FirstText="Neue Einsätze stehen unter Operationen.">
+        <Lead>
+            Das Archiv bis zur Umstellung. Neue Einsätze erfasst du als <a href="/operationen">Operation</a>.
+        </Lead>
+        <Actions Context="list">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <a class="knopf zwei" href="/operationen/neu">Neuer Einsatz</a>
+            </AuthorizeView>
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <MoreMenu Down="true">
+                    <a href="/papierkorb?tab=aktivitaeten">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
+}
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private List<string>? _kinds;
+    // rows stand under their month only in that order
+    private bool _grouped;
 
-    private MudDataGrid<ActivityListRow>? _grid;
+    public string EntityType => nameof(AgentActivity);
+    public string Plural => "Aktivitäten";
+    public string NoneFound => "Dazu gibt es keine Aktivität";
+    public string NoneReleased => "Für Ihre Behörde wurde nichts freigegeben.";
+    public IReadOnlyList<ListPreset> Orders => ActivityRecord.Orders;
+    public string KnownOrder(string? key) => ActivityRecord.KnownOrder(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => ActivityRecord.Sorts(order);
+    public ActivityFilter Everything => new();
+    public IReadOnlyList<FilterPreset<ActivityFilter>> PresetsFor(bool partner) => ActivityRecord.Presets(_kinds ?? []);
+    public IEnumerable<(string Name, string? Value)> FilterPairs(ActivityFilter filter) => ActivityRecord.Pairs(filter);
 
-    // property names
-    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
+    public ActivityFilter ReadFilter(string query, ClaimsPrincipal user) => new(QueryState.Read(query, "art"), QueryState.Read(query, "ag"),
+        ActivityRecord.Day(QueryState.Read(query, "von")), ActivityRecord.Day(QueryState.Read(query, "bis")));
+
+    protected override async Task OnInitializedAsync() => _kinds = await ActivityService.GetKindsAsync();
+
+    public Task<ActivityFilter?> PickAsync(ActivityFilter current, ClaimsPrincipal user)
+        => ActivityFilterDialog.ShowAsync(DialogService, current, _kinds ?? []);
+
+    public string? PrefetchKey(ActivityFilter filter, ListRequest request) => null;
+
+    public Task<ListPage<ActivityListRow>> GetPageAsync(ActivityFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
     {
-        [nameof(ActivityListRow.ActivityDate)] = "datum",
-        [nameof(ActivityListRow.Title)] = "titel",
-        [nameof(ActivityListRow.Kind)] = "art",
-        [nameof(ActivityListRow.OwnerName)] = "agent",
-    };
-
-    private readonly ServerGridLoader<ActivityListRow> _loader;
-
-    public AgentActivityList()
-    {
-        _loader = new ServerGridLoader<ActivityListRow>(() => InvokeAsync(StateHasChanged));
+        _grouped = request.Sorts.Count == 0 || request.Sorts[0].Key == "datum";
+        return ActivityService.GetPageAsync(filter.Query(request), scope, cancellationToken);
     }
 
-    private string _search = string.Empty;
-    private DateTime? _from;
-    private DateTime? _to;
-    private string _agentFilter = string.Empty;
-    private string _kindFilter = string.Empty;
+    public Task<IReadOnlyList<ActivityListRow>> GetExportAsync(ActivityFilter filter, ListRequest request, ViewerScope scope)
+        => ActivityService.GetExportAsync(filter.Query(request), scope);
 
-    private List<(string Id, string Name)> _agents = new();
-    private List<string> _kinds = new();
-    private bool _filtersOpen;
+    public string IdOf(ActivityListRow row) => row.Id;
 
-    private int ActiveFilters => (_from is null ? 0 : 1) + (_to is null ? 0 : 1)
-        + (string.IsNullOrEmpty(_agentFilter) ? 0 : 1) + (string.IsNullOrEmpty(_kindFilter) ? 0 : 1);
-    private string FilterFold => _filtersOpen ? string.Empty : "noose-filter-zu";
+    // a row already holds everything
+    public Task<IReadOnlyDictionary<string, ActivityListRow>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<string, ActivityListRow>>(new Dictionary<string, ActivityListRow>());
 
-    /// <summary>The grid's columns for the phone column picker, in table order.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("datum", "Datum"), ("titel", "Titel"), ("art", "Art"), ("agent", "Agent"), ("verknuepft", "Verknüpft"),
-    ];
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
+        => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>());
 
-    /// <summary>What a phone shows until the agent chooses: kind and date (Bauplan Task 10).</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["art", "datum"];
-
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    protected override async Task OnInitializedAsync()
-    {
-        _agents = await ActivityService.GetOwnersAsync();
-        _kinds = await ActivityService.GetKindsAsync();
-    }
-
-    private ActivityListQuery BuildQuery(GridState<ActivityListRow> state)
-        => new(GridRequest.From(state, _search, SortKeys), _from, _to, _agentFilter, _kindFilter);
-
-    private Task<GridData<ActivityListRow>> LoadPageAsync(GridState<ActivityListRow> state, CancellationToken ct)
-    {
-        var query = BuildQuery(state);
-        return _loader.LoadAsync(async ct =>
-        {
-            var user = (await AuthStateTask).User;
-            return await ActivityService.GetPageAsync(query, ViewerScope.From(user), ct);
-        }, null, ct);
-    }
-
-    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
-
-    private Task SearchChangedAsync(string value)
-    {
-        _search = value ?? string.Empty;
-        return ReloadAsync();
-    }
-
-    private Task FromChanged(DateTime? d) { _from = d; return ReloadAsync(); }
-    private Task ToChanged(DateTime? d) { _to = d; return ReloadAsync(); }
-    private Task AgentSelected(string value) { _agentFilter = value ?? string.Empty; return ReloadAsync(); }
-    private Task KindSelected(string value) { _kindFilter = value ?? string.Empty; return ReloadAsync(); }
-
-    private void Open(ActivityListRow z) => Nav.NavigateTo($"/aktivitaeten/{z.Id}");
+    public RowView ToView(ActivityListRow row, ActivityListRow? extras, bool partner) => ActivityRecord.View(row, _grouped);
 }

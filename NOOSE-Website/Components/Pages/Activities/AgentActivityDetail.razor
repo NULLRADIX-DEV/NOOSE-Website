@@ -1,103 +1,97 @@
-@* A single activity: meta, rich-text body, tags and linked factions/groups. *@
 @page "/aktivitaeten/{Id}"
-@using System.Security.Claims
+@using NOOSE_Website.Models.Organisations
 @inject IAgentActivityService ActivityService
+@inject ITagService TagService
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
 <PageTitle>@(_view?.Activity.Title ?? "Aktivität") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@(Whole ? ActivityRecord.Report : OrgSections.Overview)" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_view is null)
+else if (_view is not { } view)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Aktivität nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Aktivität nicht gefunden.</p>
+        <p class="weiter"><a href="@ActivityRecord.Address">Alle Aktivitäten</a></p>
+    </section>
+}
+else if (Whole)
+{
+    <section class="kapitel seite" data-k="0" data-szene="@Scenes.Figure("schrift").ToAttribute()">
+        <article class="lesen aushang">
+            <h1 class="mittel">@view.Activity.Title</h1>
+            <p class="stand">Am @MonthWords.Moment(view.Activity.ActivityDate) von @view.OwnerName</p>
+            @if (string.IsNullOrWhiteSpace(view.Activity.ContentHtml))
+            {
+                <p class="muted">Keine Beschreibung.</p>
+            }
+            else
+            {
+                <RichHtml Html="@view.Activity.ContentHtml" />
+            }
+        </article>
+    </section>
 }
 else
 {
-    @* Bearbeiten stays at every width; Löschen goes into the ⋮ menu below 960px. Both only for the creator or the
-       leadership, so without that right the header has neither the button nor the menu. *@
-    <PageHeader Compact="true" BackTooltip="false" BackHref="/aktivitaeten" Icon="@Icons.Material.Filled.Bolt" Title="@_view.Activity.Title" ShowHelp="false"
-                MoreActionsLast="true"
-                MoreActions="@(_canManage ? DeleteButton : null)" MoreActionsMenu="@(_canManage ? DeleteMenu : null)">
-        <Actions>
-            @if (_canManage)
-            {
-                <MudButton Href="@($"/aktivitaeten/{Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            }
-        </Actions>
-    </PageHeader>
-
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        <MudStack Row="true" Spacing="4" Class="flex-wrap">
-            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Class="mud-text-secondary" />
-                <MudText Typo="Typo.body2">@_view.OwnerName</MudText>
-            </MudStack>
-            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" Class="mud-text-secondary" />
-                <MudText Typo="Typo.body2">@_view.Activity.ActivityDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-            </MudStack>
-            @if (!string.IsNullOrWhiteSpace(_view.Activity.Kind))
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Icon="@Icons.Material.Filled.Category">@_view.Activity.Kind</MudChip>
-            }
-        </MudStack>
-    </MudPaper>
-
-    <MudPaper Class="pa-2 mb-4" Elevation="1">
-        <TagChips EntityType="@nameof(AgentActivity)" EntityId="@_view.Activity.Id" User="_user" />
-    </MudPaper>
-
-    @if (_view.Orgs.Count > 0)
-    {
-        <MudPaper Class="pa-3 mb-4" Elevation="1">
-            <MudText Typo="Typo.subtitle2" Class="mb-2">Verknüpfte Fraktionen / Personengruppen</MudText>
-            <MudStack Row="true" Spacing="1" Class="flex-wrap">
-                @foreach (var org in _view.Orgs)
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                             Color="@(org.TargetType == nameof(Faction) ? Color.Info : Color.Secondary)"
-                             Href="@OrgHref(org)">@org.DisplayName</MudChip>
-                }
-            </MudStack>
-        </MudPaper>
-    }
-
-    <MudPaper Class="pa-4" Elevation="2">
-        @if (string.IsNullOrWhiteSpace(_view.Activity.ContentHtml))
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung.</MudText>
-        }
-        else
-        {
-            <RichHtml Html="@_view.Activity.ContentHtml" />
-        }
-    </MudPaper>
+    <div class="satzname" @key="view.Activity.Id">
+        <RecordOverview Name="@view.Activity.Title" Summary="@Sentence" Facts="ActivityRecord.Facts(view)" Scene="@Scenes.Figure("schrift")"
+                        Topics="ActivityRecord.Topics(view, _after, _tags)" Loaded="true" Actions="Actions" />
+    </div>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
     private AgentActivityDetailView? _view;
+    private List<Tag> _tags = [];
+    // the report in plain words
+    private string? _first;
+    private string? _after;
     private bool _load = true;
-    private bool _canManage;
-
-    private RenderFragment DeleteButton => __builder =>
-    {
-        <MudButton OnClick="DeleteAsync" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete">Löschen</MudButton>
-    };
-
-    private RenderFragment DeleteMenu => __builder =>
-    {
-        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-    };
+    private bool _mayManage;
     private string? _loadedId;
+
+    private bool Whole => Tab == ActivityRecord.Report;
+
+    private string? Sentence => _first ?? (_after is null ? "Keine Beschreibung." : null);
+
+    private IReadOnlyList<SectionLink> Links => _view is { } view ? ActivityRecord.Sections(view.Activity.Id) : [];
+
+    private RenderFragment Actions => __builder =>
+    {
+        <a class="knopf" href="@($"{ActivityRecord.AddressOf(Id)}?tab={ActivityRecord.Report}")">Bericht lesen</a>
+        @if (_user.MayWrite())
+        {
+            <MoreMenu>
+                @if (_mayManage)
+                {
+                    <a href="@($"{ActivityRecord.AddressOf(Id)}/bearbeiten")">Bearbeiten</a>
+                }
+                <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                @if (_mayManage)
+                {
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                }
+            </MoreMenu>
+        }
+    };
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -106,24 +100,46 @@ else
             return;
         }
         _loadedId = Id;
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
         _load = true;
-        _user = (await AuthStateTask).User;
-        _view = await ActivityService.GetDetailAsync(Id, ViewerScope.From(_user));
-        if (_view is not null)
+        var id = Id;
+        var scope = ViewerScope.From(_user);
+        var view = await ActivityService.GetDetailAsync(id, scope);
+        List<Tag> tags = [];
+        string? text = null;
+        if (view is not null)
         {
-            var meId = _user.GetAgentId();
-            _canManage = _user.IsLeadership() || (meId is not null && _view.Activity.CreatedById == meId);
+            tags = await TagService.GetForRecordAsync(nameof(AgentActivity), id);
+            text = (await MentionWords.ReadAsync(Mentions, [view.Activity.ContentHtml], scope))[0];
         }
+        // another report meanwhile
+        if (id != Id)
+        {
+            return;
+        }
+        _view = view;
+        _tags = tags;
+        (_first, _after) = ActivityRecord.Split(text);
+        _mayManage = view is not null && ActivityRecord.MayManage(view, _user);
         _load = false;
     }
 
-    private static string OrgHref(AgentActivityOrgRef org)
-        => org.TargetType == nameof(Faction) ? $"/fraktionen/{org.TargetId}" : $"/personengruppen/{org.TargetId}";
+    private async Task EditTagsAsync()
+    {
+        var selected = await TagPickerDialog.ShowAsync(DialogService, _tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(AgentActivity), Id, selected, _user);
+            _tags = await TagService.GetForRecordAsync(nameof(AgentActivity), Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
 
     private async Task DeleteAsync()
     {
@@ -137,7 +153,7 @@ else
         {
             await ActivityService.DeleteAsync(Id, _user);
             Snackbar.Add("Aktivität gelöscht.", Severity.Success);
-            Nav.NavigateTo("/aktivitaeten");
+            Nav.NavigateTo(ActivityRecord.Address);
         }
         catch (Exception ex)
         {

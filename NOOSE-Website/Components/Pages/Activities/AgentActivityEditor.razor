@@ -1,108 +1,74 @@
-@* Create/edit a personal activity; rich-text body, kind, date and linked factions/groups. *@
 @page "/aktivitaeten/neu"
 @page "/aktivitaeten/{Id}/bearbeiten"
-@using System.Security.Claims
+@using NOOSE_Website.Models.Organisations
 @inject IAgentActivityService ActivityService
-@inject IActivityTemplateService TemplateService
-@inject IPlaceholderService Placeholder
 @inject IFactionService FactionService
 @inject IPersonGroupService GroupService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject ILogger<AgentActivityEditor> Logger
 
-<PageTitle>@(_edit ? "Aktivität bearbeiten" : "Neue Aktivität") · FIB</PageTitle>
+<PageTitle>Aktivität bearbeiten · FIB</PageTitle>
+
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_edit && !_found)
+else if (!_found || !_mayEdit)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Aktivität nicht gefunden.</MudAlert>
-}
-else if (_edit && !_mayEdit)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Diese Aktivität darf nur ihr Ersteller oder die Führung bearbeiten.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_found ? "Diese Aktivität darf nur ihr Ersteller oder die Führung bearbeiten." : "Aktivität nicht gefunden.")</p>
+        <p class="weiter"><a href="@(_found ? BackHref : ActivityRecord.Address)">@(_found ? "Zur Aktivität" : "Alle Aktivitäten")</a></p>
+    </section>
 }
 else
 {
-    @* From 960px up save and cancel stand in the header as always; below 960px they move to the form bar pinned to the
-       bottom of the screen at the end of the form (both variants in the markup, CSS shows one) *@
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@Icons.Material.Filled.Bolt" Title="@(_edit ? "Aktivität bearbeiten" : "Neue Aktivität")"
-                ShowHelp="false">
-        <Actions>
-            <div class="d-contents noose-schmal-aus">@SaveButtons</div>
-        </Actions>
-    </PageHeader>
-
-    <MudPaper Class="pa-4" Elevation="2">
-        <MudStack Spacing="3">
-            <MudGrid>
-                <MudItem xs="12" md="7">
-                    <MudTextField @bind-Value="_title" Label="Titel" Variant="Variant.Outlined" Required="true"
-                                  RequiredError="Titel ist erforderlich" AutoFocus="true" MaxLength="200"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Bolt" />
-                </MudItem>
-                <MudItem xs="12" md="5">
-                    <MudAutocomplete T="string" Label="Art (optional)" @bind-Value="_kind"
-                                     SearchFunc="@SearchKinds" Variant="Variant.Outlined" Clearable="true"
-                                     CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
-                                     MinCharacters="0" Immediate="true" MaxLength="100"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Category"
-                                     HelperText="Kategorie wie Streife oder Ermittlung – tippen oder bestehende wählen." />
-                </MudItem>
-            </MudGrid>
-
-            <MudStack Row="true" Spacing="2" Class="noose-kopf-umbruch">
-                <MudDatePicker @bind-Date="_date" Class="noose-breite-frei" Label="Datum" Editable="true" Variant="Variant.Outlined"
-                               DateFormat="dd.MM.yyyy" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Event" />
-                <MudTimePicker @bind-Time="_time" Class="noose-breite-frei" Label="Uhrzeit" Editable="true" Variant="Variant.Outlined"
-                               AmPm="false" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Schedule" />
-            </MudStack>
-
-            @if (!_edit && _templates.Count > 0)
+    <SectionPage Key="bearbeiten" Name="Bearbeiten" Heading="Was hat sich geändert?" Scene="@Scenes.Figure("stift")">
+        <FieldRow Index="0" Label="Titel" For="t-titel" Error="@_titleProblem">
+            <input class="feld" id="t-titel" autocomplete="off" maxlength="200" @bind="_title" @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="1">
+            <p class="zeig">Art (optional)</p>
+            <SuggestInput Label="Art, zum Beispiel Streife" Value="@_kind" ValueChanged="@(v => _kind = v)" Suggestions="_kinds" />
+        </FieldRow>
+        <FieldRow Index="2" Error="@_dateProblem">
+            <MudDatePicker @bind-Date="_date" Label="Datum" Editable="true" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
+            <MudTimePicker @bind-Time="_time" Label="Uhrzeit" Editable="true" Variant="Variant.Outlined" AmPm="false" />
+        </FieldRow>
+        <FieldRow Index="3">
+            <p class="zeig">Fraktionen und Gruppen</p>
+            @foreach (var org in _orgs)
             {
-                <MudSelect T="string" Label="Vorlage übernehmen (optional)" Value="_selectedTemplateId"
-                           ValueChanged="TemplateApplyAsync" Variant="Variant.Outlined" Clearable="true"
-                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Dvr"
-                           HelperText="Füllt den Editor mit dem Vorlagen-Text vor und ersetzt die Platzhalter. Zuerst Fraktion/Gruppe verknüpfen, dann Vorlage wählen.">
-                    @foreach (var v in _templates)
-                    {
-                        <MudSelectItem T="string" Value="@v.Id">@v.Name</MudSelectItem>
-                    }
-                </MudSelect>
+                <div class="reihe" @key="org">
+                    <span>@org.DisplayName</span>
+                    <button type="button" class="leise" aria-label="@($"{org.DisplayName} entfernen")" @onclick="() => _orgs.Remove(org)">Entfernen</button>
+                </div>
             }
+            <MudAutocomplete T="AgentActivityOrgRef" @ref="_orgAuto" Label="Fraktion oder Gruppe suchen"
+                             SearchFunc="@SearchOrgsAsync" ToStringFunc="@(o => o?.DisplayName ?? string.Empty)"
+                             ValueChanged="OnOrgPicked" Variant="Variant.Outlined" Clearable="true"
+                             ResetValueOnEmptyText="true" CoerceText="false" MinCharacters="1" />
+        </FieldRow>
+        <FieldRow Index="4" Label="Bericht">
+            <RichTextEditor @key="_loadedId" @ref="_editor" Value="@(_contentHtml ?? string.Empty)" MinHeight="320px" Ai="TextAssistContext.Activity"
+                            Mentions="true" OnSaveRequested="SaveAsync" DraftKey="@DraftKey" />
+        </FieldRow>
 
-            <div>
-                <MudText Typo="Typo.subtitle2" Class="mb-1">Verknüpfte Fraktionen / Personengruppen</MudText>
-                <MudAutocomplete T="AgentActivityOrgRef" @ref="_orgAuto" Label="Fraktion oder Gruppe suchen und verknüpfen"
-                                 SearchFunc="@SearchOrgsAsync" ToStringFunc="@(o => o?.DisplayName ?? string.Empty)"
-                                 ValueChanged="OnOrgPicked" Variant="Variant.Outlined" Clearable="true"
-                                 ResetValueOnEmptyText="true" CoerceText="false" MinCharacters="1"
-                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Hub" />
-                @if (_orgs.Count > 0)
-                {
-                    <MudStack Row="true" Spacing="1" Class="flex-wrap mt-2">
-                        @foreach (var org in _orgs)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                     Color="@(org.TargetType == nameof(Faction) ? Color.Info : Color.Secondary)"
-                                     OnClose="@(() => RemoveOrg(org))">@org.DisplayName</MudChip>
-                        }
-                    </MudStack>
-                }
-            </div>
-
-            <div>
-                <MudText Typo="Typo.subtitle2" Class="mb-1">Beschreibung</MudText>
-                <RichTextEditor @ref="_editor" Value="@_contentHtml" MinHeight="360px" Ai="TextAssistContext.Activity" Mentions="true"
-                                OnSaveRequested="SaveAsync"
-                                DraftKey="@DraftKey" />
-            </div>
-            <FormActions Busy="@_saves" Class="noose-nur-schmal">@SaveButtons</FormActions>
-        </MudStack>
-    </MudPaper>
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@_saves" @onclick="SaveAsync">Speichern</button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -111,21 +77,16 @@ else
     [SupplyParameterFromQuery(Name = "personengruppe")] public string? PreGroupId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private RichTextEditor _editor = default!;
-
-    // a new activity started from a faction belongs to that faction: another one must not be offered its text
-    private string DraftKey => _edit ? $"aktivitaet:{Id}"
-        : PreFactionId is { Length: > 0 } faction ? $"aktivitaet:neu:fraktion:{faction}"
-        : PreGroupId is { Length: > 0 } group ? $"aktivitaet:neu:gruppe:{group}"
-        : "aktivitaet:neu";
-    private MudAutocomplete<AgentActivityOrgRef> _orgAuto = default!;
+    private RichTextEditor? _editor;
+    private MudAutocomplete<AgentActivityOrgRef>? _orgAuto;
+    private UnsavedGuard? _guard;
     private ClaimsPrincipal _user = default!;
 
     private bool _load = true;
-    private bool _edit;
     private bool _found;
     private bool _mayEdit;
     private bool _saves;
+    private string? _loadedId;
 
     private string _title = string.Empty;
     private string? _kind;
@@ -133,17 +94,31 @@ else
     private TimeSpan? _time;
     private string? _contentHtml;
     private readonly List<AgentActivityOrgRef> _orgs = new();
-
     private List<string> _kinds = new();
-    private List<ActivityTemplate> _templates = new();
-    private string? _selectedTemplateId;
 
-    protected override async Task OnInitializedAsync()
+    private string? _titleProblem;
+    private string? _dateProblem;
+    private string? _problem;
+    // state at load; the text keeps its own draft
+    private string _start = string.Empty;
+
+    private string DraftKey => $"aktivitaet:{Id}";
+
+    private string BackHref => ActivityRecord.AddressOf(Id ?? string.Empty);
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, "Zur Aktivität", string.Empty, string.Empty, BackHref)];
+
+    private string Snapshot => string.Join('\u001f', _title, _kind, _date, _time, string.Join(',', _orgs.Select(o => o.TargetId)));
+
+    private bool Dirty() => !_load && _mayEdit && Snapshot != _start;
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+
+    protected override async Task OnParametersSetAsync()
     {
-        _user = (await AuthStateTask).User;
-        _edit = !string.IsNullOrEmpty(Id);
         // new deployments are operations now; the old reports stay editable
-        if (!_edit)
+        if (string.IsNullOrEmpty(Id))
         {
             var query = PreFactionId is { Length: > 0 } f ? $"?fraktion={Uri.EscapeDataString(f)}"
                 : PreGroupId is { Length: > 0 } g ? $"?personengruppe={Uri.EscapeDataString(g)}"
@@ -151,67 +126,32 @@ else
             Nav.NavigateTo($"/operationen/neu{query}", replace: true);
             return;
         }
+        if (_loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        _load = true;
+        (_found, _mayEdit, _saves) = (false, false, false);
+        (_titleProblem, _dateProblem, _problem) = (null, null, null);
+        _orgs.Clear();
+        _guard?.Arm();
+
         _kinds = await ActivityService.GetKindsAsync();
-
-        if (_edit)
+        if (await ActivityService.GetDetailAsync(Id, ViewerScope.From(_user)) is { } view)
         {
-            var view = await ActivityService.GetDetailAsync(Id!, ViewerScope.From(_user));
-            if (view is not null)
-            {
-                _found = true;
-                var meId = _user.GetAgentId();
-                _mayEdit = _user.IsLeadership() || (meId is not null && view.Activity.CreatedById == meId);
-                _title = view.Activity.Title;
-                _kind = view.Activity.Kind;
-                var local = view.Activity.ActivityDate.ToLocalTime();
-                _date = local.Date;
-                _time = local.TimeOfDay;
-                _contentHtml = view.Activity.ContentHtml;
-                _orgs.AddRange(view.Orgs);
-            }
+            _found = true;
+            _mayEdit = ActivityRecord.MayManage(view, _user);
+            _title = view.Activity.Title;
+            _kind = view.Activity.Kind;
+            var local = view.Activity.ActivityDate.ToLocalTime();
+            _date = local.Date;
+            _time = local.TimeOfDay;
+            _contentHtml = view.Activity.ContentHtml;
+            _orgs.AddRange(view.Orgs);
         }
-        else
-        {
-            _mayEdit = _user.MayWrite();
-            _templates = await TemplateService.GetActiveAsync();
-            var now = DateTime.Now;
-            _date = now.Date;
-            _time = now.TimeOfDay;
-            await PrelinkAsync();
-        }
-
+        _start = Snapshot;
         _load = false;
-    }
-
-    // seed org links from ?fraktion / ?personengruppe query params (opened from a record's activities tab)
-    private async Task PrelinkAsync()
-    {
-        var scope = ViewerScope.From(_user);
-        if (!string.IsNullOrWhiteSpace(PreFactionId))
-        {
-            var f = await FactionService.GetDetailAsync(PreFactionId, scope);
-            if (f is not null && !_orgs.Any(x => x.TargetType == nameof(Faction) && x.TargetId == f.Id))
-            {
-                _orgs.Add(new AgentActivityOrgRef { TargetType = nameof(Faction), TargetId = f.Id, DisplayName = $"{f.Name} (Fraktion)" });
-            }
-        }
-        if (!string.IsNullOrWhiteSpace(PreGroupId))
-        {
-            var g = await GroupService.GetDetailAsync(PreGroupId, scope);
-            if (g is not null && !_orgs.Any(x => x.TargetType == nameof(PersonGroup) && x.TargetId == g.Id))
-            {
-                _orgs.Add(new AgentActivityOrgRef { TargetType = nameof(PersonGroup), TargetId = g.Id, DisplayName = $"{g.Name} (Gruppe)" });
-            }
-        }
-    }
-
-    private Task<IEnumerable<string>> SearchKinds(string value, CancellationToken token)
-    {
-        var v = value?.Trim() ?? string.Empty;
-        IEnumerable<string> hit = string.IsNullOrWhiteSpace(v)
-            ? _kinds
-            : _kinds.Where(a => a.Contains(v, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(hit);
     }
 
     private async Task<IEnumerable<AgentActivityOrgRef>> SearchOrgsAsync(string value, CancellationToken token)
@@ -231,100 +171,52 @@ else
         {
             _orgs.Add(org);
         }
-        await _orgAuto.ClearAsync();
-    }
-
-    private void RemoveOrg(AgentActivityOrgRef org) => _orgs.Remove(org);
-
-    private async Task TemplateApplyAsync(string? templateId)
-    {
-        _selectedTemplateId = templateId;
-        if (string.IsNullOrEmpty(templateId))
+        if (_orgAuto is not null)
         {
-            return;
-        }
-        var template = _templates.FirstOrDefault(v => v.Id == templateId);
-        if (template is null)
-        {
-            return;
-        }
-        // first linked org (if any) is the record context for {{Name}}/{{Aktenzeichen}}
-        var org = _orgs.FirstOrDefault();
-        var html = await Placeholder.ApplyAsync(template.ContentHtml, org?.TargetType, org?.TargetId, _user);
-        await _editor.SetHtmlAsync(html);
-        if (string.IsNullOrWhiteSpace(_kind))
-        {
-            _kind = template.Kind;
-        }
-        if (string.IsNullOrWhiteSpace(_title))
-        {
-            _title = template.Name;
+            await _orgAuto.ClearAsync();
         }
     }
 
     private async Task SaveAsync()
     {
-        var title = _title?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(title))
+        if (_saves || _editor is null)
         {
-            Snackbar.Add("Bitte einen Titel angeben.", Severity.Warning);
             return;
         }
-        if (_date is null)
+        _problem = null;
+        _titleProblem = string.IsNullOrWhiteSpace(_title) ? "Ohne Titel geht es nicht." : null;
+        _dateProblem = _date is null ? "Ohne Datum geht es nicht." : null;
+        if (_titleProblem is not null || _date is not { } date)
         {
-            Snackbar.Add("Bitte ein Datum angeben.", Severity.Warning);
             return;
         }
 
         _saves = true;
         try
         {
-            var html = await _editor.GetHtmlAsync();
             // combine date+time as local (Unspecified); service stores UTC
             var input = new AgentActivityInput
             {
-                Title = title,
+                Title = _title.Trim(),
                 Kind = _kind,
-                ActivityDate = _date.Value.Date + (_time ?? TimeSpan.Zero),
-                ContentHtml = html,
+                ActivityDate = date.Date + (_time ?? TimeSpan.Zero),
+                ContentHtml = await _editor.GetHtmlAsync(),
                 OrgLinks = _orgs.ToList(),
             };
-
-            string id;
-            if (_edit)
-            {
-                await ActivityService.UpdateAsync(Id!, input, _user);
-                id = Id!;
-            }
-            else
-            {
-                var created = await ActivityService.CreateAsync(input, _user);
-                id = created.Id;
-            }
-
+            await ActivityService.UpdateAsync(Id!, input, _user);
             await _editor.MarkSavedAsync();
             Snackbar.Add("Aktivität gespeichert.", Severity.Success);
-            Nav.NavigateTo($"/aktivitaeten/{id}");
+            _guard?.Release();
+            Nav.NavigateTo(BackHref);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Activity save failed (agent={Agent}, edit={Edit})", _user.GetAgentId(), _edit);
-            Snackbar.Add($"{ex.GetType().Name}: {ex.Message}", Severity.Error);
+            Logger.LogError(ex, "Activity save failed (agent={Agent})", _user.GetAgentId());
+            _problem = ex.Message;
         }
         finally
         {
             _saves = false;
         }
     }
-
-    private string BackHref => _edit ? $"/aktivitaeten/{Id}" : "/aktivitaeten";
-
-    private void Cancel() => Nav.NavigateTo(BackHref);
-
-    // the header's buttons from 960px up, the form bar's below
-    private RenderFragment SaveButtons => __builder =>
-    {
-        <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
-        <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
-    };
 }
