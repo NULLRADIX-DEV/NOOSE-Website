@@ -2,6 +2,7 @@ using System.Security.Claims;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Organisations;
+using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Organisations.Nr;
@@ -10,7 +11,9 @@ namespace NOOSE_Website.Components.Organisations.Nr;
 public sealed record OrgEditorState<TInput>(TInput Input, string DraftScope, Scene Scene, bool IsEdit, ClearanceDraft Clearance);
 
 /// <summary>What the editor frame asks a faction, person group or party editor.</summary>
-public interface IOrgEditorKind<TInput, TField> where TInput : class, IOrgInput
+public interface IOrgEditorKind<TInput, TField>
+    where TInput : class, IOrgInput
+    where TField : struct, Enum
 {
     string EntityType { get; }
 
