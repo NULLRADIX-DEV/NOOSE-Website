@@ -148,7 +148,9 @@ public sealed class DemoDataSeedTests
         Assert.Equal(1, await db.Bewerbungen.CountAsync(x => x.Status == BewerbungStatus.Abgelehnt));
         Assert.True(await db.Warrants.CountAsync() >= 4);
         Assert.True(await db.Requests.AnyAsync());
-        Assert.True(await db.PresentationSlides.AnyAsync());
+        // one deck shows every layout an author can pick
+        var layouts = await db.PresentationSlides.Select(s => s.Layout).Distinct().ToListAsync();
+        Assert.Equal(PresentationDisplay.EditableLayouts.Order(), layouts.Order());
         Assert.True(await db.DisciplinaryProceedings.AnyAsync());
         Assert.True(await db.ParliamentaryInquiries.AnyAsync());
         Assert.True(await db.ThreatScoreHistory.AnyAsync());

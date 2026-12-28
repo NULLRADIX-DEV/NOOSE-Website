@@ -397,8 +397,26 @@ public sealed class DutyRecordModelTests
         Assert.Equal(["c", "a", "b"], PresentationRules.Ordered(rows, "titel").Select(r => r.Item.Id));
         Assert.Equal(["a"], rows.Where(r => PresentationRules.Matches(r, new(OnlyMine: true), null)).Select(r => r.Item.Id));
         Assert.Equal(["b", "c"], rows.Where(r => PresentationRules.Matches(r, new(), "habicht")).Select(r => r.Item.Id));
-        Assert.Equal("Drei Präsentationen, eine davon ist von dir.", PresentationRules.Sentence(rows));
+        Assert.Equal("3 Präsentationen, 1 davon ist von dir.", PresentationRules.Sentence(rows));
         Assert.True(PresentationRules.View(rows[2], "neu", null).StatusUrgent);
+    }
+
+    // the owner wants figures here and nowhere else
+    [Fact]
+    public void Every_number_of_the_presentations_is_a_figure()
+    {
+        PresentationRow[] rows = [Deck("a", mine: true), Deck("b", mine: true), Deck("c", live: true)];
+        var said = string.Join(' ', Enumerable.Range(0, 14).SelectMany(n => new[] { PresentationRules.Slides(n), PresentationRules.Watching(n) })
+            .Concat(Enumerable.Range(1, 3).Select(n => PresentationRules.Sentence(rows[..n])))
+            .Concat(rows.Select(r => PresentationRules.View(r, "neu", null)).SelectMany(v => new[] { v.Place, v.Preview?.Hint, v.Scene?.ToAttribute() })));
+
+        Assert.DoesNotMatch(@"(?i)\b(eine?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\b", said);
+        Assert.Equal("1 Folie", PresentationRules.Slides(1));
+        Assert.Equal("12 Folien", PresentationRules.Slides(12));
+        Assert.Equal("2 sehen zu", PresentationRules.Watching(2));
+        Assert.Equal("A, B, C, D und 2 weitere", WhenWords.Names(["A", "B", "C", "D", "E", "F"], figures: true));
+        // other pages keep their words
+        Assert.Equal("zwölf", WhenWords.Number(12));
     }
 
     [Fact]

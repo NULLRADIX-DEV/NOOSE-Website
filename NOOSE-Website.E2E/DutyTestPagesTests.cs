@@ -17,17 +17,16 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToHaveCountOptions Counted = new() { Timeout = 15_000 };
 
     [E2EFact]
-    public async Task The_own_tests_fit_one_screen()
+    public async Task Who_takes_no_tests_lands_on_the_corrections()
     {
         var page = await fixture.NewPageAsync(1440, 900);
         try
         {
             await RecordLinks.OpenAsync(page, "/tests");
-            await Assertions.Expect(page.Locator("#inhalt .eigene-tests[data-geladen=true] h1")).ToHaveTextAsync("Was steht an?", Said);
             // the demo account takes no tests
-            await Assertions.Expect(page.Locator("#inhalt .kern")).ToContainTextAsync("liest nur mit", Holds);
-            await FitsAsync(page, "#inhalt .taten");
-            await StillAsync(page);
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was wartet auf Punkte?", Said);
+            await Assertions.Expect(Row(page, "Specht")).ToHaveCountAsync(1, Counted);
+            await Assertions.Expect(page.Locator("#register .seiten a")).ToHaveCountAsync(2, Counted);
             await UnfocusedAsync(page);
             await KeepAsync(page, "tests");
         }
@@ -62,7 +61,7 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
     }
 
     [E2EFact]
-    public async Task A_hand_in_is_read_one_answer_at_a_time()
+    public async Task A_hand_in_lists_every_question_and_opens_each_in_place()
     {
         var page = await fixture.NewPageAsync(1440, 900);
         try
@@ -70,21 +69,73 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/tests?tab=korrektur");
             await OpenRowAsync(page, "Specht");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Specht", Said);
-            await Assertions.Expect(page.Locator("#inhalt .knapp .eintrag")).ToHaveCountAsync(1, Counted);
-            await FitsAsync(page, "#inhalt .taten");
+            // one line each, what still needs points first
+            await Assertions.Expect(page.Locator("#inhalt .bogenzeilen .eintrag")).ToHaveCountAsync(4, Counted);
+            Assert.Equal(["Offen", "Falsch", "Teilweise", "Richtig"],
+                (await page.Locator("#inhalt .bogenzeilen .urteil").AllInnerTextsAsync()).Select(t => t.Trim()));
+            await Assertions.Expect(page.Locator("#inhalt .summe b")).ToHaveTextAsync("2 von 9", Said);
+            await FitsAsync(page, "#inhalt .summe");
             await StillAsync(page);
             await KeepAsync(page, "test-abgabe");
 
-            await page.Locator("#inhalt .knapp .eintrag").First.ClickAsync();
-            await Assertions.Expect(page.Locator("#inhalt h1.frage-titel")).ToContainTextAsync("Der Kanal ist gestört", Holds);
+            foreach (var (state, picture) in new[] { ("Offen", "offen"), ("Falsch", "falsch"), ("Teilweise", "teilweise"), ("Richtig", "richtig") })
+            {
+                var line = Line(page, state);
+                await line.ClickAsync();
+                await Assertions.Expect(line).ToHaveAttributeAsync("aria-expanded", "true", new() { Timeout = 15_000 });
+                await Assertions.Expect(page.Locator("#inhalt .loesung")).ToHaveCountAsync(1, Counted);
+                await line.EvaluateAsync("e => e.scrollIntoView({ block: 'start', behavior: 'instant' })");
+                await KeepAsync(page, $"test-antwort-{picture}");
+            }
             // no points for who only reads
             await Assertions.Expect(page.Locator("#inhalt .noten")).ToHaveCountAsync(0);
-            await StillAsync(page);
-            await KeepAsync(page, "test-antwort");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
 
-            await page.Locator("#register .fragen button").First.ClickAsync();
-            await Assertions.Expect(page.Locator("#inhalt .angekreuzt li.an")).ToHaveCountAsync(1, Counted);
-            await KeepAsync(page, "test-antwort-auswahl");
+    // white and filled is right, a wrong tick is crossed out
+    [E2EFact]
+    public async Task The_right_answer_stands_out_from_the_wrong_tick()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/tests?tab=korrektur");
+            await OpenRowAsync(page, "Specht");
+            await Line(page, "Falsch").ClickAsync();
+
+            var right = page.Locator("#inhalt .antwortbild .gilt");
+            await Assertions.Expect(right).ToContainTextAsync("Deinen Codenamen", Holds);
+            await Assertions.Expect(right).ToContainTextAsync("Richtig", Holds);
+            Assert.Equal("rgb(250, 250, 251)", await right.EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
+            Assert.Equal("rgb(12, 12, 13)", await right.EvaluateAsync<string>("e => getComputedStyle(e).color"));
+            var slip = page.Locator("#inhalt .antwortbild .daneben");
+            await Assertions.Expect(slip).ToContainTextAsync("Angekreuzt", Holds);
+            Assert.Contains("line-through", await slip.Locator(".a").EvaluateAsync<string>("e => getComputedStyle(e).textDecorationLine"), StringComparison.Ordinal);
+
+            await page.Locator("#inhalt .taten button").Filter(new LocatorFilterOptions { HasText = "Alle aufklappen" }).ClickAsync();
+            await Assertions.Expect(page.Locator("#inhalt .loesung")).ToHaveCountAsync(4, Counted);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task The_test_editor_marks_the_right_answers()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/tests?tab=katalog");
+            await OpenRowAsync(page, "Funk im Einsatz");
+            await Assertions.Expect(page.Locator("#inhalt .antwortbild")).ToHaveCountAsync(3, Counted);
+            Assert.Equal("Deinen Codenamen", (await page.Locator("#inhalt .antwortbild .gilt .a").First.InnerTextAsync()).Trim());
+            await KeepAsync(page, "test-vorlage");
         }
         finally
         {
@@ -220,7 +271,7 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
     }
 
     [E2ETheory]
-    [InlineData("/tests", "h1", "tests")]
+    [InlineData("/tests", Rows, "tests")]
     [InlineData("/tests?tab=korrektur", Rows, "tests-korrektur")]
     [InlineData("/tests?tab=katalog", Rows, "tests-katalog")]
     [InlineData("/funk", Rows, "funk")]
@@ -252,8 +303,10 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await OpenRowAsync(page, "Specht");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Specht", Said);
             await KeepAsync(page, "handy-test-abgabe");
-            await page.Locator("#inhalt .knapp .eintrag").First.ClickAsync();
+            var line = Line(page, "Falsch");
+            await line.ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt .loesung")).ToBeVisibleAsync(Seen);
+            await line.EvaluateAsync("e => e.scrollIntoView({ block: 'start', behavior: 'instant' })");
             Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth"), "Die Seite scrollt seitlich.");
             await KeepAsync(page, "handy-test-antwort");
         }
@@ -262,6 +315,10 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await page.Context.CloseAsync();
         }
     }
+
+    // the line of the question in this state
+    private static ILocator Line(IPage page, string state)
+        => page.Locator("#inhalt .bogenzeilen .eintrag").Filter(new LocatorFilterOptions { Has = page.Locator(".urteil", new PageLocatorOptions { HasText = state }) });
 
     private static ILocator Row(IPage page, string text) => page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = text });
 

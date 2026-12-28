@@ -19,7 +19,7 @@ public class AgentTestVisibilityTests
     [
         "TestEvaluation", "TestEvaluationItem", "GetEvaluationAsync", "TestGradingView", "CorrectAnswer",
         "CorrectYesNo", "IsCorrect", "Keywords", "MinKeywordHits", "AutoCorrect", "EffectiveCorrect", "ManualPoints",
-        "AwardedPoints", "MatchedKeywords", "MissedKeywords",
+        "AwardedPoints", "MatchedKeywords", "MissedKeywords", "AnswerKey", "AnswerMark", "AnswerMarks", "GradeScenes",
     ];
 
     private static readonly Regex KeyRegex = new(@"\b(?:" + string.Join("|", KeySymbols) + @")\b", RegexOptions.Compiled);

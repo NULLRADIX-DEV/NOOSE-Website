@@ -131,8 +131,38 @@ public sealed class DutyPageAccessTests
         var page = stage.Open<TestDeskPage>(Supervision, "/tests?tab=korrektur", ("Pages", TestPages.Pages(TestPages.Grading, Supervision)), ("User", Supervision));
 
         Rows(page, 1);
-        Assert.Equal(["/tests", "/tests?tab=korrektur", "/tests?tab=katalog"], stage.SideLinks());
+        // an account that takes no tests is not led to a page without any
+        Assert.Equal(["/tests?tab=korrektur", "/tests?tab=katalog"], stage.SideLinks());
         Assert.Empty(page.FindAll(".menu, .knopf"));
+    }
+
+    [Fact]
+    public async Task Who_takes_no_tests_lands_on_what_waits_for_points()
+    {
+        await using var stage = new Stage();
+
+        var page = stage.Open<TestsPage>(Supervision, "/tests");
+
+        page.WaitForAssertion(() => Assert.Equal("Was wartet auf Punkte?", page.Find("h1").TextContent), TimeSpan.FromSeconds(10));
+        await stage.Tests.DidNotReceiveWithAnyArgs().GetMineAsync(default!, default);
+        Assert.Equal(TestPages.Mine, TestPages.Known(null, Agent));
+        Assert.Equal(TestPages.Mine, TestPages.Known(null, Hrb));
+        Assert.Equal(TestPages.Mine, TestPages.Known(TestPages.Grading, Partner));
+        Assert.Equal(TestPages.Mine, TestPages.Known(TestPages.Grading, Agent));
+    }
+
+    [Fact]
+    public async Task Who_corrects_sees_the_waiting_hand_ins_beside_the_own_tests_but_not_the_own_attempt()
+    {
+        await using var stage = new Stage();
+        stage.Tests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(new List<AgentTestRow> { Waiting("x"), Waiting("own", "me") });
+
+        var page = stage.Open<TestsPage>(Hrb, "/tests");
+
+        page.WaitForAssertion(() => Assert.Equal("Was steht an?", page.Find("h1").TextContent), TimeSpan.FromSeconds(10));
+        Assert.Equal("/tests/korrektur/x", Assert.Single(page.FindAll(".wartet .eintrag")).GetAttribute("href"));
+        Assert.EndsWith("Eine Abgabe wartet auf deine Punkte.", page.Find(".kern").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -180,9 +210,9 @@ public sealed class DutyPageAccessTests
     // ---------- correcting ----------
 
     private static TestEvaluation Handed()
-        => new("Funk im Einsatz", Now, 2, 6, 60, null, null,
+        => new("Funk im Einsatz", Now, 0, 6, 60, null, null,
         [
-            new(null, "q1", TestQuestionType.YesNo, "Bestätigst du jeden Funkspruch?", "Ja", true, null, null, true, 2, 2, "Ja", [], []),
+            new(null, "q1", TestQuestionType.YesNo, "Bestätigst du jeden Funkspruch?", "Nein", false, null, null, false, 2, 0, "Ja", [], []),
             new(null, "q2", TestQuestionType.FreeText, "Der Kanal ist gestört. Was tust du?", "Ausweichkanal", null, null, null, null, 4, 0, null, ["Ausweichkanal"], ["Codename"]),
         ]);
 
@@ -197,20 +227,55 @@ public sealed class DutyPageAccessTests
     }
 
     [Fact]
-    public async Task One_answer_at_a_time_with_its_solution_and_its_points()
+    public async Task Every_question_stands_in_one_line_and_opens_in_place()
     {
         await using var stage = Correction();
         var page = stage.Open<TestGrade>(Hrb, "/tests/korrektur/x", ("AssignmentId", "x"));
         page.WaitForAssertion(() => Assert.Equal("Specht", page.Find("h1").TextContent), TimeSpan.FromSeconds(10));
         Assert.Equal("Eine Antwort braucht noch deine Punkte.", page.Find(".kern").TextContent);
 
+        // what still needs points stands first and is marked
+        Assert.Equal(["Braucht deine Punkte", "Schon bewertet"], page.FindAll(".testbogen h2").Select(h => h.TextContent));
+        Assert.Equal(["Der Kanal ist gestört. Was tust du?", "Bestätigst du jeden Funkspruch?"], page.FindAll(".bogenzeilen .t").Select(t => t.TextContent));
+        Assert.Equal(["Offen", "Falsch"], page.FindAll(".bogenzeilen .urteil").Select(u => u.TextContent.Trim()));
+        Assert.Contains("alarm", page.Find(".bogenzeilen .urteil").ClassName, StringComparison.Ordinal);
+        Assert.Equal(["bis 4", "0 von 2"], page.FindAll(".bogenzeilen .wertung").Select(u => u.TextContent));
+        Assert.Equal("0 von 6", page.Find(".summe b").TextContent);
+        Assert.Empty(page.FindAll(".loesung"));
+
         await page.FindAll(".knopf").Single(b => b.TextContent.Trim() == "Punkte vergeben").ClickAsync(new MouseEventArgs());
 
-        Assert.Equal("Der Kanal ist gestört. Was tust du?", page.Find("h1").TextContent);
-        Assert.Contains("Gefunden: Ausweichkanal", page.Markup, StringComparison.Ordinal);
-        Assert.Contains("Fehlt: Codename", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("Specht", page.Find("h1").TextContent);
+        Assert.Equal("true", page.Find(".bogenzeilen .eintrag").GetAttribute("aria-expanded"));
+        Assert.Equal("Ausweichkanal kommt vor", string.Join(' ', page.Find(".stichworte .da").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        Assert.Contains("fehlt", page.Find(".stichworte li:not(.da)").TextContent, StringComparison.Ordinal);
         await page.FindAll(".noten button").Single(b => b.TextContent == "3").ClickAsync(new MouseEventArgs());
         await stage.Tests.Received(1).SetAwardedPointsAsync("x", "q2", 3, Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_right_answer_the_tick_and_the_slip_each_have_a_mark_and_a_word()
+    {
+        await using var stage = Correction();
+        var page = stage.Open<TestGrade>(Hrb, "/tests/korrektur/x", ("AssignmentId", "x"));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".bogenzeilen .eintrag").Count), TimeSpan.FromSeconds(10));
+
+        await page.FindAll(".bogenzeilen .eintrag")[1].ClickAsync(new MouseEventArgs());
+
+        Assert.Equal("Falsch beantwortet.", page.Find(".urteilssatz").TextContent);
+        var right = Assert.Single(page.FindAll(".antwortbild .gilt"));
+        Assert.Equal("Ja", right.QuerySelector(".a")!.TextContent);
+        Assert.Equal("Richtig", right.QuerySelector("b")!.TextContent.Trim());
+        Assert.NotNull(right.QuerySelector("svg circle"));
+        Assert.DoesNotContain("gesetzt", right.ClassName, StringComparison.Ordinal);
+        var slip = Assert.Single(page.FindAll(".antwortbild .daneben.gesetzt"));
+        Assert.Equal("Nein", slip.QuerySelector(".a")!.TextContent);
+        Assert.Contains("Angekreuzt", slip.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Falsch", slip.QuerySelector("b")!.TextContent.Trim());
+
+        // all at once, as the sheet used to be
+        await page.FindAll("button").Single(b => b.TextContent.Trim() == "Alle aufklappen").ClickAsync(new MouseEventArgs());
+        Assert.Equal(2, page.FindAll(".loesung").Count);
     }
 
     [Theory]
@@ -223,8 +288,9 @@ public sealed class DutyPageAccessTests
         page.WaitForAssertion(() => Assert.Equal("Specht", page.Find("h1").TextContent), TimeSpan.FromSeconds(10));
         Assert.Empty(page.FindAll(".menu"));
 
-        await page.FindAll(".knopf").Single(b => b.TextContent.Trim() == "Antworten ansehen").ClickAsync(new MouseEventArgs());
+        await page.FindAll(".knopf").Single(b => b.TextContent.Trim() == "Alle aufklappen").ClickAsync(new MouseEventArgs());
 
+        Assert.Equal(2, page.FindAll(".loesung").Count);
         Assert.Empty(page.FindAll(".noten"));
         Assert.DoesNotContain(page.FindAll("button"), b => b.TextContent.Contains("abschließen", StringComparison.Ordinal));
     }

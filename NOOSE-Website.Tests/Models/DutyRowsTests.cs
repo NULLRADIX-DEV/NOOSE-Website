@@ -108,6 +108,66 @@ public sealed class DutyRowsTests
         Assert.Equal(-1, TestGradingWords.NextOpen(Evaluation(Item("1", 4, 4, true)), 0));
     }
 
+    [Fact]
+    public void A_question_that_waited_keeps_its_place_while_it_gets_points()
+    {
+        var evaluation = Evaluation(Item("1", 4, 4, true), Item("2", 4, 3, true), Item("3", 4, 0, true), Item("4", 4, 0, false));
+        var waited = new HashSet<string> { "2", "4" };
+
+        var (first, then) = TestGradingWords.Split(evaluation, TestGradingWords.Everything, waited);
+        Assert.Equal([1, 3], first);
+        Assert.Equal([0, 2], then);
+
+        // the filter lets only the open one through, the one just handled stays while it is open
+        Assert.Equal([3], TestGradingWords.Split(evaluation, TestGradingWords.Open, waited).First);
+        Assert.Equal([1, 3], TestGradingWords.Split(evaluation, TestGradingWords.Open, waited, kept: "2").First);
+    }
+
+    [Fact]
+    public void The_end_of_a_line_says_the_points()
+        => Assert.Equal(["4 von 4", "bis 4", "zählt nicht"],
+            new[] { Item("1", 4, 4, true), Item("2", 4, 0, false), Item("3", 0, 0, true) }.Select(TestGradingWords.PointsWord));
+
+    [Fact]
+    public void The_sheet_draws_a_state_per_question_and_the_reached_sum()
+    {
+        var scene = GradeScenes.Sheet(Evaluation(Item("1", 4, 4, true), Item("2", 4, 0, false), Item("3", 4, 2, true), Item("4", 4, 0, true), Item("5", 0, 0, true)), 2);
+
+        Assert.Equal("rotfn", scene.Data!["stand"]);
+        Assert.Equal(2, scene.Data["current"]);
+        Assert.Equal("6 von 16", scene.Data["wert"]);
+    }
+
+    private static TestEvaluationItem Choice(params (string Label, bool Right, bool Ticked)[] options)
+        => new(null, "q", TestQuestionType.MultipleChoice, "Frage", null, null, null, null, null, 2, 0, "Lösung", [], [],
+            options.Select(o => new TestEvaluationOption(o.Label, o.Right, o.Ticked)).ToList());
+
+    [Fact]
+    public void Right_ticked_and_wrong_are_told_apart()
+    {
+        var marks = AnswerMarks.Of(Choice(("a", true, false), ("b", false, true), ("c", false, false)));
+
+        Assert.Equal([new AnswerMark("a", true, false), new AnswerMark("b", false, true), new AnswerMark("c", false, false)], marks);
+        Assert.Equal([false, true, false], marks.Select(m => m.Slip));
+        // a yes or no without a key has no right side
+        var open = new TestEvaluationItem(null, "q", TestQuestionType.YesNo, "Frage", "Ja", null, null, null, null, 1, 0, null, [], []);
+        Assert.Equal([new AnswerMark("Ja", null, true), new AnswerMark("Nein", null, false)], AnswerMarks.Of(open));
+        Assert.Null(AnswerMarks.Verdict(AnswerMarks.Of(open)));
+        Assert.Empty(AnswerMarks.Of(Item("1", 4, 0, false)));
+    }
+
+    [Fact]
+    public void The_verdict_says_whether_ticks_and_key_match()
+    {
+        string? Said(params (string, bool, bool)[] options) => AnswerMarks.Verdict(AnswerMarks.Of(Choice(options)));
+
+        Assert.Equal("Richtig beantwortet.", Said(("a", true, true), ("b", false, false)));
+        Assert.Equal("Falsch beantwortet.", Said(("a", true, false), ("b", false, true)));
+        Assert.Equal("Nichts angekreuzt.", Said(("a", true, false), ("b", false, false)));
+        Assert.Equal("Eine von zwei richtigen angekreuzt.", Said(("a", true, true), ("b", true, false), ("c", false, false)));
+        Assert.Equal("Alle richtigen angekreuzt, dazu eine falsche.", Said(("a", true, true), ("b", false, true)));
+    }
+
     // ---------- radio ----------
 
     private static RadioPlan Plan() => new(

@@ -3,6 +3,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Recruiting;
+using NOOSE_Website.Models.Tests;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Models;
@@ -67,8 +68,14 @@ public sealed class ApplicationProcessTests
 
         Assert.Equal("2 Punkte", choice.Meta);
         Assert.Equal("Nr. 2, Eine Antwort, Kategorie Recht", choice.Sub);
-        Assert.Equal("Richtig: Richterin. Falsch: Presse.", choice.More);
         Assert.False(choice.Urgent);
+        // the answers stand below the row, the right one marked
+        Assert.DoesNotContain("Richterin", choice.More, StringComparison.Ordinal);
+        Assert.Equal([("Richterin", true), ("Presse", false)], AnswerMarks.Of(Pool[1]).Select(m => (m.Label, m.Right == true)));
+        Assert.Equal([("Ja", true), ("Nein", false)], AnswerMarks.Of(Pool[0]).Select(m => (m.Label, m.Right == true)));
+        Assert.Empty(AnswerMarks.Of(Pool[2]));
+        Assert.All(AnswerMarks.Of(Pool[3]), m => Assert.Null(m.Right));
+        Assert.Equal("Wird von Hand bewertet.", ApplicationProcess.PoolQuestion(Pool[2], 3).More);
 
         var open = ApplicationProcess.PoolQuestion(Pool[3], 4);
         Assert.True(open.Urgent);

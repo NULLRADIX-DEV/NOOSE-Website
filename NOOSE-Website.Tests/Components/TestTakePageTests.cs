@@ -105,7 +105,7 @@ public sealed class TestTakePageTests
     // the watermark carries the time of day
     private static void HoldsNoKey(string markup)
     {
-        foreach (var word in new[] { Secret, "Keyword", "Correct", "Punkt", "richtig", "falsch", "von Hand", "Lösung", ">7<" })
+        foreach (var word in new[] { Secret, "Keyword", "Correct", "Punkt", "richtig", "falsch", "von Hand", "Lösung", ">7<", "antwortbild", "punktzeichen", "testbogen" })
         {
             Assert.DoesNotContain(word, markup, StringComparison.OrdinalIgnoreCase);
         }

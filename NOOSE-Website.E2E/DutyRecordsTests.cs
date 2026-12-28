@@ -252,6 +252,66 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
         }
     }
 
+    // the demo holds one deck with every layout
+    [E2EFact]
+    public async Task Every_layout_of_a_slide_is_drawn_and_no_text_is_cut()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/praesentationen");
+            Assert.DoesNotMatch(@"\b(ein|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (Folien?|Präsentation)", await page.Locator("#inhalt").InnerTextAsync());
+            var path = await page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = "So sehen Folien aus" }).First
+                .GetAttributeAsync("href", new LocatorGetAttributeOptions { Timeout = 15_000 });
+            await RecordLinks.OpenAsync(page, path!);
+
+            string[] layouts = ["titel", "kapitel", "text", "links", "rechts", "bild", "zahl", "zitat", "text", "schluss"];
+            var large = page.Locator("#inhalt .praesentation-buehne .slide");
+            for (var i = 0; i < layouts.Length; i++)
+            {
+                await Assertions.Expect(page.Locator("#inhalt .blaettern [role=status]")).ToContainTextAsync($"Folie {i + 1} von {layouts.Length}", Holds);
+                await Assertions.Expect(large).ToHaveAttributeAsync("data-bild", layouts[i], new() { Timeout = 15_000 });
+                // the dots took over
+                await Assertions.Expect(page.Locator("#inhalt .praesentation-buehne .slide--an")).ToHaveCountAsync(1, new() { Timeout = 15_000 });
+                Assert.True(await large.EvaluateAsync<bool>("e => [...e.querySelectorAll('.slide-body')].every(b => b.scrollHeight <= b.clientHeight + 3 && b.scrollWidth <= b.clientWidth + 3)"),
+                    $"Auf Folie {i + 1} fehlt Text.");
+                await KeepAsync(page, $"folie-{i + 1:00}-{layouts[i]}");
+                if (i + 1 < layouts.Length)
+                {
+                    await page.Locator("#inhalt .blaettern button").Filter(new LocatorFilterOptions { HasText = "Weiter" }).ClickAsync();
+                }
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task On_paper_the_slides_are_light()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/praesentationen");
+            var path = await page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = "So sehen Folien aus" }).First
+                .GetAttributeAsync("href", new LocatorGetAttributeOptions { Timeout = 15_000 });
+            // the dialog of the browser would hold the test
+            await page.AddInitScriptAsync("window.print = () => { }");
+            await RecordLinks.OpenAsync(page, $"{path}/druck");
+            var first = page.Locator(".praesentation-druck .slide--papier").First;
+            await Assertions.Expect(first).ToBeVisibleAsync(Seen);
+            Assert.Equal("rgb(255, 255, 255)", await first.EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
+            await Assertions.Expect(page.Locator(".praesentation-druck canvas.slide-punkte")).ToHaveCountAsync(0);
+            await KeepAsync(page, "folien-druck");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task A_new_appointment_asks_a_question_and_takes_the_day_along()
     {
