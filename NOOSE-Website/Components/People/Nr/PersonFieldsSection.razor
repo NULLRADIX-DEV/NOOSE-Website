@@ -2,7 +2,7 @@
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="Felder, die das FIB selbst festgelegt hat."
              Scene="@Scenes.Lines(4, -1, true)">
-    <CustomFieldsPanel AsNr="true" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+    <CustomFieldsPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
 </SectionPage>
 
 @code {

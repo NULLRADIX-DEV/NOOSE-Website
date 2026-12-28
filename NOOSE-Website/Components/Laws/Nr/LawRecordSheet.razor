@@ -27,7 +27,7 @@
                                Empty="@(_fileLinks == 0 ? "Noch nichts verknüpft. Verbinde den Paragrafen zum Beispiel mit einem Vorgang oder Dok." : null)" />
                 }
                 @* files live apart from the link engine and are filtered by participation *@
-                <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@nameof(Law)" EntityId="@Paragraph.Id" User="_user"
+                <RecordInvestigationLinks From="_entries.Count" EntityType="@nameof(Law)" EntityId="@Paragraph.Id" User="_user"
                                           MayWrite="_mayWrite" CountChanged="@(n => _fileLinks = n)" />
             }
             <div class="taten">

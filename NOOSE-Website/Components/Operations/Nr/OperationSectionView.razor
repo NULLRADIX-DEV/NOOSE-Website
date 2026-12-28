@@ -9,7 +9,7 @@
     case "einstufung":
         <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@ClassificationLead"
                      Scene="@Picture.Figure">
-            <ClassificationPanel AsNr="true" Current="Operation.Classification" History="ClassificationHistory" User="User"
+            <ClassificationPanel Current="Operation.Classification" History="ClassificationHistory" User="User"
                                  OnSet="ClassificationSet" EntityType="@nameof(Operation)" EntityId="@Operation.Id"
                                  TargetDesignation="@($"{Operation.Title} ({Operation.CaseNumber})")" />
         </SectionPage>
@@ -17,7 +17,7 @@
     case "zusatzfelder":
         <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(4, -1, true)"
                      Lead="Felder, die das FIB selbst festgelegt hat.">
-            <CustomFieldsPanel AsNr="true" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
+            <CustomFieldsPanel EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
         </SectionPage>
         break;
     case "einsatztagebuch":

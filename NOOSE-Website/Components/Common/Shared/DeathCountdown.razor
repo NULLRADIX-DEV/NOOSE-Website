@@ -7,9 +7,7 @@
 else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.UtcNow)
      && LifeStatusLogic.RemainingMinutes(DeadUntil, DateTime.UtcNow) is { } restMin)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-        Aktuell „Tot" (temporär) – Respawn in ca. @restMin&nbsp;Min. Der Score wertet den Tod statusneutral.
-    </MudAlert>
+    <p class="lead">Gerade tot, zurück in etwa @restMin&nbsp;Min. Der Score zählt den Tod nicht.</p>
 }
 
 @code {

@@ -1,33 +1,24 @@
-@* One line per notice above the heading; the emergency alarm comes first. *@
+@* One line per notice above the heading; the emergency alarm stands in the header, over everything. *@
 <div class="hinweise no-print">
-    <EmergencyAlarmBanner />
     <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
-        <MudAlert Severity="Severity.Info" Dense="true">
-            Nur-Lese-Modus (Aufsicht): Du kannst alle Inhalte ansehen, aber nichts speichern.
-        </MudAlert>
+        <p class="hinweiszeile">Nur-Lese-Modus (Aufsicht): Du kannst alle Inhalte ansehen, aber nichts speichern.</p>
     </AuthorizeView>
-
     @if (IsDemo)
     {
-        <MudAlert Severity="Severity.Info" Dense="true">
-            Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.
-        </MudAlert>
+        <p class="hinweiszeile">Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.</p>
     }
-
     @* maintained by leadership under /einstellungen?tab=system *@
     @if (!string.IsNullOrWhiteSpace(Configuration?.BannerText))
     {
-        <MudAlert Severity="@BannerSeverity" Dense="true">@Configuration!.BannerText</MudAlert>
+        <p class="@BannerClass">@Configuration!.BannerText</p>
     }
-
     @if (Configuration?.MaintenanceModeActive == true && IsAdmin)
     {
-        <MudAlert Severity="Severity.Error" Dense="true">
-            Wartungsmodus aktiv: normale Agenten sehen derzeit nur die Wartungsseite.
-            Deaktivieren unter <MudLink Href="/einstellungen?tab=system" Color="Color.Inherit"><b>System</b></MudLink>.
-        </MudAlert>
+        <p class="hinweiszeile dringend">
+            <span>Wartungsmodus aktiv: normale Agenten sehen derzeit nur die Wartungsseite.</span>
+            <a href="/einstellungen?tab=system">Ausschalten unter System</a>
+        </p>
     }
-
     @if (PageOpen)
     {
         @* once after an update; not over the maintenance page *@
@@ -44,10 +35,6 @@
     /// <summary>True when the page itself is shown to this viewer.</summary>
     [Parameter] public bool PageOpen { get; set; }
 
-    private Severity BannerSeverity => Configuration?.BannerLevel switch
-    {
-        BannerLevels.Warning => Severity.Warning,
-        BannerLevels.Error => Severity.Error,
-        _ => Severity.Info,
-    };
+    // urgent in white with its dot
+    private string BannerClass => Configuration?.BannerLevel is BannerLevels.Warning or BannerLevels.Error ? "hinweiszeile dringend" : "hinweiszeile";
 }

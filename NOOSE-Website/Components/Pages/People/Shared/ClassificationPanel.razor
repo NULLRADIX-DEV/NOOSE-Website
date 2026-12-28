@@ -2,209 +2,96 @@
 @inject ISnackbar Snackbar
 @inject IRequestService RequestService
 
-@if (AsNr)
-{
+@{
     var levels = ClassificationDisplay.All.ToList();
     var names = levels.Select(ClassificationDisplay.Name).ToList();
-    <div class="stufen">
-        @for (var i = 0; i < levels.Count; i++)
-        {
-            var level = levels[i];
-            var picture = Scenes.Steps(names, i).ToAttribute();
-            if (_mayWrite)
-            {
-                <label class="gruppe" data-i="@i" data-szene="@picture">
-                    <input type="radio" name="stufe" value="@level" checked="@(_new == level)"
-                           disabled="@(level == Classification.SecuredStateThreatening && !_mayHighest && !_canRequest)"
-                           @onchange="() => _new = level" />
-                    <span class="t">@names[i]</span>
-                    <span class="m">@(level == Current ? "Aktuell" : null)</span>
-                </label>
-            }
-            else
-            {
-                <div class="gruppe" data-i="@i" data-szene="@picture">
-                    <span class="t">@names[i]</span>
-                    <span class="m">@(level == Current ? "Aktuell" : null)</span>
-                </div>
-            }
-        }
-    </div>
-
-    if (_mayWrite)
-    {
-        if (!_mayHighest && _canRequest)
-        {
-            <p class="lead muted">
-                @(_requestRunning
-                    ? "Für diese Akte läuft bereits ein Hochstufungs-Antrag. Er wartet auf die Entscheidung eines Senior Special Agent."
-                    : "„Gesichert staatsgefährdend“ kannst du nicht direkt setzen. Wähle die Stufe aus und stelle mit Begründung einen Hochstufungs-Antrag; ein Senior Special Agent entscheidet darüber.")
-            </p>
-        }
-        else if (!_mayHighest)
-        {
-            <p class="lead muted">„Gesichert staatsgefährdend“ kann erst ab Senior Special Agent direkt gesetzt werden.</p>
-        }
-        <MentionInput @bind-Text="_justification" Lines="2" HelperText="@MentionInput.Hint" Label="@JustificationLabel" />
-        <div class="taten">
-            @if (_isRequest)
-            {
-                <button class="knopf" type="button" disabled="@(_requestRunning || string.IsNullOrWhiteSpace(_justification))"
-                        @onclick="RequestAsync">Hochstufung beantragen</button>
-            }
-            else
-            {
-                <button class="knopf" type="button" disabled="@(_new == Current || _missingDowngradeReason)"
-                        @onclick="SetAsync">Einstufung speichern</button>
-            }
-        </div>
-        if (Blocker is { } blocker)
-        {
-            <p class="lead muted">@blocker</p>
-        }
-    }
-
-    <h2 class="klein">Verlauf</h2>
-    if (History.Count == 0)
-    {
-        <p class="lead muted">Noch keine Einstufungs-Änderungen.</p>
-    }
-    else
-    {
-        var changes = History.OrderByDescending(x => x.Timestamp).ToList();
-        <ul class="eintraege">
-            @for (var j = 0; j < changes.Count; j++)
-            {
-                var change = changes[j];
-                <li>
-                    <div class="eintrag" data-i="@(levels.Count + j)" data-szene="@Scenes.Steps(names, levels.IndexOf(change.Value)).ToAttribute()">
-                        <span class="t">@ClassificationDisplay.Name(change.Value)</span>
-                        <span class="m">@PersonEntries.Moment(change.Timestamp)</span>
-                        @if (!string.IsNullOrWhiteSpace(change.AgentName))
-                        {
-                            <span class="s"><AgentLink Id="@change.AgentId" Name="@change.AgentName" /></span>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(change.Justification))
-                        {
-                            <span class="mehr"><MentionDisplay Text="@change.Justification" /></span>
-                        }
-                    </div>
-                </li>
-            }
-        </ul>
-    }
 }
-else
-{
-    <MudStack Spacing="3">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudText Typo="Typo.subtitle1">Aktuelle Einstufung:</MudText>
-            <ClassificationBadge Value="Current" />
-        </MudStack>
-
-        @if (_mayWrite)
+<div class="stufen">
+    @for (var i = 0; i < levels.Count; i++)
+    {
+        var level = levels[i];
+        var picture = Scenes.Steps(names, i).ToAttribute();
+        if (_mayWrite)
         {
-        <MudPaper Class="pa-3" Elevation="1">
-            <MudText Typo="Typo.subtitle2" Class="mb-2">Einstufung ändern</MudText>
-            <MudStack Spacing="2">
-                <MudSelect T="Classification" @bind-Value="_new" Label="Neue Einstufung" Variant="Variant.Outlined" Dense="true">
-                    @foreach (var e in ClassificationDisplay.All)
-                    {
-                        <MudSelectItem Value="e" Disabled="@(e == Classification.SecuredStateThreatening && !_mayHighest && !_canRequest)">
-                            @ClassificationDisplay.Name(e)
-                        </MudSelectItem>
-                    }
-                </MudSelect>
-                @if (!_mayHighest && _canRequest)
-                {
-                    @if (_requestRunning)
-                    {
-                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                            Für diese Akte läuft bereits ein Hochstufungs-Antrag – er wartet auf die Entscheidung
-                            eines Senior Special Agent.
-                        </MudAlert>
-                    }
-                    else
-                    {
-                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                            „Gesichert staatsgefährdend“ kannst du nicht direkt setzen. Wähle die Stufe aus und stelle
-                            mit Begründung einen Hochstufungs-Antrag; ein Senior Special Agent entscheidet darüber.
-                        </MudAlert>
-                    }
-                }
-                else if (!_mayHighest)
-                {
-                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                        „Gesichert staatsgefährdend“ kann erst ab Senior Special Agent direkt gesetzt werden.
-                    </MudAlert>
-                }
-                <MentionInput @bind-Text="_justification" Lines="2" HelperText="@MentionInput.Hint"
-                              Label="@JustificationLabel" />
-                <div>
-                    @if (_isRequest)
-                    {
-                        <MudButton Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Send"
-                                   OnClick="RequestAsync" Disabled="@(_requestRunning || string.IsNullOrWhiteSpace(_justification))">
-                            Hochstufung beantragen</MudButton>
-                        @if (_requestRunning)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                                Es läuft bereits ein Antrag für diese Akte.
-                            </MudText>
-                        }
-                        else if (string.IsNullOrWhiteSpace(_justification))
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                                Für den Antrag ist eine Begründung erforderlich.
-                            </MudText>
-                        }
-                    }
-                    else
-                    {
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                                   OnClick="SetAsync" Disabled="@(_new == Current || _missingDowngradeReason)">Einstufung speichern</MudButton>
-                        @if (_new == Current)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                                Wähle oben eine andere Einstufung, um sie zu speichern.
-                            </MudText>
-                        }
-                        else if (_missingDowngradeReason)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                                Eine Herabstufung braucht eine Begründung. Sie steht danach im Zeitstrahl und im Änderungsprotokoll.
-                            </MudText>
-                        }
-                    }
-                </div>
-            </MudStack>
-        </MudPaper>
-        }
-
-        <MudText Typo="Typo.subtitle2">Verlauf</MudText>
-        @if (History.Count == 0)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Einstufungs-Änderungen.</MudText>
+            <label class="gruppe" data-i="@i" data-szene="@picture">
+                <input type="radio" name="stufe" value="@level" checked="@(_new == level)"
+                       disabled="@(level == Classification.SecuredStateThreatening && !_mayHighest && !_canRequest)"
+                       @onchange="() => _new = level" />
+                <span class="t">@names[i]</span>
+                <span class="m">@(level == Current ? "Aktuell" : null)</span>
+            </label>
         }
         else
         {
-            <MudTimeline TimelinePosition="TimelinePosition.Start">
-                @foreach (var v in History.OrderByDescending(x => x.Timestamp))
-                {
-                    <MudTimelineItem Color="Color.Primary" Size="Size.Small">
-                        <MudText Typo="Typo.body2"><b>@ClassificationDisplay.Name(v.Value)</b></MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @v.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLink Id="@v.AgentId" Name="@(v.AgentName ?? "—")" />
-                        </MudText>
-                        @if (!string.IsNullOrWhiteSpace(v.Justification))
-                        {
-                            <MudText Typo="Typo.body2"><MentionDisplay Text="@v.Justification" /></MudText>
-                        }
-                    </MudTimelineItem>
-                }
-            </MudTimeline>
+            <div class="gruppe" data-i="@i" data-szene="@picture">
+                <span class="t">@names[i]</span>
+                <span class="m">@(level == Current ? "Aktuell" : null)</span>
+            </div>
         }
-    </MudStack>
+    }
+</div>
+
+@if (_mayWrite)
+{
+    if (!_mayHighest && _canRequest)
+    {
+        <p class="lead muted">
+            @(_requestRunning
+                ? "Für diese Akte läuft bereits ein Hochstufungs-Antrag. Er wartet auf die Entscheidung eines Senior Special Agent."
+                : "„Gesichert staatsgefährdend“ kannst du nicht direkt setzen. Wähle die Stufe aus und stelle mit Begründung einen Hochstufungs-Antrag; ein Senior Special Agent entscheidet darüber.")
+        </p>
+    }
+    else if (!_mayHighest)
+    {
+        <p class="lead muted">„Gesichert staatsgefährdend“ kann erst ab Senior Special Agent direkt gesetzt werden.</p>
+    }
+    <MentionInput @bind-Text="_justification" Lines="2" HelperText="@MentionInput.Hint" Label="@JustificationLabel" />
+    <div class="taten">
+        @if (_isRequest)
+        {
+            <button class="knopf" type="button" disabled="@(_requestRunning || string.IsNullOrWhiteSpace(_justification))"
+                    @onclick="RequestAsync">Hochstufung beantragen</button>
+        }
+        else
+        {
+            <button class="knopf" type="button" disabled="@(_new == Current || _missingDowngradeReason)"
+                    @onclick="SetAsync">Einstufung speichern</button>
+        }
+    </div>
+    if (Blocker is { } blocker)
+    {
+        <p class="lead muted">@blocker</p>
+    }
+}
+
+<h2 class="klein">Verlauf</h2>
+@if (History.Count == 0)
+{
+    <p class="lead muted">Noch keine Einstufungs-Änderungen.</p>
+}
+else
+{
+    var changes = History.OrderByDescending(x => x.Timestamp).ToList();
+    <ul class="eintraege">
+        @for (var j = 0; j < changes.Count; j++)
+        {
+            var change = changes[j];
+            <li>
+                <div class="eintrag" data-i="@(levels.Count + j)" data-szene="@Scenes.Steps(names, levels.IndexOf(change.Value)).ToAttribute()">
+                    <span class="t">@ClassificationDisplay.Name(change.Value)</span>
+                    <span class="m">@PersonEntries.Moment(change.Timestamp)</span>
+                    @if (!string.IsNullOrWhiteSpace(change.AgentName))
+                    {
+                        <span class="s"><AgentLink Id="@change.AgentId" Name="@change.AgentName" /></span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(change.Justification))
+                    {
+                        <span class="mehr"><MentionDisplay Text="@change.Justification" /></span>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
 }
 
 @code {
@@ -219,9 +106,6 @@ else
     [Parameter] public string? EntityId { get; set; }
     /// <summary>Denormalized record designation (name + case number) for the request.</summary>
     [Parameter] public string? TargetDesignation { get; set; }
-    /// <summary>The form of the rebuilt record pages.</summary>
-    [Parameter] public bool AsNr { get; set; }
-
     private Classification _new;
     private Classification _lastCurrent;
     private bool _initialized;

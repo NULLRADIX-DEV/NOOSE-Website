@@ -12,12 +12,11 @@ else if (_lock is not null && _lock.Blocks(_path))
 {
     <LayoutView Layout="typeof(MainLayout)">
         <PageTitle>Gesperrt · FIB</PageTitle>
-        <EmptyState Icon="@Icons.Material.Filled.Lock" Title="Während deines Tests gesperrt"
-                    Text="@($"Du legst gerade den Test „{_lock.TestTitle}“ ab. Bis zur Abgabe sind diese Seiten gesperrt: {string.Join(", ", _lock.Labels)}.")" />
-        <MudStack Row="true" Justify="Justify.Center" Class="mt-2">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Quiz"
-                       Href="@($"/tests/{_lock.AssignmentId}")">Zurück zum Test</MudButton>
-        </MudStack>
+        <section class="kapitel start seite">
+            <h1 class="anker">Erst der Test</h1>
+            <p class="lead">@($"Du legst gerade „{_lock.TestTitle}“ ab. Bis zur Abgabe sind diese Seiten gesperrt: {string.Join(", ", _lock.Labels)}.")</p>
+            <div class="taten"><a class="knopf" href="@($"/tests/{_lock.AssignmentId}")">Zurück zum Test</a></div>
+        </section>
     </LayoutView>
 }
 else

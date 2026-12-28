@@ -21,7 +21,7 @@ else
         case "einstufung":
             <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices" Lead="@ClassificationLead"
                          Scene="@Args.Picture.Image">
-                <ClassificationPanel AsNr="true" Current="head.Classification" History="ClassificationHistory" User="Args.User"
+                <ClassificationPanel Current="head.Classification" History="ClassificationHistory" User="Args.User"
                                      OnSet="ClassificationSet" EntityType="@Kind.EntityType" EntityId="@head.Id"
                                      TargetDesignation="@($"{head.Name} ({head.CaseNumber})")" />
             </SectionPage>
@@ -29,7 +29,7 @@ else
         case "zusatzfelder":
             <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices" Scene="@Scenes.Lines(4, -1, true)"
                          Lead="Felder, die das FIB selbst festgelegt hat.">
-                <CustomFieldsPanel AsNr="true" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+                <CustomFieldsPanel EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
             </SectionPage>
             break;
         case "agents":

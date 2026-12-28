@@ -87,7 +87,7 @@ else
 @if (_rewards.Count > 0)
 {
     @* the paid history is a receipt trail, the shares above are the live figure *@
-    <details>
+    <details class="auf">
         <summary>@($"Ausgezahlte Belohnung: {_rewards.Count}, {Money.Format(_rewards.Sum(r => r.Amount))}")</summary>
         <ul class="eintraege">
             @foreach (var reward in _rewards)

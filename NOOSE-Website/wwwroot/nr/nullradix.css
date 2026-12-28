@@ -500,15 +500,50 @@ html:has(.nr) body { background: none; }
 :where(.nr) .menu div > span.ansicht button:hover { color: var(--near); }
 
 /* one line per notice, no box */
-:where(.nr) .hinweise:has(.mud-alert) { margin: -1.5rem 0 1rem; }
-:where(.nr) .hinweise .mud-alert { margin: 0 !important; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }
-:where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] { margin-bottom: 0.25rem !important; padding: 0 0.75rem; border-radius: 1.5rem; background: var(--near); color: var(--void); font-weight: 600; }
-:where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] .mud-button-filled { background: var(--void); color: var(--near); }
-:where(.nr) .hinweise .mud-alert-icon { display: none; }
-:where(.nr) .hinweise .mud-alert-message { padding: 0; }
+:where(.nr) .hinweise:has(.hinweiszeile) { margin: -1.5rem 0 1rem; }
+:where(.nr) .hinweiszeile { color: var(--muted); line-height: 1.5; }
+:where(.nr) .hinweiszeile + .hinweiszeile { margin-top: 0.25rem; }
+:where(.nr) .hinweiszeile.dringend { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; padding-left: 1.1rem; color: var(--near); font-weight: 560; }
+:where(.nr) .hinweiszeile.dringend::before { content: ""; position: absolute; top: 0.5rem; left: 0; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--near); }
+:where(.nr) .hinweiszeile :is(a, .leise) { min-height: 0; padding: 0.25rem 0; font-weight: 400; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+
+/* the alarm: inverted, across the window, part of the header so the frame makes room */
+:where(.nr) .einsatzruf { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem 1.75rem; margin: 0.75rem calc(-1 * var(--edge)) 0; padding: 1.125rem var(--edge); background: var(--near); color: var(--void); visibility: visible; animation: ruf-kommt 620ms var(--ease); }
+:where(.nr) .einsatzruf + .einsatzruf { margin-top: 2px; }
+:where(.nr) .kopf:has(.einsatzruf) { padding-bottom: 0; background: var(--void); }
+:where(.nr) .einsatzruf p { line-height: 1.4; }
+:where(.nr) .einsatzruf p b { font-weight: 740; }
+:where(.nr) .einsatzruf .gemeldet { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font: 640 clamp(1.375rem, 1rem + 1.2vw, 2.125rem)/1.12 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+:where(.nr) .einsatzruf .funk { position: relative; width: 1.125rem; height: 1.125rem; margin: 0.5rem; border-radius: 50%; background: var(--void); }
+:where(.nr) .einsatzruf .funk::before, :where(.nr) .einsatzruf .funk::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--void); animation: funk 1.8s infinite cubic-bezier(0.2, 0.6, 0.4, 1); }
+:where(.nr) .einsatzruf .funk::after { animation-delay: 0.6s; }
+:where(.nr) .einsatzruf .zusage { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+:where(.nr) .einsatzruf .knopf { border-color: var(--void); background: var(--void); color: var(--near); }
+:where(.nr) .einsatzruf .knopf:hover { background: var(--near); color: var(--void); }
+:where(.nr) .einsatzruf .knopf.zwei { background: none; color: var(--void); }
+:where(.nr) .einsatzruf .knopf.zwei:hover { background: var(--void); color: var(--near); }
+:where(.nr) .einsatzruf :is(a, .leise), :where(.nr) .einsatzruf .leise:hover { color: var(--void); text-decoration-color: var(--void); }
+:where(.nr) .einsatzruf :focus-visible { outline-color: var(--void); }
+/* a planned one calls, but does not shout */
+:where(.nr) .einsatzruf.geplant { padding-block: 0.625rem; }
+:where(.nr) .einsatzruf.geplant .gemeldet { font-size: 1.125rem; -webkit-line-clamp: 2; line-clamp: 2; }
+:where(.nr) .einsatzruf.geplant .funk::before, :where(.nr) .einsatzruf.geplant .funk::after { display: none; }
+@keyframes ruf-kommt { from { transform: scaleY(0.2); transform-origin: top; opacity: 0; } }
+@keyframes funk { from { transform: none; opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { :where(.nr) .einsatzruf, :where(.nr) .einsatzruf .funk::before, :where(.nr) .einsatzruf .funk::after { animation: none; } }
+/* a page that brings no frame */
+:where(.nr) main.allein { position: fixed; z-index: 30; inset: 0; display: grid; align-content: center; justify-items: start; width: auto; margin: 0; padding: 0 clamp(1.5rem, 10vw, 12rem); background: var(--void); }
+:where(.nr) main.allein h1 { margin-bottom: 1rem; font-size: clamp(2.5rem, 1.5rem + 4vw, 5rem); }
 
 @media (max-width: 56rem) {
-    :where(.nr) .hinweise:has(.mud-alert) { margin-top: 0; }
+    :where(.nr) .hinweise:has(.hinweiszeile) { margin-top: 0; }
+    :where(.nr) .einsatzruf { grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 0.75rem; padding-block: 0.875rem; }
+    :where(.nr) .einsatzruf .zusage { grid-column: 1 / -1; gap: 0.5rem 0.875rem; }
+    :where(.nr) .einsatzruf .knopf { padding: 0 1.125rem; }
+    :where(.nr) .einsatzruf .gemeldet { -webkit-line-clamp: 4; line-clamp: 4; }
+    /* several at once never fill the window */
+    :where(.nr) .kopf:has(.einsatzruf) { max-height: 70dvh; overflow-y: auto; }
+    :where(.nr) .einsatzruf .funk { width: 0.875rem; height: 0.875rem; }
     :where(.nr) .mud-chip { height: auto; min-height: 24px; white-space: normal; }
 }
 
@@ -2163,9 +2198,9 @@ html:has(.nr) .ql-container .ql-editor { padding: 1rem 1.25rem; font: 400 1rem/1
 html:has(.nr) .ql-container .ql-editor :is(h1, h2, h3) { margin: 1.25rem 0 0.4rem; font: 640 1.375rem/1.3 var(--display); letter-spacing: -0.01em; }
 html:has(.nr) .ql-container .ql-editor h3 { font-size: 1.125rem; }
 html:has(.nr) .ql-container .ql-editor > :first-child { margin-top: 0; }
-html:has(.nr) .noose-rte-stand .mud-typography { color: var(--mid); font: 400 0.875rem/1.5 var(--body); }
+html:has(.nr) .schreibstand { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin: 0.5rem 0 0; color: var(--mid); font: 400 0.875rem/1.5 var(--body); }
 html:has(.nr) .noose-rte-entwurf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-top: 0.5rem; color: var(--near); }
-html:has(.nr) .noose-rte-entwurf .mud-button-root { min-height: 2.75rem; padding: 0; color: var(--near); text-decoration: underline; text-underline-offset: 0.3em; text-transform: none; }
+html:has(.nr) .entwurf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: 0.5rem 0 0; color: var(--near); }
 @media (max-width: 56rem) {
     :where(.nr) .zeilen li > .menu { padding-left: 0.75rem; }
     /* a search field with two actions gets its own line */
@@ -2334,3 +2369,24 @@ html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
     :where(.nr) .schritte button { width: 2.75rem; }
     :where(.nr) .verteilen > li { grid-template-columns: minmax(0, 1fr); }
 }
+/* names under a text and names offered while typing; also outside the scope, in older windows */
+html:has(.nr) .vorschlaege { max-height: 16rem; margin: 0.25rem 0 0; padding: 0.375rem 0; overflow-y: auto; border: 1px solid color-mix(in oklab, var(--near) 28%, transparent); border-radius: 12px; background: var(--surface); box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5); list-style: none; }
+html:has(.nr) .vorschlaege button { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; width: 100%; min-height: 2.75rem; padding: 0.5rem 1.125rem; border: 0; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+html:has(.nr) .vorschlaege :is(button:hover, button:focus-visible, .an) { color: var(--near); }
+html:has(.nr) .vorschlaege .an { font-weight: 640; }
+html:has(.nr) .vorschlaege b { min-width: 0; font-weight: 560; }
+html:has(.nr) .vorschlaege small { color: var(--mid); font-size: 0.875rem; text-align: right; }
+html:has(.nr) .verlinkt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin-top: 0.25rem; color: var(--mid); font-size: 0.9375rem; }
+html:has(.nr) .verlinkt button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--near); font: inherit; cursor: pointer; }
+html:has(.nr) .verlinkt button::after { content: ""; width: 0.625rem; height: 0.625rem; background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%); }
+html:has(.nr) a.erwaehnt { color: var(--near); text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.2em; }
+html:has(.nr) a.erwaehnt:hover { text-decoration-color: var(--near); }
+html:has(.nr) b.erwaehnt { font-weight: 560; }
+html:has(.nr) .verdeckt { padding: 0 0.4rem; border-radius: 3px; background: var(--line); color: var(--muted); }
+html:has(.nr) .textbild img { display: block; max-width: 100%; max-height: 15rem; margin: 0.5rem 0; border-radius: 6px; object-fit: contain; }
+/* a picture to go with a message */
+:where(.nr) .anhang { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+:where(.nr) .anhang .gewaehlte { margin: 0; }
+/* something broke */
+:where(.nr) .panne { margin: 2rem 0; }
+:where(.nr) .panne p { margin: 0.75rem 0 1.5rem; }

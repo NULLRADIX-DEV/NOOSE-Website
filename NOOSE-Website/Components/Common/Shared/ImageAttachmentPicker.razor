@@ -1,30 +1,50 @@
 @* Picks one image to travel with a message; validates type and size before it leaves the browser. *@
 @inject ISnackbar Snackbar
 
-<MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="@(NeedsClick ? null : "1")">
-    <PasteImageButton OnPasted="@(p => PickAsync(p.ToBrowserFile()))" MaxBytes="@(MaxBytes > 0 ? MaxBytes : PasteImageButton.TransportMaxBytes)"
-                      IsAllowedType="IsImage" Disabled="@Disabled" Size="Size.Small" NeedsClick="@NeedsClick" />
-    <MudFileUpload T="IBrowserFile" FilesChanged="PickAsync" Accept="image/*">
-        <CustomContent>
-            <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.AttachFile" Disabled="@Disabled"
-                       OnClick="@context.OpenFilePickerAsync">
-                Bild anhängen
-            </MudButton>
-        </CustomContent>
-        <SelectedTemplate />
-    </MudFileUpload>
-    @if (Picked is { } picked)
-    {
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="noose-chip-umbruch"
-                 OnClose="@(() => ChangeAsync(null))" CloseIcon="@Icons.Material.Filled.Close">
-            @picked.OriginalName
-        </MudChip>
-    }
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-        Nur Bilder, max. @(MaxBytes / (1024 * 1024)) MB.
-    </MudText>
-</MudStack>
+@if (AsPlain)
+{
+    <div class="anhang" data-einfuegen-zone="@(NeedsClick ? null : "1")">
+        <MudFileUpload T="IBrowserFile" FilesChanged="PickAsync" Accept="image/*">
+            <CustomContent>
+                <button type="button" class="leise" disabled="@Disabled" title="@($"Nur Bilder, höchstens {MaxBytes / (1024 * 1024)} MB")" @onclick="context.OpenFilePickerAsync">Bild anhängen</button>
+            </CustomContent>
+            <SelectedTemplate />
+        </MudFileUpload>
+        <PasteImageButton AsPlain="true" OnPasted="@(p => PickAsync(p.ToBrowserFile()))" MaxBytes="@(MaxBytes > 0 ? MaxBytes : PasteImageButton.TransportMaxBytes)"
+                          IsAllowedType="IsImage" Disabled="@Disabled" NeedsClick="@NeedsClick" />
+        @if (Picked is { } chosen)
+        {
+            <ul class="gewaehlte"><li><button type="button" aria-label="@($"{chosen.OriginalName} nicht anhängen")" @onclick="@(() => ChangeAsync(null))">@chosen.OriginalName</button></li></ul>
+        }
+    </div>
+}
+else
+{
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="@(NeedsClick ? null : "1")">
+        <PasteImageButton OnPasted="@(p => PickAsync(p.ToBrowserFile()))" MaxBytes="@(MaxBytes > 0 ? MaxBytes : PasteImageButton.TransportMaxBytes)"
+                          IsAllowedType="IsImage" Disabled="@Disabled" Size="Size.Small" NeedsClick="@NeedsClick" />
+        <MudFileUpload T="IBrowserFile" FilesChanged="PickAsync" Accept="image/*">
+            <CustomContent>
+                <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.AttachFile" Disabled="@Disabled"
+                           OnClick="@context.OpenFilePickerAsync">
+                    Bild anhängen
+                </MudButton>
+            </CustomContent>
+            <SelectedTemplate />
+        </MudFileUpload>
+        @if (Picked is { } picked)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="noose-chip-umbruch"
+                     OnClose="@(() => ChangeAsync(null))" CloseIcon="@Icons.Material.Filled.Close">
+                @picked.OriginalName
+            </MudChip>
+        }
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Nur Bilder, max. @(MaxBytes / (1024 * 1024)) MB.
+        </MudText>
+    </MudStack>
+}
 
 @code {
     /// <summary>What was picked, held by the parent so sending can clear it.</summary>
@@ -34,6 +54,9 @@
 
     /// <summary>Server-side cap of the store this will end up in.</summary>
     [Parameter, EditorRequired] public long MaxBytes { get; set; }
+
+    /// <summary>The look of the internal pages; the portals keep theirs.</summary>
+    [Parameter] public bool AsPlain { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
 

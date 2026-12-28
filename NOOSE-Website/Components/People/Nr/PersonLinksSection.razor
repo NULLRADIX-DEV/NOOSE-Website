@@ -20,11 +20,11 @@
         }
     }
     @* files live apart from the link engine and are filtered by participation *@
-    <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" MayWrite="_mayWrite"
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" MayWrite="_mayWrite"
                               CountChanged="@(n => _fileLinks = n)" />
     @if (!IsPartner)
     {
-        <LinkSuggestionPanel AsNr="true" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" Linked="LoadAsync" />
+        <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" Linked="LoadAsync" />
     }
     @if (_mayWrite)
     {

@@ -13,7 +13,7 @@
         <EntryList Items="_entries" Empty="@(_files == 0 ? "Noch nichts verknüpft." : null)" Tools="@(_mayWrite ? Tools : null)" />
     }
     @* files live apart from the link engine and are filtered by participation *@
-    <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@nameof(Bewerbung)" EntityId="@ApplicationId" User="User"
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@nameof(Bewerbung)" EntityId="@ApplicationId" User="User"
                               MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
     @if (_mayWrite)
     {

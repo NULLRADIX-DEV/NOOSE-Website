@@ -67,8 +67,8 @@ else
                 @if (_mayWrite && _draft.Status != PublicWantedStatus.Gefasst)
                 {
                     <div class="bilder">
-                        <PasteImageButton OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
-                                          IsAllowedType="FileStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
+                        <PasteImageButton AsPlain="true" OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
+                                          IsAllowedType="FileStorage.IsAllowedType" Disabled="_busy" />
                         <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadPhotoAsync" Accept="image/*" MaximumFileCount="1">
                             <CustomContent>
                                 <button class="leise" type="button" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Foto hochladen</button>
@@ -91,7 +91,7 @@ else
         <h2 class="klein">Warnhinweise</h2>
         @if (SelectedHints().Count > 0)
         {
-            <WarnhinweisChips Hints="@SelectedHints()" />
+            <p class="lead">@string.Join(", ", SelectedHints().Select(h => h.Label))</p>
         }
         else
         {

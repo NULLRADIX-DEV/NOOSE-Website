@@ -6,7 +6,7 @@
 {
     case "einstufung":
         <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@ClassificationLead" Scene="Scene">
-            <ClassificationPanel AsNr="true" Current="Head.Classification" History="ClassificationHistory" User="User"
+            <ClassificationPanel Current="Head.Classification" History="ClassificationHistory" User="User"
                                  OnSet="ClassificationSet" EntityType="@EntityType" EntityId="@Head.Id"
                                  TargetDesignation="@($"{Head.Name} ({Head.CaseNumber})")" />
         </SectionPage>
@@ -14,7 +14,7 @@
     case "zusatzfelder":
         <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(4, -1, true)"
                      Lead="Felder, die das FIB selbst festgelegt hat.">
-            <CustomFieldsPanel AsNr="true" EntityType="@EntityType" EntityId="@Head.Id" User="User" />
+            <CustomFieldsPanel EntityType="@EntityType" EntityId="@Head.Id" User="User" />
         </SectionPage>
         break;
     case "quellen":

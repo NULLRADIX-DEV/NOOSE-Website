@@ -15,10 +15,10 @@
 
 @if (_loadError)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2">
-        Der Editor konnte nicht geladen werden. Bitte die Seite mit Strg+F5 neu laden –
-        besteht das Problem weiter, wende dich an die FIB-Administration.
-    </MudAlert>
+    <p class="lead" role="alert">
+        Der Editor konnte nicht geladen werden. Bitte die Seite mit Strg+F5 neu laden. Besteht das Problem weiter, wende
+        dich an die FIB-Administration.
+    </p>
 }
 @* relative: the mention picker is placed at the caret, in coordinates JS measures against this wrapper *@
 <div style="position:relative;" class="noose-rte-huelle">
@@ -33,56 +33,39 @@
 {
     <div class="noose-rte-entwurf" role="status">
         <span>Hier liegt ein Entwurf vom @DateTimeOffset.FromUnixTimeMilliseconds(draftZeit).ToLocalTime().ToString("g"), den du nicht gespeichert hast.</span>
-        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="RestoreDraftAsync">Wiederherstellen</MudButton>
-        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="DiscardDraftAsync">Verwerfen</MudButton>
+        <button type="button" class="leise" @onclick="RestoreDraftAsync">Wiederherstellen</button>
+        <button type="button" class="leise" @onclick="DiscardDraftAsync">Verwerfen</button>
     </div>
 }
 @if (!Compact && _ready)
 {
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-1 flex-wrap noose-rte-stand">
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            @_wordCount.ToString("N0") Wörter, @_charCount.ToString("N0") Zeichen
-        </MudText>
+    <div class="schreibstand noose-rte-stand">
+        <span>@($"{_wordCount:N0} Wörter, {_charCount:N0} Zeichen")</span>
+        @if (_draftSavedAt is { } savedAt)
+        {
+            <span>@($"Entwurf gesichert {savedAt:HH:mm}")</span>
+        }
         @if (_headings.Count > 0)
         {
-            <MudMenu Label="@($"Gliederung ({_headings.Count})")" Variant="Variant.Text" Size="Size.Small"
-                     StartIcon="@Icons.Material.Filled.Toc">
+            <MoreMenu Title="@($"Gliederung ({_headings.Count})")">
                 @for (var i = 0; i < _headings.Count; i++)
                 {
                     var idx = i;
                     var entry = _headings[i];
-                    <MudMenuItem OnClick="@(() => JumpAsync(idx))" Style="@($"padding-left:{8 + (entry.Level - 1) * 14}px;")">
-                        @entry.Text
-                    </MudMenuItem>
+                    <button type="button" style="@($"padding-left:{(entry.Level - 1) * 14}px;")" @onclick="@(() => JumpAsync(idx))">@entry.Text</button>
                 }
-            </MudMenu>
+            </MoreMenu>
         }
-        @if (_draftSavedAt is { } draftZeit)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Entwurf gesichert @draftZeit.ToString("HH:mm")
-            </MudText>
-        }
-    </MudStack>
+    </div>
 }
 @if (_aiBusy)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-1" />
+    <p class="schreibstand" role="status">FIBI schreibt<span class="laeuft" aria-hidden="true"><i></i><i></i><i></i></span></p>
 }
 else if (_lastCost is { } cost)
 {
-    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">
-        FIBI · letzte Aktion: @cost.ToString("N0") Token
-        @if (_lastDiscarded)
-        {
-            @* discarding does not refund, so say why the counter moved without the text changing *@
-            <text> (verworfen)</text>
-        }
-        @if (_lastQuota is { } quota)
-        {
-            <text> · Restkontingent: @quota.Remaining.ToString("N0")</text>
-        }
-    </MudText>
+    @* discarding does not refund, so say why the counter moved without the text changing *@
+    <p class="schreibstand">@($"FIBI hat zuletzt {cost:N0} Token verbraucht{(_lastDiscarded ? " (verworfen)" : string.Empty)}.{(_lastQuota is { } quota ? $" {quota.Remaining:N0} bleiben dir." : string.Empty)}")</p>
 }
 
 @code {

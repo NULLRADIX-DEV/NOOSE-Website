@@ -1,4 +1,4 @@
-@* Running alarms still waiting for this agent's answer, above every page. Internal agents only. *@
+@* Running alarms still waiting for this agent's answer, across the window below the header rows. Internal agents only. *@
 @implements IDisposable
 @inject IEmergencyAlarmService AlarmService
 @inject EmergencyAlarmBroadcaster Broadcaster
@@ -9,28 +9,21 @@
 {
     var busy = _busy.Contains(alarm.Id);
     var isPing = alarm.Kind == EmergencyAlarmKind.Ping;
-    <MudAlert Severity="@(isPing ? Severity.Info : Severity.Error)" Variant="Variant.Filled" Dense="true" Class="mb-3 no-print"
-              Icon="@(isPing ? Icons.Material.Filled.EventAvailable : Icons.Material.Filled.NotificationsActive)">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-            <span>
+    <section class="@(isPing ? "einsatzruf geplant no-print" : "einsatzruf no-print")" role="@(isPing ? "status" : "alert")" @key="alarm.Id">
+        <i class="funk" aria-hidden="true"></i>
+        <div class="ruf">
+            <p>
                 <b>@EmergencyAlarmDisplay.Kind(alarm.Kind)</b>
-                @if (alarm.ScheduledAt is { } scheduled)
-                {
-                    <text> für @scheduled.ToLocalTime().ToString("dd.MM.yyyy HH:mm") Uhr</text>
-                }
-                (@EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified), <AgentLink Id="@alarm.TriggeredById" Name="@alarm.TriggeredByName" />):
-                @alarm.Situation
-            </span>
-            <MudStack Row="true" Spacing="1">
-                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" Disabled="busy"
-                           OnClick="@(() => RespondAsync(alarm.Id, EmergencyAlarmAnswer.Coming))">Komme</MudButton>
-                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Dark" Disabled="busy"
-                           OnClick="@(() => RespondAsync(alarm.Id, EmergencyAlarmAnswer.NotComing))">Komme nicht</MudButton>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Inherit"
-                           Href="@($"/einsatzalarme/{alarm.Id}")">Ansehen</MudButton>
-            </MudStack>
-        </MudStack>
-    </MudAlert>
+                @(alarm.ScheduledAt is { } scheduled ? $"für {scheduled.ToLocalTime():dd.MM.yyyy HH:mm} Uhr, " : string.Empty)@($"{EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified)}, von ")<AgentLink Id="@alarm.TriggeredById" Name="@alarm.TriggeredByName" />
+            </p>
+            <p class="gemeldet">@alarm.Situation</p>
+        </div>
+        <div class="zusage">
+            <button type="button" class="knopf" disabled="@busy" @onclick="@(() => RespondAsync(alarm.Id, EmergencyAlarmAnswer.Coming))">Komme</button>
+            <button type="button" class="knopf zwei" disabled="@busy" @onclick="@(() => RespondAsync(alarm.Id, EmergencyAlarmAnswer.NotComing))">Komme nicht</button>
+            <a class="leise" href="@($"/einsatzalarme/{alarm.Id}")">Ansehen</a>
+        </div>
+    </section>
 }
 
 @code {

@@ -2,7 +2,7 @@
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
              Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
-    <ClassificationPanel AsNr="true" Current="Person.Classification" History="History" User="User" OnSet="Set"
+    <ClassificationPanel Current="Person.Classification" History="History" User="User" OnSet="Set"
                          EntityType="@nameof(Person)" EntityId="@Person.Id" TargetDesignation="@($"{Person.Name} ({Person.CaseNumber})")" />
     @* partners keep reading the wanted flag here; internally it stands under "Fahndung" *@
     @if (IsPartner && Person.IsWanted)

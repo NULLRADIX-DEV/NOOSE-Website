@@ -35,17 +35,15 @@
 
 @if (_references.Count > 0)
 {
-    <MudStack Row="true" Spacing="1" Class="flex-wrap mt-1" AlignItems="AlignItems.Center">
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">Verlinkt:</MudText>
+    <div class="verlinkt">
+        <span>Verlinkt</span>
         @for (var i = 0; i < _references.Count; i++)
         {
             var idx = i;
             var v = _references[i];
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                     Color="@(v.Hidden ? Color.Warning : Color.Primary)"
-                     Icon="@MentionVisuals.Symbol(v.Type)" OnClose="@(() => RemoveTokenAsync(idx))">@v.Text</MudChip>
+            <button type="button" aria-label="@($"{v.Text} nicht mehr verlinken")" @onclick="@(() => RemoveTokenAsync(idx))">@v.Text</button>
         }
-    </MudStack>
+    </div>
 }
 
 @code {

@@ -95,7 +95,7 @@
                     }
                 </MoreMenu>
             }
-            <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes" Disabled="_busy" NeedsClick="true" />
+            <ImageAttachmentPicker AsPlain="true" @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes" Disabled="_busy" NeedsClick="true" />
         </div>
     </div>
 }

@@ -1,65 +1,28 @@
-@* Shown by AuthorizeRouteView when a signed-in agent lacks rights for a page; full-screen block notice. *@
-<PageTitle>ACCESS DENIED · FIB</PageTitle>
+@* Shown by AuthorizeRouteView when a signed-in account lacks rights for a page. *@
+@using NOOSE_Website.Navigation.Shell
 
-<div class="noose-access-denied">
-    <div class="noose-access-denied__inner">
-        <MudIcon Icon="@Icons.Material.Filled.Block" Class="noose-access-denied__icon" />
-        <div class="noose-access-denied__title">ACCESS DENIED</div>
-        <div class="noose-access-denied__text">
-            Dein Dienstgrad reicht für diese Aktion nicht aus.
-            Wenn du Zugriff benötigst, wende dich an die Führung.
-        </div>
-        <MudButton Href="/dashboard" Variant="Variant.Outlined" Color="Color.Error"
-                   StartIcon="@Icons.Material.Filled.Home"
-                   Class="noose-access-denied__btn">Zum Dashboard</MudButton>
+<PageTitle>Kein Zugriff · FIB</PageTitle>
+
+@if (Shell is not null)
+{
+    <SectionPage Key="gesperrt" Name="Kein Zugriff" Heading="Hier kommst du nicht rein" Scene="@Scenes.Figure("schloss")" Lead="@Said">
+        <div class="taten"><a class="knopf" href="/dashboard">Zum Dashboard</a></div>
+    </SectionPage>
+}
+else
+{
+    @* a page without the internal frame brings nothing to stand in *@
+    <div class="nr">
+        <main class="allein">
+            <h1>Hier kommst du nicht rein</h1>
+            <p class="lead">@Said</p>
+            <div class="taten"><a class="knopf" href="/dashboard">Zum Dashboard</a></div>
+        </main>
     </div>
-</div>
+}
 
-<style>
-    /* Covers the whole window including AppBar/nav. */
-    .noose-access-denied {
-        position: fixed;
-        inset: 0;
-        z-index: 2000;
-        background: #000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 24px;
-    }
+@code {
+    private const string Said = "Dein Dienstgrad reicht für diese Aktion nicht aus. Wenn du Zugriff benötigst, wende dich an die Führung.";
 
-    .noose-access-denied__inner {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 24px;
-    }
-
-    .noose-access-denied__icon {
-        font-size: 5rem !important;
-        width: 5rem !important;
-        height: 5rem !important;
-        color: #F85149;
-    }
-
-    .noose-access-denied__title {
-        color: #F85149;
-        font-weight: 800;
-        letter-spacing: 0.15em;
-        line-height: 1;
-        font-size: clamp(3rem, 12vw, 9rem);
-        text-transform: uppercase;
-    }
-
-    .noose-access-denied__text {
-        color: #CFC9BF;
-        max-width: 36rem;
-        font-size: 1.05rem;
-        line-height: 1.6;
-    }
-
-    .noose-access-denied__btn {
-        margin-top: 8px;
-    }
-</style>
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+}

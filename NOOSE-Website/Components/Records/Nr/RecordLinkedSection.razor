@@ -14,11 +14,11 @@
         <EntryList Items="_entries" Empty="@(_files == 0 ? Empty : null)" Tools="@(_mayWrite ? Tools : null)" />
     }
     @* files live apart from the link engine and are filtered by participation *@
-    <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User"
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User"
                               MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
     @if (Suggest)
     {
-        <LinkSuggestionPanel AsNr="true" EntityType="@EntityType" EntityId="@EntityId" User="User" Linked="ReloadAsync" />
+        <LinkSuggestionPanel EntityType="@EntityType" EntityId="@EntityId" User="User" Linked="ReloadAsync" />
     }
     @if (_mayWrite)
     {

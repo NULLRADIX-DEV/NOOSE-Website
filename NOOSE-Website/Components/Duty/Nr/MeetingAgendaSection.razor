@@ -88,7 +88,7 @@
                 </ul>
             }
             @* files live apart from the link engine and are filtered by participation *@
-            <RecordInvestigationLinks @key="@($"datei:{item.Id}")" AsNr="true" From="200" EntityType="@nameof(MeetingAgendaItem)" EntityId="@item.Id" User="User" MayWrite="_mayLink" />
+            <RecordInvestigationLinks @key="@($"datei:{item.Id}")" From="200" EntityType="@nameof(MeetingAgendaItem)" EntityId="@item.Id" User="User" MayWrite="_mayLink" />
             @if (_mayLink)
             {
                 <p class="weiter"><button type="button" class="leise" @onclick="() => LinkAsync(item)">Akte verknüpfen</button></p>
