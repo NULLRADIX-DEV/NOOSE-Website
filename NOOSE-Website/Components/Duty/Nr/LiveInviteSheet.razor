@@ -1,0 +1,54 @@
+@* Who is asked to one showing beside its audience. *@
+
+<FormSheet Title="Wen lädst du dazu ein?" Hint="Eingeladene sehen nur diese Vorführung, nicht die Präsentation selbst. Die Einladung endet mit ihr."
+           Verb="Übernehmen" Save="SaveAsync" Dirty="@(!_chosen.SetEquals(Chosen))" Class="noose-dialog-lang">
+    <input class="feld" type="search" autocomplete="off" placeholder="Agent suchen" aria-label="Agent suchen" @bind="_search" @bind:event="oninput" />
+    <div class="auswahl">
+        <ChoiceChips Label="Agenten" Multiple="true" Choices="Shown" Values="_chosen" Toggled="Toggle" />
+    </div>
+</FormSheet>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Agents { get; set; } = [];
+
+    /// <summary>Those already asked.</summary>
+    [Parameter] public IReadOnlyList<string> Chosen { get; set; } = [];
+
+    private HashSet<string> _chosen = new(StringComparer.Ordinal);
+    private string? _search;
+
+    private IReadOnlyList<(string Key, string Label)> Shown => string.IsNullOrWhiteSpace(_search)
+        ? Agents
+        : Agents.Where(a => a.Label.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase) || _chosen.Contains(a.Key)).ToList();
+
+    protected override void OnInitialized() => _chosen = new HashSet<string>(Chosen, StringComparer.Ordinal);
+
+    private void Toggle((string Key, bool On) choice)
+    {
+        if (choice.On)
+        {
+            _chosen.Add(choice.Key);
+        }
+        else
+        {
+            _chosen.Remove(choice.Key);
+        }
+    }
+
+    // the page invites, the sheet hands over the choice
+    private Task<bool> SaveAsync()
+    {
+        MudDialog.Close(DialogResult.Ok((IReadOnlyList<string>)_chosen.ToList()));
+        return Task.FromResult(false);
+    }
+
+    /// <summary>The ids asked after the sheet, or null when cancelled.</summary>
+    public static async Task<IReadOnlyList<string>?> ShowAsync(IDialogService dialog, IReadOnlyList<(string Key, string Label)> agents, IReadOnlyList<string> chosen)
+    {
+        var parameters = new DialogParameters<LiveInviteSheet> { { x => x.Agents, agents }, { x => x.Chosen, chosen } };
+        var reference = await dialog.ShowAsync<LiveInviteSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false, Data: IReadOnlyList<string> ids } ? ids : null;
+    }
+}

@@ -1,6 +1,9 @@
 @page "/praesentationen/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @implements IDisposable
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IPresentationService Presentations
 @inject PresentationLiveRegistry Registry
 @inject PresentationBroadcaster Broadcaster
@@ -12,100 +15,102 @@
 
 <PageTitle>@(_view?.Presentation.Title ?? "Präsentation") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_view is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Diese Präsentation existiert nicht (mehr) oder ist nicht für dich freigegeben.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diese Präsentation gibt es nicht mehr, oder sie ist nicht für dich freigegeben.</p>
+        <p class="weiter"><a href="@PresentationRules.Address">Alle Präsentationen</a></p>
+    </section>
+}
+else if (Active.Slug == PresentationRules.Links)
+{
+    @* keyed: loads on init, a new Id needs a new instance *@
+    <RecordLinkedSection @key="Id" Link="Active" EntityType="@nameof(Presentation)" EntityId="@Id" User="_user" AddWord="Akte verknüpfen"
+                         Empty="Noch nichts verknüpft. Verknüpfe die Akten, um die es in den Folien geht." />
 }
 else
 {
-    var p = _view.Presentation;
-    @* presenting stays inline *@
-    <PageHeader Icon="@Icons.Material.Filled.CoPresent" Title="@p.Title" Subtitle="@p.Description"
-                BackHref="/praesentationen" BackText="Zur Übersicht" MoreActionsLast="true">
-        <Actions>
-            @if (_live is not null)
-            {
-                <MudButton Href="@($"/praesentationen/{Id}/live")" Variant="Variant.Filled" Color="Color.Error"
-                           StartIcon="@Icons.Material.Filled.FiberManualRecord">
-                    @(_live.PresenterId == _me ? "Zum Vortrag" : "Live zuschauen")
-                </MudButton>
-            }
-            else if (_view.MayManage)
-            {
-                <MudButton Href="@($"/praesentationen/{Id}/live")" Variant="Variant.Filled" Color="Color.Error"
-                           StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="@(_view.Slides.Count == 0)">Vorführen</MudButton>
-            }
-        </Actions>
-        <Drops>
-            @if (_view.MayManage)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Edit" Label="Bearbeiten" Href="@($"/praesentationen/{Id}/bearbeiten")" />
-            }
-            <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Drucken" Href="@($"/praesentationen/{Id}/druck")" />
-            @if (_view.MayManage)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-            }
-        </Drops>
-    </PageHeader>
-
-    <MudStack Row="true" Spacing="2" Class="mb-3 flex-wrap" AlignItems="AlignItems.Center">
-        <MudChip T="string" Size="Size.Small" Icon="@PresentationDisplay.Icon(p.Access)">@_view.AccessLabel</MudChip>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            von @_view.OwnerCodename · @_view.Slides.Count Folien · geändert @((p.ModifiedAt ?? p.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
-        </MudText>
-    </MudStack>
-
-    @if (_view.Slides.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Diese Präsentation hat noch keine Folien.</MudAlert>
-    }
-    else
-    {
-        var slide = _view.Slides[_index];
-        <div class="praesentation-blaettern" tabindex="0" @ref="_keys" @onkeydown="OnKey">
-            <div class="praesentation-buehne" @ref="_stage">
-                <SlideView Slide="slide" Number="@(_index + 1)" />
+    var slide = _view.Slides.Count == 0 ? null : _view.Slides[_index];
+    <WideClaim />
+    <div class="ganzseite vortrag" tabindex="0" aria-label="Folien, mit den Pfeiltasten blättern" @ref="_keys" @onkeydown="OnKey"
+         @onfocus="() => _here = true" @onblur="() => _here = false">
+        <section class="dazu">
+            <h1 class="mittel">@_view.Presentation.Title</h1>
+            <p class="kern">@PresentationRules.Summary(_view)</p>
+            <FactGrid Facts="PresentationRules.Facts(_view)" />
+            <div class="taten">
+                @if (_live is not null)
+                {
+                    <a class="knopf" href="@PresentationRules.LiveAddress(Id)">@(_live.PresenterId == _me ? "Zum Vortrag" : "Live zuschauen")</a>
+                }
+                else if (_view.MayManage && slide is not null)
+                {
+                    <a class="knopf" href="@PresentationRules.LiveAddress(Id)">Vorführen</a>
+                }
+                else if (_view.MayManage)
+                {
+                    <a class="knopf" href="@($"{PresentationRules.AddressOf(Id)}/bearbeiten")">Folien anlegen</a>
+                }
+                else if (slide is not null)
+                {
+                    <button class="knopf" type="button" @onclick="FullscreenAsync">Vollbild</button>
+                }
+                <MoreMenu Down="true">
+                    @if (_view.MayManage)
+                    {
+                        <a href="@($"{PresentationRules.AddressOf(Id)}/bearbeiten")">Bearbeiten</a>
+                    }
+                    <a href="@($"{PresentationRules.AddressOf(Id)}/druck")">Drucken</a>
+                    @if (_view.MayManage)
+                    {
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    }
+                </MoreMenu>
             </div>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="my-2">
-                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Disabled="@(_index == 0)" OnClick="@(() => Go(_index - 1))" />
-                <MudText Typo="Typo.body2">@(_index + 1) / @_view.Slides.Count</MudText>
-                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Disabled="@(_index >= _view.Slides.Count - 1)" OnClick="@(() => Go(_index + 1))" />
-                <MudTooltip Text="Vollbild (F)">
-                    <MudIconButton Icon="@Icons.Material.Filled.Fullscreen" OnClick="FullscreenAsync" />
-                </MudTooltip>
-            </MudStack>
-        </div>
-        @if (_view.MayManage && !string.IsNullOrWhiteSpace(slide.Notes))
-        {
-            <MudPaper Class="pa-3 mb-3" Outlined="true">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Sprechernotizen (nur für dich)</MudText>
-                <MudText Typo="Typo.body2" Style="white-space:pre-line;">@slide.Notes</MudText>
-            </MudPaper>
-        }
-        <div class="praesentation-uebersicht">
-            @for (var i = 0; i < _view.Slides.Count; i++)
+            @if (_view.MayManage && !string.IsNullOrWhiteSpace(slide?.Notes))
             {
-                var n = i;
-                <div class="@($"praesentation-leiste-eintrag{(n == _index ? " ausgewaehlt" : "")}")" @onclick="@(() => Go(n))">
-                    <SlideView Slide="_view.Slides[n]" Number="@(n + 1)" />
-                </div>
+                <h2 class="klein">Deine Notizen</h2>
+                <p class="brief">@slide.Notes</p>
             }
-        </div>
-    }
-
-    @* keyed: loads on init, a new Id needs a new instance *@
-    <MudPaper Outlined="true" Class="pa-4 mt-4">
-        <RecordLinksPanel @key="Id" EntityType="@nameof(Presentation)" EntityId="@Id" User="@_user" />
-    </MudPaper>
+        </section>
+        <section class="vorn-folie" aria-label="Folie">
+            @if (slide is null)
+            {
+                <p class="lead muted">Noch keine Folie.</p>
+            }
+            else
+            {
+                <div class="praesentation-buehne" @ref="_stage">
+                    <SlideView Slide="slide" Number="@(_index + 1)" />
+                </div>
+                <div class="blaettern">
+                    <button type="button" class="leise" disabled="@(_index == 0)" @onclick="() => Go(_index - 1)">Zurück</button>
+                    <span role="status">Folie @(_index + 1) von @_view.Slides.Count</span>
+                    <button type="button" class="leise" disabled="@(_index >= _view.Slides.Count - 1)" @onclick="() => Go(_index + 1)">Weiter</button>
+                    @if (_view.MayManage || _live is not null)
+                    {
+                        <button type="button" class="leise" title="Taste F" @onclick="FullscreenAsync">Vollbild</button>
+                    }
+                </div>
+                <SlideStrip Slides="_view.Slides" Current="_index" OnPick="Go" />
+            }
+        </section>
+    </div>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = new();
@@ -115,15 +120,22 @@ else
     private PresentationView? _view;
     private LiveSessionSnapshot? _live;
     private int _index;
+    private bool _here;
     private ElementReference _keys;
     private ElementReference _stage;
+
+    private IReadOnlyList<SectionLink> Links => _view is { } view ? PresentationRules.Sections(view) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? PresentationRules.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Folien", string.Empty, string.Empty, PresentationRules.Address);
 
     protected override void OnInitialized() => Broadcaster.Changed += OnLiveChanged;
 
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
-        if (!RendererInfo.IsInteractive || Id == _loadedId)
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
@@ -132,8 +144,14 @@ else
         _user = (await AuthStateTask).User;
         _me = _user.GetAgentId();
         var id = Id;
-        _view = (await OpenService.OpenAsync(nameof(Presentation), id, ViewerScope.From(_user),
+        var head = (await OpenService.OpenAsync(nameof(Presentation), id, ViewerScope.From(_user),
             c => Presentations.GetAsync(id, _user, c))).Head;
+        // another presentation meanwhile
+        if (id != Id)
+        {
+            return;
+        }
+        _view = head;
         _index = 0;
         _live = _view is null ? null : Registry.Get(Id);
         _loading = false;
@@ -152,7 +170,9 @@ else
     {
         switch (e.Key)
         {
-            case "ArrowRight" or "PageDown" or " ":
+            case "ArrowRight" or "PageDown":
+            // on a button the space bar presses the button
+            case " " when _here:
                 Go(_index + 1);
                 break;
             case "ArrowLeft" or "PageUp":
@@ -212,7 +232,7 @@ else
         {
             await Presentations.DeleteAsync(Id, _user);
             Snackbar.Add("Präsentation gelöscht.", Severity.Success);
-            Nav.NavigateTo("/praesentationen");
+            Nav.NavigateTo(PresentationRules.Address);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

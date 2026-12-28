@@ -3,77 +3,57 @@
 @inject ITaskforceService TaskforceService
 @inject IAgentManagementService Agents
 
-<MudGrid>
-    <MudItem xs="12" md="7">
-        <MudTextField @bind-Value="Input.Title" Label="@(TitleOptional ? "Titel (leer = Titel aus Google)" : "Titel")"
-                      Required="@(!TitleOptional)" RequiredError="Titel ist erforderlich" MaxLength="200" Variant="Variant.Outlined" />
-    </MudItem>
-    <MudItem xs="12">
-        <MudTextField @bind-Value="Input.Description" Label="Beschreibung (optional)" Lines="2" MaxLength="2000"
-                      Variant="Variant.Outlined" HelperText="Erscheint in der Liste unter dem Titel." />
-    </MudItem>
-
-    <MudItem xs="12">
-        <MudText Typo="Typo.subtitle2" Class="mb-1">Wer darf sie sehen?</MudText>
-        <MudRadioGroup T="PresentationAccess" @bind-Value="Input.Access">
-            @foreach (var access in PresentationDisplay.AllAccess)
-            {
-                <MudRadio T="PresentationAccess" Value="@access" Color="Color.Primary">@PresentationDisplay.Name(access)</MudRadio>
-            }
-        </MudRadioGroup>
-    </MudItem>
-
+<FieldRow Index="0" Label="@(TitleOptional ? "Titel (leer: der aus Google)" : "Titel")" For="p-titel">
+    <input class="feld" id="p-titel" autocomplete="off" maxlength="200" @bind="Input.Title" @bind:event="oninput" />
+</FieldRow>
+<FieldRow Index="1" Label="Worum geht es? (optional)" For="p-text">
+    <textarea class="feld" id="p-text" rows="2" maxlength="2000" @bind="Input.Description" @bind:event="oninput"></textarea>
+</FieldRow>
+<FieldRow Index="2">
+    <ChoiceChips Label="Wer darf sie sehen?" Choices="Accesses" Value="@Input.Access.ToString()" ValueChanged="v => Input.Access = Enum.Parse<PresentationAccess>(v)" />
     @if (Input.Access == PresentationAccess.Closed)
     {
-        <MudItem xs="12" md="6">
-            <MudSelect T="AnnouncementAudience?" @bind-Value="Input.Audience" Label="Gruppe" Variant="Variant.Outlined"
-                       HelperText="@(_leadership ? "Die Führung sieht jede Präsentation." : "Nur Gruppen, zu denen du selbst gehörst. Die Führung sieht jede Präsentation.")">
-                @foreach (var audience in _audiences)
-                {
-                    <MudSelectItem T="AnnouncementAudience?" Value="@((AnnouncementAudience?)audience)">@AnnouncementAudienceDisplay.Name(audience)</MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
+        <label class="zeig" for="p-gruppe">Gruppe</label>
+        <select class="feld" id="p-gruppe" @bind="Input.Audience">
+            <option value="">Bitte wählen</option>
+            @foreach (var audience in _audiences)
+            {
+                <option value="@audience">@AnnouncementAudienceDisplay.Name(audience)</option>
+            }
+        </select>
         @if (Input.Audience == AnnouncementAudience.Taskforce)
         {
-            <MudItem xs="12" md="6">
-                <MudSelect T="string" @bind-Value="Input.TargetId" Label="Taskforce" Variant="Variant.Outlined">
-                    @foreach (var t in _taskforces)
-                    {
-                        <MudSelectItem T="string" Value="@t.Id">@t.Name (@t.CaseNumber)</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
+            <label class="zeig" for="p-taskforce">Taskforce</label>
+            <select class="feld" id="p-taskforce" @bind="Input.TargetId">
+                <option value="">Bitte wählen</option>
+                @foreach (var t in _taskforces)
+                {
+                    <option value="@t.Id">@t.Name (@t.CaseNumber)</option>
+                }
+            </select>
         }
         else if (Input.Audience == AnnouncementAudience.FromRank)
         {
-            <MudItem xs="12" md="6">
-                <MudSelect T="Rank?" @bind-Value="Input.MinRank" Label="Mindest-Dienstgrad" Variant="Variant.Outlined"
-                           HelperText="@($"Ab {RankDisplay.Name(PresentationVisibility.LeadershipBriefingFloor)} sieht sie auch die Administration Division.")">
-                    @foreach (var rank in _ranks)
-                    {
-                        <MudSelectItem T="Rank?" Value="@((Rank?)rank)">@RankDisplay.Name(rank)</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
+            <label class="zeig" for="p-rang">Ab welchem Dienstgrad?</label>
+            <select class="feld" id="p-rang" @bind="Input.MinRank">
+                <option value="">Bitte wählen</option>
+                @foreach (var rank in _ranks)
+                {
+                    <option value="@rank">@RankDisplay.Name(rank)</option>
+                }
+            </select>
+            <p class="muted">Ab @RankDisplay.Name(PresentationVisibility.LeadershipBriefingFloor) sieht sie auch die Administration Division.</p>
         }
+        <p class="muted">@(_leadership ? null : "Du kannst nur Gruppen wählen, zu denen du gehörst. ")Die Führung sieht jede Präsentation.</p>
     }
     else if (Input.Access == PresentationAccess.Private)
     {
-        <MudItem xs="12" md="8">
-            <MudSelect T="string" Label="Eingeladene Agenten" MultiSelection="true" Variant="Variant.Outlined"
-                       SelectedValues="Input.InviteIds" SelectedValuesChanged="@(v => Input.InviteIds = v.ToList())"
-                       MultiSelectionTextFunc="@(ids => $"{ids.Count} eingeladen")"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonAdd"
-                       HelperText="Du selbst und die Führung sehen sie immer.">
-                @foreach (var a in _agents)
-                {
-                    <MudSelectItem T="string" Value="@a.Id">@a.Codename (@DivisionRules.RankName(a))@(_gone.Contains(a.Id) ? " · nicht mehr auswählbar" : "")</MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
+        <div class="auswahl">
+            <ChoiceChips Label="Wen lädst du ein?" Multiple="true" Choices="_choices" Values="Input.InviteIds" Toggled="Toggle" />
+        </div>
+        <p class="muted">Du selbst und die Führung sehen sie immer.</p>
     }
-</MudGrid>
+</FieldRow>
 
 @code {
     [Parameter, EditorRequired] public PresentationInput Input { get; set; } = default!;
@@ -82,12 +62,14 @@
     /// <summary>An import takes the deck's own title when none is typed.</summary>
     [Parameter] public bool TitleOptional { get; set; }
 
+    private static readonly IReadOnlyList<(string Key, string Label)> Accesses =
+        PresentationDisplay.AllAccess.Select(a => (a.ToString(), PresentationDisplay.Name(a))).ToList();
+
     private bool _leadership;
     private List<AnnouncementAudience> _audiences = [];
     private List<Rank> _ranks = [];
     private List<Taskforce> _taskforces = [];
-    private List<Agent> _agents = [];
-    private readonly HashSet<string> _gone = [];
+    private List<(string Key, string Label)> _choices = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -105,16 +87,19 @@
         _ranks = RankDisplay.All.Where(r => _leadership || (own is { } mine && r <= mine)
             || (administration && PresentationVisibility.IsLeadershipBriefing(r))).ToList();
         _taskforces = await TaskforceService.GetListAsync(_leadership, User.GetAgentId());
-        var agents = await Agents.GetSelectableAsync();
+        var agents = (await Agents.GetSelectableAsync()).Select(a => (Agent: a, Gone: false)).ToList();
         // a stored invite of an agent who is no longer selectable still shows by name; the next save drops it
-        foreach (var id in Input.InviteIds.Where(id => agents.All(a => a.Id != id)).ToList())
+        foreach (var id in Input.InviteIds.Where(id => agents.All(a => a.Agent.Id != id)).ToList())
         {
             if (await Agents.FindAsync(id) is { } gone)
             {
-                agents.Add(gone);
-                _gone.Add(id);
+                agents.Add((gone, true));
             }
         }
-        _agents = agents.OrderBy(a => a.Codename, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _choices = agents.OrderBy(a => a.Agent.Codename, StringComparer.CurrentCultureIgnoreCase)
+            .Select(a => (a.Agent.Id, $"{a.Agent.Codename} ({DivisionRules.RankName(a.Agent)}){(a.Gone ? ", nicht mehr auswählbar" : null)}")).ToList();
     }
+
+    private void Toggle((string Key, bool On) choice)
+        => Input.InviteIds = choice.On ? [.. Input.InviteIds, choice.Key] : Input.InviteIds.Where(id => id != choice.Key).ToList();
 }
