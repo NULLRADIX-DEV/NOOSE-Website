@@ -1,51 +1,59 @@
-@* Quick report of a firearm use: one short reason and optional co-agents; agent and time are stamped by the service. *@
+@* Quick report of a firearm use: what happened and who else fired; agent and time are stamped by the service. *@
 @inject IFirearmUseService FirearmUses
 
-<MudDialog>
+<MudDialog AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudStack Spacing="3" Class="noose-min-breite-frei" Style="min-width:340px;">
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                In der ID muss jeder Agent unterhalb von @RankDisplay.DefaultName(RankRules.DepartmentLeadFloor)
-                einen Schusswaffengebrauch melden. Haben weitere Agenten geschossen, wähle sie unten aus: Jeder von ihnen
-                bekommt einen eigenen Eintrag mit derselben Begründung und demselben Zeitpunkt. Die Führung der betroffenen
-                Abteilungen, die Leitung der Departments und das Board werden benachrichtigt; die Begründung lesen nur die
-                Beteiligten und die Führung.
-            </MudAlert>
+        <div class="nr">
+            <h2 id="@_headingId">Schusswaffengebrauch melden</h2>
+            <p class="muted">Dein Name und der Zeitpunkt werden von selbst gesetzt.</p>
+
+            <label class="zeig" for="s-was">1. Was war der Anlass, und wie ging es aus?</label>
             <TextDraft DraftKey='@DraftKeys.In(DraftScope, "begruendung")' OnRestore="@(t => _reason = t)">
-                <MudTextField @bind-Value="_reason" Label="Kurze Begründung" Variant="Variant.Outlined" Lines="4"
-                              Immediate="true" AutoFocus="true" MaxLength="@FirearmUseRules.MaxReasonLength"
-                              HelperText="Was war der Anlass, und wie ging es aus? Der Zeitpunkt wird beim Melden gesetzt." />
+                <textarea class="feld" id="s-was" maxlength="@FirearmUseRules.MaxReasonLength" @bind="_reason" @bind:event="oninput"
+                          placeholder="Ein, zwei Sätze genügen."></textarea>
             </TextDraft>
-            <MudSelect T="string" Label="Weitere beteiligte Agenten (optional)" MultiSelection="true" Variant="Variant.Outlined"
-                       SelectedValues="_coAgentIds" SelectedValuesChanged="OnCoAgentsChanged"
-                       MultiSelectionTextFunc="@DisplaySelection"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts"
-                       Disabled="@(_options.Count == 0)"
-                       HelperText="@($"Nur wer selbst geschossen hat; höchstens {FirearmUseRules.MaxCoAgents}.")">
-                @foreach (var a in _options)
-                {
-                    <MudSelectItem T="string" Value="@a.Id">@a.Codename</MudSelectItem>
-                }
-            </MudSelect>
-            @if (_coAgentIds.Count > FirearmUseRules.MaxCoAgents)
+
+            <p class="zeig">2. Wer hat noch geschossen?</p>
+            @if (_options.Count == 0)
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
-                    Eine Meldung umfasst höchstens @FirearmUseRules.MaxCoAgents weitere Agenten.
-                </MudAlert>
+                <p class="muted">Niemand sonst lässt sich auswählen.</p>
             }
-        </MudStack>
+            else
+            {
+                <div class="auswahl">
+                    <ChoiceChips Label="@($"Nur wer selbst geschossen hat, höchstens {FirearmUseRules.MaxCoAgents}")" Multiple="true"
+                                 Choices="_options" Values="_coAgentIds" Toggled="Toggle" />
+                </div>
+            }
+
+            @if (_problem is not null)
+            {
+                <p class="lead" role="alert"><span class="alarm">@_problem</span></p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="Submit">3. Melden</button>
+                <button class="leise" type="button" @onclick="Cancel">Abbrechen</button>
+            </div>
+
+            <details>
+                <summary>Wer liest das?</summary>
+                <p class="muted">
+                    In der ID muss jeder Agent unterhalb von @RankDisplay.DefaultName(RankRules.DepartmentLeadFloor) einen
+                    Schusswaffengebrauch melden. Jeder Genannte bekommt einen eigenen Eintrag mit derselben Begründung und demselben
+                    Zeitpunkt. Die Führung der betroffenen Abteilungen, die Leitung der Departments und das Board werden
+                    benachrichtigt; die Begründung lesen nur die Beteiligten und die Führung.
+                </p>
+            </details>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.GpsFixed"
-                   OnClick="Submit"
-                   Disabled="@(string.IsNullOrWhiteSpace(_reason) || _coAgentIds.Count > FirearmUseRules.MaxCoAgents)">Melden</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
     /// <summary>Draft scope of the report; the caller drops it once the report is stored, not before.</summary>
     public const string DraftScope = "schusswaffengebrauch:melden";
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
 
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
@@ -53,28 +61,41 @@
     [Parameter] public ClaimsPrincipal User { get; set; } = default!;
 
     private string? _reason;
-    private HashSet<string> _coAgentIds = [];
-    private List<(string Id, string Codename)> _options = new();
+    private string? _problem;
+    private readonly HashSet<string> _coAgentIds = [];
+    private IReadOnlyList<(string Key, string Label)> _options = [];
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _options = await FirearmUses.GetCoAgentOptionsAsync(User);
+            _options = (await FirearmUses.GetCoAgentOptionsAsync(User)).Select(a => (a.Id, a.Codename)).ToList();
         }
         catch { /* best effort */ }
     }
 
-    private void OnCoAgentsChanged(IEnumerable<string> values) => _coAgentIds = values.ToHashSet();
-
-    private string DisplaySelection(IReadOnlyList<string> ids)
-        => string.Join(", ", _options.Where(a => ids.Contains(a.Id)).Select(a => a.Codename));
+    private void Toggle((string Key, bool On) choice)
+    {
+        if (choice.On)
+        {
+            _coAgentIds.Add(choice.Key);
+        }
+        else
+        {
+            _coAgentIds.Remove(choice.Key);
+        }
+    }
 
     private void Submit()
     {
-        if (!string.IsNullOrWhiteSpace(_reason))
+        _problem = string.IsNullOrWhiteSpace(_reason)
+            ? "Schreib zuerst kurz, was passiert ist."
+            : _coAgentIds.Count > FirearmUseRules.MaxCoAgents
+                ? $"Eine Meldung umfasst höchstens {FirearmUseRules.MaxCoAgents} weitere Agenten."
+                : null;
+        if (_problem is null)
         {
-            MudDialog.Close(DialogResult.Ok(new FirearmUseReportInput(_reason.Trim(), _coAgentIds.ToList())));
+            MudDialog.Close(DialogResult.Ok(new FirearmUseReportInput(_reason!.Trim(), _coAgentIds.ToList())));
         }
     }
 
@@ -84,8 +105,8 @@
     public static async Task<FirearmUseReportInput?> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
     {
         var parameters = new DialogParameters<FirearmUseDialog> { { x => x.User, user } };
-        var reference = await dialog.ShowAsync<FirearmUseDialog>("Schusswaffengebrauch melden", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var reference = await dialog.ShowAsync<FirearmUseDialog>(null, parameters,
+            new DialogOptions { NoHeader = true, MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         var result = await reference.Result;
         return result is { Canceled: false, Data: FirearmUseReportInput input } ? input : null;
     }

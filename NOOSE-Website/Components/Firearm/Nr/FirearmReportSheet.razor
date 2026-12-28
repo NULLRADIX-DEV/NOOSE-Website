@@ -1,0 +1,83 @@
+@* One report in full, with its deletion for who may. *@
+@inject IFirearmUseService FirearmUses
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog AriaLabelledBy="@_headingId">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="@_headingId">Warum wurde geschossen?</h2>
+            <FactGrid Facts="Facts" />
+            <p class="lead brief">@Row.Reason</p>
+            <div class="taten">
+                <a class="knopf zwei" href="@($"/personal/{Row.AgentId}")">Zur Personalakte</a>
+                @* write access, leadership and never one's own report: the row says so *@
+                @if (Row.MayDelete)
+                {
+                    <button class="leise" type="button" @onclick="DeleteAsync">Löschen</button>
+                }
+                <button class="leise" type="button" @onclick="() => MudDialog.Close()">Schließen</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public FirearmUseRow Row { get; set; } = default!;
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
+    private IReadOnlyList<FactView> Facts =>
+    [
+        new("Agent", Row.Codename),
+        new("Zeitpunkt", MonthWords.Moment(Row.Timestamp)),
+        new("Dienstgrad", RankDisplay.Name(Row.Rank, Row.Home)),
+        new("Abteilung", FirearmUseViews.Unit(Row)),
+        new("Weitere Beteiligte", Row.CoAgents.Count == 0 ? null : FirearmUseRules.NameList(Row.CoAgents)),
+    ];
+
+    private async Task DeleteAsync()
+    {
+        if (await DeleteReportAsync(DialogService, FirearmUses, Snackbar, Row, (await AuthStateTask).User))
+        {
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+    }
+
+    /// <summary>Asks and deletes; true when the report is gone.</summary>
+    public static async Task<bool> DeleteReportAsync(IDialogService dialog, IFirearmUseService firearmUses, ISnackbar snackbar,
+        FirearmUseRow row, ClaimsPrincipal user)
+    {
+        var ok = await ConfirmDialog.ShowAsync(dialog, "Meldung löschen?",
+            $"Die Meldung von {row.Codename} vom {row.Timestamp.ToLocalTime():dd.MM.yyyy HH:mm} kommt in den Papierkorb "
+            + "und lässt sich dort von der Führung wiederherstellen.");
+        if (!ok)
+        {
+            return false;
+        }
+        try
+        {
+            await firearmUses.DeleteAsync(row.Id, user);
+            snackbar.Add("Meldung gelöscht.", Severity.Success);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+    }
+
+    /// <summary>Shows the report; true when it was deleted.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, FirearmUseRow row)
+    {
+        var parameters = new DialogParameters<FirearmReportSheet> { { x => x.Row, row } };
+        var reference = await dialog.ShowAsync<FirearmReportSheet>(null, parameters, new DialogOptions { NoHeader = true });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: true };
+    }
+}

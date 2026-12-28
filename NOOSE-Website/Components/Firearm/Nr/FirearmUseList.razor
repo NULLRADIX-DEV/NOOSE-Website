@@ -1,0 +1,121 @@
+@* The reports of all agents, newest first; a row opens the report. *@
+@using NOOSE_Website.Models.Lists
+@inject IFirearmUseService FirearmUses
+@inject IDialogService DialogService
+@inject QuickActions Quick
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage @key="_round" TRow="FirearmUseRow" TFilter="FirearmFilter" TExtras="FirearmUseRow" Kind="_kind"
+                    Title="Wer hat geschossen?" Placeholder="Agent oder Begründung"
+                    FirstText="Noch kein Schusswaffengebrauch gemeldet.">
+        <Lead>
+            Jeder Agent meldet selbst, auf Wunsch gleich für weitere Beteiligte. Es stehen höchstens die neuesten @FirearmUseService.MaxRows Meldungen da.
+        </Lead>
+        <Actions Context="list">
+            <AuthorizeView Policy="@Policies.FirearmUseReport" Context="melden">
+                <button class="knopf" type="button" @onclick="ReportAsync">Schusswaffengebrauch melden</button>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The report to open.</summary>
+    [Parameter] public string? Entry { get; set; }
+
+    private MemoryListKind<FirearmUseRow, FirearmFilter>? _kind;
+    // the rows of the last read, for the report sheet
+    private readonly Dictionary<string, FirearmUseRow> _seen = new(StringComparer.Ordinal);
+    private string? _opened;
+    private int _round;
+
+    protected override void OnInitialized()
+    {
+        _kind = new MemoryListKind<FirearmUseRow, FirearmFilter>
+        {
+            EntityType = "Schusswaffengebrauch",
+            Plural = "Meldungen",
+            NoneFound = "Dazu gibt es keine Meldung",
+            Orders = FirearmUseViews.Orders,
+            Everything = new(),
+            Presets = FirearmUseViews.Presets,
+            Pairs = filter =>
+            [
+                ("ag", filter.AgentId),
+                ("abt", filter.Division?.ToString()),
+                ("von", filter.From?.ToString("yyyy-MM-dd")),
+                ("bis", filter.To?.ToString("yyyy-MM-dd")),
+            ],
+            Read = query => new(QueryState.Read(query, "ag"), QueryState.ReadEnum<Division>(query, "abt"),
+                Day(QueryState.Read(query, "von")), Day(QueryState.Read(query, "bis"))),
+            Pick = current => FirearmFilterDialog.ShowAsync(DialogService, current),
+            Source = async (filter, search, order, token) =>
+            {
+                var rows = await FirearmUses.GetListAsync(filter.Query, User, token);
+                foreach (var row in rows)
+                {
+                    _seen[row.Id] = row;
+                }
+                return FirearmUseViews.Ordered(rows.Where(r => FirearmUseViews.Matches(r, search)), order);
+            },
+            Id = row => row.Id,
+            View = (row, order) => FirearmUseViews.View(row, order == "neu"),
+        };
+    }
+
+    private static DateTime? Day(string? value) => DateTime.TryParse(value, out var day) ? day.Date : null;
+
+    private async Task ReportAsync()
+    {
+        await Quick.ReportFirearmUseAsync(User);
+        _round++;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (string.IsNullOrEmpty(Entry))
+        {
+            _opened = null;
+            return;
+        }
+        if (Entry == _opened)
+        {
+            return;
+        }
+        // only what the viewer was given; the list may still load
+        if (!_seen.TryGetValue(Entry, out var row))
+        {
+            row = await FindAsync(Entry);
+        }
+        _opened = Entry;
+        var deleted = row is not null && await FirearmReportSheet.ShowAsync(DialogService, row);
+        Nav.NavigateTo(FirearmUseService.OverviewRoute, replace: true);
+        if (deleted)
+        {
+            _round++;
+        }
+        StateHasChanged();
+    }
+
+    private async Task<FirearmUseRow?> FindAsync(string id)
+    {
+        try
+        {
+            return (await FirearmUses.GetListAsync(new FirearmUseFilter(), User)).FirstOrDefault(r => r.Id == id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return null;
+        }
+    }
+}
