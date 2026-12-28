@@ -5,6 +5,7 @@
 @using NOOSE_Website.Models.Timeline
 @implements IDisposable
 @inject IJobService Jobs
+@inject ICalendarService Calendar
 @inject IAgentTestService AgentTests
 @inject IFollowupService Followups
 @inject INotificationService Notifications
@@ -55,6 +56,7 @@
     private List<WatchedRecord> _watched = [];
     private List<TaskforceActivity> _chats = [];
     private List<KeptRecord> _kept = [];
+    private List<ShiftLine> _today = [];
 
     private bool _sinceFailed;
     private ChronikDensity? _density;
@@ -167,6 +169,9 @@
         var paragraphs = await Regulation.GetOpenForMeAsync(_user);
         var chats = await TaskforceChat.GetUnreadAsync(_user);
         var kept = await Keepers.GetMineAsync(_user);
+        // the calendar runs on server time
+        var clock = DateTime.Now;
+        var today = await Calendar.GetEntriesAsync(clock.Date.ToUniversalTime(), clock.Date.AddDays(1).ToUniversalTime(), _user, CalendarMode.My);
         if (generation != _generation)
         {
             return;
@@ -182,6 +187,7 @@
         _watched = ShiftNews.Watched(followed, changes.Items);
         _chats = chats;
         _kept = kept;
+        _today = ShiftNews.Today(today, clock);
         _topics = Topics();
         _load = false;
         Shell?.Refresh();
@@ -202,7 +208,9 @@
             new(ShiftView.ToDo, "Dran", ShiftTopic.Of(_plan, due), due.Count, due.Count(t => t.Pressing), due.Count,
                 _plan.Next is null ? "Keine offene Aufgabe, keine Wiedervorlage und kein Test." : "Danach steht nichts mehr an.",
                 _plan.Path(), ("Meine Aufgaben", "/aufgaben?meine=1")),
-            new("neu", "Neu für mich", news, NewsCount, 0, NewsCount,
+            new("heute", "Heute", _today, _today.Count, 0, _today.Count, "Heute steht nichts in deinem Kalender.",
+                _today.Count > 0 ? _today[0].Entry.Scene! : DutyScenes.Day(DateTime.Now, false), ("Zum Kalender", CalendarPlan.Address)),
+            new("neu", "Neu", news, NewsCount, 0, NewsCount,
                 "Keine Erwähnung, kein Chat und keine Änderung, die du noch nicht kennst.",
                 Scenes.Figure("glocke"), ("Im Posteingang", InboxHref(NotificationType.Mention))),
             new(ShiftView.Confirm, "Bestätigen", ShiftTopic.Of(_plan, confirm), confirm.Count, confirm.Count(t => t.Pressing), confirm.Count,

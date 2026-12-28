@@ -1,5 +1,6 @@
 using System.Globalization;
 using NOOSE_Website.Data.Entities.Notifications;
+using NOOSE_Website.Models.Calendar;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
@@ -82,6 +83,24 @@ public static class ShiftNews
     /// <summary>Kept records that are no longer fresh.</summary>
     public static IReadOnlyList<KeptRecord> Aging(IReadOnlyList<KeptRecord> kept)
         => kept.Where(k => k.Level != RecencyLevel.Fresh).ToList();
+
+    /// <summary>Appointments, meetings and own sign-offs of today; tasks and follow-ups stand in their own topic.</summary>
+    /// <param name="now">Local, like the entries.</param>
+    public static List<ShiftLine> Today(IReadOnlyList<CalendarEntry> entries, DateTime now)
+        => entries.Where(e => !e.Obsolete && e.Source is CalendarSource.Appointment or CalendarSource.Meeting or CalendarSource.Absence)
+            // the service counts the next midnight in
+            .Where(e => e.StartLocal < now.Date.AddDays(1) && (e.EndLocal ?? e.StartLocal) >= now.Date)
+            .OrderBy(e => e.WholeDay || e.StartLocal.Date < now.Date)
+            .ThenBy(e => e.StartLocal)
+            .Select(e =>
+            {
+                var whole = e.WholeDay || e.StartLocal.Date < now.Date;
+                var over = !whole && (e.EndLocal ?? e.StartLocal.AddHours(1)) < now;
+                return new ShiftLine($"h:{e.Id}", new EntryView(e.Title, whole ? "Ganztags" : WhenWords.Time(e.StartLocal),
+                    over ? "Vorbei" : CalendarPlan.Word(e.Source), $"{WhenWords.Span(e.StartLocal, e.EndLocal, e.WholeDay)}.",
+                    Scene.LocalAddress(e.Href), Scene: DutyScenes.Day(whole ? now.Date : e.StartLocal, !whole)));
+            })
+            .ToList();
 
     /// <summary>What others changed, the newest first.</summary>
     public static List<ShiftLine> Events(IReadOnlyList<ChronikEvent> events)
