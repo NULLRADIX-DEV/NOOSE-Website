@@ -3,6 +3,8 @@
 const TURN = 640;
 // strips of a turning leaf, so it bends
 const STRIPS = 8;
+// a leap: the time of one leaf, and from one to the next
+const [LEAF, AFTER] = [440, 85];
 const WHEEL = 420;
 const MOST = 2000;
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
@@ -235,8 +237,7 @@ export function reader({ main, still, changed }) {
         paper.append(make('span', 'kopf-text', page > 0 ? headOf(page) : ''), make('span', 'zahl', `${page + 1}`));
         return paper;
     }
-    function strips(front, back) {
-        const count = side === 1 ? 6 : STRIPS;
+    function strips(front, back, count = side === 1 ? 6 : STRIPS) {
         const width = leaves.clientWidth / side;
         const list = [];
         let parent = null;
@@ -271,7 +272,7 @@ export function reader({ main, still, changed }) {
             front.style.opacity = back.style.opacity = steep.toFixed(3);
         });
     }
-    function begin(to) {
+    function begin(to, leap = false) {
         finish();
         const from = at;
         const forward = to > from;
@@ -283,12 +284,22 @@ export function reader({ main, still, changed }) {
             : forward ? [face(from + 1), face(to)] : [face(to + 1), face(from)];
         const needsStay = side === 2 || !forward;
         if (needsStay) { stays.append(side === 1 ? face(from) : cover, make('i', 'schatten')); stage.append(stays); }
-        const leaf = strips(front, back);
-        const holder = make('div', 'blatt');
-        holder.append(leaf[0][0]);
-        stage.append(holder);
+        // a leap turns several leaves: the first shows the page one leaves, the last the one one reaches, those between only lines
+        const far = Math.abs(to - from) / side;
+        const count = leap ? Math.min(far, 4 + Math.floor(far / 5), 9) : 1;
+        const [first, last] = [0, count - 1];
+        const hasty = () => make('div', 'papier eilig');
+        const list = Array.from({ length: count }, (_, i) => {
+            const here = forward ? i === first : i === last;
+            const there = side === 1 || (forward ? i === last : i === first);
+            const leaf = strips(here ? front : hasty(), there ? (side === 1 ? make('div', 'papier leer') : back) : hasty(), here || there && side === 2 ? undefined : 4);
+            const holder = make('div', 'blatt');
+            holder.append(leaf[0][0]);
+            stage.append(holder);
+            return [leaf, holder];
+        });
         leaves.replaceChildren(stage);
-        turning = { from, to, leaf, stage, forward, t: 0, shade: stays.querySelector('.schatten') };
+        turning = { from, to, list, stage, forward, t: 0, time: LEAF + AFTER * (count - 1), shade: stays.querySelector('.schatten') };
         set(to);
         draw(0);
         return turning;
@@ -296,7 +307,17 @@ export function reader({ main, still, changed }) {
     function draw(t) {
         if (!turning) return;
         turning.t = t;
-        bend(turning.leaf, turning.forward ? t : 1 - t);
+        const { list, forward, time } = turning;
+        if (list.length === 1) bend(list[0][0], forward ? t : 1 - t);
+        else {
+            list.forEach(([leaf, holder], i) => {
+                const mine = soft(clamp((t * time - i * AFTER) / LEAF, 0, 1));
+                bend(leaf, forward ? mine : 1 - mine);
+                // before it stands upright a leaf lies above those that follow, afterwards below them
+                holder.style.zIndex = mine < 0.5 ? list.length - i : list.length + i;
+            });
+            changed();
+        }
         if (turning.shade) turning.shade.style.opacity = (Math.sin(Math.PI * t) * 0.6).toFixed(3);
     }
     function finish() {
@@ -313,7 +334,7 @@ export function reader({ main, still, changed }) {
             if (turning !== mine) return;
             start ||= now;
             const t = clamp((now - start) / time, 0, 1);
-            draw(from + (to - from) * soft(t));
+            draw(from + (to - from) * (mine.list.length > 1 ? t : soft(t)));
             if (t < 1) mine.request = requestAnimationFrame(go);
             else { finish(); then?.(); }
         };
@@ -348,9 +369,10 @@ export function reader({ main, still, changed }) {
         }
         // keys held down turn faster
         const hurry = quick || !!turning;
-        begin(to);
+        const leap = !hurry && Math.abs(to - at) > side;
+        begin(to, leap);
         settle(target);
-        run(0, 1, hurry ? TURN * 0.45 : TURN);
+        run(0, 1, leap ? turning.time : hurry ? TURN * 0.45 : TURN);
     }
     const next = way => { if (at + way * side >= 0 && at + way * side < total) go(at + way * side); };
 
@@ -409,6 +431,19 @@ export function reader({ main, still, changed }) {
         const id = /^\/gesetze\/([^/]+)$/.exec(to.pathname)?.[1];
         return id && paras.some(b => b.id === decodeURIComponent(id)) ? { p: decodeURIComponent(id), ab: 0 } : null;
     };
+    // the free ground around the book: a press and a click there put it back
+    const BUSY = '.mud-dialog, .mud-popover-open, dialog[open], .menu[open]';
+    const TAKEN = 'a, button, input, select, textarea, label, summary, output, .kopf, .leiste, #vorschau, [popover], .mud-overlay, .mud-dialog, .mud-snackbar, dialog';
+    const free = event => {
+        if (!(event.target instanceof Element) || event.target.closest(TAKEN) || document.querySelector(BUSY)) return false;
+        const [r, rim] = [box.getBoundingClientRect(), parseFloat(getComputedStyle(box).getPropertyValue('--rand')) || 12];
+        const { clientX: x, clientY: y } = event;
+        return x < r.left - rim || x > r.right + rim || y < r.top - rim || y > r.bottom + rim;
+    };
+    // where the press began: a menu may close or a selection end with the same click
+    let pressed = false;
+    on(document, 'pointerdown', event => { pressed = !!box && ready && event.isPrimary && !event.button && free(event); }, { capture: true });
+    const beside = event => event.detail > 0 && pressed && free(event);
     on(document, 'click', event => {
         if (!box || !ready || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
         if (!(event.target instanceof Element)) return;
@@ -417,6 +452,7 @@ export function reader({ main, still, changed }) {
         const hop = event.target.closest('[data-treffer-weg]');
         if (hop && main.contains(hop)) return hit(marks.here + +hop.dataset.trefferWeg);
         const a = event.target.closest('a[href]');
+        if (beside(event)) return main.querySelector('[data-ins-regal]')?.click();
         if (!a || a.target === '_blank' || !(box.contains(a) || a.closest('#register'))) return;
         const target = sameBook(a);
         if (!target) return;
@@ -632,7 +668,11 @@ export function reader({ main, still, changed }) {
             return { window: `${innerWidth} ${innerHeight}`, x: r.left + r.width / 2, y: r.top + r.height / 2, page: r.width / side, high: r.height, pages: side, margin: parseFloat(getComputedStyle(box).getPropertyValue('--rand')) || 12 };
         },
         /** How much of the book lies on the left. */
-        share: () => total > side ? at / (total - side) : 0,
+        share() {
+            // the edges of the sheets follow a leap
+            const now = turning?.list.length > 1 ? turning.from + (turning.to - turning.from) * turning.t : at;
+            return total > side ? now / (total - side) : 0;
+        },
         /** Hidden while the book is in the air, then faded in. */
         hide(gone) {
             if (!box) return;

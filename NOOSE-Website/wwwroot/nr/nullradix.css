@@ -1899,6 +1899,8 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .umblatt .streif { position: absolute; top: 0; bottom: 0; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
 :where(.nr) .umblatt .streif > [class^="seite-"] { position: absolute; inset: 0; overflow: hidden; background: var(--blatt); backface-visibility: hidden; }
 :where(.nr) .umblatt .streif > .seite-rueck { transform: rotateY(180deg); }
+/* a page that flies past shows lines, no words */
+:where(.nr) .buch .eilig::before { content: ""; position: absolute; inset: var(--oben) var(--innen) var(--unten); background: radial-gradient(circle, var(--mid) 0.9px, transparent 1.4px) 0 0 / 5px 1.72rem; mask: linear-gradient(90deg, rgb(0 0 0) 72%, transparent 72%) 0 0 / 100% 8.6rem, linear-gradient(rgb(0 0 0) 80%, transparent 80%) 0 0 / 100% 8.6rem; opacity: 0.7; }
 /* light on the bend: dots grow bright where the leaf stands steep, the paper gets darker */
 :where(.nr) .umblatt .glanz { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, rgb(250 250 251 / 0.4) 0.8px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(rgb(12 12 13 / 0.55), rgb(12 12 13 / 0.55)); }
 /* the free edge */

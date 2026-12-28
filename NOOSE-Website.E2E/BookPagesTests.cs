@@ -178,6 +178,38 @@ public sealed class BookPagesTests(E2EFixture fixture)
         }
     }
 
+    [E2EFact]
+    public async Task A_leap_turns_several_leaves_and_a_click_beside_the_book_puts_it_back()
+    {
+        var page = await NewAsync(phone: false);
+        try
+        {
+            await OpenAsync(page, $"/gesetze/buch/{Book}");
+            // counted in the same breath, the leaves are gone after a second
+            var leaves = await page.EvaluateAsync<int>("""
+                () => {
+                  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+                  return document.querySelectorAll('.umblatt .blatt').length;
+                }
+                """);
+            Assert.True(leaves > 1, $"{leaves} leaves for a leap to the end");
+            await page.WaitForFunctionAsync("() => !document.querySelector('.umblatt')", null, Soon);
+
+            var book = (await page.Locator("#inhalt .buch").BoundingBoxAsync())!;
+            await page.Mouse.ClickAsync(book.X + book.Width / 4, book.Y + book.Height / 2);
+            await page.WaitForTimeoutAsync(300);
+            Assert.StartsWith("/gesetze/buch/", Path(page.Url), StringComparison.Ordinal);
+
+            // below the list of chapters
+            await page.Mouse.ClickAsync(120, book.Y + book.Height - 40);
+            await RecordLinks.AddressAsync(page, u => Path(u) == "/gesetze");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2ETheory]
     [InlineData(1440, 900)]
     [InlineData(1024, 768)]
