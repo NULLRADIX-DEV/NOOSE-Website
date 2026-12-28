@@ -1828,16 +1828,16 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .regal:not([data-da]) .z { grid-row: 1; grid-column: 2; color: var(--muted); }
 :where(.nr) .regal[data-ohne] { overflow-y: auto; }
 /* the plate under the case names the book one points at */
-:where(.nr) .regalfuss { min-height: 6.25rem; padding: 0.5rem 0 0; }
+:where(.nr) .regalfuss { flex: none; height: 7.75rem; padding: 0.5rem 0 0; overflow: hidden; }
 :where(.nr) .regalfuss > p { color: var(--muted); }
 :where(.nr) .regalfuss:has(.regal-schild[data-an]) > p { display: none; }
 :where(.nr) .regal-schild { display: none; max-width: 46rem; width: fit-content; transform: translateX(var(--x, 0)); }
 :where(.nr) .regal-schild[data-an] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 1rem; }
 :where(.nr) .regal-schild .n { font: 680 1.5rem/1.2 var(--display); letter-spacing: -0.02em; }
-:where(.nr) .regal-schild .v { font: 500 1.125rem/1.3 var(--display); }
+:where(.nr) .regal-schild .v { overflow: hidden; font: 500 1.125rem/1.3 var(--display); text-overflow: ellipsis; white-space: nowrap; }
 :where(.nr) .regal-schild .z { grid-column: 1 / -1; color: var(--muted); font-size: 0.9375rem; }
 :where(.nr) .regal-schild .w { display: none; }
-:where(.nr) .regal-schild .s { grid-column: 1 / -1; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
+:where(.nr) .regal-schild .s { display: -webkit-box; grid-column: 1 / -1; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
 /* hits stand beside the case */
 :where(.nr) .regalfunde { min-height: 0; overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
 :where(.nr) .regalseite[data-geht] > * { opacity: 0; transition: opacity var(--fast) var(--ease); pointer-events: none; }
@@ -1851,10 +1851,10 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .buchleiste .funde button:hover { color: var(--near); }
 :where(.nr) .buchleiste .funde svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 :where(.nr) .buchplatz { container-type: inline-size; }
-:where(.nr) .buch { --rand: 18px; --innen: 3rem; --oben: 3.25rem; --unten: 3.25rem; position: relative; width: min(100% - 2 * var(--rand) - 0.5rem, 78rem); margin: calc(var(--rand) + 0.5rem) auto var(--rand); touch-action: pan-y pinch-zoom; }
+:where(.nr) .buch { --rand: 16px; --blatt: rgb(27 27 29); --innen: 3rem; --oben: 3.25rem; --unten: 3.25rem; position: relative; width: min(100% - 2 * var(--rand) - 0.5rem, 78rem); margin: calc(var(--rand) + 0.5rem) auto var(--rand); touch-action: pan-y pinch-zoom; }
 :where(.nr) .buch[data-flug] { opacity: 0; }
 :where(.nr) .buch:not([data-da]) { animation: buch-da var(--slow) var(--ease); }
-:where(.nr) .buch::before, :where(.nr) .buch .papier { background: var(--surface); }
+:where(.nr) .buch::before, :where(.nr) .buch .papier { background: var(--blatt); }
 :where(.nr) .buch::before { content: ""; position: absolute; inset: 0; }
 /* dots thin out from the fold, that is its shadow */
 :where(.nr) .buch::after, :where(.nr) .buch .papier::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, var(--near) 0.7px, transparent 1.1px) 50% 0 / 5px 5px; }
@@ -1869,41 +1869,42 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .buch .kopfzeilen > [class^="kopf"], :where(.nr) .papier > .kopf-text { top: 1.25rem; max-width: calc(50% - 2 * var(--innen)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(.nr) .papier > .kopf-text { max-width: calc(100% - 2 * var(--innen)); }
 :where(.nr) .buch .kopfzeilen > [class^="zahl"], :where(.nr) .papier > .zahl { bottom: 1.25rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-:where(.nr) .buch .kopf-l, :where(.nr) .buch .zahl-l, :where(.nr) .papier > .kopf-text, :where(.nr) .papier > .zahl { left: var(--innen); }
+:where(.nr) .buch .kopf-l, :where(.nr) .papier > .kopf-text { left: var(--innen); }
+:where(.nr) .buch .kopfzeilen > [class^="zahl"], :where(.nr) .papier > .zahl { left: 0; right: 0; text-align: center; }
+:where(.nr) .buch .kopfzeilen > .zahl-l { right: 50%; }
 :where(.nr) .buch .kopf-r { left: calc(50% + var(--innen)); }
-:where(.nr) .buch .zahl-r, :where(.nr) .papier.rechts > .zahl { right: var(--innen); left: auto; }
-/* corners to turn */
-:where(.nr) .buch .ecke { position: absolute; z-index: 2; bottom: 0; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; background: none; color: var(--mid); }
-:where(.nr) .buch .ecke::before { content: ""; position: absolute; bottom: 0; width: 3rem; height: 3rem; transform: scale(0.6); background: radial-gradient(circle, currentColor 0.8px, transparent 1.3px) 0 0 / 4px 4px, linear-gradient(var(--zu), var(--void) 50%, var(--line) 50%); transition: transform var(--dur) var(--ease); }
-:where(.nr) .buch .ecke[data-blatt="vor"] { --zu: 315deg; right: 0; }
-:where(.nr) .buch .ecke[data-blatt="vor"]::before { right: 0; transform-origin: 100% 100%; }
-:where(.nr) .buch .ecke[data-blatt="zurueck"] { --zu: 45deg; left: 0; }
-:where(.nr) .buch .ecke[data-blatt="zurueck"]::before { left: 0; transform-origin: 0 100%; }
-:where(.nr) .buch .ecke:hover, :where(.nr) .buch .ecke:focus-visible { color: var(--near); }
-:where(.nr) .buch .ecke:is(:hover, :focus-visible)::before { transform: none; }
-:where(.nr) .buch .ecke:disabled { display: none; }
+:where(.nr) .buch .kopfzeilen > .zahl-r { left: 50%; }
+/* arrows of dots to turn */
+:where(.nr) .blattpfeil { position: absolute; z-index: 2; bottom: 0; display: grid; place-items: center; width: 5.25rem; height: var(--unten); padding: 0; border: 0; background: none; color: var(--muted); transition: color var(--fast) var(--ease); }
+:where(.nr) .blattpfeil[data-blatt="zurueck"] { left: calc(var(--innen) - 0.75rem); }
+:where(.nr) .blattpfeil[data-blatt="vor"] { right: calc(var(--innen) - 0.75rem); }
+:where(.nr) .blattpfeil svg { width: 3.75rem; height: 1.875rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 6; transition: transform var(--dur) var(--ease); }
+:where(.nr) .blattpfeil:is(:hover, :focus-visible) { color: var(--near); }
+:where(.nr) .blattpfeil[data-blatt="vor"]:is(:hover, :focus-visible) svg { transform: translateX(0.3rem); }
+:where(.nr) .blattpfeil[data-blatt="zurueck"]:is(:hover, :focus-visible) svg { transform: translateX(-0.3rem); }
+:where(.nr) .blattpfeil:disabled { display: none; }
 /* the leaf in the air */
 :where(.nr) .blaetter { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
-:where(.nr) .blaettern { position: absolute; inset: 0; perspective: 2200px; }
-:where(.nr) .blaettern .bleibt { position: absolute; inset: 0; overflow: hidden; }
-:where(.nr) .blaettern .bleibt.links { right: 50%; }
-:where(.nr) .blaettern .bleibt.rechts { left: 50%; }
-:where(.nr) .blaettern .papier { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
-:where(.nr) .blaettern .kopie { left: var(--innen); width: var(--spalte); }
-:where(.nr) .blaettern .kopie .fluss { width: var(--spalte); columns: 1; }
-:where(.nr) .blaettern .kopie .fluss > * { flex: none; }
-:where(.nr) .blaettern .schatten { position: absolute; inset: 0; background: var(--void); opacity: 0; }
-:where(.nr) .blaettern .blatt { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; transform-style: preserve-3d; }
-:where(.nr) .blaettern.einzeln .blatt { left: 0; width: 100%; }
-:where(.nr) .blaettern .streif { position: absolute; top: 0; bottom: 0; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
-:where(.nr) .blaettern .streif > [class^="seite-"] { position: absolute; inset: 0; overflow: hidden; background: var(--surface); backface-visibility: hidden; }
-:where(.nr) .blaettern .streif > .seite-rueck { transform: rotateY(180deg); }
+:where(.nr) .umblatt { position: absolute; inset: 0; perspective: 4200px; }
+:where(.nr) .umblatt .bleibt { position: absolute; inset: 0; overflow: hidden; }
+:where(.nr) .umblatt .bleibt.links { right: 50%; }
+:where(.nr) .umblatt .bleibt.rechts { left: 50%; }
+:where(.nr) .umblatt .papier { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
+:where(.nr) .umblatt .kopie { left: var(--innen); width: var(--spalte); }
+:where(.nr) .umblatt .kopie .fluss { width: var(--spalte); columns: 1; }
+:where(.nr) .umblatt .kopie .fluss > * { flex: none; }
+:where(.nr) .umblatt .schatten { position: absolute; inset: 0; background: var(--void); opacity: 0; }
+:where(.nr) .umblatt .blatt { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; transform-style: preserve-3d; }
+:where(.nr) .umblatt.einzeln .blatt { left: 0; width: 100%; }
+:where(.nr) .umblatt .streif { position: absolute; top: 0; bottom: 0; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
+:where(.nr) .umblatt .streif > [class^="seite-"] { position: absolute; inset: 0; overflow: hidden; background: var(--blatt); backface-visibility: hidden; }
+:where(.nr) .umblatt .streif > .seite-rueck { transform: rotateY(180deg); }
 /* light on the bend: dots grow bright where the leaf stands steep, the paper gets darker */
-:where(.nr) .blaettern .glanz { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, rgb(250 250 251 / 0.4) 0.8px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(rgb(12 12 13 / 0.55), rgb(12 12 13 / 0.55)); }
+:where(.nr) .umblatt .glanz { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, rgb(250 250 251 / 0.4) 0.8px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(rgb(12 12 13 / 0.55), rgb(12 12 13 / 0.55)); }
 /* the free edge */
-:where(.nr) .blaettern .kante > .seite-vorder::after, :where(.nr) .blaettern .kante > .seite-rueck::after { content: ""; position: absolute; top: 0; bottom: 0; width: 5px; background: radial-gradient(circle, var(--near) 1px, transparent 1.5px) 0 0 / 5px 4px; }
-:where(.nr) .blaettern .seite-vorder::after { right: 0; }
-:where(.nr) .blaettern .seite-rueck::after { left: 0; }
+:where(.nr) .umblatt .kante > .seite-vorder::after, :where(.nr) .umblatt .kante > .seite-rueck::after { content: ""; position: absolute; top: 0; bottom: 0; width: 5px; background: radial-gradient(circle, var(--near) 1px, transparent 1.5px) 0 0 / 5px 4px; }
+:where(.nr) .umblatt .seite-vorder::after { right: 0; }
+:where(.nr) .umblatt .seite-rueck::after { left: 0; }
 
 /* what stands in the book */
 :where(.nr) .titelblatt { break-after: column; }
@@ -1946,7 +1947,7 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
     :where(.nr) .buch .fluss { columns: 1; }
     :where(.nr) .buch::after { mask: linear-gradient(90deg, rgb(0 0 0 / 0.42), transparent calc(var(--innen) - 0.35rem)); background-position: 0 0; }
     :where(.nr) .buch .kopfzeilen > [class^="kopf"] { max-width: calc(100% - 2 * var(--innen)); }
-    :where(.nr) .buch .zahl-l, :where(.nr) .papier.einzeln > .zahl { left: 0; right: 0; text-align: center; }
+    :where(.nr) .buch .kopfzeilen > .zahl-l { right: 0; }
     :where(.nr) .titelblatt { break-after: auto; margin-bottom: 1.25rem; }
     :where(.nr) .titelblatt h1 { font-size: 2.25rem; }
     :where(.nr) .titelblatt .kern { margin-top: 0.35rem; font-size: 1.0625rem; }
@@ -1955,6 +1956,8 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 @media (min-width: 56.0625rem) {
     :where(.nr) main:has(.regalseite, .buchseite) { display: flex; flex-direction: column; height: 100dvh; min-height: 34rem; padding-bottom: calc(var(--fuss) + 0.25rem); }
     :where(.nr) main:has(.regalseite) { margin-left: var(--edge); }
+    /* the empty list of topics would lie over the first books */
+    :where(.nr):has(.regalseite) #register { display: none; }
     :where(.nr) main:has(.regalseite, .buchseite) .noose-seite-inhalt, :where(.nr) .regalseite, :where(.nr) .buchseite, :where(.nr) .buchplatz { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     :where(.nr) .regalplatz { display: flex; flex: 1; gap: 2.5rem; min-height: 0; margin-top: 1.25rem; }
     :where(.nr) .regalplatz .regal { flex: 1; min-width: 0; }
@@ -1969,7 +1972,7 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
     :where(.nr) .regalplatz { margin-top: 0.75rem; }
     :where(.nr) .regalplatz .regal { flex: 1; min-height: 24rem; }
     :where(.nr) .regalplatz:has(.regalfunde) .regal { display: none; }
-    :where(.nr) .regalfuss { min-height: 0; }
+    :where(.nr) .regalfuss { height: auto; }
     :where(.nr) .regalfuss .regal-schild { display: none; }
     :where(.nr) .regalfuss > p { display: block !important; font-size: 0.9375rem; }
     :where(.nr) .buchseite { margin-inline: -0.75rem; }
@@ -1984,7 +1987,7 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 }
 /* on paper the book is one text */
 @media print {
-    :where(.nr) #buecherei, :where(.nr) .buchleiste, :where(.nr) .buch :is(.kopfzeilen, .ecke, .blaetter), :where(.nr) .buch::after { display: none; }
+    :where(.nr) #buecherei, :where(.nr) .buchleiste, :where(.nr) .buch :is(.kopfzeilen, .blattpfeil, .blaetter), :where(.nr) .buch::after { display: none; }
     :where(.nr) main:has(.buchseite), :where(.nr) .buchseite, :where(.nr) .buchplatz, :where(.nr) .buch { display: block; height: auto; width: auto; container-type: normal; }
     :where(.nr) .fenster { position: static; width: auto; overflow: visible; }
     :where(.nr) .buch .fluss { columns: auto; height: auto; }

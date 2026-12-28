@@ -274,6 +274,8 @@ export function flying({ t, wide, high, seed }, gap) {
 
 /* ---------- the open book at rest: the middle of its fold is the origin ---------- */
 export const SHEETS = 9;
+// from one sheet to the next, so that a rim of cover stays free
+export const sheetGap = margin => (margin - 5) / SHEETS;
 /** Cover, the edges of the pages on both sides, sheet by sheet, and the dust around it. */
 export function opened({ page, high, pages, margin }, gap) {
     const h = high / 2;
@@ -292,13 +294,20 @@ export function opened({ page, high, pages, margin }, gap) {
             for (let i = 16; i <= 40; i += 4) d.line([x - sx * i, y, 0], [x, y - sy * i, 0], gap, i < 40 ? 0.3 : 0.8);
         }
     });
+    // the edges of the sheets run down the side and along the foot to the fold
     const sheets = side => part(d => {
+        const [edge, fold] = [side < 0 ? l : r, pages === 2 ? 0 : l];
+        const count = Math.round((2 * h + Math.abs(edge - fold)) / gap);
         for (let i = 0; i < SHEETS; i++) {
-            const x = (side < 0 ? l : r) + side * (1.5 + i * (out - 5) / SHEETS);
-            const lift = i * 0.7;
-            const count = Math.round((2 * h - 2 * lift) / gap);
+            const by = 1.5 + i * sheetGap(out);
+            const [x, foot] = [edge + side * by, h + by];
+            const [down, along] = [foot + h, Math.abs(x - fold)];
             // each sheet has the same number of dots, so a part of the list is a part of the book
-            for (let k = 0; k <= Math.round(2 * h / gap); k++) d.put(x, -h + lift + Math.min(k / count, 1) * (2 * h - 2 * lift), 0, 0.62 - i * 0.045);
+            for (let k = 0; k <= count; k++) {
+                const way = k / count * (down + along);
+                if (way <= down) d.put(x, -h + way, 0, 0.62 - i * 0.045);
+                else d.put(x - side * (way - down), foot, 0, 0.62 - i * 0.045);
+            }
         }
     });
     const dust = part(d => {

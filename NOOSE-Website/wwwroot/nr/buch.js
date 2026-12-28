@@ -275,7 +275,7 @@ export function reader({ main, still, changed }) {
         finish();
         const from = at;
         const forward = to > from;
-        const stage = make('div', `blaettern ${side === 1 ? 'einzeln' : ''}`);
+        const stage = make('div', `umblatt ${side === 1 ? 'einzeln' : ''}`);
         const cover = forward ? face(from) : face(from + side - 1);
         // the page that stays until the leaf comes down on it
         const stays = make('div', `bleibt ${side === 1 ? '' : forward ? 'links' : 'rechts'}`);

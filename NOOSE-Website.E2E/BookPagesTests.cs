@@ -94,6 +94,90 @@ public sealed class BookPagesTests(E2EFixture fixture)
         }
     }
 
+    [E2EFact]
+    public async Task Every_book_can_be_clicked_everywhere_and_the_case_stands_still()
+    {
+        var page = await NewAsync(phone: false);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/gesetze");
+            await Assertions.Expect(page.Locator($"#inhalt ul.regal[data-da] a[data-buch='{Book}']")).ToBeVisibleAsync(Seen);
+            await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+            Assert.Empty(await page.EvaluateAsync<string[]>("""
+                () => [...document.querySelectorAll('.regal a')].filter(a => {
+                  const r = a.getBoundingClientRect();
+                  return [0.1, 0.5, 0.9].some(x => [0.1, 0.5, 0.9].some(y => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) !== a));
+                }).map(a => a.dataset.buch)
+                """));
+
+            // where the case stands, and whether the sentence below it shows, in every picture while the hand moves over the books
+            await page.EvaluateAsync("""
+                () => {
+                  const [regal, satz] = [document.querySelector('.regal'), document.querySelector('.regalfuss > p')];
+                  window.spur = [];
+                  const look = () => {
+                    const r = regal.getBoundingClientRect(), now = [r.top, r.height, getComputedStyle(satz).display].join(' ');
+                    if (window.spur.at(-1) !== now) window.spur.push(now);
+                    requestAnimationFrame(look);
+                  };
+                  look();
+                }
+                """);
+            var links = await page.Locator(Shelf).AllAsync();
+            foreach (var link in links.Take(6))
+            {
+                var at = (await link.BoundingBoxAsync())!;
+                await page.Mouse.MoveAsync(at.X + at.Width / 2, at.Y + at.Height / 2, new MouseMoveOptions { Steps = 6 });
+                await page.WaitForTimeoutAsync(80);
+            }
+
+            var seen = await page.EvaluateAsync<string[]>("() => window.spur");
+            Assert.Equal(2, seen.Length);
+            Assert.EndsWith("block", seen[0], StringComparison.Ordinal);
+            Assert.Equal(seen[0].Replace("block", "none", StringComparison.Ordinal), seen[1]);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task No_line_moves_up_or_down_while_a_page_turns()
+    {
+        var page = await NewAsync(phone: false);
+        try
+        {
+            await OpenAsync(page, $"/gesetze/buch/{Book}");
+            await page.Keyboard.PressAsync("ArrowRight");
+            await page.WaitForFunctionAsync("() => document.querySelector('.zahl-l').textContent === '3' && !document.querySelector('.umblatt')", null, Soon);
+            // the page that stays, as text and as its copy under the leaf
+            var moved = await page.EvaluateAsync<string[]>("""
+                () => {
+                  const tops = root => {
+                    const own = root.getBoundingClientRect(), nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+                    for (let t = nodes.nextNode(); t; t = nodes.nextNode()) {
+                      const r = document.createRange();
+                      r.selectNodeContents(t);
+                      for (const b of r.getClientRects()) if (b.width > 2 && b.left > own.left - 2 && b.left < own.left + own.width - 2) list.push([t.data.trim(), Math.round(b.top)].join('@'));
+                    }
+                    return list;
+                  };
+                  const lies = new Set(tops(document.querySelector('.buch .fenster')));
+                  document.querySelector('[data-blatt="vor"]').click();
+                  const copy = tops(document.querySelector('.umblatt .bleibt .fenster'));
+                  return copy.length ? copy.filter(line => !lies.has(line)) : ['no copy'];
+                }
+                """);
+            Assert.Empty(moved);
+            await PictureAsync(page, "buch-pfeile");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2ETheory]
     [InlineData(1440, 900)]
     [InlineData(1024, 768)]

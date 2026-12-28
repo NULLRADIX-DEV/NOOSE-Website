@@ -1,11 +1,13 @@
 // The library: a bookcase of dots whose books are the links of the page, and the flight that opens one of them.
 // The picture lies behind the page and takes every place from it, so text, links and keys stay those of the page.
 import { TAU, VOID, clamp, soft, product, DOTS, FACES, build } from './karte.js';
-import { shelve, bookcase, scales, volume, flying, opened, SHEETS } from './regal-form.js';
+import { shelve, bookcase, scales, volume, flying, opened, SHEETS, sheetGap } from './regal-form.js';
 import { reader } from './buch.js';
 
 const LETTERS = '"Roboto Flex", system-ui, sans-serif';
-const PAPER = [19 / 255, 19 / 255, 21 / 255];
+// the paper, as --blatt in the style sheet, and the cloth of the cover
+const PAPER = [27 / 255, 27 / 255, 29 / 255];
+const CLOTH = 0.03;
 // seconds from the board to the first page, and back
 const [OUT, SHORT, HOME] = [1.15, 0.6, 0.55];
 // the moment the cover starts to open; before it the page may still be on its way
@@ -43,7 +45,6 @@ export function library({ root, main, calm, phone }) {
     let [box, plan, shelf, told] = [null, null, null, ''];
     let near = null;
     let hits = null;
-    let [eye, lean] = [[0, 0], [0, 0]];
     // the book in the air: what flies, from where, which way, how far
     let flight = null;
     // the open book: dots, and whether the page moved below them
@@ -126,62 +127,16 @@ export function library({ root, main, calm, phone }) {
         do { g.font = `${weight} ${px}px ${LETTERS}`; px -= 1; } while (px >= to && g.measureText(text).width > room);
         return px + 1;
     };
-    // a name on as many lines as the spine is wide, as large as it fits
-    function lines(g, text, long, broad, from, to, weight) {
-        const words = text.split(/\s+/);
-        for (let px = from; ; px -= 1) {
-            g.font = `${weight} ${px}px ${LETTERS}`;
-            const set = [];
-            for (const word of words) {
-                const joined = set.length ? `${set.at(-1)} ${word}` : word;
-                if (set.length && g.measureText(joined).width <= long) set[set.length - 1] = joined;
-                else set.push(word);
-            }
-            const most = Math.max(1, Math.floor(broad / (px * 1.16)));
-            if ((set.length <= most && set.every(line => g.measureText(line).width <= long)) || px <= to) {
-                const shown = set.slice(0, most);
-                if (set.length > most) shown[most - 1] = set.slice(most - 1).join(' ');
-                return [px, shown.map(line => cut(g, line, long))];
-            }
-        }
-    }
-    const put = (g, [px, set], from) => set.forEach((line, i) => g.fillText(line, from, px * 0.05 - (i - (set.length - 1) / 2) * -px * 1.16));
-    // a whole spine: the short name across where it fits, else along with the full name behind it
-    function spineText(g, { t, h, key, name }) {
+    // a spine: the short name along it, as large as it fits
+    function spineText(g, { t, h, key }) {
+        const [top, foot] = [h * 0.238, h * 0.765];
+        const px = size(g, key, foot - top, Math.min(64, t * 0.62), 10, 720);
         g.textBaseline = 'middle';
-        const body = [h * 0.238, h * 0.765];
-        const plain = name && name.toLowerCase() !== key.toLowerCase() ? name : '';
-        g.globalAlpha = 1;
-        const across = size(g, key, t * 0.84, Math.min(40, t * 0.42), 15, 720);
-        const below = body[0] + across * 1.45;
-        // across only with its full name whole below it, else larger along the spine
-        const under = plain && g.measureText(key).width <= t * 0.84 ? lines(g, plain, body[1] - below, t * 0.8, Math.floor(Math.min(24, t * 0.34)), 12, 480) : null;
-        const fits = !!under && !under[1].some(line => line.endsWith('…'));
-        g.font = `720 ${across}px ${LETTERS}`;
+        g.textAlign = 'center';
         g.save();
-        if (fits) {
-            g.textAlign = 'center';
-            g.fillText(key, t / 2, body[0] + across * 0.55);
-            body[0] = below;
-        }
-        g.textAlign = 'left';
-        g.translate(t / 2, body[0]);
+        g.translate(t / 2, (top + foot) / 2);
         g.rotate(Math.PI / 2);
-        const long = body[1] - body[0];
-        if (fits) {
-            g.font = `480 ${under[0]}px ${LETTERS}`;
-            g.globalAlpha = 0.86;
-            put(g, under, 0);
-        } else {
-            const px = size(g, key, long, Math.min(38, t * 0.56), 10, 720);
-            g.fillText(cut(g, key, long), 0, px * 0.05);
-            const used = Math.min(long, g.measureText(key).width) + px * 0.55;
-            if (plain && long - used > 48 && t > 25) {
-                const behind = lines(g, plain, long - used, t * 0.84, Math.floor(clamp(t * 0.36, 11, 17)), 11, 460);
-                g.globalAlpha = 0.8;
-                if (!behind[1].some(line => line.endsWith('…'))) put(g, behind, used);
-            }
-        }
+        g.fillText(cut(g, key, foot - top), 0, px * 0.05);
         g.restore();
     }
     // every spine has its own field in one picture
@@ -401,7 +356,7 @@ export function library({ root, main, calm, phone }) {
     function look() {
         // a window into the case: what lies at z = 0 keeps its pixel wherever the eye goes
         const far = flight ? 1500 : Math.max(900, height * 1.25);
-        const [ex, ey] = [width / 2 + eye[0], (box && plan ? origin()[1] + plan.start + plan.high * 0.42 : height / 2) + eye[1]];
+        const [ex, ey] = [width / 2, box && plan ? origin()[1] + plan.start + plan.high * 0.42 : height / 2];
         const [a, b] = [1.069, -0.2069];
         view = new Float32Array([
             2 / width, 0, 0, 0,
@@ -447,7 +402,6 @@ export function library({ root, main, calm, phone }) {
             }
             glow = move(glow, flight?.out ? 0 : hits ? 0.5 : near ? 0.72 : 1, flight?.out ? 6 : 6);
         }
-        eye = eye.map((v, i) => { const next = now ? 0 : ease(v / 60, lean[i] / 60, 5, dt) * 60; if (Math.abs(next - lean[i]) > 0.2 && !now) moving = true; return next; });
         return moving;
     }
 
@@ -544,14 +498,27 @@ export function library({ root, main, calm, phone }) {
             const light = at ? at.dust : 1;
             const here = posed(there.x, there.y, 0);
             gl.depthMask(false);
+            const lies = !at || light > 0.98;
+            // some paper always lies on both sides, so the pages rest on the cover
+            const [read, two] = [book.share(), there.pages === 2];
+            const sheets = share => 3 + Math.round(share * (SHEETS - 3));
+            const [left, right] = [sheets(read), sheets(1 - read)];
+            if (lies) {
+                const [w, h, out] = [there.page * there.pages, there.high, there.margin];
+                const plate = (l, t, r, b, tone) => wall(product(here, pane([(l + r) / 2, (t + b) / 2, 0], [r - l, 0, 0], [0, b - t, 0])), tone);
+                faces(false);
+                plate(-w / 2 - out, -h / 2 - out, w / 2 + out, h / 2 + out, lit(CLOTH));
+                const under = PAPER.map(c => c * 0.8);
+                const thick = n => 2 + n * sheetGap(out);
+                if (two) plate(-w / 2 - thick(left), -h / 2, 0, h / 2 + thick(left), under);
+                plate(two ? 0 : -w / 2, -h / 2, w / 2 + thick(right), h / 2 + thick(right), under);
+            }
             dotted(rest.buffer);
             draw(rest.places.staub, here, light);
-            if (!at || light > 0.98) {
+            if (lies) {
                 draw(rest.places.einband, here, 0.95);
-                const read = book.share();
-                const sheets = share => Math.ceil(share * (SHEETS - 1)) / SHEETS;
-                if (there.pages === 2) draw(rest.places.links, here, 1, 1.5, sheets(read));
-                draw(rest.places.rechts, here, 1, 1.5, sheets(1 - read) || 1 / SHEETS);
+                if (two) draw(rest.places.links, here, 1, 1.5, left / SHEETS);
+                draw(rest.places.rechts, here, 1, 1.5, right / SHEETS);
             }
             gl.depthMask(true);
         }
@@ -566,7 +533,7 @@ export function library({ root, main, calm, phone }) {
             faces(false);
             gl.enable(gl.POLYGON_OFFSET_FILL);
             gl.polygonOffset(1.5, 3);
-            const dark = lit(0.035);
+            const dark = lit(CLOTH);
             wall(own(pane([0, 0, 0], [t, 0, 0], [0, high, 0])), lit(0.05), light);
             wall(own(pane([-t / 2, 0, -wide / 2], [0, 0, wide], [0, high, 0])), dark, light);
             // the pages between the covers
@@ -675,7 +642,7 @@ export function library({ root, main, calm, phone }) {
             furnish(false);
             if (came) {
                 [near, said] = [null, ''];
-                [glow, lean] = [still() ? 1 : glow, [0, 0]];
+                if (still()) glow = 1;
                 const place = plan?.books.find(b => b.key === from);
                 if (place && !still()) {
                     fly(place, { way: 'heim', key: place.key, name: title });
@@ -704,14 +671,10 @@ export function library({ root, main, calm, phone }) {
     /* ---------- hand and keys on the shelf ---------- */
     const bookOf = target => target instanceof Element ? target.closest('.regal a[data-buch]') : null;
     on(main, 'pointerover', event => { if (event.pointerType !== 'touch') { const a = bookOf(event.target); if (a) point(a.dataset.buch); } });
-    on(main, 'pointerout', event => { const a = bookOf(event.target); if (a && !bookOf(event.relatedTarget)) point(null); });
+    // between two books the last one stays; it goes back once the hand has left the case
+    on(main, 'pointerout', event => { if (event.pointerType !== 'touch' && box?.contains(event.target) && !box.contains(event.relatedTarget)) point(null); });
     on(main, 'focusin', event => { const a = bookOf(event.target); if (a?.matches(':focus-visible')) point(a.dataset.buch); });
     on(main, 'focusout', event => { if (bookOf(event.target) && !bookOf(event.relatedTarget)) point(null); });
-    on(window, 'pointermove', event => {
-        if (!plan || event.pointerType === 'touch' || still()) return;
-        lean = [(event.clientX / innerWidth - 0.5) * 130, (event.clientY / innerHeight - 0.5) * 70];
-        wake();
-    }, { passive: true });
     // the link itself opens the page; the book leaves its place meanwhile
     on(main, 'click', event => {
         const a = bookOf(event.target);
