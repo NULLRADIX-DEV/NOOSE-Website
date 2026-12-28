@@ -125,6 +125,8 @@ const scenes = {
             line: even(arc(cx, cy, radius, radius, -Math.PI / 2, angleOf(percent), 200)),
             dot: on(current >= 0 ? ends[current] : percent),
             field: [cx, cy, size * mix(0.14, 0.29, grown)],
+            // from one share to another the grains travel round this centre
+            bahn: [cx, cy, angleOf(percent) + TAU / 4],
             color, stiff: true, ring: [cx, cy, radius], count: middle ?? Math.round(percent * grown),
             marks: ends.slice(0, -1).map(on),
             bright: current >= 0 ? [cx, cy, radius, angleOf(ends[current] - parts[current]), angleOf(ends[current])] : null,

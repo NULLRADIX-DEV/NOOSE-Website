@@ -27,6 +27,9 @@ export function schwarm(canvas, stage, isCalm) {
     const g = canvas.getContext('2d');
     const make = () => new Float32Array(N);
     const [x, y, b, s, tx, ty, tb, ts, ox, oy, vx, vy, pace, lit] = Array.from({ length: 14 }, make);
+    // an arc: angle from its start and distance to its centre, now and wanted; NaN off the arc
+    const [turn, far, toTurn, toFar, base] = Array.from({ length: 5 }, make);
+    let [orbit, riding] = [null, false];
     let names = [];
     const R = seeded(7);
     for (let i = 0; i < N; i++) pace[i] = 3 + 6.5 * R();
@@ -40,12 +43,13 @@ export function schwarm(canvas, stage, isCalm) {
     const end = new AbortController();
 
     // where each particle belongs; a living statistic is placed anew while it moves
-    function place(moving = false) {
+    function place(moving = false, fresh = false) {
         const box = stage.getBoundingClientRect();
         if (!shape || !box.width) return null;
         const [w, h] = [box.width, box.height];
         const chart = shape.kind === 'statistik';
         const scene = chart ? {} : sceneFor(shape, w, h);
+        base.fill(NaN);
         const r = seeded(11);
         const gauss = () => (r() + r() + r() - 1.5) * 1.15;
         let i = 0;
@@ -63,6 +67,7 @@ export function schwarm(canvas, stage, isCalm) {
                 const j = Math.floor(at);
                 const [a, c] = [line[j], line[Math.min(j + 1, line.length - 1)]];
                 const t = at - j;
+                if (scene.bahn && line === scene.line && i < N) base[i] = scene.bahn[2] * at / (line.length - 1);
                 put(a[0] + (c[0] - a[0]) * t + gauss() * spread, a[1] + (c[1] - a[1]) * t + gauss() * spread, low + (high - low) * r());
             }
         };
@@ -78,6 +83,7 @@ export function schwarm(canvas, stage, isCalm) {
         function figure() {
         if (scene.rand) return along(scene.line, 4600, 1.15, 0.6, 1);
         spot(scene.dot, 7, 170);
+        if (scene.bahn) base.fill(scene.bahn[2], 0, i);
         for (const pin of [...(scene.pins ?? []), ...(scene.eyes ?? []), ...(scene.marks ?? [])]) spot(pin, 6.5, 70, true);
         scene.nodes?.forEach((at, k) => k !== scene.current && spot(scene.line[Math.round(at * (scene.line.length - 1))], 6.5, 70, !(k < scene.done)));
         if (scene.ring) for (let k = 0; k < 420; k++) {
@@ -105,8 +111,26 @@ export function schwarm(canvas, stage, isCalm) {
         const step = Math.sqrt(w * h / Math.max(1, rest));
         for (let gy = step / 2; gy < h && i < N; gy += step) for (let gx = step / 2; gx < w && i < N; gx += step) if (!scene.innen?.(gx, gy)) put(gx + gauss() * step * 0.18, gy + gauss() * step * 0.18, 0.1);
         while (i < N) { const [px, py] = [r() * w, r() * h]; put(px, py, scene.innen?.(px, py) ? 0 : 0.06); }
+        ride(scene.bahn && [box.left + scene.bahn[0], box.top + scene.bahn[1]], fresh);
         frameFor(scene, box);
         return { scene, box };
+    }
+
+    // from one share of the same circle to another the grains travel round it, never across
+    function ride(centre, fresh) {
+        const same = !!centre && !!orbit && Math.hypot(centre[0] - orbit[0], centre[1] - orbit[1]) < 1;
+        const starts = same && fresh && !riding;
+        for (let i = 0; centre && i < N; i++) {
+            if (Number.isNaN(base[i])) continue;
+            const around = (px, py, near) => {
+                const angle = Math.atan2(py - centre[1], px - centre[0]) + Math.PI / 2;
+                return angle + TAU * Math.round((near - angle) / TAU);
+            };
+            if (starts) [turn[i], far[i]] = [around(x[i], y[i], toTurn[i]), Math.hypot(x[i] - centre[0], y[i] - centre[1])];
+            [toTurn[i], toFar[i]] = [around(tx[i], ty[i], base[i]), Math.hypot(tx[i] - centre[0], ty[i] - centre[1])];
+        }
+        riding = same && (riding || starts);
+        orbit = centre ?? null;
     }
 
     function frameFor(scene, box) {
@@ -203,6 +227,7 @@ export function schwarm(canvas, stage, isCalm) {
             canvas.height = Math.round(h * density);
         }
         const calm = isCalm() || !!shape?.ruhig;
+        if (calm) riding = false;
         const passed = Math.min(1, last ? (now - last) / 1000 : 1 / 60);
         last = now;
         shape?.schritt?.(passed);
@@ -220,8 +245,14 @@ export function schwarm(canvas, stage, isCalm) {
                     continue;
                 }
                 const ease = 1 - Math.exp(-pace[i] * haste * dt);
-                x[i] += (tx[i] - x[i]) * ease;
-                y[i] += (ty[i] - y[i]) * ease;
+                if (riding && !Number.isNaN(base[i])) {
+                    turn[i] += (toTurn[i] - turn[i]) * ease;
+                    far[i] += (toFar[i] - far[i]) * ease;
+                    [x[i], y[i]] = [orbit[0] + Math.sin(turn[i]) * far[i], orbit[1] - Math.cos(turn[i]) * far[i]];
+                } else {
+                    x[i] += (tx[i] - x[i]) * ease;
+                    y[i] += (ty[i] - y[i]) * ease;
+                }
                 b[i] += (tb[i] - b[i]) * ease;
                 s[i] += (ts[i] - s[i]) * ease;
                 push(x, y, vx, vy, ox, oy, i, dt, damp);
@@ -318,8 +349,9 @@ export function schwarm(canvas, stage, isCalm) {
         },
         show(next, snap = false) {
             shape = next;
-            const placed = place();
+            const placed = place(false, born && !snap);
             if (!placed) return null;
+            if (snap) riding = false;
             // a moved picture follows the hand
             if (snap && born) for (let i = 0; i < N; i++) [x[i], y[i], b[i], s[i], ox[i], oy[i], vx[i], vy[i]] = [tx[i], ty[i], tb[i], ts[i], 0, 0, 0, 0];
             if (!born) {
