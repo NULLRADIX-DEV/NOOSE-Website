@@ -37,7 +37,7 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
 
-    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Rest) _split = ([], []);
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) _split = ([], []);
 
     protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts);
 
@@ -77,7 +77,7 @@
                 topics.Add(OverviewTopics.Happened(Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null,
                     "Noch nichts passiert.", Picture.Image, Way(OrgSections.Timeline, "Ganzer Zeitstrahl")));
             }
-            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Rest, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Wiedervorlagen")));
             if (Shows(OrgSections.Members))
             {
                 topics.Add(new OverviewTopic("mitglieder", "Mitglieder", Members,
@@ -128,7 +128,7 @@
     {
         get
         {
-            List<EntryView> entries = [.. OverviewTopics.Lines(_split.Rest), new EntryView(Alias, "Akte"), .. Picture.MasterEntries()];
+            List<EntryView> entries = [.. OverviewTopics.Lines(_split.Others), new EntryView(Alias, "Akte"), .. Picture.MasterEntries()];
             if (Tags.Count > 0)
             {
                 entries.Add(new EntryView("Tags", More: string.Join(", ", Tags.Select(t => t.Name))));

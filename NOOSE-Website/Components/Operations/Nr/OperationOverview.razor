@@ -34,7 +34,7 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
 
-    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Rest) _split = ([], []);
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) _split = ([], []);
 
     protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts, "Status", "Beginn", "Leitung");
 
@@ -64,7 +64,7 @@
                     Data.Failed.Contains(CourseKey) ? "Die Meldungen ließen sich nicht laden." : "Noch keine Meldung.", Picture.Figure,
                     Way(OperationSections.Log, "Ganzes Tagebuch") ?? Way(OperationSections.Timeline, "Ganzer Zeitstrahl")));
             }
-            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Rest, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Wiedervorlagen")));
             if (Shows(OperationSections.Agents) || Shows(OperationSections.Involved))
             {
                 topics.Add(new OverviewTopic("beteiligte", "Beteiligte", Taking,
@@ -136,7 +136,7 @@
             }
             var result = Picture.Master || Tags.Count > 0 ? OperationEntries.Result(Picture, Tags) : [];
             var told = !string.IsNullOrWhiteSpace(Picture.Result);
-            List<EntryView> entries = [.. told ? result.Take(1) : [], .. OverviewTopics.Lines(_split.Rest), new EntryView(Alias, "Akte")];
+            List<EntryView> entries = [.. told ? result.Take(1) : [], .. OverviewTopics.Lines(_split.Others), new EntryView(Alias, "Akte")];
             if (Picture.Course is { } course)
             {
                 entries.Add(new EntryView("Ablauf", More: course));

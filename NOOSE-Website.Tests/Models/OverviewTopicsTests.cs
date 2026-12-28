@@ -24,7 +24,7 @@ public sealed class OverviewTopicsTests
         Assert.Equal(["Ende"], rest.Select(f => f.Label));
 
         Assert.Equal(["Status", "Beginn", "Ende"], OverviewTopics.Split(facts).Head.Select(f => f.Label));
-        Assert.Equal(["Leitung"], OverviewTopics.Lines(OverviewTopics.Split(facts).Rest).Select(e => e.Meta));
+        Assert.Equal(["Leitung"], OverviewTopics.Lines(OverviewTopics.Split(facts).Others).Select(e => e.Meta));
     }
 
     [Fact]

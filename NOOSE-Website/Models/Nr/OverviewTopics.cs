@@ -38,7 +38,7 @@ public static class OverviewTopics
     public static int Limit(string key) => key == Profile ? ProfileLimit : RowLimit;
 
     /// <summary>The facts on top and the rest; <paramref name="first"/> names the labels that lead.</summary>
-    public static (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Rest) Split(IReadOnlyList<FactView> facts, params string[] first)
+    public static (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) Split(IReadOnlyList<FactView> facts, params string[] first)
     {
         var filled = facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
         var ordered = first.Select(label => filled.FirstOrDefault(f => f.Label == label))

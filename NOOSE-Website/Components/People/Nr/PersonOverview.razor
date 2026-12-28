@@ -30,7 +30,7 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
 
-    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Rest) _split = ([], []);
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) _split = ([], []);
 
     protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts);
 
@@ -58,7 +58,7 @@
                         : Context.MayWrite ? "Noch nichts passiert. Schreib den ersten Eintrag." : "Noch nichts passiert.",
                     Picture.Portrait, Way("historie", "Ganzer Zeitstrahl")));
             }
-            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Rest, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Wiedervorlagen")));
             if (Shows("verknuepfungen") || Shows("zugehoerigkeit"))
             {
                 var ties = Ties;
@@ -106,7 +106,7 @@
                     entries.Add(new EntryView(string.Join(", ", Person.Aliases.Select(a => a.AliasName)), "Deckname"));
                 }
             }
-            entries.AddRange(OverviewTopics.Lines(_split.Rest));
+            entries.AddRange(OverviewTopics.Lines(_split.Others));
             if (Profile)
             {
                 entries.AddRange(PersonEntries.Things(Person));

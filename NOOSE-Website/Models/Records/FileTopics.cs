@@ -14,7 +14,7 @@ public static class FileTopics
     /// <param name="urgent">Null while loading and where the file has no such lines.</param>
     public static List<OverviewTopic> For(FileView view, IReadOnlyList<FileChapter> chapters, IReadOnlyList<UrgentView>? urgent, bool loaded)
     {
-        var rest = OverviewTopics.Split(view.Facts).Rest;
+        var rest = OverviewTopics.Split(view.Facts).Others;
         var topics = new List<OverviewTopic>();
         var course = chapters.FirstOrDefault(c => _course.Contains(c.Key));
         if (course is not null)
