@@ -119,7 +119,7 @@ public static class NavCatalog
         new NavEntry("abmeldungen", "/abmeldungen", Icons.Material.Filled.EventBusy, "Abmeldungen", NavSection.MeinDienst, NavArea.Dienststelle,
             Description: "Eigene Abwesenheiten melden und einsehen"),
         new NavEntry("aktivitaeten", "/aktivitaeten", Icons.Material.Filled.Bolt, "Aktivitäten (Archiv)", NavSection.MeinDienst, NavArea.Dienststelle,
-            Description: "Diensteinträge, die Agenten über sich selbst führen — für alle sichtbar"),
+            Description: "Diensteinträge, die Agenten über sich selbst führen — für alle sichtbar", InDrawer: false, Retired: true),
         new NavEntry("tests", "/tests", Icons.Material.Filled.Quiz, "Interne Tests", NavSection.MeinDienst, NavArea.Dienststelle,
             Description: "Zugewiesene Tests ablegen; Administration Division und Führung vergeben und korrigieren"),
 
@@ -162,18 +162,18 @@ public static class NavCatalog
             Description: "Tickets, an denen du beteiligt bist, und eigene Anliegen an die Führung"),
 
         new NavEntry("handbuch", "/handbuch", Icons.Material.Filled.MenuBook, "Handbuch", NavSection.Wissen, NavArea.Hilfe,
-            Description: "Anleitungen und Glossar: wie die Seite und die Abläufe funktionieren"),
+            Description: "Anleitungen und Glossar: wie die Seite und die Abläufe funktionieren", Group: NavAreaCatalog.LookUp),
         new NavEntry("neuerungen", "/neuerungen", Icons.Material.Filled.NewReleases, "Neuerungen", NavSection.Wissen, NavArea.Hilfe,
-            Description: "Was sich auf dieser Seite geändert hat, nach Fassungen"),
+            Description: "Was sich auf dieser Seite geändert hat, nach Fassungen", Group: NavAreaCatalog.AboutTheApp),
         new NavEntry("gesetze", "/gesetze", Icons.Material.Filled.Gavel, "Gesetzbuch", NavSection.Wissen, NavArea.Hilfe,
-            Description: "Paragrafen und Rechtsgrundlagen zum Nachschlagen"),
+            Description: "Paragrafen und Rechtsgrundlagen zum Nachschlagen", Group: NavAreaCatalog.LookUp),
         new NavEntry("dienstverordnung", "/dienstverordnung", Icons.Material.Filled.Gavel, "Dienstverordnung", NavSection.Wissen, NavArea.Hilfe,
-            BadgeKey: "regulation", Description: "Die Regeln des FIB mit Abschnitten, Fassungen und Kenntnisnahme"),
+            BadgeKey: "regulation", Description: "Die Regeln des FIB mit Abschnitten, Fassungen und Kenntnisnahme", Group: NavAreaCatalog.LookUp),
         new NavEntry("funk", "/funk", Icons.Material.Filled.SettingsInputAntenna, "Funkplan", NavSection.Wissen, NavArea.Hilfe,
-            Description: "Wer auf welchem Kanal funkt, und zu wem eine aufgeschnappte Frequenz gehört"),
+            Description: "Wer auf welchem Kanal funkt, und zu wem eine aufgeschnappte Frequenz gehört", Group: NavAreaCatalog.LookUp),
         new NavEntry("dokumente", "/dokumente", Icons.Material.Filled.MenuBook, "Dokumenten-Bibliothek", NavSection.Wissen, NavArea.Hilfe,
-            Description: "Zentrale Ablage aller behördlichen Dokumente"),
-        new NavEntry("feedback", "/feedback", Icons.Material.Filled.Feedback, "Feedback", NavSection.MeinDienst, NavArea.Hilfe, Description: "Feedback zur Website"),
+            Description: "Zentrale Ablage aller behördlichen Dokumente", Group: NavAreaCatalog.LookUp),
+        new NavEntry("feedback", "/feedback", Icons.Material.Filled.Feedback, "Feedback", NavSection.MeinDienst, NavArea.Hilfe, Description: "Feedback zur Website", Group: NavAreaCatalog.AboutTheApp),
     }.Concat(AdministrationSections.All.Select(s => new NavEntry(AdministrationSections.Key(s), AdministrationSections.Route(s),
         s.Slug.Length == 0 ? Icons.Material.Filled.AssuredWorkload : s.Icon,
         // start means workspace
@@ -209,9 +209,13 @@ public static class NavCatalog
         return index;
     }
 
-    /// <summary>Entries of one section, in catalog order.</summary>
+    /// <summary>Entries of one section a viewer is offered, in catalog order.</summary>
     public static IEnumerable<NavEntry> Section(NavSection section)
-        => Internal.Where(e => e.Section == section);
+        => Internal.Where(e => e.Section == section && !e.Retired);
+
+    /// <summary>True for the address of a page nobody is offered any more.</summary>
+    public static bool IsRetired(string? route) => ByRoute(route) is { Retired: true } entry
+        && string.Equals(entry.Route.Trim('/'), (route ?? string.Empty).Split('?', '#')[0].Trim('/'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Catalog entry by stable key, or null.</summary>
     public static NavEntry? ByKey(string key) => ByKeyMap.GetValueOrDefault(key);

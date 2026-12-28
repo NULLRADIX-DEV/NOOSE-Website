@@ -243,7 +243,7 @@
             _menuItems = _zones.SelectMany(a => NavPersonalization.Ordered(Permitted(a), _prefs)).ToList();
             // any page may be the landing page, listed in a menu or not
             _startOptions = _zones.Prepend(NavArea.Primary).SelectMany(a => NavAreaCatalog.Entries(a)
-                .Where(e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)))).ToList();
+                .Where(e => !e.Retired && _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)))).ToList();
         }
 
         _favItems = _prefs.Favorites.ToList();

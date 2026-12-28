@@ -4,29 +4,38 @@
 @using NOOSE_Website.Navigation
 @inject NavBadgeState Badges
 
-<details class="menu">
-    <summary>
+<MoreMenu PanelId="hilfe">
+    <Summary>
         Hilfe
         @if (Open > 0)
         {
             <b data-fluid-zahl="true">@Open</b>
         }
-    </summary>
-    <div id="hilfe">
-        <AuthorizeView Policy="@Policies.InternalAgent" Context="nachschlagen">
-            <NavEntryMenu Area="NavArea.Hilfe" />
-        </AuthorizeView>
-        @if (OnShortcuts.HasDelegate)
-        {
-            <AuthorizeView Policy="@Policies.ActiveAgent" Context="kuerzel">
-                <button type="button" data-werk="kuerzel" @onclick="OnShortcuts">Tastenkürzel</button>
+    </Summary>
+    <ChildContent>
+        <MenuGroup Title="@NavAreaCatalog.LookUp">
+            <AuthorizeView Policy="@Policies.InternalAgent" Context="nachschlagen">
+                <NavEntryMenu Area="NavArea.Hilfe" Group="@NavAreaCatalog.LookUp" />
             </AuthorizeView>
-        }
-        <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
-        <a href="/datenschutz">Datenschutz</a>
-        <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>
-    </div>
-</details>
+        </MenuGroup>
+        <MenuGroup Title="@NavAreaCatalog.AboutTheApp">
+            <AuthorizeView Policy="@Policies.InternalAgent" Context="app">
+                <NavEntryMenu Area="NavArea.Hilfe" Group="@NavAreaCatalog.AboutTheApp" />
+            </AuthorizeView>
+            @if (OnShortcuts.HasDelegate)
+            {
+                <AuthorizeView Policy="@Policies.ActiveAgent" Context="kuerzel">
+                    <button type="button" data-werk="kuerzel" @onclick="OnShortcuts">Tastenkürzel</button>
+                </AuthorizeView>
+            }
+        </MenuGroup>
+        <MenuGroup Title="Rechtliches">
+            <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
+            <a href="/datenschutz">Datenschutz</a>
+            <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>
+        </MenuGroup>
+    </ChildContent>
+</MoreMenu>
 
 @code {
     /// <summary>Opens the keyboard shortcut overview; the entry only shows when the layout wires it up.</summary>

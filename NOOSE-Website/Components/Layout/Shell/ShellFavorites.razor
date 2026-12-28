@@ -33,27 +33,29 @@
 }
 else
 {
-    <details class="menu">
-        <summary>Favoriten</summary>
-        <div id="favoriten">
-            @foreach (var link in Links)
+    <MoreMenu Title="Favoriten" PanelId="favoriten">
+        @foreach (var link in Links)
+        {
+            <a href="@link.Route">@link.Label</a>
+        }
+        @if (Views.Count > 0)
+        {
+            <h3>Meine Ansichten</h3>
+            @foreach (var view in Views)
             {
-                <a href="@link.Route">@link.Label</a>
+                <a href="@view.Route">@view.Label</a>
             }
-            @if (Views.Count > 0)
-            {
-                <span>Meine Ansichten</span>
-                @foreach (var view in Views)
-                {
-                    <a href="@view.Route">@view.Label</a>
-                }
-            }
-            @if (Target is { } pin)
-            {
-                <button type="button" data-werk="anheften" @onclick="@(() => ToggleAsync(pin))">@PinText(pin)</button>
-            }
-        </div>
-    </details>
+        }
+        @if (Target is { } pin)
+        {
+            <hr />
+            <button type="button" data-werk="anheften" @onclick="@(() => ToggleAsync(pin))">@PinText(pin)</button>
+        }
+        else if (Links.Count + Views.Count == 0)
+        {
+            <p>Noch nichts angeheftet.</p>
+        }
+    </MoreMenu>
 }
 
 @code {
@@ -129,7 +131,8 @@ else
                 return new NavFavorite("record", null, here.EntityType, here.EntityId,
                     here.RecordName ?? "Akte", here.Route, here.RecordIcon);
             }
-            return Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri)) is { } page
+            // a retired page can only be taken off
+            return Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri)) is { } page && (!page.Retired || _prefs.Favorites.Any(f => f.Key == page.Key))
                 ? new NavFavorite("page", page.Key, null, null, page.Label, page.Route, page.Icon)
                 : null;
         }

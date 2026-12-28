@@ -24,6 +24,9 @@
     /// <summary>One of <see cref="NavAreaCatalog.MenuAreas"/>.</summary>
     [Parameter, EditorRequired] public NavArea Area { get; set; }
 
+    /// <summary>Only the entries of this heading.</summary>
+    [Parameter] public string? Group { get; set; }
+
     private IReadOnlyList<NavEntry> _entries = [];
 
     protected override async Task OnInitializedAsync()
@@ -40,7 +43,7 @@
             }
         }
         _entries = NavPersonalization.Apply(
-            NavAreaCatalog.ListedEntries(Area).Where(e => allowed[NavSectionPolicy.For(e.Section)]), prefs);
+            NavAreaCatalog.ListedEntries(Area).Where(e => (Group is null || e.Group == Group) && allowed[NavSectionPolicy.For(e.Section)]), prefs);
         Badges.Changed += OnBadgesChanged;
     }
 
