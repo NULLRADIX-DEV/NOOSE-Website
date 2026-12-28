@@ -628,7 +628,8 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .kapitel.auswertung { padding-bottom: 0; }
 :where(.nr) main:has(.auswertung) { padding-bottom: 4rem; }
 :where(.nr) .auswertung h1 { margin-bottom: 0; }
-:where(.nr) .auswertung .sichten { margin-top: 1.25rem; }
+:where(.nr) .auswertung .sichten, :where(.nr) .auswertung .kern + :is(ul, #thema) { margin-top: 1.25rem; }
+:where(.nr) .auswertung #thema > .muted { margin-top: 1rem; }
 :where(.nr) .auswertung .zahlen .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
 :where(.nr) .auswertung .zahlen.breit .eintrag { grid-template-columns: 8.5rem minmax(0, 1fr) auto; }
 :where(.nr) .zahlen .d { color: var(--near); font: 620 1.25rem/1.2 var(--display); font-variation-settings: "wdth" 88; letter-spacing: -0.015em; }
@@ -638,10 +639,14 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .auswertung li.mit-mehr > .eintrag { border-bottom: 0; }
 :where(.nr) .auswertung li.mit-mehr:has(> .aktiv) { border-color: var(--near); }
 /* a finding: who, then why, then one thing to do */
-:where(.nr) .funde .eintrag { min-height: 4.25rem; padding: 0.6rem 0; align-content: center; }
+:where(.nr) .funde .eintrag { grid-template-columns: minmax(0, 1fr); min-height: 4.25rem; padding: 0.6rem 0; align-content: center; }
+:where(.nr) .funde .eintrag .t { overflow: visible; white-space: normal; }
+:where(.nr) .handgriff { display: flex; align-items: center; gap: 1.25rem; }
+:where(.nr) .gewaehlt { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+:where(.nr) .gewaehlt li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; border-bottom: 1px solid var(--line); }
+:where(.nr) #r-schritt h3 { margin: 1.75rem 0 0.25rem; font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
 :where(.nr) .funde .t a { text-decoration: none; }
 :where(.nr) .funde .t a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
-:where(.nr) .funde .handgriff { display: flex; align-items: center; gap: 1.25rem; }
 /* what the pictures of these pages write on the stage */
 :where(.nr) .lab.wert b { white-space: nowrap; }
 :where(.nr) .lab.grau { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }

@@ -118,7 +118,7 @@ export function verlauf(reihen, current) {
             const near = reihen.map((g, i) => [Math.abs(at(g.verlauf, t, area)[1] - y), i]).sort((a, b) => a[0] - b[0])[0];
             return near && near[0] < 26 ? near[1] : -1;
         },
-    }, 'verlauf', [...['Kritisch ab 75', 'Hoch ab 50', 'Mittel ab 25'].map(text => ({ side: 'schwelle', text })), ...(current >= 0 ? [{ side: 'r wert gross', value: String(reihen[current].verlauf.at(-1)), text: '' }] : [])]];
+    }, 'verlauf', [...['Kritisch ab 75', 'Hoch ab 50', 'Mittel ab 25'].map(text => ({ side: 'schwelle', text })), ...(current >= 0 ? [{ side: 'r wert gross', value: String(reihen[current].stand ?? reihen[current].verlauf.at(-1)), text: '' }] : [])]];
 }
 
 /* ---------- pulse: one dot is one change ---------- */

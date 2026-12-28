@@ -24,6 +24,12 @@ function disc(out, cx, cy, r, count, light, size = 1.6) {
     }
 }
 
+// the figures a page shares; rows may still stand while the next ones load
+const stock = (at, none) => {
+    const read = JSON.parse(at.cube || '[]');
+    return !Array.isArray(read) || (read.length && Array.isArray(none)) ? read : none;
+};
+
 // evenly along the line, whatever its corners
 function thread(out, line, count, spread, light, size = 1.5, seed = 0) {
     const lengths = [0];
@@ -284,7 +290,9 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
 
 /* ---------- hours: a tower per day, its lit windows are the hours of work ---------- */
 // spalten: days or agents; werte: 24 figures each
-function lichter({ spalten, werte, current = -1, stunde = -1, namen = false, einheit = '' }) {
+// at.cube holds columns and figures when every row of a long list shares them
+function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, einheit = '', ...own }, at) {
+    const { spalten, werte } = vorrat ? stock(at, { spalten: [''], werte: [Array(24).fill(0)] }) : own;
     const max = Math.max(1, ...werte.flat());
     const plan = (w, h) => {
         const box = room(w, h);
@@ -325,11 +333,11 @@ function lichter({ spalten, werte, current = -1, stunde = -1, namen = false, ein
         },
         treffer: (x, y, w, h) => cell(x, y, w, h)?.[0] ?? -1,
         zeiger(x, y, w, h) {
-            const at = cell(x, y, w, h);
-            if (!at) return null;
+            const lamp = cell(x, y, w, h);
+            if (!lamp) return null;
             const { r, spot } = plan(w, h);
-            const [px, py] = spot(...at);
-            return [px, py - r, `${zahl(werte[at[0]][at[1]])}${einheit}`, `${spalten[at[0]]}, ${at[1]} Uhr`];
+            const [px, py] = spot(...lamp);
+            return [px, py - r, `${zahl(werte[lamp[0]][lamp[1]])}${einheit}`, `${spalten[lamp[0]]}, ${lamp[1]} Uhr`];
         },
     }, 'lichter', [...spalten.map(text => ({ side: namen ? 'mittig still' : 'mittig', text })), ...[0, 6, 12, 18].map(n => ({ side: 'mittig grau', text: `${n}` }))]];
 }
@@ -582,7 +590,7 @@ function strahlen({ teile, max }) {
 /* ---------- score against knowledge: a cloud, thin knowledge on the left ---------- */
 // at.cube: [confidence, score, name] of every record; zeilen: which of them the rows are
 function wolke({ zeilen, current = -1 }, at) {
-    const punkte = JSON.parse(at.cube);
+    const punkte = stock(at, [[0, 0, '']]);
     const many = clamp(Math.floor(4300 / Math.max(1, punkte.length)), 3, 60);
     const plan = (w, h) => {
         const box = room(w, h);
@@ -872,7 +880,7 @@ function becken({ rein, raus, schichten = [], texte, current = -1 }) {
                 let [below, k] = [v * held, 0];
                 while (k < schichten.length - 1 && below > schichten[k][1]) below -= schichten[k++][1];
                 const shade = schichten.length > 1 ? (k % 2 ? 0.9 : 0.4) : 0.6;
-                out.push([x, y + Math.sin(x * 0.045 + t * 2) * 3 * v, current >= 2 ? k === current - 2 ? 1 : 0.12 : current >= 0 ? shade * 0.45 : shade, 1.8]);
+                out.push([x, y + Math.sin(x * 0.045 + t * 2) * 3 * v, current >= 2 && current - 2 < schichten.length ? k === current - 2 ? 1 : 0.12 : current >= 0 ? shade * 0.45 : shade, 1.8]);
             }
             const stream = (share, on, path, seed) => {
                 const wide = 3 + 22 * share;
@@ -898,7 +906,7 @@ function becken({ rein, raus, schichten = [], texte, current = -1 }) {
             if (x < l || x > r || y < top || y > b || schichten.length < 2) return -1;
             return y > mix(b, top, schichten[0][1] / held) ? 2 : 3;
         },
-    }, 'becken', [{ side: 'mittig wert', value: texte[0][1], text: texte[0][0] }, { side: 'mittig wert', value: texte[1][1], text: texte[1][0] }, current >= 2 ? { side: 'mittig wert gross', value: texte[current][1], text: texte[current][0] } : { side: 'still', text: '' }]];
+    }, 'becken', [{ side: 'mittig wert', value: texte[0][1], text: texte[0][0] }, texte[1][1] ? { side: 'mittig wert', value: texte[1][1], text: texte[1][0] } : { side: 'still', text: '' }, current >= 2 || (current === 1 && !raus) ? { side: 'mittig wert gross', value: texte[current][1], text: texte[current][0] } : { side: 'still', text: '' }]];
 }
 
 /* ---------- limits: a glass per rank, too much runs over ---------- */
@@ -982,8 +990,9 @@ function koepfe({ reihen, gross = false, current = -1 }) {
 }
 
 /* ---------- usage: footprints wear a path ---------- */
-function pfade({ wege, current = -1 }) {
-    const most = Math.max(1, ...wege.map(r => r[1]));
+// stumm: paths without figures, for what hardly anybody uses
+function pfade({ wege, stumm = false, current = -1 }) {
+    const most = Math.max(stumm ? 24 : 1, ...wege.map(r => r[1]));
     const plan = (w, h) => {
         const box = room(w, h);
         const wide = (box.r - box.l) / wege.length;
@@ -1032,7 +1041,7 @@ function pfade({ wege, current = -1 }) {
             const k = Math.floor((x - box.l) / wide);
             return k >= 0 && k < wege.length && y > box.t && y < box.b + 10 ? k : -1;
         },
-    }, 'pfade', wege.map(([text, n], k) => ({ side: 'o wert', value: zahl(n), text: k === current || wege.length < 4 ? text : '' }))];
+    }, 'pfade', wege.map(([text, n], k) => ({ side: 'o wert', value: stumm ? '' : zahl(n), text: k === current || wege.length < 4 ? text : '' }))];
 }
 
 /* ---------- load times: runners, the fastest is already there ---------- */
@@ -1122,7 +1131,7 @@ function blaetter({ namen, current = 0 }) {
 /* ---------- chronicle: the thread of the window with a knot per span ---------- */
 // at.cube: { werte, namen, neu } with neu as the part of the window already seen; at: place of the row's event
 function chronik({ at: event = -1, text = '' }, at) {
-    const { werte, namen, neu = 1 } = JSON.parse(at.cube);
+    const { werte, namen, neu = 1 } = stock(at, { werte: [0], namen: [''] });
     const max = Math.max(1, ...werte);
     const plan = (w, h) => {
         const box = room(w, h);
@@ -1507,7 +1516,15 @@ function stoss() {
     }, 'stoss', []];
 }
 
-export const BILDER = {
+// von: place of the first row this picture shows, when a list is leafed through
+const from = draw => (s, at) => {
+    const [shape, name, labels] = draw(s, at);
+    const hit = shape.treffer;
+    if (!s.von || !hit) return [shape, name, labels];
+    return [{ ...shape, treffer(...place) { const i = hit(...place); return i < 0 ? i : i + s.von; } }, name, labels];
+};
+
+export const BILDER = Object.fromEntries(Object.entries({
     haufen, staub, ringe, fluss, lichter, tage, woge, gebirge, spruenge, strahlen, wolke, faeden, bund, sterne, wechsel, strassen,
     becken, glaeser, koepfe, pfade, laeufer, blaetter, chronik, wende, ausbruch, finger, gegenstrom, draehte, enden, gesichter, vergilbt, stoss,
-};
+}).map(([name, draw]) => [name, from(draw)]));
