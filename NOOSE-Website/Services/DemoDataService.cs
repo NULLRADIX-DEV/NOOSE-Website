@@ -115,6 +115,7 @@ public partial class DemoDataService(
         added += await SeedAppointmentsAsync(db, restamps, cancellationToken);
         added += await SeedAnnouncementsAsync(db, restamps, cancellationToken);
         added += await SeedRecordNotesAsync(db, people, factions, records, restamps, cancellationToken);
+        added += await SeedFileExtrasAsync(db, records, restamps, cancellationToken);
         added += await SeedLibraryAsync(db, records, restamps, cancellationToken);
         added += await SeedNotificationsAsync(db, people, records, cancellationToken);
         added += await SeedWarrantsAsync(db, people, records, restamps, cancellationToken);
