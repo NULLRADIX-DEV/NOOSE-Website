@@ -208,7 +208,7 @@
                             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
                                 <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" Color="Color.Primary" />
                                 <MudText Typo="Typo.body2">@d.Doc.Person?.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.Doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.Doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
                                 @if (!string.IsNullOrWhiteSpace(d.Doc.Reason))
                                 {
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">· @d.Doc.Reason</MudText>
@@ -228,7 +228,7 @@
                             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
                                 <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Primary" />
                                 <MudText Typo="Typo.body2">@o.Obs.Person?.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@o.Obs.Start.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@o.Obs.Start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
                                 @if (!string.IsNullOrWhiteSpace(o.Obs.Location))
                                 {
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">· @o.Obs.Location</MudText>

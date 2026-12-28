@@ -16,7 +16,7 @@
 
     <MudGrid>
         <MudItem xs="12" sm="7">
-            <MudDatePicker Label="Ende (Datum, optional)" @bind-Date="_endDate" Clearable="true" DateFormat="dd.MM.yyyy"
+            <MudDatePicker Label="Ende (Datum, optional)" Date="_endDate" DateChanged="PickEnd" Clearable="true" DateFormat="dd.MM.yyyy"
                            HelperText="Leer lassen, wenn die Observation noch läuft / kein Ende erfasst wird." />
         </MudItem>
         <MudItem xs="12" sm="5">
@@ -148,7 +148,7 @@
         {
             var endLocal = end.ToLocalTime();
             _endDate = endLocal.Date;
-            _endTime = endLocal.TimeOfDay;
+            _endTime = KnownTime.Of(end, Exists.EndHasTime) ? endLocal.TimeOfDay : null;
         }
         // Observer no longer selectable (team lead/partner/departed) → preserve, don't silently clear.
         _agent = _allAgents.FirstOrDefault(a => a.Id == Exists.ObservingAgentId)
@@ -167,6 +167,16 @@
                 _orgHidden = true;
             }
         }
+    }
+
+    // now by default
+    private void PickEnd(DateTime? day)
+    {
+        if (_endDate is null && day is not null)
+        {
+            _endTime ??= DateTime.Now.TimeOfDay;
+        }
+        _endDate = day;
     }
 
     private Task<IEnumerable<Agent>> SearchAgents(string value, CancellationToken token)
@@ -204,6 +214,7 @@
 
         if (_endDate is { } ed)
         {
+            _input.EndHasTime = _endTime is not null;
             _input.End = DateTime.SpecifyKind(ed.Date + (_endTime ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
         }
         else
@@ -260,6 +271,7 @@
         {
             Start = obs.Start,
             End = obs.End,
+            EndHasTime = obs.EndHasTime,
             Location = obs.Location,
             Sighting = obs.Sighting,
             Result = obs.Result,

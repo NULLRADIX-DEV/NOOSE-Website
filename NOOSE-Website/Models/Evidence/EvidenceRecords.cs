@@ -85,7 +85,7 @@ public static class EvidenceRecords
     public static List<EntryView> Moves(IReadOnlyList<EvidenceEntryDisplay> moves, string itemId, int take = int.MaxValue)
     {
         var shown = moves.OrderByDescending(m => m.Entry.Timestamp).Take(take).ToList();
-        var dates = shown.Select(m => RecordEntries.Date(m.Entry.Timestamp)).ToList();
+        var dates = shown.Select(m => RecordEntries.Moment(m.Entry.Timestamp)).ToList();
         return shown.Select((m, i) =>
         {
             var quantity = m.Lines.Where(l => l.ItemId == itemId).Sum(l => l.Quantity);

@@ -64,12 +64,8 @@
     private static string About(ObservationDisplay display)
     {
         var obs = display.Obs;
-        var time = obs.Start.ToLocalTime().ToString("HH:mm");
-        if (obs.End is { } end)
-        {
-            time = $"{time} bis {end.ToLocalTime().ToString(end.ToLocalTime().Date == obs.Start.ToLocalTime().Date ? "HH:mm" : "dd.MM.yyyy HH:mm")}";
-        }
-        return string.Join(", ", new[] { time, display.AgentCodename, display.OrgRoute is null ? null : display.OrgName }
+        var until = obs.End is { } end ? $"bis {PersonEntries.Moment(end, KnownTime.Of(end, obs.EndHasTime))}" : null;
+        return string.Join(", ", new[] { until, display.AgentCodename, display.OrgRoute is null ? null : display.OrgName }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 

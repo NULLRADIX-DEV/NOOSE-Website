@@ -44,7 +44,7 @@ public static class ObservationRules
         var preview = new PreviewView(sighting, null,
         [
             ("Beginn", MonthWords.Moment(obs.Start)),
-            ("Ende", obs.End is { } end ? MonthWords.Moment(end) : string.Empty),
+            ("Ende", obs.End is { } end ? KnownTime.Text(end, KnownTime.Of(end, obs.EndHasTime)) : string.Empty),
             ("Beobachtet von", row.AgentCodename ?? string.Empty),
         ]) { Agents = NamedAgent.Of(obs.ObservingAgentId, row.AgentCodename) };
         return new RowView(obs.Id, WantedPages.Entry(WantedPages.Observations, obs.Id), obs.Person?.Name ?? string.Empty,

@@ -108,7 +108,7 @@ else
             new("Täter", d.PerpetratorName ?? "unbekannt", Href: d.PerpetratorRoute),
             new("Ausgang", AbductionOutcomeDisplay.Name(a.Outcome)),
             new("Zeitpunkt", MonthWords.Moment(a.Timestamp)),
-            new("Freigelassen", a.ReleasedAt is { } released ? MonthWords.Moment(released) : null),
+            new("Freigelassen", a.ReleasedAt is { } released ? KnownTime.Text(released, KnownTime.Of(released, a.ReleaseHasTime)) : null),
             new("Ort", a.Location),
             new("Wahrheitsserum", a.TruthSerum ? "Ja" : "Nein"),
             new("Informationsabfluss", a.InformationLeaked ? LeakSeverityDisplay.Name(a.LeakSeverity) : "keiner dokumentiert"),

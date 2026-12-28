@@ -26,6 +26,7 @@ using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Search;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -494,13 +495,13 @@ public static partial class DossierContextBuilder
         var (meetings, meetingsTotal) = await TakeAsync(
             db.InformantMeetings.AsNoTracking().Where(m => m.InformantId == id)
                 .OrderByDescending(m => m.MeetingDate)
-                .Select(m => new { m.MeetingDate, m.Location, m.Content }), ct);
+                .Select(m => new { m.MeetingDate, m.HasTime, m.Location, m.Content }), ct);
         if (meetingsTotal > 0)
         {
             sb.AppendLine($"— Treffen ({meetingsTotal}) —");
             foreach (var m in meetings)
             {
-                sb.Append("• ").Append(Fmt(m.MeetingDate));
+                sb.Append("• ").Append(m.HasTime == true ? Fmt(m.MeetingDate) : KnownTime.Text(m.MeetingDate, false));
                 if (Free(m.Location) is { Length: > 0 } place)
                 {
                     sb.Append(" [").Append(place).Append(']');
@@ -529,7 +530,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Aktenzeichen", e.CaseNumber);
         Line(sb, "Betroffener Agent", Codename(codenames, e.VictimAgentId));
         Line(sb, "Zeitpunkt", Fmt(e.Timestamp));
-        Line(sb, "Freigelassen", Fmt(e.ReleasedAt));
+        Line(sb, "Freigelassen", e.ReleasedAt is { } released && !KnownTime.Of(released, e.ReleaseHasTime) ? KnownTime.Text(released, false) : Fmt(e.ReleasedAt));
         Line(sb, "Ort", e.Location);
         Line(sb, "Ausgang", AbductionOutcomeDisplay.Name(e.Outcome));
         Line(sb, "Wahrheitsserum", e.TruthSerum);

@@ -105,7 +105,7 @@ public static class FileRecordEntries
         if (history is not null)
         {
             sections[OrgSections.Classification] = history.Select(h => new EntryView(ClassificationDisplay.Name(h.Value),
-                RecordEntries.Date(h.Timestamp), RecordEntries.Plain(h.Justification))).ToList();
+                RecordEntries.Moment(h.Timestamp), RecordEntries.Plain(h.Justification))).ToList();
         }
         if (data.Comments is { } comments)
         {

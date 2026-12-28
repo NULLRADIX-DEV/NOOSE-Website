@@ -185,8 +185,8 @@ else
         }
         _problem = null;
         _titleProblem = string.IsNullOrWhiteSpace(_title) ? "Ohne Titel geht es nicht." : null;
-        _dateProblem = _date is null ? "Ohne Datum geht es nicht." : null;
-        if (_titleProblem is not null || _date is not { } date)
+        _dateProblem = _date is null ? "Ohne Datum geht es nicht." : _time is null ? "Die Uhrzeit fehlt noch." : null;
+        if (_titleProblem is not null || _date is not { } date || _time is not { } time)
         {
             return;
         }
@@ -199,7 +199,7 @@ else
             {
                 Title = _title.Trim(),
                 Kind = _kind,
-                ActivityDate = date.Date + (_time ?? TimeSpan.Zero),
+                ActivityDate = date.Date + time,
                 ContentHtml = await _editor.GetHtmlAsync(),
                 OrgLinks = _orgs.ToList(),
             };

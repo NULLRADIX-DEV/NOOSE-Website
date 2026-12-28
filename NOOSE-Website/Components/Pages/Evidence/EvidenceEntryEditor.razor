@@ -697,6 +697,11 @@ else
             Refuse(3, "Datum ist erforderlich.");
             return;
         }
+        if (_time is null)
+        {
+            Refuse(3, "Die Uhrzeit fehlt noch.");
+            return;
+        }
 
         try
         {

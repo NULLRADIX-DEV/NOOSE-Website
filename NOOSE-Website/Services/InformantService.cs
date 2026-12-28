@@ -247,12 +247,12 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var meetings = await db.InformantMeetings.Where(m => m.InformantId == id)
             .OrderByDescending(m => m.MeetingDate)
-            .Select(m => new { m.Id, m.MeetingDate, m.Location, m.Content, m.CreatedById })
+            .Select(m => new { m.Id, m.MeetingDate, m.HasTime, m.Location, m.Content, m.CreatedById })
             .ToListAsync(cancellationToken);
         var authors = await HandlerDisplayAsync(db, meetings.Where(m => m.CreatedById != null).Select(m => m.CreatedById!), actor.MayRealNameSee(), cancellationToken);
         return meetings
             .Select(m => new InformantMeetingDisplay(m.Id, m.MeetingDate, m.Location, m.Content,
-                m.CreatedById is null ? null : authors.GetValueOrDefault(m.CreatedById), m.CreatedById))
+                m.CreatedById is null ? null : authors.GetValueOrDefault(m.CreatedById), m.CreatedById, m.HasTime == true))
             .ToList();
     }
 
@@ -266,7 +266,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         }
         db.InformantMeetings.Add(new InformantMeeting
         {
-            InformantId = id, MeetingDate = input.MeetingDate, Location = input.Location, Content = input.Content,
+            InformantId = id, MeetingDate = input.MeetingDate, HasTime = input.HasTime, Location = input.Location, Content = input.Content,
         });
         await db.SaveChangesAsync(cancellationToken);
     }

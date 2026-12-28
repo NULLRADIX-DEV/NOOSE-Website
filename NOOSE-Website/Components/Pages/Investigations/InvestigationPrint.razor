@@ -114,7 +114,7 @@ else
                         {
                             <tr>
                                 <td>@e.Number</td><td>@e.Name</td><td><InvestigationText Text="@e.Description" Resolved="_resolved" Plain="true" /></td><td>@(e.Owner ?? "")</td><td>@(e.Officer ?? "")</td>
-                                <td>@InvestigationDisplay.Name(e.Status)</td><td>@(e.SecuredAt?.ToLocalTime().ToString("dd.MM.yyyy") ?? "")</td>
+                                <td>@InvestigationDisplay.Name(e.Status)</td><td>@(e.SecuredAt is { } secured ? KnownTime.Text(secured, e.HasTime) : "")</td>
                             </tr>
                         }
                     </tbody>
@@ -142,7 +142,7 @@ else
                     <table class="druck-felder">
                         <tbody>
                             <tr><th>Vorladung</th><td>@(v.Summons ?? "—")</td></tr>
-                            <tr><th>Datum</th><td>@(v.HeldAt?.ToLocalTime() is { } held ? held.ToString(held.TimeOfDay == TimeSpan.Zero ? "dd.MM.yyyy" : "dd.MM.yyyy HH:mm") : "—")</td></tr>
+                            <tr><th>Datum</th><td>@(v.HeldAt is { } held ? KnownTime.Text(held, KnownTime.Of(held, v.HasTime)) : "—")</td></tr>
                             <tr><th>StA</th><td>@(v.ProsecutorPresent ?? "—")</td></tr>
                             <tr><th>Beamte</th><td>@(v.Officers ?? "—")</td></tr>
                             @if (!string.IsNullOrWhiteSpace(v.ProtocolReference))

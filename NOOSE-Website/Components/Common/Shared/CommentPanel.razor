@@ -195,7 +195,7 @@ else
         var mayDelete = _mayWrite && MayDelete(e.K);
         var menu = _canShareChildren || mayEdit || mayDelete ? Menu(e.K, mayEdit, mayDelete) : null;
         var parts = NoteText.Split(e.Segments);
-        var view = new EntryView(string.Empty, PersonEntries.Date(e.K.CreatedAt),
+        var view = new EntryView(string.Empty, PersonEntries.Moment(e.K.CreatedAt),
             Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"));
         @if (editing)
         {

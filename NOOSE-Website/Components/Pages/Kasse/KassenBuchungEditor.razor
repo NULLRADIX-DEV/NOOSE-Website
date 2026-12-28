@@ -234,7 +234,7 @@ else
         }
         _problem = null;
         _amountProblem = _amount is null ? "Wie viel?" : Projected < 0 ? "Die Kasse darf nie ins Minus." : null;
-        _dateProblem = _date is null ? "Wann war das?" : null;
+        _dateProblem = _date is null ? "Wann war das?" : _time is null ? "Um wie viel Uhr war das?" : null;
         if (_amountProblem is not null || _dateProblem is not null)
         {
             _step = _amountProblem is not null ? 1 : 2;

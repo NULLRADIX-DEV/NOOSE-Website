@@ -4,7 +4,12 @@
 
 <FormSheet Title="Was wurde besprochen?" Verb="Festhalten" Save="SaveAsync" Dirty="@(!string.IsNullOrEmpty(_content) || !string.IsNullOrEmpty(_location))"
            Class="noose-dialog-lang">
-    <MudDatePicker @bind-Date="_date" Label="Datum" DateFormat="dd.MM.yyyy" />
+    <label class="zeig" for="t-zeit">Wann?</label>
+    <WhenInput Id="t-zeit" Clock="true" ClockOptional="true" @bind-Value="_when" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
     <label class="zeig" for="t-ort">Ort</label>
     <input class="feld" id="t-ort" autocomplete="off" @bind="_location" @bind:event="oninput" />
     <MentionInput @ref="_input" @bind-Text="_content" Label="Inhalt oder Meldung" Lines="3" HelperText="@MentionInput.Hint"
@@ -16,14 +21,20 @@
 
     [Parameter, EditorRequired] public string InformantId { get; set; } = string.Empty;
 
-    private DateTime? _date = DateTime.Today;
+    private string _when = KnownTime.Field(DateTime.UtcNow, true);
+    private string? _error;
     private string? _location;
     private string? _content;
     private MentionInput? _input;
 
     private async Task<bool> SaveAsync()
     {
-        await Service.AddMeetingAsync(InformantId, new InformantMeetingInput(_date ?? DateTime.UtcNow, _location, _content),
+        if (KnownTime.Read(_when) is not { } at)
+        {
+            _error = "Wähl den Tag des Treffens.";
+            return false;
+        }
+        await Service.AddMeetingAsync(InformantId, new InformantMeetingInput(at.Utc, _location, _content, at.HasTime),
             (await AuthStateTask).User);
         if (_input is not null)
         {

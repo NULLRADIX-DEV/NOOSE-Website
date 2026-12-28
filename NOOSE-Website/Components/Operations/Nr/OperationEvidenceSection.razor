@@ -77,7 +77,7 @@
     private RenderFragment Row(Card card, int index) => __builder =>
     {
         var p = card.Protocol;
-        var view = new EntryView(OperationEntries.ProtocolTitle(p), RecordEntries.Date(p.SecuredAt),
+        var view = new EntryView(OperationEntries.ProtocolTitle(p), RecordEntries.Moment(p.SecuredAt),
             OperationEntries.ProtocolSubject(p), Scene: OperationEntries.ProtocolScene(p), Large: p.Photos.Count > 0);
         <Entry @key="p.Id" Item="view" Index="index" Tools="@(p.MayEdit || p.MayDelete ? Menu(p) : null)">
             <Below>

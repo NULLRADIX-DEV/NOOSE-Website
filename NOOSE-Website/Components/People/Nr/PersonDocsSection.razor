@@ -118,7 +118,7 @@
         => MentionParser.Parse(doc.Reason).Count > 0 || PersonEntries.Plain(doc.Reason, int.MaxValue) != PersonEntries.Plain(doc.Reason, 120);
 
     private static Scene Sheet(PersonDocDisplay display)
-        => Scenes.Paper("Dok", Title(display), PersonEntries.Date(display.Doc.Timestamp),
+        => Scenes.Paper("Dok", Title(display), PersonEntries.Moment(display.Doc.Timestamp),
             PersonEntries.Plain(display.Doc.ReceivedInformation), false, null);
 
     private List<FactView> Facts(PersonDocDisplay display)

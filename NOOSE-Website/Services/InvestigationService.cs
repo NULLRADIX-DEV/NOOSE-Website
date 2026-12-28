@@ -180,7 +180,7 @@ public partial class InvestigationService(
                 .Where(v => Shows(v.Id))
                 .Select(v => new InvestigationInterrogationView(v.Id, v.InvestigationPersonId, v.Name, v.Role, v.Summons, v.HeldAt, v.Officers,
                     v.ProsecutorPresent, v.Summary, v.ProtocolReference, v.Usable,
-                    v.Entries.OrderBy(e => e.SortOrder).Select(e => new InvestigationQa(e.Question, e.Answer)).ToList())).ToList(),
+                    v.Entries.OrderBy(e => e.SortOrder).Select(e => new InvestigationQa(e.Question, e.Answer)).ToList(), v.HasTime)).ToList(),
             Tasks = !access.CanRead(InvestigationTabs.Tasks) ? [] : await TasksAsync(db, id, Shows, cancellationToken),
             Notes = !access.CanRead(InvestigationTabs.Notes) ? [] : (await db.InvestigationNotes.AsNoTracking()
                     .Where(n => n.InvestigationId == id).OrderByDescending(n => n.CreatedAt).ToListAsync(cancellationToken))
@@ -759,6 +759,7 @@ public partial class InvestigationService(
         row.Officer = Clip(input.Officer, 200);
         row.Status = input.Status;
         row.SecuredAt = input.SecuredAt;
+        row.HasTime = input.SecuredAt is null ? null : input.HasTime;
         return row;
     }
 
@@ -774,6 +775,7 @@ public partial class InvestigationService(
         row.Role = Clip(string.IsNullOrWhiteSpace(input.Role) ? "Zeuge" : input.Role.Trim(), 100)!;
         row.Summons = Clip(input.Summons, 300);
         row.HeldAt = input.HeldAt;
+        row.HasTime = input.HeldAt is null ? null : input.HasTime;
         row.Officers = Clip(input.Officers, 300);
         row.ProsecutorPresent = Clip(input.ProsecutorPresent, 200);
         row.Summary = ClipReferences(input.Summary, SummaryMaxLength);

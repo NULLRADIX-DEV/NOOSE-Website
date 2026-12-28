@@ -1,5 +1,4 @@
 @* One piece of evidence with its pictures. *@
-@using System.Globalization
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -22,8 +21,8 @@
                   MaxLength="@InvestigationService.EvidenceDescriptionMaxLength" MentionSource="MentionSource.InvestigationField"
                   MentionContext="@Detail.Id" />
     <ChoiceChips Label="Status" Choices="Statuses" Value="@_status.ToString()" ValueChanged="PickStatus" />
-    <label class="zeig" for="m-datum">Datum</label>
-    <WhenInput Id="m-datum" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
+    <label class="zeig" for="m-datum">Gesichert am</label>
+    <WhenInput Id="m-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
 
     <div data-einfuegen-zone="1">
         @if (_photos.Count > 0)
@@ -73,8 +72,6 @@
 
     [Parameter] public InvestigationEvidenceView? Initial { get; set; }
 
-    private const string DateField = "yyyy-MM-dd";
-
     private static IReadOnlyList<(string Key, string Label)> Statuses
         => InvestigationDisplay.EvidenceStatuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
 
@@ -98,15 +95,13 @@
         {
             (_id, _name, _description, _owner, _officer, _status) =
                 (e.Id, e.Name, e.Description ?? string.Empty, e.Owner ?? string.Empty, e.Officer ?? string.Empty, e.Status);
-            _date = e.SecuredAt is { } at
-                ? DateTime.SpecifyKind(at, DateTimeKind.Utc).ToLocalTime().ToString(DateField, CultureInfo.InvariantCulture)
-                : string.Empty;
+            _date = e.SecuredAt is { } at ? KnownTime.Field(at, e.HasTime) : string.Empty;
             _photos = e.PhotoList.ToList();
         }
         else
         {
             _officer = Detail.MyName ?? string.Empty;
-            _date = DateTime.Today.ToString(DateField, CultureInfo.InvariantCulture);
+            _date = KnownTime.Field(DateTime.UtcNow, true);
         }
         _officers = InvestigationTexts.OfficerChoices(Detail, [_officer]);
     }
@@ -169,14 +164,12 @@
 
     private async Task<bool> SaveAsync()
     {
-        DateTime? secured = DateTime.TryParseExact(_date, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            ? DateTime.SpecifyKind(day, DateTimeKind.Local).ToUniversalTime()
-            : null;
+        var secured = KnownTime.Read(_date, Initial?.SecuredAt);
         _busy = true;
         try
         {
             _id = await Investigations.SaveEvidenceAsync(Detail.Id, new InvestigationEvidenceInput(_id, _name, _description, _owner,
-                _officer.Length == 0 ? null : _officer, _status, secured), User);
+                _officer.Length == 0 ? null : _officer, _status, secured?.Utc, secured?.HasTime ?? false), User);
             // the entry stands; a picture that fails is named and the rest still go up
             foreach (var file in _pending)
             {

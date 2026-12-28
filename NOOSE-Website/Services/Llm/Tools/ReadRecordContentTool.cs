@@ -18,6 +18,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Llm;
 using NOOSE_Website.Models.Public;
 using NOOSE_Website.Services.Public;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services.Llm.Tools;
 
@@ -319,7 +320,7 @@ public sealed class ReadRecordContentTool(
                     {
                         NamedRecords.Note(nameof(Person), o.Obs.PersonId);
                         var sb = new StringBuilder(Fmt(o.Obs.Start));
-                        if (o.Obs.End is { } end) { sb.Append(" – ").Append(Fmt(end)); }
+                        if (o.Obs.End is { } end) { sb.Append(" – ").Append(KnownTime.Of(end, o.Obs.EndHasTime) ? Fmt(end) : KnownTime.Text(end, false)); }
                         if (Free(o.Obs.Location) is { Length: > 0 } place) { sb.Append(" | ").Append(place); }
                         if (Free(o.Obs.Sighting) is { Length: > 0 } sight) { sb.Append(" | ").Append(sight); }
                         if (Free(o.Obs.Result) is { Length: > 0 } result) { sb.Append(" | Ergebnis: ").Append(result); }
@@ -367,7 +368,7 @@ public sealed class ReadRecordContentTool(
                 return ("Treffen", rows
                     .Select(m =>
                     {
-                        var sb = new StringBuilder(Fmt(m.MeetingDate));
+                        var sb = new StringBuilder(m.HasTime ? Fmt(m.MeetingDate) : KnownTime.Text(m.MeetingDate, false));
                         if (Free(m.Location) is { Length: > 0 } place) { sb.Append(" [").Append(place).Append(']'); }
                         if (Free(m.AuthorName) is { Length: > 0 } author) { sb.Append(' ').Append(Who(author)); }
                         sb.Append(": ").Append(Free(m.Content));

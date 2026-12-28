@@ -55,14 +55,14 @@ public static class ShiftNews
     public static List<ShiftLine> Lines(IReadOnlyList<Notification> mentions, IReadOnlyList<TaskforceActivity> chats,
         IReadOnlyList<WatchedRecord> watched)
         => mentions.Select(n => (n.CreatedAt, Line: new ShiftLine($"n:{n.Id}",
-                new EntryView(n.Title, RecordEntries.Date(n.CreatedAt), "Erwähnung", $"Am {MonthWords.Moment(n.CreatedAt)}.",
+                new EntryView(n.Title, RecordEntries.Moment(n.CreatedAt), "Erwähnung", $"Am {MonthWords.Moment(n.CreatedAt)}.",
                     Scene: Scenes.Scenes.Figure("glocke")), n)))
             .Concat(chats.Select(c => (CreatedAt: c.LastAtUtc, Line: new ShiftLine($"c:{c.TaskforceId}",
-                new EntryView(c.Name, RecordEntries.Date(c.LastAtUtc), Messages(c.Count),
+                new EntryView(c.Name, RecordEntries.Moment(c.LastAtUtc), Messages(c.Count),
                     $"Zuletzt am {MonthWords.Moment(c.LastAtUtc)}{(string.IsNullOrWhiteSpace(c.LastAuthor) ? null : $" von {c.LastAuthor}")}.",
                     $"/taskforces/{c.TaskforceId}?tab=chat", Scene: Scenes.Scenes.Group(null))))))
             .Concat(watched.Where(w => w.Notice is not null).Select(w => (w.Notice!.CreatedAt, Line: new ShiftLine($"w:{w.Notice.Id}",
-                new EntryView(RecordNames.Short(w.Display), RecordEntries.Date(w.Notice.CreatedAt), w.Type is { } type ? RecordTypeDisplay.Name(type) : "Geändert",
+                new EntryView(RecordNames.Short(w.Display), RecordEntries.Moment(w.Notice.CreatedAt), w.Type is { } type ? RecordTypeDisplay.Name(type) : "Geändert",
                     $"Geändert am {MonthWords.Moment(w.Notice.CreatedAt)}.", Scene: Scenes.Scenes.Figure("auge")), w.Notice))))
             .OrderByDescending(x => x.CreatedAt)
             .Select(x => x.Line)
@@ -105,7 +105,7 @@ public static class ShiftNews
     /// <summary>What others changed, the newest first.</summary>
     public static List<ShiftLine> Events(IReadOnlyList<ChronikEvent> events)
     {
-        var dates = events.Select(e => RecordEntries.Date(e.Timestamp)).ToList();
+        var dates = events.Select(e => RecordEntries.Moment(e.Timestamp)).ToList();
         return events.Select((e, i) => new ShiftLine($"e:{i}",
                 new EntryView(e.Name, dates[i], RecordTypeDisplay.Name(e.EntityType),
                     $"{e.Title}, {e.ActorName ?? "System"}, {MonthWords.Moment(e.Timestamp)}.",

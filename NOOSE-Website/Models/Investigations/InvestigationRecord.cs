@@ -177,7 +177,7 @@ public static class InvestigationRecord
             return null;
         }
         var shown = rows?.Take(FileRecordEntries.ChapterLimit).ToList();
-        var dates = shown?.Select(r => RecordEntries.Date(r.At)).ToList() ?? [];
+        var dates = shown?.Select(r => RecordEntries.Moment(r.At)).ToList() ?? [];
         var entries = shown?.Select((r, i) => new EntryView(r.What, dates[i], r.Tab, r.Who ?? "System", Scene: RecordEntries.Path(dates, i)))
             .ToList();
         return new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?", Scenes.Scenes.Figure("schrift"), entries,

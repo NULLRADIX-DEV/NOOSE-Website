@@ -79,7 +79,7 @@
                 <li>
                     <div class="eintrag" data-i="@(levels.Count + j)" data-szene="@Scenes.Steps(names, levels.IndexOf(change.Value)).ToAttribute()">
                         <span class="t">@ClassificationDisplay.Name(change.Value)</span>
-                        <span class="m">@PersonEntries.Date(change.Timestamp)</span>
+                        <span class="m">@PersonEntries.Moment(change.Timestamp)</span>
                         @if (!string.IsNullOrWhiteSpace(change.AgentName))
                         {
                             <span class="s"><AgentLink Id="@change.AgentId" Name="@change.AgentName" /></span>

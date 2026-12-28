@@ -115,7 +115,7 @@
         try
         {
             await Investigations.SaveEvidenceAsync(Detail.Id, new InvestigationEvidenceInput(e.Id, e.Name, e.Description, e.Owner,
-                e.Officer, status, e.SecuredAt), User);
+                e.Officer, status, e.SecuredAt, e.HasTime), User);
             await Changed.InvokeAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)

@@ -13,6 +13,9 @@ public class AbductionInput
 
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     public DateTime? ReleasedAt { get; set; }
+
+    /// <summary>ReleasedAt carries a time of day; null on rows from before.</summary>
+    public bool? ReleaseHasTime { get; set; }
     public string? Location { get; set; }
     public bool TruthSerum { get; set; }
     public bool InformationLeaked { get; set; }

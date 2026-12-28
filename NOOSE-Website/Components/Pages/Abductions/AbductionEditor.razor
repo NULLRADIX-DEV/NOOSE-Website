@@ -61,8 +61,8 @@ else
             <FieldRow Index="3" Scene="Way">
                 <MudDatePicker Label="Datum der Entführung" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
                 <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
-                <MudDatePicker Label="Freigelassen am (optional)" @bind-Date="_releasedDate" DateFormat="dd.MM.yyyy" Clearable="true" />
-                <MudTimePicker Label="Uhrzeit der Freilassung" @bind-Time="_releasedTime" />
+                <MudDatePicker Label="Freigelassen am (optional)" Date="_releasedDate" DateChanged="PickRelease" DateFormat="dd.MM.yyyy" Clearable="true" />
+                <MudTimePicker Label="Uhrzeit der Freilassung (leer, wenn unbekannt)" @bind-Time="_releasedTime" Clearable="true" />
             </FieldRow>
             <FieldRow Index="4" Scene="Way" Label="Ort (optional)" For="e-ort">
                 <input class="feld" id="e-ort" autocomplete="off" @bind="_input.Location" @bind:event="oninput" />
@@ -146,6 +146,7 @@ else
     {
         Timestamp = Moment(_date ?? DateTime.Now, _time),
         ReleasedAt = _releasedDate is { } released ? Moment(released, _releasedTime) : null,
+        ReleaseHasTime = _releasedTime is not null,
         TruthSerum = _input.TruthSerum,
         Outcome = _input.Outcome,
     }, DateTime.UtcNow);
@@ -157,6 +158,16 @@ else
     private string Snapshot => string.Join('\u001f', _input.VictimAgentId, _perpType, _perp?.Id, _date, _time, _releasedDate, _releasedTime,
         _input.Location, _input.TruthSerum, _input.InformationLeaked, _input.LeakCategories, _input.LeakSeverity, _input.Outcome,
         _input.Notes, string.Join(",", _input.Compromises.Select(c => c.TargetId)));
+
+    // now by default
+    private void PickRelease(DateTime? day)
+    {
+        if (_releasedDate is null && day is not null)
+        {
+            _releasedTime ??= DateTime.Now.TimeOfDay;
+        }
+        _releasedDate = day;
+    }
 
     private bool Dirty() => !_load && Snapshot != _start;
     private AbductionInput _input = new();
@@ -245,7 +256,7 @@ else
                 {
                     var rl = rel.ToLocalTime();
                     _releasedDate = rl.Date;
-                    _releasedTime = rl.TimeOfDay;
+                    _releasedTime = KnownTime.Of(rel, a.ReleaseHasTime) ? rl.TimeOfDay : null;
                 }
             }
         }
@@ -312,6 +323,7 @@ else
         _input.PerpetratorId = _perp.Id;
         _input.Timestamp = Moment(_date.Value, _time);
         _input.ReleasedAt = _releasedDate is { } rd ? Moment(rd, _releasedTime) : null;
+        _input.ReleaseHasTime = _releasedTime is not null;
 
         _saving = true;
         try

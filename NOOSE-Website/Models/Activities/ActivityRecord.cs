@@ -83,7 +83,7 @@ public static class ActivityRecord
             grouped ? MonthWords.Month(row.ActivityDate) : null, Picture(row.Orgs, -1),
             new PreviewView(row.Title, null,
             [
-                ("Wann", MonthWords.Moment(row.ActivityDate)),
+                ("Wann", KnownTime.Text(row.ActivityDate, KnownTime.Of(row.ActivityDate, null))),
                 ("Agent", Owner(row.OwnerName)),
                 ("Akten", string.Join(", ", row.Orgs.Select(o => o.DisplayName))),
             ]) { Agents = NamedAgent.Of(row.OwnerId, row.OwnerName) });
@@ -126,7 +126,7 @@ public static class ActivityRecord
         =>
         [
             new("Agent", Owner(view.OwnerName)) { Agents = NamedAgent.Of(view.Activity.CreatedById, view.OwnerName) },
-            new("Wann", MonthWords.Moment(view.Activity.ActivityDate)),
+            new("Wann", KnownTime.Text(view.Activity.ActivityDate, KnownTime.Of(view.Activity.ActivityDate, null))),
             new("Art", view.Activity.Kind),
         ];
 

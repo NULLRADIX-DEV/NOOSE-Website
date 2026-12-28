@@ -87,7 +87,7 @@ public static class ApplicationTopics
 
     private static List<EntryView> Tests(IReadOnlyList<BewerbungTestAssignment> attempts, DateTime now)
         => attempts.OrderByDescending(a => a.CreatedAt)
-            .Select(a => new EntryView(a.Test?.Title ?? "Test", RecordEntries.Date(a.GradedAt ?? a.CompletedAt ?? a.CreatedAt),
+            .Select(a => new EntryView(a.Test?.Title ?? "Test", RecordEntries.Moment(a.GradedAt ?? a.CompletedAt ?? a.CreatedAt),
                 ApplicationOverview.TestLabel(a, now).Replace(" · ", ", "),
                 Scene: a is { GradedAt: not null, FinalMaxPoints: > 0 }
                     ? Ring((int)Math.Round(100.0 * (a.FinalPoints ?? 0) / a.FinalMaxPoints.Value))
@@ -99,7 +99,7 @@ public static class ApplicationTopics
     private static List<EntryView>? Talks(ApplicationTopicData data)
     {
         var lines = (data.Messages ?? []).Take(OverviewTopics.RowLimit - 1)
-            .Select(m => new EntryView(m.Text ?? "Nachricht", RecordEntries.Date(m.At),
+            .Select(m => new EntryView(m.Text ?? "Nachricht", RecordEntries.Moment(m.At),
                 m.FromApplicant ? "Bewerber" : m.Internal ? "Intern" : "An Bewerber", m.FromApplicant ? null : m.AuthorName,
                 Scene: Scenes.Scenes.Figure(m.Internal ? "schrift" : "umschlag"))
             {
@@ -135,7 +135,7 @@ public static class ApplicationTopics
             steps.Add((decided, $"Bewerbung {BewerbungStatusDisplay.Name(b.Status).ToLowerInvariant()}", b.DecidedByName, data.DecisionNote));
         }
         return steps.OrderByDescending(s => s.At)
-            .Select(s => new EntryView(s.Title, RecordEntries.Date(s.At), s.By, s.More))
+            .Select(s => new EntryView(s.Title, RecordEntries.Moment(s.At), s.By, s.More))
             .ToList();
     }
 }

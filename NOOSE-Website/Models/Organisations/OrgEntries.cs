@@ -59,7 +59,7 @@ public static class OrgEntries
         => docs.Take(take).Select((d, i) =>
         {
             var title = RecordEntries.Plain(d.Doc.Reason, 120) ?? "Dok";
-            var date = RecordEntries.Date(d.Doc.Timestamp);
+            var date = RecordEntries.Moment(d.Doc.Timestamp);
             var about = string.Join(", ", new[]
             {
                 d.Doc.Person?.Name, d.Doc.Person?.CaseNumber, $"Ausgang: {MeasureOutcomeDisplay.Name(d.Doc.Outcome)}",
@@ -83,7 +83,7 @@ public static class OrgEntries
         => activities.Take(take)
             .Select(a => new EntryView(a.Title, a.Kind,
                 // a dash stands for an unknown agent
-                string.Join(", ", new[] { a.OwnerName == "—" ? null : a.OwnerName, RecordEntries.Date(a.ActivityDate) }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                string.Join(", ", new[] { a.OwnerName == "—" ? null : a.OwnerName, RecordEntries.Moment(a.ActivityDate, KnownTime.Of(a.ActivityDate, null)) }.Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: $"/aktivitaeten/{a.Id}", Scene: Scenes.Scenes.Figure("lupe")) { Agents = NamedAgent.Of(a.OwnerId, a.OwnerName) })
             .ToList();
 
@@ -110,13 +110,16 @@ public static class OrgEntries
             .ToList();
 
     public static List<EntryView> Photos(IReadOnlyList<OrgPhoto> photos, string entityType)
-        => photos.Select(p => new EntryView(p.Name, p.IsTitle ? "Titelbild" : RecordEntries.Date(p.CreatedAt),
-                Scene: PhotoScene(entityType, p), Large: true))
+        => photos.Select(p => new EntryView(p.Name, p.IsTitle ? "Titelbild" : RecordEntries.Moment(p.CreatedAt),
+                Scene: PhotoScene(entityType, p), Large: true)
+            {
+                Thumb = RecordAvatar.Url(entityType, p.Id) is { } url ? new ThumbView(url) : null,
+            })
             .ToList();
 
     public static Scene PhotoScene(string entityType, OrgPhoto photo)
         => RecordAvatar.Url(entityType, photo.Id) is { } url
-            ? Scenes.Scenes.Photo(url, photo.Name, RecordEntries.Date(photo.CreatedAt))
+            ? Scenes.Scenes.Photo(url, photo.Name, RecordEntries.Moment(photo.CreatedAt))
             : Scenes.Scenes.Figure("gruppe");
 
     /// <summary>The title image inside the line, else the group figure with a head per ten members.</summary>

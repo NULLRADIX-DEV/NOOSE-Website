@@ -19,10 +19,8 @@
     <input class="feld" id="v-rolle" autocomplete="off" maxlength="100" value="@_role" @oninput="e => Set(ref _role, e)" />
     <label class="zeig" for="v-ladung">Vorladung</label>
     <input class="feld" id="v-ladung" autocomplete="off" maxlength="300" value="@_summons" @oninput="e => Set(ref _summons, e)" />
-    <label class="zeig" for="v-datum">Datum</label>
-    <WhenInput Id="v-datum" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
-    <label class="zeig" for="v-zeit">Uhrzeit</label>
-    <input class="feld" id="v-zeit" type="time" value="@_time" @onchange="e => Set(ref _time, e)" />
+    <label class="zeig" for="v-datum">Wann?</label>
+    <WhenInput Id="v-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
     @if (_choices.Count > 0)
     {
         <ChoiceChips Label="Vernehmende Beamte" Multiple="true" Choices="_choices" Values="_officers" Toggled="ToggleOfficer" />
@@ -79,9 +77,6 @@
 
     [Parameter] public InvestigationInterrogationView? Initial { get; set; }
 
-    private const string DateField = "yyyy-MM-dd";
-    private const string TimeField = "HH:mm";
-
     private sealed class Qa
     {
         public string Question { get; set; } = string.Empty;
@@ -94,7 +89,6 @@
     private string _role = "Zeuge";
     private string _summons = string.Empty;
     private string _date = string.Empty;
-    private string _time = string.Empty;
     private HashSet<string> _officers = new(StringComparer.OrdinalIgnoreCase);
     private List<(string Key, string Label)> _choices = [];
     private string _prosecutor = string.Empty;
@@ -118,16 +112,14 @@
             (_summary, _reference, _usable) = (v.Summary ?? string.Empty, v.ProtocolReference ?? string.Empty, v.Usable);
             if (v.HeldAt is { } held)
             {
-                var local = DateTime.SpecifyKind(held, DateTimeKind.Utc).ToLocalTime();
-                _date = local.ToString(DateField, CultureInfo.InvariantCulture);
-                _time = local.TimeOfDay == TimeSpan.Zero ? string.Empty : local.ToString(TimeField, CultureInfo.InvariantCulture);
+                _date = KnownTime.Field(held, KnownTime.Of(held, v.HasTime));
             }
             stored = InvestigationTexts.SplitOfficers(v.Officers);
             _entries = v.Entries.Select(e => new Qa { Question = e.Question, Answer = e.Answer }).ToList();
         }
         else
         {
-            _date = DateTime.Today.ToString(DateField, CultureInfo.InvariantCulture);
+            _date = KnownTime.Field(DateTime.UtcNow, true);
             stored = Detail.MyName is { } me ? [me] : [];
             _entries = [new Qa()];
         }
@@ -228,18 +220,13 @@
 
     private async Task<bool> SaveAsync()
     {
-        DateTime? held = null;
-        if (DateTime.TryParseExact(_date, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-        {
-            var time = TimeSpan.TryParse(_time, CultureInfo.InvariantCulture, out var at) ? at : TimeSpan.Zero;
-            held = DateTime.SpecifyKind(day + time, DateTimeKind.Local).ToUniversalTime();
-        }
+        var held = KnownTime.Read(_date, Initial?.HeldAt);
         // in the order offered, not clicked
         var officers = _choices.Select(c => c.Key).Where(_officers.Contains).ToList();
         await Investigations.SaveInterrogationAsync(Detail.Id, new InvestigationInterrogationInput(Initial?.Id,
-            _personRef.Length == 0 ? null : _personRef, _name, _role, _summons, held, InvestigationTexts.JoinOfficers(officers),
+            _personRef.Length == 0 ? null : _personRef, _name, _role, _summons, held?.Utc, InvestigationTexts.JoinOfficers(officers),
             _prosecutor.Length == 0 ? null : _prosecutor, _summary, _reference, _usable,
-            _entries.Select(e => new InvestigationQa(e.Question, e.Answer)).ToList()), User);
+            _entries.Select(e => new InvestigationQa(e.Question, e.Answer)).ToList(), held?.HasTime), User);
         await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
         return true;
     }

@@ -222,7 +222,7 @@ public static class OperationEntries
     {
         var address = $"/operationen/{Uri.EscapeDataString(operationId)}?tab={OperationSections.Protocols}";
         return protocols.Take(take)
-            .Select(p => new EntryView(ProtocolTitle(p), RecordEntries.Date(p.SecuredAt), ProtocolSubject(p), ProtocolContent(p),
+            .Select(p => new EntryView(ProtocolTitle(p), RecordEntries.Moment(p.SecuredAt), ProtocolSubject(p), ProtocolContent(p),
                 address, Scene: ProtocolScene(p)))
             .ToList();
     }
@@ -316,7 +316,7 @@ public static class OperationEntries
         if (history is not null)
         {
             sections["einstufung"] = history.Select(h => new EntryView(ClassificationDisplay.Name(h.Value),
-                RecordEntries.Date(h.Timestamp), RecordEntries.Plain(h.Justification))).ToList();
+                RecordEntries.Moment(h.Timestamp), RecordEntries.Plain(h.Justification))).ToList();
         }
         if (data.Log is { } log)
         {

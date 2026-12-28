@@ -9,6 +9,7 @@ using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Organisations;
 using NOOSE_Website.Models.Records;
 using NOOSE_Website.Navigation.Shell;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Abductions;
 
@@ -94,6 +95,12 @@ public static class AbductionRules
         {
             return "unbekannt";
         }
+        if (a.ReleasedAt is { } day && !KnownTime.Of(day, a.ReleaseHasTime))
+        {
+            // hour unknown
+            var days = Math.Max(1, MeetingTime.Day(day).DayNumber - MeetingTime.Day(a.Timestamp).DayNumber);
+            return days == 1 ? "1 Tag" : $"{days} Tage";
+        }
         var span = (a.ReleasedAt ?? nowUtc) - a.Timestamp;
         var (count, one, many, since) = span.TotalHours < 48
             ? (Math.Max(1, (int)Math.Round(span.TotalHours)), "Stunde", "Stunden", "Stunden")
@@ -114,7 +121,7 @@ public static class AbductionRules
         words.Add(Duration(a, nowUtc));
         words.Add(a.Outcome == AbductionOutcome.StillHeld
             ? "noch nicht zurück"
-            : $"{AbductionOutcomeDisplay.Name(a.Outcome)}{(a.ReleasedAt is { } at ? $" {MonthWords.Moment(at)}" : "")}");
+            : $"{AbductionOutcomeDisplay.Name(a.Outcome)}{(a.ReleasedAt is { } at ? $" {KnownTime.Text(at, KnownTime.Of(at, a.ReleaseHasTime))}" : "")}");
         var steps = words.Select((w, i) => new Scenes.SceneLabel($"neben still {(i % 2 == 1 ? "u" : "o")}", w)).ToList();
         return Scenes.Scenes.Process(steps, a.Outcome == AbductionOutcome.StillHeld ? steps.Count - 2 : steps.Count - 1);
     }
@@ -250,7 +257,7 @@ public static class AbductionRules
         List<EntryView> course = [];
         if (a.Outcome != AbductionOutcome.StillHeld)
         {
-            course.Add(new(AbductionOutcomeDisplay.Name(a.Outcome), a.ReleasedAt is { } end ? MonthWords.Moment(end) : null, Scene: path));
+            course.Add(new(AbductionOutcomeDisplay.Name(a.Outcome), a.ReleasedAt is { } end ? KnownTime.Text(end, KnownTime.Of(end, a.ReleaseHasTime)) : null, Scene: path));
         }
         if (a.TruthSerum)
         {

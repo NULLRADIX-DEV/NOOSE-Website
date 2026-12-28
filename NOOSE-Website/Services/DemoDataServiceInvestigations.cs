@@ -91,7 +91,7 @@ public partial class DemoDataService
             db.InvestigationEvidence.Add(new InvestigationEvidence
             {
                 InvestigationId = file.Id, Number = ++number, Name = item.Name, Owner = item.Owner, Status = item.Status,
-                Description = item.Description, Officer = "Habicht", SecuredAt = DateTime.UtcNow.Date.AddDays(-18),
+                Description = item.Description, Officer = "Habicht", SecuredAt = DateTime.UtcNow.Date.AddDays(-18).AddHours(9), HasTime = true,
             });
             added++;
         }
@@ -128,7 +128,7 @@ public partial class DemoDataService
         db.InvestigationInterrogations.Add(new InvestigationInterrogation
         {
             InvestigationId = file.Id, InvestigationPersonId = accused.Id, Name = accused.Name, Role = accused.Role,
-            HeldAt = DateTime.UtcNow.Date.AddDays(-6), Officers = "Habicht", Summary = "Schweigt zur Sache.", Usable = false,
+            HeldAt = DateTime.UtcNow.Date.AddDays(-6).AddHours(10), Officers = "Habicht", Summary = "Schweigt zur Sache.", Usable = false,
         });
         added += 4;
 

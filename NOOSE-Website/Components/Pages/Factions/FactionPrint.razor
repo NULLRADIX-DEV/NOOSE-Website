@@ -230,7 +230,7 @@ else
                 {
                     <div class="druck-eintrag">
                         <div class="druck-eintrag-kopf">
-                            <b>@a.ActivityDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</b> · @a.Title
+                            <b>@KnownTime.Text(a.ActivityDate, KnownTime.Of(a.ActivityDate, null))</b> · @a.Title
                             @if (!string.IsNullOrWhiteSpace(a.Kind))
                             {
                                 <text> · @a.Kind</text>

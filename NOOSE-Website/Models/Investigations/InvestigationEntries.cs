@@ -77,14 +77,14 @@ public static class InvestigationEntries
                 Scene: PeopleWeb(detail.People, partner, i)))
             .ToList();
 
-    /// <summary>Number, owner, officer and day of one piece.</summary>
+    /// <summary>Number, owner, officer and moment of one piece.</summary>
     public static string EvidenceLine(InvestigationEvidenceView e)
         => string.Join(", ", new[]
         {
             $"Nr. {e.Number}",
             string.IsNullOrWhiteSpace(e.Owner) ? null : $"Besitzer {e.Owner}",
             string.IsNullOrWhiteSpace(e.Officer) ? null : $"gesichert von {e.Officer}",
-            e.SecuredAt is { } at ? Day(at) : null,
+            e.SecuredAt is { } at ? KnownTime.Text(at, e.HasTime) : null,
         }.Where(x => x is not null));
 
     public static List<EntryView> Evidence(InvestigationDetail detail)
@@ -96,7 +96,7 @@ public static class InvestigationEntries
     public static List<EntryView> Interrogations(InvestigationDetail detail)
         => detail.Interrogations.Select((v, i) =>
         {
-            var when = v.HeldAt is { } at ? Moment(at) : null;
+            var when = v.HeldAt is { } at ? KnownTime.Text(at, KnownTime.Of(at, v.HasTime)) : null;
             var sub = string.Join(", ", new[]
             {
                 v.Role,

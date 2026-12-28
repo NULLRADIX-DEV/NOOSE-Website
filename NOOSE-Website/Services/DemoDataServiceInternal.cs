@@ -796,6 +796,7 @@ public partial class DemoDataService
                 {
                     InformantId = informant.Id,
                     MeetingDate = DateTime.UtcNow.AddDays(-day),
+                    HasTime = true,
                     Location = contact,
                     Content = content,
                 });

@@ -105,7 +105,7 @@ public static class InformantRules
         int take = int.MaxValue)
     {
         var shown = meetings.Take(take).ToList();
-        var dates = shown.Select(m => RecordEntries.Date(m.MeetingDate)).ToList();
+        var dates = shown.Select(m => RecordEntries.Moment(m.MeetingDate, m.HasTime)).ToList();
         return shown.Select((m, i) => new EntryView(string.IsNullOrWhiteSpace(m.Location) ? "Treffen" : m.Location, dates[i],
                 i < contents.Count ? contents[i] : null,
                 string.IsNullOrWhiteSpace(m.AuthorName) ? null : $"erfasst von {m.AuthorName}",

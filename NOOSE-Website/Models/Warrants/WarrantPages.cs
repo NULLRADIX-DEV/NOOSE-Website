@@ -226,7 +226,7 @@ public static class WarrantRecord
         {
             steps.Add(("Abgelaufen", expired, null));
         }
-        var dates = steps.Select(s => RecordEntries.Date(s.At)).ToList();
+        var dates = steps.Select(s => RecordEntries.Moment(s.At)).ToList();
         // only the request itself carries an id
         return steps.Select((s, i) => new EntryView(s.Title, Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i))
             {

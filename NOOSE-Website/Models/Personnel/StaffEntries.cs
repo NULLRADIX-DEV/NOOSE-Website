@@ -24,6 +24,10 @@ public static class StaffEntries
 {
     private static string Local(DateTime utc) => StaffRows.Date(MonthWords.Local(utc));
 
+    // wall clock
+    private static string Entered(DateTime local)
+        => local.ToString(local.TimeOfDay == TimeSpan.Zero ? "dd.MM.yyyy" : "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+
     private static string? Words(params string?[] parts)
     {
         var filled = parts.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
@@ -33,7 +37,7 @@ public static class StaffEntries
     // ---------- career ----------
 
     public static IReadOnlyList<EntryView> Ranks(IReadOnlyList<AgentRankHistory> rows)
-        => rows.Select(r => new EntryView(StaffRecord.RankWords(r), Local(r.Timestamp), r.ActorName, r.Reason, Scene: StaffScenes.Ladder(r.Alt, r.New))).ToList();
+        => rows.Select(r => new EntryView(StaffRecord.RankWords(r), MonthWords.Moment(r.Timestamp), r.ActorName, r.Reason, Scene: StaffScenes.Ladder(r.Alt, r.New))).ToList();
 
     public static EntryView Request(AgentPromotionRequest request, bool demotion, Scene ladder)
         => new($"{(demotion ? PromotionRules.DemotionLabel : PromotionRules.PromotionLabel)} zum {RankDisplay.Name(request.TargetRank)}",
@@ -99,7 +103,7 @@ public static class StaffEntries
             .ToList();
 
     public static IReadOnlyList<EntryView> Evaluations(IReadOnlyList<AgentEvaluation> rows)
-        => rows.Select((e, i) => new EntryView(NumberWords.Start(EvaluationGradeDisplay.Word(e.Grade)), StaffRows.Date(e.EntryDate),
+        => rows.Select((e, i) => new EntryView(NumberWords.Start(EvaluationGradeDisplay.Word(e.Grade)), Entered(e.EntryDate),
                 Words(e.Title == EvaluationRules.DefaultTitle(e.EntryDate) ? null : e.Title, string.IsNullOrWhiteSpace(e.AuthorName) ? null : $"von {e.AuthorName}"),
                 Urgent: EvaluationRules.IsNegative(e.Grade), Scene: StaffScenes.Grades(rows, i)) { Agents = NamedAgent.Of(e.CreatedById, e.AuthorName) })
             .ToList();
@@ -112,7 +116,7 @@ public static class StaffEntries
     // ---------- file ----------
 
     public static IReadOnlyList<EntryView> Notes(IReadOnlyList<AgentNote> notes)
-        => notes.Select(n => new EntryView(n.ArtLabel, StaffRows.Date(n.EntryDate), string.IsNullOrWhiteSpace(n.AuthorName) ? null : $"von {n.AuthorName}",
+        => notes.Select(n => new EntryView(n.ArtLabel, Entered(n.EntryDate), string.IsNullOrWhiteSpace(n.AuthorName) ? null : $"von {n.AuthorName}",
                 Scene: Scenes.Scenes.Figure("schrift")) { Agents = NamedAgent.Of(n.CreatedById, n.AuthorName) })
             .ToList();
 
@@ -162,7 +166,7 @@ public static class StaffEntries
                     (null, { } to) => $"Neu in {DivisionDisplay.Short(to)}",
                     ({ } from, null) => $"Raus aus {DivisionDisplay.Short(from)}",
                     _ => "Wechsel",
-                }, Local(h.At), h.ByName is null ? null : $"durch {h.ByName}", Scene: Scenes.Scenes.Figure("tuer")) { Agents = NamedAgent.Of(h.ById, h.ByName) })
+                }, MonthWords.Moment(h.At), h.ByName is null ? null : $"durch {h.ByName}", Scene: Scenes.Scenes.Figure("tuer")) { Agents = NamedAgent.Of(h.ById, h.ByName) })
             .ToList();
 
     public static IReadOnlyList<EntryView> References(IReadOnlyList<ServiceReferenceRow> rows)

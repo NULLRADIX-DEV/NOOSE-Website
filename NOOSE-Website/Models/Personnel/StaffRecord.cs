@@ -291,6 +291,7 @@ public static class StaffRecord
     /// <summary>What happened lately out of the parts this viewer reads, newest first.</summary>
     public static IReadOnlyList<EntryView> Course(StaffAccess access, StaffRecordData data)
     {
+        var honours = data.Awards.Select(a => a.AwardedOn).ToHashSet();
         var events = new List<(DateTime At, EntryView Entry)>();
         events.AddRange(data.Ranks.Select(r => (r.Timestamp, new EntryView(RankWords(r), null, r.ActorName, RecordEntries.Plain(r.Reason)))));
         events.AddRange(data.Awards.Where(a => !a.IsRevoked).Select(a => (a.AwardedOn, new EntryView($"Geehrt: {a.DecorationName}", null, a.AwardedByName, a.Citation) { Agents = NamedAgent.Of(a.AwardedById, a.AwardedByName) })));
@@ -303,7 +304,8 @@ public static class StaffRecord
             events.AddRange(evaluations.Select(e => (e.EntryDate.ToUniversalTime(), new EntryView($"Beurteilt mit {EvaluationGradeDisplay.Word(e.Grade)}", null, e.AuthorName) { Agents = NamedAgent.Of(e.CreatedById, e.AuthorName) })));
         }
         var shown = events.OrderByDescending(e => e.At).Take(OverviewTopics.RowLimit).ToList();
-        var dates = shown.Select(e => MonthWords.Local(e.At).ToString("dd.MM.yy", CultureInfo.InvariantCulture)).ToList();
+        // honours: day only
+        var dates = shown.Select(e => RecordEntries.Moment(e.At, !honours.Contains(e.At) && KnownTime.Of(e.At, null))).ToList();
         return shown.Select((e, i) => e.Entry with { Meta = dates[i], Scene = Scenes.Scenes.Timeline(dates, i, still: false) }).ToList();
     }
 
