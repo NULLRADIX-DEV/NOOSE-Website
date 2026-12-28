@@ -297,6 +297,7 @@ public class AuditEntityDisplayTests
         SystemSettingKeys.PingDigestLastRun,
         SystemSettingKeys.NooseiAnomalyWatchArmedAt,
         SystemSettingKeys.SearchIndexBackfillDone,
+        SystemSettingKeys.DecidedApplicationCasesClosed,
         SystemSettingKeys.DailyJobLastRunPrefix,
     ];
 

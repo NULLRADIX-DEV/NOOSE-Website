@@ -242,7 +242,8 @@ public sealed class MotionCssScanTests
         offenders.AddRange(Directory.EnumerateFiles(Path.Combine(ProjectDir(), "wwwroot", "js"), "*.js", SearchOption.AllDirectories).Where(p => File.ReadAllText(p).Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(Path.GetFileName)!);
 
-        Assert.Equal(["TestQuestionnaire.razor"], offenders);
+        // the jump to a question scrolls without a glide
+        Assert.Equal(["TestQuestionnaire.razor", "pruefung.js"], offenders);
     }
 
     private const string MarkupPattern = @"</[A-Za-z]|^\s*@(code|page|inject)\b";

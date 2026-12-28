@@ -30,12 +30,14 @@ public sealed class DrugRouteHeadTests : IDisposable
         if (!db.Factions.Any(f => f.Id == "f-1"))
         {
             db.Factions.Add(Seed.Faction("f-1", "Ballas"));
+            db.DrugRouteCategories.Add(new DrugRouteCategory { Id = "kat-1", Name = "Drogen" });
         }
         var route = new DrugRoute
         {
             Id = id,
             CaseNumber = "FIB-DR-2026-" + (++_seq).ToString("0000"),
             Designation = "Route " + id,
+            CategoryId = "kat-1",
             Substance = "Kokain",
             Description = "Beschreibung",
             Findings = "Erkenntnisse",
@@ -255,8 +257,9 @@ public sealed class DrugRouteHeadTests : IDisposable
         head.Remarks = body.Remarks;
 
         HeadAsserts.AllScalarsSeeded(detail, nameof(DrugRoute.IsDeleted), nameof(DrugRoute.DeletedAt), nameof(DrugRoute.DeletedById), nameof(DrugRoute.Stations), nameof(DrugRoute.People));
-        HeadAsserts.SameProperties(detail, head, nameof(DrugRoute.Faction), nameof(DrugRoute));
+        HeadAsserts.SameProperties(detail, head, nameof(DrugRoute.Faction), nameof(DrugRoute.Category), nameof(DrugRoute));
         Assert.Equal(detail.Faction?.Name, head.Faction?.Name);
+        Assert.Equal("Drogen", head.Category?.Name);
         Assert.NotNull(detail.Description);
     }
 }

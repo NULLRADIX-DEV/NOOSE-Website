@@ -128,7 +128,7 @@ internal static class ChildRecords
         "OeffentlichesModul", "Pressemitteilung", "Warnhinweis",
         // ---- catalogues, settings, indexes ----
         "ActivityTemplate", "CaseNumberCounter", "ChangelogEntry", "ChangelogRelease", "CustomFieldDefinition", "Decoration",
-        "DocTemplate", "DocumentTemplate", "EnumLabelOverride", "FinancingItem", "FoodItem", "GlossaryTerm", "HandbookArticle",
+        "DocTemplate", "DocumentTemplate", "DrugRouteCategory", "EnumLabelOverride", "FinancingItem", "FoodItem", "GlossaryTerm", "HandbookArticle",
         "HandbookChapter", "HandbookStep", "KassenBuchungVorlage", "LawBook", "RadioChannel", "RecencyThreshold",
         "RegulationSection", "SearchPhoneticKey", "SearchStemToken", "SystemSetting", "Tag", "ThreatScoreConfig",
     };

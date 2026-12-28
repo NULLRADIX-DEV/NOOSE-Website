@@ -170,9 +170,9 @@ public sealed class AgentLinkTests
             || p.PropertyType == typeof(IReadOnlyList<NamedAgent>)
             || p.Name is "AgentId" or "AuthorId" or "HandlerId" or "CreatedById" or "CitizenId" or "ApplicantId");
 
-    // labels whose value is an agent; a level carries a number instead
+    // labels whose value is an agent; a level carries a number instead, a table column a cell that links itself
     private static readonly Regex Named = new(
-        "new(?: FactView)?\\(\"(?:Leitung|Ermittlungsleitung|Vorgangsleitung|Aktenf\u00fchrung|F\u00fchrung|Bearbeiter|Bearbeitung|Beantragt von|Angefordert von|Gebucht von|Beobachtet von|Geschrieben von|Pate|Agent)\",(?! ?\\d)(?<rest>.*)$",
+        "new(?: FactView)?\\(\"(?:Leitung|Ermittlungsleitung|Vorgangsleitung|Aktenf\u00fchrung|F\u00fchrung|Bearbeiter|Bearbeitung|Beantragt von|Angefordert von|Gebucht von|Beobachtet von|Geschrieben von|Pate|Agent)\",(?! ?(?:\\d|\\w+Cell\\b))(?<rest>.*)$",
         RegexOptions.Compiled | RegexOptions.Multiline);
 
     [Fact]
