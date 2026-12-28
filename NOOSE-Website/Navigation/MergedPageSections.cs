@@ -86,10 +86,6 @@ public static class MergedPageSections
 
     public static readonly string[] Abductions = ["uebersicht", "kompromittiert", "papierkorb"];
 
-    public static readonly string[] Evidence = ["bestand", "eintraege", "papierkorb"];
-
-    public static readonly string[] Warrants = ["uebersicht", "papierkorb"];
-
     public static readonly string[] Tips = ["eingang", "bearbeitung", "erledigt"];
 
     public static readonly string[] KiAssistant = ["chat", "kontingent"];
@@ -120,8 +116,6 @@ public static class MergedPageSections
             ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
             ["/entfuehrungen"] = Abductions,
-            ["/asservatenkammer"] = Evidence,
-            ["/anordnungen"] = Warrants,
             ["/hinweise"] = Tips,
             ["/ki-assistent"] = KiAssistant,
             ["/profil"] = Profile,

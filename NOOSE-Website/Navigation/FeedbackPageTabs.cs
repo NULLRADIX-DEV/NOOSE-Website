@@ -160,7 +160,6 @@ public static class FeedbackPageTabs
     [
         new("bestand", "Bestand"),
         new("eintraege", "Einträge"),
-        new("papierkorb", "Papierkorb"),
     ];
 
     /// <summary>Tabs of a merged hub page, keyed by its route; /papierkorb stays out (runtime kinds from ITrashService).</summary>

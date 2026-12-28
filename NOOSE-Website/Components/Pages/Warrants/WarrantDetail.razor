@@ -1,5 +1,8 @@
 @page "/anordnungen/{Id}"
 @* no internal-only policy: the prosecutor of an investigation reads its warrants; the service decides *@
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
 @inject IWarrantService WarrantService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -7,202 +10,81 @@
 @inject SharesBroadcaster SharesBroadcaster
 @implements IDisposable
 
+@{
+    IReadOnlyList<SectionLink> links = _view is null ? [] : WarrantSections.For(_view.Warrant, _user.IsPartner());
+    var active = links.Count == 0 ? null : WarrantSections.Find(links, Tab);
+}
+
 <PageTitle>@(_view?.Warrant.CaseNumber ?? "Anordnung") · FIB</PageTitle>
+
+<RecordSide Links="links" Active="@(active?.Slug ?? string.Empty)" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
 
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_view is null)
+else if (_view is null || active is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Anordnung nicht gefunden oder nicht zugänglich.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Anordnung nicht gefunden oder nicht zugänglich.</p>
+    </section>
+}
+else if (active.Slug == OrgSections.Overview)
+{
+    var view = _view;
+    <FileOverview @key="@($"{view.Warrant.Id}:ueberblick")" Name="@WarrantRecord.ShortType(view.Warrant.Type)" View="Shown(view)"
+                  Chapters="Chapters(view, links)" Loaded="true" Actions="Actions" />
 }
 else
 {
-    var w = _view.Warrant;
-    <PageHeader Icon="@WarrantTypeDisplay.Icon(w.Type)" Title="@($"{WarrantTypeDisplay.Name(w.Type)} {w.CaseNumber}")"
-                BackHref="@(w.InvestigationId is { } backInv ? $"/ermittlungen/{backInv}" : "/anordnungen")">
-        @* The decision (sign, refuse, cancel) is the main action and stays at every width. Print and delete keep their
-           places between and after it from 960px up; below 960px they move into the ⋮ menu, under the same conditions
-           as their buttons. The d-contents wrappers add no box, so the wide row is the one it always was. *@
-        <Actions>
-            @if (WarrantRules.WasSigned(w))
-            {
-                <div class="d-contents noose-schmal-aus">
-                    <MudTooltip Text="Druckansicht zum Vorzeigen">
-                        <MudIconButton Icon="@Icons.Material.Filled.Print" Href="@($"/anordnungen/{w.Id}/druck")" Target="_blank"
-                                       aria-label="Druckansicht öffnen" />
-                    </MudTooltip>
-                </div>
-            }
-            <WarrantDecisionButtons View="_view" User="_user" Changed="ReloadAsync" />
-            @if (MayDelete)
-            {
-                <div class="d-contents noose-schmal-aus">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete"
-                               OnClick="DeleteAsync">Löschen</MudButton>
-                </div>
-            }
-            @if (WarrantRules.WasSigned(w) || MayDelete)
-            {
-                <HeaderMenu>
-                    @if (WarrantRules.WasSigned(w))
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/anordnungen/{w.Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                    }
-                    @if (MayDelete)
-                    {
-                        @if (WarrantRules.WasSigned(w))
-                        {
-                            <MudDivider Class="my-1" />
-                        }
-                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                    }
-                </HeaderMenu>
-            }
-        </Actions>
-    </PageHeader>
-
-    <MudAlert Severity="@BannerSeverity" Variant="Variant.Outlined" Dense="true" Class="mb-4">@Banner</MudAlert>
-
-    <RecordSectionRail>
-        <RecordSection Slug="anordnung" Label="Anordnung" Icon="@Icons.Material.Filled.Description">
-            <MudGrid>
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Status</MudText>
-                    <div><WarrantStateChip State="_view.State" /></div>
-                </MudItem>
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Betroffene Person</MudText>
-                    <MudText Typo="Typo.body1">
-                        @if (_user.IsPartner())
-                        {
-                            @_view.PersonName
-                        }
-                        else
-                        {
-                            <MudLink Href="@($"/personen/{w.PersonId}")">@_view.PersonName</MudLink>
-                        }
-                        <span class="mud-text-secondary ml-1">@_view.PersonCaseNumber</span>
-                    </MudText>
-                </MudItem>
-                @if (w.InvestigationId is { } investigationId)
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Ermittlung</MudText>
-                        <MudText Typo="Typo.body1"><MudLink Href="@($"/ermittlungen/{investigationId}")">@(_view.InvestigationLabel ?? "Zur Ermittlungsakte")</MudLink></MudText>
-                    </MudItem>
-                }
-                else
-                {
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Vorgang</MudText>
-                    <MudText Typo="Typo.body1">
-                        @if (w.CaseId is { } caseId)
-                        {
-                            <MudLink Href="@($"/vorgaenge/{caseId}")">@(_view.CaseTitle ?? "Vorgang")</MudLink>
-                            <span class="mud-text-secondary ml-1">@_view.CaseCaseNumber</span>
-                        }
-                        else
-                        {
-                            <text>—</text>
-                        }
-                    </MudText>
-                </MudItem>
-                }
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Gültigkeit</MudText>
-                    <MudText Typo="Typo.body1">
-                        @if (w.ValidFrom is { } from && w.ValidUntil is { } until)
-                        {
-                            @($"{from.ToLocalTime():dd.MM.yyyy HH:mm} bis {until.ToLocalTime():dd.MM.yyyy HH:mm}")
-                        }
-                        else
-                        {
-                            @($"{WarrantRules.ValidityLabel(w.ValidityDays)} ab Unterschrift (beantragt)")
-                        }
-                    </MudText>
-                </MudItem>
-                <MudItem xs="12">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Gegenstand</MudText>
-                    <MudText Typo="Typo.body1" Style="white-space:pre-line;">@w.Subject</MudText>
-                </MudItem>
-                <MudItem xs="12">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Rechtsgrundlage</MudText>
-                    @foreach (var line in WarrantRules.LegalBasisLines(w))
-                    {
-                        <MudText Typo="Typo.body1">@line</MudText>
-                    }
-                    @if (_view.Laws is { Count: > 0 } laws)
-                    {
-                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-1">
-                            @foreach (var law in laws)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@Icons.Material.Filled.Gavel"
-                                         Href="@($"/gesetze/{law.Id}")">Im Gesetzbuch öffnen: @law.Label</MudChip>
-                            }
-                        </MudStack>
-                    }
-                </MudItem>
-                <MudItem xs="12">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Begründung (intern, nicht auf dem Papier)</MudText>
-                    <MudText Typo="Typo.body2" Style="white-space:pre-line;">@w.Justification</MudText>
-                </MudItem>
-            </MudGrid>
-        </RecordSection>
-        <RecordSection Slug="verlauf" Label="Verlauf" Icon="@Icons.Material.Filled.History">
-            <MudTimeline TimelinePosition="TimelinePosition.Start">
-                <MudTimelineItem Color="Color.Info" Size="Size.Small">
-                    <MudText Typo="Typo.body2"><strong>Beantragt</strong> von @(w.RequesterName ?? "—")</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@w.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                </MudTimelineItem>
-                @if (w.DecidedAt is { } decided)
-                {
-                    <MudTimelineItem Color="@(w.Status == WarrantStatus.Rejected ? Color.Error : Color.Success)" Size="Size.Small">
-                        <MudText Typo="Typo.body2">
-                            <strong>@(w.Status == WarrantStatus.Rejected ? "Abgelehnt" : "Unterzeichnet")</strong>
-                            von @(w.DeciderName ?? "—")@(w.DeciderRank is { } rank ? $", {RankDisplay.Name(rank)}" : string.Empty)@(w.DeciderFunction is { } function ? $", {function}" : string.Empty)
-                        </MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@decided.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                        @if (!string.IsNullOrWhiteSpace(w.DecisionNote))
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;">@w.DecisionNote</MudText>
-                        }
-                    </MudTimelineItem>
-                }
-                @if (w.CancelledAt is { } cancelled)
-                {
-                    <MudTimelineItem Color="Color.Warning" Size="Size.Small">
-                        <MudText Typo="Typo.body2"><strong>Aufgehoben</strong> von @(w.CancelledByName ?? "—")</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@cancelled.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                        @if (!string.IsNullOrWhiteSpace(w.CancellationReason))
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;">@w.CancellationReason</MudText>
-                        }
-                    </MudTimelineItem>
-                }
-                @if (_view.State == WarrantState.Expired && w.ValidUntil is { } expired)
-                {
-                    <MudTimelineItem Color="Color.Default" Size="Size.Small">
-                        <MudText Typo="Typo.body2"><strong>Abgelaufen</strong></MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@expired.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                    </MudTimelineItem>
-                }
-            </MudTimeline>
-        </RecordSection>
-        @if (!_user.IsPartner())
+    var view = _view;
+    var w = view.Warrant;
+    <div @key="@($"{w.Id}:{active.Slug}")">
+        @if (active.Slug == WarrantSections.Paper)
         {
-            <RecordSection Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.Link">
-                <RecordLinksPanel @key="Id" EntityType="@nameof(Warrant)" EntityId="@Id" User="@_user" />
-            </RecordSection>
+            <SectionPage Key="@active.Slug" Name="@active.Name" Heading="@active.Question" Scene="WarrantRecord.Paper(view)">
+                <FactGrid Facts="PaperFacts(view)" />
+                <h2 class="klein">Gegenstand</h2>
+                <p class="lead" style="white-space:pre-line">@w.Subject</p>
+                <h2 class="klein">Rechtsgrundlage</h2>
+                @foreach (var line in WarrantRules.LegalBasisLines(w))
+                {
+                    <p class="lead">@line</p>
+                }
+                @if (view.Laws is { Count: > 0 } laws)
+                {
+                    <p class="weiter">
+                        @foreach (var law in laws)
+                        {
+                            <a href="@($"/gesetze/{law.Id}")">Im Gesetzbuch öffnen: @law.Label</a>
+                        }
+                    </p>
+                }
+                <h2 class="klein">Begründung (intern, nicht auf dem Papier)</h2>
+                <p class="lead" style="white-space:pre-line">@w.Justification</p>
+            </SectionPage>
         }
-    </RecordSectionRail>
+        else if (active.Slug == WarrantSections.Course)
+        {
+            <SectionPage Key="@active.Slug" Name="@active.Name" Heading="@active.Question" Scene="WarrantRecord.Paper(view)">
+                <EntryList Items="WarrantRecord.Course(view)" />
+            </SectionPage>
+        }
+        else
+        {
+            <RecordLinkedSection Link="active" EntityType="@nameof(Warrant)" EntityId="@w.Id" User="_user" AddWord="Akte verknüpfen"
+                                 Empty="Noch nichts verknüpft." />
+        }
+    </div>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
@@ -214,24 +96,63 @@ else
     // computed by the service per warrant
     private bool MayDelete => _view?.MayDelete == true;
 
-    private string Banner => _view is not { } v ? string.Empty : v.State switch
-    {
-        WarrantState.Requested => v.Warrant.InvestigationId is null
-            ? "Wartet auf die Unterschrift der Führung. Bis dahin gilt nichts und es gibt kein Papier."
-            : "Wartet auf die Unterschrift der FIB-Führung oder des zuständigen Staatsanwalts. Bis dahin gilt nichts und es gibt kein Papier.",
-        WarrantState.Valid => $"Gültig bis {v.Warrant.ValidUntil?.ToLocalTime():dd.MM.yyyy HH:mm}. Das Papier darf vorgezeigt werden.",
-        WarrantState.Expired => $"Abgelaufen am {v.Warrant.ValidUntil?.ToLocalTime():dd.MM.yyyy HH:mm}. Das Papier gilt nicht mehr.",
-        WarrantState.Cancelled => $"Aufgehoben am {v.Warrant.CancelledAt?.ToLocalTime():dd.MM.yyyy HH:mm}. Das Papier gilt nicht mehr.",
-        WarrantState.Rejected => "Abgelehnt. Diese Anordnung ist nie in Kraft getreten.",
-        _ => string.Empty,
-    };
+    private FileView Shown(WarrantView view)
+        => new(WarrantRecord.Paper(view), $"{WarrantTypeDisplay.Name(view.Warrant.Type)} {view.Warrant.CaseNumber}",
+            WarrantRecord.Banner(view), WarrantRecord.Facts(view, _user.IsPartner()));
 
-    private Severity BannerSeverity => _view?.State switch
+    private IReadOnlyList<FileChapter> Chapters(WarrantView view, IReadOnlyList<SectionLink> links)
     {
-        WarrantState.Valid => Severity.Success,
-        WarrantState.Requested => Severity.Info,
-        WarrantState.Rejected => Severity.Error,
-        _ => Severity.Warning,
+        List<SectionLink> To(string slug, string name) => links.Where(l => l.Slug == slug).Select(l => l with { Name = name }).ToList();
+        var course = WarrantRecord.Course(view);
+        course.Reverse();
+        return
+        [
+            new("papier", "Auf dem Papier", "Was steht darauf?", WarrantRecord.Paper(view),
+                WarrantRecord.OnPaper(view, _user.IsPartner()), string.Empty, To(WarrantSections.Paper, "Ganze Anordnung")),
+            new("verlauf", "Zuletzt passiert", "Was ist zuletzt passiert?", course[0].Scene ?? Scenes.Figure("unterschrift"), course,
+                string.Empty, To(WarrantSections.Course, "Ganzer Verlauf")),
+            new("begruendung", "Begründung", "Warum wurde sie beantragt?", Scenes.Figure("schrift"), [], string.Empty,
+                To(WarrantSections.Paper, "Ganze Begründung"), RecordEntries.Plain(view.Warrant.Justification, 280)),
+        ];
+    }
+
+    private IReadOnlyList<FactView> PaperFacts(WarrantView view)
+    {
+        var w = view.Warrant;
+        var partner = _user.IsPartner();
+        return
+        [
+            new("Status", WarrantStateDisplay.Name(view.State)),
+            new("Betroffene Person", $"{view.PersonName} {view.PersonCaseNumber}", Href: partner ? null : $"/personen/{w.PersonId}"),
+            new("Ermittlung", w.InvestigationId is null ? null : view.InvestigationLabel ?? "Zur Ermittlungsakte",
+                Href: w.InvestigationId is { } investigation ? $"/ermittlungen/{investigation}" : null),
+            new("Vorgang", w.InvestigationId is null && w.CaseId is not null
+                    ? $"{view.CaseTitle ?? "Vorgang"} {view.CaseCaseNumber}"
+                    : null,
+                Href: w.CaseId is { } caseId ? $"/vorgaenge/{caseId}" : null),
+            new("Gültigkeit", WarrantRecord.Validity(w)),
+        ];
+    }
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_view is not { } view)
+        {
+            return;
+        }
+        <div class="taten">
+            <WarrantDecisionButtons View="view" User="_user" Changed="ReloadAsync" />
+            @if (WarrantRules.WasSigned(view.Warrant))
+            {
+                <a class="knopf zwei" href="@($"{WarrantSections.Address(view.Warrant.Id)}/druck")" target="_blank">Druckansicht</a>
+            }
+            @if (MayDelete)
+            {
+                <MoreMenu>
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </MoreMenu>
+            }
+        </div>
     };
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
