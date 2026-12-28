@@ -162,7 +162,7 @@ public sealed class SectionPoliciesTests
         var pages = RailPages();
 
         // no empty scan
-        foreach (var route in new[] { "/einstellungen", "/tickets", "/dienstverordnung" })
+        foreach (var route in new[] { "/einstellungen", "/dienstverordnung" })
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }

@@ -30,8 +30,7 @@ public sealed class TextDraftScanTests
         ["Staff/Nr/TerminationSheet.razor#_reason"] = "decision reason",
         ["Pages/Recruiting/Shared/BewerbungMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
         ["Pages/Tickets/Shared/InternalTicketOpenDialog.razor#_text"] = "also opened from the citizen portal, which keeps nothing in the browser",
-        ["Pages/Tickets/Shared/TicketCloseDialog.razor#_note"] = "decision note",
-        ["Pages/Tickets/Shared/TicketMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
+        ["LeadDesk/Nr/TicketThread.razor#_editText"] = "correction of a sent message that stays in the thread",
     };
 
     private static string ComponentsRoot([CallerFilePath] string here = "")

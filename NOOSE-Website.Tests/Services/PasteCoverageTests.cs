@@ -116,7 +116,7 @@ public sealed class PasteCoverageTests
     [Fact]
     public void TicketThread_OwnsItsPasteZone()
     {
-        var panel = RazorFiles().Single(f => f.Name == "TicketMessagePanel.razor").Text;
+        var panel = RazorFiles().Single(f => f.Name == "TicketThread.razor").Text;
         var picker = RazorFiles().Single(f => f.Name == "ImageAttachmentPicker.razor").Text;
 
         // two threads share pages

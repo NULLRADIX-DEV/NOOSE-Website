@@ -226,15 +226,6 @@ public sealed class PageHeaderScanTests
             "SavedViewButton | ",
             "Tune | ",
         ],
-        ["Components/Pages/Tickets/TicketsDetail.razor"] =
-        [
-            "Category | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
-            "Delete | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
-            "Flag | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
-            "FolderSpecial | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
-            "LowPriority | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
-            "PersonSearch | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
-        ],
     };
 
     private static readonly Regex Tag = new(@"<(?<name>[A-Za-z][\w.]*)\b(?<attrs>(?:""[^""]*""|[^>""])*)>", RegexOptions.Compiled);

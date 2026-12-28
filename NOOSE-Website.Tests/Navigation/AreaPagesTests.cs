@@ -7,7 +7,7 @@ using NOOSE_Website.Navigation;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>Who gets which page of cash, funding, food and absences, held against the real policies.</summary>
+/// <summary>Who gets which page of cash, funding, food, absences, accounts and tickets, held against the real policies.</summary>
 public sealed class AreaPagesTests
 {
     private static readonly IAuthorizationService Authorization = new ServiceCollection()
@@ -33,6 +33,8 @@ public sealed class AreaPagesTests
         "/kasse" => AreaPages.Cash,
         "/finanzierungen" => AreaPages.Financing,
         "/verpflegung" => AreaPages.Food,
+        "/admin/agenten" => AreaPages.Accounts,
+        "/tickets" => AreaPages.Tickets,
         _ => AreaPages.Absences,
     };
 
@@ -41,6 +43,8 @@ public sealed class AreaPagesTests
     [InlineData("/finanzierungen")]
     [InlineData("/verpflegung")]
     [InlineData("/abmeldungen")]
+    [InlineData("/admin/agenten")]
+    [InlineData("/tickets")]
     public async Task The_side_list_and_the_policy_map_give_the_same_answer(string address)
     {
         var area = Area(address);
@@ -74,6 +78,12 @@ public sealed class AreaPagesTests
     [InlineData("/verpflegung", nameof(Supervision), "alle,katalog,limits,statistik,papierkorb")]
     [InlineData("/abmeldungen", nameof(Trainee), "team,meine")]
     [InlineData("/abmeldungen", nameof(Leader), "team,meine,uebersicht,anwesenheit,papierkorb")]
+    [InlineData("/tickets", nameof(Trainee), "beteiligt")]
+    [InlineData("/tickets", nameof(Approver), "beteiligt")]
+    [InlineData("/tickets", nameof(Leader), "antwort,offen,bearbeitung,wartet,geschlossen,beteiligt")]
+    [InlineData("/tickets", nameof(Supervision), "antwort,offen,bearbeitung,wartet,geschlossen,beteiligt")]
+    [InlineData("/admin/agenten", nameof(Leader), "aktiv,gesperrt,teamleitung,partner,gekuendigt")]
+    [InlineData("/admin/agenten", nameof(Supervision), "aktiv,gesperrt,teamleitung,partner,gekuendigt")]
     public void The_side_list_holds_what_the_viewer_may_open(string address, string viewer, string tabs)
         => Assert.Equal(tabs.Split(','), Area(address).Links(string.Empty, Viewer(viewer)).Select(l => l.Slug));
 
@@ -82,6 +92,8 @@ public sealed class AreaPagesTests
     [InlineData("/finanzierungen")]
     [InlineData("/verpflegung")]
     [InlineData("/abmeldungen")]
+    [InlineData("/admin/agenten")]
+    [InlineData("/tickets")]
     public void A_partner_gets_no_page_at_all(string address)
     {
         var area = Area(address);
@@ -99,6 +111,9 @@ public sealed class AreaPagesTests
         Assert.Equal(AreaPages.Mine, AreaPages.Food.Known(AreaPages.Limits, Trainee));
         Assert.Equal(AreaPages.Team, AreaPages.Absences.Known(AreaPages.Filed, Trainee));
         Assert.Equal(AreaPages.Team, AreaPages.Absences.Known(AreaPages.Attendance, Trainee));
+        // without the desk only the own tickets
+        Assert.Equal("beteiligt", AreaPages.Tickets.Known("offen", Trainee));
+        Assert.Equal("beteiligt", AreaPages.Tickets.Known(null, Approver));
         // the pages of other areas neither
         Assert.Null(AreaPages.Cash.Elsewhere(AreaPages.Trash, Trainee));
         Assert.Equal(AreaPages.GreenCash, AreaPages.Cash.Known(AreaPages.Trash, Leader));

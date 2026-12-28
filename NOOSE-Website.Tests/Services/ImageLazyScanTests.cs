@@ -9,7 +9,6 @@ public sealed partial class ImageLazyScanTests
     private static readonly Dictionary<string, string> Exceptions = new()
     {
         ["MyProfil.razor"] = "own profile head above the fold",
-        ["Shares.razor"] = "single pending avatar in a dialog",
         ["EvidenceItemEditor.razor"] = "editor preview above the fold",
         ["WantedProfile.razor"] = "public profile head above the fold",
         ["Landing.razor"] = "public landing above the fold",
