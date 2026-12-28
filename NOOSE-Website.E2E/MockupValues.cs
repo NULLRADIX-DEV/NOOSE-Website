@@ -127,6 +127,28 @@ public static class MockupValues
         new("/parteien/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/parteien/{id}", ".fakten dd", Inter, 16, "560", Near),
 
+        new("/drogenrouten", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/drogenrouten", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/drogenrouten", ".zeile .stufe", Inter, 15, "400"),
+        new("/drogenrouten", ".zeile .wo", Inter, 15, "400"),
+        new("/drogenrouten", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/drogenrouten/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/drogenrouten/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/drogenrouten/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/drogenrouten/{id}", ".fakten dd", Inter, 16, "560", Near),
+
+        new("/vorgaenge", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/vorgaenge", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/vorgaenge", ".zeile .stufe", Inter, 15, "400"),
+        new("/vorgaenge", ".zeile .wo", Inter, 15, "400"),
+        new("/vorgaenge", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/vorgaenge/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/vorgaenge/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/vorgaenge/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/vorgaenge/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

@@ -91,6 +91,13 @@ public sealed class RecordBatchTests
         Assert.Contains("new EntryView(\"Tags\"",
             File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgOverview.razor")), StringComparison.Ordinal);
         showing.UnionWith(["Faction", "PersonGroup", "Party"]);
+        // cases and drug routes the same way
+        foreach (var page in new[] { Path.Combine("Cases", "CaseDetail.razor"), Path.Combine("DrugRoutes", "DrugRouteDetail.razor") })
+        {
+            Assert.Contains("FileRecordEntries.TagEntry(tags)",
+                File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Pages", page)), StringComparison.Ordinal);
+        }
+        showing.UnionWith(["Case", "DrugRoute"]);
         Assert.Subset(showing, RecordBatch.Taggable.ToHashSet());
     }
 

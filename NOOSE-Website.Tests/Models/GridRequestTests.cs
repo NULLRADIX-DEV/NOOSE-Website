@@ -1,6 +1,7 @@
 using NOOSE_Website.Models.Lists;
 using MudBlazor;
 using NOOSE_Website.Components.Common.Shared;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Tests.Models;
 
@@ -77,26 +78,28 @@ internal static class SortKeyScan
 public class CasesListSortKeyTests
 {
     [Fact]
-    public void Every_property_column_has_a_sort_key()
-        => SortKeyScan.EveryPropertyColumnHasKey("Cases", "CasesList.razor", "CaseListRow");
+    public void Every_order_names_a_key_of_the_list_query()
+        => OrderKeyScan.Check("CaseService.cs", CaseListOrders.All.SelectMany(o => CaseListOrders.Sorts(o.Key)));
 }
 
 public class GroupsListSortKeyTests
 {
     [Fact]
-    public void Every_order_names_a_key_of_the_list_query() => OrderKeyScan.Check("PersonGroupService.cs");
+    public void Every_order_names_a_key_of_the_list_query()
+        => OrderKeyScan.Check("PersonGroupService.cs", OrgListOrders.All.SelectMany(o => OrgListOrders.Sorts(o.Key)));
 }
 
 public class PartiesListSortKeyTests
 {
     [Fact]
-    public void Every_order_names_a_key_of_the_list_query() => OrderKeyScan.Check("PartyService.cs");
+    public void Every_order_names_a_key_of_the_list_query()
+        => OrderKeyScan.Check("PartyService.cs", OrgListOrders.All.SelectMany(o => OrgListOrders.Sorts(o.Key)));
 }
 
 internal static class OrderKeyScan
 {
     // the rebuilt lists have orders instead of sortable columns
-    public static void Check(string service)
+    public static void Check(string service, IEnumerable<ListSort> sorts)
     {
         var dir = AppContext.BaseDirectory;
         while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Services", service)))
@@ -106,7 +109,7 @@ internal static class OrderKeyScan
         Assert.NotNull(dir);
         var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Services", service));
 
-        var keys = OrgListOrders.All.SelectMany(o => OrgListOrders.Sorts(o.Key)).Select(s => s.Key).ToList();
+        var keys = sorts.Select(s => s.Key).ToList();
 
         Assert.NotEmpty(keys);
         Assert.All(keys, key => Assert.Contains($".Add(\"{key}\",", text));
@@ -116,8 +119,8 @@ internal static class OrderKeyScan
 public class DrugRoutesListSortKeyTests
 {
     [Fact]
-    public void Every_property_column_has_a_sort_key()
-        => SortKeyScan.EveryPropertyColumnHasKey("DrugRoutes", "DrugRoutesList.razor", "DrugRouteListRow");
+    public void Every_order_names_a_key_of_the_list_query()
+        => OrderKeyScan.Check("DrugRouteService.cs", DrugRouteListOrders.All.SelectMany(o => DrugRouteListOrders.Sorts(o.Key)));
 }
 
 public class AgentActivityListSortKeyTests

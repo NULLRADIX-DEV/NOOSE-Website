@@ -36,7 +36,7 @@ public sealed class PasteCoverageTests
 
     [Theory]
     [InlineData("PublicLeadershipPanel.razor", "@foreach (var row in _rows)", "row.AgentId")]
-    [InlineData("DrugRouteStationsPanel.razor", "@foreach (var s in _stations)", "s.Id")]
+    [InlineData("RouteStationsSection.razor", "@foreach (var s in _stations)", "s.Id")]
     [InlineData("EvidenceEntryEditor.razor", "@foreach (var line in _input.Lines)", "line")]
     public void EveryRow_HasItsOwnZone(string file, string loop, string key)
     {
@@ -102,7 +102,7 @@ public sealed class PasteCoverageTests
     [InlineData("MyProfil.razor")]
     [InlineData("SystemSettingsPanel.razor")]
     [InlineData("PublicLeadershipPanel.razor")]
-    [InlineData("DrugRouteStationsPanel.razor")]
+    [InlineData("RouteStationsSection.razor")]
     [InlineData("PresentationEditor.razor")]
     [InlineData("EvidenceEntryEditor.razor")]
     public void ReplacingSpot_NeedsAClick(string file)

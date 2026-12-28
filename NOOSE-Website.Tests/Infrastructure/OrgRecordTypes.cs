@@ -2,29 +2,39 @@ using System.Text.RegularExpressions;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>The organisation records place a panel once, for whichever type their page names; source scans ask here.</summary>
+/// <summary>The shared records place a panel once, for whichever type their page names; source scans ask here.</summary>
 public static class OrgRecordTypes
 {
-    private static readonly string[] Shared = ["OrgRecordFrame.razor", "OrgSectionView.razor"];
-
-    /// <summary>The CLR type names behind a panel of the shared record; empty when it places none.</summary>
+    /// <summary>The CLR type names behind a panel of a shared record; empty when none places it.</summary>
     /// <param name="root">The web project.</param>
     public static IReadOnlyList<string> Placed(string root, string component)
     {
-        var folder = Path.Combine(root, "Components", "Organisations", "Nr");
-        var placement = new Regex($"<{component}\\b[^>]*EntityType=\"@Kind\\.EntityType\"");
-        if (!Shared.Any(f => placement.IsMatch(File.ReadAllText(Path.Combine(folder, f)))))
+        var components = Path.Combine(root, "Components");
+        var organisations = Path.Combine(components, "Organisations", "Nr");
+        var files = Path.Combine(components, "Records", "Nr");
+        var frames = new (string[] Shared, string[] Pages)[]
         {
-            return [];
-        }
+            ([Path.Combine(organisations, "OrgRecordFrame.razor"), Path.Combine(organisations, "OrgSectionView.razor")],
+            [
+                Path.Combine(components, "Pages", "Factions", "FactionDetail.razor"),
+                Path.Combine(organisations, "GroupRecordSource.cs"),
+                Path.Combine(organisations, "PartyRecordSource.cs"),
+            ]),
+            ([Path.Combine(files, "FileRecordFrame.razor"), Path.Combine(files, "FileSharedSection.razor")],
+            [
+                Path.Combine(components, "Pages", "Cases", "CaseDetail.razor"),
+                Path.Combine(components, "Pages", "DrugRoutes", "DrugRouteDetail.razor"),
+            ]),
+        };
+        // the head actions are one block both frames place
+        var actions = Regex.IsMatch(File.ReadAllText(Path.Combine(components, "Common", "Nr", "RecordActions.razor")),
+            $"<{component}\\b[^>]*EntityType=\"@EntityType\"");
+        var placement = new Regex($"<{component}\\b[^>]*EntityType=\"@(Kind\\.)?EntityType\"");
 
-        string[] pages =
-        [
-            Path.Combine(root, "Components", "Pages", "Factions", "FactionDetail.razor"),
-            Path.Combine(folder, "GroupRecordSource.cs"),
-            Path.Combine(folder, "PartyRecordSource.cs"),
-        ];
-        return pages.Select(p => Regex.Match(File.ReadAllText(p), @"string EntityType => nameof\((\w+)\);").Groups[1].Value)
+        return frames
+            .Where(f => actions || f.Shared.Any(s => placement.IsMatch(File.ReadAllText(s))))
+            .SelectMany(f => f.Pages)
+            .Select(p => Regex.Match(File.ReadAllText(p), @"string EntityType => nameof\((\w+)\);").Groups[1].Value)
             .Where(t => t.Length > 0)
             .ToList();
     }

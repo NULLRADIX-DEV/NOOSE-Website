@@ -215,42 +215,12 @@ public sealed class PageHeaderScanTests
             "PlayArrow | else von else von if (_load), if (_view is null) > if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))",
             "Print | else von else von if (_load), if (_view is null) > if (DisciplinaryRules.IsClosed(row.Status))",
         ],
-        ["Components/Pages/Cases/CaseDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_case is null) > Policy @Policies.WriteAccess > if (!_case.IsArchived)",
-            "ChannelShareButton | else von else von if (_load), if (_case is null) > if (!_isPartner) > if (_header is not null)",
-            "Delete | else von else von if (_load), if (_case is null) > Policy @Policies.Leadership",
-            "DossierExportButton | else von else von if (_load), if (_case is null)",
-            "FollowButton | else von else von if (_load), if (_case is null) > if (!_isPartner)",
-            "JobCreateButton | else von else von if (_load), if (_case is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_case is null) > Policy @Policies.WriteAccess",
-            "Platzhalter | else von else von if (_load), if (_case is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | else von else von if (_load), if (_case is null)",
-        ],
-        ["Components/Pages/Cases/CasesList.razor"] =
-        [
-            "Delete | Policy @Policies.Leadership",
-            "ListExportButton | ",
-            "SavedViewButton | ",
-        ],
         ["Components/Pages/Documents/DocumentView.razor"] =
         [
             "Delete | else von else von if (_load), if (_document is null) > if (_mayDelete)",
             "PartnerShareButton | else von else von if (_load), if (_document is null) > Policy @Policies.WriteAccess",
             "Print | else von else von if (_load), if (_document is null)",
             "PushPin | else von else von if (_load), if (_document is null) > if (_isLeadership)",
-        ],
-        ["Components/Pages/DrugRoutes/DrugRouteDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_route is null) > Policy @Policies.WriteAccess > if (!_route.IsArchived)",
-            "ChannelShareButton | else von else von if (_load), if (_route is null) > if (!_isPartner) > if (_header is not null)",
-            "Delete | else von else von if (_load), if (_route is null) > Policy @Policies.LeadershipWrite",
-            "DossierExportButton | else von else von if (_load), if (_route is null)",
-            "FollowButton | else von else von if (_load), if (_route is null) > if (!_isPartner)",
-            "JobCreateButton | else von else von if (_load), if (_route is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_route is null) > Policy @Policies.WriteAccess",
-            "Platzhalter | else von else von if (_load), if (_route is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | else von else von if (_load), if (_route is null)",
         ],
         ["Components/Pages/Financing/FinancingRequestDetail.razor"] =
         [

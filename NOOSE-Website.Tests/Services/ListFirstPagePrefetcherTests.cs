@@ -273,29 +273,23 @@ public sealed class ListFirstPagePrefetcherTests
     }
 
     [Fact]
-    public void List_pages_take_the_warmed_first_page()
+    public void The_record_lists_take_the_warmed_first_page_of_their_default_view()
     {
-        foreach (var (file, text) in ListPages())
-        {
-            Assert.True(text.Contains("Prefetch.TakeOrLoadAsync(", StringComparison.Ordinal), file);
-            Assert.True(text.Contains("_loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(", StringComparison.Ordinal), file);
-        }
-    }
-
-    [Fact]
-    public void The_organisation_lists_take_the_warmed_first_page_of_their_default_view()
-    {
-        var frame = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgListPage.razor"));
+        var frame = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Common", "Nr", "RecordListPage.razor"));
         Assert.Contains("Prefetch.TakeOrLoadAsync(", frame);
         Assert.Contains("_fresh ? Kind.PrefetchKey(filter, request) : null", frame);
         foreach (var (folder, page, route) in new[]
                  {
                      ("Factions", "FactionsList", "Factions"), ("Groups", "GroupsList", "Groups"), ("Parties", "PartiesList", "Parties"),
+                     ("Cases", "CasesList", "Cases"),
                  })
         {
             var text = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Pages", folder, page + ".razor"));
             Assert.Contains($"ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.{route}, filter.Query(request))", text);
         }
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Cases, ListFirstPagePrefetcher.CasesQuery()),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Cases,
+                new CaseListFilter().Query(CaseListOrders.FirstRequest())));
         Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Groups, ListFirstPagePrefetcher.GroupsQuery()),
             ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Groups,
                 new GroupListFilter().Query(OrgListOrders.FirstRequest())));
@@ -398,11 +392,4 @@ public sealed class ListFirstPagePrefetcherTests
 
     private static string SourceRoot([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
-
-    private static IReadOnlyList<(string File, string Text)> ListPages()
-    {
-        var pages = Path.Combine(SourceRoot(), "Components", "Pages");
-        string[] files = [Path.Combine("Cases", "CasesList.razor")];
-        return files.Select(f => (Path.GetFileName(f), File.ReadAllText(Path.Combine(pages, f)))).ToList();
-    }
 }

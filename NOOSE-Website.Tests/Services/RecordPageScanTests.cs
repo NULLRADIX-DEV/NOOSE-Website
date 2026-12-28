@@ -12,9 +12,9 @@ public sealed class RecordPageScanTests
         Path.Combine("Components", "Pages", "People", "PersonDetail.razor"),
         // factions, person groups and parties share one frame
         Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"),
-        Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
+        // cases and drug routes share one frame
+        Path.Combine("Components", "Records", "Nr", "FileRecordFrame.razor"),
         Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
-        Path.Combine("Components", "Pages", "DrugRoutes", "DrugRouteDetail.razor"),
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
@@ -191,8 +191,8 @@ public sealed class RecordPageScanTests
     {
         var rail = RecordRailPages();
 
-        // person, operation and organisation records have their own frames
-        Assert.True(rail.Count >= 16, $"only {rail.Count} rail record pages found");
+        // person, operation, organisation, case and route records have their own frames
+        Assert.True(rail.Count >= 14, $"only {rail.Count} rail record pages found");
         Assert.Contains(rail, p => p.Name.EndsWith("InvestigationFile.razor", StringComparison.Ordinal));
         Assert.Empty(rail
             .Where(p => !PhaseExceptions.ContainsKey(Path.GetFileName(p.Name)))
@@ -216,10 +216,18 @@ public sealed class RecordPageScanTests
     public void Header_blocks_take_the_preloaded_state(string page)
     {
         var text = Page(page);
+        var preloaded = "Preloaded=\"_header\"";
+        // the frames hand the header to the shared head actions
+        if (text.Contains("<RecordActions ", StringComparison.Ordinal))
+        {
+            Assert.Contains("Header=\"_header\"", text, StringComparison.Ordinal);
+            text = Page(Path.Combine("Components", "Common", "Nr", "RecordActions.razor"));
+            preloaded = "Preloaded=\"Header\"";
+        }
         var blocks = Regex.Matches(text, @"<(TagChips|FollowButton|ChannelShareButton|CompromisedBadge)\b[^>]*>");
 
         Assert.NotEmpty(blocks);
-        Assert.All(blocks, block => Assert.Contains("Preloaded=\"_header\"", block.Value, StringComparison.Ordinal));
+        Assert.All(blocks, block => Assert.Contains(preloaded, block.Value, StringComparison.Ordinal));
     }
 
     [Theory]

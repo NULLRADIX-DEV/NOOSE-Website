@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The walk through the pages of a person group or a party; the demo account reads only.</summary>
+/// <summary>The walk through the pages of a rebuilt record area; the demo account reads only.</summary>
 public sealed record OrgPagesWalk(string Route, string Record, string ListQuestion, string NewQuestion, string Pictures,
     (string Slug, string Question, string Content)[] Sections)
 {
@@ -16,18 +16,39 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
     private static readonly LocatorAssertionsToContainTextOptions Holds = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 15_000 };
 
+    /// <summary>Sibling pages above the filters; null where the area is not checked for them.</summary>
+    public string[]? Siblings { get; init; } = ["Fraktionen", "Personengruppen", "Parteien"];
+
+    /// <summary>Chapters below the actions, in order.</summary>
+    public string[] Chapters { get; init; } = ["mitglieder", "beziehungen", "unterlagen", "verlauf", "profil"];
+
+    public string FirstFact { get; init; } = "Einstufung";
+
+    public string[] Groups { get; init; } = ["Akte", "Struktur", "Ermittlung", "Anhänge", "Verlauf"];
+
+    /// <summary>A second row to hover over; 0 where the demo data has one record.</summary>
+    public int HoverRow { get; init; } = 1;
+
+    /// <summary>Folder of the pictures.</summary>
+    public string Folder { get; init; } = "organisation";
+
+    /// <summary>Sentence expected under "Jetzt wichtig".</summary>
+    public string? Urgent { get; init; }
+
     public async Task ListAsync(E2EFixture fixture)
     {
         var page = await OpenListAsync(fixture, Route, false);
         try
         {
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(ListQuestion, Said);
-            await Assertions.Expect(page.Locator("#register .seiten a span"))
-                .ToHaveTextAsync(new[] { "Fraktionen", "Personengruppen", "Parteien" });
+            if (Siblings is not null)
+            {
+                await Assertions.Expect(page.Locator("#register .seiten a span")).ToHaveTextAsync(Siblings);
+            }
             await Assertions.Expect(page.Locator("#register .wahl h2")).ToHaveTextAsync(new[] { "Zeigen", "Ordnen" });
             await Assertions.Expect(page.Locator("#inhalt .knopf")).ToHaveCountAsync(0);
-            await page.Locator(Rows).Nth(1).HoverAsync();
-            await Assertions.Expect(page.Locator(Rows).Nth(1)).ToHaveClassAsync(new Regex("aktiv"));
+            await page.Locator(Rows).Nth(HoverRow).HoverAsync();
+            await Assertions.Expect(page.Locator(Rows).Nth(HoverRow)).ToHaveClassAsync(new Regex("aktiv"));
             await KeepAsync(page, "liste");
 
             var order = page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Von A bis Z" });
@@ -56,15 +77,15 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
                   .map(e => e.id || e.className || e.tagName.toLowerCase())
                 """);
             Assert.Equal(
-                [
-                    "kapitel-ueberblick", "anker", "alias", "kern", "fakten", "taten", "kapitel-mitglieder", "kapitel-beziehungen",
-                    "kapitel-unterlagen", "kapitel-verlauf", "kapitel-profil",
-                ],
+                ["kapitel-ueberblick", "anker", "alias", "kern", "fakten", "taten", .. Chapters.Select(c => $"kapitel-{c}")],
                 order);
-            await Assertions.Expect(page.Locator("#inhalt .fakten dt").First).ToHaveTextAsync("Einstufung");
+            await Assertions.Expect(page.Locator("#inhalt .fakten dt").First).ToHaveTextAsync(FirstFact);
+            if (Urgent is not null)
+            {
+                await Assertions.Expect(page.Locator("#inhalt #kapitel-ueberblick")).ToContainTextAsync(Urgent, Holds);
+            }
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            await Assertions.Expect(page.Locator("#register h2"))
-                .ToHaveTextAsync(new[] { "Akte", "Struktur", "Ermittlung", "Anhänge", "Verlauf" });
+            await Assertions.Expect(page.Locator("#register h2")).ToHaveTextAsync(Groups);
             await KeepAsync(page, "ueberblick");
 
             foreach (var (slug, question, content) in Sections)
@@ -165,7 +186,7 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
     {
         // the figure needs a moment to gather
         await page.WaitForTimeoutAsync(1500);
-        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "organisation");
+        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, Folder);
         Directory.CreateDirectory(folder);
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{Pictures}-{name}.png") });
     }

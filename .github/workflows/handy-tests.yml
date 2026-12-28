@@ -70,9 +70,11 @@ jobs:
             filter: "FullyQualifiedName~.Operation"
           - part: organisations
             filter: "FullyQualifiedName~.Faction|FullyQualifiedName~.Group|FullyQualifiedName~.Party|FullyQualifiedName~.Organisation"
+          - part: cases
+            filter: "FullyQualifiedName~.DrugRoute|FullyQualifiedName~.Case|FullyQualifiedName~.Investigation|FullyQualifiedName~.Taskforce"
           # whatever no other part takes
           - part: other
-            filter: "FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation"
+            filter: "FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation&FullyQualifiedName!~.DrugRoute&FullyQualifiedName!~.Case&FullyQualifiedName!~.Investigation&FullyQualifiedName!~.Taskforce"
     services:
       mariadb:
         image: mariadb:10.11

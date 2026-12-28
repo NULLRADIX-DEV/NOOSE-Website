@@ -27,10 +27,10 @@ public sealed class SavedViewPageScanTests
             .ToList();
     }
 
-    // the organisation lists keep their filter state in the shared list below the button
+    // the record lists keep their filter state in the shared list below the button
     private static string Holder((string Name, string Text) list)
-        => list.Text.Contains("<OrgListPage ", StringComparison.Ordinal)
-            ? list.Text + File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgListPage.razor"))
+        => list.Text.Contains("<RecordListPage ", StringComparison.Ordinal)
+            ? list.Text + File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Common", "Nr", "RecordListPage.razor"))
             : list.Text;
 
     [Fact]

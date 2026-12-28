@@ -8,7 +8,6 @@ public sealed class RecordFixWaveScanTests
 {
     public static TheoryData<string> LeadPages => new()
     {
-        Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
@@ -16,15 +15,13 @@ public sealed class RecordFixWaveScanTests
     {
         PageOf("People", "PersonDetail"),
         Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"),
-        PageOf("Cases", "CaseDetail"),
+        Path.Combine("Components", "Records", "Nr", "FileRecordFrame.razor"),
         PageOf("Operations", "OperationDetail"),
-        PageOf("DrugRoutes", "DrugRouteDetail"),
     };
 
     public static TheoryData<string> NoHeaderForPartnerPages => new()
     {
-        PageOf("Cases", "CaseDetail"),
-        PageOf("DrugRoutes", "DrugRouteDetail"),
+        Path.Combine("Components", "Records", "Nr", "FileRecordFrame.razor"),
         PageOf("Taskforces", "TaskforceDetail"),
     };
 
@@ -109,16 +106,6 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("Animation=\"Animation.False\"", text, StringComparison.Ordinal);
         Assert.Contains("[Parameter] public bool LeadLoading", card, StringComparison.Ordinal);
         Assert.Contains("Animation=\"Animation.False\"", card, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("Cases", "CaseCard", "Loading")]
-    public void Card_passes_the_flag_to_the_lead_display(string folder, string card, string flag)
-    {
-        var text = Page(Path.Combine("Components", "Pages", folder, "Shared", card + ".razor"));
-
-        Assert.Matches($@"<InvestigationLeadDisplay [^>]*{flag}=""LeadLoading""", text);
-        Assert.Contains("[Parameter] public bool LeadLoading", text, StringComparison.Ordinal);
     }
 
     [Fact]

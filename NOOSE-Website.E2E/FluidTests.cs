@@ -89,7 +89,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await RecordLinks.OpenAsync(page, "/taskforces");
             var rows = page.Locator(".mud-table-body tr");
             await rows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             await page.WaitForTimeoutAsync(500);
@@ -214,11 +214,11 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
-            var link = page.Locator(".mud-table-body tr.mud-table-row a[href^='/vorgaenge/']").First;
+            await RecordLinks.OpenAsync(page, "/taskforces");
+            var link = page.Locator(".mud-table-body tr.mud-table-row a[href^='/taskforces/']").First;
             await link.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             var href = await link.GetAttributeAsync("href");
-            Assert.False(string.IsNullOrEmpty(href), "/vorgaenge: keine Zeile in den Demo-Daten");
+            Assert.False(string.IsNullOrEmpty(href), "/taskforces: keine Zeile in den Demo-Daten");
             await page.EvaluateAsync("""
                 () => {
                   window.__vt = 0;
@@ -272,7 +272,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await RecordLinks.OpenAsync(page, "/taskforces");
             await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-haspopup", "true");
@@ -290,7 +290,6 @@ public sealed class FluidTests(E2EFixture fixture)
             }
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Short);
             await page.WaitForFunctionAsync(SettledScript, null, Settled);
-            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             // Director sees leadership
             await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             await Assertions.Expect(page.Locator("#inhalt .noose-tropfen-liste a[aria-label='Papierkorb']")).ToHaveCountAsync(1);
@@ -322,7 +321,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await RecordLinks.OpenAsync(page, "/taskforces");
             await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var box = await trigger.BoundingBoxAsync();
@@ -351,7 +350,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await RecordLinks.OpenAsync(page, "/taskforces");
             await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var list = page.Locator(DropList).First;
@@ -378,9 +377,9 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(375, 812);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
-            var record = await RecordLinks.FindDetailPathAsync(page, "/vorgaenge/");
-            Assert.False(record is null, "/vorgaenge: keine Akte in den Demo-Daten");
+            await RecordLinks.OpenAsync(page, "/taskforces");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/taskforces/");
+            Assert.False(record is null, "/taskforces: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
             await ReadyDropAsync(page);
 
@@ -413,13 +412,13 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await RecordLinks.OpenAsync(page, "/taskforces");
             await ReadyDropAsync(page);
             await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("[aria-label='Neu anlegen']")).ToHaveCountAsync(0);
 
-            var record = await RecordLinks.FindDetailPathAsync(page, "/vorgaenge/");
-            Assert.False(record is null, "/vorgaenge: keine Akte in den Demo-Daten");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/taskforces/");
+            Assert.False(record is null, "/taskforces: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
             await ReadyDropAsync(page);
             await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
@@ -452,7 +451,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(375, 812);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await RecordLinks.OpenAsync(page, "/taskforces");
             await ReadyDropAsync(page);
             // demo lacks it
             await page.EvaluateAsync("html => document.body.insertAdjacentHTML('beforeend', html)", QuickMarkup);

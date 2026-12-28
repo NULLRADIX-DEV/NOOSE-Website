@@ -44,7 +44,7 @@ public sealed class SinceLastVisitScanTests
         var names = RecordsWithATimelineSection().Select(r => Path.GetFileName(r.Name)).Order().ToArray();
 
         Assert.Equal(
-            ["CaseDetail.razor", "DrugRouteDetail.razor", "TaskforceDetail.razor"],
+            ["TaskforceDetail.razor"],
             names);
     }
 
@@ -92,6 +92,22 @@ public sealed class SinceLastVisitScanTests
         Assert.True(ReadsThePreviousVisit(page));
         Assert.Matches(@"_since = null;\s*_sinceEntries = null;\s*await LoadAsync\(\);", page);
         Assert.Matches(@"TabOn\(""historie""\)\s*\? RecordVisits\.PreloadNewAsync\(", page);
+        Assert.Contains("Urgency.GetWithNewsAsync(", page, StringComparison.Ordinal);
+        Assert.Contains("Since=\"_since\"", page, StringComparison.Ordinal);
+        Assert.Equal("Since", Attribute(Tag(section, "TimelinePanel"), "NewSince"));
+    }
+
+    [Fact]
+    public void The_file_records_do_the_same()
+    {
+        var components = Path.Combine(SourceRoot(), "Components");
+        var page = File.ReadAllText(Path.Combine(components, "Records", "Nr", "FileRecordFrame.razor")).ReplaceLineEndings("\n");
+        var section = File.ReadAllText(Path.Combine(components, "Records", "Nr", "FileSharedSection.razor"));
+
+        Assert.True(LogsItsViews(page));
+        Assert.True(ReadsThePreviousVisit(page));
+        Assert.Matches(@"_since = null;\s*_sinceEntries = null;\s*await LoadAsync\(\);", page);
+        Assert.Matches(@"TabOn\(""historie""\)\)\s*\{[^}]*RecordVisits\.PreloadNewAsync\(", page);
         Assert.Contains("Urgency.GetWithNewsAsync(", page, StringComparison.Ordinal);
         Assert.Contains("Since=\"_since\"", page, StringComparison.Ordinal);
         Assert.Equal("Since", Attribute(Tag(section, "TimelinePanel"), "NewSince"));

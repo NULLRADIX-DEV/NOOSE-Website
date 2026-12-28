@@ -1,0 +1,46 @@
+namespace NOOSE_Website.E2E;
+
+/// <summary>The rebuilt case list, record and editor on the demo data.</summary>
+[Collection(E2ECollection.Name)]
+public sealed class CasePagesTests(E2EFixture fixture)
+{
+    private const string Name = "Waffenschmuggel über den Containerhafen";
+
+    private static readonly OrgPagesWalk Walk = new("/vorgaenge", Name, "Welcher Vorgang?", "Wie heißt der Vorgang?",
+        "vorgang",
+        [
+            ("stammdaten", "Worum geht es?", "Ermittlungsverfahren"),
+            ("einstufung", "eingestuft?", "Verdachtsfall"),
+            ("anordnungen", "Was wurde angeordnet?", "Mendez"),
+            ("zusatzfelder", "Was gibt es noch dazu?", "dazu"),
+            ("inhalt", "Welche Akten gehören dazu?", "Ricardo Mendez"),
+            ("agents", "Wer arbeitet daran?", "Habicht"),
+            ("quellen", "Worauf stützt sich das?", "Frachtlisten Terminal Nord"),
+            ("historie", "Was ist der Reihe nach passiert?", "Zeige"),
+            ("kommentare", "Was sollten Kollegen wissen?", "Dienstag"),
+            ("wiedervorlagen", "Was steht noch an?", "steht"),
+            ("ki-kurzbrief", "Der Vorgang in einer Minute", "FIBI"),
+        ])
+    {
+        Siblings = null,
+        Chapters = ["inhalt", "agenten", "stand", "verlauf"],
+        FirstFact = "Status",
+        Groups = ["Akte", "Struktur", "Anhänge", "Verlauf"],
+        Folder = "vorgang",
+        Urgent = "Aufgabe",
+    };
+
+    [E2EFact]
+    public Task The_list_keeps_the_order() => Walk.ListAsync(fixture);
+
+    [E2EFact]
+    public Task The_record_leads_through_its_overview_and_sections() => Walk.RecordAsync(fixture);
+
+    [E2ETheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_editor_pages_ask_their_question(bool phone) => Walk.EditorAsync(fixture, phone);
+
+    [E2EFact]
+    public Task A_phone_never_scrolls_sideways() => Walk.PhoneAsync(fixture);
+}

@@ -29,7 +29,7 @@ public sealed class RecordPolishScanTests
     private static readonly string[] RecordPages =
     [
         "People/PersonDetail", "Organisations/OrgRecordFrame",
-        "Cases/CaseDetail", "Operations/OperationDetail", "DrugRoutes/DrugRouteDetail", "Taskforces/TaskforceDetail",
+        "Records/FileRecordFrame", "Operations/OperationDetail", "Taskforces/TaskforceDetail",
     ];
 
     public static TheoryData<string> Pages()
@@ -42,10 +42,12 @@ public sealed class RecordPolishScanTests
         return data;
     }
 
-    // the organisation frame is no page of its own
+    // the shared frames are no pages of their own
+    private static bool IsFrame(string page) => page is "Organisations/OrgRecordFrame" or "Records/FileRecordFrame";
+
     private static string Page(string page)
-        => page == "Organisations/OrgRecordFrame"
-            ? Src("Organisations", "Nr", "OrgRecordFrame.razor")
+        => IsFrame(page)
+            ? Src(page.Split('/')[0], "Nr", page.Split('/')[1] + ".razor")
             : Src("Pages", page.Split('/')[0], page.Split('/')[1] + ".razor");
 
     private static string Method(string text, string signature)
@@ -78,7 +80,8 @@ public sealed class RecordPolishScanTests
         var news = page switch
         {
             "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)",
-            "Organisations/OrgRecordFrame" => "Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c)",
+            "Organisations/OrgRecordFrame" or "Records/FileRecordFrame"
+                => "Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c)",
             "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c)",
             _ => "Preloaded=\"_sinceEntries\"",
         };
@@ -100,9 +103,19 @@ public sealed class RecordPolishScanTests
     public void Header_buttons_hold_their_place_while_loading(string page)
     {
         var text = Page(page);
-        var follow = Regex.Matches(text, @"<FollowButton EntityType").Count;
+        // the frames hand their state to the shared head actions
+        var buttons = text;
+        var (user, followed, header, channels) = ("_user", "_headFollowed", "_header", "_hasChannels");
+        if (IsFrame(page))
+        {
+            Assert.Contains("Followed=\"_headFollowed\" Header=\"_header\"", text, StringComparison.Ordinal);
+            Assert.Contains("HasChannels=\"_hasChannels\"", text, StringComparison.Ordinal);
+            buttons = Src("Common", "Nr", "RecordActions.razor");
+            (user, followed, header, channels) = ("User", "Followed", "Header", "HasChannels");
+        }
+        var follow = Regex.Matches(buttons, @"<FollowButton EntityType").Count;
         // final at once
-        var held = Regex.Matches(text, @"(?<!@if \(_header is not null\)\s*\{\s*)<FollowButton EntityType=""[^""]*"" EntityId=""[^""]*"" User=""_user""\s+Followed=""_headFollowed""\s+Preloaded=""_header""").Count;
+        var held = Regex.Matches(buttons, $@"(?<!@if \({header} is not null\)\s*\{{\s*)<FollowButton EntityType=""[^""]*"" EntityId=""[^""]*"" User=""{user}""\s+Followed=""{followed}""\s+Preloaded=""{header}""").Count;
         Assert.Equal(1, follow);
         Assert.Equal(follow, held);
         var load = Method(text, "private async Task LoadAsync()");
@@ -110,12 +123,12 @@ public sealed class RecordPolishScanTests
         Assert.Matches(@"Task\.WhenAll\(opened, tabs[^)]*followed", load);
         var setAt = load.IndexOf("_headFollowed = await followed;", StringComparison.Ordinal);
         Assert.True(setAt > 0 && setAt < load.IndexOf("_load = false;", StringComparison.Ordinal));
-        Assert.DoesNotContain("FollowButtonPlaceholder", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("FollowButtonPlaceholder", buttons, StringComparison.Ordinal);
 
         // channels known early
-        var channel = Regex.Matches(text, @"<ChannelShareButton EntityType").Count;
+        var channel = Regex.Matches(buttons, @"<ChannelShareButton EntityType").Count;
         // slot held
-        var channelHeld = Regex.Matches(text, @"<ChannelShareButton EntityType[^>]*?As(Drop|Plain)=""true"" />\s*\}\s*else if \(_hasChannels\)\s*\{\s*(<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />|<button type=""button"" disabled>In Discord teilen</button>)").Count;
+        var channelHeld = Regex.Matches(buttons, $@"<ChannelShareButton EntityType[^>]*?As(Drop|Plain)=""true"" />\s*\}}\s*else if \({channels}\)\s*\{{\s*(<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />|<button type=""button"" disabled>In Discord teilen</button>)").Count;
         Assert.Equal(channel, channelHeld);
         if (channel > 0)
         {
@@ -146,16 +159,6 @@ public sealed class RecordPolishScanTests
     }
 
     [Fact]
-    public void Drug_route_metrics_keep_their_slot_order_while_loading()
-    {
-        var card = Src("Pages", "DrugRoutes", "Shared", "DrugRouteCard.razor");
-
-        Assert.Contains("private bool Loading => CountsLoading && (StationCount is null || PersonCount is null);", card, StringComparison.Ordinal);
-        Assert.Matches(@"Metrics\(\)\s*\{\s*if \(Loading\)\s*\{\s*return \[\];", card);
-        Assert.Matches(@"PendingMetrics\(\) => Loading \? \[""Stationen"", ""Personen""\] : \[\];", card);
-    }
-
-    [Fact]
     public void Enum_and_DateTime_parameters_count_as_unchanged()
     {
         // premise of tick
@@ -177,12 +180,6 @@ public sealed class RecordPolishScanTests
         var head = Src("Common", "Shared", "RecordHead.razor");
         Assert.Contains("IReadOnlyList<string> PendingMetrics", head, StringComparison.Ordinal);
         Assert.Matches(@"@foreach \(var label in PendingMetrics\)[\s\S]*?<MudSkeleton[^>]*Animation=""Animation\.False""[^>]*Width=""2rem"" Height=""1\.5rem""", head);
-
-        var route = Src("Pages", "DrugRoutes", "Shared", "DrugRouteCard.razor");
-        Assert.Contains("CountsLoading && (StationCount is null || PersonCount is null)", route, StringComparison.Ordinal);
-
-        var routePage = Src("Pages", "DrugRoutes", "DrugRouteDetail.razor");
-        Assert.Contains("CountsLoading=\"@(!_isPartner)\"", routePage, StringComparison.Ordinal);
     }
 
     [Fact]
