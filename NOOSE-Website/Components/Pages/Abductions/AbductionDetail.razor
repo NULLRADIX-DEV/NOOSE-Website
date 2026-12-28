@@ -1,5 +1,10 @@
 @page "/entfuehrungen/{Id}"
+@using NOOSE_Website.Components.Abductions.Nr
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
 @inject IAbductionService AbductionService
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -7,160 +12,129 @@
 
 <PageTitle>@(_display?.Abduction.CaseNumber ?? "Entführung") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@(Active.Slug)" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_display is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Entführung nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Entführung nicht gefunden.</p>
+        <p class="weiter"><a href="/entfuehrungen">Alle Entführungen</a></p>
+    </section>
 }
 else
 {
-    var a = _display.Abduction;
-
-    @* Record toolbar: from 960px up exactly the row it always was. Below 960px it wraps, "Bearbeiten" stays, print and
-       delete move into the ⋮ menu (HeaderMenu), each entry behind the same check as its button. The d-contents
-       wrappers add no box, so the buttons stay items of the row on wide screens. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/entfuehrungen" aria-label="Zurück" />
-        <MudText Typo="Typo.h5">Entführung @a.CaseNumber</MudText>
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Href="@($"/entfuehrungen/{a.Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
+    var display = _display;
+    var a = display.Abduction;
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
+    {
+        <FileOverview @key="@($"{a.Id}:ueberblick")" Name="@display.VictimCodename" View="AbductionRules.Overview(display, DateTime.UtcNow)"
+                      Chapters="AbductionRules.Chapters(display, _notes, _records, Links, DateTime.UtcNow)" Loaded="_records is not null"
+                      Urgent="AbductionRules.Urgent(display)" Actions="@Actions" />
+    }
+    else
+    {
+        <div @key="@($"{a.Id}:{link.Slug}")">
+            @switch (link.Slug)
+            {
+                case AbductionRules.Compromised:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Scenes.Figure("schloss")">
+                        <CompromiseSection AbductionId="@a.Id" User="_user" OnChanged="ReloadAsync" />
+                    </SectionPage>
+                    break;
+                case AbductionRules.Sources:
+                    <SourcesPanel Section="link" EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" />
+                    break;
+                case AbductionRules.Comments:
+                    <CommentPanel Section="link" EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" />
+                    break;
+                case AbductionRules.History:
+                    <TimelinePanel Section="link" EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" @key="_historyKey" />
+                    break;
+                default:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="AbductionRules.Path(a, DateTime.UtcNow)">
+                        <FactGrid Facts="Master(display)" />
+                        @if (!string.IsNullOrWhiteSpace(a.Notes))
+                        {
+                            <h2 class="klein">Bemerkungen</h2>
+                            <p class="lead brief"><MentionDisplay Text="@a.Notes" /></p>
+                        }
+                    </SectionPage>
+                    break;
+            }
         </div>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="edit">
-            <MudButton Href="@($"/entfuehrungen/{a.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            <div class="d-contents noose-schmal-aus">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete"
-                           OnClick="DeleteAsync">Löschen</MudButton>
-            </div>
-        </AuthorizeView>
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/entfuehrungen/{a.Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="editMenu">
-                <MudDivider Class="my-1" />
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </AuthorizeView>
-        </HeaderMenu>
-    </MudStack>
-
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        <MudGrid>
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Entführter Agent</MudText>
-                <MudText Typo="Typo.body1"><MudLink Href="@($"/personal/{a.VictimAgentId}")">@_display.VictimCodename</MudLink></MudText>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Täter</MudText>
-                <MudText Typo="Typo.body1">
-                    @if (_display.PerpetratorRoute is { } route)
-                    {
-                        <MudLink Href="@route">@(_display.PerpetratorName ?? "—")</MudLink>
-                    }
-                    else
-                    {
-                        @(_display.PerpetratorName ?? "—")
-                    }
-                </MudText>
-            </MudItem>
-            <MudItem xs="6" sm="6" md="4">
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Ausgang</MudText>
-                <MudChip T="string" Size="Size.Small" Color="@AbductionOutcomeDisplay.ChipColor(a.Outcome)">
-                    @AbductionOutcomeDisplay.Name(a.Outcome)
-                </MudChip>
-            </MudItem>
-            <MudItem xs="6" sm="6" md="4">
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Zeitpunkt</MudText>
-                <MudText Typo="Typo.body1">@a.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-            </MudItem>
-            @if (a.ReleasedAt is { } rel)
-            {
-                <MudItem xs="6" sm="6" md="4">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Freigelassen</MudText>
-                    <MudText Typo="Typo.body1">@rel.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                </MudItem>
-            }
-            @if (!string.IsNullOrWhiteSpace(a.Location))
-            {
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Ort</MudText>
-                    <MudText Typo="Typo.body1">@a.Location</MudText>
-                </MudItem>
-            }
-            <MudItem xs="6" sm="6" md="4">
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Wahrheitsserum</MudText>
-                <MudText Typo="Typo.body1">@(a.TruthSerum ? "Ja" : "Nein")</MudText>
-            </MudItem>
-        </MudGrid>
-
-        <MudDivider Class="my-3" />
-
-        @if (a.InformationLeaked)
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
-                <MudText Typo="Typo.subtitle2">Informationsabfluss</MudText>
-                <MudChip T="string" Size="Size.Small" Color="@LeakSeverityDisplay.ChipColor(a.LeakSeverity)">
-                    @LeakSeverityDisplay.Name(a.LeakSeverity)
-                </MudChip>
-            </MudStack>
-            @if (a.LeakCategories != LeakCategory.None)
-            {
-                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mb-2">
-                    @foreach (var cat in LeakCategoryDisplay.Flags(a.LeakCategories))
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                            @LeakCategoryDisplay.Name(cat)
-                        </MudChip>
-                    }
-                </MudStack>
-            }
-        }
-        else
-        {
-            <MudAlert Severity="Severity.Success" Dense="true" Variant="Variant.Outlined">
-                Kein Informationsabfluss dokumentiert.
-            </MudAlert>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(a.Notes))
-        {
-            <MudDivider Class="my-3" />
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Bemerkungen</MudText>
-            <MudText Typo="Typo.body2" Style="white-space:pre-line;"><MentionDisplay Text="@a.Notes" /></MudText>
-        }
-    </MudPaper>
-
-    <RecordSectionRail>
-        <RecordSection Slug="kompromittiert" Label="Kompromittierte Akten" Icon="@Icons.Material.Filled.GppBad">
-            <CompromiseManagerPanel AbductionId="@a.Id" OnChanged="ReloadAsync" />
-        </RecordSection>
-        <RecordSection Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" />
-        </RecordSection>
-        <RecordSection Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" />
-        </RecordSection>
-        <RecordSection Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" @key="_historyKey" />
-        </RecordSection>
-    </RecordSectionRail>
+    }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
     private AbductionDisplay? _display;
+    private string? _notes;
+    private List<CompromisedRecord>? _records;
     private ClaimsPrincipal _user = default!;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     private RecordPhases _phases = default!;
+
+    private IReadOnlyList<SectionLink> Links => _display is { } d ? AbductionRules.Sections(d.Abduction.Id) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? AbductionRules.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Entführung", string.Empty, string.Empty, AbductionRules.ListAddress);
+
+    private IReadOnlyDictionary<string, int> Counts => _records is { } records
+        ? new Dictionary<string, int> { [AbductionRules.Compromised] = records.Count }
+        : new Dictionary<string, int>();
+
+    private static IReadOnlyList<FactView> Master(AbductionDisplay d)
+    {
+        var a = d.Abduction;
+        var categories = string.Join(", ", LeakCategoryDisplay.Flags(a.LeakCategories).Select(LeakCategoryDisplay.Name));
+        return
+        [
+            new("Entführter Agent", d.VictimCodename, Href: $"/personal/{a.VictimAgentId}"),
+            new("Täter", d.PerpetratorName ?? "unbekannt", Href: d.PerpetratorRoute),
+            new("Ausgang", AbductionOutcomeDisplay.Name(a.Outcome)),
+            new("Zeitpunkt", MonthWords.Moment(a.Timestamp)),
+            new("Freigelassen", a.ReleasedAt is { } released ? MonthWords.Moment(released) : null),
+            new("Ort", a.Location),
+            new("Wahrheitsserum", a.TruthSerum ? "Ja" : "Nein"),
+            new("Informationsabfluss", a.InformationLeaked ? LeakSeverityDisplay.Name(a.LeakSeverity) : "keiner dokumentiert"),
+            new("Betroffene Bereiche", categories),
+        ];
+    }
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_display is null)
+        {
+            return;
+        }
+        var id = _display.Abduction.Id;
+        <div class="taten">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="edit">
+                <a class="knopf" href="@($"{AbductionRules.Address(id)}/bearbeiten")">Bearbeiten</a>
+            </AuthorizeView>
+            <MoreMenu>
+                <a href="@($"{AbductionRules.Address(id)}/druck")" target="_blank">Druckansicht</a>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="loeschen">
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </AuthorizeView>
+            </MoreMenu>
+        </div>
+    };
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -176,6 +150,8 @@ else
         _loadedId = Id;
         _load = true;
         _display = null;
+        _records = null;
+        _notes = null;
         await LoadAsync();
     }
 
@@ -183,9 +159,17 @@ else
     {
         var run = _phases.Begin();
         AbductionDisplay? display;
+        string? notes = null;
+        List<CompromisedRecord> records = [];
         try
         {
-            display = await AbductionService.GetDisplayAsync(Id, ViewerScope.From(_user), run);
+            var scope = ViewerScope.From(_user);
+            display = await AbductionService.GetDisplayAsync(Id, scope, run);
+            if (display is not null)
+            {
+                records = await AbductionService.GetCompromisesForAbductionAsync(display.Abduction.Id, scope, run);
+                notes = (await MentionWords.ReadAsync(Mentions, [display.Abduction.Notes], scope, run))[0];
+            }
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -195,7 +179,7 @@ else
         {
             return;
         }
-        _display = display;
+        (_display, _records, _notes) = (display, records, notes);
         _load = false;
     }
 
@@ -220,8 +204,15 @@ else
         {
             return;
         }
-        await AbductionService.DeleteAsync(_display.Abduction.Id, _user);
-        Snackbar.Add("Entführung in den Papierkorb verschoben.", Severity.Success);
-        Nav.NavigateTo("/entfuehrungen");
+        try
+        {
+            await AbductionService.DeleteAsync(_display.Abduction.Id, _user);
+            Snackbar.Add("Entführung in den Papierkorb verschoben.", Severity.Success);
+            Nav.NavigateTo(AbductionRules.ListAddress);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 }

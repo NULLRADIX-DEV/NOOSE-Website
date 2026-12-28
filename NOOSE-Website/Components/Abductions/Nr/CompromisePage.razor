@@ -1,0 +1,98 @@
+@* One compromised record: what it is, through which abduction, and the way back to normal. *@
+@using NOOSE_Website.Models.Organisations
+@inject IAbductionService AbductionService
+@inject ISnackbar Snackbar
+
+<RecordSide Links="Links" />
+
+<SectionPage Key="eintrag" Name="Kompromittierte Akte" Heading="Was ist verraten?" Scene="@Scenes.Figure("schloss")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (_record is null)
+    {
+        <p class="lead" role="alert">Den Eintrag gibt es nicht.</p>
+    }
+    else
+    {
+        var record = _record;
+        <FactGrid Facts="Facts(record)" />
+        @if (!string.IsNullOrWhiteSpace(record.Note))
+        {
+            <p class="lead">@record.Note</p>
+        }
+        <div class="taten">
+            @if (record.TargetRoute is { } route)
+            {
+                <a class="knopf zwei" href="@route">Akte öffnen</a>
+            }
+            @if (!record.TargetHidden && User.MayWrite())
+            {
+                @if (record.Status == CompromiseStatus.Compromised)
+                {
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="() => SetAsync(CompromiseStatus.Cleared)">Wieder als normal einstufen</button>
+                }
+                else
+                {
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="() => SetAsync(CompromiseStatus.Compromised)">Erneut als kompromittiert markieren</button>
+                }
+            }
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private CompromisedRecord? _record;
+    private bool _load = true;
+    private bool _busy;
+
+    private static readonly IReadOnlyList<SectionLink> Links =
+    [
+        new(OrgSections.List, "Alle kompromittierten Akten", string.Empty, string.Empty,
+            $"{AbductionRules.ListAddress}?tab={AbductionRules.Compromised}"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _load = false;
+    }
+
+    // only what the list returns
+    private async Task LoadAsync()
+        => _record = (await AbductionService.GetCompromisedRecordsAsync(ViewerScope.From(User), activeOnly: false))
+            .FirstOrDefault(r => r.CompromiseId == Id);
+
+    private static IReadOnlyList<FactView> Facts(CompromisedRecord r) =>
+    [
+        new("Akte", r.TargetDisplay),
+        new("Art", AbductionRules.TypeLabel(r.TargetType)),
+        new("Status", CompromiseStatusDisplay.Name(r.Status), Urgent: r.Status == CompromiseStatus.Compromised),
+        new("Durch", r.AbductionCaseNumber, Href: AbductionRules.Address(r.AbductionId)),
+        new("Seit", MonthWords.Moment(r.CompromisedAt)),
+    ];
+
+    private async Task SetAsync(CompromiseStatus status)
+    {
+        _busy = true;
+        try
+        {
+            await AbductionService.SetCompromiseStatusAsync(Id, status, User);
+            Snackbar.Add(status == CompromiseStatus.Cleared
+                ? "Akte wieder als normal eingestuft." : "Akte erneut als kompromittiert markiert.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

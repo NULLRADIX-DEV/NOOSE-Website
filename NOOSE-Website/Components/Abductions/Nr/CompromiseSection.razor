@@ -1,0 +1,127 @@
+@* The records one abduction compromised: add by search, clear, mark again, remove. *@
+@inject IAbductionService AbductionService
+@inject ISearchService SearchService
+@inject IAgentManagementService Agents
+@inject ISnackbar Snackbar
+
+@if (_load)
+{
+    <BlankLines Count="3" />
+}
+else if (_rows.Count == 0)
+{
+    <p class="lead muted">Keine Akte als kompromittiert markiert.</p>
+}
+else
+{
+    var entries = AbductionRules.CompromisedEntries(_rows);
+    <EntryList Items="entries" Tools="@(User.MayWrite() ? Tools : null)" />
+}
+
+@if (User.MayWrite())
+{
+    <h2 class="klein">Akte markieren</h2>
+    <MudAutocomplete T="QuickHit" Label="Akte suchen" Value="_pick" ValueChanged="h => _pick = h"
+                     SearchFunc="Search" ToStringFunc="@(h => h is null ? string.Empty : $"{h.Name} ({h.CaseNumber})")"
+                     ResetValueOnEmptyText="true" Clearable="true" MinCharacters="1" Immediate="true"
+                     CoerceText="false" CoerceValue="false" Variant="Variant.Outlined">
+        <ItemTemplate Context="h">
+            <span>@h.Name <span class="muted">@h.CaseNumber</span></span>
+        </ItemTemplate>
+    </MudAutocomplete>
+    <label class="zeig" for="k-notiz">Was war betroffen? (optional)</label>
+    <input class="feld" id="k-notiz" autocomplete="off" @bind="_note" @bind:event="oninput" />
+    @if (_problem is not null)
+    {
+        <p class="muted" role="alert">@_problem</p>
+    }
+    <div class="taten">
+        <button class="knopf" type="button" @onclick="AddAsync">Markieren</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string AbductionId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<CompromisedRecord> _rows = [];
+    private List<Agent> _agents = [];
+    private QuickHit? _pick;
+    private string? _note;
+    private string? _problem;
+    private bool _load = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // agents are absent from the quick search, so they are matched here for compromised personnel files
+        _agents = await Agents.GetSelectableAsync();
+        await LoadAsync();
+        _load = false;
+    }
+
+    private async Task LoadAsync()
+        => _rows = await AbductionService.GetCompromisesForAbductionAsync(AbductionId, ViewerScope.From(User));
+
+    private Task<IEnumerable<QuickHit>> Search(string value, CancellationToken token)
+        => AbductionSearch.FindAsync(SearchService, _agents, value, User, token);
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var row = _rows[index];
+        if (row.TargetHidden)
+        {
+            return;
+        }
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.TargetDisplay}")">
+            @if (row.Status == CompromiseStatus.Compromised)
+            {
+                <button type="button" @onclick="() => SetStatusAsync(row, CompromiseStatus.Cleared)">Wieder als normal einstufen</button>
+            }
+            else
+            {
+                <button type="button" @onclick="() => SetStatusAsync(row, CompromiseStatus.Compromised)">Erneut als kompromittiert markieren</button>
+            }
+            <button type="button" @onclick="() => RemoveAsync(row)">Verknüpfung entfernen</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        _problem = null;
+        if (_pick is not { } pick)
+        {
+            _problem = "Suche zuerst die betroffene Akte aus.";
+            return;
+        }
+        if (await RunAsync(() => AbductionService.AddCompromiseAsync(AbductionId, pick.Category, pick.TargetId, _note, User),
+                "Akte als kompromittiert markiert."))
+        {
+            _pick = null;
+            _note = null;
+        }
+    }
+
+    private Task SetStatusAsync(CompromisedRecord r, CompromiseStatus status)
+        => RunAsync(() => AbductionService.SetCompromiseStatusAsync(r.CompromiseId, status, User), "Gespeichert.");
+
+    private Task RemoveAsync(CompromisedRecord r)
+        => RunAsync(() => AbductionService.RemoveCompromiseAsync(r.CompromiseId, User), "Verknüpfung entfernt.");
+
+    private async Task<bool> RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+            Snackbar.Add(done, Severity.Success);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+    }
+}

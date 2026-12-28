@@ -1,0 +1,46 @@
+@* Every record an abduction compromised; a row opens the entry with its way back to normal. *@
+@using NOOSE_Website.Models.Lists
+@inject IAbductionService AbductionService
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="CompromisedRecord" TFilter="CompromiseFilter" TExtras="CompromisedRecord" Kind="_kind"
+                    Title="Welche Akten sind verbrannt?" Placeholder="Akte oder Aktenzeichen" Pages="AbductionRules.Pages(true)"
+                    FirstText="Keine Akte ist kompromittiert.">
+        <Lead>Wurde etwas verraten, steht die betroffene Akte hier, bis sie wieder normal eingestuft ist.</Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private List<CompromisedRecord>? _rows;
+    private MemoryListKind<CompromisedRecord, CompromiseFilter>? _kind;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await AbductionService.GetCompromisedRecordsAsync(ViewerScope.From((await AuthStateTask).User), activeOnly: false);
+        _kind = new MemoryListKind<CompromisedRecord, CompromiseFilter>
+        {
+            EntityType = nameof(AgentAbduction),
+            Plural = "Akten",
+            NoneFound = "Dazu ist keine Akte kompromittiert",
+            Orders = AbductionRules.CompromiseOrders,
+            Everything = new(),
+            Presets = AbductionRules.CompromisePresets,
+            Pairs = filter => [("tab", AbductionRules.Compromised), ("bereinigt", filter.All ? "1" : null)],
+            Read = query => new(QueryState.ReadFlag(query, "bereinigt")),
+            Source = (filter, search, order, _) => Task.FromResult(AbductionRules.Ordered(
+                (_rows ?? []).Where(r => AbductionRules.Matches(r, filter, search)), order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(AbductionRules.CompromisePresets.ToDictionary(p => p.Key,
+                p => (_rows ?? []).Count(r => AbductionRules.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+            Id = row => row.CompromiseId,
+            View = (row, _) => AbductionRules.View(row),
+        };
+    }
+}
