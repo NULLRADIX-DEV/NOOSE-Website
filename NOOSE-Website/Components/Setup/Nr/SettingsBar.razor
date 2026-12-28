@@ -1,6 +1,6 @@
 @* The end of a form in the settings: save, further actions, and a question before unsaved input is lost. *@
 
-@if (MayEdit)
+@if (MayEdit && Of.MayWrite)
 {
     <UnsavedGuard IsDirty="() => Of.Dirty" />
     <div class="taten">
@@ -12,9 +12,9 @@
         }
     </div>
 }
-else if (Closed is not null)
+else
 {
-    <p class="stand">@Closed</p>
+    <p class="stand">@(Closed ?? "Ändern kannst du hier nichts.")</p>
 }
 
 @code {

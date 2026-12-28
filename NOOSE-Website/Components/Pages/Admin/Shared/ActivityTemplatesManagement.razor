@@ -3,7 +3,7 @@
 @inject IActivityTemplateService TemplateService
 
 <SettingsFrame Of="this" Slug="vorlagen-aktivitaet" Heading="Womit fing eine Aktivität an?" Lead="Neue Aktivitäten gibt es nicht mehr, Einsätze laufen über Operationen. Diese Vorlagen werden nirgends mehr angeboten und bleiben zum Nachlesen." Scene="@(_templates.Count > 0 ? _templates[0].Sheet : SettingsScenes.Slips(0))">
-    <TemplateList Address="/admin/vorlagen/aktivitaet-vorlage" Items="_templates" OnDelete="DeleteAsync" />
+    <TemplateList MayEdit="MayWrite" Address="/admin/vorlagen/aktivitaet-vorlage" Items="_templates" OnDelete="DeleteAsync" />
 </SettingsFrame>
 
 @code {

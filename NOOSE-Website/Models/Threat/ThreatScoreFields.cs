@@ -54,7 +54,7 @@ public static class ThreatScoreFields
         [
             new("Größe", k => k.CapSize, (k, v) => k.CapSize = v, Sum: true),
             new("Ränge, höchstens", k => k.RanksMaxPoints, (k, v) => k.RanksMaxPoints = (int)v, Sum: true, Whole: true),
-            new("Leitung", k => k.LeadPoints, (k, v) => k.LeadPoints = v, Step: 0.5m, Sum: true),
+            new("Leitung besetzt", k => k.LeadPoints, (k, v) => k.LeadPoints = v, Step: 0.5m, Sum: true),
             new("Anwesen", k => k.EstatePoints, (k, v) => k.EstatePoints = v, Step: 0.5m, Sum: true),
             new("Waffen", k => k.CapWeapons, (k, v) => k.CapWeapons = v, Step: 0.5m, Sum: true),
             new("Infrastruktur", k => k.CapInfra, (k, v) => k.CapInfra = v, Step: 0.5m, Sum: true),

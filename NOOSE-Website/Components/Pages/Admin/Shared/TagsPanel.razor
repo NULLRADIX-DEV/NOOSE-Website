@@ -10,9 +10,12 @@
             <input class="feld" id="t-suche" type="search" autocomplete="off" placeholder="Tag suchen" @bind="_text" @bind:event="oninput" />
         </div>
     }
-    <SettingsRows TItem="TagUsage" Items="Shown" Key="t => t.Tag.Id" OnPick="EditAsync" Tools="Tools" Compact="true" Empty="@(_entries.Count == 0 ? "Noch gibt es keine Tags." : "So heißt keiner.")"
+    <SettingsRows TItem="TagUsage" Items="Shown" Key="t => t.Tag.Id" OnPick="@(MayWrite ? EventCallback.Factory.Create<TagUsage>(this, EditAsync) : default)" Tools="@(MayWrite ? Tools : null)" Compact="true" Empty="@(_entries.Count == 0 ? "Noch gibt es keine Tags." : "So heißt keiner.")"
                   Row="@(t => new EntryView(t.Tag.Name, t.Count switch { 0 => "Nirgends", 1 => "1 Akte", var n => $"{n} Akten" }))" />
-    <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Tag hinzufügen</button></div>
+    @if (MayWrite)
+    {
+        <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Tag hinzufügen</button></div>
+    }
 </SettingsFrame>
 
 @code {

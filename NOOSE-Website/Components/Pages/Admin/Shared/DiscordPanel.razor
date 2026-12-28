@@ -28,12 +28,12 @@
             default:
                 @if (Working.Count > 0)
                 {
-                    <SettingsRows TItem="NotificationType" Items="Working" Row="Line" Key="t => t" OnPick="EditAsync" Tools="Actions" Compact="true" Drawn="false" />
+                    <SettingsRows TItem="NotificationType" Items="Working" Row="Line" Key="t => t" OnPick="@(MayWrite ? EventCallback.Factory.Create<NotificationType>(this, EditAsync) : default)" Tools="@(MayWrite ? Actions : null)" Compact="true" Drawn="false" />
                 }
                 @if (Silent.Count > 0)
                 {
                     <h2 class="klein">Ohne Kanal, @Silent.Count</h2>
-                    <SettingsRows TItem="NotificationType" Items="Silent" From="Working.Count" Row="Line" Key="t => t" OnPick="EditAsync" Compact="true" Drawn="false" />
+                    <SettingsRows TItem="NotificationType" Items="Silent" From="Working.Count" Row="Line" Key="t => t" OnPick="@(MayWrite ? EventCallback.Factory.Create<NotificationType>(this, EditAsync) : default)" Compact="true" Drawn="false" />
                 }
                 break;
         }

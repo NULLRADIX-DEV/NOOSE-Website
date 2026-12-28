@@ -1,9 +1,14 @@
 @* The templates of one kind; a click opens the editor, the text lies on the stage. *@
 
-<SettingsRows TItem="TemplateRow" Items="Items" Key="t => t.Id" Row="@(t => t.Line($"{Address}/{t.Id}/bearbeiten"))" Tools="Tools" Empty="@Empty" />
-<div class="taten"><a class="knopf" href="@($"{Address}/neu")">Neue Vorlage</a></div>
+<SettingsRows TItem="TemplateRow" Items="Items" Key="t => t.Id" Row="@(t => t.Line($"{Address}/{t.Id}/bearbeiten"))" Tools="@(MayEdit ? Tools : null)" Empty="@Empty" />
+@if (MayEdit)
+{
+    <div class="taten"><a class="knopf" href="@($"{Address}/neu")">Neue Vorlage</a></div>
+}
 
 @code {
+    [Parameter] public bool MayEdit { get; set; }
+
     /// <summary>Address of the editor without its last part.</summary>
     [Parameter, EditorRequired] public string Address { get; set; } = string.Empty;
 

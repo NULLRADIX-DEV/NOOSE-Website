@@ -16,10 +16,13 @@
             </select>
         </SettingsField>
     }
-    <SettingsRows TItem="CustomFieldDefinition" Items="Shown" Key="f => f.Id" OnPick="EditAsync" Tools="Tools"
+    <SettingsRows TItem="CustomFieldDefinition" Items="Shown" Key="f => f.Id" OnPick="@(MayWrite ? EventCallback.Factory.Create<CustomFieldDefinition>(this, EditAsync) : default)" Tools="@(MayWrite ? Tools : null)"
                   Empty="@(_fields.Count == 0 ? "Noch gibt es keine eigenen Felder." : "Für diesen Aktentyp gibt es keine.")"
                   Row="@(f => new EntryView(f.Name, CustomFieldRecordTypes.Display(f.EntityType), string.Join(", ", new[] { CustomFieldTypeDisplay.Name(f.FieldType), f.Mandatory ? "Pflicht" : null, f.IsActive ? null : "ausgeblendet" }.Where(t => t is not null))))" />
-    <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Feld hinzufügen</button></div>
+    @if (MayWrite)
+    {
+        <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Feld hinzufügen</button></div>
+    }
 </SettingsFrame>
 
 @code {

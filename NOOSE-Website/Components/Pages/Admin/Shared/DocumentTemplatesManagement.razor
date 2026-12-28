@@ -3,7 +3,7 @@
 @inject IDocumentTemplateService TemplateService
 
 <SettingsFrame Of="this" Slug="vorlagen-dokument" Heading="Womit fängt ein Dokument an?" Lead="Ein fertiger Text für die Bibliothek. Platzhalter wie {{Name}} füllen sich beim Anlegen." Scene="@(_templates.Count > 0 ? _templates[0].Sheet : SettingsScenes.Slips(0))">
-    <TemplateList Address="/admin/vorlagen/dokument-vorlage" Items="_templates" OnDelete="DeleteAsync" />
+    <TemplateList MayEdit="MayWrite" Address="/admin/vorlagen/dokument-vorlage" Items="_templates" OnDelete="DeleteAsync" />
 </SettingsFrame>
 
 @code {

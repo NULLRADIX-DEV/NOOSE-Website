@@ -5,7 +5,7 @@
 <SettingsFrame Of="this" Slug="aktualitaet" Heading="Wann ist eine Akte veraltet?" Help="About"
                Scene="@SettingsScenes.Desk(_rows.Select(r => r.AgingDisabled ? 0 : SettingsScenes.Share(r.StaleDays, 0, 180)).ToList(), [])"
                Lead="Gezählt werden die Tage seit der letzten Änderung.">
-    <SettingsRows TItem="Row" Items="_rows" Key="r => r.Type" OnPick="EditAsync" Drawn="false" Compact="true"
+    <SettingsRows TItem="Row" Items="_rows" Key="r => r.Type" OnPick="@(MayWrite ? EventCallback.Factory.Create<Row>(this, EditAsync) : default)" Drawn="false" Compact="true"
                   Row="@(r => new EntryView(r.Display, r.AgingDisabled ? "Veraltet nie" : $"Älter ab {r.WarningDays}, veraltet ab {r.StaleDays} Tagen", Scene: Picture(r)))" />
 </SettingsFrame>
 

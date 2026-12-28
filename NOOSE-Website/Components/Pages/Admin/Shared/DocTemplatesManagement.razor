@@ -4,9 +4,12 @@
 
 <SettingsFrame Of="this" Slug="vorlagen-dok" Heading="Womit fängt ein Dok an?" Scene="@SettingsScenes.Slips(_templates.Count)"
                Lead="Eine Vorlage füllt die Felder eines neuen Doks aus, danach lässt sich alles ändern.">
-    <SettingsRows TItem="DocTemplate" Items="_templates" Key="t => t.Id" OnPick="EditAsync" Tools="Tools" Empty="Noch keine Vorlage."
+    <SettingsRows TItem="DocTemplate" Items="_templates" Key="t => t.Id" OnPick="@(MayWrite ? EventCallback.Factory.Create<DocTemplate>(this, EditAsync) : default)" Tools="@(MayWrite ? Tools : null)" Empty="Noch keine Vorlage."
                   Row="@(t => new EntryView(t.Name, t.IsActive ? MeasureOutcomeDisplay.Name(t.DefaultOutcome) : "Inaktiv", string.IsNullOrWhiteSpace(t.Description) ? null : t.Description))" />
-    <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Neue Vorlage</button></div>
+    @if (MayWrite)
+    {
+        <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Neue Vorlage</button></div>
+    }
 </SettingsFrame>
 
 @code {

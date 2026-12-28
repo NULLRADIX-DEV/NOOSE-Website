@@ -10,7 +10,7 @@
 else
 {
     <p class="lead">Freigegeben werden alle Akten eines Typs, die nicht eingestuft sind. Akten auf FAP werden dabei auf „Offen“ gestuft.</p>
-    <SettingsRows TItem="PartnerTypeShareSummary" Items="_summaries" Key="t => t.TypeKey" Drawn="false" From="400" Tools="Tools" Row="Line" />
+    <SettingsRows TItem="PartnerTypeShareSummary" Items="_summaries" Key="t => t.TypeKey" Drawn="false" From="400" Tools="@(MayWrite ? Tools : null)" Row="Line" />
 }
 
 @code {

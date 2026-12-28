@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
+using NOOSE_Website.Authorization;
 
 namespace NOOSE_Website.Components.Setup.Nr;
 
@@ -18,6 +19,9 @@ public abstract class SettingsSection : ComponentBase
     private string _start = string.Empty;
 
     protected ClaimsPrincipal User { get; private set; } = new();
+
+    /// <summary>False for who only reads along; the services refuse those anyway.</summary>
+    public bool MayWrite => User.MayWrite();
 
     /// <summary>False until the first read is through.</summary>
     public bool Loaded { get; private set; }
