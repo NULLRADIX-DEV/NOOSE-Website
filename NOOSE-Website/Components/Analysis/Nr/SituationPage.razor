@@ -1,0 +1,45 @@
+@* The counter-intelligence at a glance; the services ask for the right themselves. *@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject ICounterIntelService CounterIntel
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<AnalysisSide Blocks="Blocks" />
+
+@if (_view is null)
+{
+    <ListLoading />
+}
+else
+{
+    <InsightPage View="_view" Topic="@_topic" TopicChanged="PickAsync" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private InsightView? _view;
+    private string? _topic;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _topic = QueryState.Read(Nav, "thema");
+        try
+        {
+            _view = CounterIntelInsights.Situation(await CounterIntel.GetOverviewAsync(User), await CounterIntel.GetHeatmapAsync(User), await CounterIntel.GetFlagsAsync(User));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _view = AnalysisWords.Refused(ex.Message);
+        }
+    }
+
+    private Task PickAsync(string key)
+    {
+        _topic = key;
+        return QueryState.WriteAsync(JS, Nav, ("thema", _view?.Topics[0].Key == key ? null : key));
+    }
+}

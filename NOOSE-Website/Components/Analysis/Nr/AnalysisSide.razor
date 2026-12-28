@@ -1,0 +1,77 @@
+@* The side list of the analysis: its pages and, for the statistics, the period and the switch for classified records. *@
+@implements IDisposable
+@using NOOSE_Website.Models.Statistics
+@using NOOSE_Website.Navigation.Shell
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>The chosen period; null leaves the choice out.</summary>
+    [Parameter] public StatisticsRange? Range { get; set; }
+
+    [Parameter] public EventCallback<StatisticsRange> RangeChanged { get; set; }
+
+    /// <summary>Whether classified records count; null for who may not read any.</summary>
+    [Parameter] public bool? Restricted { get; set; }
+
+    [Parameter] public EventCallback<bool> RestrictedChanged { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the shell, so only on a change
+        var state = $"{string.Join('|', Blocks.SelectMany(b => b.Links))}\n{Range}\n{Restricted}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <SidePages Blocks="Blocks" />
+        @if (Range is { } chosen)
+        {
+            <section class="wahl">
+                <h2>Zeitraum</h2>
+                <ul>
+                    @foreach (var range in StatisticsRangeDisplay.All)
+                    {
+                        <li>
+                            <button type="button" aria-pressed="@Pressed(range == chosen)" @onclick="() => RangeChanged.InvokeAsync(range)">
+                                <span>@StatisticsRangeDisplay.Name(range)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (Restricted is { } included)
+        {
+            <section class="wahl">
+                <h2>Akten</h2>
+                <ul>
+                    <li><button type="button" aria-pressed="@Pressed(included)" @onclick="() => RestrictedChanged.InvokeAsync(true)"><span>Mit eingestuften</span></button></li>
+                    <li><button type="button" aria-pressed="@Pressed(!included)" @onclick="() => RestrictedChanged.InvokeAsync(false)"><span>Ohne eingestufte</span></button></li>
+                </ul>
+            </section>
+        }
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _side?.Dispose();
+}

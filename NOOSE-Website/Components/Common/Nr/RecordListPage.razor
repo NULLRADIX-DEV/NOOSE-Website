@@ -22,7 +22,7 @@
     <p class="stand">@Lead</p>
 }
 
-<ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
+<ListFilters Pages="Pages" Blocks="Blocks" Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
              OrderChanged="OrderAsync" OpenDetailed="Detailed" />
 
 <RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
@@ -41,6 +41,9 @@
 
     /// <summary>Sibling lists above the filters.</summary>
     [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>The sibling lists under their groups, in place of <see cref="Pages"/>.</summary>
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
 
     /// <summary>A new value draws the rows again.</summary>
     [Parameter] public string? Version { get; set; }

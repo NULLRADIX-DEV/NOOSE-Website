@@ -1,0 +1,51 @@
+@* One change in full: who, when, and every field before and after. *@
+@using NOOSE_Website.Models.Analysis
+
+<MudDialog AriaLabelledBy="@_headingId">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="@_headingId">Was wurde geändert?</h2>
+            <FactGrid Facts="Facts" />
+            @foreach (var field in ProtocolViews.Fields(Row))
+            {
+                <p class="lead brief"><b>@field.Field</b><br />Vorher: @ChronicleViews.Value(field.Alt)<br />Nachher: @ChronicleViews.Value(field.New)</p>
+            }
+            <div class="taten">
+                @if (Route is not null)
+                {
+                    <a class="knopf zwei" href="@Route">Zur Akte</a>
+                }
+                <button class="leise" type="button" @onclick="() => MudDialog.Close()">Schließen</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public AuditChangeRow Row { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Actor { get; set; } = string.Empty;
+
+    /// <summary>Address of the record; null when the viewer may not open it.</summary>
+    [Parameter] public string? Route { get; set; }
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
+    private IReadOnlyList<FactView> Facts =>
+    [
+        new("Akte", AuditEntityDisplay.Label(Row.EntityType)),
+        new("Aktion", AuditActionDisplay.Name(Row.Action)),
+        new("Agent", Actor),
+        new("Zeitpunkt", Row.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")),
+    ];
+
+    public static async Task ShowAsync(IDialogService dialog, AuditChangeRow row, string actor, string? route)
+    {
+        var parameters = new DialogParameters<ChangeSheet> { { x => x.Row, row }, { x => x.Actor, actor }, { x => x.Route, route } };
+        var reference = await dialog.ShowAsync<ChangeSheet>(null, parameters, new DialogOptions { NoHeader = true });
+        await reference.Result;
+    }
+}

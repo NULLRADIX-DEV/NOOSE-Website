@@ -1,96 +1,99 @@
 @page "/nachweis"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
 @inject INavPreferencesService NavPreferences
 @inject IAuditLogQueryService AuditQuery
+@inject IAuthorizationService Authorization
 
 <PageTitle>Nachweis · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.FactCheck"
-            Title="Nachweis & Gegenaufklärung"
-            Subtitle="Wer hat was wann geändert, eingesehen oder ausgelöst, zu allen Akten, die du selbst lesen darfst." />
+@if (_open is null)
+{
+    <ListLoading />
+}
+else
+{
+    var page = AnalysisPages.Known(AnalysisPages.Evidence, Tab, _open);
+    var blocks = AnalysisPages.Blocks(AnalysisPages.Evidence, page, _open);
 
-@* One AuthorizeView per policy: an unrendered section never registers, so its rail button is absent
-   and a hand-edited ?tab= falls back to the first allowed section. *@
-<RecordSectionRail HideRailWhenSingle="true">
-    <RecordSection Slug="chronik" Label="Chronik" Icon="@Icons.Material.Filled.Timeline">
-        <ChronikPanel LastSeenUtc="_lastSeen" OnOpened="StampSeenAsync" />
-    </RecordSection>
-
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="logSections">
-        <RecordSection Group="Protokoll" Slug="aenderungen" Label="Änderungen"
-                       Icon="@Icons.Material.Filled.EditNote">
-            <AuditChangesPanel Options="_auditOptions" />
-        </RecordSection>
-        <RecordSection Group="Protokoll" Slug="zugriffe" Label="Zugriffe"
-                       Icon="@Icons.Material.Filled.Visibility">
-            <AuditAccessPanel Options="_auditOptions" />
-        </RecordSection>
-    </AuthorizeView>
-
-    <AuthorizeView Policy="@Policies.CounterIntel" Context="ciSections">
-        <RecordSection Group="Gegenaufklärung" Slug="lagebild" Label="Lagebild"
-                       Icon="@Icons.Material.Filled.Shield">
-            <CounterIntelOverviewPanel />
-        </RecordSection>
-        <RecordSection Group="Gegenaufklärung" Slug="agenten-profil" Label="Agenten-Profil"
-                       Icon="@Icons.Material.Filled.PersonSearch">
-            <CounterIntelProfilePanel />
-        </RecordSection>
-        <RecordSection Group="Gegenaufklärung" Slug="auffaelligkeiten" Label="Auffälligkeiten"
-                       Icon="@Icons.Material.Filled.Warning">
-            <CounterIntelFlagsPanel @bind-Unseen="_findingsUnseen" />
-        </RecordSection>
-        <RecordSection Group="Gegenaufklärung" Slug="regeln" Label="Regeln"
-                       Icon="@Icons.Material.Filled.Rule">
-            <CounterIntelRulesPanel />
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+    switch (page)
+    {
+        case AnalysisPages.Changes:
+            <ChangeList Blocks="blocks" User="_user" Options="_auditOptions" Entry="@EntryId" />
+            break;
+        case AnalysisPages.Accesses:
+            <AccessList Blocks="blocks" User="_user" Options="_auditOptions" />
+            break;
+        case AnalysisPages.Situation:
+            <SituationPage Blocks="blocks" User="_user" />
+            break;
+        case AnalysisPages.Profile:
+            <AgentHabits Blocks="blocks" User="_user" AgentId="@AgentId" />
+            break;
+        case AnalysisPages.Flags:
+            <FlagList Blocks="blocks" User="_user" @bind-Unseen="_findingsUnseen" />
+            break;
+        case AnalysisPages.Rules:
+            <RulePage Blocks="blocks" User="_user" />
+            break;
+        default:
+            <ChronicleList Blocks="blocks" User="_user" LastSeenUtc="_lastSeen" OnOpened="StampSeenAsync" />
+            break;
+    }
+}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // both live on the page, not in a panel: the rail keys its content pane per section, so every
-    // switch destroys the panel — the visit stamp would re-fire and the option lists would re-query
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    /// <summary>The change that is open in its sheet.</summary>
+    [SupplyParameterFromQuery(Name = "eintrag")] public string? EntryId { get; set; }
+
+    /// <summary>The agent whose habits show.</summary>
+    [SupplyParameterFromQuery(Name = "agent")] public string? AgentId { get; set; }
+
+    // kept by the page: a page of its own is built anew on every switch
     private DateTime? _lastSeen;
     private UnseenFindings? _findingsUnseen;
-    private AuditFilterOptions _auditOptions = new(Array.Empty<AuditAgentOption>(), Array.Empty<string>());
-
-    private string? _agentId;
+    private AuditFilterOptions _auditOptions = new([], []);
+    private IReadOnlySet<string>? _open;
+    private ClaimsPrincipal _user = new();
+    private string? _ownId;
     private bool _stamped;
 
     protected override async Task OnInitializedAsync()
     {
-        var user = (await AuthStateTask).User;
-        _agentId = user.GetAgentId();
-
-        if (!string.IsNullOrEmpty(_agentId))
+        _user = (await AuthStateTask).User;
+        _ownId = _user.GetAgentId();
+        if (!string.IsNullOrEmpty(_ownId))
         {
-            var prefs = await NavPreferences.GetAsync(_agentId);
-            _lastSeen = prefs.ChronikLastSeenUtc;
+            _lastSeen = (await NavPreferences.GetAsync(_ownId)).ChronikLastSeenUtc;
         }
-
-        if (user.MayClassifiedRead())
+        if (_user.MayClassifiedRead())
         {
             try
             {
-                _auditOptions = await AuditQuery.GetFilterOptionsAsync(user);
+                _auditOptions = await AuditQuery.GetFilterOptionsAsync(_user);
             }
             catch (UnauthorizedAccessException)
             {
-                /* section stays gated */
+                /* the pages stay closed */
             }
         }
+        _open = await AnalysisPages.OpenAsync(AnalysisPages.Evidence, async policy => (await Authorization.AuthorizeAsync(_user, policy)).Succeeded);
     }
 
-    // stamped with the instant the feed was read at, so an event written during the load stays new
+    // stamped with the instant the rows were read at, so an event written meanwhile stays new
     private async Task StampSeenAsync(DateTime readAtUtc)
     {
-        if (_stamped || string.IsNullOrEmpty(_agentId))
+        if (_stamped || string.IsNullOrEmpty(_ownId))
         {
             return;
         }
         _stamped = true;
-        await NavPreferences.SetChronikLastSeenAsync(_agentId, readAtUtc);
+        await NavPreferences.SetChronikLastSeenAsync(_ownId, readAtUtc);
     }
 }

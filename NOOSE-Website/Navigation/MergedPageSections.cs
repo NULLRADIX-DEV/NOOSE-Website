@@ -103,8 +103,6 @@ public static class MergedPageSections
             ["/papierkorb"] = Trash,
             ["/abmeldungen"] = Absences,
             ["/bewerbungen"] = Recruiting,
-            ["/statistik"] = Statistics,
-            ["/nachweis"] = Monitoring,
             ["/finanzierungen"] = Financing,
             ["/verpflegung"] = Food,
             ["/personal"] = Personnel,
@@ -125,6 +123,8 @@ public static class MergedPageSections
             ["/fahndung"] = Wanted,
             ["/entfuehrungen"] = Abductions,
             ["/hinweise"] = Tips,
+            ["/statistik"] = Statistics,
+            ["/nachweis"] = Monitoring,
         };
 
     /// <summary>Every page a <c>?tab=</c> value may point into.</summary>

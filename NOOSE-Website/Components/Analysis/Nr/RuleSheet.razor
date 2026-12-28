@@ -1,0 +1,287 @@
+@* A rule in three steps: what is watched, when it strikes, who is told. Everything left empty restricts nothing. *@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.CounterIntel
+@inject ICounterIntelRuleService RuleService
+@inject ICounterIntelService CounterIntel
+@inject ITagService TagService
+
+<FormSheet Title="@(Existing is null ? "Neue Regel" : "Regel bearbeiten")" Hint="@CounterIntelInsights.Conditions(_rule)" Verb="Speichern" Save="SaveAsync"
+           Dirty="@(Snapshot() != _start)" Class="noose-dialog-lang">
+    <div class="sichten" role="tablist" aria-label="Schritte">
+        @for (var i = 0; i < Steps.Length; i++)
+        {
+            var step = i;
+            <button type="button" role="tab" id="@($"r-schritt-{step}")" aria-controls="r-schritt" aria-selected="@(step == _step ? "true" : "false")" @onclick="() => _step = step">
+                <span data-name="@Steps[step]">@Steps[step]</span>
+            </button>
+        }
+    </div>
+    <div id="r-schritt" role="tabpanel" aria-labelledby="@($"r-schritt-{_step}")">
+        @if (_step == 0)
+        {
+            <p class="muted">In einer Auswahl reicht ein Treffer, die Abschnitte gelten zusammen. Was leer bleibt, schränkt nichts ein.</p>
+            <h3>Handlung: @RuleWords.Actions(_rule)</h3>
+            <ChoiceChips Label="Was tut der Agent?" Choices="ActionChoices" Multiple="true" Values="Keys(_rule.Actions)" Toggled="c => Set(_rule.Actions, c)" />
+            <h3>Akte: @RuleWords.Target(_rule)</h3>
+            <PickMany Label="Aktentypen" Id="r-typ" Choices="TypeChoices" Picked="_rule.EntityTypes" />
+            <div class="gruppe hoch">
+                <MudAutocomplete T="RecordOption" Label="Bestimmte Akten, etwa ein Köder" Variant="Variant.Outlined" SearchFunc="SearchRecordsAsync" Value="_record"
+                                 ValueChanged="AddRecord" ToStringFunc="@(r => r?.Label ?? string.Empty)" Clearable="true" ResetValueOnEmptyText="true"
+                                 CoerceText="false" CoerceValue="false" @key="_recordRound" />
+                @if (_records.Count > 0)
+                {
+                    <ul class="gewaehlt">
+                        @foreach (var record in _records)
+                        {
+                            <li @key="record.Id"><span>@record.Label</span> <button type="button" class="leise" aria-label="@($"{record.Label} entfernen")" @onclick="() => RemoveRecord(record.Id)">Entfernen</button></li>
+                        }
+                    </ul>
+                }
+            </div>
+            <ChoiceChips Label="Eingestufte Akten" Choices="ClassifiedChoices" Value="@Tri(_rule.ClassifiedOnly)" ValueChanged="v => _rule.ClassifiedOnly = Tri(v)" />
+            <ChoiceChips Label="Einstufung" Choices="LevelChoices" Multiple="true" Values="Keys(_rule.Classifications)" Toggled="c => Set(_rule.Classifications, c)" />
+            <PickMany Label="Tags, einer davon reicht" Id="r-tag" Choices="_tags" Picked="_rule.TagIds" None="Keine Bedingung" />
+            <h3>Agent: @RuleWords.Actor(_rule)</h3>
+            <ChoiceChips Label="Dienstgrade" Choices="RankChoices" Multiple="true" Values="Keys(_rule.ActorRanks)" Toggled="c => Set(_rule.ActorRanks, c)" />
+            <PickMany Label="Nur diese Agenten" Id="r-nur" Choices="_agents" Picked="_rule.ActorIds" />
+            <PickMany Label="Diese Agenten nie" Id="r-nie" Choices="_agents" Picked="_rule.ExcludedActorIds" None="Niemand" />
+            <ChoiceChips Label="HRT" Choices="@(FlagChoices("HRT"))" Value="@Tri(_rule.RequireTru)" ValueChanged="v => _rule.RequireTru = Tri(v)" />
+            <ChoiceChips Label="Administration" Choices="@(FlagChoices("Administration"))" Value="@Tri(_rule.RequireHrb)" ValueChanged="v => _rule.RequireHrb = Tri(v)" />
+            <ChoiceChips Label="Admin" Choices="@(FlagChoices("Admin"))" Value="@Tri(_rule.RequireAdmin)" ValueChanged="v => _rule.RequireAdmin = Tri(v)" />
+            <ChoiceChips Label="Organisation mit der Akte" Choices="OrgChoices" Value="@Tri(_rule.ActorSharesOrgWithTarget)" ValueChanged="v => _rule.ActorSharesOrgWithTarget = Tri(v)" />
+            <ChoiceChips Label="Zugehörigkeit" Choices="ScopeChoices" Value="@_rule.PartnerScope.ToString()" ValueChanged="v => _rule.PartnerScope = Enum.Parse<CounterIntelPartnerScope>(v)" />
+        }
+        else if (_step == 1)
+        {
+            <h3>Schlägt an: @RuleWords.Trigger(_rule)</h3>
+            <label class="zeig" for="r-schwelle">Ab wie vielen?</label>
+            <input class="feld" id="r-schwelle" type="number" min="1" @bind="_rule.Threshold" />
+            <ChoiceChips Label="Gezählt werden" Choices="CountChoices" Value="@_rule.CountMode.ToString()" ValueChanged="v => _rule.CountMode = Enum.Parse<CounterIntelCountMode>(v)" />
+            <ChoiceChips Label="In welcher Spanne?" Choices="BucketChoices" Value="@_rule.Bucket.ToString()" ValueChanged="v => _rule.Bucket = Enum.Parse<CounterIntelBucket>(v)" />
+            @if (_rule.Bucket == CounterIntelBucket.Sliding)
+            {
+                <label class="zeig" for="r-minuten">Fenster in Minuten</label>
+                <input class="feld" id="r-minuten" type="number" min="1" max="@CounterIntelRuleDefinition.MaxSlidingMinutes" @bind="_rule.SlidingMinutes" />
+            }
+            <label class="zeig" for="r-tage">Wie viele Tage schaut sie zurück?</label>
+            <input class="feld" id="r-tage" type="number" min="1" max="@CounterIntelRuleDefinition.MaxWindowDays" @bind="_rule.WindowDays" />
+            <h3>Zeit: @RuleWords.Time(_rule)</h3>
+            <label class="zeig" for="r-von">Von (Stunde)</label>
+            <input class="feld" id="r-von" type="number" min="0" max="23" @bind="_rule.FromHour" />
+            <label class="zeig" for="r-bis">Bis (Stunde)</label>
+            <input class="feld" id="r-bis" type="number" min="0" max="23" @bind="_rule.ToHour" />
+            <p class="muted">Gleiche Stunden heißen ganzer Tag, 22 bis 6 geht über Mitternacht.</p>
+            <ChoiceChips Label="Wochentage" Choices="DayChoices" Multiple="true" Values="Keys(_rule.Weekdays)" Toggled="c => Set(_rule.Weekdays, c)" />
+        }
+        else
+        {
+            <label class="zeig" for="r-name">Name</label>
+            <input class="feld" id="r-name" autocomplete="off" maxlength="150" @bind="_name" @bind:event="oninput" />
+            <MentionInput @bind-Text="_about" Label="Wofür ist die Regel da? (optional)" Lines="2" HelperText="@MentionInput.Hint" />
+            <ChoiceChips Label="Schwere" Choices="SeverityChoices" Value="@_severity.ToString()" ValueChanged="v => _severity = Enum.Parse<CounterIntelSeverity>(v)" />
+            <label class="zeig" for="r-platz">Reihenfolge, kleinere zuerst</label>
+            <input class="feld" id="r-platz" type="number" @bind="_order" />
+            <SwitchRow Label="Eingeschaltet" @bind-Value="_active" />
+            <SwitchRow Label="Meldet sich in der Glocke" @bind-Value="_notify"
+                       Hint="Neue Treffer gehen an die Führung, ohne einen Namen zu nennen. Gemeldet wird nur, was seit dem Einschalten oder der letzten Änderung der Bedingungen passiert." />
+        }
+    </div>
+    <div class="taten">
+        <button class="knopf zwei" type="button" disabled="@_trying" @onclick="TryAsync">Probelauf</button>
+        @if (_step < Steps.Length - 1)
+        {
+            <button class="leise" type="button" @onclick="() => _step++">Weiter</button>
+        }
+    </div>
+    @if (_tried is not null)
+    {
+        <p role="status">@Result(_tried)</p>
+        @foreach (var flag in _tried.Take(TriedLimit))
+        {
+            <p class="muted">@flag.AgentName: @flag.Detail</p>
+        }
+    }
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    private const int TriedLimit = 5;
+
+    private static readonly string[] Steps = ["Was wird beobachtet?", "Wann schlägt sie an?", "Wer erfährt es?"];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> ActionChoices = CounterIntelActionKindDisplay.All.Select(a => ($"{a}", CounterIntelActionKindDisplay.Name(a))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> TypeChoices = CustomFieldRecordTypes.All.Select(t => (t.TypeName, t.Display)).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> ClassifiedChoices = [("", "Egal"), ("ja", "Nur eingestufte"), ("nein", "Keine eingestuften")];
+    private static readonly IReadOnlyList<(string Key, string Label)> OrgChoices = [("", "Egal"), ("ja", "Teilt eine"), ("nein", "Teilt keine")];
+    private static readonly IReadOnlyList<(string Key, string Label)> ScopeChoices = CounterIntelPartnerScopeDisplay.All.Select(s => ($"{s}", CounterIntelPartnerScopeDisplay.Name(s))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> CountChoices = CounterIntelCountModeDisplay.All.Select(m => ($"{m}", CounterIntelCountModeDisplay.Name(m))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> BucketChoices = CounterIntelBucketDisplay.All.Select(b => ($"{b}", CounterIntelBucketDisplay.Name(b))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> SeverityChoices = CounterIntelSeverityDisplay.All.Select(s => ($"{s}", CounterIntelSeverityDisplay.Name(s))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> DayChoices = RuleWords.Weekdays.Select(d => ($"{d}", RuleWords.DayName(d))).ToList();
+
+    // these labels may be renamed at runtime
+    private static IReadOnlyList<(string Key, string Label)> RankChoices => Enum.GetValues<Rank>().Select(r => ($"{r}", RankDisplay.Name(r))).ToList();
+
+    private static IReadOnlyList<(string Key, string Label)> LevelChoices => ClassificationDisplay.All.Select(c => ($"{c}", ClassificationDisplay.Name(c))).ToList();
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>The rule to change; null for a new one.</summary>
+    [Parameter] public CounterIntelRuleView? Existing { get; set; }
+
+    /// <summary>Receives the rule before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<CounterIntelRuleInput> Given { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private CounterIntelRuleDefinition _rule = new();
+    private string _name = string.Empty;
+    private string _about = string.Empty;
+    private CounterIntelSeverity _severity = CounterIntelSeverity.Warning;
+    private bool _active = true;
+    private bool _notify = true;
+    private int _order;
+    private int _step;
+    private string _start = string.Empty;
+    private IReadOnlyList<(string Key, string Label)> _agents = [];
+    private IReadOnlyList<(string Key, string Label)> _tags = [];
+    private List<RecordOption> _records = [];
+    private RecordOption? _record;
+    private int _recordRound;
+    private IReadOnlyList<InsiderFlag>? _tried;
+    private bool _trying;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Existing is { } rule)
+        {
+            (_name, _about, _severity, _active, _notify, _order) = (rule.Name, rule.Description ?? string.Empty, rule.Severity, rule.IsActive, rule.Notify, rule.Order);
+            // a copy, so cancelling leaves the loaded rule alone
+            _rule = rule.Definition.Clone();
+        }
+        _start = Snapshot();
+        _user = (await AuthStateTask).User;
+        try
+        {
+            _agents = (await RuleService.GetAgentOptionsAsync(_user)).Select(a => (a.Id, a.Name)).ToList();
+            _tags = (await TagService.GetAllAsync()).Select(t => (t.Id, t.Name)).ToList();
+            if (_rule.EntityIds.Count > 0)
+            {
+                _records = (await RuleService.DescribeRecordsAsync(_user, _rule.EntityIds)).ToList();
+            }
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private string Snapshot() => $"{_name}|{_about}|{_severity}|{_active}|{_notify}|{_order}|{_rule.ToJson()}";
+
+    private async Task<IEnumerable<RecordOption>> SearchRecordsAsync(string? text, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length < 2)
+        {
+            return [];
+        }
+        try
+        {
+            return await RuleService.SearchRecordsAsync(_user, _rule.EntityTypes, text, token);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private void AddRecord(RecordOption? record)
+    {
+        if (record is not null && !_rule.EntityIds.Contains(record.Id))
+        {
+            _rule.EntityIds.Add(record.Id);
+            _records.Add(record);
+        }
+        // an empty field for the next one
+        _record = null;
+        _recordRound++;
+    }
+
+    private void RemoveRecord(string id)
+    {
+        _rule.EntityIds.Remove(id);
+        _records.RemoveAll(r => r.Id == id);
+    }
+
+    private async Task TryAsync()
+    {
+        (_trying, _tried, _error) = (true, null, null);
+        try
+        {
+            CounterIntelRuleValidation.Validate(_rule);
+            _tried = await CounterIntel.PreviewAsync(_user, new CounterIntelRuleView(Existing?.Id ?? string.Empty,
+                string.IsNullOrWhiteSpace(_name) ? "Entwurf" : _name, _about, _severity, true, _order, _rule));
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        _trying = false;
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        var input = new CounterIntelRuleInput
+        {
+            Name = _name, Description = string.IsNullOrWhiteSpace(_about) ? null : _about, Severity = _severity, IsActive = _active, Notify = _notify, Order = _order, Definition = _rule,
+        };
+        try
+        {
+            CounterIntelRuleValidation.Validate(input);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+            // the name stands on the last step
+            _step = string.IsNullOrWhiteSpace(_name) ? Steps.Length - 1 : _step;
+            return Task.FromResult(false);
+        }
+        Given(input);
+        return Task.FromResult(true);
+    }
+
+    private static string Result(IReadOnlyList<InsiderFlag> flags) => flags.Count == 0
+        ? "Heute würde sie bei niemandem anschlagen."
+        : $"Heute gäbe es {NumberWords.Count(flags.Count, "einen Treffer", "Treffer")} bei {NumberWords.Count(flags.Select(f => f.AgentId).Distinct().Count(), "einem Agenten", "Agenten")}.";
+
+    private static IReadOnlyList<(string Key, string Label)> FlagChoices(string label) => [("", "Egal"), ("ja", $"Nur {label}"), ("nein", $"Ohne {label}")];
+
+    private static string Tri(bool? value) => value switch { true => "ja", false => "nein", _ => "" };
+
+    private static bool? Tri(string value) => value switch { "ja" => true, "nein" => false, _ => null };
+
+    private static IReadOnlyCollection<string> Keys<T>(List<T> values) where T : struct, Enum => values.Select(v => $"{v}").ToList();
+
+    private static void Set<T>(List<T> values, (string Key, bool On) choice) where T : struct, Enum
+    {
+        var value = Enum.Parse<T>(choice.Key);
+        values.Remove(value);
+        if (choice.On)
+        {
+            values.Add(value);
+        }
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<CounterIntelRuleInput?> ShowAsync(IDialogService dialog, CounterIntelRuleView? existing = null)
+    {
+        CounterIntelRuleInput? picked = null;
+        Action<CounterIntelRuleInput> take = given => picked = given;
+        var parameters = new DialogParameters<RuleSheet> { { x => x.Existing, existing }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<RuleSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

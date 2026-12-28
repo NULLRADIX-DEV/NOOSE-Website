@@ -1,0 +1,93 @@
+@* What the rules caught, the worst rule first; what came since the last look is marked. *@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.CounterIntel
+@using NOOSE_Website.Navigation.Shell
+@inject ICounterIntelService CounterIntel
+@inject IFindingWatchService Watch
+@inject ILogger<FlagList> Logger
+
+<RecordListPage TRow="FlagRow" TFilter="FlagFilter" TExtras="FlagRow" Kind="Kind" Blocks="Blocks"
+                Title="Wer fällt auf?" Placeholder="Agent oder Regel" FirstText="Welche Muster gesucht werden, legst du unter Regeln fest.">
+    <Lead>
+        Hier stehen die Treffer der eingeschalteten <a href="@AnalysisPages.Address(AnalysisPages.Evidence, AnalysisPages.Rules)">Regeln</a>.
+    </Lead>
+    <Actions Context="list"></Actions>
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The marks of this visit, kept by the page.</summary>
+    [Parameter] public UnseenFindings? Unseen { get; set; }
+
+    [Parameter] public EventCallback<UnseenFindings> UnseenChanged { get; set; }
+
+    private MemoryListKind<FlagRow, FlagFilter>? _kind;
+    private IReadOnlyList<FlagRow>? _rows;
+
+    private MemoryListKind<FlagRow, FlagFilter> Kind => _kind ??= new()
+    {
+        EntityType = "Auffälligkeit",
+        Plural = "Auffälligkeiten",
+        NoneFound = "Dazu fällt niemand auf",
+        Nothing = () => _rows is { Count: 0 } ? ("Niemand fällt auf", "Welche Muster gesucht werden, legst du unter Regeln fest.") : null,
+        Orders = [new("schwere", "Das Schlimmste zuerst")],
+        Everything = new(),
+        Presets = CounterIntelInsights.FlagPresets,
+        Pairs = filter => [("neu", filter.Fresh ? "1" : null), ("schwere", filter.Grade?.ToString())],
+        Read = query => new(QueryState.ReadFlag(query, "neu"), QueryState.ReadEnum<CounterIntelSeverity>(query, "schwere")),
+        Source = async (filter, search, _, _) => (await ReadAsync()).Where(r => CounterIntelInsights.Matches(r, filter, search)).ToList(),
+        Counts = CountAsync,
+        Id = row => $"{row.Place}:{row.Flag.RuleId}:{row.Flag.AgentId}",
+        View = (row, _) => CounterIntelInsights.View(row, AnalysisPages.Address(AnalysisPages.Evidence, AnalysisPages.Flags)),
+    };
+
+    private Task<IReadOnlyList<FlagRow>>? _reading;
+
+    // rows and counts share one read, after the first interactive render only
+    private Task<IReadOnlyList<FlagRow>> ReadAsync() => _reading ??= LoadAsync();
+
+    private async Task<IReadOnlyDictionary<string, int>> CountAsync()
+    {
+        var rows = await ReadAsync();
+        return CounterIntelInsights.FlagPresets.ToDictionary(p => p.Key, p => rows.Count(r => CounterIntelInsights.Matches(r, p.Filter, null)));
+    }
+
+    private async Task<IReadOnlyList<FlagRow>> LoadAsync()
+    {
+        try
+        {
+            // before the flags: the stamp must not swallow a finding reported in between
+            var first = Unseen is null;
+            var unseen = Unseen ?? await Watch.GetUnseenAsync(User, FindingSource.Rule);
+            var flags = await CounterIntel.GetFlagsAsync(User);
+            _rows = CounterIntelInsights.Ordered(flags, f => unseen.IsNew(f.RuleId, f.AgentId));
+            if (first)
+            {
+                await UnseenChanged.InvokeAsync(unseen);
+                await StampAsync(unseen);
+            }
+            return _rows;
+        }
+        catch
+        {
+            // the next try reads again
+            _reading = null;
+            throw;
+        }
+    }
+
+    private async Task StampAsync(UnseenFindings unseen)
+    {
+        try
+        {
+            await Watch.MarkSeenAsync(User, FindingSource.Rule, unseen.AsOfUtc);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Auffälligkeiten ließen sich nicht als gesehen vermerken.");
+        }
+    }
+}

@@ -9,6 +9,9 @@
     /// <summary>The list and the pages beside it, above the filters; a single one is left out.</summary>
     [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
 
+    /// <summary>The pages under their groups, in place of <see cref="Pages"/>.</summary>
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
     [Parameter, EditorRequired] public IReadOnlyList<ListPreset> Presets { get; set; } = [];
 
     [Parameter, EditorRequired] public string Preset { get; set; } = string.Empty;
@@ -26,13 +29,26 @@
 
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
+    // a single page is no choice
+    private IReadOnlyList<SideBlock> Siblings
+    {
+        get
+        {
+            if (Blocks.Count > 0)
+            {
+                return Blocks;
+            }
+            return Pages.Count > 1 ? [new SideBlock(null, Pages)] : [];
+        }
+    }
+
     private IDisposable? _side;
     private string? _shown;
 
     protected override void OnParametersSet()
     {
         // publishing redraws the layout, so only on a change
-        var state = $"{string.Join('|', Pages)}\n{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}";
+        var state = $"{string.Join('|', Pages.Concat(Blocks.SelectMany(b => b.Links)))}\n{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}";
         if (state == _shown)
         {
             return;
@@ -50,25 +66,7 @@
 
     private RenderFragment Side => __builder =>
     {
-        @if (Pages.Count > 1)
-        {
-            <section class="seiten">
-                <ul>
-                    @foreach (var link in Pages)
-                    {
-                        <li>
-                            <a href="@link.Href" aria-current="@(link.Current ? "page" : null)">
-                                <span>@link.Label</span>
-                                @if (link.Count is { } number)
-                                {
-                                    <b class="@(number == 0 ? "null" : null)">@number</b>
-                                }
-                            </a>
-                        </li>
-                    }
-                </ul>
-            </section>
-        }
+        <SidePages Blocks="Siblings" />
         <section class="wahl">
             <h2>Zeigen</h2>
             <ul>

@@ -1,0 +1,45 @@
+@* Every line of a topic as a list with a search field. *@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Services.Lists
+
+<ListHead Title="@List.Title" Placeholder="@List.Placeholder" Search="@_search" SearchChanged="@(text => _search = text)">
+    <Actions>
+        @if (Back is not null)
+        {
+            <a class="knopf zwei" href="@Back">Zurück zum Bild</a>
+        }
+    </Actions>
+</ListHead>
+
+<RecordRows TRow="RowView" Load="LoadAsync" View="@(row => row)" Search="@_search" QueryKey="@($"{_round}")" EmptyTitle="Dazu gibt es nichts"
+            EmptyText="Prüfe die Schreibweise oder such nach einem kürzeren Wort." />
+
+@code {
+    [Parameter, EditorRequired] public InsightList List { get; set; } = default!;
+
+    /// <summary>Address of the page the list belongs to; null for a list of its own.</summary>
+    [Parameter] public string? Back { get; set; }
+
+    private string _search = string.Empty;
+    private InsightList? _seen;
+    private int _round;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_seen, List))
+        {
+            _seen = List;
+            _round++;
+        }
+    }
+
+    private Task<ListPage<RowView>> LoadAsync(ListRequest request, CancellationToken cancellationToken)
+    {
+        var word = request.Search?.Trim();
+        var rows = string.IsNullOrEmpty(word) ? List.Rows : List.Rows.Where(r => Holds(r, word)).ToList();
+        return Task.FromResult(new ListPage<RowView>(rows.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(), rows.Count));
+    }
+
+    private static bool Holds(RowView row, string word)
+        => new[] { row.Name, row.Side, row.Group }.Any(v => v?.Contains(word, StringComparison.CurrentCultureIgnoreCase) == true);
+}

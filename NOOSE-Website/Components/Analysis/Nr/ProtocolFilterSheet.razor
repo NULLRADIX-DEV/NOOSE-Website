@@ -1,0 +1,87 @@
+@* Agent, record, action and period of the two logs. *@
+@using NOOSE_Website.Models.Analysis
+
+<FormSheet Title="Welche Einträge?" Verb="Zeigen" Save="SaveAsync">
+    <label class="zeig" for="p-agent">Agent</label>
+    <select class="feld" id="p-agent" @bind="_agent">
+        <option value="">Alle</option>
+        @foreach (var a in Options.Agents)
+        {
+            <option value="@a.Id">@Named(a)</option>
+        }
+    </select>
+    <label class="zeig" for="p-typ">Aktentyp</label>
+    <select class="feld" id="p-typ" @bind="_type">
+        <option value="">Alle</option>
+        @foreach (var t in Options.EntityTypes)
+        {
+            <option value="@t">@AuditEntityDisplay.Label(t)</option>
+        }
+    </select>
+    @if (WithAction)
+    {
+        <label class="zeig" for="p-aktion">Aktion</label>
+        <select class="feld" id="p-aktion" @bind="_action">
+            <option value="">Alle</option>
+            @foreach (var a in AuditActionDisplay.All)
+            {
+                <option value="@a.ToString()">@AuditActionDisplay.Name(a)</option>
+            }
+        </select>
+    }
+    <MudDatePicker @bind-Date="_from" Label="Von" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+    <MudDatePicker @bind-Date="_to" Label="Bis" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+    <label class="zeig" for="p-id">Nur eine Akte, über ihre ID (optional)</label>
+    <input class="feld" id="p-id" autocomplete="off" @bind="_record" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public AuditFilterOptions Options { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ProtocolFilter Current { get; set; } = default!;
+
+    /// <summary>Only the change log knows actions.</summary>
+    [Parameter] public bool WithAction { get; set; }
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<ProtocolFilter> Given { get; set; } = default!;
+
+    private string _agent = string.Empty;
+    private string _type = string.Empty;
+    private string _action = string.Empty;
+    private string _record = string.Empty;
+    private DateTime? _from;
+    private DateTime? _to;
+
+    protected override void OnInitialized()
+    {
+        (_agent, _type, _record) = (Current.Agent ?? string.Empty, Current.Type ?? string.Empty, Current.Record ?? string.Empty);
+        _action = Current.Action?.ToString() ?? string.Empty;
+        (_from, _to) = (Current.From, Current.To);
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new ProtocolFilter(Text(_agent), Text(_type), Text(_record), Enum.TryParse<AuditAction>(_action, out var action) ? action : null, _from?.Date, _to?.Date));
+        return Task.FromResult(true);
+    }
+
+    private static string? Text(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string Named(AuditAgentOption agent)
+        => $"{(string.IsNullOrWhiteSpace(agent.Codename) ? "(unbenannt)" : agent.Codename)}{(string.IsNullOrEmpty(agent.Marker) ? "" : $" ({agent.Marker})")}";
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<ProtocolFilter?> ShowAsync(IDialogService dialog, AuditFilterOptions options, ProtocolFilter current, bool withAction)
+    {
+        ProtocolFilter? picked = null;
+        Action<ProtocolFilter> take = given => picked = given;
+        var parameters = new DialogParameters<ProtocolFilterSheet>
+        {
+            { x => x.Options, options }, { x => x.Current, current }, { x => x.WithAction, withAction }, { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<ProtocolFilterSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

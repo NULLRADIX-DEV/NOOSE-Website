@@ -1,0 +1,61 @@
+@* Several of many answers: one field to add, the picked ones below to take out again. *@
+
+<div class="gruppe hoch">
+    <label for="@Id">@Label</label>
+    <select class="feld" id="@Id" value="" @onchange="Add" @key="_round">
+        <option value="">@(Picked.Count == 0 ? None : "Noch eine wählen")</option>
+        @foreach (var choice in Choices)
+        {
+            if (!Picked.Contains(choice.Key))
+            {
+                <option value="@choice.Key">@choice.Label</option>
+            }
+        }
+    </select>
+    @if (Picked.Count > 0)
+    {
+        <ul class="gewaehlt">
+            @foreach (var key in Picked)
+            {
+                var label = Choices.FirstOrDefault(c => c.Key == key).Label ?? "Nicht mehr vorhanden";
+                <li @key="key"><span>@label</span> <button type="button" class="leise" aria-label="@($"{label} entfernen")" @onclick="() => Remove(key)">Entfernen</button></li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Id of the field, unique on the sheet.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Choices { get; set; } = [];
+
+    /// <summary>The picked keys, edited in place.</summary>
+    [Parameter, EditorRequired] public List<string> Picked { get; set; } = [];
+
+    /// <summary>What an empty choice means.</summary>
+    [Parameter] public string None { get; set; } = "Alle";
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    // a new field shows its first line again
+    private int _round;
+
+    private Task Add(ChangeEventArgs e)
+    {
+        _round++;
+        if (e.Value is string { Length: > 0 } key && !Picked.Contains(key))
+        {
+            Picked.Add(key);
+        }
+        return Changed.InvokeAsync();
+    }
+
+    private Task Remove(string key)
+    {
+        Picked.Remove(key);
+        return Changed.InvokeAsync();
+    }
+}
