@@ -18,18 +18,9 @@
         </SectionPage>
     </Authorized>
     <NotAuthorized>
-        <MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
-            <MudPaper Class="pa-8" Elevation="2">
-                <MudStack AlignItems="AlignItems.Center" Spacing="3">
-                    <MudIcon Icon="@Icons.Material.Filled.SearchOff" Color="Color.Primary" Size="Size.Large" />
-                    <MudText Typo="Typo.h5">Seite nicht gefunden</MudText>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary" Align="Align.Center">
-                        Der gesuchte Inhalt existiert nicht oder wurde verschoben.
-                    </MudText>
-                    <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
-                </MudStack>
-            </MudPaper>
-        </MudContainer>
+        <SectionPage Key="unbekannt" Name="Nicht gefunden" Heading="Seite nicht gefunden" Scene="@Scenes.Figure("lupe")"
+                     Lead="Diese Seite gibt es nicht oder nicht mehr.">
+            <div class="taten"><a class="knopf" href="/">Zur Startseite</a></div>
+        </SectionPage>
     </NotAuthorized>
 </AuthorizeView>

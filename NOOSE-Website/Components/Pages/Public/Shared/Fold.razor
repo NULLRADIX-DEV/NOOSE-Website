@@ -1,0 +1,35 @@
+@* An entry whose text unfolds in place, without a script. *@
+
+<li>
+    <details class="falte" id="@Anchor" open="@Open">
+        <summary class="eintrag" data-i="@(Scene is null ? null : (int?)Index)" data-szene="@Scene?.ToAttribute()">
+            <span class="t">@Title</span>
+            <span class="m">@Meta</span>
+            @if (!string.IsNullOrWhiteSpace(Sub))
+            {
+                <span class="s">@Sub</span>
+            }
+        </summary>
+        <div class="drin">@ChildContent</div>
+    </details>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Meta { get; set; }
+
+    [Parameter] public string? Sub { get; set; }
+
+    [Parameter] public Scene? Scene { get; set; }
+
+    /// <summary>Position within its section, unique there; counts only with a picture.</summary>
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>Element id a link scrolls to.</summary>
+    [Parameter] public string? Anchor { get; set; }
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

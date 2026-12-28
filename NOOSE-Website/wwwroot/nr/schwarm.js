@@ -1,7 +1,6 @@
 // The particle swarm of the brand. It takes the shapes of the records: face, map, ring, object.
 // Springs and pointer pressure come from swarm-sim.js of nullradix.de.
 import { sceneFor } from './faden.js';
-import { malen } from './marken.js';
 
 const N = 7200;
 const TAU = Math.PI * 2;
@@ -24,7 +23,8 @@ function seeded(a) {
     };
 }
 
-export function schwarm(canvas, stage, isCalm) {
+// overlay: draws over a picture, handed in by the pages that have something to draw there
+export function schwarm(canvas, stage, isCalm, overlay = null) {
     const g = canvas.getContext('2d');
     const make = () => new Float32Array(N);
     const [x, y, b, s, tx, ty, tb, ts, ox, oy, vx, vy, pace, lit] = Array.from({ length: 14 }, make);
@@ -166,7 +166,7 @@ export function schwarm(canvas, stage, isCalm) {
         g.globalAlpha = light;
         g.imageSmoothingQuality = 'high';
         g.drawImage(bild, (l + r - w) / 2, (t + d - h) / 2, w, h);
-        malen(g, marken, (l + r - w) / 2, (t + d - h) / 2, w, h, light, [l, t, r, d]);
+        overlay?.(g, marken, (l + r - w) / 2, (t + d - h) / 2, w, h, light, [l, t, r, d]);
         g.restore();
     }
 

@@ -18,13 +18,13 @@ import { EIGENES } from './eigenes-bilder.js';
 import { EINSTELLUNG } from './pult-bilder.js';
 import { network } from './netz.js';
 import { chamber } from './kammer.js';
-import { kennzeichne, markierer } from './marken.js';
+import { kennzeichne, malen, markierer } from './marken.js';
+import { decoder } from './titel.js';
 import { library } from './buecherei.js';
 
 const KNOT = '{"kind":"knoten"}';
 // room between a label and the edge of the screen
 const EDGE = 8;
-const GLYPHS = 'ABCDEFGHKLMNPRSTUVXYZ0123456789/+()il1!|';
 
 // same origin paths only
 const local = address => typeof address === 'string' && /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/.test(address) ? address : null;
@@ -252,7 +252,7 @@ function stageFor(root, { modus, sichern } = {}) {
     const on = (target, type, handler, options) => target.addEventListener(type, handler, { signal: end.signal, ...options });
     const calm = () => root.classList.contains('calm');
     const phone = matchMedia('(max-width: 56rem)');
-    const swarm = schwarm($('schwarm'), stage, calm);
+    const swarm = schwarm($('schwarm'), stage, calm, malen);
 
     let [drawn, shown, wanted, gone] = [null, null, 0, false];
     // shown shape kind
@@ -260,7 +260,8 @@ function stageFor(root, { modus, sichern } = {}) {
     let [chapter, hovered, picked, pointed] = [null, null, null, -1];
     let [queued, scrolled, clock] = [0, 0, null];
     let [page, pending, listed, still] = [null, false, false, calm()];
-    let [title, titleText, decoding, cover] = [null, '', 0, null];
+    let [title, titleText] = [null, ''];
+    const cipher = decoder(calm);
     let [series, spot] = [[], 0];
     const net = network({ root, stage, labels, main, swarm, calm, phone });
     const room = chamber({ stage, labels, main, calm, phone });
@@ -512,62 +513,11 @@ function stageFor(root, { modus, sichern } = {}) {
     }
 
     /* ---------- heading ---------- */
-    // The real text stays invisible and keeps its room, the changing characters sit on the final letters.
-    function uncover() {
-        cancelAnimationFrame(decoding);
-        cover?.();
-        cover = null;
-    }
-    function decode(element) {
-        uncover();
-        const node = [...element.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
-        if (calm() || !node) return;
-        const base = element.getBoundingClientRect();
-        const range = document.createRange();
-        const layer = document.createElement('span');
-        [layer.className, layer.ariaHidden] = ['schleier', 'true'];
-        element.append(layer);
-        // only glyphs that fit the gap, else they overlap
-        const widths = [...GLYPHS].map(glyph => {
-            const probe = document.createElement('span');
-            probe.textContent = glyph;
-            layer.append(probe);
-            return [glyph, probe];
-        }).map(([glyph, probe]) => [glyph, probe.getBoundingClientRect().width]);
-        layer.replaceChildren();
-        const fitting = slot => {
-            const near = widths.filter(([, w]) => w <= slot * 1.06 && w >= slot * 0.6);
-            return (near.length ? near : [[...widths].sort((a, b) => a[1] - b[1])[0]]).map(([glyph]) => glyph);
-        };
-        const cells = [...node.data].flatMap((char, i) => {
-            if (/\s/.test(char)) return [];
-            range.setStart(node, i);
-            range.setEnd(node, i + 1);
-            const box = range.getBoundingClientRect();
-            const cell = document.createElement('span');
-            cell.style.cssText = `left:${box.left - base.left}px;top:${box.top - base.top}px;width:${box.width}px;height:${box.height}px;line-height:${box.height}px`;
-            layer.append(cell);
-            return [{ cell, char, set: fitting(box.width) }];
-        });
-        element.classList.add('verschluesselt');
-        cover = () => {
-            layer.remove();
-            element.classList.remove('verschluesselt');
-        };
-        const begin = performance.now();
-        (function step(now) {
-            const done = Math.min(1, (now - begin) / 520);
-            cells.forEach(({ cell, char, set }, i) => { cell.textContent = i < done * cells.length ? char : set[Math.floor(Math.random() * set.length)]; });
-            if (done < 1) decoding = requestAnimationFrame(step);
-            else uncover();
-        })(begin);
-    }
-
     function heading() {
         const next = main.querySelector('h1');
         if (!pending || !next || (next === title && next.textContent === titleText)) return;
         [title, titleText, pending] = [next, next.textContent, false];
-        decode(next);
+        cipher.show(next);
     }
 
     /* ---------- clock ---------- */
@@ -601,7 +551,7 @@ function stageFor(root, { modus, sichern } = {}) {
         }
         if (still !== calm()) {
             still = calm();
-            uncover();
+            cipher.end();
             swarm.wake();
         }
         watchClock();
@@ -908,7 +858,7 @@ function stageFor(root, { modus, sichern } = {}) {
             room.end();
             marks.ende();
             books.end();
-            uncover();
+            cipher.end();
             if (gross.open) gross.close();
             stopClock();
             swarm.end();
