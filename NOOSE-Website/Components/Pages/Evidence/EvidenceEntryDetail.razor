@@ -226,6 +226,7 @@ else
             <MoreMenu>
                 <a href="@($"{EvidenceRoomSections.EntryAddress(id)}/druck")" target="_blank">Drucken</a>
                 <AuthorizeView Policy="@Policies.Leadership" Context="weg">
+                    <hr />
                     <button type="button" @onclick="DeleteAsync">Löschen</button>
                 </AuthorizeView>
             </MoreMenu>

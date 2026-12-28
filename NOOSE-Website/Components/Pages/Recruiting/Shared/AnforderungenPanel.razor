@@ -87,6 +87,7 @@
             <button type="button" @onclick="() => EditAsync(item)">Bearbeiten</button>
             <button type="button" disabled="@(index == 0)" @onclick="() => Move(index, -1)">Nach oben</button>
             <button type="button" disabled="@(index == _items.Count - 1)" @onclick="() => Move(index, 1)">Nach unten</button>
+            <hr />
             <button type="button" @onclick="() => _items.Remove(item)">Anforderung löschen</button>
         </MoreMenu>
     };

@@ -296,6 +296,7 @@ else
         <MoreMenu Down="true">
             <PartnerChildShareButton AsPlain="true" Show="@(_canShareChildren && !source.IsInternalOnly)" ChildType="@nameof(Source)" ChildId="@source.Id" />
             <button type="button" @onclick="() => PinToggleAsync(source)">@(source.Pinned ? "Quelle lösen" : "Quelle anpinnen")</button>
+            <hr />
             <button type="button" @onclick="() => RemoveAsync(source)">Quelle löschen</button>
         </MoreMenu>
     };

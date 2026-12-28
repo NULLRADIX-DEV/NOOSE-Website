@@ -75,6 +75,7 @@
             <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(PersonPhoto)" ChildId="@photo.Id" />
             @if (_mayWrite)
             {
+                <hr />
                 <button type="button" @onclick="() => RemoveAsync(photo)">Löschen</button>
             }
         </MoreMenu>

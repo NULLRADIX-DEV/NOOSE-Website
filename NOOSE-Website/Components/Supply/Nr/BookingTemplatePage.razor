@@ -39,6 +39,7 @@
         var template = _rows![index];
         <MoreMenu Label="@($"Mehr zu {template.Name}")">
             <button type="button" @onclick="() => EditAsync(template)">Bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => DeleteAsync(template)">Löschen</button>
         </MoreMenu>
     };

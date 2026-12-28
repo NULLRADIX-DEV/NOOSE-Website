@@ -94,6 +94,7 @@ else
             <a href="@($"{CashWords.Address(booking.Id)}/druck")" target="_blank">Druckansicht</a>
             @if (_mayManage)
             {
+                <hr />
                 <button type="button" @onclick="DeleteAsync">Löschen</button>
             }
         </MoreMenu>

@@ -56,6 +56,7 @@
             {
                 <MoreMenu Label="@($"Mehr zu {row.Codename}")">
                     <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
+                    <hr />
                     <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
                 </MoreMenu>
             }

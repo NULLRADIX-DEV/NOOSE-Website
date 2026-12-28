@@ -328,40 +328,49 @@ else
             @if (HasMore(next))
             {
                 <MoreMenu>
-                    @if (_rights.ServiceId && next != StaffStep.ServiceId)
-                    {
-                        <a href="@($"{record}/ausweis")" target="_blank" rel="noopener">Dienstausweis drucken</a>
-                    }
-                    @if (_access.Personnel)
-                    {
-                        <a href="@($"{record}/druck?tage={_supervisionDays}")" target="_blank" rel="noopener">Druckansicht</a>
-                        <FollowButton EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" AsPlain="true" />
-                        <JobCreateButton AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" />
-                    }
-                    @if (_compromised.Count > 0)
-                    {
-                        <CompromisedBadge AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" OnChanged="ReloadAsync" />
-                    }
-                    @if (_rights.HandOver && next != StaffStep.HandOver)
-                    {
-                        <button type="button" @onclick="() => HandOverAsync(quietWhenEmpty: false)">Arbeit übergeben</button>
-                    }
-                    @if (_rights.RemovePicture)
-                    {
-                        <button type="button" @onclick="RemovePictureAsync">Profilbild entfernen</button>
-                    }
-                    @if (_rights.Reinstate)
-                    {
-                        <button type="button" @onclick="ReinstateAsync">Kündigung zurücknehmen</button>
-                    }
-                    @if (_rights.EndPartner)
-                    {
-                        <button type="button" @onclick="EndPartnerAsync">Partnerzugang beenden</button>
-                    }
-                    @if (_rights.Dismiss)
-                    {
-                        <button type="button" @onclick="DismissAsync">Kündigen</button>
-                    }
+                    <MenuGroup Title="Ansehen">
+                        @if (_rights.ServiceId && next != StaffStep.ServiceId)
+                        {
+                            <a href="@($"{record}/ausweis")" target="_blank" rel="noopener">Dienstausweis drucken</a>
+                        }
+                        @if (_access.Personnel)
+                        {
+                            <a href="@($"{record}/druck?tage={_supervisionDays}")" target="_blank" rel="noopener">Druckansicht</a>
+                            <FollowButton EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" AsPlain="true" />
+                        }
+                    </MenuGroup>
+                    <MenuGroup Title="Zuständig" Long="true">
+                        @if (_access.Personnel)
+                        {
+                            <JobCreateButton AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" />
+                        }
+                        @if (_rights.HandOver && next != StaffStep.HandOver)
+                        {
+                            <button type="button" @onclick="() => HandOverAsync(quietWhenEmpty: false)">Arbeit übergeben</button>
+                        }
+                        @if (_compromised.Count > 0)
+                        {
+                            <CompromisedBadge AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" OnChanged="ReloadAsync" />
+                        }
+                        @if (_rights.Reinstate)
+                        {
+                            <button type="button" @onclick="ReinstateAsync">Kündigung zurücknehmen</button>
+                        }
+                    </MenuGroup>
+                    <MenuGroup Title="Entfernen" Apart="true">
+                        @if (_rights.RemovePicture)
+                        {
+                            <button type="button" @onclick="RemovePictureAsync">Profilbild entfernen</button>
+                        }
+                        @if (_rights.EndPartner)
+                        {
+                            <button type="button" @onclick="EndPartnerAsync">Partnerzugang beenden</button>
+                        }
+                        @if (_rights.Dismiss)
+                        {
+                            <button type="button" @onclick="DismissAsync">Kündigen</button>
+                        }
+                    </MenuGroup>
                 </MoreMenu>
             }
         </div>

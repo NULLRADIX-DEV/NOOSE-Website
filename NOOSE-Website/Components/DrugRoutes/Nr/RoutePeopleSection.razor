@@ -56,6 +56,7 @@
         var person = _people[index];
         <MoreMenu Down="true" Label="@($"Mehr zu {person.Person?.Name}")">
             <button type="button" @onclick="() => EditAsync(person)">Rolle bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => RemoveAsync(person)">Person entfernen</button>
         </MoreMenu>
     };

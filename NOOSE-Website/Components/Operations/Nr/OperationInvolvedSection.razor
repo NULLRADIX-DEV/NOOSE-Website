@@ -67,6 +67,7 @@
             <button type="button" @onclick="() => EditRoleAsync(link)">
                 @(link.OtherType == nameof(Person) ? "Rolle ändern" : "Notiz ändern")
             </button>
+            <hr />
             <button type="button" @onclick="() => RemoveAsync(link)">Beteiligten entfernen</button>
         </MoreMenu>
     };

@@ -85,6 +85,7 @@ else
         }
         <MoreMenu Down="true" Label="@($"Mehr zu {channel.Label}")">
             <button type="button" @onclick="() => EditAsync(channel)">Bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => DeleteAsync(channel)">Löschen</button>
         </MoreMenu>
     };

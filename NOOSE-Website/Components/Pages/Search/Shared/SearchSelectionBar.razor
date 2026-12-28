@@ -8,29 +8,26 @@
 @inject ISnackbar Snackbar
 
 <div class="auswahlzeile" role="region" aria-label="Auswahl">
-    <details class="menu">
-        <summary>@($"{NumberWords.Start(Picked.Count == 1 ? "einer" : NumberWords.Of(Picked.Count))} gewählt")</summary>
-        <div>
-            @if (OutsideResults > 0)
-            {
-                <p>@($"{NumberWords.Start(OutsideResults == 1 ? "einer" : NumberWords.Of(OutsideResults))} davon {(OutsideResults == 1 ? "steht" : "stehen")} nicht in dieser Trefferliste.")</p>
-            }
-            @foreach (var hit in Picked)
-            {
-                <span class="ansicht" @key="SearchSelection.Key(hit)">
-                    @if (Scene.LocalAddress(SearchNavigation.For(hit)) is { } href)
-                    {
-                        <a href="@href" target="_blank" rel="noopener" data-bleibt>@hit.Title</a>
-                    }
-                    else
-                    {
-                        <span>@hit.Title</span>
-                    }
-                    <button type="button" class="leise" data-bleibt aria-label="@($"{hit.Title} aus der Auswahl nehmen")" @onclick="() => OnRemove.InvokeAsync(hit)">Entfernen</button>
-                </span>
-            }
-        </div>
-    </details>
+    <MoreMenu Title="@PickedWords">
+        @if (OutsideResults > 0)
+        {
+            <p>@($"{NumberWords.Start(OutsideResults == 1 ? "einer" : NumberWords.Of(OutsideResults))} davon {(OutsideResults == 1 ? "steht" : "stehen")} nicht in dieser Trefferliste.")</p>
+        }
+        @foreach (var hit in Picked)
+        {
+            <span class="ansicht" @key="SearchSelection.Key(hit)">
+                @if (Scene.LocalAddress(SearchNavigation.For(hit)) is { } href)
+                {
+                    <a href="@href" target="_blank" rel="noopener" data-bleibt>@hit.Title</a>
+                }
+                else
+                {
+                    <span>@hit.Title</span>
+                }
+                <button type="button" class="leise" data-bleibt aria-label="@($"{hit.Title} aus der Auswahl nehmen")" @onclick="() => OnRemove.InvokeAsync(hit)">Entfernen</button>
+            </span>
+        }
+    </MoreMenu>
     <button type="button" class="knopf" disabled="@(_busy || LinkCount == 0)" @onclick="LinkAsync">@Named("Verknüpfen", LinkCount)</button>
     <button type="button" class="leise" disabled="@(_busy || TagCount == 0)" @onclick="TagAsync">@Named("Stichwort", TagCount)</button>
     <button type="button" class="leise" disabled="@(_busy || FollowCount == 0)" @onclick="FollowAsync">@Named("Beobachten", FollowCount)</button>
@@ -60,6 +57,8 @@
     [Parameter] public EventCallback<SearchHit> OnRemove { get; set; }
 
     private bool _busy;
+
+    private string PickedWords => $"{NumberWords.Start(Picked.Count == 1 ? "einer" : NumberWords.Of(Picked.Count))} gewählt";
 
     private int LinkCount => SearchSelection.Refs(Picked, SearchBatchAction.Link).Count;
     private int TagCount => SearchSelection.Refs(Picked, SearchBatchAction.Tag).Count;

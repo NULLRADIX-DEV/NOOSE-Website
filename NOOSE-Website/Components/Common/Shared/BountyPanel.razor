@@ -74,6 +74,7 @@ else
                         }
                         @if (mayWithdraw)
                         {
+                            <hr />
                             <button type="button" disabled="@_busy" @onclick="() => WithdrawAsync(share)">Zurückziehen</button>
                         }
                     </MoreMenu>

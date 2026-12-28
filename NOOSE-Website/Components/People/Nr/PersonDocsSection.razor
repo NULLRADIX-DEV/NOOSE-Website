@@ -50,6 +50,7 @@
                     <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(PersonDoc)" ChildId="@doc.Id" />
                     @if (_mayWrite)
                     {
+                        <hr />
                         <button type="button" @onclick="() => DeleteAsync(open)">Löschen</button>
                     }
                 </MoreMenu>

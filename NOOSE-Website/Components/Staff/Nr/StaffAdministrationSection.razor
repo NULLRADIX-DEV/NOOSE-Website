@@ -184,6 +184,7 @@
             <a href="@($"/administration/dienstzeugnis/{row.Id}/druck")" target="_blank" rel="noopener">Drucken</a>
             @if (ServiceReferenceRules.MayIssue(User, row.AgentId))
             {
+                <hr />
                 <button type="button" disabled="@_busy" @onclick="() => DeleteAsync(row)">Löschen</button>
             }
         </MoreMenu>

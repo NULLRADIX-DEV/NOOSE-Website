@@ -80,6 +80,7 @@
             {
                 <button type="button" @onclick="() => OnWatch.InvokeAsync(saved)">@(saved.IsWatched ? "Nicht mehr überwachen" : "Überwachen lassen")</button>
             }
+            <hr />
             <button type="button" @onclick="() => OnDelete.InvokeAsync(saved)">Löschen</button>
         </MoreMenu>
     };

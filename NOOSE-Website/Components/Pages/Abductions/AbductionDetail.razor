@@ -130,6 +130,7 @@ else
             <MoreMenu>
                 <a href="@($"{AbductionRules.Address(id)}/druck")" target="_blank">Druckansicht</a>
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="loeschen">
+                    <hr />
                     <button type="button" @onclick="DeleteAsync">Löschen</button>
                 </AuthorizeView>
             </MoreMenu>

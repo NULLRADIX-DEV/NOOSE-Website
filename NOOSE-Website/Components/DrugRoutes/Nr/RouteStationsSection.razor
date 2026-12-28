@@ -150,6 +150,7 @@
             <button type="button" disabled="@(at == 0 || _busy)" @onclick="() => MoveAsync(station, -1)">Station nach oben</button>
             <button type="button" disabled="@(at == _stations.Count - 1 || _busy)" @onclick="() => MoveAsync(station, 1)">Station nach unten</button>
             <button type="button" @onclick="() => EditAsync(station)">Station bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => RemoveAsync(station)">Station entfernen</button>
         </MoreMenu>
     };
@@ -169,6 +170,7 @@
             <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(DrugRoutePhoto)" ChildId="@photo.Id" />
             @if (_mayWrite)
             {
+                <hr />
                 <button type="button" disabled="@_busy" @onclick="() => PhotoRemoveAsync(photo.Id)">Beweisbild löschen</button>
             }
         </MoreMenu>

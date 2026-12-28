@@ -170,19 +170,21 @@ else
             }
             <MoreMenu>
                 <a href="@($"{JobRecord.Address(job.Id)}/druck")" target="_blank">Druckansicht</a>
+                @if (_user.MayWrite())
+                {
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                }
                 @if (_mayStatus)
                 {
+                    <hr />
                     foreach (var status in JobStatusDisplay.All.Where(s => s != job.Status && s != step.Status))
                     {
                         <button type="button" @onclick="() => StatusChangeAsync(status)">Status: @JobStatusDisplay.Name(status)</button>
                     }
                 }
-                @if (_user.MayWrite())
-                {
-                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
-                }
                 @if (_mayEdit)
                 {
+                    <hr />
                     <button type="button" @onclick="DeleteAsync">Löschen</button>
                 }
             </MoreMenu>

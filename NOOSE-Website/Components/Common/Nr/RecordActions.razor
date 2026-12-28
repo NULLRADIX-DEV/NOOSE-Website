@@ -8,57 +8,68 @@
     </AuthorizeView>
     <MoreMenu>
         <span>Aktenzeichen @CaseNumber</span>
-        <a href="@($"{ListAddress}/{RecordId}/druck")" target="_blank">Drucken</a>
-        @if (Dossier)
-        {
-            <DossierExportButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
-        }
-        @if (!IsPartner)
-        {
-            <FollowButton EntityType="@EntityType" EntityId="@RecordId" User="User" Followed="Followed"
-                          Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
-            <JobCreateButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
-            @if (Record is not null)
+        <MenuGroup Title="Ansehen">
+            <a href="@($"{ListAddress}/{RecordId}/druck")" target="_blank">Drucken</a>
+            @if (Dossier)
             {
-                if (Header is not null)
+                <DossierExportButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+            }
+            @if (!IsPartner)
+            {
+                <FollowButton EntityType="@EntityType" EntityId="@RecordId" User="User" Followed="Followed"
+                              Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
+                @if (Record is not null)
                 {
-                    <ChannelShareButton EntityType="@EntityType" EntityId="@RecordId"
-                                        Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" AsPlain="true" />
-                }
-                else if (HasChannels)
-                {
-                    <button type="button" disabled>In Discord teilen</button>
+                    if (Header is not null)
+                    {
+                        <ChannelShareButton EntityType="@EntityType" EntityId="@RecordId"
+                                            Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" AsPlain="true" />
+                    }
+                    else if (HasChannels)
+                    {
+                        <button type="button" disabled>In Discord teilen</button>
+                    }
                 }
             }
-        }
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-            <PartnerShareButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
-        </AuthorizeView>
-        @ChildContent
-        @if (MayInline)
-        {
-            <button type="button" @onclick="EditClearance">Freigabestufe ändern</button>
-        }
-        @if (!IsPartner && User.MayWrite() && Header is not null)
-        {
-            <button type="button" @onclick="EditTags">Tags ändern</button>
-        }
-        <AuthorizeView Policy="@AgingPolicy" Context="alterung">
-            <button type="button" @onclick="ToggleAging">@(AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
-        </AuthorizeView>
-        @if (Header is not null && Compromisable)
-        {
-            <CompromisedBadge EntityType="@EntityType" EntityId="@RecordId" Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
-        }
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-            @if (!Archived)
+        </MenuGroup>
+        <MenuGroup Title="Ändern" Long="true">
+            @if (MayInline)
             {
-                <button type="button" @onclick="Archive">Archivieren</button>
+                <button type="button" @onclick="EditClearance">Freigabestufe ändern</button>
             }
-        </AuthorizeView>
-        <AuthorizeView Policy="@DeletePolicy" Context="loeschen">
-            <button type="button" @onclick="Delete">Löschen</button>
-        </AuthorizeView>
+            @if (!IsPartner && User.MayWrite() && Header is not null)
+            {
+                <button type="button" @onclick="EditTags">Tags ändern</button>
+            }
+            <AuthorizeView Policy="@AgingPolicy" Context="alterung">
+                <button type="button" @onclick="ToggleAging">@(AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+            </AuthorizeView>
+            @if (Header is not null && Compromisable)
+            {
+                <CompromisedBadge EntityType="@EntityType" EntityId="@RecordId" Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
+            }
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                <PartnerShareButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+            </AuthorizeView>
+        </MenuGroup>
+        <MenuGroup Title="Zuständig">
+            @if (!IsPartner)
+            {
+                <JobCreateButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+            }
+            @ChildContent
+        </MenuGroup>
+        <MenuGroup Title="Entfernen" Apart="true">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                @if (!Archived)
+                {
+                    <button type="button" @onclick="Archive">Archivieren</button>
+                }
+            </AuthorizeView>
+            <AuthorizeView Policy="@DeletePolicy" Context="loeschen">
+                <button type="button" @onclick="Delete">Löschen</button>
+            </AuthorizeView>
+        </MenuGroup>
     </MoreMenu>
 </div>
 
@@ -74,7 +85,7 @@
 
     [Parameter] public bool Dossier { get; set; } = true;
 
-    /// <summary>Further entries of "Mehr", each behind its own check.</summary>
+    /// <summary>Further entries about who decides and works on it, each behind its own check.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     [Parameter, EditorRequired] public string ListAddress { get; set; } = string.Empty;

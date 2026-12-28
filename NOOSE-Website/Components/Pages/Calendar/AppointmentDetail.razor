@@ -175,11 +175,13 @@ else
                     <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
                     @if (_mayEdit)
                     {
+                        <hr />
                         foreach (var status in AppointmentStatusDisplay.All.Where(s => s != appointment.Status
                                      && !(s == AppointmentStatus.Perceived && step == AppointmentStep.Finish)))
                         {
                             <button type="button" disabled="@_saves" @onclick="() => StatusAsync(status)">Status: @AppointmentStatusDisplay.Name(status)</button>
                         }
+                        <hr />
                         <button type="button" @onclick="DeleteAsync">Löschen</button>
                     }
                 </MoreMenu>

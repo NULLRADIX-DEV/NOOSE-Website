@@ -81,6 +81,7 @@
                 <button type="button" @onclick="() => AssignAsync(row.Test.Id)">Zuweisen</button>
             }
             <a href="@($"/bewerbungs-tests/{row.Test.Id}")">Bearbeiten</a>
+            <hr />
             <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
         </MoreMenu>
     };

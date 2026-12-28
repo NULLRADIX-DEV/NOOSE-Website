@@ -148,6 +148,7 @@
     {
         <MoreMenu Down="true" Label="@($"Mehr zu {member.Name}")">
             <button type="button" @onclick="() => Edit.InvokeAsync(member)">Bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => Remove.InvokeAsync(member)">Entfernen</button>
         </MoreMenu>
     };

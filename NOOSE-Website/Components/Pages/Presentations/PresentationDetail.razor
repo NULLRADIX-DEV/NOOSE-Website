@@ -73,6 +73,7 @@ else
                     <a href="@($"{PresentationRules.AddressOf(Id)}/druck")">Drucken</a>
                     @if (_view.MayManage)
                     {
+                        <hr />
                         <button type="button" @onclick="DeleteAsync">Löschen</button>
                     }
                 </MoreMenu>

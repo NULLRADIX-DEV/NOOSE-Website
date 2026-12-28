@@ -4,8 +4,8 @@
 
 <AuthorizeView Context="auth">
     <Authorized>
-        <details class="menu runter">
-            <summary aria-label="@($"Profilmenü {DisplayName(auth.User)}")" title="Profilmenü">
+        <MoreMenu Down="true" PanelId="ich" Label="@($"Profilmenü {DisplayName(auth.User)}")" Tip="Profilmenü">
+            <Summary>
                 <span class="kopfbild" aria-hidden="true">
                     @if (AvatarUrl is not null)
                     {
@@ -17,8 +17,8 @@
                     }
                 </span>
                 <span class="ich-name">@DisplayName(auth.User)</span>
-            </summary>
-            <div id="ich">
+            </Summary>
+            <ChildContent>
                 <p class="ich-wer">
                     <span class="kopfbild" aria-hidden="true">
                         @if (AvatarUrl is not null)
@@ -49,11 +49,11 @@
                     <a href="/nutzungsbedingungen">Nutzung</a>
                 </p>
                 <button type="submit" form="abmelden" class="ich-ende">Abmelden</button>
-            </div>
-            <form id="abmelden" method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
-                <AntiforgeryToken />
-            </form>
-        </details>
+            </ChildContent>
+        </MoreMenu>
+        <form hidden id="abmelden" method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
+            <AntiforgeryToken />
+        </form>
     </Authorized>
 </AuthorizeView>
 

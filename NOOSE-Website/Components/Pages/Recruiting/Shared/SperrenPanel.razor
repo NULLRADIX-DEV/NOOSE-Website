@@ -55,6 +55,7 @@
             @if (!entry.IsBlacklist)
             {
                 <button type="button" disabled="@_busy" @onclick="() => ShortenAsync(entry)">Datum anpassen</button>
+                <hr />
                 <button type="button" disabled="@_busy" @onclick="() => LiftAsync(entry)">Sperre aufheben</button>
             }
             else

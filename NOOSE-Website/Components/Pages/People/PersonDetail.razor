@@ -299,70 +299,81 @@ else
             }
             <MoreMenu>
                 <span>Aktenzeichen @_person.CaseNumber</span>
-                <a href="@($"/personen/{_person.Id}/druck")" target="_blank">Drucken</a>
-                <DossierExportButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Followed="_headFollowed"
-                                  Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
-                    <JobCreateButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                <MenuGroup Title="Ansehen">
+                    <a href="@($"/personen/{_person.Id}/druck")" target="_blank">Drucken</a>
+                    <DossierExportButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                    @if (!_isPartner)
+                    {
+                        <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Followed="_headFollowed"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                        @if (_header is not null)
+                        {
+                            <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
+                                                Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" AsPlain="true" />
+                        }
+                        else if (_hasChannels)
+                        {
+                            <button type="button" disabled>In Discord teilen</button>
+                        }
+                    }
+                </MenuGroup>
+                <MenuGroup Title="Ändern" Long="true">
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
+                        <a href="@($"/personen/{_person.Id}/bearbeiten")">Bearbeiten</a>
+                    </AuthorizeView>
+                    @if (_mayInline)
+                    {
+                        <button type="button" @onclick="EditNameAsync">Name ändern</button>
+                        <button type="button" @onclick="EditLifeStatusAsync">Lebensstatus ändern</button>
+                        <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
+                    }
+                    @if (!_isPartner && _user.MayWrite() && _header is not null)
+                    {
+                        <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                    }
+                    <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
+                        <button type="button" @onclick="ToggleAgingAsync">@(_person.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+                    </AuthorizeView>
                     @if (_header is not null)
                     {
-                        <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" AsPlain="true" />
+                        <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
                     }
-                    else if (_hasChannels)
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                        <PartnerShareButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                    </AuthorizeView>
+                </MenuGroup>
+                <MenuGroup Title="Zuständig">
+                    @if (!_isPartner)
                     {
-                        <button type="button" disabled>In Discord teilen</button>
+                        <JobCreateButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
                     }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
-                    <a href="@($"/personen/{_person.Id}/bearbeiten")">Bearbeiten</a>
-                </AuthorizeView>
-                @if (_mayInline)
-                {
-                    <button type="button" @onclick="EditNameAsync">Name ändern</button>
-                    <button type="button" @onclick="EditLifeStatusAsync">Lebensstatus ändern</button>
-                    <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
-                }
-                @if (!_isPartner && _user.MayWrite() && _header is not null)
-                {
-                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
-                }
-                @if (_data.Keepers is { } keepers)
-                {
-                    @if (keepers.MayClaim)
+                    @if (_data.Keepers is { } keepers)
                     {
-                        <button type="button" disabled="@_keeperBusy" @onclick="ClaimAsync">Aktenführung übernehmen</button>
+                        @if (keepers.MayClaim)
+                        {
+                            <button type="button" disabled="@_keeperBusy" @onclick="ClaimAsync">Aktenführung übernehmen</button>
+                        }
+                        @if (keepers.MayAssign)
+                        {
+                            <button type="button" disabled="@_keeperBusy" @onclick="AssignKeeperAsync">Aktenführung ändern</button>
+                        }
+                        @if (keepers.MayStepDown)
+                        {
+                            <button type="button" disabled="@_keeperBusy" @onclick="StepDownAsync">Aktenführung abgeben</button>
+                        }
                     }
-                    @if (keepers.MayAssign)
-                    {
-                        <button type="button" disabled="@_keeperBusy" @onclick="AssignKeeperAsync">Aktenführung ändern</button>
-                    }
-                    @if (keepers.MayStepDown)
-                    {
-                        <button type="button" disabled="@_keeperBusy" @onclick="StepDownAsync">Aktenführung abgeben</button>
-                    }
-                }
-                <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
-                    <button type="button" @onclick="ToggleAgingAsync">@(_person.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
-                </AuthorizeView>
-                @if (_header is not null)
-                {
-                    <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_person.IsArchived)
-                    {
-                        <button type="button" @onclick="ArchiveAsync">Archivieren</button>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
-                    <button type="button" @onclick="DeleteAsync">Löschen</button>
-                </AuthorizeView>
+                </MenuGroup>
+                <MenuGroup Title="Entfernen" Apart="true">
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                        @if (!_person.IsArchived)
+                        {
+                            <button type="button" @onclick="ArchiveAsync">Archivieren</button>
+                        }
+                    </AuthorizeView>
+                    <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    </AuthorizeView>
+                </MenuGroup>
             </MoreMenu>
         </div>
     };

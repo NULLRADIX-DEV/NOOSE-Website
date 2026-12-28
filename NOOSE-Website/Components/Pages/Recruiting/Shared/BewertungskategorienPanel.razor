@@ -90,6 +90,7 @@
             <button type="button" disabled="@(index == _rows.Count - 1)" @onclick="() => Move(index, 1)">Nach unten</button>
             @if (row.IsNew)
             {
+                <hr />
                 <button type="button" @onclick="() => _rows.Remove(row)">Entfernen</button>
             }
         </MoreMenu>

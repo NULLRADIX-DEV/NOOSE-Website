@@ -80,6 +80,7 @@ else
                 {
                     <AuthorizeView Policy="@Policies.WriteAccess" Context="pflege">
                         <a href="@($"{NoticeRules.AddressOf(row.Id)}/bearbeiten")">Bearbeiten</a>
+                        <hr />
                         <button type="button" @onclick="DeleteAsync">Löschen</button>
                     </AuthorizeView>
                 }

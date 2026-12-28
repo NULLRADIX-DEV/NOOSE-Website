@@ -122,6 +122,7 @@
             var relation = _relations[index];
             <MoreMenu Down="true">
                 <button type="button" @onclick="() => EditRelationAsync(relation)">Beziehung bearbeiten</button>
+                <hr />
                 <button type="button" @onclick="() => RemoveRelationAsync(relation)">Beziehung löschen</button>
             </MoreMenu>
         }

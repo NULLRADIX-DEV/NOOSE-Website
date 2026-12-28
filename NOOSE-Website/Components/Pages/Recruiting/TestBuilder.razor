@@ -272,6 +272,7 @@ else
             <button type="button" disabled="@_busy" @onclick="() => DuplicateAsync(question, number)">Duplizieren</button>
             <button type="button" disabled="@(_busy || number == 1)" @onclick="() => MoveAsync(question, -1)">Nach oben</button>
             <button type="button" disabled="@(_busy || number == _model!.Questions.Count)" @onclick="() => MoveAsync(question, 1)">Nach unten</button>
+            <hr />
             <button type="button" disabled="@_busy" @onclick="() => DeleteAsync(question, number)">Löschen</button>
         </MoreMenu>
     };

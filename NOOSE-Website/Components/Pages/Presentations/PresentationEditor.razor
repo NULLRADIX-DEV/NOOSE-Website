@@ -206,6 +206,7 @@ else
         var file = _view!.Files[index];
         <MoreMenu Down="true" Title="Ändern" Label="@($"Import {file.Title} ändern")">
             <button type="button" disabled="@_busy" @onclick="() => RefreshImportAsync(file)">Aktualisieren</button>
+            <hr />
             <button type="button" disabled="@_busy" @onclick="() => RemoveImportAsync(file)">Mit allen Folien entfernen</button>
         </MoreMenu>
     };

@@ -7,9 +7,9 @@
 
 @if (Shell is not null)
 {
-    <details class="menu runter" data-fluid-glocke="@_rings">
-        <summary>Meldungen <b id="neues-zahl" data-fluid-zahl="true">@(_unread > 0 ? _unread.ToString() : null)</b></summary>
-        <div id="neues">
+    <MoreMenu Down="true" PanelId="neues" data-fluid-glocke="@_rings">
+        <Summary>Meldungen <b id="neues-zahl" data-fluid-zahl="true">@(_unread > 0 ? _unread.ToString() : null)</b></Summary>
+        <ChildContent>
             @if (_load)
             {
                 <span>Wird geladen.</span>
@@ -41,8 +41,8 @@
             {
                 <button type="button" data-werk="gelesen" @onclick="AllReadAsync">Alle als gelesen markieren</button>
             }
-        </div>
-    </details>
+        </ChildContent>
+    </MoreMenu>
 }
 else
 {

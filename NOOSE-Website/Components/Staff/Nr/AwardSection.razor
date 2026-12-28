@@ -87,6 +87,7 @@
             @if (mayChange)
             {
                 <button type="button" disabled="@_busy" @onclick="() => EditAsync(award)">Korrigieren</button>
+                <hr />
                 <button type="button" disabled="@_busy" @onclick="() => RevokeAsync(award)">Aberkennen</button>
             }
         </MoreMenu>

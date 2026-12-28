@@ -47,6 +47,7 @@
         var template = _templates[index];
         <MoreMenu Down="true">
             <a href="@($"/bewerbungs-vorlagen/{template.Id}/bearbeiten")">Bearbeiten</a>
+            <hr />
             <button type="button" @onclick="() => DeleteAsync(template.Id)">Löschen</button>
         </MoreMenu>
     };

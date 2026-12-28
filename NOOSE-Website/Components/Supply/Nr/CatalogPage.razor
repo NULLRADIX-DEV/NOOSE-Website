@@ -87,6 +87,7 @@
         var line = shelf.Lines[index];
         <MoreMenu Label="@($"Mehr zu {line.Entry.Title}")">
             <button type="button" @onclick="() => OnEdit.InvokeAsync(line.Id)">Bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => OnDelete.InvokeAsync(line.Id)">Löschen</button>
         </MoreMenu>
     };

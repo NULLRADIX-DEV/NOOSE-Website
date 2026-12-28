@@ -215,6 +215,7 @@ else
                 <a href="@($"{InvestigationSections.Address(d.Id)}/druck")" target="_blank">Drucken</a>
                 @if (d.Access.FullAccess)
                 {
+                    <hr />
                     <button type="button" @onclick="DeleteAsync">Löschen</button>
                 }
             </MoreMenu>

@@ -15,6 +15,7 @@
     }
     @if (MayEdit && OnDelete.HasDelegate)
     {
+        <hr />
         <button type="button" @onclick="OnDelete">@DeleteWord</button>
     }
 </MoreMenu>

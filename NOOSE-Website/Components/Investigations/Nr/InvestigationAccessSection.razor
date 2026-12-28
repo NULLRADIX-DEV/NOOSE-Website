@@ -49,6 +49,7 @@
     {
         <MoreMenu Down="true" Label="@($"Mehr zu {p.Label}")">
             <button type="button" @onclick="() => EditAsync(p)">Rechte bearbeiten</button>
+            <hr />
             <button type="button" @onclick="() => RemoveAsync(p)">Austragen</button>
         </MoreMenu>
     };
