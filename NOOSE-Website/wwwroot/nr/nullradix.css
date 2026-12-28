@@ -894,6 +894,47 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr)[data-voll] .netz-tafel { position: static; background: none; }
 }
 
+/* personnel: a board with many columns, sheets that ask twice, the house beside its names */
+:where(.nr) .brettseite .brett.breit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(12.25rem, 1fr); gap: 0 1.75rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .brett.breit h2 { align-items: flex-end; gap: 0.75rem; min-height: 3.6rem; hyphens: auto; }
+:where(.nr) .brett.breit h2 b { flex: none; font-size: 0.9375rem; white-space: nowrap; }
+:where(.nr) .brett.breit h2 b.alarm { padding: 0.05rem 0.5rem; color: var(--void); }
+:where(.nr) .brett.breit li:not([draggable="true"]) { cursor: default; }
+:where(.nr) .personalbrett select.feld.nur-handy { width: 100%; margin-bottom: 1.25rem; }
+:where(.nr) .folgen { display: grid; gap: 0.75rem; margin: 1.25rem 0; padding: 0; list-style: none; color: var(--near); line-height: 1.5; }
+:where(.nr) .folgen li { padding-left: 1.25rem; border-left: 1px solid var(--mid); }
+:where(.nr) .abtippen { display: flex; gap: 0.4rem; padding: 0.35rem 0 0.75rem; font: 700 2rem/1.1 var(--display); letter-spacing: 0.2rem; user-select: none; }
+:where(.nr) .abtippen [data-c]::before { content: attr(data-c); }
+:where(.nr) .uebergabe { margin: 0.25rem 0 1.5rem; padding: 0; list-style: none; }
+:where(.nr) .uebergabe li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1.25rem; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+:where(.nr) .uebergabe label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.85rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+:where(.nr) .uebergabe input[type="checkbox"] { grid-row: span 2; width: 1.15rem; height: 1.15rem; accent-color: var(--near); }
+:where(.nr) .uebergabe .t { color: var(--near); overflow-wrap: anywhere; }
+:where(.nr) .uebergabe .s { grid-column: 2; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .uebergabe .mud-input-control { grid-column: 1 / -1; }
+:where(.nr) .aufklapp { margin-top: 1rem; }
+:where(.nr) .aufklapp > summary { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); list-style: none; cursor: pointer; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.35em; }
+:where(.nr) .aufklapp > summary::-webkit-details-marker { display: none; }
+:where(.nr) .aufklapp > summary:hover, :where(.nr) .aufklapp[open] > summary { color: var(--near); }
+:where(.nr) .aufsicht .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; min-height: 3rem; padding: 0.35rem 0; }
+:where(.nr) .aufsicht .d.alarm { justify-self: start; padding: 0.1rem 0.5rem; color: var(--void); font-size: 1rem; }
+:where(.nr) .aufsicht.aufsicht { margin-top: 0.5rem; }
+:where(.nr) .hausplan h1 { font-size: 2.125rem; }
+:where(.nr) .hausplan .stand { margin: 0.75rem 0 0.5rem; }
+@media (min-width: 56.0625rem) {
+    :where(.nr) .brettseite .brett.breit section { min-width: 0; }
+    :where(.nr) .aufsicht .eintrag { min-height: 2.5rem; padding: 0.15rem 0; }
+    :where(.nr) .hausplan { display: flex; flex-direction: column; max-height: calc(100dvh - var(--head) - var(--fuss) - 5rem); }
+    :where(.nr) .hausplan .namen { flex: 0 1 auto; min-height: 8rem; overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .brettseite .brett.breit { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+    :where(.nr) .brettseite .brett.breit section:not([data-auf]) { display: none; }
+    :where(.nr) .aufsicht .eintrag { grid-template-columns: 4.5rem minmax(0, 1fr); }
+    :where(.nr) .aufsicht .m { grid-column: 2; text-align: left; }
+    :where(.nr) .abtippen { font-size: clamp(1.25rem, 8vw, 2rem); letter-spacing: 0.1rem; }
+}
+
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }

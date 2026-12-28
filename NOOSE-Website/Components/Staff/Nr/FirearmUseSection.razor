@@ -1,0 +1,63 @@
+@* Firearm-use reports of one agent: the agent's own, or for who may read them. *@
+@using NOOSE_Website.Components.Firearm.Nr
+@inject IFirearmUseService FirearmUses
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("waffe")">
+    @if (_error is not null)
+    {
+        <p class="lead" role="alert">@_error</p>
+    }
+    else if (_rows is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="StaffEntries.FirearmUses(_rows)" Empty="Kein Schusswaffengebrauch gemeldet." Tools="Tools" />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<FirearmUseRow>? _rows;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _rows = await FirearmUses.GetForAgentAsync(Agent.Id, User);
+            _error = null;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        if (_rows?[index] is not { MayDelete: true } row)
+        {
+            return;
+        }
+        <MoreMenu Down="true" Label="@($"Mehr zur Meldung vom {MonthWords.Moment(row.Timestamp)}")">
+            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task DeleteAsync(FirearmUseRow row)
+    {
+        if (await FirearmReportSheet.DeleteReportAsync(DialogService, FirearmUses, Snackbar, row, User))
+        {
+            await LoadAsync();
+        }
+    }
+}

@@ -1,0 +1,128 @@
+@* A rank to ask for: which one, then why. Who may assign it alone promotes at once; the caller writes. *@
+@inject IPersonnelTemplateService PersonnelTemplateService
+@inject IPlaceholderService Placeholder
+
+<FormSheet Title="@($"Was soll {Codename} werden?")" Hint="@Hint" Verb="@(_step == 1 ? "Weiter" : IsDirect ? "Befördern" : "Beantragen")" Save="SaveAsync"
+           Dirty="@(_target != Current)" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the draft keeps listening *@
+    <div hidden="@(_step != 1)">
+        <ChoiceChips Label="Ziel-Dienstgrad" Choices="Ranks" Value="@_target.ToString()" ValueChanged="r => _target = Enum.Parse<Rank>(r)" />
+        @if (NeedsEvaluation)
+        {
+            <p class="lead">Die Beförderung ist gesperrt, bis eine Beurteilung sie trägt. Beantragen geht trotzdem.</p>
+            <SwitchRow Label="Beurteilung gleich mit anfordern" @bind-Value="_requestEvaluation" />
+        }
+    </div>
+    <div hidden="@(_step != 2)">
+        @if (_templates.Count > 0)
+        {
+            <label class="zeig" for="bf-vorlage">Vorlage</label>
+            <select class="feld" id="bf-vorlage" value="" @onchange="ApplyTemplateAsync" @key="_round">
+                <option value="">Keine</option>
+                @foreach (var t in _templates)
+                {
+                    <option value="@t.Id">@t.Name</option>
+                }
+            </select>
+        }
+        <RichTextEditor @ref="_editor" MinHeight="200px" Ai="TextAssistContext.Promotion" Mentions="true" DraftKey='@($"beforderung:{AgentId}")' />
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter] public string AgentId { get; set; } = string.Empty;
+    [Parameter] public string Codename { get; set; } = string.Empty;
+    [Parameter] public Rank Current { get; set; } = Rank.Trainee;
+
+    /// <summary>Target ranks the actor assigns alone skip the approval.</summary>
+    [Parameter] public Func<Rank, bool>? MayDecide { get; set; }
+
+    /// <summary>The latest evaluation blocks a promotion.</summary>
+    [Parameter] public bool Blocked { get; set; }
+
+    /// <summary>Receives the request before the sheet closes.</summary>
+    [Parameter] public Action<Choice> Given { get; set; } = default!;
+
+    public record Choice(Rank TargetRank, string? Justification, bool RequestEvaluation);
+
+    private static readonly string[] Steps = ["Dienstgrad", "Begründung"];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Ranks = RankDisplay.All.Select(r => (r.ToString(), RankDisplay.Name(r))).ToList();
+
+    private int _step = 1;
+    private int _round;
+    private Rank _target;
+    private bool _requestEvaluation = true;
+    private string? _problem;
+    private RichTextEditor _editor = default!;
+    private List<PersonnelTemplate> _templates = [];
+
+    private bool NeedsEvaluation => Blocked && _target > Current;
+
+    private bool IsDirect => MayDecide?.Invoke(_target) == true;
+
+    private string Hint => _step == 1 ? $"Heute {RankDisplay.Name(Current)}."
+        : IsDirect ? "Diesen Dienstgrad vergibst du selbst: Er gilt sofort, die Begründung wird zum Beförderungsgrund."
+        : "Wer entscheidet, liest die Begründung im Posteingang.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _target = Current;
+        _templates = await PersonnelTemplateService.GetActiveAsync(PersonnelTemplateKind.Promotion);
+    }
+
+    private async Task ApplyTemplateAsync(ChangeEventArgs e)
+    {
+        _round++;
+        if (_templates.FirstOrDefault(t => t.Id == e.Value as string) is { } template)
+        {
+            // {{Name}} resolves to the agent being promoted
+            await _editor.SetHtmlAsync(await Placeholder.ApplyAsync(template.ContentHtml, nameof(Agent), AgentId, (await AuthStateTask).User));
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        var html = await _editor.GetHtmlAsync();
+        if (IsDirect && HtmlCleanup.PlainText(html).Length == 0)
+        {
+            _problem = "Für eine sofortige Beförderung ist eine Begründung nötig.";
+            StateHasChanged();
+            return false;
+        }
+        Given(new Choice(_target, html, NeedsEvaluation && _requestEvaluation));
+        return true;
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<Choice?> ShowAsync(IDialogService dialog, string agentId, string codename, Rank current,
+        Func<Rank, bool>? mayDecide = null, bool blocked = false)
+    {
+        Choice? picked = null;
+        Action<Choice> take = given => picked = given;
+        var parameters = new DialogParameters<PromotionSheet>
+        {
+            { x => x.AgentId, agentId },
+            { x => x.Codename, codename },
+            { x => x.Current, current },
+            { x => x.MayDecide, mayDecide },
+            { x => x.Blocked, blocked },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<PromotionSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

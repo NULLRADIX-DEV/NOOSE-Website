@@ -2,51 +2,38 @@
 @inject ISnackbar Snackbar
 @using NOOSE_Website.Models.Personnel
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudSelect T="ClearanceProgram" Value="_program" ValueChanged="Pick" Label="Freigabe" Variant="Variant.Outlined">
-                @foreach (var program in _programs)
-                {
-                    <MudSelectItem T="ClearanceProgram" Value="program">@DocumentClassificationDisplay.Label(ClearanceGrantRules.LevelOf(program))</MudSelectItem>
-                }
-            </MudSelect>
-            @if (Running is { } running)
-            {
-                <MudText Typo="Typo.body2">Läuft schon: @running.Source. Speichern ersetzt Ende und Begründung.</MudText>
-            }
-            else if (Standing is { } standing)
-            {
-                <MudText Typo="Typo.body2">Der Agent hat @standing.Program schon: @standing.Source.</MudText>
-            }
-            <MudSwitch T="bool" @bind-Value="_unlimited" Color="Color.Primary" Label="Unbefristet, bis sie entzogen wird" />
-            @if (!_unlimited)
-            {
-                <MudGrid Spacing="2">
-                    <MudItem xs="12" sm="7">
-                        <MudDatePicker @ref="_datePicker" @bind-Date="_date" Label="Gültig bis" Variant="Variant.Outlined" Editable="true"
-                                       DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" MinDate="DateTime.Today" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5">
-                        <MudTimePicker @ref="_timePicker" @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" />
-                    </MudItem>
-                </MudGrid>
-            }
-            <MudTextField @bind-Value="_reason" Label="Begründung (optional)" Variant="Variant.Outlined" Lines="2" Immediate="true"
-                          MaxLength="@ClearanceGrantRules.MaxReasonLength" Counter="@ClearanceGrantRules.MaxReasonLength"
-                          HelperText="Der Agent liest sie in seiner Personalakte." />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_saves">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saves">@(Running is null ? "Vergeben" : "Ändern")</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@($"Was darf {Codename} zusätzlich lesen?")" Hint="Der Agent liest die Begründung in seiner Personalakte." Verb="@(Running is null ? "Vergeben" : "Ändern")"
+           Save="SaveAsync" Dirty="@(_reason != Running?.Reason)">
+    @if (_programs.Count > 0)
+    {
+        <ChoiceChips Label="Freigabe" Choices="Programs" Value="@_program.ToString()" ValueChanged="p => Pick(Enum.Parse<ClearanceProgram>(p))" />
+    }
+    @if (Running is { } running)
+    {
+        <p class="lead">Läuft schon: @running.Source. Speichern ersetzt Ende und Begründung.</p>
+    }
+    else if (Standing is { } standing)
+    {
+        <p class="lead">Der Agent hat @standing.Program schon: @standing.Source.</p>
+    }
+    <SwitchRow Label="Unbefristet, bis sie entzogen wird" @bind-Value="_unlimited" />
+    @if (!_unlimited)
+    {
+        <MudDatePicker @ref="_datePicker" @bind-Date="_date" Label="Gültig bis" Variant="Variant.Outlined" Editable="true"
+                       DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" MinDate="DateTime.Today" />
+        <MudTimePicker @ref="_timePicker" @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" />
+    }
+    <label class="zeig" for="fg-grund">Begründung (optional)</label>
+    <textarea class="feld" id="fg-grund" rows="2" maxlength="@ClearanceGrantRules.MaxReasonLength" @bind="_reason"></textarea>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter, EditorRequired] public string AgentId { get; set; } = default!;
+    [Parameter] public string Codename { get; set; } = "der Agent";
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     /// <summary>What the agent holds now, as the viewer may read it.</summary>
@@ -60,7 +47,10 @@
     private MudDatePicker? _datePicker;
     private MudTimePicker? _timePicker;
     private string? _reason;
-    private bool _saves;
+    private string? _problem;
+
+    private IReadOnlyList<(string Key, string Label)> Programs
+        => _programs.Select(p => (p.ToString(), DocumentClassificationDisplay.Label(ClearanceGrantRules.LevelOf(p)))).ToList();
 
     private ClearanceHoldingView? Running => Held.FirstOrDefault(h => h.Granted == _program && !h.Ended);
 
@@ -83,34 +73,20 @@
         _reason = Running?.Reason;
     }
 
-    private async Task SaveAsync()
+    private async Task<bool> SaveAsync()
     {
-        if (_saves || _programs.Count == 0)
-        {
-            return;
-        }
         var end = new ClearanceEndInput(_unlimited, _date, _time,
             _datePicker?.ConversionError == true || _timePicker?.ConversionError == true);
-        if (end.Problem(DateTime.UtcNow) is { } problem)
+        _problem = _programs.Count == 0 ? "Du darfst keine Freigabe vergeben." : end.Problem(DateTime.UtcNow);
+        if (_problem is not null)
         {
-            Snackbar.Add(problem, Severity.Warning);
-            return;
+            StateHasChanged();
+            return false;
         }
-        _saves = true;
-        try
-        {
-            await Clearances.GrantAsync(AgentId, _program, end.EndUtc, _reason, User);
-            Snackbar.Add(end.Saved(_program), Severity.Success);
-            MudDialog.Close(DialogResult.Ok(true));
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saves = false;
-        }
+        await Clearances.GrantAsync(AgentId, _program, end.EndUtc, _reason, User);
+        Snackbar.Add(end.Saved(_program), Severity.Success);
+        return true;
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>True when this user may grant this agent at least one program.</summary>
     public static bool Offers(ClaimsPrincipal user, Agent agent)
@@ -123,11 +99,11 @@
         var parameters = new DialogParameters<ClearanceGrantDialog>
         {
             { d => d.AgentId, agent.Id },
+            { d => d.Codename, agent.Codename },
             { d => d.Held, held },
             { d => d.User, user },
         };
-        var reference = await dialog.ShowAsync<ClearanceGrantDialog>($"Freigabe für {agent.Codename}", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var reference = await dialog.ShowAsync<ClearanceGrantDialog>(null, parameters, FormSheet.Options);
         return await reference.Result is { Canceled: false, Data: true };
     }
 }

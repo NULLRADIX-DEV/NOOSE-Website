@@ -1,0 +1,187 @@
+@* Who belongs to the house, as a board: dragging or the card's menu changes rank, department or division. *@
+@using NOOSE_Website.Navigation.Shell
+@inject IAgentManagementService AgentService
+@inject IDecorationService Decorations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<StaffSide Pages="Pages" Choices="Choices" />
+
+<div class="brettseite personalbrett">
+    <PageBar Title="Wer gehört dazu?">
+        <label class="visually-hidden" for="personal-suche">Agenten suchen</label>
+        <input class="feld" id="personal-suche" type="search" autocomplete="off" placeholder="@SearchWords"
+               value="@_search" @oninput="e => _search = e.Value as string" />
+        <button class="leise" type="button" @onclick="OnList">Als Liste zeigen</button>
+    </PageBar>
+    <p class="stand" role="status">@StaffRows.Sentence(Shown.Count, _house.Count, _house.Count(DepartmentRules.IsPending))</p>
+    @if (Filled.Count > 0)
+    {
+        @* a phone has room for one column *@
+        <label class="visually-hidden" for="personal-spalte">Spalte</label>
+        <select class="feld nur-handy" id="personal-spalte" value="@_open" @onchange="e => _open = e.Value as string">
+            @foreach (var column in Filled)
+            {
+                <option value="@column.Key">@column.Name (@CountOf(column).Text)</option>
+            }
+        </select>
+        <Board TCard="Agent" Columns="Filled" View="CardOf" OnMove="MoveAsync" Takes="MayMove" Count="CountOf" Wide="true" Open="@_open" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>Every account with a personnel file; the board takes the house out of it.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Agents { get; set; } = [];
+
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public PersonnelBoardGrouping Grouping { get; set; }
+
+    [Parameter] public EventCallback<PersonnelBoardGrouping> GroupingChanged { get; set; }
+
+    [Parameter] public EventCallback OnList { get; set; }
+
+    /// <summary>Raised after a move, so the page reads the agents again.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Groupings
+        = PersonnelBoard.Groupings.Select(g => (g.Grouping.ToString(), g.Label)).ToList();
+
+    private IReadOnlyList<StaffSideChoice> Choices
+        => [new("Spalten nach", Groupings, Grouping.ToString(), EventCallback.Factory.Create<string>(this, g => GroupingChanged.InvokeAsync(PersonnelBoard.ParseGrouping(g))))];
+
+    private IReadOnlyDictionary<string, IReadOnlyList<DecorationPlaqueView>> _plaques
+        = new Dictionary<string, IReadOnlyList<DecorationPlaqueView>>();
+    private string? _search;
+    private string? _open;
+    private bool _busy;
+
+    private IReadOnlyList<Agent> _house = [];
+
+    private bool Searching => !string.IsNullOrWhiteSpace(_search);
+
+    private IReadOnlyList<Agent> Shown => _house.Where(a => StaffRows.Found(a, _search, RealNames)).ToList();
+
+    private IReadOnlyList<PersonnelBoardColumn> _seats = [];
+
+    private IReadOnlyList<BoardColumn<Agent>> Filled
+    {
+        get
+        {
+            var columns = StaffRows.Columns(_seats, Shown, Grouping, Searching);
+            if (columns.All(c => c.Key != _open))
+            {
+                _open = (columns.FirstOrDefault(c => c.Cards.Count > 0) ?? columns.FirstOrDefault())?.Key;
+            }
+            return columns;
+        }
+    }
+
+    private string SearchWords => RealNames.Regular ? "Codename, Dienstnummer oder Klarname" : "Codename oder Dienstnummer";
+
+    protected override void OnParametersSet()
+    {
+        _house = Agents.Where(StaffRows.InHouse).ToList();
+        _seats = PersonnelBoard.Columns(_house, Grouping, User);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _plaques = await Decorations.GetPlaquesAsync(Agents.Where(StaffRows.InHouse).Select(a => a.Id).ToList(), User);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    private bool MayMove(Agent agent, string key) => !_busy && PersonnelBoard.MayMove(agent, key, Grouping, User);
+
+    private BoardCardView CardOf(Agent agent)
+        => StaffRows.Card(agent, Grouping, RealNames, !_busy, _plaques.GetValueOrDefault(agent.Id));
+
+    private BoardCount CountOf(BoardColumn<Agent> column)
+        => StaffRows.Count(_seats.First(s => s.Key == column.Key), column.Cards.Count, Searching);
+
+    private async Task MoveAsync(BoardMove<Agent> move)
+    {
+        if (!MayMove(move.Card, move.To))
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (await WriteAsync(move.Card, move.To))
+            {
+                await Changed.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Asks, then writes; false when the operator backs out.</summary>
+    private async Task<bool> WriteAsync(Agent agent, string key)
+    {
+        var name = StaffWords.Name(agent);
+        if (PersonnelBoard.RankOf(key) is { } rank)
+        {
+            var demotion = PromotionRules.IsDemotion(agent.Rank, rank);
+            if (!await AskAsync($"{name}: Dienstgrad ändern?",
+                    $"Von {RankDisplay.Name(agent.Rank)} zu {RankDisplay.Name(rank)}.", demotion ? "Degradieren" : "Befördern", demotion))
+            {
+                return false;
+            }
+            var (proceed, department) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, agent, rank, User);
+            if (!proceed || !await EvaluationOverridePrompt.RunAsync(DialogService, PromotionStanding.Of(User), lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.RankChangeAsync(agent.Id, rank, confirm, User, department, lift))))
+            {
+                return false;
+            }
+            Snackbar.Add($"{name}: Dienstgrad auf {RankDisplay.Name(rank)} gesetzt.", Severity.Success);
+            return true;
+        }
+        if (PersonnelBoard.DepartmentOf(key) is { } target)
+        {
+            var change = agent.Department is { } held
+                ? $"Von {DepartmentDisplay.Short(held)} zu {DepartmentDisplay.Short(target)}."
+                : $"Neu in {DepartmentDisplay.Short(target)}.";
+            if (!await AskAsync($"{name}: Department ändern?", change, "Zuordnen", false))
+            {
+                return false;
+            }
+            await AgentService.DepartmentSetAsync(agent.Id, target, User);
+            Snackbar.Add($"{name}: Department {DepartmentDisplay.Short(target)} gesetzt.", Severity.Success);
+            return true;
+        }
+        if (PersonnelBoard.DivisionOf(key) is { } division)
+        {
+            if (!await AskAsync($"{name}: Abteilung ändern?",
+                    $"Von {DivisionRules.Label(DivisionRules.Of(agent))} zu {DivisionDisplay.Short(division)}.", "Versetzen", false)
+                || !await DivisionLimitConfirm.RunAsync(DialogService, confirm => AgentService.DivisionSetAsync(agent.Id, division, confirm, User)))
+            {
+                return false;
+            }
+            Snackbar.Add($"{name}: Abteilung {DivisionDisplay.Short(division)} gesetzt.", Severity.Success);
+            return true;
+        }
+        return false;
+    }
+
+    private Task<bool> AskAsync(string title, string change, string verb, bool warn)
+        => ConfirmDialog.ShowAsync(DialogService, title,
+            change + " Der Agent wird dabei abgemeldet und muss sich neu anmelden.", verb, warn ? Color.Warning : Color.Primary);
+}

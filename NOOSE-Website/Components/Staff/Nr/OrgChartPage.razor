@@ -1,0 +1,114 @@
+@* Who leads whom, drawn on the large stage: pointing at a name lights the line up to the top. *@
+@using NOOSE_Website.Models.OrgChart
+@using NOOSE_Website.Navigation.Shell
+@inject IOrgChartService OrgChartService
+@inject IDecorationService Decorations
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (_data is null || Shown is not { } look)
+{
+    <StaffSide Pages="Pages" />
+    <section class="kapitel seite hausplan" aria-busy="true">
+        <h1 class="mittel">Wer führt wen?</h1>
+        <BlankLines Count="5" />
+    </section>
+}
+else
+{
+    <StaffSide Pages="Pages" Choices="Choices" />
+    <section class="kapitel seite hausplan" data-k="0" data-szene="@look.Scene.ToAttribute()">
+        <span hidden data-bestand="@_stock"></span>
+        <h1 class="mittel">Wer führt wen?</h1>
+        <p class="lead">@OrgLooks.Sentence(_data)</p>
+        <label class="visually-hidden" for="hausteil">Teil des Hauses</label>
+        <select class="feld nur-handy" id="hausteil" value="@look.Key" @onchange="e => PickAsync(e.Value as string)">
+            @foreach (var choice in _looks)
+            {
+                <option value="@choice.Key">@choice.Name</option>
+            }
+        </select>
+        <p class="stand">@look.Sentence</p>
+        <div class="namen">
+            @if (look.Lines.Count == 0)
+            {
+                <p class="muted">@look.Empty</p>
+            }
+            else
+            {
+                <ul class="eintraege" @key="look.Key">
+                    @foreach (var line in look.Lines)
+                    {
+                        <Entry @key="line.Place" Item="line.Entry" Index="line.Place" Preview="line.Preview"
+                               Below="@(look.Members.TryGetValue(line.Place, out var members) && members.Count > 0 ? Names(members) : null)" />
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private const string PartParameter = "teil";
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _stage;
+    private OrgChartData? _data;
+    private IReadOnlyList<OrgLook> _looks = [];
+    private string _stock = string.Empty;
+    private string? _part;
+
+    private OrgLook? Shown => _looks.Count == 0 ? null : OrgLooks.Find(_looks, _part);
+
+    private IReadOnlyList<StaffSideChoice> Choices
+        => [new("Teil des Hauses", _looks.Select(l => (l.Key, l.Name)).ToList(), Shown?.Key, EventCallback.Factory.Create<string>(this, PickAsync))];
+
+    protected override void OnInitialized()
+    {
+        _stage = Shell?.UseLargeStage();
+        _part = QueryState.Read(Nav, PartParameter);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var data = await OrgChartService.GetAsync(User);
+        IReadOnlyDictionary<string, IReadOnlyList<DecorationPlaqueView>> plaques = new Dictionary<string, IReadOnlyList<DecorationPlaqueView>>();
+        try
+        {
+            plaques = await Decorations.GetPlaquesAsync(data.Agents.Select(a => a.Id).ToList(), User);
+        }
+        catch
+        {
+            /* best effort */
+        }
+        var tree = OrgTree.Of(data);
+        _stock = StaffScenes.Stock(tree);
+        _looks = OrgLooks.Of(data, tree, RealNameScope.For(User), plaques, User.IsLeadership());
+        _data = data;
+    }
+
+    private Task PickAsync(string? part)
+    {
+        _part = part;
+        return QueryState.WriteAsync(JS, Nav, (PartParameter, part == _looks.FirstOrDefault()?.Key ? null : part));
+    }
+
+    private static RenderFragment Names(IReadOnlyList<(string Name, string Href, string? Role)> members) => __builder =>
+    {
+        <p>
+            @for (var i = 0; i < members.Count; i++)
+            {
+                var member = members[i];
+                @(i > 0 ? ", " : null)<a href="@member.Href">@member.Name</a>@(member.Role is null ? null : $" ({member.Role})")
+            }
+        </p>
+    };
+
+    public void Dispose() => _stage?.Dispose();
+}

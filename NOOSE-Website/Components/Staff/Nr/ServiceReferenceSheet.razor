@@ -1,0 +1,82 @@
+@* Issues a service reference: occasion and grade, then the text. *@
+@using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Services.Administration
+@inject IServiceReferenceService References
+
+<FormSheet Title="Was steht im Zeugnis?" Verb="@(_step == 1 ? "Weiter" : "Ausstellen")" Save="SaveAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_html)))" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the draft keeps listening *@
+    <div hidden="@(_step != 1)">
+        <ChoiceChips Label="Anlass" Choices="Reasons" Value="@_reason.ToString()" ValueChanged="r => _reason = Enum.Parse<ServiceReferenceReason>(r)" />
+        <ChoiceChips Label="Gesamtnote" Choices="Grades" Value="@(_grade?.ToString() ?? string.Empty)" ValueChanged="PickGrade" />
+        @if (_suggested is { } suggested)
+        {
+            <p class="muted">Aus den Beurteilungen ergibt sich @EvaluationGradeDisplay.Word(suggested).</p>
+        }
+        <MudDatePicker @bind-Date="_issuedOn" Label="Ausgestellt am" DateFormat="dd.MM.yyyy" />
+    </div>
+    <div hidden="@(_step != 2)">
+        <RichTextEditor @ref="_editor" @bind-Value="_html" MinHeight="220px" DraftKey="@($"dienstzeugnis:{AgentId}")" />
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    private static readonly string[] Steps = ["Anlass und Note", "Text"];
+    private static readonly IReadOnlyList<(string Key, string Label)> Reasons
+        = Enum.GetValues<ServiceReferenceReason>().Select(r => (r.ToString(), AdministrationDisplay.Name(r))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> Grades
+        = [("", "Ohne Note"), .. EvaluationGradeDisplay.All.Select(g => (g.ToString(), $"{(int)g}, {EvaluationGradeDisplay.Word(g)}"))];
+
+    private int _step = 1;
+    private ServiceReferenceReason _reason = ServiceReferenceReason.OnRequest;
+    private EvaluationGrade? _grade;
+    private EvaluationGrade? _suggested;
+    private DateTime? _issuedOn = DateTime.Today;
+    private string _html = string.Empty;
+    private string? _problem;
+    private RichTextEditor _editor = default!;
+
+    protected override async Task OnInitializedAsync()
+        => _grade = _suggested = await References.SuggestGradeAsync(AgentId, (await AuthStateTask).User);
+
+    private void PickGrade(string grade) => _grade = Enum.TryParse<EvaluationGrade>(grade, out var picked) ? picked : null;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        var html = await _editor.GetHtmlAsync();
+        if (string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(html)))
+        {
+            _problem = "Das Zeugnis braucht einen Text.";
+            StateHasChanged();
+            return false;
+        }
+        await References.IssueAsync(new ServiceReferenceInput
+        {
+            AgentId = AgentId, Reason = _reason, Grade = _grade, TextHtml = html, IssuedOn = _issuedOn,
+        }, (await AuthStateTask).User);
+        await _editor.MarkSavedAsync();
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the reference is issued.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId)
+    {
+        var reference = await dialog.ShowAsync<ServiceReferenceSheet>(null, new DialogParameters<ServiceReferenceSheet> { { x => x.AgentId, agentId } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

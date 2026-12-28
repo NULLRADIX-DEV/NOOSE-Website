@@ -1,7 +1,5 @@
-@* Embeddable abduction list: victim view (VictimAgentId) or perpetrator view (PerpetratorType + PerpetratorId).
-   Below 600px time and leak give way (noose-mobil-aus); file number, the other party, outcome and the marker stay. *@
+@* Abductions as a section of a record: victim view (VictimAgentId) or perpetrator view (PerpetratorType + PerpetratorId). *@
 @inject IAbductionService AbductionService
-@inject NavigationManager Nav
 
 @if (Section is { } link)
 {
@@ -19,84 +17,10 @@
         </AuthorizeView>
     </SectionPage>
 }
-else
-{
-    <text>
-        <MudStack Spacing="2">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MudText Typo="Typo.subtitle1">Entführungen</MudText>
-                <MudSpacer />
-                <AuthorizeView Policy="@Policies.WriteAccess">
-                    <MudButton Href="/entfuehrungen/neu" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Add">Neu</MudButton>
-                </AuthorizeView>
-            </MudStack>
-
-            @if (_load)
-            {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-            }
-            else if (_rows.Count == 0)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.PersonOff" Title="Keine Entführungen dokumentiert." />
-            }
-            else
-            {
-                <MudSimpleTable Dense="true" Hover="true" Striped="true">
-                    <thead>
-                        <tr>
-                            <th>Aktenzeichen</th>
-                            <th>@(IsPerpetratorView ? "Opfer" : "Täter")</th>
-                            <th class="noose-mobil-aus">Zeitpunkt</th>
-                            <th>Ausgang</th>
-                            <th class="noose-mobil-aus">Leak</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var r in _rows)
-                        {
-                            <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/entfuehrungen/{r.Abduction.Id}"))">
-                                <td>@r.Abduction.CaseNumber</td>
-                                <td>@(IsPerpetratorView ? r.VictimCodename : (r.PerpetratorName ?? "—"))</td>
-                                <td class="noose-mobil-aus">@r.Abduction.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                                <td>
-                                    <MudChip T="string" Size="Size.Small" Color="@AbductionOutcomeDisplay.ChipColor(r.Abduction.Outcome)">
-                                        @AbductionOutcomeDisplay.Name(r.Abduction.Outcome)
-                                    </MudChip>
-                                </td>
-                                <td class="noose-mobil-aus">
-                                    @if (r.Abduction.InformationLeaked)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="@LeakSeverityDisplay.ChipColor(r.Abduction.LeakSeverity)">
-                                            @LeakSeverityDisplay.Name(r.Abduction.LeakSeverity)
-                                        </MudChip>
-                                    }
-                                    else
-                                    {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">kein Abfluss</MudText>
-                                    }
-                                </td>
-                                <td>
-                                    @if (r.CompromisedActiveCount > 0)
-                                    {
-                                        <MudTooltip Text="@($"{r.CompromisedActiveCount} kompromittierte Akte(n)")">
-                                            <MudIcon Icon="@Icons.Material.Filled.GppBad" Color="Color.Error" Size="Size.Small" />
-                                        </MudTooltip>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-        </MudStack>
-    </text>
-}
 
 @code {
-    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
-    [Parameter] public SectionLink? Section { get; set; }
+    /// <summary>The section of the record page this list fills.</summary>
+    [Parameter, EditorRequired] public SectionLink? Section { get; set; }
 
     /// <summary>Sentences about the record, above the section.</summary>
     [Parameter] public RenderFragment? Notices { get; set; }

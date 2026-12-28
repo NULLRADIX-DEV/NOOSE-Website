@@ -1,0 +1,52 @@
+@* Asks for a transfer to another division. *@
+@using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Services.Administration
+@inject ITransferService TransferService
+
+<FormSheet Title="Wohin soll es gehen?" Hint="Die Administration hört den Agenten an, bevor entschieden wird." Verb="Antrag stellen" Save="SaveAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(_reason))">
+    <ChoiceChips Label="Neue Abteilung" Choices="Divisions" Value="@_to.ToString()" ValueChanged="d => _to = Enum.Parse<Division>(d)" />
+    <TextDraft @ref="_draft" DraftKey="@($"versetzung:{AgentId}:begruendung")" OnRestore="@(t => _reason = t)">
+        <MudTextField @bind-Value="_reason" Label="Begründung" Variant="Variant.Outlined" Lines="4" MaxLength="@TransferRules.MaxTextLength" Immediate="true" />
+    </TextDraft>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Divisions = DivisionDisplay.All.Select(d => (d.ToString(), DivisionDisplay.Name(d))).ToList();
+
+    private Division _to = Division.Id;
+    private string? _reason;
+    private string? _problem;
+    private TextDraft? _draft;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_reason))
+        {
+            _problem = "Es fehlt die Begründung.";
+            StateHasChanged();
+            return false;
+        }
+        await TransferService.RequestAsync(new TransferInput { AgentId = AgentId, ToDivision = _to, Reason = _reason }, (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the request is filed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId)
+    {
+        var reference = await dialog.ShowAsync<TransferSheet>(null, new DialogParameters<TransferSheet> { { x => x.AgentId, agentId } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

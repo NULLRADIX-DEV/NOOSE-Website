@@ -1,0 +1,147 @@
+@* Awards a decoration or corrects a standing award: which one, its words, who hears of it. The caller writes. *@
+@inject IPlaceholderService Placeholder
+
+<FormSheet Title="@(Existing is null ? $"Womit wird {AgentCodename} geehrt?" : "Was stimmt nicht?")" Verb="@(_step < Steps.Count ? "Weiter" : Existing is null ? "Verleihen" : "Speichern")"
+           Save="SaveAsync" Dirty="@(_decorationId != Existing?.DecorationId || _citation != (Existing?.Citation ?? _prefilled ?? string.Empty))" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the draft keeps listening *@
+    <div hidden="@(_step != 1)">
+        <label class="zeig" for="e-zeichen">Ehrenzeichen</label>
+        <select class="feld" id="e-zeichen" value="@_decorationId" @onchange="PickAsync">
+            <option value="">Wähle eines</option>
+            @foreach (var d in Choices)
+            {
+                <option value="@d.Id">@d.Name</option>
+            }
+        </select>
+        @if (Selected?.Description is { Length: > 0 } description)
+        {
+            <p class="muted">@description</p>
+        }
+        <MudDatePicker @bind-Date="_awardedOn" Label="Verliehen am" DateFormat="dd.MM.yyyy" MaxDate="DateTime.Today" />
+        <p class="muted">Der Tag der Verleihung im Spiel, nicht in der Zukunft.</p>
+    </div>
+    <div hidden="@(_step != 2)">
+        <TextDraft DraftKey='@DraftKeys.In(DraftScopeFor(AgentId, Existing?.Id), "text")' OnRestore="@(t => _citation = t)">
+            <MudTextField @bind-Value="_citation" Label="Verleihungstext" Variant="Variant.Outlined" Lines="6" Immediate="true"
+                          MaxLength="@DecorationRules.MaxCitationLength" Counter="@DecorationRules.MaxCitationLength"
+                          HelperText="Steht so auf der Urkunde und am Schwarzen Brett." />
+        </TextDraft>
+    </div>
+    @if (Existing is null)
+    {
+        <div hidden="@(_step != 3)">
+            <SwitchRow Label="Am Schwarzen Brett bekanntgeben" @bind-Value="_postToBoard" />
+            <SwitchRow Label="@($"Auf Discord bekanntgeben, pingt {AgentCodename}")" @bind-Value="_postToDiscord" />
+            <SwitchRow Label="@($"{AgentCodename} in der Glocke benachrichtigen")" @bind-Value="_notifyAgent" />
+            <p class="muted">Genannt wird nur der Codename, nie der Klarname.</p>
+        </div>
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string AgentCodename { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<DecorationView> Catalog { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public DecorationAwardView? Existing { get; set; }
+
+    /// <summary>Receives the award before the sheet closes.</summary>
+    [Parameter] public Action<DecorationAwardInput> Given { get; set; } = default!;
+
+    private int _step = 1;
+    private string? _decorationId;
+    private DateTime? _awardedOn = DateTime.Today;
+    private string _citation = string.Empty;
+    private string? _prefilled;
+    private bool _postToBoard = true;
+    private bool _postToDiscord = true;
+    private bool _notifyAgent = true;
+    private string? _problem;
+
+    private IReadOnlyList<string> Steps => Existing is null ? ["Ehrenzeichen", "Verleihungstext", "Bekanntgabe"] : ["Ehrenzeichen", "Verleihungstext"];
+
+    // a switched-off decoration stays selectable only on the award that already carries it
+    private IEnumerable<DecorationView> Choices => Catalog.Where(d => d.IsActive || d.Id == Existing?.DecorationId);
+
+    private DecorationView? Selected => Catalog.FirstOrDefault(d => d.Id == _decorationId);
+
+    protected override void OnInitialized()
+    {
+        if (Existing is not null)
+        {
+            (_decorationId, _awardedOn, _citation) = (Existing.DecorationId, Existing.AwardedOn, Existing.Citation);
+        }
+    }
+
+    private async Task PickAsync(ChangeEventArgs e)
+    {
+        _decorationId = e.Value is string { Length: > 0 } id ? id : null;
+        // replace the citation only while it is empty or still the previous prefill
+        if (Selected?.DefaultCitation is { Length: > 0 } template && (string.IsNullOrWhiteSpace(_citation) || _citation == _prefilled))
+        {
+            try
+            {
+                _citation = await Placeholder.ApplyPlainAsync(template, nameof(Agent), AgentId, User);
+            }
+            catch
+            {
+                /* best effort */
+                _citation = template;
+            }
+            _prefilled = _citation;
+        }
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        (_problem, var back) = _decorationId is null ? ("Wähle ein Ehrenzeichen.", 1)
+            : _awardedOn is null ? ("Es fehlt der Tag der Verleihung.", 1)
+            : _step >= 2 && string.IsNullOrWhiteSpace(_citation) ? ("Es fehlt der Verleihungstext.", 2)
+            : ((string?)null, _step);
+        if (_problem is not null || _step < Steps.Count)
+        {
+            _step = _problem is null ? _step + 1 : back;
+            StateHasChanged();
+            return Task.FromResult(false);
+        }
+        Given(new DecorationAwardInput
+        {
+            AgentId = AgentId,
+            DecorationId = _decorationId!,
+            AwardedOn = _awardedOn,
+            Citation = _citation,
+            PostToBoard = _postToBoard,
+            PostToDiscord = _postToDiscord,
+            NotifyAgent = _notifyAgent,
+        });
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Draft scope of one award form; a new award is scoped to its agent.</summary>
+    public static string DraftScopeFor(string agentId, string? awardId)
+        => awardId is null ? $"ehrung:neu:{agentId}" : $"ehrung:{awardId}";
+
+    /// <summary>Shows the sheet; null on cancel. The caller drops <see cref="DraftScopeFor"/> once stored.</summary>
+    public static async Task<DecorationAwardInput?> ShowAsync(IDialogService dialog, string agentId, string agentCodename,
+        IReadOnlyList<DecorationView> catalog, ClaimsPrincipal user, DecorationAwardView? existing = null)
+    {
+        DecorationAwardInput? picked = null;
+        Action<DecorationAwardInput> take = given => picked = given;
+        var parameters = new DialogParameters<AwardSheet>
+        {
+            { x => x.AgentId, agentId },
+            { x => x.AgentCodename, agentCodename },
+            { x => x.Catalog, catalog },
+            { x => x.User, user },
+            { x => x.Existing, existing },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<AwardSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

@@ -1,0 +1,90 @@
+@* A service evaluation: the grade and its day, then the words. *@
+@inject IPersonnelFileService PersonnelFileService
+
+<FormSheet Title="Wie macht sich der Agent?" Hint="Der Agent liest die Beurteilung in seiner Personalakte."
+           Verb="@(_step == 1 ? "Weiter" : "Eintragen")" Save="SaveAsync" Dirty="@(_grade is not null)" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the draft keeps listening *@
+    <div hidden="@(_step != 1)">
+        <ChoiceChips Label="Note" Choices="Grades" Value="@_grade?.ToString()" ValueChanged="g => _grade = Enum.Parse<EvaluationGrade>(g)" />
+        <MudDatePicker @bind-Date="_day" @bind-Date:after="FollowDate" Label="Datum" DateFormat="dd.MM.yyyy" />
+        <MudTimePicker @bind-Time="_time" Label="Uhrzeit" />
+        <label class="zeig" for="b-titel">Titel</label>
+        <input class="feld" id="b-titel" autocomplete="off" maxlength="@EvaluationRules.MaxTitleLength" @bind="_title" @bind:after="TitleTyped" />
+    </div>
+    <div hidden="@(_step != 2)">
+        <RichTextEditor @ref="_editor" @bind-Value="_html" MinHeight="200px" DraftKey='@($"beurteilung:{AgentId}")' />
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    private static readonly string[] Steps = ["Note", "Begründung"];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Grades
+        = EvaluationGradeDisplay.All.Select(g => (g.ToString(), $"{(int)g}, {EvaluationGradeDisplay.Word(g)}")).ToList();
+
+    private int _step = 1;
+    private EvaluationGrade? _grade;
+    private DateTime? _day = DateTime.Now;
+    private TimeSpan? _time = DateTime.Now.TimeOfDay;
+    private string _title = EvaluationRules.DefaultTitle(DateTime.Now);
+    // the title follows the date until someone types their own
+    private bool _titleTyped;
+    private string _html = string.Empty;
+    private string? _problem;
+    private RichTextEditor _editor = default!;
+
+    private void TitleTyped()
+        => _titleTyped = !string.IsNullOrWhiteSpace(_title) && _title != EvaluationRules.DefaultTitle(_day ?? DateTime.Now);
+
+    private void FollowDate()
+    {
+        if (!_titleTyped)
+        {
+            _title = EvaluationRules.DefaultTitle(_day ?? DateTime.Now);
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_grade is not { } grade)
+        {
+            (_problem, _step) = ("Es fehlt die Note.", 1);
+            StateHasChanged();
+            return false;
+        }
+        _problem = null;
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        var html = await _editor.GetHtmlAsync();
+        if (string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(html)))
+        {
+            _problem = "Es fehlt die Begründung.";
+            StateHasChanged();
+            return false;
+        }
+        var when = (_day ?? DateTime.Now).Date + (_time ?? TimeSpan.Zero);
+        await PersonnelFileService.EvaluationCreateAsync(AgentId, _title, grade, when, html, (await AuthStateTask).User);
+        await _editor.MarkSavedAsync();
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the evaluation is written.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId)
+    {
+        var reference = await dialog.ShowAsync<EvaluationSheet>(null, new DialogParameters<EvaluationSheet> { { x => x.AgentId, agentId } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

@@ -1,0 +1,121 @@
+@* A new note on a personnel file: what kind and who, then the text. *@
+@inject IPersonnelFileService PersonnelFileService
+@inject IPersonnelTemplateService PersonnelTemplateService
+@inject IPlaceholderService Placeholder
+@inject IAgentManagementService AgentService
+
+<FormSheet Title="Was gehört in die Akte?" Hint="Der Vermerk wird auf Discord bekanntgegeben und pingt den Agenten."
+           Verb="@(_step == 1 ? "Weiter" : "Eintragen")" Save="SaveAsync" Dirty="@(!string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_html)))" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the draft keeps listening *@
+    <div hidden="@(_step != 1)">
+        <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKindAsync" />
+        <label class="zeig" for="v-art">Eigene Bezeichnung (optional)</label>
+        <input class="feld" id="v-art" autocomplete="off" @bind="_ownKind" />
+        <MudDatePicker @bind-Date="_day" Label="Datum" DateFormat="dd.MM.yyyy" />
+        <MudTimePicker @bind-Time="_time" Label="Uhrzeit" />
+        <PickMany Label="Ausgeführt von (optional)" Id="v-wer" Choices="_agents" Picked="_executors" None="Niemand eingetragen" />
+    </div>
+    <div hidden="@(_step != 2)">
+        @if (_templates.Count > 0)
+        {
+            <label class="zeig" for="v-vorlage">Vorlage</label>
+            <select class="feld" id="v-vorlage" value="" @onchange="ApplyTemplateAsync" @key="_round">
+                <option value="">Keine</option>
+                @foreach (var t in _templates)
+                {
+                    <option value="@t.Id">@t.Name</option>
+                }
+            </select>
+        }
+        <RichTextEditor @ref="_editor" @bind-Value="_html" MinHeight="200px" Ai="TextAssistContext.PersonnelNote" Mentions="true"
+                        DraftKey='@($"personalnotiz:{AgentId}")' />
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    private static readonly string[] Steps = ["Worum geht es?", "Text"];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds
+        = AgentNoteKindDisplay.Creatable.Select(k => (k.ToString(), AgentNoteKindDisplay.Name(k))).ToList();
+
+    private int _step = 1;
+    private int _round;
+    private AgentNoteKind _kind = AgentNoteKind.Commendation;
+    private string? _ownKind;
+    private DateTime? _day = DateTime.Now;
+    private TimeSpan? _time = DateTime.Now.TimeOfDay;
+    private readonly List<string> _executors = [];
+    private IReadOnlyList<(string Key, string Label)> _agents = [];
+    private List<PersonnelTemplate> _templates = [];
+    private string _html = string.Empty;
+    private string? _problem;
+    private RichTextEditor _editor = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _agents = (await AgentService.GetSelectableAsync()).Select(a => (a.Id, $"{a.Codename}, {DivisionRules.RankName(a)}")).ToList();
+        await LoadTemplatesAsync();
+    }
+
+    private Task PickKindAsync(string kind)
+    {
+        _kind = Enum.Parse<AgentNoteKind>(kind);
+        return LoadTemplatesAsync();
+    }
+
+    private async Task LoadTemplatesAsync() => _templates = _kind switch
+    {
+        AgentNoteKind.Commendation => await PersonnelTemplateService.GetActiveAsync(PersonnelTemplateKind.Commendation),
+        AgentNoteKind.Disciplinary => await PersonnelTemplateService.GetActiveAsync(PersonnelTemplateKind.Disciplinary),
+        _ => [],
+    };
+
+    private async Task ApplyTemplateAsync(ChangeEventArgs e)
+    {
+        _round++;
+        if (_templates.FirstOrDefault(t => t.Id == e.Value as string) is not { } template)
+        {
+            return;
+        }
+        // {{Name}} resolves to the agent this personnel file belongs to
+        _html = await Placeholder.ApplyAsync(template.ContentHtml, nameof(Agent), AgentId, (await AuthStateTask).User);
+        await _editor.SetHtmlAsync(_html);
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        var html = await _editor.GetHtmlAsync();
+        if (string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(html)))
+        {
+            _problem = "Der Vermerk braucht einen Text.";
+            StateHasChanged();
+            return false;
+        }
+        var when = (_day ?? DateTime.Now).Date + (_time ?? TimeSpan.Zero);
+        await PersonnelFileService.NoteCreateAsync(AgentId, _kind, _ownKind, when, _executors, html, (await AuthStateTask).User);
+        await _editor.MarkSavedAsync();
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the note is written.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId)
+    {
+        var reference = await dialog.ShowAsync<StaffNoteSheet>(null, new DialogParameters<StaffNoteSheet> { { x => x.AgentId, agentId } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

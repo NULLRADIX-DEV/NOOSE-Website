@@ -1,0 +1,59 @@
+@* Mentor and end of a running probation. *@
+@inject IProbationService ProbationService
+@inject IAgentManagementService AgentService
+
+<FormSheet Title="Wer begleitet, und bis wann?" Verb="Speichern" Save="SaveAsync" Dirty="@(_mentor != (View.MentorAgentId ?? string.Empty) || _end?.Date != Before)">
+    <label class="zeig" for="ez-pate">Pate</label>
+    <select class="feld" id="ez-pate" @bind="_mentor">
+        <option value="">Noch keiner</option>
+        @foreach (var mentor in _mentors)
+        {
+            <option value="@mentor.Id">@mentor.Codename</option>
+        }
+    </select>
+    <MudDatePicker @bind-Date="_end" Label="Probezeit bis" MinDate="DateTime.Today.AddDays(1)" DateFormat="dd.MM.yyyy" />
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ProbationView View { get; set; } = default!;
+
+    private List<Agent> _mentors = [];
+    private string _mentor = string.Empty;
+    private DateTime? _end;
+
+    private DateTime Before => View.EndsAt.ToLocalTime().Date;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (_mentor, _end) = (View.MentorAgentId ?? string.Empty, Before);
+        _mentors = (await AgentService.GetSelectableAsync()).Where(a => a.Id != AgentId).ToList();
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        var user = (await AuthStateTask).User;
+        var mentor = _mentor.Length == 0 ? null : _mentor;
+        if (mentor != View.MentorAgentId)
+        {
+            await ProbationService.SetMentorAsync(AgentId, mentor, user);
+        }
+        // end of the picked day, local time
+        if (_end is { } day && day.Date != Before)
+        {
+            await ProbationService.ExtendAsync(AgentId, day.Date.AddDays(1).AddSeconds(-1).ToUniversalTime(), user);
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once something was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId, ProbationView view)
+    {
+        var parameters = new DialogParameters<ProbationSheet> { { x => x.AgentId, agentId }, { x => x.View, view } };
+        var reference = await dialog.ShowAsync<ProbationSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

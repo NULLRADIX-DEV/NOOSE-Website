@@ -1,0 +1,24 @@
+@* Badges earned by work, the newest first. *@
+@using NOOSE_Website.Models.Gamification
+@inject IGamificationService Gamification
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@StaffScenes.Medals(_badges?.Count ?? 0)">
+    @if (_badges is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="StaffEntries.Badges(_badges)" Empty="Noch kein Abzeichen." />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+
+    private IReadOnlyList<BadgeView>? _badges;
+
+    protected override async Task OnInitializedAsync()
+        => _badges = (await Gamification.GetBadgesAsync(Agent.Id)).OrderByDescending(b => b.AwardedAt).ToList();
+}

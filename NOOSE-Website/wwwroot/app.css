@@ -2116,26 +2116,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     line-height: 14px;
 }
 
-.ehrenzeichen-leiste {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
-.ehrenzeichen-mehr {
-    font-size: 11px;
-    font-weight: 700;
-    opacity: 0.8;
-}
-
-/* the org chart card is scoped CSS; the strip is a child component and needs a global hook */
-.org-card-ehrenzeichen {
-    justify-content: center;
-    margin-top: 0.2rem;
-    gap: 4px;
-}
-
 /* public roster: names flow into as many columns as fit */
 .mitarbeiterliste {
     columns: 14rem;
@@ -2148,17 +2128,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 .mitarbeiterliste li {
     break-inside: avoid;
     padding: 3px 0;
-}
-
-.ehrung-aberkannt .ehrenzeichen-plakette {
-    filter: grayscale(1);
-    opacity: 0.5;
-}
-
-.ehrung-aberkannt .ehrung-name,
-.ehrung-aberkannt .ehrung-text {
-    text-decoration: line-through;
-    opacity: 0.7;
 }
 
 .druck-seite:has(.urkunde) {
@@ -2860,48 +2829,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     align-items: center;
     gap: 24px;
 }
-
-/* value beside median */
-.noose-aufsicht-raster {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-    gap: 12px;
-}
-
-.noose-vergleich {
-    margin: 0;
-}
-
-    .noose-vergleich > div {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto minmax(4.5rem, auto);
-        align-items: baseline;
-        gap: 10px;
-        padding: 7px 0;
-        border-top: 1px solid var(--mud-palette-lines-default);
-        font-size: .875rem;
-    }
-
-        .noose-vergleich > div:first-child {
-            border-top: 0;
-        }
-
-        .noose-vergleich > div.noose-vergleich-zweispaltig {
-            grid-template-columns: minmax(8rem, 2fr) minmax(0, 3fr);
-        }
-
-    .noose-vergleich dd {
-        margin: 0;
-        text-align: right;
-        overflow-wrap: anywhere;
-    }
-
-    .noose-vergleich > div > span {
-        color: var(--mud-palette-text-secondary);
-        font-size: .75rem;
-        text-align: right;
-        white-space: nowrap;
-    }
 
 /* own profile head */
 .noose-profilkopf {

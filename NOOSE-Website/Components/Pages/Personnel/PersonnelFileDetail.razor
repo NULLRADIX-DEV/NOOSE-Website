@@ -1,261 +1,180 @@
 @page "/personal/{AgentId}"
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IAgentManagementService AgentService
+@inject IPersonnelFileService PersonnelFileService
+@inject IDecorationService Decorations
+@inject ITrainingModuleService ModuleService
+@inject IProbationService ProbationService
+@inject IAbductionService AbductionService
 @inject IAgentHandoverService HandoverService
 @inject INavPreferencesService NavPrefs
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>@(_agent?.Codename ?? "Personalakte") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_agent is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Agent nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Agent nicht gefunden.</p>
+        <p class="weiter"><a href="@StaffPages.Address">Alle Agenten</a></p>
+    </section>
 }
 else
 {
-    <AgentProfileCard Agent="_agent" RealNames="_realNames">
-        <ExtraMarkers>
-            @if (_onboardingTotal > 0)
-            {
-                <span class="@(_onboardingDone == _onboardingTotal ? "noose-pille noose-pille-erfolg" : "noose-pille")"
-                      title="Einarbeitungs-Checkliste des Agenten">
-                    <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" />Einarbeitung @_onboardingDone/@_onboardingTotal
-                </span>
-            }
-            <CompromisedBadge EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
-        </ExtraMarkers>
-        <Actions>
-            <ActionDrops>
-                @if (MayServiceId)
-                {
-                    <ActionDrop Icon="@Icons.Material.Filled.Badge" Label="Dienstausweis drucken" Href="@($"/personal/{AgentId}/ausweis")" Target="_blank" />
-                }
-                @if (_mayPersonnelRead)
-                {
-                    <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")" Target="_blank" />
-                    <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" AsDrop="true" />
-                    <JobCreateButton AsDrop="true" EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
-                    @if (_mayHandOver)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.MoveDown" Label="Arbeit übergeben" OnClick="@(() => HandOverAsync(quietWhenEmpty: false))" />
-                    }
-                    @if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.RestoreFromTrash" Label="Kündigung zurücknehmen" OnClick="TerminationRevoke" Color="Color.Success" />
-                    }
-                    else if (_mayTerminate)
-                    {
-                        @if (_mayEndPartnerAccess)
-                        {
-                            <ActionDrop Icon="@Icons.Material.Filled.PersonOutline" Label="Partnerzugang beenden" OnClick="EndPartnerAccess" Color="Color.Warning" />
-                        }
-                        <ActionDrop Icon="@Icons.Material.Filled.PersonRemove" Label="Kündigen" OnClick="Terminate" Color="Color.Error" />
-                    }
-                }
-                @if (MayAvatarRemove)
-                {
-                    <ActionDrop Icon="@Icons.Material.Filled.HideImage" Label="Profilbild entfernen" OnClick="AvatarRemove" Color="Color.Error" />
-                }
-            </ActionDrops>
-        </Actions>
-    </AgentProfileCard>
-
-    @if (_agent.Status == AgentStatus.Terminated)
+    var agent = _agent;
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
     {
-        <section class="noose-karte noose-karte-fehler mb-4" role="status">
-            <SectionHeader Icon="@Icons.Material.Filled.PersonOff" IconColour="Color.Error"
-                           Title="@($"Gekündigt am {_agent.TerminatedAt?.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") ?? "—"}")" />
-            @if (!string.IsNullOrWhiteSpace(_agent.TerminatedByName))
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">durch @_agent.TerminatedByName</MudText>
-            }
-            @if (_mayPersonnelRead && !string.IsNullOrWhiteSpace(_agent.TerminationReason))
-            {
-                <div class="noose-textblock mt-2">@_agent.TerminationReason</div>
-            }
-        </section>
+        <div class="satzname">
+            <FileOverview @key="@($"{agent.Id}:ueberblick")" Name="@StaffWords.Name(agent)" View="StaffRecord.View(agent, _access, _realNames, _data, DateTime.UtcNow)"
+                          Chapters="StaffRecord.Chapters(agent, _access, _data, Links)" Loaded="_data.Loaded"
+                          Urgent="StaffRecord.Urgent(agent, _access, _data, DateTime.UtcNow)" Notices="@Notices" Actions="@Actions" />
+        </div>
     }
-
-    @* old tab slugs *@
-    <RecordSectionRail @key="_agent.Id">
-        @if (_maySupervise)
-        {
-            <RecordSection Group="Dienst" Slug="dienstaufsicht" Label="Dienstaufsicht" Icon="@Icons.Material.Filled.FactCheck">
-                <SupervisionSheetPanel AgentId="@_agent.Id" @bind-Days="_supervisionDays" />
-            </RecordSection>
-        }
-        <RecordSection Group="Dienst" Slug="verlauf" Label="Dienstgrad-Verlauf" Icon="@Icons.Material.Filled.TrendingUp">
-            <RankHistoryPanel AgentId="@_agent.Id" @key="_reloadKey" />
-        </RecordSection>
-        <RecordSection Group="Dienst" Slug="befoerderungen" Label="Beförderungen" Icon="@Icons.Material.Filled.MilitaryTech">
-            <PromotionPanel Agent="_agent" Changed="TargetDecisionAsync" />
-        </RecordSection>
-        @* readers only *@
-        @if (_mayClearances)
-        {
-            <RecordSection Group="Dienst" Slug="sicherheitsfreigaben" Label="Sicherheitsfreigaben" Icon="@Icons.Material.Filled.Lock">
-                <ClearancePanel Agent="_agent" User="_user" />
-            </RecordSection>
-        }
-        @* own or Administration *@
-        @if (_mayAdministration)
-        {
-            <RecordSection Group="Dienst" Slug="administration" Label="Administration" Icon="@Icons.Material.Filled.AssuredWorkload">
-                <NOOSE_Website.Components.Pages.Administration.Shared.PersonnelAdministrationPanel AgentId="@_agent.Id" User="_user"
-                    TransfersOnly="@(!_administrationFull)" />
-            </RecordSection>
-        }
-        <RecordSection Group="Ausbildung" Slug="module" Label="Module" Icon="@Icons.Material.Filled.School">
-            <ProbationPanel @ref="_probation" AgentId="@_agent.Id" MayStart="@AgentSelection.IsSelectable(_agent)" @key="_agent.Id" />
-            <ModulesPanel AgentId="@_agent.Id" MayMark="@AgentSelection.IsSelectable(_agent)"
-                          Changed="@(() => _probation?.ReloadAsync() ?? Task.CompletedTask)" />
-        </RecordSection>
-        @if (_mayStaffing)
-        {
-            <RecordSection Group="Ausbildung" Slug="tests" Label="Interne Tests" Icon="@Icons.Material.Filled.Quiz">
-                <AgentTestHistoryPanel AgentId="@_agent.Id" />
-            </RecordSection>
-        }
-        <RecordSection Group="Personal" Slug="vermerke" Label="Vermerke" Icon="@Icons.Material.Filled.Description">
-            <NotesPanel AgentId="@_agent.Id" />
-        </RecordSection>
-        @* own or personnel *@
-        @if (_mayEvaluations)
-        {
-            <RecordSection Group="Personal" Slug="beurteilungen" Label="Beurteilungen" Icon="@Icons.Material.Filled.Grading">
-                <EvaluationsPanel AgentId="@_agent.Id" />
-            </RecordSection>
-        }
-        <RecordSection Group="Personal" Slug="auszeichnungen" Label="Auszeichnungen" Icon="@Icons.Material.Filled.EmojiEvents">
-            <DecorationsPanel Agent="_agent" />
-            @if (AgentSelection.IsSelectable(_agent))
+    else
+    {
+        <div @key="@($"{agent.Id}:{link.Slug}:{_reloadKey}")">
+            @switch (link.Slug)
             {
-                <div class="mt-4">
-                    <NOOSE_Website.Components.Pages.Administration.Shared.DecorationProposeForm User="_user" AgentId="@_agent.Id" />
-                </div>
+                case StaffRecord.Ranks:
+                    <RankHistorySection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Promotions:
+                    <PromotionSection Link="link" Agent="agent" User="_user" Changed="ReloadAsync" />
+                    break;
+                case StaffRecord.Modules:
+                    <TrainingSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Tests:
+                    <StaffTestSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Evaluations:
+                    <EvaluationSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Notes:
+                    <StaffNoteSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Awards:
+                    <AwardSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Badges:
+                    <BadgeSection Link="link" Agent="agent" />
+                    break;
+                case StaffRecord.Clearances:
+                    <ClearanceSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Administration:
+                    <StaffAdministrationSection Link="link" Agent="agent" User="_user" TransfersOnly="@(!_access.Administration)" />
+                    break;
+                case StaffRecord.FirearmUse:
+                    <FirearmUseSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Abductions:
+                    <AbductionsPanel Section="link" VictimAgentId="@agent.Id" />
+                    break;
+                case StaffRecord.Financing:
+                    <StaffFinancingSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Food:
+                    <StaffFoodSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Quota:
+                    <StaffQuotaSection Link="link" Agent="agent" User="_user" />
+                    break;
+                case StaffRecord.Supervision:
+                    <SupervisionSection Link="link" Agent="agent" User="_user" @bind-Days="_supervisionDays" />
+                    break;
+                case StaffRecord.Comments:
+                    <CommentPanel Section="link" EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" />
+                    break;
             }
-        </RecordSection>
-        <RecordSection Group="Personal" Slug="abzeichen" Label="Abzeichen" Icon="@Icons.Material.Filled.WorkspacePremium">
-            <AgentBadgesPanel AgentId="@_agent.Id" />
-        </RecordSection>
-        @* owner, leadership *@
-        @if (_mayFirearmUse)
-        {
-            <RecordSection Group="Personal" Slug="schusswaffengebrauch" Label="Schusswaffengebrauch" Icon="@Icons.Material.Filled.GpsFixed">
-                <FirearmUsePanel AgentId="@_agent.Id" />
-            </RecordSection>
-        }
-        <RecordSection Group="Personal" Slug="entfuehrungen" Label="Entführungen" Icon="@Icons.Material.Filled.PersonOff">
-            <AbductionsPanel VictimAgentId="@_agent.Id" />
-        </RecordSection>
-        <RecordSection Group="Versorgung" Slug="finanzierung" Label="Finanzierung" Icon="@Icons.Material.Filled.RequestQuote">
-            <FinancingAgentPanel Agent="_agent" @key="_reloadKey" />
-        </RecordSection>
-        <RecordSection Group="Versorgung" Slug="verpflegung" Label="Verpflegung" Icon="@Icons.Material.Filled.Restaurant">
-            <FoodAgentPanel Agent="_agent" @key="_reloadKey" />
-        </RecordSection>
-        <RecordSection Group="Versorgung" Slug="ki-kontingent" Label="KI-Kontingent" Icon="@Icons.Material.Filled.Token">
-            <LlmQuotaAgentPanel Agent="_agent" @key="_reloadKey" />
-        </RecordSection>
-        @if (_mayPersonnelRead)
-        {
-            <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-                <CommentPanel EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" />
-            </RecordSection>
-        }
-    </RecordSectionRail>
+        </div>
+    }
 }
 
 @code {
     [Parameter] public string AgentId { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
-    private ProbationPanel? _probation;
-    private bool _isLeadership;
-    private bool _mayStaffing;
-    private bool _mayPersonnelRead;
+    private bool _busy;
+    private int _supervisionDays = SupervisionWindow.Default;
+    private Agent? _agent;
+    private ClaimsPrincipal _user = new();
+    private RealNameScope _realNames;
+    private StaffAccess _access = StaffAccess.None;
+    private StaffRights _rights = default!;
+    private StaffRecordData _data = StaffRecordData.Loading;
+    private IReadOnlyList<CompromisedRecord> _compromised = [];
     private int _onboardingDone;
     private int _onboardingTotal;
-    private RealNameScope _realNames;
-    private bool _mayWrite;
-    private bool _mayPersonnelWrite;
-    private Agent? _agent;
-    private ClaimsPrincipal _user = default!;
     private Guid _reloadKey = Guid.NewGuid();
     private string? _loadedId;
+    // the overview of a file opened at a section waits until it is asked for
+    private string? _overviewOf;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
 
-    // leadership and the read-only supervision; the sheet hides its counter-intelligence part from the latter
-    private bool _maySupervise;
-    private int _supervisionDays = SupervisionWindow.Default;
+    private IReadOnlyList<SectionLink> Links => _agent is { } agent ? StaffRecord.Sections(agent, _access) : [];
+
+    private SectionLink Active => Links is { Count: > 0 } links ? StaffRecord.Find(links, Tab)
+        : new SectionLink(OrgSections.Overview, "Personalakte", string.Empty, string.Empty, StaffPages.Address);
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _isLeadership = _user.IsLeadership();
-        _mayStaffing = _user.MayStaffing();
         _realNames = RealNameScope.For(_user);
-        _mayWrite = _user.MayWrite();
-        _mayPersonnelWrite = _user.MayPersonnelWrite();
-        _maySupervise = _user.MayPersonnelRead();
-        _mayPersonnelRead = _user.MayPersonnelRead();
-        BuildSections();
     }
 
-    private bool _mayFirearmUse;
-    private bool _mayEvaluations;
-    private bool _mayClearances;
-    private bool _mayAdministration;
-    private bool _administrationFull;
-
-    // the service ID card has its own gate: the agent's own, leadership and the Administration Division
-    private bool MayAvatarRemove => _isLeadership && _user.MayWrite() && AgentAvatar.Url(_agent?.AvatarFileName) is not null;
-
-    private bool MayServiceId => _agent is not null && ServiceIdRules.IsHolder(_agent) && ServiceIdRules.MayPrint(_user, _agent.Id);
-
-    // per agent
-    private void BuildSections()
-    {
-        _mayFirearmUse = FirearmUseRules.MayRead(_user, AgentId);
-        _mayEvaluations = EvaluationRules.MayRead(_user, AgentId);
-        _mayClearances = ClearanceGrantAudience.Of(_user).MayOpen(AgentId);
-        _administrationFull = _user.IsInternalAgent()
-            && (_user.MayAdministrationRead() || string.Equals(_user.GetAgentId(), AgentId, StringComparison.OrdinalIgnoreCase));
-        // leadership may file a transfer for anyone, so it gets that part of the tab
-        _mayAdministration = _administrationFull || NOOSE_Website.Services.Administration.TransferRules.MayRequest(_user, AgentId);
-    }
-
-    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
-
-    // Component is reused across /personal/{A}→{B}; react to AgentId change since OnInitialized won't rerun
+    // one component serves every file, so the id is watched
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
-        if (!RendererInfo.IsInteractive || _loadedId == AgentId)
+        if (!RendererInfo.IsInteractive)
         {
+            return;
+        }
+        if (_loadedId == AgentId)
+        {
+            await LoadOverviewAsync();
             return;
         }
         _loadedId = AgentId;
         _load = true;
         _agent = null;
+        _data = StaffRecordData.Loading;
+        _compromised = [];
+        _overviewOf = null;
         _onboardingDone = 0;
         _onboardingTotal = 0;
-        BuildSections();
+        _user = (await AuthStateTask).User;
+        _access = StaffAccess.Of(_user, AgentId);
         var id = AgentId;
         var run = _run = _phases.Begin();
-        // pill in head
-        var onboarding = _mayStaffing ? OnboardingAsync(id, run) : null;
+        var onboarding = _access.Staffing ? OnboardingAsync(id, run) : null;
         Agent? agent;
         try
         {
-            agent = await AgentService.FindAsync(id, run);
+            agent = _access.Internal ? await AgentService.FindAsync(id, run) : null;
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -270,17 +189,19 @@ else
             return;
         }
         _agent = agent;
+        if (agent is not null)
+        {
+            _rights = StaffRights.Of(_user, agent);
+        }
         _onboardingDone = progress.Done;
         _onboardingTotal = progress.Total;
         _load = false;
+        StateHasChanged();
+        await LoadOverviewAsync();
     }
 
     /// <summary>Progress through the first steps, for the people who look after new agents.</summary>
-    /// <remarks>
-    /// Costs nothing beyond the preferences row, which is cached per agent. A read error is indistinguishable
-    /// from a fresh account here - both answer "0 of 6" - because the preferences service returns defaults
-    /// rather than throwing.
-    /// </remarks>
+    /// <remarks>A read error answers like a fresh account, because the preferences service returns defaults.</remarks>
     private async Task<(int Done, int Total)> OnboardingAsync(string agentId, CancellationToken cancellationToken)
     {
         try
@@ -295,75 +216,220 @@ else
         return (0, 0);
     }
 
-    private async Task TargetDecisionAsync()
+    // what the overview tells; an unread part is left out of it
+    private async Task LoadOverviewAsync()
     {
-        // Approved promotion changes rank; reload agent + history
-        await ReloadAsync();
+        if (_agent is not { } agent || !_access.Internal || Active.Slug != OrgSections.Overview || _overviewOf == agent.Id)
+        {
+            return;
+        }
+        _overviewOf = agent.Id;
+        var run = _run;
+        var scope = ViewerScope.From(_user);
+        var ranks = PartAsync(() => PersonnelFileService.GetRankHistoryAsync(agent.Id, run), []);
+        var requests = PartAsync(() => PersonnelFileService.GetPromotionRequestsAsync(agent.Id, run), []);
+        var notes = PartAsync(() => PersonnelFileService.GetNotesAsync(agent.Id, cancellationToken: run), []);
+        var awards = PartAsync(() => Decorations.GetForAgentAsync(agent.Id, _user, run), []);
+        var modules = PartAsync(() => ModuleService.GetStatusForAgentAsync(agent.Id, run), []);
+        var probation = PartAsync(() => ProbationService.GetAsync(agent.Id, _user, run), null);
+        var evaluations = _access.Evaluations ? PartAsync<List<AgentEvaluation>?>(async () => await PersonnelFileService.GetEvaluationsAsync(agent.Id, _user, run), null) : null;
+        var blocks = _access.Evaluations && _rights.Promote
+            ? PartAsync<IReadOnlyDictionary<string, string>?>(async () => await PersonnelFileService.GetPromotionBlocksAsync([agent.Id], _user, run), null) : null;
+        var compromised = PartAsync(() => AbductionService.GetForTargetAsync(nameof(Agent), agent.Id, scope, run), []);
+        var written = await notes;
+        var data = new StaffRecordData
+        {
+            Loaded = true,
+            Ranks = await ranks,
+            Requests = await requests,
+            Notes = written,
+            NoteWords = await PartAsync(() => MentionWords.ReadAsync(Mentions, written.Select(n => (string?)n.Text).ToList(), scope, run), []),
+            Awards = await awards,
+            Modules = await modules,
+            Probation = await probation,
+            Evaluations = evaluations is null ? null : await evaluations,
+            Block = blocks is null ? null : (await blocks)?.GetValueOrDefault(agent.Id),
+            FirstSteps = (_onboardingDone, _onboardingTotal),
+        };
+        var marked = (await compromised).Where(c => c.Status == CompromiseStatus.Compromised).ToList();
+        if (run.IsCancellationRequested || _agent?.Id != agent.Id)
+        {
+            return;
+        }
+        (_data, _compromised) = (data, marked);
+        StateHasChanged();
     }
 
-    public void Dispose() => _phases.Dispose();
-
-    // Self, applicants, the already-terminated and the read-only supervision are excluded
-    private bool _mayTerminate => _mayPersonnelWrite
-                                  && _agent is { Status: not (AgentStatus.Applicant or AgentStatus.Terminated) }
-                                  && _agent.Id != _user.GetAgentId();
-
-    // a partner who leaves goes back to being a citizen; the termination stays for misconduct
-    private bool _mayEndPartnerAccess => _mayTerminate
-                                         && _agent is { Status: AgentStatus.Active, PartnerAgency: not null };
-
-    // also after the termination and during an absence; applicants have nothing to hand over
-    private bool _mayHandOver => _mayPersonnelWrite
-                                 && _agent is { Status: not AgentStatus.Applicant }
-                                 && _agent.Id != _user.GetAgentId();
-
-    private string Display(Agent agent) => _realNames.Of(agent) is { } real
-        ? $"{real} ({agent.Codename})"
-        : agent.Codename;
-
-    private async Task HandOverAsync(bool quietWhenEmpty)
+    // one part that fails leaves the others standing
+    private static async Task<T> PartAsync<T>(Func<Task<T>> load, T otherwise)
     {
-        if (_agent is null)
-        {
-            return;
-        }
-        await HandoverDialog.OfferAsync(DialogService, HandoverService, Snackbar, _agent.Id, Display(_agent),
-            _realNames, _user, quietWhenEmpty);
-    }
-
-    private async Task Terminate()
-    {
-        if (_agent is null)
-        {
-            return;
-        }
-        var display = Display(_agent);
-        var choice = await TerminationDialog.ShowAsync(DialogService, display);
-        if (choice is null)
-        {
-            return;
-        }
         try
         {
-            await AgentService.TerminateAsync(_agent.Id, choice.Reason, choice.CreateNote, choice.PostDiscord, _user);
-            Snackbar.Add($"{display} wurde gekündigt.", Severity.Warning);
+            return await load();
+        }
+        catch
+        {
+            /* best effort */
+            return otherwise;
+        }
+    }
+
+    private RenderFragment Notices => __builder =>
+    {
+        if (_agent is not { } agent)
+        {
+            return;
+        }
+        <CompromisedNotice Sources="_compromised" Linked="true" />
+        @if (agent.Status == AgentStatus.Terminated)
+        {
+            <p class="lead"><span class="alarm">Gekündigt</span>@(agent.TerminatedAt is { } at ? $" am {MonthWords.Moment(at)}" : null)@(string.IsNullOrWhiteSpace(agent.TerminatedByName) ? null : $" durch {agent.TerminatedByName}").</p>
+            @* the reason is for the leadership parts only *@
+            @if (_access.Personnel && !string.IsNullOrWhiteSpace(agent.TerminationReason))
+            {
+                <div class="lesen"><MentionDisplay Text="@agent.TerminationReason" /></div>
+            }
+        }
+    };
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_agent is not { } agent)
+        {
+            return;
+        }
+        var next = StaffRecord.Next(agent, _access, _rights, _data, MayDecide, DateTime.UtcNow);
+        var record = StaffPages.File(agent.Id);
+        <div class="taten">
+            @switch (next)
+            {
+                case StaffStep.HandOver:
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="() => HandOverAsync(quietWhenEmpty: false)">Arbeit übergeben</button>
+                    break;
+                case StaffStep.Decide:
+                    <a class="knopf" href="@($"{record}?tab={StaffRecord.Promotions}")">Antrag entscheiden</a>
+                    break;
+                case StaffStep.CloseProbation:
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="CloseProbationAsync">Probezeit abschließen</button>
+                    break;
+                case StaffStep.Evaluate:
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="EvaluateAsync">Beurteilung schreiben</button>
+                    break;
+                case StaffStep.Promote:
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="PromoteAsync">Befördern</button>
+                    break;
+                case StaffStep.ServiceId:
+                    <a class="knopf" href="@($"{record}/ausweis")" target="_blank" rel="noopener">Dienstausweis drucken</a>
+                    break;
+                case StaffStep.Propose:
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="ProposeAsync">Für eine Ehrung vorschlagen</button>
+                    break;
+            }
+            @if (HasMore(next))
+            {
+                <MoreMenu>
+                    @if (_rights.ServiceId && next != StaffStep.ServiceId)
+                    {
+                        <a href="@($"{record}/ausweis")" target="_blank" rel="noopener">Dienstausweis drucken</a>
+                    }
+                    @if (_access.Personnel)
+                    {
+                        <a href="@($"{record}/druck?tage={_supervisionDays}")" target="_blank" rel="noopener">Druckansicht</a>
+                        <FollowButton EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" AsPlain="true" />
+                        <JobCreateButton AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" />
+                    }
+                    @if (_compromised.Count > 0)
+                    {
+                        <CompromisedBadge AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" OnChanged="ReloadAsync" />
+                    }
+                    @if (_rights.HandOver && next != StaffStep.HandOver)
+                    {
+                        <button type="button" @onclick="() => HandOverAsync(quietWhenEmpty: false)">Arbeit übergeben</button>
+                    }
+                    @if (_rights.RemovePicture)
+                    {
+                        <button type="button" @onclick="RemovePictureAsync">Profilbild entfernen</button>
+                    }
+                    @if (_rights.Reinstate)
+                    {
+                        <button type="button" @onclick="ReinstateAsync">Kündigung zurücknehmen</button>
+                    }
+                    @if (_rights.EndPartner)
+                    {
+                        <button type="button" @onclick="EndPartnerAsync">Partnerzugang beenden</button>
+                    }
+                    @if (_rights.Dismiss)
+                    {
+                        <button type="button" @onclick="DismissAsync">Kündigen</button>
+                    }
+                </MoreMenu>
+            }
+        </div>
+    };
+
+    private bool HasMore(StaffStep next)
+        => _access.Personnel || (_rights.ServiceId && next != StaffStep.ServiceId) || _rights.HandOver || _rights.RemovePicture || _compromised.Count > 0;
+
+    // server checks again
+    private bool MayDecide(Rank target) => _user.MayWrite() && PromotionRules.MayDecide(PromotionStanding.Of(_user), _agent, target);
+
+    private string Display(Agent agent) => _realNames.Of(agent) is { } real ? $"{real} ({agent.Codename})" : agent.Codename;
+
+    // a sheet that saved something shows it on the page
+    private async Task SheetAsync(Func<Task<bool>> show, string done)
+    {
+        if (await show())
+        {
+            Snackbar.Add(done, Severity.Success);
+            await ReloadAsync();
+        }
+    }
+
+    private Task CloseProbationAsync() => SheetAsync(() => ProbationCloseSheet.ShowAsync(DialogService, AgentId), "Einarbeitung abgeschlossen.");
+
+    private Task EvaluateAsync() => SheetAsync(() => EvaluationSheet.ShowAsync(DialogService, AgentId), "Beurteilung eingetragen.");
+
+    private Task ProposeAsync() => SheetAsync(() => AwardProposalSheet.ShowAsync(DialogService, AgentId, StaffWords.Name(_agent!)),
+        "Vorschlag eingereicht. Die Administration entscheidet.");
+
+    private async Task PromoteAsync()
+    {
+        var desk = new PromotionDesk(DialogService, Snackbar, PersonnelFileService, AgentService, JS, _user);
+        if (await desk.RequestAsync(_agent!, _data.Block is not null))
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private Task HandOverAsync(bool quietWhenEmpty)
+        => _agent is { } agent
+            ? HandoverSheet.OfferAsync(DialogService, HandoverService, Snackbar, agent.Id, Display(agent), _realNames, _user, quietWhenEmpty)
+            : Task.CompletedTask;
+
+    private async Task DismissAsync()
+    {
+        if (_agent is not { } agent || await TerminationSheet.ShowAsync(DialogService, Display(agent)) is not { } choice)
+        {
+            return;
+        }
+        await WriteAsync(async () =>
+        {
+            await AgentService.TerminateAsync(agent.Id, choice.Reason, choice.CreateNote, choice.PostDiscord, _user);
+            Snackbar.Add($"{Display(agent)} wurde gekündigt.", Severity.Warning);
             await ReloadAsync();
             // saved first, so breaking the handover off never takes the termination with it
             await HandOverAsync(quietWhenEmpty: true);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        });
     }
 
-    private async Task EndPartnerAccess()
+    private async Task EndPartnerAsync()
     {
-        if (_agent is null)
+        if (_agent is not { } agent)
         {
             return;
         }
-        var display = Display(_agent);
+        var display = Display(agent);
+        // a partner who leaves goes back to being a citizen; the termination stays for misconduct
         var reason = await ReasonDialog.ShowAsync(DialogService, "Partnerzugang beenden?",
             $"{display} wird wieder Bürger: Der Bürgerbereich und eine neue Bewerbung bleiben offen, "
             + "der Zugriff als Partner endet sofort. Das ist keine Kündigung.",
@@ -372,74 +438,77 @@ else
         {
             return;
         }
-        try
+        await WriteAsync(async () =>
         {
-            await AgentService.EndPartnerAccessAsync(_agent.Id, reason, _user);
+            await AgentService.EndPartnerAccessAsync(agent.Id, reason, _user);
             Snackbar.Add($"Der Partnerzugang von {display} ist beendet.", Severity.Success);
             await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        });
     }
 
-    private async Task TerminationRevoke()
+    private async Task ReinstateAsync()
     {
-        if (_agent is null)
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Kündigung zurücknehmen?",
+                "Der Account wird wieder aktiv. Admin-Rechte und einzeln vergebene Freigaben kommen nicht zurück.", "Zurücknehmen"))
         {
             return;
         }
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Kündigung zurücknehmen?",
-            "Der Account wird wieder aktiv. Admin-Rechte und einzeln vergebene Freigaben kommen nicht zurück.",
-            "Zurücknehmen");
-        if (!ok)
+        await WriteAsync(async () =>
         {
-            return;
-        }
-        try
-        {
-            await AgentService.TerminationRevokeAsync(_agent.Id, _user);
+            await AgentService.TerminationRevokeAsync(AgentId, _user);
             Snackbar.Add("Kündigung zurückgenommen.", Severity.Success);
             await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        });
     }
 
-    private async Task AvatarRemove()
+    private async Task RemovePictureAsync()
     {
-        if (_agent is null)
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Profilbild entfernen?",
+                "Das Bild wird gelöscht; der Agent kann ein neues beantragen.", "Entfernen"))
         {
             return;
         }
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Profilbild entfernen?",
-            "Das Bild wird gelöscht; der Agent kann ein neues beantragen.", "Entfernen");
-        if (!ok)
+        await WriteAsync(async () =>
         {
-            return;
-        }
-        try
-        {
-            await AgentService.AvatarRemoveAsync(_agent.Id, _user);
+            await AgentService.AvatarRemoveAsync(AgentId, _user);
             Snackbar.Add("Profilbild entfernt.", Severity.Success);
             await ReloadAsync();
+        });
+    }
+
+    private async Task WriteAsync(Func<Task> write)
+    {
+        _busy = true;
+        try
+        {
+            await write();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    private Task ReloadAsync()
+    // a decision changes the rank, a dismissal nearly everything
+    private async Task ReloadAsync()
     {
         var id = AgentId;
-        return _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => AgentService.FindAsync(id, c), agent =>
+        await _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => AgentService.FindAsync(id, c), agent =>
         {
             _agent = agent;
+            if (agent is not null)
+            {
+                _rights = StaffRights.Of(_user, agent);
+            }
+            _overviewOf = null;
             _reloadKey = Guid.NewGuid();
         }));
+        await LoadOverviewAsync();
     }
+
+    public void Dispose() => _phases.Dispose();
 }

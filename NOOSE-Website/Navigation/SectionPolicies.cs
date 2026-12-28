@@ -18,7 +18,10 @@ public static class SectionPolicies
             ["/verpflegung"] = Sections(Group(Policies.LeadershipPage, "alle", "limits", "statistik", "papierkorb")),
             ["/kasse"] = Sections(Group(Policies.LeadershipPage, "vorlagen", "statistik", "papierkorb")),
             ["/fahndung"] = Sections(Group(Policies.InternalAgent, "oeffentlich", "organisationen", "einsprueche")),
-            ["/personal"] = Sections(Group(Policies.InternalAgent, "bestenliste")),
+            ["/personal"] = Sections(
+                Group(Policies.InternalAgent, "bestenliste"),
+                Group(Policies.LeadershipPage, "inaktiv"),
+                Group(Policies.PersonnelReadPage, "gekuendigt")),
             ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "papierkorb")),
             ["/tests"] = Sections(Group(Policies.Staffing, "korrektur", "katalog")),
             ["/tickets"] = Sections(

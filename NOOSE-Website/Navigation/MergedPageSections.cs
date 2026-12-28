@@ -70,7 +70,7 @@ public static class MergedPageSections
         "schwarzgeld", "gruengeld", "kopfgeld", "vorlagen", "statistik", "papierkorb",
     ];
 
-    public static readonly string[] Personnel = ["agenten", "organigramm", "bestenliste"];
+    public static readonly string[] Personnel = ["agenten", "partner", "inaktiv", "gekuendigt", "organigramm", "bestenliste"];
 
     public static readonly string[] Tests = ["meine", "korrektur", "katalog"];
 
@@ -105,7 +105,6 @@ public static class MergedPageSections
             ["/bewerbungen"] = Recruiting,
             ["/finanzierungen"] = Financing,
             ["/verpflegung"] = Food,
-            ["/personal"] = Personnel,
             ["/kasse"] = Cash,
             ["/tests"] = Tests,
             ["/tickets"] = Tickets,
@@ -121,6 +120,7 @@ public static class MergedPageSections
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             ["/fahndung"] = Wanted,
+            ["/personal"] = Personnel,
             ["/entfuehrungen"] = Abductions,
             ["/hinweise"] = Tips,
             ["/statistik"] = Statistics,

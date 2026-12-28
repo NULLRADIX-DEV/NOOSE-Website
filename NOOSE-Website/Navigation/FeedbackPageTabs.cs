@@ -68,6 +68,9 @@ public static class FeedbackPageTabs
     public static readonly FeedbackTab[] Personnel =
     [
         new("agenten", "Agenten"),
+        new("partner", "Partner"),
+        new("inaktiv", "Inaktiv"),
+        new("gekuendigt", "Gekündigt"),
         new("organigramm", "Organigramm"),
         new("bestenliste", "Bestenliste"),
     ];

@@ -1,0 +1,61 @@
+@* Agency and unit of the partner list. *@
+
+<FormSheet Title="Welche Partner?" Verb="Zeigen" Save="SaveAsync">
+    <label class="zeig" for="p-behoerde">Behörde</label>
+    <select class="feld" id="p-behoerde" value="@_agency" @onchange="PickAgency">
+        <option value="">Alle</option>
+        @foreach (var agency in PartnerAgencyDisplay.All)
+        {
+            <option value="@agency.ToString()">@PartnerAgencyDisplay.LongName(agency)</option>
+        }
+    </select>
+    <label class="zeig" for="p-einheit">Einheit</label>
+    <select class="feld" id="p-einheit" value="@_unit" @onchange="e => _unit = e.Value as string ?? string.Empty">
+        <option value="">Alle</option>
+        @foreach (var (id, name) in Units)
+        {
+            <option value="@id">@name</option>
+        }
+    </select>
+</FormSheet>
+
+@code {
+    [Parameter] public PartnerFilter Current { get; set; } = new();
+
+    /// <summary>The accounts on the list; only their units are offered.</summary>
+    [Parameter] public IReadOnlyList<Agent> Partners { get; set; } = [];
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter] public Action<PartnerFilter> Given { get; set; } = default!;
+
+    private string _agency = string.Empty;
+    private string _unit = string.Empty;
+
+    private IEnumerable<(string Id, string Name)> Units
+        => Partners.Where(a => a.PartnerUnitId is not null && (_agency.Length == 0 || a.PartnerAgency?.ToString() == _agency))
+            .Select(a => (a.PartnerUnitId!, StaffWords.Partner(a)))
+            .Distinct()
+            .OrderBy(u => u.Item2, StringComparer.CurrentCultureIgnoreCase);
+
+    protected override void OnInitialized()
+        => (_agency, _unit) = (Current.Agency?.ToString() ?? string.Empty, Current.UnitId ?? string.Empty);
+
+    // a unit belongs to one agency
+    private void PickAgency(ChangeEventArgs e) => (_agency, _unit) = (e.Value as string ?? string.Empty, string.Empty);
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new PartnerFilter(Enum.TryParse<PartnerAgency>(_agency, out var agency) ? agency : null, _unit.Length == 0 ? null : _unit));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<PartnerFilter?> ShowAsync(IDialogService dialog, PartnerFilter current, IReadOnlyList<Agent> partners)
+    {
+        PartnerFilter? picked = null;
+        Action<PartnerFilter> take = given => picked = given;
+        var parameters = new DialogParameters<PartnerFilterSheet> { { x => x.Current, current }, { x => x.Partners, partners }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<PartnerFilterSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

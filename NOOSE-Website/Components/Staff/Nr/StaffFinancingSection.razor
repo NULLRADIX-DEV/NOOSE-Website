@@ -1,0 +1,77 @@
+@* Budget of the running month, the last requests and the closed months; offered to the agent and the readers of everything only. *@
+@inject IFinancingBudgetService Budgets
+@inject IFinancingService Financing
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_budget is null ? null : StaffEntries.Budget(_budget))" Scene="@(_budget is null ? null : StaffScenes.Left(_budget.Remaining, _budget.Available))">
+    @if (_budget is not { } budget)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <FactGrid Facts="StaffEntries.BudgetFacts(budget)" />
+        <EntryList Items="StaffEntries.FinancingRequests(_requests)" Empty="Noch nichts beantragt." />
+        @if (_periods.Count > 0)
+        {
+            <details class="aufklapp">
+                <summary>Frühere Monate</summary>
+                <EntryList Items="StaffEntries.Months(_periods)" From="_requests.Count" />
+            </details>
+        }
+        <div class="taten">
+            @if (_mayManage)
+            {
+                <button class="knopf" type="button" @onclick="OverrideAsync">Budget anpassen</button>
+            }
+            <a class="leise ganz" href="/finanzierungen">Alle Finanzierungen</a>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private const int MaxRequests = 10;
+
+    private bool _mayManage;
+    private FinancingBudgetStatus? _budget;
+    private List<FinancingRequestDisplay> _requests = [];
+    private List<FinancingBudgetPeriod> _periods = [];
+
+    protected override Task OnInitializedAsync()
+    {
+        // supervision sees the budget but must not get a control that always fails
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var budget = await Budgets.GetStatusAsync(Agent.Id);
+        _requests = await Financing.GetForAgentAsync(Agent.Id, MaxRequests, User);
+        _periods = await Budgets.GetPeriodsAsync(Agent.Id);
+        _budget = budget;
+    }
+
+    private async Task OverrideAsync()
+    {
+        if (await FinancingBudgetOverrideDialog.ShowAsync(DialogService, _budget!) is not { } entered)
+        {
+            return;
+        }
+        try
+        {
+            await Budgets.SetOverrideAsync(Agent.Id, entered.Amount, User);
+            Snackbar.Add(entered.Amount is null ? "Budget auf den Rang-Standard zurückgesetzt." : "Individuelles Budget gesetzt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

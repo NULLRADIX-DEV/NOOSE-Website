@@ -1,0 +1,20 @@
+@* The steps of a sheet; a click goes back and forth, the main button leads on. *@
+
+<div class="sichten" role="group" aria-label="Schritte">
+    @for (var i = 0; i < Names.Count; i++)
+    {
+        var step = i + 1;
+        <button type="button" aria-pressed="@(step == Step ? "true" : "false")" @onclick="() => StepChanged.InvokeAsync(step)">
+            <span data-name="@Names[i]">@Names[i]</span>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+
+    /// <summary>The open step, counted from one.</summary>
+    [Parameter] public int Step { get; set; } = 1;
+
+    [Parameter] public EventCallback<int> StepChanged { get; set; }
+}

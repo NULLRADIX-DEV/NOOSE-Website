@@ -1,0 +1,66 @@
+@* Proposes an agent for a decoration; the Administration decides. *@
+@using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Services.Administration
+@inject IAdministrationService AdministrationService
+@inject IDecorationService DecorationService
+
+<FormSheet Title="@($"Wofür verdient {Codename} eine Ehrung?")" Hint="Die Administration entscheidet über den Vorschlag." Verb="Vorschlagen" Save="SaveAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(_reason))">
+    <label class="zeig" for="ev-zeichen">Ehrenzeichen</label>
+    <select class="feld" id="ev-zeichen" @bind="_decorationId">
+        <option value="">Wähle eines</option>
+        @foreach (var d in _catalog)
+        {
+            <option value="@d.Id">@d.Name</option>
+        }
+    </select>
+    <TextDraft @ref="_draft" DraftKey="@($"ehrungsvorschlag:{AgentId}:begruendung")" OnRestore="@(t => _reason = t)">
+        <MudTextField @bind-Value="_reason" Label="Begründung" Variant="Variant.Outlined" Lines="4" MaxLength="@DecorationProposalRules.MaxReasonLength" Immediate="true" />
+    </TextDraft>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Codename { get; set; } = string.Empty;
+
+    private IReadOnlyList<DecorationView> _catalog = [];
+    private string _decorationId = string.Empty;
+    private string? _reason;
+    private string? _problem;
+    private TextDraft? _draft;
+
+    protected override async Task OnInitializedAsync()
+        => _catalog = (await DecorationService.GetCatalogAsync((await AuthStateTask).User)).Where(d => d.IsActive).OrderBy(d => d.Order).ToList();
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = string.IsNullOrEmpty(_decorationId) ? "Wähle ein Ehrenzeichen." : string.IsNullOrWhiteSpace(_reason) ? "Es fehlt die Begründung." : null;
+        if (_problem is not null)
+        {
+            StateHasChanged();
+            return false;
+        }
+        await AdministrationService.ProposeDecorationAsync(new DecorationProposalInput { AgentId = AgentId, DecorationId = _decorationId, Reason = _reason! },
+            (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the proposal is filed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId, string codename)
+    {
+        var parameters = new DialogParameters<AwardProposalSheet> { { x => x.AgentId, agentId }, { x => x.Codename, codename } };
+        var reference = await dialog.ShowAsync<AwardProposalSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

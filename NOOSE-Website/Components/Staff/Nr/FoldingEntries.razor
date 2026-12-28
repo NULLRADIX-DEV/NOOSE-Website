@@ -1,0 +1,42 @@
+@* Entries whose text unfolds below them, one at a time in view instead of all texts at once. *@
+
+@if (Items.Count == 0)
+{
+    <p class="lead muted">@Empty</p>
+}
+else
+{
+    <ul class="eintraege">
+        @for (var i = 0; i < Items.Count; i++)
+        {
+            var item = Items[i];
+            var index = i;
+            <Entry @key="index" Item="item" Index="index" Expanded="@(_open == index)" OnPick="() => _open = _open == index ? -1 : index"
+                   Below="@(_open == index ? Text(index) : null)" Tools="@(Tools?.Invoke(index))" />
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<EntryView> Items { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Empty { get; set; } = string.Empty;
+
+    /// <summary>What stands below an entry once it is open, by its place.</summary>
+    [Parameter, EditorRequired] public RenderFragment<int> Text { get; set; } = default!;
+
+    [Parameter] public RenderFragment<int>? Tools { get; set; }
+
+    // the newest one is open
+    private int _open;
+    private IReadOnlyList<EntryView>? _seen;
+
+    protected override void OnParametersSet()
+    {
+        if (_seen is not null && _seen.Count != Items.Count)
+        {
+            _open = 0;
+        }
+        _seen = Items;
+    }
+}
