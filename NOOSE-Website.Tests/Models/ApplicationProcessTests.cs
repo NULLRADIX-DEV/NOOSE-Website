@@ -62,24 +62,16 @@ public sealed class ApplicationProcessTests
     }
 
     [Fact]
-    public void A_question_row_shows_the_key()
+    public void A_question_shows_its_key()
     {
-        var choice = ApplicationProcess.PoolQuestion(Pool[1], 2);
-
-        Assert.Equal("2 Punkte", choice.Meta);
-        Assert.Equal("Nr. 2, Eine Antwort, Kategorie Recht", choice.Sub);
-        Assert.False(choice.Urgent);
-        // the answers stand below the row, the right one marked
-        Assert.DoesNotContain("Richterin", choice.More, StringComparison.Ordinal);
+        Assert.Equal(["Eine Antwort", "Recht"], ApplicationProcess.PoolNotes(Pool[1].Question));
+        Assert.Equal(["Freitext"], ApplicationProcess.PoolNotes(Pool[2].Question));
         Assert.Equal([("Richterin", true), ("Presse", false)], AnswerMarks.Of(Pool[1]).Select(m => (m.Label, m.Right == true)));
         Assert.Equal([("Ja", true), ("Nein", false)], AnswerMarks.Of(Pool[0]).Select(m => (m.Label, m.Right == true)));
         Assert.Empty(AnswerMarks.Of(Pool[2]));
         Assert.All(AnswerMarks.Of(Pool[3]), m => Assert.Null(m.Right));
-        Assert.Equal("Wird von Hand bewertet.", ApplicationProcess.PoolQuestion(Pool[2], 3).More);
-
-        var open = ApplicationProcess.PoolQuestion(Pool[3], 4);
-        Assert.True(open.Urgent);
-        Assert.Equal("1 Punkt, unvollständig", open.Meta);
+        Assert.Equal("Wird von Hand bewertet.", ApplicationProcess.Solution(Pool[2]));
+        Assert.Empty(ApplicationProcess.Solution(Pool[1]));
     }
 
     [Fact]
@@ -94,7 +86,7 @@ public sealed class ApplicationProcessTests
     public void Points_are_those_of_one_attempt()
     {
         static string? Points(params BewerbungTestDrawRule[] rules)
-            => ApplicationProcess.TestFacts(new TestEditModel(new BewerbungTest { Title = "Eignung" }, Pool, rules), null)
+            => ApplicationProcess.DrawFacts(new TestEditModel(new BewerbungTest { Title = "Eignung" }, Pool, rules))
                 .Single(f => f.Label == "Punkte je Versuch").Value;
 
         // without a draw everything counts, the open one too
@@ -114,10 +106,12 @@ public sealed class ApplicationProcessTests
 
         var facts = ApplicationProcess.TestFacts(model, null);
 
-        Assert.Equal("4", facts.Single(f => f.Label == "Fragen je Versuch").Value);
+        var draw = ApplicationProcess.DrawFacts(model);
+
+        Assert.Equal("4", draw.Single(f => f.Label == "Fragen").Value);
+        Assert.Equal("Alle Fragen", draw.Single(f => f.Label == "Gezogen").Value);
         Assert.Equal("60 Minuten", facts.Single(f => f.Label == "Zeit").Value);
         Assert.Equal("70 %", facts.Single(f => f.Label == "Bestanden ab").Value);
-        Assert.Equal("Alle Fragen", facts.Single(f => f.Label == "Gezogen").Value);
         // applicants are never locked out of pages
         Assert.Null(facts.Single(f => f.Label == "Gesperrt im Test").Value);
     }

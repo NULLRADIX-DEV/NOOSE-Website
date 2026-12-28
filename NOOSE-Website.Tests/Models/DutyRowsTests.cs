@@ -9,6 +9,7 @@ using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Models.Shift;
 using NOOSE_Website.Models.Tests;
 using NOOSE_Website.Services;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Tests.Models;
 
@@ -28,63 +29,35 @@ public sealed class DutyRowsTests
     public void A_running_clock_goes_before_the_nearest_day()
     {
         var running = Row("laeuft", 9, Now.AddMinutes(-5), Now.AddMinutes(25));
-        var tests = OwnTests.Of([Row("spaeter", 5), Row("bald", 1), running, Row("alt", done: Now.AddDays(-3)), Row("neu", done: Now.AddDays(-1))]);
+        var tests = OwnTests.Of([Row("spaeter", 5), Row("bald", 1), Row("ohne"), running, Row("alt", done: Now.AddDays(-3)), Row("neu", done: Now.AddDays(-1))]);
 
-        Assert.Equal("laeuft", tests.Next!.AssignmentId);
-        Assert.Equal(["bald", "spaeter"], tests.Others.Select(r => r.AssignmentId));
+        Assert.Equal(["laeuft", "bald", "spaeter", "ohne"], tests.Open.Select(r => r.AssignmentId));
         Assert.Equal(["neu", "alt"], tests.Done.Select(r => r.AssignmentId));
-        Assert.Equal("Weitermachen", OwnTests.Verb(tests.Next));
-        Assert.StartsWith("Ein Test läuft", tests.Sentence(Now), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void The_sentence_names_what_is_open_and_late()
-    {
-        Assert.Equal("Dir wurde noch kein Test zugewiesen.", OwnTests.Empty.Sentence(Now));
-        Assert.Equal("Ein Test ist offen.", OwnTests.Of([Row("1", 3)]).Sentence(Now));
-        Assert.Equal("Zwei Tests sind offen, einer davon ist überfällig.", OwnTests.Of([Row("1", 3), Row("2", -1)]).Sentence(Now));
-        Assert.Equal("Nichts ist offen, ein Ergebnis steht noch aus.", OwnTests.Of([Row("1", done: Now)]).Sentence(Now));
-    }
-
-    [Fact]
-    public void A_finished_line_shows_its_result_only_once_graded()
-    {
-        var lines = OwnTests.DoneLines([Row("1", done: Now, graded: Now, points: 8), Row("2", done: Now, graded: Now, points: 3), Row("3", done: Now)]);
-
-        Assert.Equal(["80 %, bestanden", "30 %, nicht bestanden", "Wird korrigiert"], lines.Select(l => l.Sub));
-        Assert.All(lines, l => Assert.StartsWith("/tests/", l.Href, StringComparison.Ordinal));
+        Assert.Equal(["Fortsetzen", "Starten", "Ansehen"], new[] { running, Row("x"), Row("y", done: Now) }.Select(OwnTests.Verb));
     }
 
     // ---------- the desk ----------
 
-    [Theory]
-    [InlineData(0, 0, 0, "Nichts wartet auf Punkte und kein Test ist offen.")]
-    [InlineData(1, 0, 0, "Eine Abgabe wartet auf Punkte und kein Test ist offen.")]
-    [InlineData(2, 3, 1, "Zwei Abgaben warten auf Punkte, drei Tests sind noch offen, einer davon ist überfällig.")]
-    [InlineData(0, 1, 1, "Nichts wartet auf Punkte, ein Test ist noch offen und überfällig.")]
-    public void The_desk_says_what_waits(int waiting, int open, int late, string expected)
-        => Assert.Equal(expected, AssignmentRows.Sentence(waiting, open, late));
-
     [Fact]
-    public void What_waits_for_points_is_the_first_view_and_has_no_address_value()
+    public void What_waits_for_points_is_the_first_view_and_every_filter_has_its_address()
     {
-        Assert.Equal(AgentTestFilter.ZuKorrigieren, AssignmentRows.Read(null).Slice);
-        Assert.Null(AssignmentRows.KeyOf(AssignmentRows.Read(null)));
-        foreach (var preset in AssignmentRows.Presets)
-        {
-            Assert.Equal(preset.Filter, AssignmentRows.Read(AssignmentRows.KeyOf(preset.Filter)));
-        }
-        Assert.Equal(Enum.GetValues<AgentTestFilter>().Order(), AssignmentRows.Presets.Select(p => p.Filter.Slice).Order());
+        Assert.Equal(AgentTestFilter.ZuKorrigieren, AssignmentRows.Read(null));
+        Assert.Equal(AgentTestFilter.ZuKorrigieren, AssignmentRows.Read("quatsch"));
+        Assert.All(Enum.GetValues<AgentTestFilter>(), slice => Assert.Equal(slice, AssignmentRows.Read(AssignmentRows.KeyOf(slice))));
+        Assert.Equal(["Offen (3)", "Zu korrigieren (2)", "Überfällig (1)", "Korrigiert", "Alle"], AssignmentRows.Labels(3, 2, 1).Select(l => l.Label));
     }
 
     [Fact]
-    public void A_line_of_the_desk_leads_to_its_correction()
+    public void The_table_is_searched_and_sorted_by_its_headings()
     {
-        var view = AssignmentRows.View(Row("x", -1), AssignmentRows.DefaultOrder, Now);
+        AgentTestRow[] rows = [Row("1", 5, agent: "Specht"), Row("2", 1, agent: "Eule"), Row("3", agent: "Milan")];
+        string[] By(string key, bool down = false) => AssignmentRows.Ordered(rows, new ListSort(key, down)).Select(r => r.AssignmentId).ToArray();
 
-        Assert.Equal("/tests/korrektur/x", view.Href);
-        Assert.Equal("Specht", view.Name);
-        Assert.True(view.StatusUrgent);
+        Assert.Equal(["1", "2", "3"], AssignmentRows.Ordered(rows, null).Select(r => r.AssignmentId));
+        Assert.Equal(["2", "3", "1"], By(AssignmentRows.ByAgent));
+        Assert.Equal(["2", "1", "3"], By(AssignmentRows.ByDay));
+        Assert.Equal(["3", "2", "1"], By(AssignmentRows.ByTest, down: true));
+        Assert.Equal("2", Assert.Single(rows, r => AssignmentRows.Found(r, " eule ")).AssignmentId);
     }
 
     // ---------- correcting ----------
@@ -96,47 +69,31 @@ public sealed class DutyRowsTests
         => new("Test", Now, items.Sum(i => i.AwardedPoints), items.Sum(i => i.Points), 60, null, null, items);
 
     [Fact]
-    public void Corrected_answers_fall_under_their_filter_and_the_next_open_one_wraps_around()
+    public void Corrected_answers_fall_under_their_filter()
     {
         var evaluation = Evaluation(Item("1", 4, 4, true), Item("2", 4, 0, false), Item("3", 4, 2, true), Item("4", 4, 0, true), Item("5", 4, 0, false));
 
         Assert.Equal(["richtig", "offen", "teilweise", "falsch", "offen"], evaluation.Items.Select(TestGradingWords.StateOf));
         Assert.Equal([1, 4], TestGradingWords.Places(evaluation, TestGradingWords.Open));
-        Assert.Equal(4, TestGradingWords.NextOpen(evaluation, 1));
-        Assert.Equal(1, TestGradingWords.NextOpen(evaluation, 4));
         Assert.Equal("Zwei Antworten brauchen noch deine Punkte.", TestGradingWords.Left(evaluation));
-        Assert.Equal(-1, TestGradingWords.NextOpen(Evaluation(Item("1", 4, 4, true)), 0));
+        Assert.Equal(60, TestGradingWords.Graded(evaluation));
     }
 
     [Fact]
-    public void A_question_that_waited_keeps_its_place_while_it_gets_points()
+    public void A_question_stays_under_its_filter_while_it_gets_points()
     {
         var evaluation = Evaluation(Item("1", 4, 4, true), Item("2", 4, 3, true), Item("3", 4, 0, true), Item("4", 4, 0, false));
-        var waited = new HashSet<string> { "2", "4" };
+        var shown = new HashSet<string> { "2", "4" };
 
-        var (first, then) = TestGradingWords.Split(evaluation, TestGradingWords.Everything, waited);
-        Assert.Equal([1, 3], first);
-        Assert.Equal([0, 2], then);
-
-        // the filter lets only the open one through, the one just handled stays while it is open
-        Assert.Equal([3], TestGradingWords.Split(evaluation, TestGradingWords.Open, waited).First);
-        Assert.Equal([1, 3], TestGradingWords.Split(evaluation, TestGradingWords.Open, waited, kept: "2").First);
+        Assert.Equal([1, 3], TestGradingWords.Places(evaluation, TestGradingWords.Open, shown));
+        Assert.Equal([3], TestGradingWords.Places(evaluation, TestGradingWords.Open, new HashSet<string>()));
+        Assert.Equal([0, 1, 2, 3], TestGradingWords.Places(evaluation, TestGradingWords.Everything, shown));
     }
 
     [Fact]
-    public void The_end_of_a_line_says_the_points()
+    public void The_end_of_a_head_says_the_points()
         => Assert.Equal(["4 von 4", "bis 4", "zählt nicht"],
             new[] { Item("1", 4, 4, true), Item("2", 4, 0, false), Item("3", 0, 0, true) }.Select(TestGradingWords.PointsWord));
-
-    [Fact]
-    public void The_sheet_draws_a_state_per_question_and_the_reached_sum()
-    {
-        var scene = GradeScenes.Sheet(Evaluation(Item("1", 4, 4, true), Item("2", 4, 0, false), Item("3", 4, 2, true), Item("4", 4, 0, true), Item("5", 0, 0, true)), 2);
-
-        Assert.Equal("rotfn", scene.Data!["stand"]);
-        Assert.Equal(2, scene.Data["current"]);
-        Assert.Equal("6 von 16", scene.Data["wert"]);
-    }
 
     private static TestEvaluationItem Choice(params (string Label, bool Right, bool Ticked)[] options)
         => new(null, "q", TestQuestionType.MultipleChoice, "Frage", null, null, null, null, null, 2, 0, "Lösung", [], [],
@@ -249,13 +206,13 @@ public sealed class DutyRowsTests
     [Fact]
     public void The_catalogue_shows_what_one_attempt_can_bring()
     {
-        static string Points(TestCatalogRow row) => TestCatalogRows.View(row).Preview.Facts.Single(f => f.Label == "Punkte je Versuch").Value;
-        var test = new BewerbungTest { Title = "Aufstieg" };
+        var test = new BewerbungTest { Title = "Aufstieg", PassPercent = 60 };
 
-        Assert.Equal("500", Points(new TestCatalogRow(test, 500, 500, null)));
-        Assert.Equal("75", Points(new TestCatalogRow(test, 500, 75, 75)));
-        Assert.Equal("80 bis 140, je nach Ziehung", Points(new TestCatalogRow(test, 500, 140, 75) { LeastPoints = 80 }));
-        Assert.Equal("75 zufällig aus 500", TestCatalogRows.View(new TestCatalogRow(test, 500, 75, 75)).Side);
+        Assert.Equal("500 Punkte, ab 60\u00a0%", TestCatalogRows.Points(new TestCatalogRow(test, 500, 500, null)));
+        Assert.Equal("75 Punkte, ab 60\u00a0%", TestCatalogRows.Points(new TestCatalogRow(test, 500, 75, 75)));
+        Assert.Equal("80 bis 140 Punkte je nach Ziehung, ab 60\u00a0%", TestCatalogRows.Points(new TestCatalogRow(test, 500, 140, 75) { LeastPoints = 80 }));
+        Assert.Equal("75 zufällig aus 500", TestCatalogRows.Questions(new TestCatalogRow(test, 500, 75, 75)));
+        Assert.Equal("500", TestCatalogRows.Questions(new TestCatalogRow(test, 500, 500, null)));
     }
 
     // ---------- followed records ----------

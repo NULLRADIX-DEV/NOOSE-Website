@@ -17,7 +17,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>Taking a test on the real service: one question at a time, and nothing in the markup that helps to answer it.</summary>
+/// <summary>Taking a test on the real service: all questions on one page, and nothing in the markup that helps to answer it.</summary>
 public sealed class TestTakePageTests
 {
     private const string Secret = "geheimwort";
@@ -105,60 +105,80 @@ public sealed class TestTakePageTests
     // the watermark carries the time of day
     private static void HoldsNoKey(string markup)
     {
-        foreach (var word in new[] { Secret, "Keyword", "Correct", "Punkt", "richtig", "falsch", "von Hand", "Lösung", ">7<", "antwortbild", "punktzeichen", "testbogen" })
+        // two drawings are named after their dots
+        markup = markup.Replace("punktbalken", string.Empty, StringComparison.Ordinal).Replace("punktzeichen", string.Empty, StringComparison.Ordinal);
+        foreach (var word in new[] { Secret, "Keyword", "Correct", "Punkt", "richtig", "falsch", "von Hand", "Lösung", ">7<", "antwortbild", "Kategorie" })
         {
             Assert.DoesNotContain(word, markup, StringComparison.OrdinalIgnoreCase);
         }
     }
 
+    private static AngleSharp.Dom.IElement Closing(IRenderedComponent<TestTake> page) => page.Find(".testschluss .standwort");
+
     [Fact]
-    public async Task No_state_of_a_running_test_holds_a_solution_or_a_value()
+    public async Task All_questions_stand_on_one_page_and_none_holds_a_solution_or_a_value()
     {
         await using var stage = new Stage();
         var page = stage.Open(await stage.AssignAsync(), Taker());
 
-        for (var at = 0; at < 3; at++)
-        {
-            Assert.Equal($"Frage {at + 1} von 3", page.Find(".pruefung .stand").TextContent);
-            HoldsNoKey(stage.Everything(page));
-            await page.Find("[data-schritt=vor]").ClickAsync(new MouseEventArgs());
-        }
-        Assert.Equal("Fertig?", page.Find("h1").TextContent);
+        Assert.Equal("Funk im Einsatz", page.Find("h1").TextContent);
+        Assert.Equal(["Was sagst du zuerst?", "Bestätigst du jeden Funkspruch?", "Der Kanal ist gestört. Was tust du?"],
+            page.FindAll(".fragenliste > .testfeld h2").Select(h => h.TextContent));
+        Assert.Equal(["Pflicht", "Pflicht", "Pflicht"], page.FindAll(".fragekopf .rechts").Select(r => r.TextContent));
+        HoldsNoKey(stage.Everything(page));
+
+        await AnswerAllAsync(page);
         HoldsNoKey(stage.Everything(page));
     }
 
     [Fact]
-    public async Task Only_the_open_question_is_in_the_page()
+    public async Task The_mark_of_the_taker_lies_over_the_questions()
     {
         await using var stage = new Stage();
         var page = stage.Open(await stage.AssignAsync(), Taker());
 
-        Assert.Contains("Was sagst du zuerst?", stage.Everything(page), StringComparison.Ordinal);
-        Assert.DoesNotContain("Der Kanal ist gestört", stage.Everything(page), StringComparison.Ordinal);
-        Assert.Equal(["1", "2"], page.FindAll("[data-wahl]").Select(i => i.GetAttribute("data-wahl")));
-        Assert.Equal(40, page.FindAll(".wasser span").Count);
+        Assert.Equal(40, page.FindAll(".pruefung .wasser span").Count);
         Assert.Contains("Specht", page.Find(".wasser span").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task An_open_required_question_holds_the_hand_in_back_and_leads_there()
+    public async Task The_bar_and_the_numbers_follow_the_answers()
+    {
+        await using var stage = new Stage();
+        var page = stage.Open(await stage.AssignAsync(), Taker());
+        Assert.Equal("0 von 3 beantwortet", page.Find(".pruefleiste .zahl").TextContent);
+
+        await page.FindAll(".antworten input")[1].ChangeAsync(new ChangeEventArgs { Value = "on" });
+
+        Assert.Equal("1 von 3 beantwortet", page.Find(".pruefleiste .zahl").TextContent);
+        Assert.Equal(["Frage 1, beantwortet", "Frage 2, Pflicht, offen", "Frage 3, Pflicht, offen"],
+            page.FindAll(".fragennavi button").Select(b => b.GetAttribute("aria-label")));
+        // each number leads to a question that is there
+        Assert.All(page.FindAll("[data-zu]"), b => Assert.Single(page.FindAll($"#{b.GetAttribute("data-zu")}")));
+        Assert.Equal("Zwei Pflichtfragen sind noch offen.", Closing(page).TextContent.Trim());
+        Assert.Equal("Zu Frage 2", page.Find(".testschluss [data-zu]").TextContent);
+    }
+
+    [Fact]
+    public async Task An_open_required_question_holds_the_hand_in_back()
     {
         await using var stage = new Stage();
         var id = await stage.AssignAsync();
         var page = stage.Open(id, Taker());
-        await page.FindAll("[data-wahl]")[0].ChangeAsync(new ChangeEventArgs { Value = "on" });
-        for (var i = 0; i < 3; i++)
-        {
-            await page.Find("[data-schritt=vor]").ClickAsync(new MouseEventArgs());
-        }
+        await page.FindAll(".antworten input")[0].ChangeAsync(new ChangeEventArgs { Value = "on" });
 
-        await PressAsync(page, "Abgeben");
+        await PressAsync(page, "Test abgeben");
 
         Assert.Equal("Beantworte zuerst Frage 2 und 3.", page.Find("[role=alert]").TextContent);
         Assert.Null(stage.Stored(id).CompletedAt);
+    }
 
-        await page.FindAll(".knapp .eintrag")[1].ClickAsync(new MouseEventArgs());
-        Assert.Equal("Frage 3 von 3", page.Find(".pruefung .stand").TextContent);
+    private static async Task AnswerAllAsync(IRenderedComponent<TestTake> page)
+    {
+        await page.FindAll(".antworten input")[0].ChangeAsync(new ChangeEventArgs { Value = "on" });
+        // the first answer of the second question
+        await page.FindAll(".antworten input")[2].ChangeAsync(new ChangeEventArgs { Value = "on" });
+        await page.Find(".pruefung textarea").InputAsync(new ChangeEventArgs { Value = "Ausweichkanal" });
     }
 
     [Fact]
@@ -168,18 +188,38 @@ public sealed class TestTakePageTests
         var id = await stage.AssignAsync();
         var page = stage.Open(id, Taker());
 
-        await page.FindAll("[data-wahl]")[0].ChangeAsync(new ChangeEventArgs { Value = "on" });
-        await page.Find("[data-schritt=vor]").ClickAsync(new MouseEventArgs());
-        await page.FindAll("[data-wahl]")[0].ChangeAsync(new ChangeEventArgs { Value = "on" });
-        await page.Find("[data-schritt=vor]").ClickAsync(new MouseEventArgs());
-        await page.Find("#t-frei").InputAsync(new ChangeEventArgs { Value = "Ausweichkanal" });
-        await page.Find("[data-schritt=vor]").ClickAsync(new MouseEventArgs());
-        await PressAsync(page, "Abgeben");
+        await AnswerAllAsync(page);
+        Assert.Equal("Alle Fragen sind beantwortet.", Closing(page).TextContent.Trim());
+        await PressAsync(page, "Test abgeben");
 
-        page.WaitForAssertion(() => Assert.Equal("Abgegeben", page.Find("h1").TextContent), TimeSpan.FromSeconds(10));
+        page.WaitForAssertion(() => Assert.Equal("Abgegeben", page.Find(".testfeld h2").TextContent), TimeSpan.FromSeconds(10));
         Assert.NotNull(stage.Stored(id).CompletedAt);
         Assert.Contains("Korrektur steht noch aus", page.Markup, StringComparison.Ordinal);
         HoldsNoKey(page.Markup);
+    }
+
+    /// <summary>The own result says how much, never which question.</summary>
+    [Fact]
+    public async Task A_graded_test_shows_verdict_percent_and_limit_but_no_question()
+    {
+        await using var stage = new Stage();
+        var id = await stage.AssignAsync();
+        await AnswerAllAsync(stage.Open(id, Taker()));
+        await stage.Service.SubmitAsync(id, stage.Stored(id).AttemptCount, [new() { QuestionId = "q1", SelectedOptionIds = ["o1"] },
+            new() { QuestionId = "q2", FreeText = "Nein" }, new() { QuestionId = "q3", FreeText = "Ausweichkanal" }], Taker());
+        await stage.Service.SetAwardedPointsAsync(id, "q3", 7, Hrb());
+        await stage.Service.CompleteGradingAsync(id, Hrb());
+
+        var page = stage.Open(id, Taker());
+
+        Assert.Equal("Bestanden", page.Find(".kopf-zeile .standwort").TextContent.Trim());
+        Assert.Equal("67\u00a0%", page.Find(".grosszahl").TextContent);
+        Assert.Contains("14 von 21 Punkten", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("67 Prozent, Grenze 50 Prozent", page.Find(".punktbalken").GetAttribute("aria-label"));
+        foreach (var word in new[] { Secret, "Was sagst du zuerst?", "Der Kanal ist gestört", "antwortbild", "Lösung" })
+        {
+            Assert.DoesNotContain(word, page.Markup, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -189,29 +229,15 @@ public sealed class TestTakePageTests
         var id = await stage.AssignAsync();
         var page = stage.Open(id, Taker());
 
-        Assert.Equal("Bist du bereit?", page.Find("h1").TextContent);
+        Assert.Equal("Bereit zum Start", page.Find(".testfeld h2").TextContent);
         Assert.Null(stage.Stored(id).StartedAt);
         Assert.DoesNotContain("Was sagst du zuerst?", page.Markup, StringComparison.Ordinal);
 
-        await PressAsync(page, "Test beginnen");
+        await PressAsync(page, "Test jetzt starten");
 
-        page.WaitForAssertion(() => Assert.Equal("Frage 1 von 3", page.Find(".pruefung .stand").TextContent), TimeSpan.FromSeconds(10));
+        page.WaitForAssertion(() => Assert.Equal(3, page.FindAll(".fragenliste > .testfeld").Count), TimeSpan.FromSeconds(10));
         Assert.NotNull(stage.Stored(id).DeadlineAt);
-        Assert.Matches("Noch (29|30) Minuten", page.Find(".pruefuhr").TextContent);
-    }
-
-    [Fact]
-    public async Task The_side_list_tells_answered_marked_and_open_apart()
-    {
-        await using var stage = new Stage();
-        var page = stage.Open(await stage.AssignAsync(), Taker());
-        await page.FindAll("[data-wahl]")[1].ChangeAsync(new ChangeEventArgs { Value = "on" });
-        await page.Find("[data-merken]").ClickAsync(new MouseEventArgs());
-
-        var knots = stage.Context.Render(stage.Shell.Side!).FindAll(".fragen button");
-        Assert.True(stage.Shell.SideAlone);
-        Assert.Equal(["Frage 1, beantwortet, gemerkt", "Frage 2, offen", "Frage 3, offen"], knots.Select(k => k.GetAttribute("aria-label")));
-        Assert.Equal("step", knots[0].GetAttribute("aria-current"));
+        Assert.Matches("Noch (29|30) Minuten", page.Find(".pruefleiste .uhr").TextContent);
     }
 
     /// <summary>The test of somebody else, a reader and a partner get the same page as an address that does not exist.</summary>
