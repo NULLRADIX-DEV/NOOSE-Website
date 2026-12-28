@@ -2086,3 +2086,92 @@ html:has(.nr):has(.recht) { scroll-padding-top: 5.5rem; }
     :where(.nr) .rechtstext summary { min-height: 2.75rem; color: var(--near); font: 500 1.0625rem/2.75rem var(--display); letter-spacing: 0; text-decoration: underline; text-decoration-color: var(--far); text-transform: none; text-underline-offset: 0.3em; cursor: pointer; }
 }
 @media print { :where(.nr) .rechtskopf, :where(.nr) .rechtstext aside { display: none; } }
+
+/* the library and the service regulation: a text beside its sheet, a section at a time */
+:where(.nr) button.zeile { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: zoom-in; }
+:where(.nr) button.zeile.aktiv { border-color: var(--near); }
+:where(.nr) .zeilen li:has(> .menu) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+:where(.nr) .zeilen li > .menu { display: flex; align-items: center; padding-left: 1.25rem; border-bottom: 1px solid var(--line); }
+:where(.nr) .zeilen .bei-bedarf { justify-content: flex-end; min-width: 6.25rem; }
+@media (hover: hover) and (min-width: 56.0625rem) {
+    :where(.nr) .zeilen .bei-bedarf { color: transparent; text-decoration-color: transparent; }
+    :where(.nr) .zeilen li:is(:hover, :focus-within) > .bei-bedarf, :where(.nr) .zeilen li:has(> .aktiv) > .bei-bedarf { color: var(--muted); text-decoration-color: currentColor; }
+    :where(.nr) .zeilen li > .bei-bedarf:is(:hover, :focus-visible) { color: var(--near); }
+}
+:where(.nr) :is(.schriftstueck, .vorschrift) .lesen { max-width: none; font-size: 1.0625rem; line-height: 1.65; }
+:where(.nr) .schriftstueck h1.mittel { margin-bottom: 0.75rem; font-size: clamp(1.9rem, 1.1rem + 1.7vw, 2.75rem); overflow-wrap: anywhere; }
+:where(.nr) .schriftstueck .stand { margin: 0 0 0.75rem; }
+:where(.nr) .schriftstueck .stand .alarm, :where(.nr) .fuer .alarm { margin-right: 0.6rem; }
+:where(.nr) .schriftstueck .lesen > .taten { margin: 0 0 1.75rem; }
+:where(.nr) .schriftstueck .lesen > .lead:has(.leise) { margin-bottom: 0.5rem; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html { line-height: inherit; word-break: normal; overflow-wrap: anywhere; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html :is(h1, h2, h3) { margin: 2.25rem 0 0.6rem; font: 640 1.5rem/1.25 var(--display); letter-spacing: -0.015em; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html h3 { margin-top: 1.5rem; font-size: 1.1875rem; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html :is(ul, ol) { margin-bottom: 1rem; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html ul:not([data-checked]) { list-style: disc; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html > :first-child { margin-top: 0; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html :is(td, th) { padding: 0.45rem 0.75rem 0.45rem 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; vertical-align: top; }
+:where(.nr) :is(.schriftstueck, .vorschrift) .dokument-html :is(td, th) p { margin: 0; }
+:where(.nr) .lesen .dokument-html img { cursor: zoom-in; }
+/* an original keeps its own page and takes the width */
+:where(.nr) .schriftstueck.original { max-width: 60rem; }
+:where(.nr) .schriftstueck.original .google-import { margin-top: 1.5rem; border-radius: 6px; box-shadow: none; }
+
+:where(.nr) .dvo .liste-kopf h1 { font-size: clamp(1.9rem, 1.1rem + 1.7vw, 2.75rem); }
+:where(.nr) .dvo .sichten { margin-top: 1rem; }
+:where(.nr) .dvo.seite { padding-bottom: 0.5rem; }
+:where(.nr) .dvo + .vorschrift { padding-top: 1rem; border-top: 0; }
+:where(.nr) .vorschrift { padding: 2rem 0 1.75rem; }
+:where(.nr) .vorschrift:focus { outline: none; }
+:where(.nr) .vorschrift h2 { margin-bottom: 0.6rem; font: 640 1.625rem/1.2 var(--display); letter-spacing: -0.02em; }
+:where(.nr) .fuer { margin-bottom: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .vorschrift .taten { gap: 0.25rem 1.25rem; margin-top: 0.75rem; font-size: 0.9375rem; }
+:where(.nr) .weiterlesen { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration-color: var(--mid); text-underline-offset: 0.3em; }
+:where(.nr) .dvo-weiter { justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--line); }
+:where(.nr) .dvo-liste summary { justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0; }
+:where(.nr) #register .dvo-liste b.alarm { padding: 0 0.45rem; color: var(--void); font: 600 0.75rem/1.5 var(--body); }
+:where(.nr) .dvo-liste .allein { display: flex; align-items: center; min-height: 2.25rem; border-top: 1px solid var(--line); color: var(--mid); font-size: 0.9375rem; line-height: 1.3; text-decoration: none; }
+:where(.nr) .dvo-liste .allein:is(:hover, [aria-current]) { color: var(--near); }
+:where(.nr) .dvo-liste .neu { flex: none; width: 0.4375rem; height: 0.4375rem; border: 1px solid var(--near); border-radius: 50%; }
+:where(.nr) ::highlight(noose-suche) { background-color: rgb(250 250 251); color: rgb(12 12 13); }
+
+:where(.nr) .dvo .knapp .m.alarm { place-self: center end; }
+:where(.nr) li.mit-mehr.mit-mehr:has(> .leise) { column-gap: 1.25rem; }
+
+/* two versions side by side: what is new stands out, what is gone steps back */
+html:has(.nr) .noosei-diff ins, :where(.nr) .vergleich ins { padding: 0 0.2rem; border-radius: 3px; background: var(--near); color: var(--void); text-decoration: none; }
+html:has(.nr) .noosei-diff del, :where(.nr) .vergleich del { padding: 0; background: none; color: var(--mid); text-decoration: line-through; }
+:where(.nr) .vergleich { margin-top: 1.25rem; }
+:where(.nr) .vergleich .dokument-html { max-height: 46vh; margin-top: 0.75rem; overflow-y: auto; }
+:where(.nr) .eintraege.gewaehlt { margin: 1rem 0 0; }
+
+/* the text editor: quiet tools above a field like every other */
+html:has(.nr) .ql-toolbar.ql-snow { --mud-palette-text-primary: var(--muted); --mud-palette-primary-lighten: var(--near); padding: 0.375rem 0; border: 0; border-radius: 0; background-color: var(--void); font-family: var(--body); }
+html:has(.nr) .mud-dialog .ql-toolbar.ql-snow { background-color: var(--surface); }
+html:has(.nr) .ql-snow.ql-toolbar button { width: 2rem; height: 2rem; padding: 0.4rem; border-radius: 6px; }
+html:has(.nr) .ql-snow.ql-toolbar button:is(:hover, .ql-active) { background: color-mix(in oklab, var(--near) 12%, transparent); }
+html:has(.nr) .ql-snow.ql-toolbar .ql-picker { height: 2rem; font-size: 0.875rem; font-weight: 500; }
+html:has(.nr) .ql-snow.ql-toolbar .ql-picker-label { display: flex; align-items: center; }
+html:has(.nr) .ql-toolbar.ql-snow .ql-picker:is(.ql-header, .ql-size) { width: 8.25rem; }
+html:has(.nr) .ql-toolbar.ql-snow .ql-picker.ql-size { width: 6rem; }
+html:has(.nr) .ql-snow .ql-picker-label::before { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:has(.nr) .ql-snow .ql-picker-options { padding: 0.4rem 0.75rem; border-radius: 8px; background-color: var(--surface); }
+html:has(.nr) .ql-snow.ql-toolbar .ql-formats { margin-right: 0.75rem; }
+html:has(.nr) .ql-toolbar.ql-snow + .ql-container.ql-snow { border: 1px solid var(--far); border-radius: 6px; background-color: var(--surface); transition: border-color var(--fast) var(--ease); }
+html:has(.nr) .ql-toolbar.ql-snow + .ql-container.ql-snow:is(:hover, :focus-within) { border-color: var(--near); }
+html:has(.nr) .ql-container .ql-editor { padding: 1rem 1.25rem; font: 400 1rem/1.6 var(--body); }
+html:has(.nr) .ql-container .ql-editor :is(h1, h2, h3) { margin: 1.25rem 0 0.4rem; font: 640 1.375rem/1.3 var(--display); letter-spacing: -0.01em; }
+html:has(.nr) .ql-container .ql-editor h3 { font-size: 1.125rem; }
+html:has(.nr) .ql-container .ql-editor > :first-child { margin-top: 0; }
+html:has(.nr) .noose-rte-stand .mud-typography { color: var(--mid); font: 400 0.875rem/1.5 var(--body); }
+html:has(.nr) .noose-rte-entwurf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-top: 0.5rem; color: var(--near); }
+html:has(.nr) .noose-rte-entwurf .mud-button-root { min-height: 2.75rem; padding: 0; color: var(--near); text-decoration: underline; text-underline-offset: 0.3em; text-transform: none; }
+@media (max-width: 56rem) {
+    :where(.nr) .zeilen li > .menu { padding-left: 0.75rem; }
+    /* a search field with two actions gets its own line */
+    :where(.nr) .liste-kopf .suche:has(> .feld ~ * ~ *) { flex-wrap: wrap; }
+    :where(.nr) .liste-kopf .suche > .feld:has(~ * ~ *) { flex: 1 1 100%; }
+    :where(.nr) .dvo-weiter a { min-height: 2.75rem; }
+    :where(.nr) .vorschrift .taten > .muted { flex-basis: 100%; }
+    :where(.nr) .dvo-liste .allein { min-height: 2.75rem; font-size: 1.0625rem; }
+}

@@ -1431,15 +1431,6 @@ html, body {
     color: inherit;
 }
 
-/* below app bar */
-.dvo-absatz {
-    scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 1rem);
-}
-
-.dvo-absatz:focus {
-    outline: none;
-}
-
 /* text for screen readers only (a live region that must stay in the DOM) */
 .noose-sr-only {
     position: absolute;
@@ -1475,11 +1466,6 @@ html, body {
     /* toolbar sticks in pane */
     .record-rail-shell > .record-rail-content {
         --noose-rte-toolbar-top: 0px;
-    }
-
-    /* long regulation titles */
-    .dvo-rail .record-rail {
-        width: 16rem;
     }
 
     .record-rail-content {
@@ -4117,11 +4103,6 @@ details.noose-erklaerung > summary:focus-visible {
    Fixed px widths: keep the inline style (desktop, 600 to 959px and paper stay as they are) and add noose-breite-frei
    or noose-min-breite-frei; the !important below beats the inline style on phones only. */
 @media screen and (max-width: 959.98px) {
-    /* below 960px the page scrolls under the app bar and the pinned section bar (about 44px plus its 8px gap) */
-    .dvo-absatz {
-        scroll-margin-top: calc(var(--mud-appbar-height) + 3.5rem);
-    }
-
     /* the anchor a section switch scrolls to; the margin leaves room for the app bar above the pinned bar */
     .record-rail-anker {
         scroll-margin-top: var(--mud-appbar-height);

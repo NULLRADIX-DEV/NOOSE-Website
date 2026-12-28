@@ -31,21 +31,17 @@
 </div>
 @if (_draftFound is { } draftZeit)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-2">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-            <MudText Typo="Typo.body2">
-                Nicht gespeicherter Entwurf vom @DateTimeOffset.FromUnixTimeMilliseconds(draftZeit).ToLocalTime().ToString("g") gefunden.
-            </MudText>
-            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" OnClick="RestoreDraftAsync">Wiederherstellen</MudButton>
-            <MudButton Size="Size.Small" Color="Color.Default" OnClick="DiscardDraftAsync">Verwerfen</MudButton>
-        </MudStack>
-    </MudAlert>
+    <div class="noose-rte-entwurf" role="status">
+        <span>Hier liegt ein Entwurf vom @DateTimeOffset.FromUnixTimeMilliseconds(draftZeit).ToLocalTime().ToString("g"), den du nicht gespeichert hast.</span>
+        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="RestoreDraftAsync">Wiederherstellen</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="DiscardDraftAsync">Verwerfen</MudButton>
+    </div>
 }
 @if (!Compact && _ready)
 {
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-1 flex-wrap">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-1 flex-wrap noose-rte-stand">
         <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            @_wordCount.ToString("N0") Wörter · @_charCount.ToString("N0") Zeichen
+            @_wordCount.ToString("N0") Wörter, @_charCount.ToString("N0") Zeichen
         </MudText>
         @if (_headings.Count > 0)
         {
