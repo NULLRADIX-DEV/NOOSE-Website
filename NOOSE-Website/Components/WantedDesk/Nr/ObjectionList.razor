@@ -1,0 +1,77 @@
+@* Objections against public wanted notices: read by everyone who works the notices, decided by leadership. *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Public
+@inject IObjectionService Objections
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="ObjectionRow" TFilter="ObjectionStage" TExtras="ObjectionRow" Kind="_kind" Title="Wer widerspricht uns?"
+                    Placeholder="Name oder Aktenzeichen" Pages="Pages" FirstText="Derzeit liegt kein Einspruch vor.">
+        <Lead>Ein Einspruch bestreitet, was wir veröffentlicht haben. Stattgeben geht erst, wenn die Ausschreibung zurückgezogen ist.</Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private MemoryListKind<ObjectionRow, ObjectionStage>? _kind;
+    private ObjectionCounts? _counts;
+
+    protected override void OnInitialized()
+    {
+        // mirrors the service guard; which rows resolve is still its decision
+        var mayRead = User.IsInternalAgent() && (User.MayHighestClassification() || User.IsOnlyReader());
+        _kind = new MemoryListKind<ObjectionRow, ObjectionStage>
+        {
+            EntityType = "Einspruch",
+            Plural = "Einsprüche",
+            NoneFound = "Dazu gibt es keinen Einspruch",
+            Nothing = () => mayRead
+                ? null
+                : ("Einsprüche sieht Senior Special Agent aufwärts", "Die Aufsicht liest sie auch."),
+            Orders = ObjectionListRules.Orders,
+            Everything = new(),
+            Presets = ObjectionListRules.Presets,
+            Pairs = filter => [("tab", WantedPages.Objections), ("stand", filter.Decided ? "entschieden" : null)],
+            Read = query => new(QueryState.Read(query, "stand") == "entschieden"),
+            Source = async (filter, search, order, _) =>
+            {
+                IReadOnlyList<ObjectionRow> rows = [];
+                if (mayRead)
+                {
+                    try
+                    {
+                        rows = await Objections.GetListAsync(!filter.Decided, User);
+                    }
+                    catch
+                    {
+                        /* best effort */
+                    }
+                }
+                return ObjectionListRules.Ordered(rows.Where(r => ObjectionListRules.Matches(r, search)), order);
+            },
+            Counts = async () =>
+            {
+                var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                // "Offen (0)" to who may not read states a fact
+                if (mayRead)
+                {
+                    _counts ??= await Objections.GetCountsAsync(User);
+                    counts["offen"] = _counts.Open;
+                    counts["entschieden"] = _counts.Decided;
+                }
+                return counts;
+            },
+            Id = row => row.Id,
+            View = (row, _) => ObjectionListRules.View(row),
+        };
+    }
+}

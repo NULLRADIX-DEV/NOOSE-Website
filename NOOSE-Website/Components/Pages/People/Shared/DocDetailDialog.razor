@@ -7,69 +7,58 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudDialog>
+<MudDialog AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudStack Spacing="2">
-            <MudText Typo="Typo.body2">
-                <b>@Doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</b> · @MeasureOutcomeDisplay.Name(Doc.Outcome)
-            </MudText>
-            @if (Doc.Person is not null)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Person: @Doc.Person.Name (@Doc.Person.CaseNumber)
-                </MudText>
-            }
+        <div class="nr">
+            <h2 id="@_headingId">Was wurde gesagt?</h2>
+            <FactGrid Facts="Facts" />
             @if (!string.IsNullOrWhiteSpace(Doc.Reason))
             {
-                <MudText Typo="Typo.body2"><b>Grund:</b> <MentionDisplay Text="@Doc.Reason" /></MudText>
-            }
-            @* Linked record as link; otherwise free-text fallback. *@
-            @if (OrgRoute is not null)
-            {
-                <MudText Typo="Typo.body2"><b>Fraktion:</b> <MudLink Href="@OrgRoute">@OrgName</MudLink></MudText>
-            }
-            else if (!string.IsNullOrWhiteSpace(Doc.Faction))
-            {
-                <MudText Typo="Typo.body2"><b>Fraktion:</b> @Doc.Faction</MudText>
+                <h3 class="klein">Grund</h3>
+                <p class="lead"><MentionDisplay Text="@Doc.Reason" /></p>
             }
             @if (!string.IsNullOrWhiteSpace(Doc.ReceivedInformation))
             {
-                <div>
-                    <MudText Typo="Typo.subtitle2">Erhaltene Informationen</MudText>
-                    <MudText Typo="Typo.body2"><MentionDisplay Text="@Doc.ReceivedInformation" /></MudText>
-                </div>
+                <h3 class="klein">Erhaltene Informationen</h3>
+                <p class="lead"><MentionDisplay Text="@Doc.ReceivedInformation" /></p>
             }
-            @if (Doc.TruthSerum || Doc.MemoryDeleted)
+            @if (Marks.Length > 0)
             {
-                <MudStack Row="true" Spacing="2" Class="flex-wrap">
-                    @if (Doc.TruthSerum)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Icon="@Icons.Material.Filled.Science">Wahrheitsserum</MudChip>
-                    }
-                    @if (Doc.MemoryDeleted)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Psychology">Gedächtnisverlust</MudChip>
-                    }
-                </MudStack>
+                <p class="muted">@Marks</p>
             }
-        </MudStack>
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="EditAsync">Bearbeiten</button>
+                @if (ShowToRecord)
+                {
+                    <button class="leise" type="button" @onclick="ToRecord">Zur Akte</button>
+                }
+                @* deletion is a leadership action *@
+                @if (User.IsLeadership())
+                {
+                    <button class="leise" type="button" @onclick="DeleteAsync">Löschen</button>
+                }
+                <button class="leise" type="button" @onclick="Close">Schließen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton StartIcon="@Icons.Material.Filled.Edit" OnClick="EditAsync">Bearbeiten</MudButton>
-        @if (ShowToRecord)
-        {
-            <MudButton StartIcon="@Icons.Material.Filled.Badge" OnClick="ToRecord">Zur Akte</MudButton>
-        }
-        @* deletion is a leadership action *@
-        @if (User.IsLeadership())
-        {
-            <MudButton Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-        }
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">Schließen</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
+    private List<FactView> Facts =>
+    [
+        new FactView("Person", Doc.Person is { } person ? $"{person.Name} ({person.CaseNumber})" : null),
+        new FactView("Zeitpunkt", Doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
+        new FactView("Ausgang", MeasureOutcomeDisplay.Name(Doc.Outcome)),
+        // the linked record, else the free text
+        new FactView("Fraktion", OrgRoute is null ? Doc.Faction : OrgName, Href: OrgRoute),
+    ];
+
+    private string Marks => string.Join(", ", new[] { Doc.TruthSerum ? "Wahrheitsserum" : null, Doc.MemoryDeleted ? "Gedächtnisverlust" : null }
+        .Where(m => m is not null));
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public PersonDoc Doc { get; set; } = default!;
@@ -144,8 +133,7 @@
             { x => x.OrgCaseNumber, display.OrgCaseNumber },
             { x => x.OrgRoute, display.OrgRoute },
         };
-        var title = doc.Person is not null ? $"Dok · {doc.Person.Name}" : "Dok";
-        var reference = await dialog.ShowAsync<DocDetailDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<DocDetailDialog>(null, parameters, new DialogOptions { NoHeader = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: bool modified } && modified;
     }

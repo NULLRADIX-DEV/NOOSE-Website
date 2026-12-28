@@ -12,297 +12,153 @@
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines Count="3" />
 }
 else if (_draft is null)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-        Die Ausschreibung wurde nicht gefunden.
-    </MudAlert>
+    <p class="lead" role="alert">Die Ausschreibung wurde nicht gefunden.</p>
 }
 else
 {
-    <MudStack Spacing="3">
-        @if (AsNr)
+    <FactGrid Facts="@([new FactView("Stand", PublicWantedStatusDisplay.Name(_draft.Status)), new FactView("Art", PublicWantedKindDisplay.Name(_draft.Kind)), new FactView("Aktenzeichen", _draft.CaseNumber)])" />
+    @if (_draft.Status == PublicWantedStatus.Veroeffentlicht && !string.IsNullOrWhiteSpace(_draft.CaseNumber))
+    {
+        <p class="weiter"><a href="@($"/gesucht/{_draft.CaseNumber}")" target="_blank">Öffentliche Seite</a></p>
+    }
+    @HeaderContent
+
+    <ChoiceChips Label="Was bearbeitest du?" Choices="Parts" Value="@_tab.ToString()" ValueChanged="PickPart" />
+
+    @* hidden parts stay alive: typing survives the switch, and the rich text keeps its element *@
+    <div hidden="@(_tab != 0)">
+        <label class="zeig" for="a-name">@NameLabel</label>
+        <input class="feld" id="a-name" autocomplete="off" maxlength="@PublicWantedRules.MaxDisplayName" @bind="_input.DisplayName" />
+        <label class="zeig" for="a-alias">@AliasLabel (nur was nach außen darf)</label>
+        <input class="feld" id="a-alias" autocomplete="off" maxlength="@PublicWantedRules.MaxAliasText" @bind="_input.AliasText" />
+        <label class="zeig" for="a-ort">Zuletzt gesehen (optional)</label>
+        <input class="feld" id="a-ort" autocomplete="off" maxlength="@PublicWantedRules.MaxLastArea" @bind="_input.LastArea" />
+        @if (_options.Areas.Count > 0)
         {
-            <FactGrid Facts="@([new FactView("Stand", PublicWantedStatusDisplay.Name(_draft.Status)), new FactView("Art", PublicWantedKindDisplay.Name(_draft.Kind)), new FactView("Aktenzeichen", _draft.CaseNumber)])" />
-            @if (_draft.Status == PublicWantedStatus.Veroeffentlicht && !string.IsNullOrWhiteSpace(_draft.CaseNumber))
-            {
-                <p class="weiter"><a href="@($"/gesucht/{_draft.CaseNumber}")" target="_blank">Öffentliche Seite</a></p>
-            }
-            @HeaderContent
-        }
-        else
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                <MudChip T="string" Size="Size.Small" Color="@StatusColour(_draft.Status)" Variant="Variant.Filled">
-                    @PublicWantedStatusDisplay.Name(_draft.Status)
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
-                    @PublicWantedKindDisplay.Name(_draft.Kind)
-                </MudChip>
-                @if (!string.IsNullOrWhiteSpace(_draft.CaseNumber))
+            <p class="weiter">
+                @foreach (var area in _options.Areas.Take(6))
                 {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@_draft.CaseNumber</MudChip>
-                    @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
-                    {
-                        <MudButton Href="@($"/gesucht/{_draft.CaseNumber}")" Target="_blank" Variant="Variant.Text"
-                                   Color="Color.Default" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.OpenInNew">Öffentliche Seite</MudButton>
-                    }
+                    <button class="leise" type="button" @onclick="() => _input.LastArea = area">@area</button>
                 }
-                <MudSpacer />
-                @HeaderContent
-            </MudStack>
+            </p>
         }
-
-        @* three panels instead of one column: the flat stack put a 7-field grid, two bounty tables and a
-           240px editor under each other. KeepPanelsAlive for two reasons — unsaved typing must survive a tab
-           change, and richtext.js keeps its clipboard fallback on the DOM element, which a rebuild would drop *@
-        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="noose-reiter-handy"
-                 KeepPanelsAlive="true" ActivePanelIndex="_tab" ActivePanelIndexChanged="TabChanged">
-            <MudTabPanel Text="Steckbrief" Icon="@Icons.Material.Filled.Badge">
-                <MudStack Spacing="3">
-                    <MudGrid>
-                        <MudItem xs="12" md="6">
-                            @* MaxLength, because the service cuts silently: without it a shortened name reaches the poster *@
-                            <MudTextField @bind-Value="_input.DisplayName" Label="@NameLabel" Variant="Variant.Outlined"
-                                          MaxLength="@PublicWantedRules.MaxDisplayName"
-                                          Counter="@PublicWantedRules.MaxDisplayName"
-                                          Required="true" RequiredError="Anzeigename ist erforderlich" />
-                        </MudItem>
-                        <MudItem xs="12" md="6">
-                            <MudTextField @bind-Value="_input.AliasText" Label="@AliasLabel" Variant="Variant.Outlined"
-                                          MaxLength="@PublicWantedRules.MaxAliasText"
-                                          Counter="@PublicWantedRules.MaxAliasText"
-                                          HelperText="Nur was nach außen darf — nichts davon wird automatisch aus der Akte übernommen." />
-                        </MudItem>
-                        <MudItem xs="12" md="6">
-                            <MudTextField @bind-Value="_input.LastArea" Label="Zuletzt gesehen (optional)" Variant="Variant.Outlined"
-                                          MaxLength="@PublicWantedRules.MaxLastArea" />
-                            @if (_options.Areas.Count > 0)
-                            {
-                                <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" Class="mt-1">
-                                    @foreach (var area in _options.Areas.Take(6))
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                 OnClick="@(() => _input.LastArea = area)">@area</MudChip>
-                                    }
-                                </MudStack>
-                            }
-                        </MudItem>
-                        @if (_draft.Kind != PublicWantedKind.Waffe)
-                        {
-                            <MudItem xs="12" md="6">
-                                <MudTextField @bind-Value="_input.VehicleText" Label="@VehicleLabel" Variant="Variant.Outlined"
-                                              MaxLength="@PublicWantedRules.MaxVehicleText" />
-                            </MudItem>
-                        }
-                        @* no photo picker for an item notice: the only photo store in the house holds mugshots of the owner,
-                           and the service refuses a source id here rather than dropping it quietly *@
-                        @if (!WantedKinds.IsItem(_draft.Kind))
-                        {
-                            <MudItem xs="12" md="6" data-einfuegen-zone="1">
-                                <MudSelect T="string" @bind-Value="_input.PhotoSourceId" Label="Foto" Clearable="true"
-                                           Variant="Variant.Outlined"
-                                           HelperText="Wird beim Veröffentlichen kopiert; ein späteres Löschen des Aktenfotos ändert den Steckbrief nicht.">
-                                    @foreach (var photo in _options.Photos)
-                                    {
-                                        <MudSelectItem T="string" Value="@photo.Id">Foto vom @photo.Label</MudSelectItem>
-                                    }
-                                </MudSelect>
-                                @* stored as a normal photo of the file, then picked like any other *@
-                                @if (_mayWrite && _draft.Status != PublicWantedStatus.Gefasst)
-                                {
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mt-1">
-                                        <PasteImageButton OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
-                                                          IsAllowedType="FileStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
-                                        <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadPhotoAsync" Accept="image/*"
-                                                       MaximumFileCount="1">
-                                            <CustomContent>
-                                                <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_busy"
-                                                           OnClick="@context.OpenFilePickerAsync"
-                                                           StartIcon="@Icons.Material.Filled.Upload">Foto hochladen</MudButton>
-                                            </CustomContent>
-                                            <SelectedTemplate />
-                                        </MudFileUpload>
-                                    </MudStack>
-                                }
-                            </MudItem>
-                        }
-                        <MudItem xs="12" md="6">
-                            <MudDatePicker @bind-Date="_input.ExpiresAt" Label="Ablaufdatum (optional)" Variant="Variant.Outlined"
-                                           Clearable="true" />
-                        </MudItem>
-                        <MudItem xs="12" md="6">
-                            @* the score only proposes: without a picker here the poster carried whatever the sweep computed,
-                               and nothing in the house could correct it *@
-                            @* ToStringFunc, or the closed field falls back to the enum name and reads "Critical" in a German UI *@
-                            <MudSelect T="HazardLevel" @bind-Value="_hazard" Label="Gefahrenstufe" Variant="Variant.Outlined"
-                                       ToStringFunc="@(l => HazardLevelLogic.Name(l))"
-                                       HelperText="Steht nach außen auf dem Steckbrief. Vorbelegt aus dem Bedrohungs-Score; „Stufe aktualisieren“ setzt sie darauf zurück.">
-                                @foreach (var level in HazardLevelLogic.All)
-                                {
-                                    <MudSelectItem T="HazardLevel" Value="@level">@HazardLevelLogic.Name(level)</MudSelectItem>
-                                }
-                            </MudSelect>
-                        </MudItem>
-                    </MudGrid>
-
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                        <MudText Typo="Typo.subtitle2">Warnhinweise</MudText>
-                        @if (_mayWrite)
-                        {
-                            <MudButton OnClick="HintsAsync" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                                       Disabled="_busy" StartIcon="@Icons.Material.Filled.Warning">Auswählen</MudButton>
-                        }
-                    </MudStack>
-                    @if (SelectedHints().Count > 0)
-                    {
-                        <WarnhinweisChips Hints="@SelectedHints()" />
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Keine Warnhinweise zugeordnet.</MudText>
-                    }
-                </MudStack>
-            </MudTabPanel>
-
-            @* badge marks a notice without a stored accusation, so nobody publishes from a tab never opened *@
-            <MudTabPanel Text="Vorwurf" Icon="@Icons.Material.Filled.Gavel"
-                         BadgeData="@(string.IsNullOrWhiteSpace(_draft.ChargeHtml) ? "!" : null)"
-                         BadgeColor="Color.Warning">
-                <MudStack Spacing="2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Dieser Text ist anonym lesbar. Erwähnungen und Platzhalter werden beim Veröffentlichen abgewiesen.
-                    </MudText>
-                    @* mounted on first visit, or quill would initialise inside a hidden panel; StoreAsync keeps the
-                       stored accusation while _editor is null, so a never-opened tab changes nothing *@
-                    @if (_chargeSeen)
-                    {
-                        @* keyed by row, and deliberately without Ai and without Mentions: public text carries no record link *@
-                        <RichTextEditor @ref="_editor" @key="_draft.Id" Value="@_draft.ChargeHtml" MinHeight="240px"
-                                        DraftKey='@($"fahndung:{_draft.Id}")' />
-                    }
-                </MudStack>
-            </MudTabPanel>
-
-            <MudTabPanel Text="Kopfgeld" Icon="@Icons.Material.Filled.Payments">
-                @* its own service, its own table, its own save path — never part of UpdateSnapshotAsync. No reload of this
-                   editor afterwards: nothing here renders bounty data, and LoadAsync would reset _input and throw away
-                   whatever the author has typed into the fields above but not saved yet. *@
-                <BountyPanel WantedId="@_draft.Id" User="User" MayWrite="_mayWrite"
-                             IsCaptured="@(_draft.Status == PublicWantedStatus.Gefasst)" />
-            </MudTabPanel>
-        </MudTabs>
-
-        @if (AsNr)
+        @if (_draft.Kind != PublicWantedKind.Waffe)
         {
-            if (!_mayWrite)
-            {
-                <p class="lead muted">Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.</p>
-            }
-            else
-            {
-                <div class="taten">
-                    <button class="knopf" type="button" disabled="@_busy" @onclick="SaveAsync">Speichern</button>
-                    @if (CanPublish)
-                    {
-                        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="PublishAsync">@(_mayPublish ? "Veröffentlichen" : "Veröffentlichung beantragen")</button>
-                    }
-                    @if (CanRetract)
-                    {
-                        <button class="leise" type="button" disabled="@_busy" @onclick="RetractAsync">Zurückziehen</button>
-                    }
-                    @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
-                    {
-                        <button class="leise" type="button" disabled="@_busy" @onclick="CapturedAsync">Gefasst</button>
-                    }
-                    @if (CanCorrect)
-                    {
-                        <button class="leise" type="button" disabled="@_busy" @onclick="CorrectPublicPaidOutAsync">Angezeigte Belohnung</button>
-                    }
-                    @if (_draft.Status != PublicWantedStatus.Gefasst)
-                    {
-                        <MoreMenu>
-                            @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
-                            {
-                                <button type="button" disabled="@_busy" @onclick="RefreshHazardAsync">Stufe aktualisieren</button>
-                            }
-                            else
-                            {
-                                <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
-                            }
-                        </MoreMenu>
-                    }
-                </div>
-            }
+            <label class="zeig" for="a-wagen">@VehicleLabel</label>
+            <input class="feld" id="a-wagen" autocomplete="off" maxlength="@PublicWantedRules.MaxVehicleText" @bind="_input.VehicleText" />
         }
-        else if (!_mayWrite)
+        @* no photo picker for an item notice: the only photo store holds mugshots of the owner *@
+        @if (!WantedKinds.IsItem(_draft.Kind))
         {
-            @* the read-only supervision must see what the agency publishes, it just may not be the one publishing *@
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.
-            </MudAlert>
+            <div data-einfuegen-zone="1">
+                <label class="zeig" for="a-foto">Foto (wird beim Veröffentlichen kopiert)</label>
+                <select class="feld" id="a-foto" @bind:get="_input.PhotoSourceId ?? string.Empty" @bind:set="PickPhoto">
+                    <option value="">Kein Foto</option>
+                    @foreach (var photo in _options.Photos)
+                    {
+                        <option value="@photo.Id">Foto vom @photo.Label</option>
+                    }
+                </select>
+                @* stored as a normal photo of the file, then picked like any other *@
+                @if (_mayWrite && _draft.Status != PublicWantedStatus.Gefasst)
+                {
+                    <div class="bilder">
+                        <PasteImageButton OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
+                                          IsAllowedType="FileStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
+                        <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadPhotoAsync" Accept="image/*" MaximumFileCount="1">
+                            <CustomContent>
+                                <button class="leise" type="button" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Foto hochladen</button>
+                            </CustomContent>
+                            <SelectedTemplate />
+                        </MudFileUpload>
+                    </div>
+                }
+            </div>
+        }
+        <MudDatePicker @bind-Date="_input.ExpiresAt" Label="Ablaufdatum (optional)" Variant="Variant.Outlined" Clearable="true" />
+        <label class="zeig" for="a-stufe">Gefahrenstufe (steht nach außen)</label>
+        <select class="feld" id="a-stufe" @bind="_hazard">
+            @foreach (var level in HazardLevelLogic.All)
+            {
+                <option value="@level">@HazardLevelLogic.Name(level)</option>
+            }
+        </select>
+
+        <h2 class="klein">Warnhinweise</h2>
+        @if (SelectedHints().Count > 0)
+        {
+            <WarnhinweisChips Hints="@SelectedHints()" />
         }
         else
         {
-        @* FormActions repeats the row's look (align-center, flex-wrap, start); below 960px it pins to the bottom *@
-        <FormActions Busy="@_busy" Justify="Justify.FlexStart" Class="align-center flex-wrap">
-            <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
-                       StartIcon="@Icons.Material.Filled.Save">Speichern</MudButton>
+            <p class="muted">Keine Warnhinweise zugeordnet.</p>
+        }
+        @if (_mayWrite)
+        {
+            <p class="weiter"><button class="leise" type="button" disabled="@_busy" @onclick="HintsAsync">Warnhinweise auswählen</button></p>
+        }
+    </div>
 
+    <div hidden="@(_tab != ChargeTab)">
+        <p class="muted">Dieser Text ist anonym lesbar. Erwähnungen und Platzhalter werden beim Veröffentlichen abgewiesen.</p>
+        @* mounted on first visit, or quill would initialise inside a hidden part; a never-opened part changes nothing *@
+        @if (_chargeSeen)
+        {
+            @* without Ai and without Mentions: public text carries no record link *@
+            <RichTextEditor @ref="_editor" @key="_draft.Id" Value="@_draft.ChargeHtml" MinHeight="240px"
+                            DraftKey='@($"fahndung:{_draft.Id}")' />
+        }
+    </div>
+
+    <div hidden="@(_tab != 2)">
+        @* its own service and save path; no reload here, it would throw away unsaved typing *@
+        <BountyPanel WantedId="@_draft.Id" User="User" MayWrite="_mayWrite"
+                     IsCaptured="@(_draft.Status == PublicWantedStatus.Gefasst)" />
+    </div>
+
+    if (!_mayWrite)
+    {
+        <p class="lead muted">Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.</p>
+    }
+    else
+    {
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@_busy" @onclick="SaveAsync">Speichern</button>
             @if (CanPublish)
             {
-                <MudButton OnClick="PublishAsync" Variant="Variant.Filled" Color="Color.Error" Disabled="_busy"
-                           StartIcon="@Icons.Material.Filled.Campaign">
-                    @(_mayPublish ? "Veröffentlichen" : "Veröffentlichung beantragen")
-                </MudButton>
+                <button class="knopf zwei" type="button" disabled="@_busy" @onclick="PublishAsync">@(_mayPublish ? "Veröffentlichen" : "Veröffentlichung beantragen")</button>
             }
-            @* Gefasst included: the archive row is still outside, and retracting is now its only way off it *@
             @if (CanRetract)
             {
-                <MudButton OnClick="RetractAsync" Variant="Variant.Outlined" Color="Color.Default" Disabled="_busy"
-                           StartIcon="@Icons.Material.Filled.Block">Zurückziehen</MudButton>
+                <button class="leise" type="button" disabled="@_busy" @onclick="RetractAsync">Zurückziehen</button>
             }
             @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
             {
-                <MudButton OnClick="CapturedAsync" Variant="Variant.Outlined" Color="Color.Success" Disabled="_busy"
-                           StartIcon="@Icons.Material.Filled.CheckCircle">Gefasst</MudButton>
+                <button class="leise" type="button" disabled="@_busy" @onclick="CapturedAsync">Gefasst</button>
             }
-            @* own button rather than a menu entry: the menu below is gone once a notice is Gefasst, and a wrong
-               figure would otherwise stand on the start page for ever — a retracted notice keeps its figure in the
-               public total, so it keeps the button too *@
             @if (CanCorrect)
             {
-                <MudButton OnClick="CorrectPublicPaidOutAsync" Variant="Variant.Outlined" Color="Color.Default"
-                           Disabled="_busy" StartIcon="@Icons.Material.Filled.Payments">
-                    Angezeigte Belohnung
-                </MudButton>
+                <button class="leise" type="button" disabled="@_busy" @onclick="CorrectPublicPaidOutAsync">Angezeigte Belohnung</button>
             }
-            <MudSpacer />
-            @* secondary and destructive out of the primary row; the two entries are mutually exclusive by status,
-               so the menu is gone entirely once a notice is Gefasst *@
             @if (_draft.Status != PublicWantedStatus.Gefasst)
             {
-                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Default" Dense="true"
-                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                <MoreMenu>
                     @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
                     {
-                        <MudMenuItem OnClick="RefreshHazardAsync" Disabled="_busy"
-                                     Icon="@Icons.Material.Filled.Refresh">Stufe aktualisieren</MudMenuItem>
+                        <button type="button" disabled="@_busy" @onclick="RefreshHazardAsync">Stufe aktualisieren</button>
                     }
                     else
                     {
-                        @* both outward states are retract-before-delete in the service, so neither offers the entry *@
-                        <MudMenuItem OnClick="DeleteAsync" Disabled="_busy" IconColor="Color.Error"
-                                     Icon="@Icons.Material.Filled.Delete">Löschen</MudMenuItem>
+                        <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
                     }
-                </MudMenu>
+                </MoreMenu>
             }
-        </FormActions>
-        }
-    </MudStack>
+        </div>
+    }
 }
 
 @code {
@@ -314,9 +170,6 @@ else
 
     /// <summary>Raised after a delete, when there is nothing left to edit.</summary>
     [Parameter] public EventCallback Closed { get; set; }
-
-    /// <summary>Facts and buttons of the rebuilt record pages; the fields stay.</summary>
-    [Parameter] public bool AsNr { get; set; }
 
     /// <summary>Host-supplied trailer for the status row; the file page puts the view counter and its links here.</summary>
     [Parameter] public RenderFragment? HeaderContent { get; set; }
@@ -400,14 +253,24 @@ else
         }
     }
 
-    private void TabChanged(int index)
+    private IReadOnlyList<(string Key, string Label)> Parts =>
+    [
+        ("0", "Steckbrief"),
+        // marks a notice without a stored accusation, so nobody publishes from a part never opened
+        ("1", string.IsNullOrWhiteSpace(_draft?.ChargeHtml) ? "Vorwurf fehlt" : "Vorwurf"),
+        ("2", "Kopfgeld"),
+    ];
+
+    private void PickPart(string key)
     {
-        _tab = index;
-        if (index == ChargeTab)
+        _tab = int.Parse(key);
+        if (_tab == ChargeTab)
         {
             _chargeSeen = true;
         }
     }
+
+    private void PickPhoto(string id) => _input.PhotoSourceId = id.Length == 0 ? null : id;
 
     private async Task<bool> StoreAsync()
     {
@@ -618,11 +481,4 @@ else
         ? "Modell und Farbe (optional)"
         : "Fahrzeug (optional)";
 
-    private static Color StatusColour(PublicWantedStatus status) => status switch
-    {
-        PublicWantedStatus.Veroeffentlicht => Color.Error,
-        PublicWantedStatus.Beantragt => Color.Warning,
-        PublicWantedStatus.Gefasst => Color.Success,
-        _ => Color.Default,
-    };
 }

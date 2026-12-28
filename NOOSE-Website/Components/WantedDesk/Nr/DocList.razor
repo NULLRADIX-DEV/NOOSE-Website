@@ -1,0 +1,148 @@
+@* Every dok of every person the viewer may open; a row opens it. *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Navigation.Shell
+@inject IPersonDocService DocService
+@inject IFactionService FactionService
+@inject IPersonGroupService GroupService
+@inject IPersonService PersonService
+@inject IMentionService Mentions
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage @key="_round" TRow="PersonDocDisplay" TFilter="NoFilter" TExtras="PersonDocDisplay" Kind="_kind"
+                    Title="Was wurde gesagt?" Placeholder="Name oder Aktenzeichen" Pages="Pages" FirstText="Noch kein Dok erfasst.">
+        <Lead>Gibt es die Person noch nicht, legt das Speichern eine neue Akte an.</Lead>
+        <Actions Context="list">
+            @if (User.MayWrite())
+            {
+                <button class="knopf zwei" type="button" @onclick="NewAsync">Neues Dok</button>
+            }
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The entry to open.</summary>
+    [Parameter] public string? Entry { get; set; }
+
+    private List<PersonDocDisplay>? _rows;
+    private MemoryListKind<PersonDocDisplay, NoFilter>? _kind;
+    private readonly Dictionary<string, string?> _words = new(StringComparer.Ordinal);
+    private string? _opened;
+    // a change draws the list anew
+    private int _round;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _kind = new MemoryListKind<PersonDocDisplay, NoFilter>
+        {
+            EntityType = nameof(PersonDoc),
+            Plural = "Doks",
+            NoneFound = "Dazu gibt es kein Dok",
+            Orders = DocListRules.Orders,
+            Everything = new(),
+            Presets = DocListRules.Presets,
+            Pairs = _ => [("tab", WantedPages.Docs)],
+            Read = _ => new(),
+            Source = (_, search, order, _) => Task.FromResult(DocListRules.Ordered(
+                (_rows ?? []).Where(r => DocListRules.Matches(r, search)), order)),
+            Prepare = PrepareAsync,
+            Id = row => row.Doc.Id,
+            View = (row, order) => DocListRules.View(row, _words.GetValueOrDefault(row.Doc.Id), order == "neu"),
+        };
+    }
+
+    private async Task LoadAsync() => _rows = await DocService.GetAllAsync(ViewerScope.From(User));
+
+    private async Task PrepareAsync(IReadOnlyList<PersonDocDisplay> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var words = await MentionWords.ReadAsync(Mentions, page.Select(r => (string?)r.Doc.Reason).ToList(), scope, cancellationToken);
+        for (var i = 0; i < page.Count; i++)
+        {
+            _words[page[i].Doc.Id] = words[i];
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        _round++;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (string.IsNullOrEmpty(Entry))
+        {
+            _opened = null;
+            return;
+        }
+        if (Entry == _opened || _rows is null)
+        {
+            return;
+        }
+        _opened = Entry;
+        // only what the list returned
+        var display = _rows.FirstOrDefault(r => r.Doc.Id == Entry);
+        var modified = display is not null && await DocDetailDialog.ShowAsync(DialogService, display, User, showToRecord: true);
+        Nav.NavigateTo(WantedPages.Of(WantedPages.Docs), replace: true);
+        if (modified)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private async Task NewAsync()
+    {
+        var result = await DocCreateDialog.ShowAsync(DialogService, ViewerScope.From(User));
+        if (result is null)
+        {
+            return;
+        }
+
+        // warn on same-name duplicates when creating a new record
+        if (result.PersonId is null
+            && !await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, result.NewName, ViewerScope.From(User)))
+        {
+            return;
+        }
+
+        try
+        {
+            string personId;
+            if (result.PersonId is not null)
+            {
+                await DocService.CreateAsync(result.PersonId, result.Input, User);
+                personId = result.PersonId;
+                Snackbar.Add("Dok gespeichert.", Severity.Success);
+            }
+            else
+            {
+                var doc = await DocService.CreateForNewPersonAsync(result.NewName!, result.Input, User);
+                personId = doc.PersonId;
+                Snackbar.Add($"Neue Akte „{result.NewName}“ samt Dok angelegt.", Severity.Success);
+            }
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DocCreateDialog.DraftScope);
+            // optionally enroll person in the linked record
+            await DocMembership.EnterAsync(FactionService, GroupService, PersonService, Snackbar, personId, result.Input, User);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

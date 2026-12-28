@@ -1,0 +1,77 @@
+@* Who is wanted: the most urgent first, the portrait on the stage. *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
+@inject IPersonService PersonService
+@inject ISystemSettingService SettingService
+@inject IPersonListInsightService Insights
+@inject IMentionService Mentions
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="WantedRow" TFilter="WantedFilter" TExtras="WantedRow" Kind="_kind" Title="Wen suchen wir gerade?"
+                    Placeholder="Name, Alias oder Aktenzeichen" Pages="Pages" FirstText="Gerade steht niemand auf der Fahndung.">
+        <Lead>@WantedBoardRules.Sentence(_rows, _threshold) Die Schwelle steht in den Einstellungen unter „System“.</Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<WantedRow>? _rows;
+    private MemoryListKind<WantedRow, WantedFilter>? _kind;
+    private HazardLevel _threshold = HazardLevel.Critical;
+    // details of the rows shown so far
+    private readonly Dictionary<string, PersonRowExtras> _extras = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _threshold = (await SettingService.GetAsync()).WantedBoardMinHazard;
+        var people = await PersonService.GetListAsync(ViewerScope.From(User));
+        _rows = WantedBoardRules.Board(people, _threshold, DateTime.UtcNow);
+        _kind = new MemoryListKind<WantedRow, WantedFilter>
+        {
+            EntityType = nameof(Person),
+            Plural = "Personen",
+            NoneFound = "Dazu steht niemand auf der Fahndung",
+            Orders = WantedBoardRules.Orders,
+            Everything = new(),
+            Presets = WantedBoardRules.Presets,
+            Pairs = filter => [("stufe", filter.Step)],
+            Read = query => WantedBoardRules.Presets.Select(p => p.Filter)
+                .FirstOrDefault(f => f.Step == QueryState.Read(query, "stufe")) ?? new(),
+            Source = (filter, search, order, _) => Task.FromResult(Filtered(filter, search, order)),
+            Prepare = PrepareAsync,
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(WantedBoardRules.Presets.ToDictionary(p => p.Key,
+                p => _rows.Count(r => WantedBoardRules.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+            Id = row => row.Id,
+            View = (row, order) => WantedBoardRules.View(row, _extras.GetValueOrDefault(row.Id), _reasons.GetValueOrDefault(row.Id),
+                order == WantedBoardRules.DefaultOrder),
+        };
+    }
+
+    private IReadOnlyList<WantedRow> Filtered(WantedFilter filter, string? search, string order)
+        => WantedBoardRules.Ordered((_rows ?? []).Where(r => WantedBoardRules.Matches(r, filter, search)), order);
+
+    private async Task PrepareAsync(IReadOnlyList<WantedRow> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var extras = await Insights.GetExtrasAsync(page.Select(r => r.Id).ToList(), scope, cancellationToken);
+        foreach (var (id, row) in extras)
+        {
+            _extras[id] = row;
+        }
+        var reasons = await MentionWords.ReadAsync(Mentions, page.Select(r => r.IsWanted ? r.Reason : null).ToList(), scope, cancellationToken);
+        for (var i = 0; i < page.Count; i++)
+        {
+            _reasons[page[i].Id] = reasons[i];
+        }
+    }
+}

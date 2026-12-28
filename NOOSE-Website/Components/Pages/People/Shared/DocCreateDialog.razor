@@ -4,122 +4,92 @@
 @inject IPersonGroupService GroupService
 @inject IDocTemplateService TemplateService
 
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
+        <div class="nr">
+            <h2 id="@_headingId">Was wurde gesagt?</h2>
+            <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
+
+            @* hidden steps stay alive: their drafts keep listening *@
+            <div hidden="@(_step != 1)">
                 @if (_templates.Count > 0)
                 {
-                    <MudSelect T="DocTemplate" Label="Vorlage übernehmen (optional)" Value="_selectedTemplate"
-                               ValueChanged="TemplateApply" Variant="Variant.Outlined" Clearable="true"
-                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Dvr"
-                               ToStringFunc="@(v => v?.Name ?? string.Empty)"
-                               HelperText="Füllt die Dok-Felder mit den Vorgaben der Vorlage vor – frei editierbar.">
+                    <label class="zeig" for="d-vorlage">Vorlage übernehmen (optional)</label>
+                    <select class="feld" id="d-vorlage" value="@_selectedTemplate?.Id" @onchange="e => TemplateApply(e.Value as string)">
+                        <option value="">Keine</option>
                         @foreach (var v in _templates)
                         {
-                            <MudSelectItem Value="v">@v.Name</MudSelectItem>
+                            <option value="@v.Id">@v.Name</option>
                         }
-                    </MudSelect>
-                    <MudDivider />
+                    </select>
                 }
-                <MudAutocomplete T="Person" Label="Person" @bind-Value="_person" @bind-Text="_personText" AutoFocus="true"
+                <MudAutocomplete T="Person" Label="Person" @bind-Value="_person" @bind-Text="_personText"
                                  SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
                                  Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                                  ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonSearch"
-                                 HelperText="Bestehende Person auswählen oder einen neuen Namen eingeben.">
+                                 HelperText="Bestehende Person wählen oder einen neuen Namen eingeben.">
                     <ItemTemplate Context="p">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" Color="Color.Primary" />
-                            <MudText Typo="Typo.body2">@p.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                        </MudStack>
+                        <span>@p.Name <span class="muted">@p.CaseNumber</span></span>
                     </ItemTemplate>
                 </MudAutocomplete>
-
-                @if (_personError)
+                @if (IsNewRecord)
                 {
-                    <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">
-                        Bitte eine Person auswählen oder einen Namen für eine neue Akte eingeben.
-                    </MudAlert>
+                    <p class="muted">Für „@_personText!.Trim()“ wird eine neue Akte angelegt.</p>
                 }
-                else if (IsNewRecord)
-                {
-                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                        Für „@_personText!.Trim()" wird automatisch eine neue Akte angelegt.
-                    </MudAlert>
-                }
-
-                <MudDivider />
-
-                <MudGrid>
-                    <MudItem xs="12" sm="7">
-                        <MudDatePicker Label="Datum der Maßnahme" @bind-Date="_date" Required="true"
-                                       RequiredError="Datum ist erforderlich" DateFormat="dd.MM.yyyy" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
-                    </MudItem>
-                </MudGrid>
-                <MudSelect T="MeasureOutcome" Label="Beendigung der Maßnahme" @bind-Value="_input.Outcome" Variant="Variant.Outlined">
-                    @foreach (var a in MeasureOutcomeDisplay.All)
-                    {
-                        <MudSelectItem Value="a">@MeasureOutcomeDisplay.Name(a)</MudSelectItem>
-                    }
-                </MudSelect>
+                <MudDatePicker Label="Datum der Maßnahme" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
+                <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
+                <ChoiceChips Label="Beendigung der Maßnahme" Choices="Outcomes" Value="@_input.Outcome.ToString()"
+                             ValueChanged="v => _input.Outcome = Enum.Parse<MeasureOutcome>(v)" />
                 @if (_input.Outcome == MeasureOutcome.Shot)
                 {
-                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
-                        Setzt den Lebensstatus für 20 Minuten auf „Tot" (Respawn-Zeit).
-                    </MudAlert>
+                    <p class="muted">Setzt den Lebensstatus für 20 Minuten auf „Tot“.</p>
                 }
                 else if (_input.Outcome == MeasureOutcome.Injection)
                 {
-                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                        Amnestie-Spritze: Person lebt weiter, verliert aber ihre Erinnerung.
-                    </MudAlert>
+                    <p class="muted">Amnestie-Spritze: die Person lebt weiter, verliert aber die Erinnerung.</p>
                 }
-                <MentionInput Text="@(_input.Reason ?? string.Empty)" TextChanged="@(v => _input.Reason = v)"
-                              Label="Grund" Lines="2" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, "grund")' />
+            </div>
 
-                @* Prefer linking an existing record; otherwise free text. *@
-                <MudRadioGroup T="string" @bind-Value="Type">
-                    <MudRadio T="string" Value="@nameof(Faction)" Color="Color.Primary" Dense="true">Fraktion</MudRadio>
-                    <MudRadio T="string" Value="@nameof(PersonGroup)" Color="Color.Primary" Dense="true">Personengruppe</MudRadio>
-                </MudRadioGroup>
-                <MudAutocomplete T="AffiliationDialog.RecordHit" Label="Fraktion / Gruppe (verknüpft)"
-                                 @bind-Value="_target" SearchFunc="@Search" ToStringFunc="@(a => a?.Name ?? string.Empty)"
-                                 Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 Adornment="Adornment.Start" AdornmentIcon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)"
-                                 HelperText="Bestehende Akte verknüpfen – oder leer lassen und unten Freitext nutzen.">
+            <div hidden="@(_step != 2)">
+                <MentionInput Text="@(_input.Reason ?? string.Empty)" TextChanged="@(v => _input.Reason = v)"
+                              Label="Grund" Lines="2" HelperText="@MentionInput.Hint" DraftKey='@DraftKeys.In(DraftScope, "grund")' />
+                <MentionInput Text="@(_input.ReceivedInformation ?? string.Empty)" TextChanged="@(v => _input.ReceivedInformation = v)"
+                              Label="Erhaltene Informationen" Lines="3" DraftKey='@DraftKeys.In(DraftScope, "info")' />
+                <SwitchRow Label="Wahrheitsserum verabreicht" Value="_input.TruthSerum" ValueChanged="v => _input.TruthSerum = v" />
+                <ChoiceChips Label="Verknüpfte Organisation" Choices="OrgTypes" Value="@_orgType" ValueChanged="PickType" />
+                <MudAutocomplete T="AffiliationDialog.RecordHit" Label="Fraktion oder Gruppe (optional)" @bind-Value="_target"
+                                 SearchFunc="@Search" ToStringFunc="@(a => a?.Name ?? string.Empty)" Variant="Variant.Outlined"
+                                 Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
+                                 MinCharacters="0" Immediate="true">
                     <ItemTemplate Context="a">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudIcon Icon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)" Size="Size.Small" Color="Color.Primary" />
-                            <MudText Typo="Typo.body2">@a.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
-                        </MudStack>
+                        <span>@a.Name <span class="muted">@a.CaseNumber</span></span>
                     </ItemTemplate>
                 </MudAutocomplete>
                 @if (_target is not null)
                 {
-                    <MudCheckBox T="bool" @bind-Value="_asMember" Color="Color.Primary" Dense="true"
-                                 Label="Person als Mitglied dieser Akte eintragen" />
+                    <SwitchRow Label="Person als Mitglied eintragen" Value="_asMember" ValueChanged="v => _asMember = v" />
                 }
-                <MudTextField @bind-Value="_input.Faction" Label="Fraktionszugehörigkeit (Freitext)" Variant="Variant.Outlined"
-                              HelperText="Freitext-Fallback, wenn die Organisation nicht als Akte existiert." />
-                <MentionInput Text="@(_input.ReceivedInformation ?? string.Empty)" TextChanged="@(v => _input.ReceivedInformation = v)"
-                              Label="Erhaltene Informationen" Lines="3"
-                              DraftKey='@DraftKeys.In(DraftScope, "info")' />
-                <MudSwitch T="bool" @bind-Value="_input.TruthSerum" Color="Color.Primary" Label="Wahrheitsserum verabreicht" />
-            </MudStack>
-        </MudForm>
+                <label class="zeig" for="d-fraktion">Fraktionszugehörigkeit als Freitext, falls es keine Akte gibt</label>
+                <input class="feld" id="d-fraktion" autocomplete="off" @bind="_input.Faction" />
+            </div>
+
+            @if (_problem is not null)
+            {
+                <p class="lead" role="alert">@_problem</p>
+            }
+            <div class="taten">
+                @if (_step == 1)
+                {
+                    <button class="knopf" type="button" @onclick="() => _step = 2">Weiter</button>
+                }
+                else
+                {
+                    <button class="knopf" type="button" @onclick="Save">Dok speichern</button>
+                }
+                <button class="leise" type="button" @onclick="Cancel">Abbrechen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Dok speichern</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -127,21 +97,34 @@
 
     [Parameter] public ViewerScope Viewer { get; set; }
 
-    private MudForm _form = default!;
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+    private int _step = 1;
+    private string? _problem;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Wer und wann"), ("2", "2. Was kam heraus")];
+    private static readonly IReadOnlyList<(string Key, string Label)> OrgTypes = [(nameof(Faction), "Fraktion"), (nameof(PersonGroup), "Personengruppe")];
+    private static IReadOnlyList<(string Key, string Label)> Outcomes
+        => MeasureOutcomeDisplay.All.Select(o => (o.ToString(), MeasureOutcomeDisplay.Name(o))).ToList();
+
     private readonly PersonDocInput _input = new();
     private DateTime? _date = DateTime.Now;
     private TimeSpan? _time = DateTime.Now.TimeOfDay;
 
     private string _orgType = nameof(Faction);
-    private string Type
-    {
-        get => _orgType;
-        // Type change discards prior selection.
-        set { if (_orgType != value) { _orgType = value; _target = null; } }
-    }
     private bool IsFaction => _orgType == nameof(Faction);
     private AffiliationDialog.RecordHit? _target;
     private bool _asMember;
+
+    // another type discards the pick
+    private void PickType(string type)
+    {
+        if (_orgType != type)
+        {
+            _orgType = type;
+            _target = null;
+        }
+    }
 
     private List<DocTemplate> _templates = new();
     private DocTemplate? _selectedTemplate;
@@ -151,10 +134,10 @@
         _templates = await TemplateService.GetActiveAsync();
     }
 
-    private void TemplateApply(DocTemplate? template)
+    private void TemplateApply(string? id)
     {
-        _selectedTemplate = template;
-        if (template is null)
+        _selectedTemplate = _templates.FirstOrDefault(v => v.Id == id);
+        if (_selectedTemplate is not { } template)
         {
             return;
         }
@@ -178,7 +161,6 @@
 
     private Person? _person;
     private string? _personText;
-    private bool _personError;
 
     // No existing hit selected but a name was typed.
     private bool IsNewRecord => SelectedPersonId is null && !string.IsNullOrWhiteSpace(_personText);
@@ -192,15 +174,16 @@
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
         => await PersonService.SearchAsync(value, Viewer, 20, token);
 
-    private async Task Save()
+    private void Save()
     {
-        await _form.ValidateAsync();
-
         var personId = SelectedPersonId;
         var newName = personId is null ? _personText?.Trim() : null;
-        _personError = personId is null && string.IsNullOrWhiteSpace(newName);
-        if (_personError || !_form.IsValid)
+        _problem = personId is null && string.IsNullOrWhiteSpace(newName)
+            ? "Wähle eine Person oder gib einen Namen für eine neue Akte ein."
+            : _date is null ? "Gib das Datum der Maßnahme an." : null;
+        if (_problem is not null)
         {
+            _step = 1;
             return;
         }
 
@@ -231,7 +214,7 @@
     public static async Task<DocCreateResult?> ShowAsync(IDialogService dialog, ViewerScope viewer)
     {
         var parameters = new DialogParameters<DocCreateDialog> { { x => x.Viewer, viewer } };
-        var reference = await dialog.ShowAsync<DocCreateDialog>("Neues Dok", parameters);
+        var reference = await dialog.ShowAsync<DocCreateDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: DocCreateResult e } ? e : null;
     }

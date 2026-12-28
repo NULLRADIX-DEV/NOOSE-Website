@@ -22,7 +22,7 @@
         {
             @* only an open notice builds an editor: each one carries a Quill instance and its own bounty panel *@
             <h2 class="klein" @key="@($"titel-{row.Id}")">@row.DisplayName</h2>
-            <PublicWantedEditor @key="row.Id" AsNr="true" Id="@row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync" />
+            <PublicWantedEditor @key="row.Id" Id="@row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync" />
         }
         @if (_mayWrite)
         {

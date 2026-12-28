@@ -1,0 +1,190 @@
+@* One objection: what the citizen wrote and the decision. *@
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Services.Public
+@inject IObjectionService Objections
+@inject ICitizenAssistService Assist
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<RecordSide Links="Links" />
+
+<SectionPage Key="eintrag" Name="Einspruch" Heading="Was wird bestritten?" Scene="@Scenes.Figure("umschlag")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (_detail is null)
+    {
+        <p class="lead" role="alert">@(_mayRead ? "Den Einspruch gibt es nicht." : "Einsprüche sieht Senior Special Agent aufwärts und die Aufsicht.")</p>
+    }
+    else
+    {
+        var detail = _detail;
+        <FactGrid Facts="Facts(detail)" />
+        @* a citizen's words are text, never markup *@
+        <p class="lead brief">@detail.Text</p>
+        <p class="weiter">
+            <a href="@($"/gesucht/{detail.WantedCaseNumber}")" target="_blank">Öffentliche Seite</a>
+            @if (detail.LinkedCaseId is { Length: > 0 } caseId)
+            {
+                <a href="@($"/vorgaenge/{caseId}")">Vorgang @detail.LinkedCaseNumber</a>
+            }
+        </p>
+        @if (detail.CitizenIsBlocked)
+        {
+            <p class="lead"><span class="alarm">Das Konto ist gesperrt.</span></p>
+        }
+        @if (!string.IsNullOrWhiteSpace(detail.DecisionNote))
+        {
+            <h2 class="klein">Entscheidung @detail.DecidedByCodename</h2>
+            <p class="lead brief">@detail.DecisionNote</p>
+        }
+
+        @if (_mayDecide)
+        {
+            @* reopening takes no note, so a field that would be dropped is not shown *@
+            @if (Targets(detail.Status).Any())
+            {
+                <label class="zeig" for="e-grund">Begründung der Entscheidung (der Bürger liest sie)</label>
+                <textarea class="feld" id="e-grund" maxlength="@ObjectionRules.MaxNoteLength" @bind="_note" @bind:event="oninput"></textarea>
+                @if (Assist.IsAvailable)
+                {
+                    <p class="weiter">
+                        @foreach (var outcome in Targets(detail.Status))
+                        {
+                            <button class="leise" type="button" disabled="@_busy" @onclick="() => DraftAsync(outcome)">
+                                @(outcome == ObjectionStatus.Angenommen ? "FIBI-Entwurf zum Stattgeben" : "FIBI-Entwurf zum Ablehnen")
+                            </button>
+                        }
+                    </p>
+                    <p class="muted">
+                        @if (_suggestCost is { } cost)
+                        {
+                            @($"FIBI-Entwurf: {cost:N0} Token" + (_suggestQuota is { } quota ? $", Restkontingent: {quota.Remaining:N0}" : ""))
+                        }
+                        else
+                        {
+                            <text>Schreib erst deine Stichpunkte ins Feld, FIBI formuliert sie aus.</text>
+                        }
+                    </p>
+                }
+            }
+            <div class="taten">
+                @foreach (var target in ObjectionRules.AllowedTargets(detail.Status))
+                {
+                    <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetAsync(target)">@ObjectionStatusDisplay.Name(target)</button>
+                }
+                <MoreMenu>
+                    @if (detail.LinkedCaseId is null)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="ToCaseAsync">Vorgang anlegen</button>
+                    }
+                    <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
+                </MoreMenu>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private ObjectionDetail? _detail;
+    private string _note = string.Empty;
+    private long? _suggestCost;
+    private LlmQuotaStatus? _suggestQuota;
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayRead;
+    private bool _mayDecide;
+
+    private static readonly IReadOnlyList<SectionLink> Links =
+        [new(OrgSections.List, "Alle Einsprüche", string.Empty, string.Empty, WantedPages.Of(WantedPages.Objections))];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayRead = User.IsInternalAgent() && (User.MayHighestClassification() || User.IsOnlyReader());
+        _mayDecide = User.IsInternalAgent() && User.MayWrite() && User.IsLeadership();
+        await LoadAsync();
+        _load = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!_mayRead)
+        {
+            return;
+        }
+        try
+        {
+            _detail = await Objections.GetAsync(Id, User);
+        }
+        catch
+        {
+            /* best effort */
+            _detail = null;
+        }
+    }
+
+    private static IReadOnlyList<FactView> Facts(ObjectionDetail detail) =>
+    [
+        new("Stand", ObjectionStatusDisplay.Name(detail.Status), Urgent: detail.Status == ObjectionStatus.Neu),
+        new("Von", detail.CitizenName),
+        new("Gegen", $"{detail.WantedDisplayName} ({detail.WantedCaseNumber}), {PublicWantedStatusDisplay.Name(detail.WantedStatus)}"),
+    ];
+
+    // the decisions reachable from here
+    private static IEnumerable<ObjectionStatus> Targets(ObjectionStatus status)
+        => ObjectionRules.AllowedTargets(status).Where(t => t is ObjectionStatus.Angenommen or ObjectionStatus.Abgelehnt);
+
+    private Task SetAsync(ObjectionStatus status) => RunAsync(async () =>
+    {
+        await Objections.SetStatusAsync(Id, status, _note, User);
+        Snackbar.Add("Einspruch aktualisiert.", Severity.Success);
+        await LoadAsync();
+    });
+
+    // rewrites the notes into a reasoning; deciding stays a click of its own
+    private Task DraftAsync(ObjectionStatus outcome) => RunAsync(async () =>
+    {
+        _suggestCost = null;
+        _suggestQuota = null;
+        var suggestion = await Assist.SuggestObjectionNoteAsync(Id, outcome, _note, User);
+        _note = suggestion.Text;
+        _suggestCost = suggestion.QuotaTokens;
+        _suggestQuota = suggestion.Quota;
+    });
+
+    private Task ToCaseAsync() => RunAsync(async () =>
+    {
+        await Objections.ToCaseAsync(Id, null, User);
+        Snackbar.Add("Vorgang angelegt.", Severity.Success);
+        await LoadAsync();
+    });
+
+    private Task DeleteAsync() => RunAsync(async () =>
+    {
+        await Objections.DeleteAsync(Id, User);
+        Snackbar.Add("Einspruch in den Papierkorb verschoben.", Severity.Success);
+        Nav.NavigateTo(WantedPages.Of(WantedPages.Objections));
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
