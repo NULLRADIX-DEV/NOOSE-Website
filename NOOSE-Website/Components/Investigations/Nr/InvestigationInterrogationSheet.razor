@@ -44,22 +44,31 @@
                   MentionContext="@Detail.Id" />
 
     <h2 class="klein">Schriftliches Protokoll</h2>
+    @if (_entries.Count > InvestigationProtocol.JumpFrom)
+    {
+        <InvestigationJumps Prefix="v-paar" Count="_entries.Count" />
+    }
+    <ol class="fragenfolge">
     @for (var i = 0; i < _entries.Count; i++)
     {
         var number = i + 1;
         var qa = _entries[i];
-        <div @key="qa">
-            <label class="zeig" for="@($"v-frage-{number}")">Frage @number</label>
-            <textarea class="feld kurz" id="@($"v-frage-{number}")" rows="2" maxlength="2000" value="@qa.Question"
-                      @oninput="e => SetQuestion(qa, e)"></textarea>
-            <label class="zeig" for="@($"v-antwort-{number}")">Antwort @number</label>
-            <textarea class="feld kurz" id="@($"v-antwort-{number}")" rows="2" maxlength="4000" value="@qa.Answer"
-                      @oninput="e => SetAnswer(qa, e)"></textarea>
-            <p class="weiter">
+        <li class="wortwechsel" id="@($"v-paar-{number}")" tabindex="-1" @key="qa">
+            <span class="ziffer" aria-hidden="true">@number</span>
+            <div class="stimme fragt">
+                <label class="wer" for="@($"v-frage-{number}")">Frage @number</label>
+                <textarea class="feld kurz" id="@($"v-frage-{number}")" rows="2" maxlength="2000" value="@qa.Question" @ref="qa.Field"
+                          @oninput="e => SetQuestion(qa, e)"></textarea>
+            </div>
+            <div class="stimme sagt">
+                <label class="wer" for="@($"v-antwort-{number}")">@(string.IsNullOrWhiteSpace(_name) ? $"Antwort {number}" : $"Antwort {number}, {_name}")</label>
+                <textarea class="feld kurz" id="@($"v-antwort-{number}")" rows="2" maxlength="4000" value="@qa.Answer"
+                          @oninput="e => SetAnswer(qa, e)"></textarea>
                 <button class="leise" type="button" @onclick="() => RemoveQuestion(qa)">Frage @number entfernen</button>
-            </p>
-        </div>
+            </div>
+        </li>
     }
+    </ol>
     <p class="weiter"><button class="leise" type="button" @onclick="AddQuestion">Frage hinzufügen</button></p>
 </FormSheet>
 
@@ -77,6 +86,7 @@
     {
         public string Question { get; set; } = string.Empty;
         public string Answer { get; set; } = string.Empty;
+        public ElementReference Field;
     }
 
     private string _personRef = string.Empty;
@@ -93,6 +103,7 @@
     private string _reference = string.Empty;
     private bool _usable = true;
     private List<Qa> _entries = [];
+    private Qa? _added;
     private bool _dirty;
 
     private string DraftScope => $"ermittlung-vernehmung:{Detail.Id}:{Initial?.Id ?? "neu"}";
@@ -187,8 +198,26 @@
 
     private void AddQuestion()
     {
-        _entries.Add(new Qa());
+        _entries.Add(_added = new Qa());
         _dirty = true;
+    }
+
+    // the next question is typed right away
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_added is not { } qa)
+        {
+            return;
+        }
+        _added = null;
+        try
+        {
+            await qa.Field.FocusAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* the field stays reachable */
+        }
     }
 
     private void RemoveQuestion(Qa qa)

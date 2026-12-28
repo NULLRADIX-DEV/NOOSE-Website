@@ -95,17 +95,7 @@
         @if (v.Entries.Count > 0)
         {
             <h2 class="klein">Protokoll</h2>
-            <ul class="eintraege">
-                @foreach (var qa in v.Entries)
-                {
-                    <li>
-                        <div class="eintrag">
-                            <span class="t">@qa.Question</span>
-                            <span class="mehr text">@qa.Answer</span>
-                        </div>
-                    </li>
-                }
-            </ul>
+            <InvestigationProtocol Entries="v.Entries" Witness="@v.Name" Officers="@v.Officers" Prefix="@($"frage-{v.Id}")" />
         }
     };
 

@@ -1,0 +1,46 @@
+@* Questions and answers of one interrogation: numbered pairs, each voice in its own hand. *@
+
+@if (Entries.Count > JumpFrom)
+{
+    <InvestigationJumps Prefix="@Prefix" Count="Entries.Count" />
+}
+<ol class="fragenfolge">
+    @for (var i = 0; i < Entries.Count; i++)
+    {
+        var (number, qa) = (i + 1, Entries[i]);
+        <li class="wortwechsel" id="@($"{Prefix}-{number}")" tabindex="-1">
+            <span class="ziffer" aria-hidden="true">@number</span>
+            <p class="stimme fragt">
+                <span class="wer">@($"Frage {number}{(string.IsNullOrWhiteSpace(Officers) ? null : $", {Officers}")}")</span>
+                <span class="brief">@qa.Question</span>
+            </p>
+            <p class="stimme sagt">
+                <span class="wer">@Witness</span>
+                @if (string.IsNullOrWhiteSpace(qa.Answer))
+                {
+                    <span class="muted">Keine Antwort.</span>
+                }
+                else
+                {
+                    <q class="brief">@qa.Answer</q>
+                }
+            </p>
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>Above this many questions their numbers stand on top to jump by.</summary>
+    public const int JumpFrom = 4;
+
+    [Parameter, EditorRequired] public IReadOnlyList<InvestigationQa> Entries { get; set; } = [];
+
+    /// <summary>Who was questioned.</summary>
+    [Parameter, EditorRequired] public string Witness { get; set; } = string.Empty;
+
+    /// <summary>Who asked.</summary>
+    [Parameter] public string? Officers { get; set; }
+
+    /// <summary>Start of the element ids, unique on the page.</summary>
+    [Parameter, EditorRequired] public string Prefix { get; set; } = string.Empty;
+}
