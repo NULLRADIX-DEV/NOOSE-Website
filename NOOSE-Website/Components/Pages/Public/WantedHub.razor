@@ -3,7 +3,9 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @using NOOSE_Website.Models.Public
+@using NOOSE_Website.Navigation.Shell
 @inject IPublicWantedService Wanted
+@inject IPublicModuleService Modules
 
 <PageTitle>Gesucht · FIB</PageTitle>
 
@@ -11,108 +13,19 @@
              Description="Das Federal Investigation Bureau sucht die hier ausgeschriebenen Personen, Fahrzeuge und Waffen. Vorsicht ist geboten." />
 
 <PublicModuleGate Module="@PublicModules.Wanted" Title="Gesucht">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudText Typo="Typo.h4">Öffentliche Fahndung</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">
-            Das Federal Investigation Bureau sucht die hier ausgeschriebenen Personen, Fahrzeuge und
-            Waffen. Vorsicht ist geboten — Beobachtungen und Ergreifungen bitte der nächsten Dienststelle melden.
-        </MudText>
-
-        @* static render, no circuit: the filters are links that rewrite the query, not interactive controls *@
-        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-            <MudChip T="string" Href="/gesucht" Variant="@ChipVariant(Kind is null && Level is null)"
-                     Color="Color.Primary" Size="Size.Small">Alle</MudChip>
-            @foreach (var kind in PublicWantedKindDisplay.All.Where(k => Cards.Any(c => c.Kind == k)))
-            {
-                <MudChip T="string" Href="@Query(kind: kind, level: Level)" Size="Size.Small"
-                         Variant="@ChipVariant(Kind == kind)" Color="Color.Primary">
-                    @PublicWantedKindDisplay.Name(kind)
-                </MudChip>
-            }
-            @foreach (var level in HazardLevelLogic.All.Where(l => l != HazardLevel.No && Cards.Any(c => c.HazardLevel == l)))
-            {
-                <MudChip T="string" Href="@Query(kind: Kind, level: level)" Size="Size.Small"
-                         Variant="@ChipVariant(Level == level)" Color="Color.Warning">
-                    @HazardLevelLogic.Name(level)
-                </MudChip>
-            }
-        </MudStack>
-
-        <MudDivider />
-
-        @if (Filtered.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                @(Cards.Count == 0
-                    ? "Derzeit sind keine Ausschreibungen veröffentlicht."
-                    : "Zu dieser Auswahl gibt es derzeit keine Ausschreibung.")
-            </MudAlert>
-        }
-        else
-        {
-            <MudGrid Spacing="3">
-                @foreach (var card in Filtered)
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudPaper Outlined="true" Class="pa-0" Style="height:100%;">
-                            <MudLink Href="@($"/gesucht/{card.CaseNumber}")" Underline="Underline.None">
-                                @if (card.HasPhoto)
-                                {
-                                    <MudImage Src="@($"/gesucht/{card.CaseNumber}/foto")" Alt="@card.DisplayName"
-                                              ObjectFit="ObjectFit.Cover" Width="100" Height="180" Fluid="true"
-                                              Class="rounded-t" Style="width:100%;object-position:center 25%;" loading="lazy" decoding="async" />
-                                }
-                                else if (WantedKinds.IsItem(card.Kind))
-                                {
-                                    @* an item notice carries no picture by design, so the card gets a banded head
-                                       instead of the blank slot a missing mugshot would leave *@
-                                    <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center"
-                                              Class="rounded-t py-8"
-                                              Style="background:var(--mud-palette-background-gray);">
-                                        <MudIcon Icon="@KindIcon(card.Kind)" Size="Size.Large" Color="Color.Primary" />
-                                    </MudStack>
-                                }
-                                <MudStack Spacing="1" Class="pa-4">
-                                    <MudText Typo="Typo.h6" Style="@NameStyle(card.Kind)">@card.DisplayName</MudText>
-                                    @if (!string.IsNullOrWhiteSpace(card.AliasText))
-                                    {
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                            @(WantedKinds.IsItem(card.Kind) ? "auch" : "alias") @card.AliasText
-                                        </MudText>
-                                    }
-                                    <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
-                                            @PublicWantedKindDisplay.Name(card.Kind)
-                                        </MudChip>
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                                 Color="@LevelColour(card.HazardLevel)">
-                                            @HazardLevelLogic.Name(card.HazardLevel)
-                                        </MudChip>
-                                    </MudStack>
-                                    @if (_board.BountyFor(card.CaseNumber) is { } bounty)
-                                    {
-                                        @* louder than the chips around it: on a board of tiles the amount is what
-                                           makes someone open the card *@
-                                        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                                            <MudIcon Icon="@Icons.Material.Filled.Paid" Color="Color.Warning"
-                                                     Size="Size.Small" />
-                                            <MudText Typo="Typo.h5" Color="Color.Warning" Style="font-weight:700;">
-                                                @BountyText(bounty)
-                                            </MudText>
-                                        </MudStack>
-                                    }
-                                    <WarnhinweisChips Hints="@card.Hints" />
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@card.CaseNumber</MudText>
-                                </MudStack>
-                            </MudLink>
-                        </MudPaper>
-                    </MudItem>
-                }
-            </MudGrid>
-        }
-    </MudStack>
-</MudPaper>
+<SectionPage Key="gesucht" Name="Gesucht" Heading="Wer wird gesucht?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("lupe"))"
+             Lead="Vorsicht ist geboten. Melden Sie uns, was Sie gesehen haben.">
+    @* static render, no circuit: the filters are links that rewrite the query, not interactive controls *@
+    <Choice Label="Art der Ausschreibung" Items="KindChoices" />
+    <Choice Label="Gefahrenstufe" Items="LevelChoices" />
+    <EntryList Items="_rows" Empty="@(Cards.Count == 0
+        ? "Derzeit sind keine Ausschreibungen veröffentlicht."
+        : "Zu dieser Auswahl gibt es derzeit keine Ausschreibung.")" />
+    @if (_tipsEnabled)
+    {
+        <div class="taten"><a class="knopf" href="/hinweis">Hinweis geben</a></div>
+    }
+</SectionPage>
 </PublicModuleGate>
 
 @code {
@@ -129,13 +42,26 @@
     public string? LevelFilter { get; set; }
 
     private PublicWantedBoard _board = PublicWantedBoard.Empty;
+    private IReadOnlyList<EntryView> _rows = [];
+    private bool _tipsEnabled;
     private string? _loadedKey;
 
     private IReadOnlyList<PublicWantedCard> Cards => _board.Cards;
 
-    /// <summary>What the outside reads: one number, prefixed when it is a ceiling.</summary>
-    private static string BountyText(PublicBounty bounty)
-        => $"{(bounty.IsCap ? "bis " : string.Empty)}{bounty.Total:N0} $";
+    // only what the board holds
+    private IReadOnlyList<PublicLink> KindChoices =>
+    [
+        new("Alle", Query(null, Level), Kind is null),
+        .. PublicWantedKindDisplay.All.Where(k => Cards.Any(c => c.Kind == k))
+            .Select(k => new PublicLink(PublicWantedKindDisplay.Name(k), Query(k, Level), Kind == k)),
+    ];
+
+    private IReadOnlyList<PublicLink> LevelChoices =>
+    [
+        new("Jede Gefahr", Query(Kind, null), Level is null),
+        .. HazardLevelLogic.All.Where(l => l != HazardLevel.No && Cards.Any(c => c.HazardLevel == l))
+            .Select(l => new PublicLink(HazardLevelLogic.Name(l), Query(Kind, l), Level == l)),
+    ];
 
     private PublicWantedKind? Kind
         => Enum.TryParse<PublicWantedKind>(KindFilter, ignoreCase: true, out var kind) && Enum.IsDefined(kind)
@@ -164,6 +90,8 @@
         try
         {
             _board = await Wanted.GetBoardAsync();
+            _rows = Filtered.Select(card => PublicRows.Notice(card, _board.BountyFor(card.CaseNumber))).ToList();
+            _tipsEnabled = (await Modules.GetAsync()).IsEnabled(PublicModules.Tips);
         }
         catch
         {
@@ -178,22 +106,4 @@
         if (level is { } l) { parts.Add($"stufe={l}"); }
         return parts.Count == 0 ? "/gesucht" : $"/gesucht?{string.Join("&", parts)}";
     }
-
-    private static Variant ChipVariant(bool active) => active ? Variant.Filled : Variant.Outlined;
-
-    private static string KindIcon(PublicWantedKind kind) => kind == PublicWantedKind.Waffe
-        ? Icons.Material.Filled.Dangerous
-        : Icons.Material.Filled.DirectionsCar;
-
-    /// <summary>A licence plate reads as a plate, not as a name.</summary>
-    private static string? NameStyle(PublicWantedKind kind)
-        => WantedKinds.IsItem(kind) ? "font-family:monospace;letter-spacing:.08em;" : null;
-
-    private static Color LevelColour(HazardLevel level) => level switch
-    {
-        HazardLevel.Critical => Color.Error,
-        HazardLevel.High => Color.Warning,
-        HazardLevel.Medium => Color.Info,
-        _ => Color.Default,
-    };
 }
