@@ -1,0 +1,52 @@
+@* What a unit sees of one kind of record; taken over into the page, which saves it. *@
+
+<FormSheet Title="@Title" Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Verb="Übernehmen" Save="SaveAsync" Dirty="@(_on != On || !_open.SetEquals(OpenTabs))">
+    <SwitchRow Label="Sichtbar" Value="_on" ValueChanged="Toggle" />
+    @if (_on && Tabs.Count > 0)
+    {
+        <ChoiceChips Label="Welche Bereiche?" Choices="Tabs" Multiple="true" Values="_open" Toggled="c => _ = c.On ? _open.Add(c.Key) : _open.Remove(c.Key)" />
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Tabs { get; set; } = [];
+
+    [Parameter] public bool On { get; set; }
+
+    [Parameter] public IReadOnlyList<string> OpenTabs { get; set; } = [];
+
+    [Parameter, EditorRequired] public Action<bool, IReadOnlyCollection<string>> Apply { get; set; } = default!;
+
+    private bool _on;
+    private HashSet<string> _open = [];
+
+    protected override void OnInitialized() => (_on, _open) = (On, OpenTabs.ToHashSet(StringComparer.Ordinal));
+
+    private void Toggle(bool on)
+    {
+        _on = on;
+        if (on)
+        {
+            // enabling a type defaults all its tabs on
+            _open = Tabs.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
+        }
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Apply(_on, _open);
+        return Task.FromResult(true);
+    }
+
+    public static Task ShowAsync(IDialogService dialog, string title, IReadOnlyList<(string Key, string Label)> tabs, bool on, IReadOnlyList<string> open, Action<bool, IReadOnlyCollection<string>> apply)
+        => dialog.ShowAsync<PartnerTypeSheet>(null, new DialogParameters<PartnerTypeSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Tabs, tabs },
+            { x => x.On, on },
+            { x => x.OpenTabs, open },
+            { x => x.Apply, apply },
+        }, FormSheet.Options);
+}

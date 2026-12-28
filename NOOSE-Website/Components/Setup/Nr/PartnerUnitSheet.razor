@@ -1,0 +1,95 @@
+@* One unit of a partner agency: what its accounts may do, what they get in an investigation, what they see by themselves. *@
+
+<FormSheet Title="@(Start.Id is null ? "Neue Einheit" : Start.Name)" Verb="Speichern" Save="SaveAsync" Dirty="@(MayEdit && Shape() != _start)" Class="noose-dialog-lang">
+    <div class="sichten" role="tablist" aria-label="Themen">
+        @foreach (var (key, name) in Start.Id is null ? Topics.Take(2) : Topics)
+        {
+            <button type="button" role="tab" aria-controls="pe-thema" aria-selected="@(key == _topic ? "true" : "false")" @onclick="() => _topic = key"><span data-name="@name">@name</span></button>
+        }
+    </div>
+    <div id="pe-thema" role="tabpanel">
+        @switch (_topic)
+        {
+            case "ermittlungen":
+                <p class="muted">Gilt, wenn die Einheit oder eines ihrer Konten an einer Ermittlung beteiligt ist, sofort und für alle. Abweichungen stellt man an der Ermittlung ein.</p>
+                <div class="mengen regeln">
+                    @foreach (var tab in InvestigationTabs.All)
+                    {
+                        <div class="reihe" @key="tab.Slug">
+                            <label for="@($"pe-{tab.Slug}")"><span class="t">@tab.Label</span></label>
+                            <select class="feld" id="@($"pe-{tab.Slug}")" value="@Level(tab.Slug)" disabled="@(!MayEdit)" @onchange="e => _levels[tab.Slug] = Enum.Parse<InvestigationAccessLevel>((string)e.Value!)">
+                                @foreach (var level in InvestigationAccessLevelDisplay.All.Where(l => !tab.ReadOnly || l != InvestigationAccessLevel.Edit))
+                                {
+                                    <option value="@level">@InvestigationAccessLevelDisplay.Name(level)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                </div>
+                break;
+            case "freigaben":
+                <p class="muted">Zusätzlich zu dem, was für die ganze Behörde gilt. Sichtbar werden nur Akten mit der Freigabestufe „Offen“.</p>
+                <PartnerRules States="_rules" Prefix="pr" Disabled="!MayEdit" Changed="StateHasChanged" />
+                break;
+            default:
+                <label class="zeig" for="pe-name">Name</label>
+                <input class="feld" id="pe-name" autocomplete="off" maxlength="100" disabled="@(!MayEdit)" @bind="_name" @bind:event="oninput" />
+                <SwitchRow Label="Staatsanwaltschaft" Hint="Konten dürfen zuständiger Staatsanwalt einer Ermittlung sein und deren Anordnungen zeichnen." @bind-Value="_prosecution" Disabled="!MayEdit" />
+                <SwitchRow Label="Legt Ermittlungen an" Hint="An Taskforces, an denen die Behörde beteiligt ist." @bind-Value="_creates" Disabled="!MayEdit" />
+                <SwitchRow Label="Leitung sieht alles" Hint="In überbehördlichen Taskforces der Behörde, samt allen Ermittlungen." @bind-Value="_leadSees" Disabled="!MayEdit" />
+                <label class="zeig" for="pe-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
+                <NumberInput Id="pe-ordnung" @bind-Value="_order" Disabled="!MayEdit" />
+                break;
+        }
+    </div>
+</FormSheet>
+
+@code {
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics = [("einheit", "Einheit"), ("ermittlungen", "Ermittlungen"), ("freigaben", "Freigaben")];
+
+    /// <summary>The unit as stored; without an id a new one.</summary>
+    [Parameter, EditorRequired] public PartnerUnitInput Start { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<PartnerRuleView> Rules { get; set; } = [];
+
+    [Parameter] public bool MayEdit { get; set; }
+
+    /// <summary>Saves unit and releases; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<PartnerUnitInput, IReadOnlyList<PartnerRuleView>, Task<bool>> Run { get; set; } = default!;
+
+    private string _topic = "einheit";
+    private string _name = string.Empty;
+    private int _order;
+    private bool _prosecution;
+    private bool _creates;
+    private bool _leadSees;
+    private Dictionary<string, InvestigationAccessLevel> _levels = [];
+    private Dictionary<string, PartnerRuleState> _rules = [];
+    private string _start = string.Empty;
+
+    private InvestigationAccessLevel Level(string slug) => _levels.GetValueOrDefault(slug, InvestigationAccessLevel.None);
+
+    private string Shape() => System.Text.Json.JsonSerializer.Serialize(new { _name, _order, _prosecution, _creates, _leadSees, _levels, _rules });
+
+    protected override void OnInitialized()
+    {
+        (_name, _order, _prosecution, _creates, _leadSees) = (Start.Name, Start.SortOrder, Start.IsProsecution, Start.MayCreateInvestigations, Start.LeadSeesAllInvestigations);
+        _levels = Start.InvestigationDefaults.ToDictionary(kv => kv.Key, kv => kv.Value);
+        _rules = PartnerRuleState.From(Rules);
+        _start = Shape();
+    }
+
+    private Task<bool> SaveAsync()
+        => MayEdit
+            ? Run(new PartnerUnitInput(Start.Id, Start.Agency, _name, _order, _prosecution, _creates, _leadSees, _levels), PartnerRuleState.Views(_rules))
+            : Task.FromResult(true);
+
+    public static Task ShowAsync(IDialogService dialog, PartnerUnitInput start, IReadOnlyList<PartnerRuleView> rules, bool mayEdit, Func<PartnerUnitInput, IReadOnlyList<PartnerRuleView>, Task<bool>> run)
+        => dialog.ShowAsync<PartnerUnitSheet>(null, new DialogParameters<PartnerUnitSheet>
+        {
+            { x => x.Start, start },
+            { x => x.Rules, rules },
+            { x => x.MayEdit, mayEdit },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

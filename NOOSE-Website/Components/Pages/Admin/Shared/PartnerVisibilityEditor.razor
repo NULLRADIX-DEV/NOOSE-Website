@@ -1,124 +1,82 @@
-@* What a partner unit may see; the agency selector lives on the parent panel. *@
+@* What a partner unit may see of the released records; the page picks the agency. *@
+@inherits SettingsSection
 @inject IPartnerUnitService Units
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Lege je Einheit fest, welche Akten-Bereiche und welche Tabs darin standardmäßig sichtbar sind.
-    Ohne Einschränkung sieht eine Einheit alle für sie freigegebenen Akten. Einzelfreigaben an ein
-    einzelnes Konto bleiben unberührt – sie zeigen die Akte immer vollständig.
-    Diese Einstellung schränkt nur ein; <b>welche Akten überhaupt freigegeben sind, steuerst du oben.</b>
-</MudText>
-
-<MudPaper Class="pa-4 mb-4" Elevation="2">
-    <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        <MudSelect T="string" Value="_unitId" ValueChanged="UnitChangedAsync" Label="Einheit"
-                   Dense="true" Variant="Variant.Outlined" Style="min-width:220px;">
-            @foreach (var u in _units)
-            {
-                <MudSelectItem T="string" Value="@u.Id">@u.Name</MudSelectItem>
-            }
-        </MudSelect>
-        @if (_units.FirstOrDefault(u => u.Id == _unitId) is { } current)
-        {
-            <MudChip T="string" Color="Color.Info" Variant="Variant.Filled">@current.FullName</MudChip>
-        }
-    </MudStack>
-</MudPaper>
-
-@if (_load)
+@if (!Loaded)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines Count="3" />
+}
+else if (_units.Count == 0)
+{
+    <p class="lead muted">Diese Behörde hat noch keine Einheit.</p>
 }
 else
 {
-    <MudPaper Class="pa-4 mb-4" Elevation="2">
-        <MudSwitch T="bool" Value="_restricted" ValueChanged="RestrictedChanged" Color="Color.Primary"
-                   Label="Sichtbarkeit für diese Einheit einschränken" Disabled="!_mayEdit" />
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            Aus: die Einheit sieht alle freigegebenen Akten und Tabs. Ein: nur die unten angehakten Bereiche und Tabs.
-        </MudText>
-    </MudPaper>
-
+    <SettingsField Label="Einheit" For="pv-einheit">
+        <select class="feld" id="pv-einheit" value="@_unitId" @onchange="UnitChangedAsync">
+            @foreach (var unit in _units)
+            {
+                <option value="@unit.Id">@unit.FullName</option>
+            }
+        </select>
+    </SettingsField>
+    <SwitchRow Label="Einschränken" Hint="Aus: Die Einheit sieht alles, was freigegeben ist." Value="_restricted" ValueChanged="RestrictedChanged" Disabled="!_mayEdit" />
     @if (_restricted)
     {
-        <MudGrid Spacing="3">
-            @foreach (var type in PartnerTabCatalog.All)
-            {
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="pa-4" Elevation="1">
-                        <MudCheckBox T="bool" Value="@_typeChecked[type.TypeKey]"
-                                     ValueChanged="@(v => TypeToggled(type.TypeKey, v))"
-                                     Color="Color.Primary" Label="@type.DisplayName" />
-                        @if (_typeChecked[type.TypeKey] && type.Tabs.Count > 0)
-                        {
-                            <MudStack Class="ml-6 mt-1" Spacing="0">
-                                @foreach (var tab in type.Tabs)
-                                {
-                                    <MudCheckBox T="bool" Dense="true" Value="@_tabChecked[type.TypeKey][tab.Slug]"
-                                                 ValueChanged="@(v => TabToggled(type.TypeKey, tab.Slug, v))"
-                                                 Color="Color.Primary" Label="@tab.Label" />
-                                }
-                            </MudStack>
-                        }
-                    </MudPaper>
-                </MudItem>
-            }
-        </MudGrid>
+        <SettingsRows TItem="PartnerRecordType" Items="PartnerTabCatalog.All" Key="t => t.TypeKey" Drawn="false" Compact="true" From="500" Row="Line"
+                      OnPick="@(_mayEdit ? EventCallback.Factory.Create<PartnerRecordType>(this, EditAsync) : default)" />
     }
-
-    @if (_mayEdit)
-    {
-        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="@(_busy || _unitId is null)">Speichern</MudButton>
-    }
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern können das nur Admins." />
 }
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    /// <summary>Agency whose unit visibility is edited; owned by the parent panel.</summary>
     [Parameter] public PartnerAgency Agency { get; set; }
 
-    /// <summary>Bumped by the parent when units were added or renamed.</summary>
-    [Parameter] public int Version { get; set; }
-
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
-    private bool _busy;
     private bool _mayEdit;
-    private (PartnerAgency, int)? _loadedFor;
-    private IReadOnlyList<PartnerUnitView> _units = Array.Empty<PartnerUnitView>();
+    private IReadOnlyList<PartnerUnitView> _units = [];
     private string? _unitId;
     private bool _restricted;
-    private Dictionary<string, bool> _typeChecked = new();
-    private Dictionary<string, Dictionary<string, bool>> _tabChecked = new();
+    private Dictionary<string, bool> _typeChecked = [];
+    private Dictionary<string, Dictionary<string, bool>> _tabChecked = [];
 
-    // the parent swaps the agency without recreating this component, so react to parameters
-    protected override async Task OnParametersSetAsync()
+    protected override string State => Shape(_restricted, _typeChecked, _tabChecked);
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsAdmin() && _user.MayWrite();
-        if (_loadedFor == (Agency, Version))
-        {
-            return;
-        }
-        _loadedFor = (Agency, Version);
+        _mayEdit = User.IsAdmin() && User.MayWrite();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ReadAsync()
+    {
         _units = await Units.ForAgencyAsync(Agency);
         if (_units.All(u => u.Id != _unitId))
         {
             _unitId = _units.FirstOrDefault()?.Id;
         }
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        _load = true;
         var entry = (await Units.GetAsync(_unitId))?.Visibility;
         _restricted = entry is not null;
         BuildState(entry);
-        _load = false;
     }
+
+    private EntryView Line(PartnerRecordType type)
+    {
+        if (!_typeChecked[type.TypeKey])
+        {
+            return new EntryView(type.DisplayName, "Verborgen");
+        }
+        var open = _tabChecked[type.TypeKey].Count(t => t.Value);
+        return new EntryView(type.DisplayName, open == type.Tabs.Count ? "Ganz sichtbar" : $"{open} von {type.Tabs.Count} Bereichen");
+    }
+
+    private Task EditAsync(PartnerRecordType type)
+        => PartnerTypeSheet.ShowAsync(DialogService, type.DisplayName, type.Tabs.Select(t => (t.Slug, t.Label)).ToList(), _typeChecked[type.TypeKey],
+            _tabChecked[type.TypeKey].Where(t => t.Value).Select(t => t.Key).ToList(), (on, slugs) =>
+            {
+                _typeChecked[type.TypeKey] = on;
+                _tabChecked[type.TypeKey] = type.Tabs.ToDictionary(t => t.Slug, t => slugs.Contains(t.Slug));
+                StateHasChanged();
+            });
 
     // null entry = "sees all" → every box checked (starting point when the admin enables restriction)
     private void BuildState(PartnerUnitVisibility? entry)
@@ -144,9 +102,9 @@ else
         }
     }
 
-    private async Task UnitChangedAsync(string unitId)
+    private async Task UnitChangedAsync(ChangeEventArgs e)
     {
-        _unitId = unitId;
+        _unitId = e.Value as string;
         await LoadAsync();
     }
 
@@ -160,40 +118,7 @@ else
         }
     }
 
-    private void TypeToggled(string typeKey, bool on)
-    {
-        _typeChecked[typeKey] = on;
-        if (on)
-        {
-            // enabling a type defaults all its tabs on
-            var map = _tabChecked[typeKey];
-            foreach (var slug in map.Keys.ToList())
-            {
-                map[slug] = true;
-            }
-        }
-    }
-
-    private void TabToggled(string typeKey, string slug, bool on) => _tabChecked[typeKey][slug] = on;
-
-    private async Task SaveAsync()
-    {
-        _busy = true;
-        try
-        {
-            await Units.SaveVisibilityAsync(_unitId!, _restricted ? Build() : null, _user);
-            Snackbar.Add("Partner-Sichtbarkeit gespeichert – wirksam beim nächsten Seitenwechsel.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+    private Task SaveAsync() => RunAsync(() => Units.SaveVisibilityAsync(_unitId!, _restricted ? Build() : null, User), "Sichtbarkeit gespeichert, wirksam beim nächsten Seitenwechsel.");
 
     private PartnerUnitVisibility Build()
     {

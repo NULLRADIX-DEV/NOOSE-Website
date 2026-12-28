@@ -1,117 +1,54 @@
 @* Monthly funding budget and carry-over share per division and rank; the rules behind every budget figure. *@
+@inherits SettingsSection
 @inject IFinancingConfigService Config
-@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
 
-<MudStack Spacing="3">
-    <MudText Typo="Typo.h6">Monatsbudget je Abteilung und Dienstgrad</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-        Das Grundbudget steht jedem Agenten pro Kalendermonat zur Verfügung, je nach Abteilung und Dienstgrad.
-        Das Board gilt dabei für seine Heimatabteilung. Vom nicht genutzten Rest wandert der eingestellte Anteil
-        in den Folgemonat — und nur dorthin, nicht weiter. Ein individuell gesetztes Budget in der Personalakte
-        schlägt den Wert hier.
-    </MudText>
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else
-    {
-        <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="_tab" Class="noose-reiter-handy">
-            @foreach (var division in DivisionDisplay.All)
+<SettingsFrame Of="this" Slug="finanzierung" Heading="Wer bekommt wie viel Geld?" Help="About" Lead="So viel steht jedem Agenten im Monat zu, je nach Abteilung und Dienstgrad."
+               Scene="@SettingsScenes.Desk(Rows.Select(r => Most == 0 ? 0 : (double)(r.Budget.BaseMonthly / Most)).ToList(), [])">
+    <SettingsTopics Topics="Divisions" Changed="k => _division = k" Context="topic">
+        <div class="mengen stufen" @key="topic">
+            <div class="reihe spaltenkopf" aria-hidden="true"><span></span><span>Im Monat ($)</span><span>Übertrag (%)</span></div>
+            @foreach (var (rank, budget) in Rows)
             {
-                var rows = _rows[division];
-                <MudTabPanel Text="@DivisionDisplay.Short(division)" Icon="@DivisionDisplay.Icon(division)">
-                    @* every field is needed, so phones get one card per rank instead of fewer columns; both bind the same rows *@
-                    <MudSimpleTable Dense="true" Striped="true" Class="noose-mobil-aus">
-                        <thead>
-                            <tr>
-                                <th>Dienstgrad</th>
-                                <th style="width:220px">Grundbudget ($)</th>
-                                <th style="width:180px">Übertrag (%)</th>
-                                <th style="text-align:right">Maximal im Monat</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var (rank, budget) in rows)
-                            {
-                                <tr>
-                                    <td>@RankDisplay.Name(rank, division)</td>
-                                    <td>
-                                        <MudNumericField T="decimal" @bind-Value="budget.BaseMonthly" Min="0" Variant="Variant.Outlined"
-                                                         Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="$"
-                                                         HideSpinButtons="true" />
-                                    </td>
-                                    <td>
-                                        <MudNumericField T="int" @bind-Value="budget.CarryOverPercent" Min="0" Max="100"
-                                                         Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                         Adornment="Adornment.End" AdornmentText="%" />
-                                    </td>
-                                    <td style="text-align:right">
-                                        @Money.Format(budget.BaseMonthly + FinancingMath.CarryOut(budget.BaseMonthly, budget.CarryOverPercent))
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
-                    <MudStack Spacing="2" Class="noose-nur-handy">
-                        @foreach (var (rank, budget) in rows)
-                        {
-                            <MudPaper Outlined="true" Class="pa-3">
-                                <MudText Typo="Typo.subtitle2" Class="mb-2">@RankDisplay.Name(rank, division)</MudText>
-                                <MudStack Spacing="2">
-                                    <MudNumericField T="decimal" @bind-Value="budget.BaseMonthly" Min="0" Variant="Variant.Outlined"
-                                                     Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="$"
-                                                     HideSpinButtons="true" Label="Grundbudget ($)" />
-                                    <MudNumericField T="int" @bind-Value="budget.CarryOverPercent" Min="0" Max="100"
-                                                     Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                     Adornment="Adornment.End" AdornmentText="%" Label="Übertrag (%)" />
-                                    <MudText Typo="Typo.body2">
-                                        Maximal im Monat:
-                                        @Money.Format(budget.BaseMonthly + FinancingMath.CarryOut(budget.BaseMonthly, budget.CarryOverPercent))
-                                    </MudText>
-                                </MudStack>
-                            </MudPaper>
-                        }
-                    </MudStack>
-                </MudTabPanel>
+                <div class="reihe" @key="rank">
+                    <label for="@($"b-{rank}")"><span class="t">@RankDisplay.Name(rank, Open)</span><span class="s">Höchstens @Money.Format(budget.BaseMonthly + FinancingMath.CarryOut(budget.BaseMonthly, budget.CarryOverPercent))</span></label>
+                    <NumberInput TValue="decimal" Class="menge" Id="@($"b-{rank}")" Value="budget.BaseMonthly" ValueChanged="v => budget.BaseMonthly = v" Min="0" Step="500" />
+                    <NumberInput TValue="int" Class="menge" Label="@($"Übertrag in Prozent, {RankDisplay.Name(rank, Open)}")" Value="budget.CarryOverPercent" ValueChanged="v => budget.CarryOverPercent = v" Min="0" Max="100" Step="5" />
+                </div>
             }
-        </MudTabs>
-
-        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="noose-kopf-umbruch">
-            <MudButton OnClick="ResetAsync" StartIcon="@Icons.Material.Filled.RestartAlt">Auf Standard zurücksetzen</MudButton>
-            <AuthorizeView Policy="@Policies.Leadership" Context="save">
-                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save"
-                           Disabled="_saving" OnClick="SaveAsync">Speichern</MudButton>
-            </AuthorizeView>
-        </MudStack>
-    }
-</MudStack>
+        </div>
+    </SettingsTopics>
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern kann das nur die Führung.">
+        <button type="button" class="leise" disabled="@Busy" @onclick="Reset">Standardwerte</button>
+    </SettingsBar>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Das Board gilt für seine Heimatabteilung. Ein eigenes Budget in der Personalakte schlägt den Wert hier.",
+        "Vom nicht genutzten Rest wandert der eingestellte Anteil in den Folgemonat, und nur dorthin, nicht weiter. „Höchstens“ ist das Budget mit dem größten möglichen Übertrag.",
+    ];
 
-    private bool _load = true;
-    private bool _saving;
-    private ClaimsPrincipal _user = default!;
-    private int _tab;
+    private static readonly IReadOnlyList<(string Key, string Name)> Divisions = DivisionDisplay.All.Select(d => (d.ToString(), DivisionDisplay.Short(d))).ToList();
+
+    private bool _mayEdit;
+    private string _division = Divisions[0].Key;
     // holdable ranks per division
     private Dictionary<Division, List<(Rank Rank, FinancingRankBudget Budget)>> _rows = new();
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        await ReloadAsync();
-    }
+    protected override string State => Shape(_rows.Select(d => d.Value.Select(r => new { r.Budget.BaseMonthly, r.Budget.CarryOverPercent })));
 
-    private async Task ReloadAsync()
-    {
-        _load = true;
-        // editable read: never from the cache, or the form would show a stale state
-        var config = await Config.GetEditableAsync();
-        Fill(config);
-        _load = false;
-    }
+    private Division Open => Enum.Parse<Division>(_division);
+
+    private IReadOnlyList<(Rank Rank, FinancingRankBudget Budget)> Rows => _rows.GetValueOrDefault(Open) ?? [];
+
+    private decimal Most => _rows.Values.SelectMany(r => r).Select(r => r.Budget.BaseMonthly).DefaultIfEmpty().Max();
+
+    protected override async Task PrepareAsync() => _mayEdit = (await Authorization.AuthorizeAsync(User, Policies.Leadership)).Succeeded;
+
+    // editable read: never from the cache, or the form would show a stale state
+    protected override async Task ReadAsync() => Fill(await Config.GetEditableAsync());
 
     private void Fill(FinancingBudgetConfig config)
         => _rows = DivisionDisplay.All.ToDictionary(division => division, division => RankDisplay.All
@@ -123,36 +60,18 @@
             })
             .ToList());
 
-    private void ResetAsync()
+    private void Reset()
     {
         Fill(FinancingBudgetConfig.Default());
-        Snackbar.Add("Standardwerte eingesetzt — noch nicht gespeichert.", Severity.Info);
+        Snackbar.Add("Standardwerte eingesetzt, noch nicht gespeichert.", Severity.Info);
     }
 
-    private async Task SaveAsync()
+    private Task SaveAsync() => RunAsync(() => Config.SaveAsync(new FinancingBudgetConfig
     {
-        _saving = true;
-        try
-        {
-            var config = new FinancingBudgetConfig
-            {
-                // ID as fallback
-                Ranks = _rows[Division.Id].ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget),
-                Divisions = _rows.ToDictionary(
-                    entry => FinancingBudgetConfig.DivisionKey(entry.Key),
-                    entry => entry.Value.ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget)),
-            };
-            await Config.SaveAsync(config, _user);
-            Snackbar.Add("Finanzierungs-Budgets gespeichert.", Severity.Success);
-            await ReloadAsync();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
+        // ID as fallback
+        Ranks = _rows[Division.Id].ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget),
+        Divisions = _rows.ToDictionary(
+            entry => FinancingBudgetConfig.DivisionKey(entry.Key),
+            entry => entry.Value.ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget)),
+    }, User), "Budgets gespeichert.");
 }

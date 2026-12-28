@@ -1,0 +1,50 @@
+@* The automatic releases, one line per kind of record. *@
+
+<div class="mengen regeln">
+    @foreach (var type in PartnerTabCatalog.All)
+    {
+        var state = States[type.TypeKey];
+        <div class="reihe" @key="type.TypeKey">
+            <label for="@($"{Prefix}-{type.TypeKey}")"><span class="t">@type.DisplayName</span></label>
+            <select class="feld" id="@($"{Prefix}-{type.TypeKey}")" value="@(state.Scope?.ToString() ?? string.Empty)" disabled="@Disabled" @onchange="e => Pick(state, e.Value as string)">
+                <option value="">Nur einzeln</option>
+                @foreach (var scope in PartnerRuleState.ScopesFor(type.TypeKey))
+                {
+                    <option value="@scope">@PartnerProfileDisplay.Name(scope)</option>
+                }
+            </select>
+            @if (state.Scope is not null && type.Tabs.Count > 0)
+            {
+                <label class="haken"><input type="checkbox" checked="@state.IncludesChildren" disabled="@Disabled" @onchange="e => Whole(state, e.Value is true)" /> Ganze Akte</label>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>One state per kind of record, edited in place.</summary>
+    [Parameter, EditorRequired] public Dictionary<string, PartnerRuleState> States { get; set; } = [];
+
+    /// <summary>Start of the ids, unique on the page.</summary>
+    [Parameter, EditorRequired] public string Prefix { get; set; } = string.Empty;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Task Pick(PartnerRuleState state, string? value)
+    {
+        state.Scope = Enum.TryParse<PartnerRuleScope>(value, out var scope) ? scope : null;
+        if (state.Scope is null)
+        {
+            state.IncludesChildren = false;
+        }
+        return Changed.InvokeAsync();
+    }
+
+    private Task Whole(PartnerRuleState state, bool on)
+    {
+        state.IncludesChildren = on;
+        return Changed.InvokeAsync();
+    }
+}
