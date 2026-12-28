@@ -1,0 +1,134 @@
+@* The documents of the library; the one pointed at lies on the stage as a sheet. *@
+@inject IDocumentService Documents
+@inject IMentionService Mentions
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="DocumentListItem" TFilter="LibraryFilter" TExtras="DocumentListItem" Kind="_kind" Title="Was willst du nachlesen?"
+                    Placeholder="Titel oder Kategorie" FirstText="Noch keine Dokumente. Leg das erste an." Version="@_version.ToString()"
+                    Pages="Pages" Beside="@(_mayPin ? Pin : null)">
+        <Lead>@DocumentRules.Sentence(_items, _partner, DateTime.UtcNow)</Lead>
+        <Actions Context="list">
+            <AuthorizeView Policy="@Policies.DocumentAuthor" Context="schreib">
+                <a class="knopf zwei" href="@($"{DocumentRules.Address}/neu")">Neues Dokument</a>
+            </AuthorizeView>
+            @if (_mayImport)
+            {
+                <MoreMenu Down="true">
+                    <button type="button" @onclick="ImportAsync">Aus Google holen</button>
+                </MoreMenu>
+            }
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    /// <summary>The library's pages beside each other.</summary>
+    [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private MemoryListKind<DocumentListItem, LibraryFilter>? _kind;
+    private List<DocumentListItem> _items = [];
+    private readonly Dictionary<string, string?> _openings = new(StringComparer.Ordinal);
+    private bool _partner;
+    private bool _mayImport;
+    private bool _mayPin;
+    private bool _busy;
+    private int _version;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _partner = User.IsPartner();
+        // mirrors the import service: partners author documents but never make the server fetch
+        _mayImport = User.MayWrite() && User.IsInternalAgent();
+        _mayPin = User.IsLeadership() && User.MayWrite();
+        await LoadAsync();
+        _kind = new MemoryListKind<DocumentListItem, LibraryFilter>
+        {
+            EntityType = nameof(Document),
+            Plural = "Dokumente",
+            NoneFound = "Dazu gibt es kein Dokument",
+            NoneReleased = "Für Ihre Behörde wurde noch kein Dokument freigegeben.",
+            Orders = DocumentRules.Orders,
+            Everything = new(),
+            Presets = DocumentRules.Presets(_items),
+            Pairs = filter => [("filter", filter.Show), ("kategorie", filter.Category), ("freigabe", filter.Level?.ToString())],
+            Read = query => new(QueryState.Read(query, "filter") == DocumentRules.Pinned ? DocumentRules.Pinned : null, QueryState.Read(query, "kategorie"),
+                ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), User)),
+            Pick = filter => LibraryFilterDialog.ShowAsync(DialogService, filter, DocumentRules.Categories(_items.Select(i => i.Category)),
+                ClearanceScope.From(User).ReadableOptions()),
+            Source = (filter, search, order, _) => Task.FromResult(
+                DocumentRules.Ordered(_items.Where(i => DocumentRules.Matches(i, filter, search)), order)),
+            Prepare = LoadOpeningsAsync,
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(DocumentRules.Presets(_items)
+                .ToDictionary(p => p.Key, p => _items.Count(i => DocumentRules.Matches(i, p.Filter, null)), StringComparer.Ordinal)),
+            Id = item => item.Id,
+            View = (item, order) => DocumentRules.View(item, order, _openings.GetValueOrDefault(item.Id), _partner),
+        };
+    }
+
+    private async Task LoadAsync()
+        => _items = await Documents.GetListAsync(DocumentViewerScope.From(User), partnerAgency: User.GetPartnerAgency(), partnerAgentId: User.GetAgentId());
+
+    // the sheets of the rows about to show, in one query
+    private async Task LoadOpeningsAsync(IReadOnlyList<DocumentListItem> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var missing = page.Select(i => i.Id).Where(id => !_openings.ContainsKey(id)).ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+        var found = await Documents.GetOpeningsAsync(missing, DocumentViewerScope.From(User), cancellationToken, User.GetPartnerAgency(), User.GetAgentId());
+        var lines = await MentionWords.LinesAsync(Mentions, missing.Select(id => DocumentRules.Opening(found.GetValueOrDefault(id))).ToList(), scope, cancellationToken);
+        for (var i = 0; i < missing.Count; i++)
+        {
+            _openings[missing[i]] = lines[i];
+        }
+    }
+
+    private RenderFragment<DocumentListItem> Pin => item => __builder =>
+    {
+        <button class="leise zurueck bei-bedarf" type="button" disabled="@_busy" aria-label="@($"{item.Title} {(item.Pinned ? "lösen" : "anpinnen")}")"
+                @onclick="() => PinAsync(item)">@(item.Pinned ? "Lösen" : "Anpinnen")</button>
+    };
+
+    private async Task PinAsync(DocumentListItem item)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Documents.PinSetAsync(item.Id, !item.Pinned, User);
+            await LoadAsync();
+            _version++;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (await GoogleImportDialog.ShowAsync(DialogService, User) is { } id)
+        {
+            Snackbar.Add("Dokument importiert.", Severity.Success);
+            Nav.NavigateTo(DocumentRules.AddressOf(id));
+        }
+    }
+}

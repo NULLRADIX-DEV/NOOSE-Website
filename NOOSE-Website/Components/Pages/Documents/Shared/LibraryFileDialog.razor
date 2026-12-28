@@ -1,90 +1,85 @@
 @* Upload/edit dialog for the file library. Editing changes only metadata, not the file. *@
 @implements IDisposable
+@using NOOSE_Website.Models.Library
 @inject ILibraryService LibraryService
 @inject ILibraryStorageService Storage
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject ILogger<LibraryFileDialog> Logger
 
-<MudDialog>
+<MudDialog AriaLabelledBy="blatt-datei">
     <DialogContent>
-        <MudStack Spacing="3">
+        <div class="nr">
+            <h2 id="blatt-datei">@(IsProcessing ? "Datei ändern" : "Dateien hochladen")</h2>
             @if (!IsProcessing)
             {
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
-                    <PasteImageButton OnPasted="@(p => FilesSelected([p.ToBrowserFile()]))" MaxBytes="Storage.MaxBytes"
-                                      IsAllowedType="Storage.IsAllowedType" Disabled="_busy" />
+                <p class="muted">PDF, Bilder, Office-Dokumente, Text oder ZIP, höchstens @(Storage.MaxBytes / (1024 * 1024)) MB je Datei.</p>
+                <div class="taten" data-einfuegen-zone="1">
                     <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="@MaxFiles"
                                    Disabled="_busy">
                         <CustomContent>
-                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
-                                       OnClick="@context.OpenFilePickerAsync">
-                                @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? "1 Datei gewählt" : $"{_files.Count} Dateien gewählt"))
-                            </MudButton>
+                            <button type="button" class="knopf zwei" disabled="@_busy" @onclick="@context.OpenFilePickerAsync">@(_files.Count == 0 ? "Dateien wählen" : "Weitere wählen")</button>
                         </CustomContent>
                         <SelectedTemplate />
                     </MudFileUpload>
-                    @foreach (var file in _files)
-                    {
-                        <MudChip T="string" Size="Size.Small" Class="noose-chip-umbruch" Disabled="_busy"
-                                 OnClose="@(() => RemoveFile(file))">@file.Name</MudChip>
-                    }
-                </MudStack>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Erlaubt: PDF, Bilder, Office-Dokumente, Text, ZIP – max. @(Storage.MaxBytes / (1024 * 1024)) MB.
-                </MudText>
+                    <PasteImageButton OnPasted="@(p => FilesSelected([p.ToBrowserFile()]))" MaxBytes="Storage.MaxBytes"
+                                      IsAllowedType="Storage.IsAllowedType" Disabled="_busy" AsPlain="true" />
+                </div>
+                @if (_files.Count > 0)
+                {
+                    <ul class="eintraege gewaehlt">
+                        @foreach (var file in _files)
+                        {
+                            <li @key="file" class="mit-mehr">
+                                <div class="eintrag"><span class="t">@file.Name</span><span class="m">@FileRules.Size(file.Size)</span></div>
+                                <button type="button" class="leise" disabled="@_busy" aria-label="@($"{file.Name} weglassen")" @onclick="() => RemoveFile(file)">Weglassen</button>
+                            </li>
+                        }
+                    </ul>
+                }
                 @if (_warning is not null)
                 {
-                    <MudAlert Severity="Severity.Warning" Dense="true">@_warning</MudAlert>
+                    <p role="alert">@_warning</p>
                 }
                 @if (_busy && _current is not null)
                 {
-                    <div role="status">
-                        <MudText Typo="Typo.body2">Datei @(_index + 1) von @_files.Count wird hochgeladen: @_current</MudText>
-                        <MudProgressLinear Value="@(100.0 * _index / _files.Count)" Indeterminate="@(_files.Count == 1)"
-                                           Color="Color.Primary" Rounded="true" Class="mt-1" />
-                    </div>
+                    <p role="status">Datei @(_index + 1) von @_files.Count wird hochgeladen: @_current</p>
                 }
                 @if (_failures.Count > 0)
                 {
-                    <MudAlert Severity="Severity.Error" Dense="true">
+                    <div role="alert">
                         @if (_uploaded > 0)
                         {
-                            <div>@(_uploaded == 1 ? "1 Datei ist angekommen." : $"{_uploaded} Dateien sind angekommen.")</div>
+                            <p>@(_uploaded == 1 ? "1 Datei ist angekommen." : $"{_uploaded} Dateien sind angekommen.")</p>
                         }
                         @foreach (var failure in _failures)
                         {
-                            <div>„@failure.File.Name“: @failure.Message</div>
+                            <p>„@failure.File.Name“: @failure.Message</p>
                         }
-                    </MudAlert>
+                    </div>
                 }
             }
             @if (IsProcessing || _files.Count <= 1)
             {
-                <MudTextField @bind-Value="_title" Label="Titel" Variant="Variant.Outlined" Required="true" Disabled="_busy"
-                              RequiredError="Titel ist erforderlich" />
+                <label class="zeig" for="d-titel">Titel</label>
+                <input class="feld" id="d-titel" autocomplete="off" disabled="@_busy" @bind="_title" @bind:event="oninput" />
             }
             else
             {
-                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                    @_files.Count Dateien – Titel je Datei = Dateiname; Kategorie und Freigabestufe gelten für alle.
-                </MudAlert>
+                <p class="muted">Jede Datei heißt wie ihr Dateiname. Kategorie und Freigabe gelten für alle @_files.Count.</p>
             }
-            <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined" Disabled="_busy"
-                          Placeholder="z. B. Formular, SOP, Vorlage" />
+            <label class="zeig" for="d-kategorie">Kategorie</label>
+            <input class="feld" id="d-kategorie" autocomplete="off" placeholder="Formular, Merkblatt, Vorlage" disabled="@_busy" @bind="_category" @bind:event="oninput" />
             @if (Clearance.HasChoice)
             {
-                <ClearancePicker @bind-Value="_classification" Draft="Clearance" Disabled="_busy" HelperText="Bestimmt, wer die Datei sehen darf." />
+                <ClearancePicker @bind-Value="_classification" Draft="Clearance" Disabled="_busy" HelperText="Bestimmt, wer die Datei sehen darf." Class="mt-5" />
             }
-        </MudStack>
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@(_busy || SaveDisabled)" @onclick="SaveAsync">@(IsProcessing ? "Speichern" : "Hochladen")</button>
+                <button type="button" class="leise" disabled="@_busy" @onclick="Cancel">@(_uploaded > 0 ? "Schließen" : "Abbrechen")</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_busy">@(_uploaded > 0 ? "Schließen" : "Abbrechen")</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                   Disabled="@(_busy || SaveDisabled)">
-            Speichern
-        </MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -301,8 +296,7 @@
             { x => x.User, user },
         };
         // no unseen upload
-        var reference = await dialog.ShowAsync<LibraryFileDialog>("Dateien hochladen", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = false });
+        var reference = await dialog.ShowAsync<LibraryFileDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: int uploaded } ? uploaded : 0;
     }
@@ -317,8 +311,7 @@
             { x => x.User, user },
             { x => x.Preset, preset },
         };
-        var reference = await dialog.ShowAsync<LibraryFileDialog>("Datei bearbeiten", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var reference = await dialog.ShowAsync<LibraryFileDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: Result e } ? e : null;
     }

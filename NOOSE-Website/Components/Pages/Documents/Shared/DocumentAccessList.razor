@@ -1,70 +1,36 @@
-@* Access list: who can see this document, with per-agent revoke/restore. *@
+@* Who can read this document, with the access of single agents taken away and given back. *@
 @implements IAsyncDisposable
 @inject IDocumentAccessService AccessService
 @inject DocumentAccessBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
-<MudPaper Class="pa-4" Elevation="1">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
-        <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Primary" />
-        <MudText Typo="Typo.subtitle2">Einsichtsliste (@_entries.Count)</MudText>
-    </MudStack>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-        Agenten mit Zugriff auf dieses Dokument. Zugriff kann gezielt entzogen werden.
-    </MudText>
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_entries.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein interner Agent hat Zugriff.</MudText>
-    }
-    else
-    {
-        @if (_revokedCount > 0)
+@if (_load && _entries.Count == 0)
+{
+    <BlankLines Count="6" />
+}
+else if (_entries.Count == 0)
+{
+    <p class="lead muted">Kein interner Agent hat Zugriff.</p>
+}
+else
+{
+    <p class="kern">@Sentence</p>
+    <div class="suche">
+        <label class="visually-hidden" for="e-agent">Agent suchen</label>
+        <input class="feld" id="e-agent" type="search" autocomplete="off" placeholder="Agent oder Dienstgrad" @bind="_search" @bind:event="oninput" />
+    </div>
+    <ul class="eintraege">
+        @for (var i = 0; i < Shown.Count; i++)
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">@_revokedCount entzogen</MudText>
+            var entry = Shown[i];
+            <Entry @key="entry.AgentId" Item="@Line(entry)" Index="i" Tools="@Tool(entry)" />
         }
-        <div style="max-height:420px; overflow-y:auto;">
-            <MudStack Spacing="0">
-                @foreach (var e in _entries)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
-                              Class="@(e.Excluded ? "py-1 mud-text-disabled" : "py-1")">
-                        <div>
-                            <MudText Typo="Typo.body2" Style="@(e.Excluded ? "text-decoration:line-through;" : null)">
-                                <AgentLink Id="@e.AgentId" Name="@e.Codename" />
-                                @if (_realNames.Of(e.AgentId, e.RealName, e.Unit) is { } shownRealName)
-                                {
-                                    <span class="mud-text-secondary"> (@shownRealName)</span>
-                                }
-                            </MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@RankDisplay.Name(e.Rank)</MudText>
-                        </div>
-                        @if (e.Excluded)
-                        {
-                            <MudTooltip Text="Zugriff wiederherstellen">
-                                <MudIconButton Icon="@Icons.Material.Filled.Restore" Color="Color.Success" Size="Size.Small"
-                                               Disabled="_busy" OnClick="@(() => RestoreAsync(e.AgentId))"
-                                               aria-label="Zugriff wiederherstellen" />
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <MudTooltip Text="Zugriff entziehen">
-                                <MudIconButton Icon="@Icons.Material.Filled.DoNotDisturbOn" Color="Color.Error" Size="Size.Small"
-                                               Disabled="_busy" OnClick="@(() => RevokeAsync(e.AgentId))"
-                                               aria-label="Zugriff entziehen" />
-                            </MudTooltip>
-                        }
-                    </MudStack>
-                }
-            </MudStack>
-        </div>
+    </ul>
+    @if (Shown.Count == 0)
+    {
+        <p class="lead muted">Niemand mit diesem Namen hat Zugriff.</p>
     }
-</MudPaper>
+}
 
 @code {
     [Parameter, EditorRequired] public string DocumentId { get; set; } = default!;
@@ -72,10 +38,48 @@
 
     private bool _load = true;
     private bool _busy;
+    private string _search = string.Empty;
     private RealNameScope _realNames;
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<DocumentAccessEntry> _entries = new List<DocumentAccessEntry>();
-    private int _revokedCount;
+
+    // whose access was taken stands first
+    private List<DocumentAccessEntry> Shown => _entries
+        .Where(e => string.IsNullOrWhiteSpace(_search) || new[] { e.Codename, RankDisplay.Name(e.Rank), RealName(e) }
+            .Any(v => v?.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase) == true))
+        .OrderByDescending(e => e.Excluded)
+        .ToList();
+
+    private string Sentence
+    {
+        get
+        {
+            var revoked = _entries.Count(e => e.Excluded);
+            var readers = _entries.Count - revoked;
+            var words = readers == 1 ? "1 Agent darf es lesen" : $"{readers} Agenten dürfen es lesen";
+            return revoked == 0 ? $"{words}." : $"{words}, {revoked} {(revoked == 1 ? "wurde" : "wurden")} ausgeschlossen.";
+        }
+    }
+
+    private string? RealName(DocumentAccessEntry entry) => _realNames.Of(entry.AgentId, entry.RealName, entry.Unit);
+
+    private EntryView Line(DocumentAccessEntry entry)
+        => new(entry.Codename, entry.Excluded ? "Ausgeschlossen" : RankDisplay.Name(entry.Rank), RealName(entry), Scene: Scenes.Figure(entry.Excluded ? "schloss" : "auge"))
+        {
+            Agents = NamedAgent.Of(entry.AgentId, entry.Codename),
+        };
+
+    private RenderFragment Tool(DocumentAccessEntry entry) => __builder =>
+    {
+        @if (entry.Excluded)
+        {
+            <button type="button" class="leise" disabled="@_busy" aria-label="@($"{entry.Codename} wieder lesen lassen")" @onclick="() => RestoreAsync(entry.AgentId)">Zurückgeben</button>
+        }
+        else
+        {
+            <button type="button" class="leise" disabled="@_busy" aria-label="@($"{entry.Codename} ausschließen")" @onclick="() => RevokeAsync(entry.AgentId)">Ausschließen</button>
+        }
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -91,7 +95,6 @@
         try
         {
             _entries = await AccessService.GetAccessListAsync(DocumentId, _user);
-            _revokedCount = _entries.Count(e => e.Excluded);
         }
         catch (Exception ex)
         {
@@ -117,32 +120,19 @@
         });
     }
 
-    private async Task RevokeAsync(string agentId)
-    {
-        _busy = true;
-        try
-        {
-            await AccessService.RevokeAsync(DocumentId, agentId, _user);
-            Snackbar.Add("Zugriff entzogen.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+    private Task RevokeAsync(string agentId)
+        => ChangeAsync(() => AccessService.RevokeAsync(DocumentId, agentId, _user), "Zugriff entzogen.");
 
-    private async Task RestoreAsync(string agentId)
+    private Task RestoreAsync(string agentId)
+        => ChangeAsync(() => AccessService.RestoreAsync(DocumentId, agentId, _user), "Zugriff wiederhergestellt.");
+
+    private async Task ChangeAsync(Func<Task> change, string done)
     {
         _busy = true;
         try
         {
-            await AccessService.RestoreAsync(DocumentId, agentId, _user);
-            Snackbar.Add("Zugriff wiederhergestellt.", Severity.Success);
+            await change();
+            Snackbar.Add(done, Severity.Success);
             await LoadAsync();
         }
         catch (Exception ex)

@@ -1,0 +1,63 @@
+@* "Genauer filtern" of the library: a category and a level, for documents and files alike. *@
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    @if (Categories.Count > 0)
+    {
+        <label class="zeig" for="f-kategorie">Kategorie</label>
+        <select class="feld" id="f-kategorie" @bind="_category">
+            <option value="">Alle</option>
+            @foreach (var category in Categories)
+            {
+                <option value="@category">@category</option>
+            }
+        </select>
+    }
+    @if (Levels.Count > 1)
+    {
+        <ChoiceChips Label="Freigabe" Choices="FilterChoices.Levels(Levels)" @bind-Value="_level" />
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public LibraryFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Categories { get; set; } = [];
+
+    /// <summary>Clearance levels this viewer can read.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DocumentClassification> Levels { get; set; } = [];
+
+    /// <summary>Receives the chosen filters before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<LibraryFilter> Picked { get; set; } = default!;
+
+    private string _category = string.Empty;
+    private string _level = string.Empty;
+
+    protected override void OnInitialized() => (_category, _level) = (Filter.Category ?? string.Empty, Filter.Level?.ToString() ?? string.Empty);
+
+    private Task<bool> SaveAsync()
+    {
+        Picked(Filter with
+        {
+            Category = _category.Length == 0 ? null : _category,
+            Level = Enum.TryParse<DocumentClassification>(_level, out var level) ? level : null,
+        });
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null when cancelled.</summary>
+    public static async Task<LibraryFilter?> ShowAsync(IDialogService dialog, LibraryFilter filter, IReadOnlyList<string> categories,
+        IReadOnlyList<DocumentClassification> levels)
+    {
+        LibraryFilter? picked = null;
+        var parameters = new DialogParameters<LibraryFilterDialog>
+        {
+            { x => x.Filter, filter },
+            { x => x.Categories, categories },
+            { x => x.Levels, levels },
+            { x => x.Picked, value => picked = value },
+        };
+        var reference = await dialog.ShowAsync<LibraryFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}
