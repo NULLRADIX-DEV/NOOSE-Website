@@ -6,6 +6,7 @@ using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Personnel;
+using NOOSE_Website.Models.Tests;
 using NOOSE_Website.Models.WantedDesk;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
@@ -222,6 +223,16 @@ public sealed class SectionPoliciesTests
             SectionPolicies.ByRoute[StaffPages.Address].Keys.Order());
         // the ranking is closed to who is no agent of the house
         Assert.False(StaffPages.Offered(StaffPages.Ranking, ClaimsPrincipalBuilder.Anonymous()));
+    }
+
+    [Fact]
+    public void The_guarded_pages_of_the_tests_are_closed_by_their_page_model()
+    {
+        var ordinary = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).Build();
+
+        Assert.Equal(TestPages.Tabs.Where(tab => !TestPages.Offered(tab, ordinary)).Order(), SectionPolicies.ByRoute[TestPages.Address].Keys.Order());
+        Assert.All(TestPages.Tabs, tab => Assert.Contains(tab, MergedPageSections.BySiblings[TestPages.Address]));
+        Assert.All(SectionPolicies.ByRoute[TestPages.Address].Keys, tab => Assert.Equal(TestPages.Mine, TestPages.Known(tab, ordinary)));
     }
 
     [Fact]
