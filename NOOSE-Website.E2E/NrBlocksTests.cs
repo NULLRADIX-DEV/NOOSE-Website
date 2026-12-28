@@ -6,13 +6,10 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class NrBlocksTests(E2EFixture fixture)
 {
-    // a page without blocks of its own
-    private const string Route = "/einstellungen";
-
     private async Task<IPage> OpenAsync(int width, int height)
     {
         var page = await fixture.NewPageAsync(width, height);
-        await RecordLinks.OpenAsync(page, Route);
+        await RecordLinks.OpenEmptyAsync(page);
         return page;
     }
 

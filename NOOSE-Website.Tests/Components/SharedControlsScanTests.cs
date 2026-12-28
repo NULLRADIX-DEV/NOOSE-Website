@@ -6,13 +6,6 @@ namespace NOOSE_Website.Tests.Components;
 /// <summary>Every choice, number, date and menu comes from the shared controls.</summary>
 public sealed class SharedControlsScanTests
 {
-    // still MudBlazor's own field; the list only gets shorter
-    private static readonly string[] MudNumbers =
-    [
-        "Components/Common/Shared/PublicTemplateDialog.razor", "Components/Common/Shared/WarnhinweisDialog.razor",
-        "Components/Pages/Admin/",
-    ];
-
     private static string Project([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
@@ -33,7 +26,7 @@ public sealed class SharedControlsScanTests
     {
         Assert.True(Pages.Value.Count > 400, $"nur {Pages.Value.Count} Dateien gelesen");
         Assert.Empty(With(@"type=""number"""));
-        Assert.Empty(With(@"<MudNumericField\b", MudNumbers));
+        Assert.Empty(With(@"<MudNumericField\b"));
     }
 
     [Fact]

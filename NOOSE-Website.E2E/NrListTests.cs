@@ -7,8 +7,7 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class NrListTests(E2EFixture fixture)
 {
-    // a page without a list or search field of its own
-    private const string Route = "/einstellungen";
+    private const string Route = RecordLinks.PlainPage;
 
     private const string Rows = """
         <input id="q" type="search">
@@ -49,7 +48,7 @@ public sealed class NrListTests(E2EFixture fixture)
     private async Task<IPage> OpenAsync(string rows = Rows)
     {
         var page = await fixture.NewPageAsync(1440, 900);
-        await RecordLinks.OpenAsync(page, Route);
+        await RecordLinks.OpenEmptyAsync(page);
         await page.WaitForFunctionAsync("() => document.querySelector('#uhr')?.hasAttribute('data-partikel')", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
         await page.EvaluateAsync(Inject, rows);

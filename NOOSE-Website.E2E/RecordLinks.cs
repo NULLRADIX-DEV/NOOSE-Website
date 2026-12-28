@@ -5,11 +5,31 @@ namespace NOOSE_Website.E2E;
 /// <summary>Opening a route and finding the first record a list leads to, shared by the browser tests.</summary>
 public static class RecordLinks
 {
+    /// <summary>The page of the shell the tests empty and fill with their own elements.</summary>
+    public const string PlainPage = "/leitung";
+
+    // the stage counts chapters and scenes, seen or not
+    private const string EmptyScript = """
+        () => {
+          const main = document.getElementById('inhalt');
+          for (const box of main.querySelectorAll('.kapitel')) box.classList.remove('kapitel');
+          for (const drawn of main.querySelectorAll('[data-szene]')) drawn.removeAttribute('data-szene');
+          for (const part of main.children) part.style.display = 'none';
+        }
+        """;
+
     /// <summary>Opens a route and waits until the page has settled (network idle plus 1.5 s for the circuit).</summary>
     public static async Task OpenAsync(IPage page, string route)
     {
         await page.GotoAsync(route, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
         await page.WaitForTimeoutAsync(1500);
+    }
+
+    /// <summary>Opens a live page of the shell and takes its own content away; every rebuilt page has scenes and lists of its own.</summary>
+    public static async Task OpenEmptyAsync(IPage page)
+    {
+        await OpenAsync(page, PlainPage);
+        await page.EvaluateAsync(EmptyScript);
     }
 
     /// <summary>Waits until the address is the wanted one.</summary>

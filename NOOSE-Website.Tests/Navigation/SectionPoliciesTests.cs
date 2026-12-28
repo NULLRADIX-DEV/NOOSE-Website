@@ -162,7 +162,7 @@ public sealed class SectionPoliciesTests
         var pages = RailPages();
 
         // no empty scan
-        foreach (var route in new[] { "/einstellungen" })
+        foreach (var route in new[] { "/bewerbungen" })
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }
@@ -222,6 +222,17 @@ public sealed class SectionPoliciesTests
         Assert.Equal(WantedPages.InternalOnly.Order(), SectionPolicies.ByRoute["/fahndung"].Keys.Order());
         Assert.All(SectionPolicies.ByRoute["/fahndung"].Values, policy => Assert.Equal(Policies.InternalAgent, policy));
         Assert.All(WantedPages.InternalOnly, tab => Assert.Equal(WantedPages.Board, WantedPages.Known(tab, internalAgent: false)));
+    }
+
+    [Fact]
+    public async Task The_guarded_sections_of_the_settings_are_closed_by_their_page_model()
+    {
+        var open = await SettingsPages.OpenAsync(_ => Task.FromResult(false));
+        var guarded = SectionPolicies.ByRoute[SettingsPages.Address].Keys.ToList();
+
+        Assert.NotEmpty(guarded);
+        Assert.Equal(guarded.Order(), SettingsPages.All.Select(e => e.Slug).Except(open).Order());
+        Assert.All(guarded, slug => Assert.Null(SettingsPages.Known(slug, open)));
     }
 
     [Fact]

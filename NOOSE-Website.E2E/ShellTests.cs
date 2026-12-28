@@ -128,7 +128,7 @@ public sealed class ShellTests(E2EFixture fixture)
 
     // plain request, no script; record pages load in the circuit only
     [E2ETheory]
-    [InlineData("/einstellungen?tab=discord", "/einstellungen?tab=discord")]
+    [InlineData("/einstellungen?tab=tags", "/einstellungen?tab=tags")]
     [InlineData("/administration", "/administration")]
     [InlineData("/administration/agents", "/administration/agents")]
     public async Task Side_list_is_there_before_any_script(string route, string current)
@@ -480,7 +480,7 @@ public sealed class ShellTests(E2EFixture fixture)
             Assert.True(await page.EvaluateAsync<bool>("() => matchMedia('(prefers-reduced-motion: reduce)').matches"),
                 "der Test läuft nicht mit angeforderter reduzierter Bewegung");
             // a page with the section rail, which fades between its sections
-            await RecordLinks.OpenAsync(page, "/einstellungen");
+            await RecordLinks.OpenAsync(page, "/bewerbungen");
             await page.Locator(SideTabs).First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 });
             await page.EvaluateAsync("""
                 () => {

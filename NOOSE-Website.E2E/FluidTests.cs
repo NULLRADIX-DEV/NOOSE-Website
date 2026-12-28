@@ -89,12 +89,19 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/einstellungen?tab=oeffentliche-seiten");
+            await RecordLinks.OpenEmptyAsync(page);
+            // the table comes by hand, the rebuilt pages have none
+            await page.EvaluateAsync("""
+                () => {
+                  const box = document.createElement('div');
+                  const row = name => `<tr class="mud-table-row"><td class="mud-table-cell">${name}</td><td class="mud-table-cell">Entwurf</td></tr>`;
+                  box.innerHTML = `<table class="mud-table-root"><tbody class="mud-table-body">${row('Eins')}${row('Zwei')}${row('Drei')}</tbody></table>`;
+                  document.getElementById('inhalt').prepend(box);
+                }
+                """);
             var rows = page.Locator(".mud-table-body tr");
-            await rows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             await page.WaitForTimeoutAsync(500);
             var first = await rows.First.InnerTextAsync();
-            // the demo has too few rows for a second page: the body gets new ones by hand
             await page.EvaluateAsync("""
                 () => {
                   const body = document.querySelector('.mud-table-body');

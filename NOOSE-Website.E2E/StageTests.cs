@@ -5,13 +5,13 @@ using Microsoft.Playwright;
 namespace NOOSE_Website.E2E;
 
 /// <summary>
-/// Particle stage and clock. The tests put their own elements into the content of a page without scenes and open the
+/// Particle stage and clock. The tests put their own elements into the emptied content of a page and open the
 /// column the way the layout does.
 /// </summary>
 [Collection(E2ECollection.Name)]
 public sealed class StageTests(E2EFixture fixture)
 {
-    private const string Route = "/einstellungen";
+    private const string Route = RecordLinks.PlainPage;
     private const string Photo = "/e2e-foto.svg";
 
     private const string PhotoRow =
@@ -110,7 +110,7 @@ public sealed class StageTests(E2EFixture fixture)
             ContentType = "image/svg+xml",
             Body = """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#ff0000"/></svg>""",
         }));
-        await RecordLinks.OpenAsync(page, Route);
+        await RecordLinks.OpenEmptyAsync(page);
         await ReadyAsync(page);
         return page;
     }
