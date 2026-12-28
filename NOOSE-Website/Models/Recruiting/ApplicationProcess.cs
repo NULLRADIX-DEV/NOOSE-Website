@@ -2,6 +2,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
+using NOOSE_Website.Models.Tests;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Recruiting;
@@ -94,7 +95,7 @@ public static class ApplicationProcess
         {
             test.IsActive ? null : "Inaktiv.",
             $"Verwendung: {TestUsageDisplay.Name(test.Usage)}.",
-            $"{Count(row.MaxPoints, "Punkt", "Punkte")}.",
+            $"Punkte je Versuch: {TestWords.Attainable(row.LeastPoints, row.MaxPoints)}.",
             test.Description,
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
         return new EntryView(test.Title, questions, $"{time}, {pass}", more, $"/bewerbungs-tests/{test.Id}",
@@ -202,21 +203,11 @@ public static class ApplicationProcess
     }
 
     /// <summary>How many questions one attempt gets under the rules; all of them without any.</summary>
-    public static int Drawn(IReadOnlyList<DrawRuleSpec> rules, IReadOnlyList<TestQuestionEdit> questions)
-    {
-        if (rules.Count == 0)
-        {
-            return questions.Count;
-        }
-        var pool = TestQuestionChecks.Candidates(questions);
-        // categories first
-        var taken = rules.Where(r => !r.IsAny).Sum(r => Math.Min(r.Count, TestQuestionDraw.Available(pool, r.Category)));
-        foreach (var rule in rules.Where(r => r.IsAny))
-        {
-            taken += Math.Min(rule.Count, Math.Max(0, TestQuestionDraw.Available(pool, null) - taken));
-        }
-        return taken;
-    }
+    public static int Drawn(IReadOnlyList<DrawRuleSpec> rules, IReadOnlyList<TestQuestionEdit> questions) => Worth(rules, questions).Count;
+
+    /// <summary>Questions and points of one attempt under the rules.</summary>
+    public static DrawWorth Worth(IReadOnlyList<DrawRuleSpec> rules, IReadOnlyList<TestQuestionEdit> questions)
+        => TestQuestionDraw.Worth(TestQuestionChecks.Candidates(questions).Zip(questions, (c, q) => (c, q.Question.Points)).ToList(), rules);
 
     /// <summary>The facts above the question pool.</summary>
     public static IReadOnlyList<FactView> TestFacts(TestEditModel model, string? module)
@@ -225,16 +216,17 @@ public static class ApplicationProcess
         var total = model.Questions.Count;
         var specs = model.DrawRules.Select(r => new DrawRuleSpec(r.Category, r.DrawCount)).ToList();
         var locked = TestLockRules.Labels(TestLockRules.Parse(test.BlockedPages));
+        var worth = Worth(specs, model.Questions);
         var drawn = specs.Count == 0 ? "Alle Fragen" : specs is [{ IsAny: true }] ? "Zufällig" : "Zufällig je Kategorie";
         return
         [
-            new("Fragen je Versuch", model.IsPool ? $"{Drawn(specs, model.Questions)} von {total}" : $"{total}"),
+            new("Fragen je Versuch", model.IsPool ? $"{worth.Count} von {total}" : $"{total}"),
             new("Zeit", test.TimeLimitMinutes is { } minutes ? $"{minutes} Minuten" : "Unbegrenzt"),
             new("Bestanden ab", test.PassPercent is { } percent ? $"{percent} %" : "Ohne Grenze"),
             new("Gezogen", drawn),
             new("Verwendung", TestUsageDisplay.Name(test.Usage)),
             new("Gesperrt im Test", TestUsageDisplay.ForAgents(test.Usage) ? (locked.Count == 0 ? "Nichts" : string.Join(", ", locked)) : null),
-            new("Punkte", $"{model.Questions.Sum(q => q.Question.Points)}"),
+            new("Punkte je Versuch", TestWords.Attainable(worth.Least, worth.Most)),
             new("Vergabe", test.IsActive ? "Aktiv" : "Inaktiv"),
             new("Ausbildungsmodul", TestUsageDisplay.ForAgents(test.Usage) ? module : null),
         ];

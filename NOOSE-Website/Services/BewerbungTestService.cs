@@ -38,19 +38,27 @@ public class BewerbungTestService(
         var tests = await db.BewerbungTests.AsNoTracking()
             .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
             .ToListAsync(cancellationToken);
-        var questions = await db.BewerbungTestQuestions.AsNoTracking()
-            .GroupBy(q => q.TestId)
-            .Select(g => new { g.Key, Count = g.Count(), Points = g.Sum(q => q.Points) })
-            .ToDictionaryAsync(g => g.Key, cancellationToken);
-        var draws = await db.BewerbungTestDrawRules.AsNoTracking()
-            .GroupBy(r => r.TestId)
-            .Select(g => new { g.Key, Count = g.Sum(r => r.DrawCount) })
-            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
-        return tests.Select(t => new TestCatalogRow(t,
-                questions.GetValueOrDefault(t.Id)?.Count ?? 0,
-                questions.GetValueOrDefault(t.Id)?.Points ?? 0,
-                draws.TryGetValue(t.Id, out var drawn) ? drawn : null))
-            .ToList();
+        // the draw decides what an attempt can bring
+        var questions = (await db.BewerbungTestQuestions.AsNoTracking()
+                .Select(q => new
+                {
+                    q.TestId, q.Id, q.Category, q.Type, q.CorrectYesNo, q.Points,
+                    Keyed = db.BewerbungTestOptions.Any(o => o.QuestionId == q.Id && o.IsCorrect),
+                })
+                .ToListAsync(cancellationToken))
+            .ToLookup(q => q.TestId, q => (Question: new DrawCandidate(q.Id, q.Category, TestQuestionChecks.Drawable(q.Type, q.Keyed, q.CorrectYesNo)), q.Points),
+                StringComparer.Ordinal);
+        var draws = (await db.BewerbungTestDrawRules.AsNoTracking()
+                .Select(r => new { r.TestId, r.Category, r.DrawCount })
+                .ToListAsync(cancellationToken))
+            .ToLookup(r => r.TestId, r => new DrawRuleSpec(r.Category, r.DrawCount), StringComparer.Ordinal);
+        return tests.Select(t =>
+        {
+            var pool = questions[t.Id].ToList();
+            var rules = draws[t.Id].ToList();
+            var worth = TestQuestionDraw.Worth(pool, rules);
+            return new TestCatalogRow(t, pool.Count, worth.Most, rules.Count == 0 ? null : worth.Count) { LeastPoints = worth.Least };
+        }).ToList();
     }
 
     public async Task<BewerbungTest> CreateTestAsync(string title, string? description, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

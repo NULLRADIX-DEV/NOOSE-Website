@@ -179,7 +179,14 @@ public record TestEditModel(BewerbungTest Test, IReadOnlyList<TestQuestionEdit> 
 public record DrawRuleInput(string Category, int Count);
 
 /// <summary>One catalog row with the figures the list shows.</summary>
-public record TestCatalogRow(BewerbungTest Test, int QuestionCount, int MaxPoints, int? DrawCount);
+/// <param name="QuestionCount">Every question of the pool.</param>
+/// <param name="MaxPoints">The most one attempt can bring, not the sum of the pool.</param>
+/// <param name="DrawCount">Questions one attempt gets; null without a draw.</param>
+public record TestCatalogRow(BewerbungTest Test, int QuestionCount, int MaxPoints, int? DrawCount)
+{
+    /// <summary>What the cheapest draw brings; the same as the most where the draw changes nothing.</summary>
+    public int LeastPoints { get; init; } = MaxPoints;
+}
 
 /// <summary>A whole question as the editor dialog saves it.</summary>
 public sealed class TestQuestionInput

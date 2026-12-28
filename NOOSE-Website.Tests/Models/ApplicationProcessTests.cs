@@ -84,6 +84,23 @@ public sealed class ApplicationProcessTests
     }
 
     [Fact]
+    public void Points_are_those_of_one_attempt()
+    {
+        static string? Points(params BewerbungTestDrawRule[] rules)
+            => ApplicationProcess.TestFacts(new TestEditModel(new BewerbungTest { Title = "Eignung" }, Pool, rules), null)
+                .Single(f => f.Label == "Punkte je Versuch").Value;
+
+        // without a draw everything counts, the open one too
+        Assert.Equal("8", Points());
+        Assert.Equal("1", Points(new BewerbungTestDrawRule { Category = "Funk", DrawCount = 1 }));
+        Assert.Equal("3 bis 6, je nach Ziehung", Points(new BewerbungTestDrawRule { Category = string.Empty, DrawCount = 2 }));
+
+        var entry = ApplicationProcess.CatalogTest(new TestCatalogRow(new BewerbungTest { Title = "Eignung" }, 500, 75, 75));
+        Assert.Equal("75 zufällig aus 500", entry.Meta);
+        Assert.Contains("Punkte je Versuch: 75.", entry.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Facts_name_what_the_template_names()
     {
         var model = new TestEditModel(new BewerbungTest { Title = "Eignung", PassPercent = 70, TimeLimitMinutes = 60 }, Pool, []);

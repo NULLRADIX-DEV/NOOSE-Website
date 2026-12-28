@@ -46,7 +46,7 @@ public static class TestCatalogRows
             test.IsActive ? test.Usage == TestUsage.Beide ? "Auch für Bewerber" : null : "Inaktiv", false, null, ApplicationProcess.Test(row),
             new PreviewView(ListWording.Summary(test.Description) ?? test.Title, null,
             [
-                ("Punkte", $"{row.MaxPoints}"),
+                ("Punkte je Versuch", TestWords.Attainable(row.LeastPoints, row.MaxPoints)),
                 ("Bestanden ab", test.PassPercent is { } pass ? $"{pass} %" : string.Empty),
                 ("Verwendung", TestUsageDisplay.Name(test.Usage)),
             ]))

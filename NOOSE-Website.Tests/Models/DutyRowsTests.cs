@@ -1,5 +1,6 @@
 using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Radio;
@@ -165,6 +166,20 @@ public sealed class DutyRowsTests
     {
         Assert.Null(FollowupRows.Hidden(0));
         Assert.Contains("zwei an Akten", FollowupRows.Hidden(2), StringComparison.Ordinal);
+    }
+
+    // ---------- the catalogue ----------
+
+    [Fact]
+    public void The_catalogue_shows_what_one_attempt_can_bring()
+    {
+        static string Points(TestCatalogRow row) => TestCatalogRows.View(row).Preview.Facts.Single(f => f.Label == "Punkte je Versuch").Value;
+        var test = new BewerbungTest { Title = "Aufstieg" };
+
+        Assert.Equal("500", Points(new TestCatalogRow(test, 500, 500, null)));
+        Assert.Equal("75", Points(new TestCatalogRow(test, 500, 75, 75)));
+        Assert.Equal("80 bis 140, je nach Ziehung", Points(new TestCatalogRow(test, 500, 140, 75) { LeastPoints = 80 }));
+        Assert.Equal("75 zufällig aus 500", TestCatalogRows.View(new TestCatalogRow(test, 500, 75, 75)).Side);
     }
 
     // ---------- followed records ----------

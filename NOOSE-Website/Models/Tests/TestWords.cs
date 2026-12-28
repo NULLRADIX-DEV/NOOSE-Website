@@ -113,5 +113,8 @@ public static class TestWords
     public static string Assigned(AgentTestRow row)
         => $"zugewiesen am {MonthWords.Local(row.AssignedAt).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}{(string.IsNullOrWhiteSpace(row.AssignedByName) ? string.Empty : $" von {row.AssignedByName}")}";
 
+    /// <summary>What one attempt can bring: "75", or "60 bis 90, je nach Ziehung".</summary>
+    public static string Attainable(int least, int most) => least == most ? $"{most}" : $"{least} bis {most}, je nach Ziehung";
+
     private static string OfPoints(int points) => points == 1 ? "einem Punkt" : $"{points} Punkten";
 }

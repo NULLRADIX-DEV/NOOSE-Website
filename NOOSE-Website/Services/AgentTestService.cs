@@ -814,12 +814,7 @@ public class AgentTestService(
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, StringComparer.Ordinal, cancellationToken);
 
-        var candidates = questions.Select(q => new DrawCandidate(q.Id, q.Category, q.Type switch
-        {
-            TestQuestionType.MultipleChoice => keyed.Contains(q.Id),
-            TestQuestionType.YesNo => q.CorrectYesNo is not null,
-            _ => true,
-        }));
+        var candidates = questions.Select(q => new DrawCandidate(q.Id, q.Category, TestQuestionChecks.Drawable(q.Type, keyed.Contains(q.Id), q.CorrectYesNo)));
         var drawn = TestQuestionDraw.Draw(candidates, rules, seen, Random.Shared);
         for (var i = 0; i < drawn.Count; i++)
         {
