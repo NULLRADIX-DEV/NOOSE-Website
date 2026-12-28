@@ -130,7 +130,7 @@ public class EvidenceViewTests
 
         Assert.Equal("Ein Paar kennt sich vielleicht und eine Einstufung ist veraltet.",
             LeadViews.Sentence([new LeadGroup(LeadKind.LinkPrediction, [pair]), new LeadGroup(LeadKind.StaleHighClassification, [old])]));
-        Assert.Equal("Vier gemeinsame Kontakte, aber nicht verknüpft.", LeadViews.Reason(pair));
+        Assert.Equal("Vier gemeinsame Kontakte.", LeadViews.Reason(pair));
         Assert.Equal("Dante Okafor", LeadViews.Short(pair, "Dante Okafor (FIB-P-2026-0002)"));
         Assert.Equal("Milo (der Kleine)", LeadViews.Short(pair, "Milo (der Kleine)"));
         Assert.Equal("Milo (FIB-P-2026-0003)", LeadViews.Short(pair with { Kind = LeadKind.Duplicate }, "Milo (FIB-P-2026-0003)"));

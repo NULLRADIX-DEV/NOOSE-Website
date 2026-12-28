@@ -47,7 +47,7 @@ public static class LeadViews
     /// <summary>Why this is a lead; the names already stand above.</summary>
     public static string Reason(Lead lead) => lead.Kind switch
     {
-        LeadKind.LinkPrediction => $"{NumberWords.Start(NumberWords.Count(lead.Score, "ein gemeinsamer Kontakt", "gemeinsame Kontakte"))}, aber nicht verknüpft.",
+        LeadKind.LinkPrediction => $"{NumberWords.Start(NumberWords.Count(lead.Score, "ein gemeinsamer Kontakt", "gemeinsame Kontakte"))}.",
         LeadKind.NewConflict => "Der Konflikt wurde gerade erst eingetragen.",
         LeadKind.StaleHighClassification => $"Hoch eingestuft, aber seit {NumberWords.Digits(lead.Score)} Tagen nicht angefasst.",
         _ => Plain(lead.Detail),
