@@ -134,7 +134,7 @@ else
     [
         new("Status", InformantEnumDisplay.Status(d.Status)),
         new("Zuverlässigkeit", InformantEnumDisplay.Reliability(d.Reliability)),
-        new("Führung", d.HandlerName ?? "niemand"),
+        FactView.Agent("Führung", d.HandlerId, d.HandlerName, "niemand"),
         new("Kontakt", d.ContactInfo),
         new("Personenakte", d.PersonId is null ? "nicht verknüpft" : $"{d.PersonName} ({d.PersonCaseNumber})",
             Href: d.PersonId is null ? null : $"/personen/{d.PersonId}"),

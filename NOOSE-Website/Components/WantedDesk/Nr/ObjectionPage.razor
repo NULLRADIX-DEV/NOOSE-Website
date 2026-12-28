@@ -37,7 +37,7 @@
         }
         @if (!string.IsNullOrWhiteSpace(detail.DecisionNote))
         {
-            <h2 class="klein">Entscheidung @detail.DecidedByCodename</h2>
+            <h2 class="klein">Entscheidung <AgentLink Id="@detail.DecidedById" Name="@detail.DecidedByCodename" /></h2>
             <p class="lead brief">@detail.DecisionNote</p>
         }
 

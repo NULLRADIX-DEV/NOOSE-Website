@@ -39,7 +39,7 @@ else
     if (link.Slug == OrgSections.Overview)
     {
         <div class="satzname">
-            <RecordOverview @key="@($"{request.Id}:ueberblick")" Name="@FinancingRecord.Title(request)" Summary="@FinancingRecord.Sentence(request, Own ? null : _codename, DateTime.UtcNow)"
+            <RecordOverview @key="@($"{request.Id}:ueberblick")" Name="@FinancingRecord.Title(request)" Summary="@FinancingRecord.Sentence(request, Own ? null : _codename, DateTime.UtcNow)" Named="NamedAgent.Of(request.AgentId, _codename)"
                             Facts="FinancingRecord.Facts(request, _codename, _basis)" Topics="FinancingRecord.Topics(request, _rights, _timeline, Links, PayoutPicture)"
                             Scene="FinancingRecord.Picture(request)" Loaded="@(_timeline is not null)" Notices="@Notices" Actions="@Actions" />
         </div>

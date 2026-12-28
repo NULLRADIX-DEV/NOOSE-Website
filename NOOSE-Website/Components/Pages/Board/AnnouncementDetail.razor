@@ -43,7 +43,7 @@ else
                 {
                     <span class="alarm">Wichtig</span>
                 }
-                Am @MonthWords.Moment(row.CreatedAt) von @(row.CreatorCodename ?? "System"), für: @NoticeRules.Audience(row).@(row.AsBroadcast ? " Ging auch in die Glocke." : null)
+                Am @MonthWords.Moment(row.CreatedAt) von <AgentText Text="@(row.CreatorCodename ?? "System")" Agents="NamedAgent.Of(row.CreatorId, row.CreatorCodename)" />, für: @NoticeRules.Audience(row).@(row.AsBroadcast ? " Ging auch in die Glocke." : null)
             </p>
             @if (string.IsNullOrWhiteSpace(row.Content))
             {

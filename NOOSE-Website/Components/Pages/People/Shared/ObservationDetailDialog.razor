@@ -53,7 +53,7 @@
         new FactView("Person", Obs.Person is { } person ? $"{person.Name} ({person.CaseNumber})" : null),
         new FactView("Beginn", Obs.Start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
         new FactView("Ende", Obs.End?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
-        new FactView("Beobachtet von", AgentCodename),
+        FactView.Agent("Beobachtet von", Obs.ObservingAgentId, AgentCodename),
         new FactView("Ort", Obs.Location),
         new FactView("Verknüpft", OrgRoute is null ? null : OrgName, Href: OrgRoute),
     ];

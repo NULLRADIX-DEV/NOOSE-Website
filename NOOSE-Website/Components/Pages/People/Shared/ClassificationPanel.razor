@@ -82,7 +82,7 @@
                         <span class="m">@PersonEntries.Date(change.Timestamp)</span>
                         @if (!string.IsNullOrWhiteSpace(change.AgentName))
                         {
-                            <span class="s">@change.AgentName</span>
+                            <span class="s"><AgentLink Id="@change.AgentId" Name="@change.AgentName" /></span>
                         }
                         @if (!string.IsNullOrWhiteSpace(change.Justification))
                         {
@@ -194,7 +194,7 @@ else
                     <MudTimelineItem Color="Color.Primary" Size="Size.Small">
                         <MudText Typo="Typo.body2"><b>@ClassificationDisplay.Name(v.Value)</b></MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @v.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(v.AgentName ?? "—")
+                            @v.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLink Id="@v.AgentId" Name="@(v.AgentName ?? "—")" />
                         </MudText>
                         @if (!string.IsNullOrWhiteSpace(v.Justification))
                         {

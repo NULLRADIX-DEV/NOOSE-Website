@@ -138,7 +138,7 @@ else
                         @if (tip.AnonymityResolved && tip.AnonymityResolvedAt is { } resolvedAt)
                         {
                             <p class="muted">
-                                Anonymität aufgehoben am @resolvedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(tip.AnonymityResolvedByCodename is null ? "" : $" von {tip.AnonymityResolvedByCodename}")
+                                Anonymität aufgehoben am @resolvedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")<AgentText Text="@(tip.AnonymityResolvedByCodename is null ? "" : $" von {tip.AnonymityResolvedByCodename}")" Agents="NamedAgent.Of(tip.AnonymityResolvedById, tip.AnonymityResolvedByCodename)" />
                             </p>
                         }
                     </SectionPage>

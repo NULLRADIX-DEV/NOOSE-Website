@@ -56,7 +56,7 @@
     {
         _rows = await ObservationService.GetForPersonAsync(PersonId, ViewerScope.From(User));
         _entries = PersonEntries.Observations(_rows)
-            .Select((e, i) => e with { Sub = About(_rows[i]), More = Text(_rows[i]) })
+            .Select((e, i) => e with { Sub = About(_rows[i]), More = Text(_rows[i]), Agents = NamedAgent.Of(_rows[i].Obs.ObservingAgentId, _rows[i].AgentCodename) })
             .ToList();
         _load = false;
     }

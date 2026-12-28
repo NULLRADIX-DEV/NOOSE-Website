@@ -113,7 +113,7 @@
     private static RenderFragment Line(AbsenceRow row) => __builder =>
     {
         <span class="d">@AbsenceWords.Span(row.FromDate, row.ToDate)</span>
-        <span class="t">@row.Codename</span>
+        <span class="t"><AgentLink Id="@row.AgentId" Name="@row.Codename" /></span>
         <span class="m">@AbsenceCategoryDisplay.Name(row.Category)</span>
     };
 

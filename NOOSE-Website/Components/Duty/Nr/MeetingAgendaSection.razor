@@ -70,7 +70,8 @@
                     @for (var i = 0; i < decided.Count; i++)
                     {
                         var entry = MeetingRecord.Measure(decided[i], DateTime.Now);
-                        <Entry @key="decided[i].Id" Item="entry" Index="i" Body="@Decided(entry)" />
+                        <Entry @key="decided[i].Id" Item="entry" Index="i" Body="@Decided(entry)"
+                               Preview="@(entry.Agents.Count == 0 ? null : new PreviewView(entry.Title, null, [], entry.Sub))" />
                     }
                 </ul>
             }

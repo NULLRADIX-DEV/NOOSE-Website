@@ -40,7 +40,7 @@ else
     if (link.Slug == OrgSections.Overview)
     {
         <div class="satzname">
-            <RecordOverview @key="@($"{request.Id}:ueberblick")" Name="@FoodRecord.Title(request)" Summary="@FoodRecord.Sentence(request, Own ? null : _codename, DateTime.UtcNow)"
+            <RecordOverview @key="@($"{request.Id}:ueberblick")" Name="@FoodRecord.Title(request)" Summary="@FoodRecord.Sentence(request, Own ? null : _codename, DateTime.UtcNow)" Named="NamedAgent.Of(request.AgentId, _codename)"
                             Facts="FoodRecord.Facts(request, _codename, _limit)" Topics="FoodRecord.Topics(request, _stock, _mayOpenEvidence, _entryNumber, _timeline, Links)"
                             Scene="FoodRecord.Picture(request)" Loaded="@(_timeline is not null)" Notices="@Notices" Actions="@Actions" />
         </div>

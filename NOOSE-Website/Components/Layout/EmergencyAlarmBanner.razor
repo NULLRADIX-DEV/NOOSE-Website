@@ -18,7 +18,7 @@
                 {
                     <text> für @scheduled.ToLocalTime().ToString("dd.MM.yyyy HH:mm") Uhr</text>
                 }
-                (@EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified), @alarm.TriggeredByName):
+                (@EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified), <AgentLink Id="@alarm.TriggeredById" Name="@alarm.TriggeredByName" />):
                 @alarm.Situation
             </span>
             <MudStack Row="true" Spacing="1">

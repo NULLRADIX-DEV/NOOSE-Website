@@ -151,7 +151,7 @@
             ("Ziel", EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified)),
             ("Ort", more?.Location),
             ("Offen", more is null ? null : AlarmListRules.OpenNames(more.Rows)),
-        ]);
+        ]) { Agents = more?.Rows.Where(r => r.Answer is null).Select(r => new NamedAgent(r.AgentId, r.Codename)).ToList() ?? [] };
         var scene = running
             ? Scenes.Figure("glocke")
             : Scenes.Ring(AlarmListRules.Percent(alarm.Coming, called), [100], -1, $"{alarm.Coming}/{called}");

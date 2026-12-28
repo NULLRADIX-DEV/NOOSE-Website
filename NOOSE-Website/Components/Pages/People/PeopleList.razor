@@ -174,7 +174,7 @@
             ("Einstufung", ClassificationDisplay.Name(row.Classification)),
             ("Gruppe", extras?.Group ?? (_partner ? string.Empty : "Noch keine")),
             ("Aktenführung", _partner ? string.Empty : extras?.Keeper ?? "Niemand"),
-        ]);
+        ]) { Agents = NamedAgent.Of(extras?.KeeperId, extras?.Keeper) };
         return new RowView(row.Id, $"/personen/{row.Id}", row.Name, row.Aliases.Count > 0 ? row.Aliases[0] : null,
             extras?.Seen ?? string.Empty, LevelView.FromScore(row.ThreatScore), status, urgent, null,
             Scenes.Portrait(extras?.Look), preview);

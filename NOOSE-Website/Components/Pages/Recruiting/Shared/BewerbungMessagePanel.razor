@@ -23,7 +23,7 @@
             {
                 <li @key="m.Id">
                     <div class="eintrag">
-                        <span class="t">@AuthorLabel(m)</span>
+                        <span class="t"><AgentLink Id="@AuthorId(m, IsApplicantView)" Name="@AuthorLabel(m)" /></span>
                         <span class="m">@m.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(m.ModifiedAt is null ? "" : ", bearbeitet")</span>
                         <span class="s"><b>@Reader(m)</b></span>
                         <div class="s">
@@ -121,7 +121,7 @@ else
                     <MudPaper Class="pa-2" Elevation="@(own ? 0 : 1)" Outlined="@(!own)"
                               Style="@(own ? "background-color:var(--mud-palette-primary-hover);" : "")">
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-kopf-umbruch">
-                            <MudText Typo="Typo.caption"><b>@AuthorLabel(m)</b></MudText>
+                            <MudText Typo="Typo.caption"><b><AgentLink Id="@AuthorId(m, IsApplicantView)" Name="@AuthorLabel(m)" /></b></MudText>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">· @m.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
                             @if (m.ModifiedAt is not null)
                             {
@@ -360,6 +360,10 @@ else
         => m.Audience == BewerbungMessageAudience.Intern
             ? m.CreatedById == _myId
             : (IsApplicantView ? m.AuthorIsApplicant : !m.AuthorIsApplicant);
+
+    /// <summary>Who wrote a message; whoever reads "FIB" gets no id either.</summary>
+    public static string? AuthorId(BewerbungMessage m, bool applicantView)
+        => applicantView || m.AuthorIsApplicant || m.Audience == BewerbungMessageAudience.Bewerber || string.IsNullOrWhiteSpace(m.AuthorName) ? null : m.CreatedById;
 
     private string AuthorLabel(BewerbungMessage m)
     {

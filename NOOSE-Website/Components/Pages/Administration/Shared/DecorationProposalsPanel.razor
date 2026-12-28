@@ -35,7 +35,7 @@
                         </MudChip>
                         <MudSpacer />
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @p.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy") · vorgeschlagen von @(p.ProposerName ?? "—")
+                            @p.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy") · vorgeschlagen von <AgentLink Id="@p.ProposerId" Name="@(p.ProposerName ?? "—")" />
                         </MudText>
                     </MudStack>
                     <MudText Typo="Typo.body2" Style="white-space:pre-line;">@p.Reason</MudText>

@@ -35,7 +35,7 @@
                               Class="@(e.Excluded ? "py-1 mud-text-disabled" : "py-1")">
                         <div>
                             <MudText Typo="Typo.body2" Style="@(e.Excluded ? "text-decoration:line-through;" : null)">
-                                @e.Codename
+                                <AgentLink Id="@e.AgentId" Name="@e.Codename" />
                                 @if (_realNames.Of(e.AgentId, e.RealName, e.Unit) is { } shownRealName)
                                 {
                                     <span class="mud-text-secondary"> (@shownRealName)</span>

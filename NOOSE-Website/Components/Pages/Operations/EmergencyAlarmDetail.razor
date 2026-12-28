@@ -135,7 +135,7 @@ else
         [
             new("Ort", place, Scene: pin is null ? null : Scenes.Map([pin], 0)),
             new("Gerufen", Target(s)),
-            new(ping ? "Gesendet" : "Ausgelöst", $"{AlarmWording.Sent(s.TriggeredAt, DateTime.UtcNow)}, {s.TriggeredByName}"),
+            new(ping ? "Gesendet" : "Ausgelöst", $"{AlarmWording.Sent(s.TriggeredAt, DateTime.UtcNow)}, {s.TriggeredByName}") { Agents = NamedAgent.Of(s.TriggeredById, s.TriggeredByName) },
             new("Termin", s.ScheduledAt?.ToLocalTime().ToString("dddd, dd.MM.yyyy 'um' HH:mm 'Uhr'")),
             // the ticking content replaces this while the alarm is open
             new(RemainingLabel, s.IsOpen ? AlarmWording.Countdown(_alarm.Expiry - DateTime.UtcNow) : "Beendet"),

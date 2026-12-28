@@ -283,7 +283,7 @@ else
         <CompromisedNotice Sources="_compromised" Linked="true" />
         @if (agent.Status == AgentStatus.Terminated)
         {
-            <p class="lead"><span class="alarm">Gekündigt</span>@(agent.TerminatedAt is { } at ? $" am {MonthWords.Moment(at)}" : null)@(string.IsNullOrWhiteSpace(agent.TerminatedByName) ? null : $" durch {agent.TerminatedByName}").</p>
+            <p class="lead"><span class="alarm">Gekündigt</span>@(agent.TerminatedAt is { } at ? $" am {MonthWords.Moment(at)}" : null)<AgentText Text="@(string.IsNullOrWhiteSpace(agent.TerminatedByName) ? null : $" durch {agent.TerminatedByName}")" Agents="NamedAgent.Of(agent.TerminatedById, agent.TerminatedByName)" />.</p>
             @* the reason is for the leadership parts only *@
             @if (_access.Personnel && !string.IsNullOrWhiteSpace(agent.TerminationReason))
             {

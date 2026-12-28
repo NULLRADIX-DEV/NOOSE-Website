@@ -25,7 +25,7 @@
                     <MudPaper Class="pa-2" Elevation="@(own ? 0 : 1)" Outlined="@(!own)"
                               Style="@(own ? "background-color:var(--mud-palette-primary-hover);" : "")">
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-eintrag">
-                            <MudText Typo="Typo.caption"><b>@(string.IsNullOrWhiteSpace(e.Msg.AuthorName) ? "Unbekannt" : e.Msg.AuthorName)</b></MudText>
+                            <MudText Typo="Typo.caption"><b><AgentLabel Name="@e.Msg.AuthorName" AgentId="@e.Msg.CreatedById" Fallback="Unbekannt" /></b></MudText>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">· @e.Msg.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
                             @if (_mayPost && (own || _isBoard))
                             {

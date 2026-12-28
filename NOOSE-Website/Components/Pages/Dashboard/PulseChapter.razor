@@ -77,5 +77,5 @@ else
             MeetingTime.Local(x.Timestamp).ToString("d.M. HH:mm", DashboardWording.Culture),
             $"{RecordTypeDisplay.Name(x.EntityType)}: {x.Title}, {x.ActorName ?? "System"}{(x.RecordDeleted ? " (im Papierkorb)" : "")}",
             x.Detail,
-            x.RecordDeleted ? null : x.Href)).ToList();
+            x.RecordDeleted ? null : x.Href) { Agents = NamedAgent.Of(x.ActorId, x.ActorName) }).ToList();
 }

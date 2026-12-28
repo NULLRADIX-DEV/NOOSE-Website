@@ -104,7 +104,7 @@ else
         var categories = string.Join(", ", LeakCategoryDisplay.Flags(a.LeakCategories).Select(LeakCategoryDisplay.Name));
         return
         [
-            new("Entführter Agent", d.VictimCodename, Href: $"/personal/{a.VictimAgentId}"),
+            FactView.Agent("Entführter Agent", a.VictimAgentId, d.VictimCodename),
             new("Täter", d.PerpetratorName ?? "unbekannt", Href: d.PerpetratorRoute),
             new("Ausgang", AbductionOutcomeDisplay.Name(a.Outcome)),
             new("Zeitpunkt", MonthWords.Moment(a.Timestamp)),

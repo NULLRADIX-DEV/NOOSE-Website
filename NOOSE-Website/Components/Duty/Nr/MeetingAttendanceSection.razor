@@ -123,7 +123,7 @@
     private static RenderFragment Line(MeetingAttendanceRow row, string? note) => __builder =>
     {
         <span class="d">@(row.MarkedAt is { } at ? WhenWords.Time(MeetingTime.Local(at)) : null)</span>
-        <span class="t">@row.Codename</span>
+        <span class="t"><AgentLink Id="@row.AgentId" Name="@row.Codename" /></span>
         <span class="m">@(note ?? (row.Rank is { } rank ? RankDisplay.Name(rank) : null))</span>
     };
 

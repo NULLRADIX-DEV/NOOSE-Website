@@ -62,7 +62,10 @@ else
 {
     <SectionPage Key="korrektur" Name="Korrektur" Heading="@(_row?.AgentCodename ?? "Zuweisung")" Scene="Picture">
         <div data-geladen="true">
-            <p class="alias">@_row?.TestTitle</p>
+            @if (_row is { } row)
+            {
+                <p class="alias">@row.TestTitle, zugewiesen an <AgentLink Id="@row.AgentId" Name="@row.AgentCodename" /></p>
+            }
             <p class="kern" role="status">@TestGradingWords.Sentence(assignment, _eval, assignment.DueAt, _canWrite, DateTime.UtcNow)</p>
             @if (_eval is { } eval)
             {

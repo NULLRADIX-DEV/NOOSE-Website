@@ -33,11 +33,11 @@
 
     private IReadOnlyList<FactView> Facts =>
     [
-        new("Agent", Row.Codename),
+        FactView.Agent("Agent", Row.AgentId, Row.Codename),
         new("Zeitpunkt", MonthWords.Moment(Row.Timestamp)),
         new("Dienstgrad", RankDisplay.Name(Row.Rank, Row.Home)),
         new("Abteilung", FirearmUseViews.Unit(Row)),
-        new("Weitere Beteiligte", Row.CoAgents.Count == 0 ? null : FirearmUseRules.NameList(Row.CoAgents)),
+        new("Weitere Beteiligte", Row.CoAgents.Count == 0 ? null : FirearmUseRules.NameList(Row.CoAgents)) { Agents = Row.With },
     ];
 
     private async Task DeleteAsync()

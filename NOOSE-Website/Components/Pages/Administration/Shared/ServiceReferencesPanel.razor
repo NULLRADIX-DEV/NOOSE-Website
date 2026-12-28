@@ -71,7 +71,7 @@
                 }
                 <MudTd>@AdministrationDisplay.Name(r.Reason)</MudTd>
                 <MudTd>@(r.Grade is { } g ? EvaluationGradeDisplay.Name(g) : "—")</MudTd>
-                <MudTd Class="noose-mobil-aus">@r.IssuedOn.ToString("dd.MM.yyyy") · @(r.IssuedByName ?? "—")</MudTd>
+                <MudTd Class="noose-mobil-aus">@r.IssuedOn.ToString("dd.MM.yyyy") · <AgentLink Id="@r.IssuedById" Name="@(r.IssuedByName ?? "—")" /></MudTd>
                 <MudTd>
                     <MudIconButton Icon="@Icons.Material.Filled.Print" Size="Size.Small" Href="@($"/administration/dienstzeugnis/{r.Id}/druck")"
                                    Target="_blank" aria-label="Dienstzeugnis drucken" />

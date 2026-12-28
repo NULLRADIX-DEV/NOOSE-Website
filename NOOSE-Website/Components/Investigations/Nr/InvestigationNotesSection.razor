@@ -30,7 +30,7 @@
                 <Entry @key="note.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(note.Id)"
                        Current="note.Id == Highlight" Tools="@(mayDelete || Detail.Access.MayManage ? Tools(note, mayDelete) : null)">
                     <Body>
-                        <span class="t">@view.Title</span>
+                        <span class="t"><AgentText Text="@view.Title" Agents="view.Agents" User="User" /></span>
                         <span class="m">@view.Meta</span>
                         <span class="mehr"><InvestigationText Text="@note.Text" Resolved="_resolved" /></span>
                         @if (InvestigationEntries.LimitNote(Detail, note.Id) is { } limit)

@@ -16,7 +16,7 @@ else
             <MudTimelineItem Color="@Colour(log.Action)" Size="Size.Small">
                 <MudText Typo="Typo.body2"><b>@ActionText(log)</b></MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @log.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(log.AgentName ?? "System")
+                    @log.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLink Id="@log.AgentId" Name="@(log.AgentName ?? "System")" />
                 </MudText>
                 @{
                     var changes = AuditDisplay.Parse(log.ChangesJson);

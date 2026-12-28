@@ -15,7 +15,7 @@
     [Parameter] public bool Waiting { get; set; }
 
     private IReadOnlyList<EntryView> Entries => Rows.Select(r => new EntryView(r.Codename, Meta(r),
-        Urgent: Waiting && r.Answer is null, Scene: Scene)).ToList();
+        Urgent: Waiting && r.Answer is null, Scene: Scene) { Agents = [new(r.AgentId, r.Codename)] }).ToList();
 
     private static string Meta(EmergencyAlarmRow row)
     {

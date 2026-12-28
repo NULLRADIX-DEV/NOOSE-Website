@@ -66,7 +66,7 @@ else
             @if (!_partner)
             {
                 <RecordFact Label="Bearbeitet von" Icon="@Icons.Material.Filled.AssignmentInd">
-                    <span>@(_view.AssignedToName ?? "niemand")</span>
+                    <span><AgentLink Id="@row.AssignedToId" Name="@(_view.AssignedToName ?? "niemand")" /></span>
                 </RecordFact>
             }
         </Facts>

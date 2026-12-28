@@ -26,7 +26,7 @@
             <RowTemplate Context="r">
                 <MudTd><MudLink Href="@($"/personal/{r.AgentId}?tab=befoerderungen")">@r.Codename</MudLink></MudTd>
                 <MudTd>@RankDisplay.Name(r.CurrentRank) → @RankDisplay.Name(r.TargetRank)</MudTd>
-                <MudTd Class="noose-mobil-aus">@r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy") · @(r.RequesterName ?? "—")</MudTd>
+                <MudTd Class="noose-mobil-aus">@r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy") · <AgentLink Id="@r.RequesterId" Name="@(r.RequesterName ?? "—")" /></MudTd>
                 <MudTd>
                     @if (r.BlockedByProceeding)
                     {

@@ -77,7 +77,7 @@ else
     {
         <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-4">
             <strong>Aufgehoben</strong>
-            @(z.RepealedAt is { } repealedAt ? $" am {repealedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : string.Empty)@(string.IsNullOrWhiteSpace(_detail.RepealedByName) ? string.Empty : $" von {_detail.RepealedByName}").
+            @(z.RepealedAt is { } repealedAt ? $" am {repealedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : string.Empty)<AgentText Text="@(string.IsNullOrWhiteSpace(_detail.RepealedByName) ? string.Empty : $" von {_detail.RepealedByName}")" Agents="NamedAgent.Of(_detail.RepealedById, _detail.RepealedByName)" />.
             Niemand schuldet ihn mehr, er bleibt lesbar.
             @if (!string.IsNullOrWhiteSpace(z.RepealReason))
             {
@@ -137,7 +137,7 @@ else
                                 </MudLink>
                                 <MudText Typo="Typo.body2">@v.ChangeNote</MudText>
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @v.Heading · gültig ab @v.ValidFrom.ToString("dd.MM.yyyy") · @(string.IsNullOrWhiteSpace(v.PublishedByName) ? "—" : v.PublishedByName), @v.PublishedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                    @v.Heading · gültig ab @v.ValidFrom.ToString("dd.MM.yyyy") · <AgentLink Id="@v.PublishedById" Name="@(string.IsNullOrWhiteSpace(v.PublishedByName) ? "—" : v.PublishedByName)" />, @v.PublishedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                                 </MudText>
                             </MudStack>
                             <MudStack Row="true" Spacing="1" Class="noose-eintrag-chips">

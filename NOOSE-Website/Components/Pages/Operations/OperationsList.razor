@@ -172,7 +172,7 @@
             ("Leitung", _partner ? string.Empty : extras?.Lead ?? "Niemand"),
             ("Im Einsatz", _partner ? string.Empty : extras?.Agents == 1 ? "1 Agent" : $"{extras?.Agents ?? 0} Agenten"),
             ("Freigabe", FilterChoices.LevelName(row.SecrecyLevel)),
-        ]);
+        ]) { Agents = extras?.Leads ?? [] };
         var when = row.IsArchived ? "Archiviert" : OperationWording.When(row.Status, row.Start, DateTime.UtcNow);
         return new RowView(row.Id, $"/operationen/{row.Id}", row.Title, row.Type, extras?.Place ?? string.Empty,
             new LevelView(OperationStatusDisplay.Name(row.Status), 0, 0), when, false, OperationGroups.Of(row.Status),

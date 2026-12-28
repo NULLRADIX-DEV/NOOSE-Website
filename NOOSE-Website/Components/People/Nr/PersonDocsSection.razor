@@ -128,7 +128,7 @@
         [
             new FactView("Person", Person.Name, Href: $"/personen/{Uri.EscapeDataString(Person.Id)}"),
             new FactView("Datum", doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
-            new FactView("Geschrieben von", display.CreatedByCodename),
+            FactView.Agent("Geschrieben von", doc.CreatedById, display.CreatedByCodename),
             new FactView("Ausgang", MeasureOutcomeDisplay.Name(doc.Outcome)),
             new FactView("Fraktion", display.OrgName ?? doc.Faction, Href: display.OrgRoute),
             new FactView("Wahrheitsserum", doc.TruthSerum ? "Verabreicht" : null),

@@ -74,7 +74,7 @@ else
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Zuständig" Class="@Col("zustaendig")">
-                    @(context.ResponsibleCodename ?? "—")
+                    <AgentLink Id="@context.ResponsibleAgentId" Name="@(context.ResponsibleCodename ?? "—")" />
                     @if (!context.ResponsibleSelectable)
                     {
                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">nicht zuteilbar</MudChip>

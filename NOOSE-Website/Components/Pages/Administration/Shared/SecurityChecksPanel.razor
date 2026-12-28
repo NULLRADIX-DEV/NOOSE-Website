@@ -46,7 +46,7 @@
                     }
                 </MudTd>
                 <MudTd Class="noose-mobil-aus">@r.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudTd>
-                <MudTd Class="noose-mobil-aus">@(r.AssignedAgentName ?? "—")</MudTd>
+                <MudTd Class="noose-mobil-aus"><AgentLink Id="@r.AssignedAgentId" Name="@(r.AssignedAgentName ?? "—")" /></MudTd>
             </RowTemplate>
             <NoRecordsContent>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">Gerade läuft keine Sicherheitsüberprüfung.</MudText>

@@ -38,7 +38,7 @@
     [
         new("Akte", AuditEntityDisplay.Label(Row.EntityType)),
         new("Aktion", AuditActionDisplay.Name(Row.Action)),
-        new("Agent", Actor),
+        new("Agent", Actor) { Agents = NamedAgent.Of(Row.AgentId, Row.AgentName) },
         new("Zeitpunkt", Row.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")),
     ];
 

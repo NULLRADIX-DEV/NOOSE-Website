@@ -72,7 +72,7 @@ else
                         @foreach (var row in rows)
                         {
                             <tr>
-                                <td>@row.Codename</td>
+                                <td><AgentLink Id="@row.AgentId" Name="@row.Codename" /></td>
                                 <td>@(row.AcknowledgedVersion is { } version ? $"Fassung {version}" : "—")</td>
                                 <td>@(row.AcknowledgedAt is { } at ? at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "—")</td>
                             </tr>

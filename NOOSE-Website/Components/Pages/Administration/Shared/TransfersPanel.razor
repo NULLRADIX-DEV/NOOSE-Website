@@ -68,7 +68,7 @@
                         </MudChip>
                         <MudSpacer />
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy") · @(r.RequesterName ?? "—")
+                            @r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy") · <AgentLink Id="@r.RequesterId" Name="@(r.RequesterName ?? "—")" />
                         </MudText>
                     </MudStack>
                     <MudText Typo="Typo.body2" Style="white-space:pre-line;">@r.Reason</MudText>
@@ -129,7 +129,7 @@
                 }
                 <MudTd>@(h.From is { } f ? DivisionDisplay.Name(f) : "—") → @(h.To is { } t ? DivisionDisplay.Name(t) : "—")</MudTd>
                 <MudTd>@h.At.ToLocalTime().ToString("dd.MM.yyyy")</MudTd>
-                <MudTd Class="noose-mobil-aus">@(h.ByName ?? "—")</MudTd>
+                <MudTd Class="noose-mobil-aus"><AgentLink Id="@h.ById" Name="@(h.ByName ?? "—")" /></MudTd>
             </RowTemplate>
             <NoRecordsContent>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Versetzung erfasst. Der Verlauf beginnt mit der Einführung dieser Funktion.</MudText>

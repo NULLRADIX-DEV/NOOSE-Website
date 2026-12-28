@@ -128,7 +128,7 @@ else
                                 <MudText Typo="Typo.body2" Class="mt-1"><MentionText Segments="Segments(w)" /></MudText>
                             }
                             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                                Zuständig: @(w.ResponsibleCodename ?? "—")
+                                Zuständig: <AgentLink Id="@w.ResponsibleAgentId" Name="@(w.ResponsibleCodename ?? "—")" />
                             </MudText>
                         </MudPaper>
                     }

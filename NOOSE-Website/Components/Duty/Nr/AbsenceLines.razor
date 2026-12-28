@@ -34,7 +34,10 @@ else
         var kind = $"{AbsenceWords.Days(row.Days)}, {AbsenceCategoryDisplay.Name(row.Category)}";
         // the strip shows the month it begins in
         return new EntryView(Names ? row.Codename : when, row.AcknowledgedAt is null ? "Noch nicht gesehen" : "Zur Kenntnis genommen",
-            Names ? $"{when}, {kind}" : NumberWords.Start(kind), Scene: AbsenceWords.Strip([row], row.FromDate, Today, 0));
+            Names ? $"{when}, {kind}" : NumberWords.Start(kind), Scene: AbsenceWords.Strip([row], row.FromDate, Today, 0))
+        {
+            Agents = Names ? [new(row.AgentId, row.Codename)] : [],
+        };
     }
 
     private static PreviewView Preview(AbsenceRow row) => new($"{AbsenceWords.Heading(row, Today)}.", null,

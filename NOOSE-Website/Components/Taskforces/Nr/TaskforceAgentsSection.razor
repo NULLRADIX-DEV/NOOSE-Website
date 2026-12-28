@@ -51,7 +51,7 @@
         _agents = await TaskforceService.GetAgentsAsync(TaskforceId);
         _entries = _agents.Select(a => new EntryView(a.Agent?.Codename ?? "?",
             TaskforceRoleDisplay.IsLead(a.Role) ? TaskforceRoleDisplay.Name(a.Role) : null,
-            OrgEntries.RankName(a.Agent), Scene: Scenes.Figure("gruppe"))).ToList();
+            OrgEntries.RankName(a.Agent), Scene: Scenes.Figure("gruppe")) { Agents = [NamedAgent.From(a.AgentId, a.Agent)] }).ToList();
         // leadership or this file's lead may manage
         var myId = User.GetAgentId();
         _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && TaskforceRoleDisplay.IsLead(a.Role)));
