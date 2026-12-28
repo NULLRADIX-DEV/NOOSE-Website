@@ -15,6 +15,7 @@ import { LEITUNG } from './leitung-bilder.js';
 import { network } from './netz.js';
 import { chamber } from './kammer.js';
 import { kennzeichne, markierer } from './marken.js';
+import { library } from './buecherei.js';
 
 const KNOT = '{"kind":"knoten"}';
 // room between a label and the edge of the screen
@@ -228,6 +229,7 @@ function stageFor(root, { modus, sichern } = {}) {
     const room = chamber({ stage, labels, main, calm, phone });
     const marks = markierer(gross, { modus, sichern, geaendert: swarm.wake });
     kennzeichne();
+    const books = library({ root, main, calm, phone });
     let told = '';
     // Enter pressed before its rows were there
     let waiting = null;
@@ -550,6 +552,7 @@ function stageFor(root, { modus, sichern } = {}) {
         net.read();
         // the evidence room draws itself
         const inRoom = room.read();
+        books.read();
         if (stage.offsetWidth && inRoom) {
             rest();
             heading();
@@ -793,7 +796,7 @@ function stageFor(root, { modus, sichern } = {}) {
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand', 'data-netz', 'data-kammer', 'data-stand'] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand', 'data-netz', 'data-kammer', 'data-stand', 'data-buch', 'data-p', 'data-treffer'] });
     // chapter names may arrive later
     const side = $('register');
     if (side) observer.observe(side, { childList: true, subtree: true });
@@ -820,6 +823,7 @@ function stageFor(root, { modus, sichern } = {}) {
             net.end();
             room.end();
             marks.ende();
+            books.end();
             uncover();
             if (gross.open) gross.close();
             stopClock();

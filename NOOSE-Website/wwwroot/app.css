@@ -1914,45 +1914,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     padding: 0 1rem 1rem 2.15rem;
 }
 
-/* law book cards on /gesetze: the whole card is the link */
-.noose-law-book-card {
-    display: block;
-    height: 100%;
-    color: inherit;
-    text-decoration: none;
-}
-
-.noose-law-book-card > .mud-paper {
-    transition: transform var(--noose-dauer) var(--noose-kurve);
-}
-
-@media screen {
-    .noose-law-book-card > .mud-paper {
-        position: relative;
-    }
-
-    .noose-law-book-card > .mud-paper::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        pointer-events: none;
-        box-shadow: 0 0 0 1px var(--mud-palette-primary);
-        opacity: 0;
-        transition: opacity var(--noose-dauer) var(--noose-kurve);
-    }
-
-    .noose-law-book-card:hover > .mud-paper::after,
-    .noose-law-book-card:focus-visible > .mud-paper::after {
-        opacity: 1;
-    }
-}
-
-.noose-law-book-card:hover > .mud-paper,
-.noose-law-book-card:focus-visible > .mud-paper {
-    box-shadow: none;
-}
-
 /* ---- Decorations: plaque and landscape certificate; the certificate keeps its colours in print ---- */
 .ehrenzeichen-plakette {
     position: relative;

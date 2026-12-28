@@ -1,0 +1,170 @@
+@* What belongs to one paragraph beside its text: linked records, print view, release, pin. Editing and deleting is done by
+   the page that opened the sheet. *@
+@using NOOSE_Website.Models.Laws
+@using NOOSE_Website.Models.Navigation
+@inject ILinkService LinkService
+@inject INavPreferencesService NavPrefs
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <div class="nr">
+            <div class="gesetz-blatt">
+            <h2>@LawShelf.Name(Paragraph)</h2>
+            <p class="muted">@Paragraph.LawBook@(string.IsNullOrWhiteSpace(Paragraph.Section) ? null : $", {Paragraph.Section}")</p>
+            @* linked records fan-out: internal only *@
+            @if (!_isPartner)
+            {
+                <h3 class="klein">Verknüpfte Akten</h3>
+                @if (_links is null)
+                {
+                    <BlankLines Count="2" />
+                }
+                else
+                {
+                    <EntryList Items="_entries" Tools="@(_mayWrite ? Tools : null)"
+                               Empty="@(_fileLinks == 0 ? "Noch nichts verknüpft. Verbinde den Paragrafen zum Beispiel mit einem Vorgang oder Dok." : null)" />
+                }
+                @* files live apart from the link engine and are filtered by participation *@
+                <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@nameof(Law)" EntityId="@Paragraph.Id" User="_user"
+                                          MayWrite="_mayWrite" CountChanged="@(n => _fileLinks = n)" />
+            }
+            <div class="taten">
+                @if (_mayWrite)
+                {
+                    <button class="knopf" type="button" @onclick="LinkAsync">Akte verknüpfen</button>
+                }
+                <a class="@(_mayWrite ? "leise" : "knopf")" href="@($"{LawShelf.Route}/{Paragraph.Id}/druck")" target="_blank" rel="noopener">Druckansicht</a>
+                <MoreMenu>
+                    @if (_agentId is not null)
+                    {
+                        <button type="button" @onclick="PinAsync">@(_pinned ? "Paragraf lösen" : "Paragraf anheften")</button>
+                    }
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                        <PartnerShareButton AsPlain="true" EntityType="@nameof(Law)" EntityId="@Paragraph.Id" />
+                    </AuthorizeView>
+                    <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fuehrung">
+                        <button type="button" @onclick="() => Close(Edit)">Bearbeiten</button>
+                        <hr />
+                        <button type="button" @onclick="() => Close(Delete)">Löschen</button>
+                    </AuthorizeView>
+                </MoreMenu>
+                <button class="leise" type="button" @onclick="() => Dialog.Cancel()">Schließen</button>
+            </div>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    /// <summary>Answers of the sheet that the page carries out.</summary>
+    public const string Edit = "bearbeiten";
+    public const string Delete = "loeschen";
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Law Paragraph { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private bool _isPartner = true;
+    private bool _mayWrite;
+    private string? _agentId;
+    private bool _pinned;
+    private List<LinkDisplay>? _links;
+    private List<EntryView> _entries = [];
+    private int _fileLinks;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _isPartner = _user.IsPartner();
+        _mayWrite = !_isPartner && _user.MayWrite();
+        _agentId = _user.GetAgentId().TrimToNull();
+        await LoadAsync();
+        if (_agentId is not null)
+        {
+            try
+            {
+                _pinned = Pinned(await NavPrefs.GetAsync(_agentId));
+            }
+            catch
+            {
+                /* best effort */
+            }
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_isPartner)
+        {
+            return;
+        }
+        _links = await LinkService.GetForRecordAsync(nameof(Law), Paragraph.Id, ViewerScope.From(_user));
+        _entries = _links.Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label, Href: Scene.LocalAddress(l.Href))).ToList();
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => RemoveAsync(_links![index])">Verknüpfung entfernen</button>
+        </MoreMenu>
+    };
+
+    private bool Pinned(NavPreferences prefs)
+        => prefs.Favorites.Any(f => f.Kind == "record" && f.EntityType == nameof(Law) && f.EntityId == Paragraph.Id);
+
+    private async Task PinAsync()
+    {
+        try
+        {
+            await NavPrefs.ToggleFavoriteAsync(_agentId!, new NavFavorite("record", null, nameof(Law), Paragraph.Id,
+                LawShelf.Name(Paragraph), $"{LawShelf.Route}/{Paragraph.Id}", Icons.Material.Filled.Gavel));
+            _pinned = Pinned(await NavPrefs.GetAsync(_agentId!));
+            Snackbar.Add(_pinned ? "Angeheftet, zu finden unter Favoriten." : "Nicht mehr angeheftet.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task LinkAsync()
+    {
+        var input = await LinkDialog.ShowAsync(DialogService);
+        if (input is null)
+        {
+            return;
+        }
+        await GuardAsync(() => LinkService.CreateAsync(nameof(Law), Paragraph.Id, input.TargetType, input.TargetId, input.Label, _user));
+    }
+
+    private Task RemoveAsync(LinkDisplay link) => GuardAsync(() => LinkService.RemoveAsync(link.LinkId, _user));
+
+    private async Task GuardAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private void Close(string wish) => Dialog.Close(DialogResult.Ok(wish));
+
+    /// <summary>Shows the sheet; returns what the page should do next, or null.</summary>
+    public static async Task<string?> ShowAsync(IDialogService dialog, Law paragraph)
+    {
+        var parameters = new DialogParameters<LawRecordSheet> { { x => x.Paragraph, paragraph } };
+        var reference = await dialog.ShowAsync<LawRecordSheet>(null, parameters, new DialogOptions { NoHeader = true, CloseOnEscapeKey = true });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: string wish } ? wish : null;
+    }
+}

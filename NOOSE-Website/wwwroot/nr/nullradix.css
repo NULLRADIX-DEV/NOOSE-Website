@@ -1806,3 +1806,275 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) #neues > footer { flex: none; min-height: 0; padding: 0.875rem 1.5rem 1rem; border-top: 1px solid var(--line); }
 :where(.nr) #neues > footer a { color: var(--near); font-size: 0.9375rem; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
 :where(.nr) #neues > footer a:hover { text-decoration-color: var(--near); }
+
+/* the laws: a bookcase whose books are links, and the open book. The drawing lies behind the page. */
+:where(.nr) #buecherei { position: fixed; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+:where(.nr):has(.regalseite, .buchseite) .geist { display: none; }
+:where(.nr) .regalseite, :where(.nr) .buchseite { padding: 0; }
+:where(.nr) .regalkopf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 24rem) auto; align-items: center; gap: 0.25rem 1.5rem; }
+:where(.nr) .regalkopf h1 { margin: 0; font-size: clamp(1.75rem, 1.1rem + 1.5vw, 2.5rem); }
+:where(.nr) .regalkopf .suche { margin: 0; }
+:where(.nr) .regalkopf .taten { margin: 0; }
+/* until the drawing stands nothing jumps; without one the links are a plain list */
+:where(.nr) .regal { position: relative; margin: 0; padding: 0; list-style: none; }
+:where(.nr) .regal:not([data-da], [data-ohne]) { animation: buch-da var(--slow) var(--ease); }
+@keyframes buch-da { 0%, 98% { opacity: 0; } }
+:where(.nr) .regal[data-da] a { position: absolute; display: block; overflow: hidden; border-radius: 3px; color: transparent; text-decoration: none; cursor: pointer; }
+:where(.nr) .regal[data-da] a > * { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+:where(.nr) .regal[data-da] a:focus-visible { outline-offset: 1px; }
+:where(.nr) .regal:not([data-da]) a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1.25rem; padding: 0.85rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+:where(.nr) .regal:not([data-da]) :is(.v, .w, .s) { grid-column: 1 / -1; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .regal:not([data-da]) .n { font: 640 1.3125rem/1.3 var(--display); }
+:where(.nr) .regal:not([data-da]) .z { grid-row: 1; grid-column: 2; color: var(--muted); }
+:where(.nr) .regal[data-ohne] { overflow-y: auto; }
+/* the plate under the case names the book one points at */
+:where(.nr) .regalfuss { min-height: 6.25rem; padding: 0.5rem 0 0; }
+:where(.nr) .regalfuss > p { color: var(--muted); }
+:where(.nr) .regalfuss:has(.regal-schild[data-an]) > p { display: none; }
+:where(.nr) .regal-schild { display: none; max-width: 46rem; width: fit-content; transform: translateX(var(--x, 0)); }
+:where(.nr) .regal-schild[data-an] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 1rem; }
+:where(.nr) .regal-schild .n { font: 680 1.5rem/1.2 var(--display); letter-spacing: -0.02em; }
+:where(.nr) .regal-schild .v { font: 500 1.125rem/1.3 var(--display); }
+:where(.nr) .regal-schild .z { grid-column: 1 / -1; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .regal-schild .w { display: none; }
+:where(.nr) .regal-schild .s { grid-column: 1 / -1; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
+/* hits stand beside the case */
+:where(.nr) .regalfunde { min-height: 0; overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .regalseite[data-geht] > * { opacity: 0; transition: opacity var(--fast) var(--ease); pointer-events: none; }
+
+:where(.nr) .gesetz-blatt .klein { margin: 1.5rem 0 0.25rem; font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .buchleiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; }
+:where(.nr) .buchleiste .zurueck { margin-right: auto; }
+:where(.nr) .buchleiste .suche { flex: 0 1 19rem; margin: 0; }
+:where(.nr) .buchleiste .funde { display: flex; align-items: center; gap: 0.25rem; color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .buchleiste .funde button { width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); }
+:where(.nr) .buchleiste .funde button:hover { color: var(--near); }
+:where(.nr) .buchleiste .funde svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+:where(.nr) .buchplatz { container-type: inline-size; }
+:where(.nr) .buch { --rand: 18px; --innen: 3rem; --oben: 3.25rem; --unten: 3.25rem; position: relative; width: min(100% - 2 * var(--rand) - 0.5rem, 78rem); margin: calc(var(--rand) + 0.5rem) auto var(--rand); touch-action: pan-y pinch-zoom; }
+:where(.nr) .buch[data-flug] { opacity: 0; }
+:where(.nr) .buch:not([data-da]) { animation: buch-da var(--slow) var(--ease); }
+:where(.nr) .buch::before, :where(.nr) .buch .papier { background: var(--surface); }
+:where(.nr) .buch::before { content: ""; position: absolute; inset: 0; }
+/* dots thin out from the fold, that is its shadow */
+:where(.nr) .buch::after, :where(.nr) .buch .papier::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, var(--near) 0.7px, transparent 1.1px) 50% 0 / 5px 5px; }
+:where(.nr) .buch::after { mask: linear-gradient(90deg, transparent calc(50% - 2.6rem), rgb(0 0 0 / 0.42) calc(50% - 2px), rgb(0 0 0 / 0.1) 50%, rgb(0 0 0 / 0.42) calc(50% + 2px), transparent calc(50% + 2.6rem)); }
+:where(.nr) .buch .papier::after { background-position: 0 0; mask: linear-gradient(var(--zur, 90deg), rgb(0 0 0 / 0.42), transparent min(2.6rem, var(--innen) - 0.35rem)); }
+:where(.nr) .buch .papier.links { --zur: 270deg; }
+:where(.nr) .fenster { position: absolute; top: var(--oben); bottom: var(--unten); left: var(--innen); width: var(--weite, calc(100% - 2 * var(--innen))); overflow: hidden; }
+:where(.nr) .fluss { height: 100%; columns: 2; column-gap: calc(2 * var(--innen)); column-fill: auto; font-size: 1.0625rem; line-height: 1.62; }
+:where(.nr) .fluss .ende { height: 0; }
+:where(.nr) .buch[data-ungerade] .ende { height: 1px; break-before: column; }
+:where(.nr) .buch .kopfzeilen > span, :where(.nr) .papier > :is(.kopf-text, .zahl) { position: absolute; color: var(--mid); font-size: 0.875rem; line-height: 1.4; }
+:where(.nr) .buch .kopfzeilen > [class^="kopf"], :where(.nr) .papier > .kopf-text { top: 1.25rem; max-width: calc(50% - 2 * var(--innen)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.nr) .papier > .kopf-text { max-width: calc(100% - 2 * var(--innen)); }
+:where(.nr) .buch .kopfzeilen > [class^="zahl"], :where(.nr) .papier > .zahl { bottom: 1.25rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+:where(.nr) .buch .kopf-l, :where(.nr) .buch .zahl-l, :where(.nr) .papier > .kopf-text, :where(.nr) .papier > .zahl { left: var(--innen); }
+:where(.nr) .buch .kopf-r { left: calc(50% + var(--innen)); }
+:where(.nr) .buch .zahl-r, :where(.nr) .papier.rechts > .zahl { right: var(--innen); left: auto; }
+/* corners to turn */
+:where(.nr) .buch .ecke { position: absolute; z-index: 2; bottom: 0; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; background: none; color: var(--mid); }
+:where(.nr) .buch .ecke::before { content: ""; position: absolute; bottom: 0; width: 3rem; height: 3rem; transform: scale(0.6); background: radial-gradient(circle, currentColor 0.8px, transparent 1.3px) 0 0 / 4px 4px, linear-gradient(var(--zu), var(--void) 50%, var(--line) 50%); transition: transform var(--dur) var(--ease); }
+:where(.nr) .buch .ecke[data-blatt="vor"] { --zu: 315deg; right: 0; }
+:where(.nr) .buch .ecke[data-blatt="vor"]::before { right: 0; transform-origin: 100% 100%; }
+:where(.nr) .buch .ecke[data-blatt="zurueck"] { --zu: 45deg; left: 0; }
+:where(.nr) .buch .ecke[data-blatt="zurueck"]::before { left: 0; transform-origin: 0 100%; }
+:where(.nr) .buch .ecke:hover, :where(.nr) .buch .ecke:focus-visible { color: var(--near); }
+:where(.nr) .buch .ecke:is(:hover, :focus-visible)::before { transform: none; }
+:where(.nr) .buch .ecke:disabled { display: none; }
+/* the leaf in the air */
+:where(.nr) .blaetter { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+:where(.nr) .blaettern { position: absolute; inset: 0; perspective: 2200px; }
+:where(.nr) .blaettern .bleibt { position: absolute; inset: 0; overflow: hidden; }
+:where(.nr) .blaettern .bleibt.links { right: 50%; }
+:where(.nr) .blaettern .bleibt.rechts { left: 50%; }
+:where(.nr) .blaettern .papier { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
+:where(.nr) .blaettern .kopie { left: var(--innen); width: var(--spalte); }
+:where(.nr) .blaettern .kopie .fluss { width: var(--spalte); columns: 1; }
+:where(.nr) .blaettern .kopie .fluss > * { flex: none; }
+:where(.nr) .blaettern .schatten { position: absolute; inset: 0; background: var(--void); opacity: 0; }
+:where(.nr) .blaettern .blatt { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; transform-style: preserve-3d; }
+:where(.nr) .blaettern.einzeln .blatt { left: 0; width: 100%; }
+:where(.nr) .blaettern .streif { position: absolute; top: 0; bottom: 0; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
+:where(.nr) .blaettern .streif > [class^="seite-"] { position: absolute; inset: 0; overflow: hidden; background: var(--surface); backface-visibility: hidden; }
+:where(.nr) .blaettern .streif > .seite-rueck { transform: rotateY(180deg); }
+/* light on the bend: dots grow bright where the leaf stands steep, the paper gets darker */
+:where(.nr) .blaettern .glanz { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, rgb(250 250 251 / 0.4) 0.8px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(rgb(12 12 13 / 0.55), rgb(12 12 13 / 0.55)); }
+/* the free edge */
+:where(.nr) .blaettern .kante > .seite-vorder::after, :where(.nr) .blaettern .kante > .seite-rueck::after { content: ""; position: absolute; top: 0; bottom: 0; width: 5px; background: radial-gradient(circle, var(--near) 1px, transparent 1.5px) 0 0 / 5px 4px; }
+:where(.nr) .blaettern .seite-vorder::after { right: 0; }
+:where(.nr) .blaettern .seite-rueck::after { left: 0; }
+
+/* what stands in the book */
+:where(.nr) .titelblatt { break-after: column; }
+:where(.nr) .titelblatt h1 { font-size: clamp(2.5rem, 1.5rem + 2.6vw, 4.25rem); font-variation-settings: "wght" 680, "wdth" 84; overflow-wrap: anywhere; }
+:where(.nr) .titelblatt .kern { margin-top: 0.75rem; }
+:where(.nr) .titelblatt .lead { margin: 1rem 0 0; }
+:where(.nr) .titelblatt .fakten { grid-template-columns: repeat(2, minmax(0, auto)); }
+:where(.nr) .verzeichnis h2 { margin-bottom: 0.75rem; font: 640 1.5rem/1.2 var(--display); letter-spacing: -0.02em; }
+:where(.nr) .verzeichnis h3 { margin: 0.9rem 0 0.15rem; break-after: avoid; font: 600 1rem/1.4 var(--display); }
+:where(.nr) .verzeichnis h2 + h3 { margin-top: 0; }
+:where(.nr) .verzeichnis ol { margin: 0; padding: 0; list-style: none; }
+:where(.nr) .verzeichnis li { break-inside: avoid; }
+:where(.nr) .verzeichnis a { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr) auto; gap: 0 0.75rem; padding: 0.16rem 0; color: color-mix(in oklab, var(--near) 86%, var(--void)); font-size: 1rem; line-height: 1.45; text-decoration: none; }
+:where(.nr) .verzeichnis a b { font-weight: 600; }
+:where(.nr) .verzeichnis a::after { content: attr(data-s); color: var(--mid); font-variant-numeric: tabular-nums; }
+:where(.nr) .verzeichnis a:hover, :where(.nr) .verzeichnis a:hover::after { color: var(--near); }
+:where(.nr) .verzeichnis a:hover span { text-decoration: underline; text-underline-offset: 0.25em; }
+:where(.nr) .verzeichnis a:focus-visible { outline-offset: -2px; }
+:where(.nr) .para { margin-top: 2rem; }
+:where(.nr) .verzeichnis + .para { break-before: column; margin-top: 0; }
+:where(.nr) .para .teil { margin: 0 0 1rem; break-after: avoid; color: var(--muted); font: 600 1rem/1.4 var(--display); letter-spacing: 0; }
+:where(.nr) .para > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 1rem; margin-bottom: 0.5rem; break-inside: avoid; break-after: avoid; }
+:where(.nr) .para > header h3 { font: 640 1.375rem/1.25 var(--display); letter-spacing: -0.015em; text-wrap: pretty; outline: none; }
+:where(.nr) .para > header .leise { min-height: 0; font-size: 0.9375rem; }
+:where(.nr) .para .dokument-html { color: color-mix(in oklab, var(--near) 90%, var(--void)); line-height: inherit; word-break: normal; overflow-wrap: anywhere; }
+:where(.nr) .para .dokument-html :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 0.75rem; }
+:where(.nr) .para .dokument-html p { orphans: 2; widows: 2; }
+:where(.nr) .para .dokument-html :is(h1, h2, h3, h4) { margin: 1rem 0 0.35rem; break-after: avoid; font: 640 1.125rem/1.35 var(--display); letter-spacing: 0; }
+:where(.nr) .para .dokument-html table { width: 100%; border-collapse: collapse; break-inside: avoid; font-size: 1rem; }
+:where(.nr) .para .dokument-html :is(td, th) { padding: 0.3rem 0.6rem 0.3rem 0; border: 0; border-bottom: 1px solid var(--far); text-align: left; vertical-align: top; }
+:where(.nr) .para .dokument-html tr { break-inside: avoid; }
+:where(.nr) .para .dokument-html img { display: block; max-width: 100%; max-height: calc(var(--hoch, 30rem) - 4rem); height: auto; object-fit: contain; break-inside: avoid; }
+:where(.nr) .para .dokument-html pre { overflow: visible; }
+:where(.nr) .para .folge { break-inside: avoid; padding-left: 1rem; border-left: 1px solid var(--mid); }
+:where(.nr) .para .folge b { font-weight: 640; }
+:where(.nr) ::highlight(treffer) { background-color: rgb(250 250 251 / 0.24); color: rgb(250 250 251); }
+:where(.nr) ::highlight(treffer-hier) { background-color: rgb(250 250 251); color: rgb(12 12 13); }
+@container (max-width: 56rem) {
+    :where(.nr) .buch { --innen: 2.25rem; width: min(100% - 2 * var(--rand) - 0.5rem, 40rem); }
+    :where(.nr) .buch .fluss { columns: 1; }
+    :where(.nr) .buch::after { mask: linear-gradient(90deg, rgb(0 0 0 / 0.42), transparent calc(var(--innen) - 0.35rem)); background-position: 0 0; }
+    :where(.nr) .buch .kopfzeilen > [class^="kopf"] { max-width: calc(100% - 2 * var(--innen)); }
+    :where(.nr) .buch .zahl-l, :where(.nr) .papier.einzeln > .zahl { left: 0; right: 0; text-align: center; }
+    :where(.nr) .titelblatt { break-after: auto; margin-bottom: 1.25rem; }
+    :where(.nr) .titelblatt h1 { font-size: 2.25rem; }
+    :where(.nr) .titelblatt .kern { margin-top: 0.35rem; font-size: 1.0625rem; }
+    :where(.nr) .titelblatt .lead, :where(.nr) .titelblatt .fakten { margin: 0.5rem 0 0; }
+}
+@media (min-width: 56.0625rem) {
+    :where(.nr) main:has(.regalseite, .buchseite) { display: flex; flex-direction: column; height: 100dvh; min-height: 34rem; padding-bottom: calc(var(--fuss) + 0.25rem); }
+    :where(.nr) main:has(.regalseite) { margin-left: var(--edge); }
+    :where(.nr) main:has(.regalseite, .buchseite) .noose-seite-inhalt, :where(.nr) .regalseite, :where(.nr) .buchseite, :where(.nr) .buchplatz { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    :where(.nr) .regalplatz { display: flex; flex: 1; gap: 2.5rem; min-height: 0; margin-top: 1.25rem; }
+    :where(.nr) .regalplatz .regal { flex: 1; min-width: 0; }
+    :where(.nr) .regalfunde { flex: 0 0 25rem; }
+    :where(.nr) .buch { flex: 1; min-height: 20rem; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) main:has(.regalseite, .buchseite) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(var(--fuss) + 0.5rem); }
+    :where(.nr) main:has(.regalseite, .buchseite) .noose-seite-inhalt, :where(.nr) .regalseite, :where(.nr) .buchseite, :where(.nr) .buchplatz, :where(.nr) .regalplatz { display: flex; flex: 1; flex-direction: column; }
+    :where(.nr) .regalkopf { grid-template-columns: minmax(0, 1fr) auto; }
+    :where(.nr) .regalkopf > * { grid-column: 1 / -1; }
+    :where(.nr) .regalplatz { margin-top: 0.75rem; }
+    :where(.nr) .regalplatz .regal { flex: 1; min-height: 24rem; }
+    :where(.nr) .regalplatz:has(.regalfunde) .regal { display: none; }
+    :where(.nr) .regalfuss { min-height: 0; }
+    :where(.nr) .regalfuss .regal-schild { display: none; }
+    :where(.nr) .regalfuss > p { display: block !important; font-size: 0.9375rem; }
+    :where(.nr) .buchseite { margin-inline: -0.75rem; }
+    :where(.nr) .buchleiste { gap: 0 1rem; padding-inline: 0.75rem; }
+    :where(.nr) .buchleiste .suche { flex: 1 1 9rem; order: 3; }
+    :where(.nr) .buch { --rand: 9px; --innen: 1.375rem; --oben: 2.75rem; --unten: 2.75rem; flex: 1; min-height: 24rem; }
+    :where(.nr) .buch .kopfzeilen > [class^="kopf"], :where(.nr) .papier > .kopf-text { top: 0.85rem; }
+    :where(.nr) .buch .kopfzeilen > [class^="zahl"], :where(.nr) .papier > .zahl { bottom: 0.85rem; }
+    :where(.nr) .verzeichnis a { align-items: center; min-height: 2.75rem; padding: 0.3rem 0; grid-template-columns: 3.75rem minmax(0, 1fr) auto; }
+    :where(.nr) .para > header .leise { min-height: 2.75rem; margin-block: -0.75rem; }
+    :where(.nr) .buchseite .buch .fluss { font-size: 1.0625rem; }
+}
+/* on paper the book is one text */
+@media print {
+    :where(.nr) #buecherei, :where(.nr) .buchleiste, :where(.nr) .buch :is(.kopfzeilen, .ecke, .blaetter), :where(.nr) .buch::after { display: none; }
+    :where(.nr) main:has(.buchseite), :where(.nr) .buchseite, :where(.nr) .buchplatz, :where(.nr) .buch { display: block; height: auto; width: auto; container-type: normal; }
+    :where(.nr) .fenster { position: static; width: auto; overflow: visible; }
+    :where(.nr) .buch .fluss { columns: auto; height: auto; }
+}
+
+/* the handbook: a page to read, its chapters and articles beside it */
+:where(.nr) .handbuch-liste details { border-top: 1px solid var(--line); }
+:where(.nr) .handbuch-liste details:last-of-type { border-bottom: 1px solid var(--line); }
+:where(.nr) .handbuch-liste h2 { margin-top: 0.75rem; padding-bottom: 0.4rem; }
+:where(.nr) .handbuch-liste summary { display: flex; align-items: center; min-height: 2.25rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.3; list-style: none; cursor: pointer; transition: color var(--fast) var(--ease); }
+:where(.nr) .handbuch-liste summary::-webkit-details-marker { display: none; }
+:where(.nr) .handbuch-liste summary:hover, :where(.nr) .handbuch-liste [open] > summary { color: var(--near); }
+:where(.nr) .handbuch-liste [open] > summary { font-weight: 640; }
+:where(.nr) .handbuch-liste ul { padding: 0 0 0.75rem 0.875rem; }
+:where(.nr) .handbuch .regalkopf { margin-bottom: 1.5rem; }
+:where(.nr) .handbuch > :is(.lead, .kern) { max-width: 46rem; }
+:where(.nr) .handbuch > .eintraege { max-width: 56rem; }
+:where(.nr) .kapitelwahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 0 3rem; margin: 0; padding: 0; list-style: none; }
+:where(.nr) .kapitelwahl a { display: block; height: 100%; padding: 1rem 0; border-bottom: 1px solid var(--line); text-decoration: none; transition: border-color var(--fast) var(--ease); }
+:where(.nr) .kapitelwahl b { display: block; font: 640 1.3125rem/1.25 var(--display); letter-spacing: -0.015em; }
+:where(.nr) .kapitelwahl span { display: block; margin-top: 0.3rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); font-size: 0.9375rem; line-height: 1.45; }
+:where(.nr) .kapitelwahl small { display: block; margin-top: 0.3rem; color: var(--mid); font-size: 0.875rem; }
+:where(.nr) .kapitelwahl a:hover { border-color: var(--near); }
+:where(.nr) .handbuch .lesen { max-width: 62ch; font-size: 1.0625rem; line-height: 1.65; }
+:where(.nr) .handbuch .lesen :is(h2, .dokument-html :is(h1, h2, h3)) { margin: 2.25rem 0 0.6rem; font: 640 1.5rem/1.25 var(--display); letter-spacing: -0.015em; }
+:where(.nr) .handbuch .lesen .dokument-html h3 { margin-top: 1.5rem; font-size: 1.1875rem; }
+:where(.nr) .handbuch .dokument-html { line-height: inherit; word-break: normal; overflow-wrap: anywhere; }
+:where(.nr) .handbuch .dokument-html :is(ul, ol) { margin-bottom: 1rem; }
+:where(.nr) .handbuch .dokument-html ul { list-style: disc; }
+:where(.nr) .handbuch .dokument-html > :first-child { margin-top: 0; }
+:where(.nr) .handbuch .dokument-html .glossar { border-bottom-color: var(--mid); }
+/* the drawings were made for a wide card: they get the room of the page and lines one can see */
+:where(.nr) .handbuch-bild { --mud-palette-lines-default: var(--far); --mud-palette-text-secondary: color-mix(in oklab, var(--near) 76%, var(--void)); --mud-palette-surface: var(--surface); --mud-palette-background: var(--void); --mud-palette-primary: var(--near); --mud-palette-warning: var(--near); width: min(52rem, 100cqw); margin: 1.75rem 0 2.25rem; }
+:where(.nr) .handbuch { container-type: inline-size; }
+:where(.nr) .handbuch-bild .handbuch-diagramm-rahmen > svg { max-width: 100% !important; font-family: var(--body); }
+:where(.nr) .schrittfolge { margin: 0; padding: 0; list-style: none; }
+:where(.nr) .schrittfolge li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+:where(.nr) .schrittfolge li > b { font: 640 1.75rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+:where(.nr) .schrittfolge h3 { font: 640 1.125rem/1.35 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .schrittfolge p { margin: 0.2rem 0 0; }
+:where(.nr) .rollenspiel { margin-top: 2.5rem; padding-left: 1.5rem; border-left: 1px solid var(--far); }
+:where(.nr) .handbuch .lesen .rollenspiel h2 { margin-top: 0; font-size: 1.25rem; }
+:where(.nr) .handbuch .weiter { max-width: 62ch; justify-content: space-between; margin-top: 2rem; }
+:where(.nr) .begriffe { max-width: 56rem; margin: 0; }
+:where(.nr) .begriffe > div { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 0 1.5rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+:where(.nr) .begriffe dt { font: 640 1.0625rem/1.5 var(--display); overflow-wrap: anywhere; }
+:where(.nr) .begriffe dd { color: color-mix(in oklab, var(--near) 86%, var(--void)); }
+:where(.nr) .begriffe .dokument-html { margin-top: 0.4rem; color: var(--muted); }
+:where(.nr) .begriffe .weiter { margin: 0; font-size: 0.9375rem; }
+:where(.nr) .begriffe .weiter :is(a, button) { min-height: 2rem; }
+
+/* imprint, privacy, terms: open to everyone, without the shell */
+html:has(.nr):has(.recht) { scroll-padding-top: 5.5rem; }
+:where(.nr) .rechtskopf { position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 2.5rem; padding: 0.875rem var(--edge); background: linear-gradient(var(--void) 84%, transparent); }
+:where(.nr) .rechtskopf .marke { gap: 0.75rem; min-height: 2.75rem; }
+:where(.nr) .rechtskopf small { display: block; margin-top: 0.15rem; color: var(--muted); font: 400 0.8125rem/1.2 var(--body); letter-spacing: 0; }
+:where(.nr) .rechtskopf nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-right: auto; }
+:where(.nr) .rechtskopf nav a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); text-decoration: none; }
+:where(.nr) .rechtskopf nav a:hover, :where(.nr) .rechtskopf nav [aria-current] { color: var(--near); }
+:where(.nr) .rechtskopf nav [aria-current] { font-weight: 640; }
+:where(.nr) .rechtstext { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0 4rem; max-width: 70rem; padding: 2rem var(--edge) 6rem; }
+:where(.nr) .rechtstext aside { position: sticky; top: 5.5rem; align-self: start; max-height: calc(100dvh - 7rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+:where(.nr) .rechtstext summary { min-height: 1.75rem; color: var(--mid); font: 600 0.7rem/1.75rem var(--label); letter-spacing: 0.2em; list-style: none; text-transform: uppercase; }
+:where(.nr) .rechtstext summary::-webkit-details-marker { display: none; }
+:where(.nr) .rechtstext aside ol { margin: 0; padding: 0; counter-reset: teil; list-style: none; }
+:where(.nr) .rechtstext aside a { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); padding: 0.28rem 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; text-decoration: none; counter-increment: teil; }
+:where(.nr) .rechtstext aside a::before { content: counter(teil); color: var(--mid); font-variant-numeric: tabular-nums; }
+:where(.nr) .rechtstext aside a:hover { color: var(--near); }
+:where(.nr) .rechtstext main { width: auto; margin: 0; padding: 0; font-size: 1.0625rem; line-height: 1.7; }
+:where(.nr) .rechtstext .lead { font-size: 1.1875rem; line-height: 1.55; }
+:where(.nr) .rechtstext h2 { margin: 2.75rem 0 0.75rem; font-size: 1.625rem; line-height: 1.2; }
+:where(.nr) .rechtstext main ul { margin: 0 0 1rem; padding-left: 1.25rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); list-style: disc; }
+:where(.nr) .rechtstext main :is(p, li) { overflow-wrap: anywhere; }
+:where(.nr) .rechtstext main a { text-decoration-color: var(--mid); text-underline-offset: 0.25em; }
+@media (min-width: 56.0625rem) {
+    :where(.nr) .rechtstext details::details-content { display: block; height: auto; content-visibility: visible; }
+    :where(.nr) .rechtstext summary { pointer-events: none; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .handbuch-liste summary { min-height: 2.75rem; font-size: 1.0625rem; }
+    :where(.nr) .handbuch .regalkopf { margin-bottom: 0.75rem; }
+    :where(.nr) .begriffe > div { grid-template-columns: 1fr; }
+    :where(.nr) .begriffe .weiter :is(a, button) { min-height: 2.75rem; }
+    html:has(.nr):has(.recht) { scroll-padding-top: 1rem; }
+    :where(.nr) .rechtskopf { position: static; gap: 0.25rem 1.25rem; }
+    :where(.nr) .rechtskopf .marke { margin-right: auto; }
+    :where(.nr) .rechtskopf nav { order: 3; width: 100%; gap: 0 1.25rem; }
+    :where(.nr) .rechtstext { grid-template-columns: minmax(0, 1fr); padding-top: 1rem; }
+    :where(.nr) .rechtstext aside { position: static; max-height: none; margin-bottom: 1.5rem; }
+    :where(.nr) .rechtstext aside a { align-items: center; min-height: 2.75rem; }
+    :where(.nr) .rechtstext summary { min-height: 2.75rem; color: var(--near); font: 500 1.0625rem/2.75rem var(--display); letter-spacing: 0; text-decoration: underline; text-decoration-color: var(--far); text-transform: none; text-underline-offset: 0.3em; cursor: pointer; }
+}
+@media print { :where(.nr) .rechtskopf, :where(.nr) .rechtstext aside { display: none; } }
