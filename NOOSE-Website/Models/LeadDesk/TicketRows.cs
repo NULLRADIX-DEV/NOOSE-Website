@@ -127,7 +127,7 @@ public static class TicketRows
         if (row.Desk is not { } desk)
         {
             var plain = row.Kind == TicketArt.Intern ? "Aus dem Haus" : "Von einem Bürger";
-            return new RowView(row.Id, $"/tickets/{row.Id}", name, null, $"{row.CaseNumber}, {plain}", null, TicketStatusDisplay.Name(row.Status), false, null,
+            return new RowView(row.Id, $"/tickets/{row.Id}", name, Fresh(row.Unread), $"{row.CaseNumber}, {plain}", null, TicketStatusDisplay.Name(row.Status), false, null,
                 Picture(row, nowUtc), new PreviewView($"{ListWording.Day(row.LastActivityAt, nowUtc)} tat sich zuletzt etwas.", News(row.Unread), facts));
         }
         var reaction = TicketRules.Reaction(desk.Status, desk.WaitingSince, nowUtc);
@@ -139,7 +139,7 @@ public static class TicketRows
         var from = desk.Kind == TicketArt.Intern ? $"{desk.CitizenName} aus dem Haus" : desk.CitizenName;
         var summary = desk.WaitingSince is { } since ? $"{desk.CitizenName} wartet seit {Waited(since, nowUtc)} auf eine Antwort."
             : $"{from}, {TicketStatusDisplay.Name(desk.Status)}.";
-        return new RowView(row.Id, $"/tickets/{row.Id}", name, null, $"{from}, {TicketKategorieDisplay.Name(desk.Category)}, {desk.CaseNumber}", null, status,
+        return new RowView(row.Id, $"/tickets/{row.Id}", name, Fresh(row.Unread), $"{from}, {TicketKategorieDisplay.Name(desk.Category)}, {desk.CaseNumber}", null, status,
             reaction is TicketReaction.Faellig or TicketReaction.Ueberfaellig, order == ByWaiting ? TurnWords(row) : null, Picture(row, nowUtc),
             new PreviewView(summary, News(row.Unread), facts));
     }
@@ -150,6 +150,9 @@ public static class TicketRows
             : row.Status == TicketStatus.Geschlossen ? Scenes.Scenes.Figure("haken")
             : row.Status == TicketStatus.WartetAufBuerger ? Scenes.Scenes.Figure("umschlag")
             : Scenes.Scenes.Figure("schrift");
+
+    // phones have no preview
+    private static string? Fresh(int unread) => unread == 0 ? null : $"{unread} neu";
 
     private static string? News(int unread) => unread == 0 ? null : unread == 1 ? "Eine neue Nachricht." : $"{NumberWords.Start(NumberWords.Of(unread))} neue Nachrichten.";
 

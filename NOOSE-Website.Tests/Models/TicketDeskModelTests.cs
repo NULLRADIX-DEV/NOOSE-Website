@@ -81,6 +81,7 @@ public sealed class TicketDeskModelTests
         Assert.DoesNotContain("Weber", view.Place, StringComparison.Ordinal);
         Assert.Empty(view.Preview.Facts);
         Assert.Equal("Zwei neue Nachrichten.", view.Preview.Hint);
+        Assert.Equal("2 neu", view.Side);
         Assert.Contains("etwas Neues", TicketRows.Sentence(TicketTabs.Attached, [row], Now), StringComparison.Ordinal);
     }
 
