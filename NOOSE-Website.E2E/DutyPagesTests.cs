@@ -46,8 +46,8 @@ public sealed class DutyPagesTests(E2EFixture fixture)
         {
             await ShiftAsync(page);
             var tabs = page.Locator("#inhalt .sichten [role=tab]");
-            await Assertions.Expect(tabs).ToHaveCountAsync(5, Counted);
-            string[] keys = ["dran", "neu", "bestaetigen", "akten", "haus"];
+            await Assertions.Expect(tabs).ToHaveCountAsync(6, Counted);
+            string[] keys = ["dran", "heute", "neu", "bestaetigen", "akten", "haus"];
             for (var i = 0; i < keys.Length; i++)
             {
                 await tabs.Nth(i).ClickAsync();

@@ -127,6 +127,51 @@ public sealed class PresentationServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("own", "hrb,priv,pub,rank,tf,tru")]
+    [InlineData("jr", "pub")]
+    [InlineData("inv", "priv,pub")]
+    [InlineData("sup", "hrb,priv,pub,rank,tf,tru")]
+    public async Task Covers_come_only_for_presentations_the_viewer_may_see(string viewer, string expected)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedDecks(ctx);
+        var (svc, _, _) = Build(ctx);
+
+        var covers = await svc.GetCoversAsync(["pub", "tru", "hrb", "rank", "tf", "priv", "weg"], Viewers[viewer]());
+
+        Assert.Equal(expected, string.Join(',', covers.Keys.Order(StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_cover_is_the_first_slide_and_all_of_them_take_one_query()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedDecks(ctx);
+        await using (var db = ctx.NewContext())
+        {
+            db.PresentationSlides.AddRange(
+                new PresentationSlide { Id = "vorn", PresentationId = "pub", Layout = SlideLayout.TitleText, Title = "Vorn", BodyHtml = "<p>Eins</p><p>Zwei</p>", ImageId = "bild", Sorting = 0, CreatedAt = Ts },
+                new PresentationSlide { Id = "hinten", PresentationId = "pub", Layout = SlideLayout.Image, Title = "Hinten", Sorting = 5, CreatedAt = Ts });
+            await db.SaveChangesAsync();
+        }
+        var counter = new QueryCounter();
+        var svc = new PresentationService(counter.FactoryFor(ctx), new FakeImageStorage(), new PresentationLiveRegistry(), new PresentationBroadcaster());
+
+        var covers = await svc.GetCoversAsync(["pub", "tru", "priv"], Viewers["own"]());
+
+        Assert.Equal(1, counter.Commands);
+        Assert.Equal(3, covers.Count);
+        // a picture the layout does not show stays out
+        Assert.Equal(new PresentationCover("pub", SlideLayout.TitleText, "Vorn", "Eins\nZwei", null), covers["pub"]);
+
+        counter.Reset();
+        Assert.Empty(await svc.GetCoversAsync([], Viewers["own"]()));
+        Assert.Equal(0, counter.Commands);
+    }
+
     [Fact]
     public async Task Partners_and_citizens_see_nothing()
     {
@@ -138,6 +183,7 @@ public sealed class PresentationServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetListAsync(partner));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetAsync("pub", partner));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetCoversAsync(["pub"], partner));
         await using var db = ctx.NewContext();
         Assert.False(await PresentationVisibility.IsVisibleAsync(db, "pub", ViewerScope.From(partner)));
     }

@@ -261,6 +261,11 @@ public class PartnerRoutesTests
     [InlineData("fahndung")]
     [InlineData("doks")]
     [InlineData("kalender")]
+    [InlineData("kalender/abc")]
+    [InlineData("besprechungen")]
+    [InlineData("besprechungen/abc")]
+    [InlineData("praesentationen")]
+    [InlineData("praesentationen/abc/live")]
     [InlineData("statistik")]
     [InlineData("funk/neu")]
     public void IsAllowed_InternalPages_StayClosedWithEveryFunction(string path)

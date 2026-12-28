@@ -260,12 +260,6 @@ public sealed class PageHeaderScanTests
             "Print | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
             "RestoreFromTrash | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)",
         ],
-        ["Components/Pages/Presentations/PresentationDetail.razor"] =
-        [
-            "Delete | else von else von if (_loading), if (_view is null) > if (_view.MayManage)",
-            "Edit | else von else von if (_loading), if (_view is null) > if (_view.MayManage)",
-            "Print | else von else von if (_loading), if (_view is null)",
-        ],
         ["Components/Pages/Tickets/TicketsDetail.razor"] =
         [
             "Category | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",

@@ -267,6 +267,32 @@ public static class MockupValues
         new("/ermittlungshinweise", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
         new("/ermittlungshinweise", ".kern", Flex, 21, "500", Near, Left: 296),
 
+        new("/kalender", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/kalender", ".monat h2", Grotesk, 11.2, "600", Mid, Left: 296),
+        new("/kalender", ".tag.heute > b", Flex, 17, "700", "rgb(12, 12, 13)", Height: 28),
+
+        new("/kalender/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/kalender/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/kalender/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/besprechungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/besprechungen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/besprechungen", ".zeile .wo", Inter, 15, "400"),
+        new("/besprechungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        // the first one of the list is running and opens on its agenda
+        new("/besprechungen/{id}", "main h1", Flex, 48, "640", Near, Left: 296),
+        new("/besprechungen/{id}", ".folge [aria-current] span", Inter, 16, "640", Near),
+
+        new("/praesentationen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/praesentationen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/praesentationen", ".zeile .wo", Inter, 15, "400"),
+        new("/praesentationen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/praesentationen/{id}", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/praesentationen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/praesentationen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
