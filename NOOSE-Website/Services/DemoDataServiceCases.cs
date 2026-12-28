@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Jobs;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 
@@ -18,6 +19,7 @@ public partial class DemoDataService
     private const string ShownRouteTask = "Kennzeichen der Vorausfahrzeuge abgleichen";
     private const string ShownCaseTask = "Zollpapiere der dritten Lieferung anfordern";
     private const string ShownCaseSource = "Frachtlisten Terminal Nord";
+    private const string ShownTaskforceSource = "Schichtplan Terminal Nord";
 
     private async Task<int> SeedFileExtrasAsync(AppDbContext db, DemoRecords records, List<Restamp> restamps, CancellationToken ct)
     {
@@ -78,6 +80,35 @@ public partial class DemoDataService
                 AgentName = DemoIdentity.Codename,
             });
             added += 2;
+        }
+
+        if (records.Taskforces.GetValueOrDefault(TaskforceHarbour) is { } taskforce
+            && !await db.Sources.IgnoreQueryFilters().AnyAsync(s => s.Title == ShownTaskforceSource, ct))
+        {
+            db.Sources.Add(new Source
+            {
+                EntityType = nameof(Taskforce),
+                EntityId = taskforce.Id,
+                Type = SourceType.FreeText,
+                Title = ShownTaskforceSource,
+                Description = "Schichten, Fahrzeuge und Kennzeichen der letzten zwei Wochen.",
+                CreatedById = DemoIdentity.AgentId,
+            });
+            added++;
+            var suspect = db.People.Local.FirstOrDefault(p => p.Name == "Ricardo Mendez")
+                ?? await db.People.FirstOrDefaultAsync(p => p.Name == "Ricardo Mendez", ct);
+            if (suspect is not null)
+            {
+                db.Links.Add(new Link
+                {
+                    SourceType = nameof(Taskforce),
+                    SourceId = taskforce.Id,
+                    TargetType = nameof(Person),
+                    TargetId = suspect.Id,
+                    Label = "Zielperson",
+                });
+                added++;
+            }
         }
 
         if (route is not null)

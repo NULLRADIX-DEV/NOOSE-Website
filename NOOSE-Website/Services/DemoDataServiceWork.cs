@@ -260,6 +260,7 @@ public partial class DemoDataService
         string? FactionId(string name) => factions.GetValueOrDefault(name)?.Id;
         string? CaseId(string title) => records.Cases.GetValueOrDefault(title)?.Id;
         string? OperationId(string title) => records.Operations.GetValueOrDefault(title)?.Id;
+        string? TaskforceId(string name) => records.Taskforces.GetValueOrDefault(name)?.Id;
 
         (string Type, string? Id, int DueInDays, string Note, string Responsible)[] followups =
         [
@@ -273,6 +274,7 @@ public partial class DemoDataService
             (nameof(Person), PersonId("Johnny Klebitz"), -2, "Alibi für die Brandnacht überprüfen.", Baer),
             (nameof(Faction), FactionId("Merryweather Security"), 14, "Lieferpapiere der Container mit dem Zoll abgleichen.", Greif),
             (nameof(Person), PersonId("Lester Crest"), 6, "Neue Telefonnummer aus der Funkaufklärung eintragen.", Eule),
+            (nameof(Taskforce), TaskforceId(TaskforceHarbour), -1, "Zwischenstand an die Führung melden.", Habicht),
         ];
         var knownFollowups = (await db.Followups.IgnoreQueryFilters().Select(f => f.Note).ToListAsync(ct))
             .Where(n => n is not null).ToHashSet(StringComparer.Ordinal);
@@ -323,6 +325,7 @@ public partial class DemoDataService
             (nameof(Case), CaseId("Schutzgelderpressung in Little Seoul"), 18, "Reiher", "Der Blumenladen an der Ecke zahlt seit dieser Woche nicht mehr. Wir sollten den Laden im Blick behalten."),
             (nameof(Case), CaseId("Brandanschlag auf die Werkstatt in Sandy Shores"), 44, "Bär", "Brandbeschleuniger war Benzin aus Kanistern, wie sie im Clubhaus lagern."),
             (nameof(Case), CaseId(CaseLaundering), 14, "Kranich", "Die Kontenbeschlagnahme ist erlassen, die Bank hat die Konten eingefroren."),
+            (nameof(Taskforce), TaskforceId(TaskforceHarbour), 16, "Fuchs", "Die Schichten am Terminal sind bis Monatsende verteilt."),
         ];
         var knownComments = (await db.Comments.IgnoreQueryFilters().Select(c => c.Text).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
         foreach (var (type, id, hoursAgo, author, text) in comments)
@@ -340,7 +343,8 @@ public partial class DemoDataService
         (string Tag, (string Type, string? Id)[] Records)[] tags =
         [
             ("Hafen", [(nameof(Person), PersonId("Ricardo Mendez")), (nameof(Person), PersonId("Pablo Cruz")),
-                (nameof(Case), CaseId(CaseHarbour)), (nameof(Operation), OperationId(OperationWatch))]),
+                (nameof(Case), CaseId(CaseHarbour)), (nameof(Operation), OperationId(OperationWatch)),
+                (nameof(Taskforce), TaskforceId(TaskforceHarbour))]),
             ("Waffenhandel", [(nameof(Faction), FactionId("Los Santos Vagos")), (nameof(Faction), FactionId("Merryweather Security")),
                 (nameof(Case), CaseId(CaseHarbour))]),
             ("Geldwäsche", [(nameof(Faction), FactionId("Vinewood Syndikat")), (nameof(Person), PersonId("Devin Weston")),

@@ -508,6 +508,7 @@ public partial class DemoDataService
                 Scope = TaskforceScope.InternalAgency,
                 Status = spec.Status,
                 IsClassified = spec.Classified,
+                Remarks = spec.Name == TaskforceHarbour ? "Zugriffe nur nach Absprache mit der Leitung." : null,
             };
             foreach (var (agent, role) in spec.Agents)
             {
