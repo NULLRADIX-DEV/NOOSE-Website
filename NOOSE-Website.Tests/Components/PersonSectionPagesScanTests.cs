@@ -82,7 +82,6 @@ public sealed class PersonSectionPagesScanTests
     [InlineData("Common/Shared/FollowupPanel", "MayPlan", "Erinnerung anlegen")]
     [InlineData("Common/Shared/TimelinePanel", "User.MayWrite()", "Eintrag schreiben")]
     [InlineData("Common/Shared/KiBriefPanel", "_canGenerate", "Kurzbrief erstellen")]
-    [InlineData("Pages/Warrants/Shared/WarrantsPanel", "_mayRequest", "Anordnung beantragen")]
     public void A_shared_panel_offers_writing_only_behind_its_check(string panel, string check, string action)
     {
         var text = Source($"{panel}.razor".Split('/'));
@@ -93,6 +92,12 @@ public sealed class PersonSectionPagesScanTests
         var conditions = Regex.Matches(section[..at], @"if \((?<test>[^\n]*)\)\n");
         Assert.Contains(conditions, c => c.Groups["test"].Value.Contains(check, StringComparison.Ordinal));
     }
+
+    // only record pages use it, so it has the section form alone
+    [Fact]
+    public void The_warrant_section_offers_requesting_only_behind_its_check()
+        => Assert.Matches(@"@if \(_mayRequest\)\s*\{\s*<div class=""taten""><a class=""knopf"" href=""@RequestHref"">Anordnung beantragen</a>",
+            Source("Pages", "Warrants", "Shared", "WarrantsPanel.razor"));
 
     [Fact]
     public void Tips_are_read_through_the_call_that_leaves_anonymity_out()

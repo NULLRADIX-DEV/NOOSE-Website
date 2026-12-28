@@ -43,7 +43,7 @@ public static class RouteCatalog
         ("/lageberichte/archiv", "/lageberichte/"), // /lageberichte itself only redirects
         ("/personal", "/personal/"),
         ("/kasse", "/kasse/buchung/"),
-        ("/asservatenkammer", "/asservatenkammer/eintrag/"),
+        ("/asservatenkammer?tab=eintraege", "/asservatenkammer/eintrag/"),
         ("/asservatenkammer", "/asservatenkammer/item/"),
         ("/bewerbungen", "/bewerbungen/"),
         ("/einsatzalarme", "/einsatzalarme/"),

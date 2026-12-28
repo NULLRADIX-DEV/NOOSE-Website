@@ -163,6 +163,25 @@ public partial class DemoDataService
             added++;
         }
 
+        // a second delivery, so the ledger has more than a start and an end
+        var later = new EvidenceEntry
+        {
+            CaseNumber = await caseNumbers.NextAsync(db, EvidencePrefix, ct),
+            Type = EvidenceEntryType.Deposit,
+            OwnerType = owner is null ? "NOOSE" : nameof(Person),
+            OwnerId = owner?.Id,
+            HandlerAgentId = DemoIdentity.AgentId,
+            Timestamp = DateTime.UtcNow.AddDays(-4),
+            Notes = "Nachträglich im Fahrzeug gefunden.",
+        };
+        db.EvidenceEntries.Add(later);
+        added++;
+        foreach (var (item, _, _) in fresh.Take(2))
+        {
+            db.EvidenceEntryLines.Add(new EvidenceEntryLine { EntryId = later.Id, ItemId = item.Id, Quantity = 1 });
+            added++;
+        }
+
         var withdrawals = fresh.Where(f => f.Withdrawn > 0).ToList();
         if (withdrawals.Count > 0)
         {

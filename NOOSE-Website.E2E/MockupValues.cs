@@ -171,6 +171,25 @@ public static class MockupValues
         new("/taskforces/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/taskforces/{id}", ".fakten dd", Inter, 16, "560", Near),
 
+        new("/asservatenkammer", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/asservatenkammer", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/asservatenkammer", ".zeile .stufe", Inter, 15, "400"),
+        new("/asservatenkammer", ".zeile .wo", Inter, 15, "400"),
+        // the question may take two lines
+        new("/asservatenkammer", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/anordnungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/anordnungen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/anordnungen", ".zeile .stufe", Inter, 15, "400"),
+        new("/anordnungen", ".zeile .wo", Inter, 15, "400"),
+        // the question may take two lines
+        new("/anordnungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/anordnungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/anordnungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/anordnungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/anordnungen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

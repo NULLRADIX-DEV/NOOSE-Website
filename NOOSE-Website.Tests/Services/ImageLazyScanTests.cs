@@ -11,7 +11,6 @@ public sealed partial class ImageLazyScanTests
         ["AgentProfileCard.razor"] = "record head above the fold",
         ["MyProfil.razor"] = "own profile head above the fold",
         ["Shares.razor"] = "single pending avatar in a dialog",
-        ["EvidenceItemDetail.razor"] = "record head above the fold",
         ["EvidenceItemEditor.razor"] = "editor preview above the fold",
         ["WantedProfile.razor"] = "public profile head above the fold",
         ["Landing.razor"] = "public landing above the fold",
