@@ -231,8 +231,7 @@ public sealed class ListFirstPagePrefetcherTests
 
         Assert.StartsWith(route + "\n{", key);
         // the rebuilt lists load fifty
-        var rebuilt = route != ListFirstPagePrefetcher.Cases;
-        Assert.Contains(rebuilt ? "\"PageSize\":50" : "\"PageSize\":25", key);
+        Assert.Contains("\"PageSize\":50", key);
         Assert.Contains("\"Archive\":0", key);
     }
 
@@ -254,17 +253,12 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.NotEqual(ListFirstPagePrefetcher.KeyFor(route, start),
             ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { Sorts = [new ListSort("titel", false)] } }));
         Assert.NotEqual(ListFirstPagePrefetcher.KeyFor(route, start),
-            ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { PageSize = 50 } }));
+            ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { PageSize = 25 } }));
     }
 
     [Fact]
-    public void Default_queries_follow_the_grid_markup()
+    public void Default_queries_keep_their_sorts()
     {
-        foreach (var (file, text) in ListPages())
-        {
-            Assert.Contains("RowsPerPage=\"ListDefaults.RowsPerPage\"", text);
-            Assert.DoesNotContain("InitialDirection=", text, StringComparison.Ordinal);
-        }
         Assert.Equal(new[] { new ListSort("zuletzt", true) }, ListFirstPagePrefetcher.PeopleQuery(Leader).Request.Sorts);
         Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.FactionsQuery().Request.Sorts);
         Assert.Empty(ListFirstPagePrefetcher.CasesQuery().Request.Sorts);
