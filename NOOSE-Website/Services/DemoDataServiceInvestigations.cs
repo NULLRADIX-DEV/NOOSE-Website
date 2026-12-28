@@ -110,6 +110,20 @@ public partial class DemoDataService
         {
             SortOrder = 2, Question = "Was haben Sie gesehen?", Answer = "Vier Leute, einer hat gehinkt.",
         });
+        (string Question, string Answer)[] further =
+        [
+            ("Haben Sie jemanden erkannt?", "Nein. Sie trugen alle dunkle Jacken und hatten die Kapuzen auf."),
+            ("Wie lange waren sie im Lager?", "Zehn Minuten, vielleicht zwölf. Danach ging alles sehr schnell."),
+            ("Können Sie den Wagen beschreiben?", "Ein weißer Transporter ohne Kennzeichen. Hinten rechts war eine Beule."),
+            ("Würden Sie eine der Stimmen wiedererkennen?", "Eine ja. Tief und heiser, der hat die anderen angetrieben."),
+        ];
+        for (var i = 0; i < further.Length; i++)
+        {
+            interrogation.Entries.Add(new InvestigationInterrogationEntry
+            {
+                SortOrder = i + 3, Question = further[i].Question, Answer = further[i].Answer,
+            });
+        }
         db.InvestigationInterrogations.Add(interrogation);
         db.InvestigationInterrogations.Add(new InvestigationInterrogation
         {

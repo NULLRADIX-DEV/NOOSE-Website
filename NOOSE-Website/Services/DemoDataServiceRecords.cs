@@ -462,6 +462,7 @@ public partial class DemoDataService
                 (70, "Habicht", "Lagebesprechung morgen um 19 Uhr im Lagezentrum. Bitte alle mit aktuellem Stand."),
                 (52, "Fuchs", "Das Mobiltelefon von Mendez ist entsperrt, die Technik wertet die Chats aus."),
                 (30, "Wolf", "HRT steht für den Zugriff am Clubhaus bereit, sobald der Beschluss da ist."),
+                (28, DemoIdentity.Codename, "Der Beschluss liegt seit heute Mittag vor. Ich lege ihn in den Vorgang."),
                 (9, "Specht", "Am Terminal Nord ist wieder der weiße Lieferwagen aufgetaucht, Fotos liegen im Einsatztagebuch."),
                 (2, "Habicht", "Gute Arbeit. Wir verlängern die Observation um drei Tage."),
             ]),
@@ -529,8 +530,18 @@ public partial class DemoDataService
             {
                 var message = new TaskforceMessage { TaskforceId = taskforce.Id, Text = text, AuthorName = author };
                 db.TaskforceMessages.Add(message);
-                restamps.Add(new Restamp(typeof(TaskforceMessage), message.Id, DateTime.UtcNow.AddHours(-hoursAgo), Colleague(author)));
+                var written = DateTime.UtcNow.AddHours(-hoursAgo);
+                restamps.Add(new Restamp(typeof(TaskforceMessage), message.Id, written, Colleague(author)));
                 added++;
+                if (author == "Wolf" && spec.Name == TaskforceHarbour)
+                {
+                    message.ModifiedAt = written.AddMinutes(4);
+                    db.TaskforceMessageVersions.Add(new TaskforceMessageVersion
+                    {
+                        MessageId = message.Id, Text = "HRT steht für den Zugriff bereit.", WrittenAt = written, ReplacedAt = message.ModifiedAt.Value,
+                    });
+                    added++;
+                }
             }
         }
 
