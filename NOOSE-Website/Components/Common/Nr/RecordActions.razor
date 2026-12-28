@@ -1,0 +1,108 @@
+@* The head actions of a record: "Bearbeiten" and "Mehr", each entry behind its check. *@
+@using NOOSE_Website.Models.Abstractions
+@using NOOSE_Website.Models.Records
+
+<div class="taten">
+    <AuthorizeView Policy="@Policies.WriteAccess" Context="haupt">
+        <a class="knopf" href="@($"{ListAddress}/{RecordId}/bearbeiten")">Bearbeiten</a>
+    </AuthorizeView>
+    <MoreMenu>
+        <span>Aktenzeichen @CaseNumber</span>
+        <a href="@($"{ListAddress}/{RecordId}/druck")" target="_blank">Drucken</a>
+        <DossierExportButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+        @if (!IsPartner)
+        {
+            <FollowButton EntityType="@EntityType" EntityId="@RecordId" User="User" Followed="Followed"
+                          Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
+            <JobCreateButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+            @if (Header is not null)
+            {
+                <ChannelShareButton EntityType="@EntityType" EntityId="@RecordId"
+                                    Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" AsPlain="true" />
+            }
+            else if (HasChannels)
+            {
+                <button type="button" disabled>In Discord teilen</button>
+            }
+        }
+        <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+            <PartnerShareButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+        </AuthorizeView>
+        @if (MayInline)
+        {
+            <button type="button" @onclick="EditClearance">Freigabestufe ändern</button>
+        }
+        @if (!IsPartner && User.MayWrite() && Header is not null)
+        {
+            <button type="button" @onclick="EditTags">Tags ändern</button>
+        }
+        <AuthorizeView Policy="@AgingPolicy" Context="alterung">
+            <button type="button" @onclick="ToggleAging">@(AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+        </AuthorizeView>
+        @if (Header is not null && Compromisable)
+        {
+            <CompromisedBadge EntityType="@EntityType" EntityId="@RecordId" Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
+        }
+        <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+            @if (!Archived)
+            {
+                <button type="button" @onclick="Archive">Archivieren</button>
+            }
+        </AuthorizeView>
+        <AuthorizeView Policy="@DeletePolicy" Context="loeschen">
+            <button type="button" @onclick="Delete">Löschen</button>
+        </AuthorizeView>
+    </MoreMenu>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string RecordId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string CaseNumber { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IClassifiableRecord Record { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ListAddress { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    /// <summary>Follow state loaded with the head.</summary>
+    [Parameter] public bool Followed { get; set; }
+
+    /// <summary>Header block of the record; null while it loads.</summary>
+    [Parameter] public RecordHeaderState? Header { get; set; }
+
+    /// <summary>Holds the slot of the share button.</summary>
+    [Parameter] public bool HasChannels { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    /// <summary>Whether an abduction can compromise the record.</summary>
+    [Parameter] public bool Compromisable { get; set; }
+
+    [Parameter] public bool Archived { get; set; }
+
+    [Parameter] public bool AgingDisabled { get; set; }
+
+    /// <summary>Who may delete the record.</summary>
+    [Parameter] public string DeletePolicy { get; set; } = Policies.Leadership;
+
+    /// <summary>Who may switch aging off.</summary>
+    [Parameter] public string AgingPolicy { get; set; } = Policies.Leadership;
+
+    [Parameter] public EventCallback HeaderChanged { get; set; }
+
+    [Parameter] public EventCallback EditClearance { get; set; }
+
+    [Parameter] public EventCallback EditTags { get; set; }
+
+    [Parameter] public EventCallback ToggleAging { get; set; }
+
+    [Parameter] public EventCallback Archive { get; set; }
+
+    [Parameter] public EventCallback Delete { get; set; }
+}

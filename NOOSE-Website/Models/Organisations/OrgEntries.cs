@@ -25,9 +25,9 @@ public sealed record OrgPhoto(string Id, string Name, DateTime CreatedAt, bool I
 /// <summary>Entries the pages of an organisation build from what they loaded; plain text only.</summary>
 public static class OrgEntries
 {
-    public static List<EntryView> Agents(IReadOnlyList<OrgAgent> agents, int take = int.MaxValue)
+    public static List<EntryView> Agents(IReadOnlyList<OrgAgent> agents, int take = int.MaxValue, string lead = "Ermittlungsleitung")
         => agents.Take(take)
-            .Select(a => new EntryView(a.Name, a.IsLead ? "Ermittlungsleitung" : null, a.Rank, Scene: Scenes.Scenes.Figure("gruppe")))
+            .Select(a => new EntryView(a.Name, a.IsLead ? lead : null, a.Rank, Scene: Scenes.Scenes.Figure("gruppe")))
             .ToList();
 
     /// <summary>Rank of an allocated account, a partner's by its agency.</summary>

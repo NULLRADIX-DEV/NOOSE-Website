@@ -211,58 +211,11 @@ else
             return;
         }
         var head = Kind.Head(_record);
-        <div class="taten">
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="haupt">
-                <a class="knopf" href="@($"{Kind.ListAddress}/{head.Id}/bearbeiten")">Bearbeiten</a>
-            </AuthorizeView>
-            <MoreMenu>
-                <span>Aktenzeichen @head.CaseNumber</span>
-                <a href="@($"{Kind.ListAddress}/{Id}/druck")" target="_blank">Drucken</a>
-                <DossierExportButton AsPlain="true" EntityType="@Kind.EntityType" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@Kind.EntityType" EntityId="@head.Id" User="_user" Followed="_headFollowed"
-                                  Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
-                    <JobCreateButton AsPlain="true" EntityType="@Kind.EntityType" EntityId="@head.Id" />
-                    @if (_header is not null)
-                    {
-                        <ChannelShareButton EntityType="@Kind.EntityType" EntityId="@head.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_record)" Preloaded="_header" AsPlain="true" />
-                    }
-                    else if (_hasChannels)
-                    {
-                        <button type="button" disabled>In Discord teilen</button>
-                    }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsPlain="true" EntityType="@Kind.EntityType" EntityId="@head.Id" />
-                </AuthorizeView>
-                @if (_mayInline)
-                {
-                    <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
-                }
-                @if (!_isPartner && _user.MayWrite() && _header is not null)
-                {
-                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
-                }
-                <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
-                    <button type="button" @onclick="ToggleAgingAsync">@(head.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
-                </AuthorizeView>
-                @if (_header is not null && Kind.Compromisable)
-                {
-                    <CompromisedBadge EntityType="@Kind.EntityType" EntityId="@head.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!head.Archived)
-                    {
-                        <button type="button" @onclick="ArchiveAsync">Archivieren</button>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
-                    <button type="button" @onclick="DeleteAsync">Löschen</button>
-                </AuthorizeView>
-            </MoreMenu>
-        </div>
+        <RecordActions EntityType="@Kind.EntityType" RecordId="@head.Id" CaseNumber="@head.CaseNumber" Record="_record"
+                       ListAddress="@Kind.ListAddress" User="_user" IsPartner="_isPartner" Followed="_headFollowed" Header="_header"
+                       HasChannels="_hasChannels" MayInline="_mayInline" Compromisable="Kind.Compromisable" Archived="head.Archived"
+                       AgingDisabled="head.AgingDisabled" HeaderChanged="ReloadHeaderAsync" EditClearance="EditClearanceAsync"
+                       EditTags="EditTagsAsync" ToggleAging="ToggleAgingAsync" Archive="ArchiveAsync" Delete="DeleteAsync" />
     };
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));

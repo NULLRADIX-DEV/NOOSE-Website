@@ -9,7 +9,7 @@
 @inject IProfileSuggestionService Suggestions
 @inject IDialogService DialogService
 
-<OrgEditorFrame TInput="FactionInput" TField="FactionField" Kind="this" Id="@Id">
+<RecordEditorFrame TInput="FactionInput" TField="FactionField" Kind="this" Id="@Id">
     <Fields Context="edit">
         @{
             var DraftScope = edit.DraftScope;
@@ -84,11 +84,11 @@
                 <OrgNewMembers Items="NewMembers(edit.Input)" Add="() => MemberAddAsync(edit.Input)" Remove="i => edit.Input.Members.RemoveAt(i)" />
             }
 
-            <OrgClassificationField Index="14" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
+            <ClassificationField Index="14" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
                                     ValueChanged="v => edit.Input.Classification = v"
                                     RecordHref="@(edit.IsEdit ? $"/fraktionen/{Id}?tab=einstufung" : null)" />
     </Fields>
-</OrgEditorFrame>
+</RecordEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
@@ -157,7 +157,7 @@
         _items = await Suggestions.GetAsync(SuggestionType.Inventory);
     }
 
-    private static void SetStanding(OrgEditorState<FactionInput> edit, string value)
+    private static void SetStanding(RecordEditorState<FactionInput> edit, string value)
     {
         var standing = Enum.Parse<FactionStanding>(value);
         edit.Input.IsStateFaction = standing == FactionStanding.State;

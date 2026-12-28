@@ -1,3 +1,4 @@
+using NOOSE_Website.Components.Common.Nr;
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
@@ -50,10 +51,10 @@ public sealed class PartyRecordSource(IPartyService service, IPartyPhotoStorageS
     public override OrgPicture Picture(Party record, OrgTexts? texts, IReadOnlyList<SectionLink> links, bool partner, int? listed)
         => PartyPicture.For(record, texts, links, partner, listed);
 
-    public override IReadOnlyList<OrgDetailRow<PartyField>> Rows(Party record, OrgPicture picture, bool mayInline)
+    public override IReadOnlyList<DetailRow<PartyField>> Rows(Party record, OrgPicture picture, bool mayInline)
         => [new(PartyField.Name, "Name", record.Name, Optional: false, WritersOnly: true)];
 
-    public override IReadOnlyList<OrgText<PartyField>> Texts(OrgPicture picture)
+    public override IReadOnlyList<DetailText<PartyField>> Texts(OrgPicture picture)
         =>
         [
             new(PartyField.Targets, picture.Targets), new(PartyField.Description, picture.Description),

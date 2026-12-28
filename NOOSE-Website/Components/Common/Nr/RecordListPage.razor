@@ -1,19 +1,18 @@
-@* The list of an organisation type: the question, search, presets, orders and rows. The page says what is special. *@
+@* The list of a record type: the question, search, presets, orders and rows. The page says what is special. *@
 @typeparam TRow
 @typeparam TFilter where TFilter : class, IEquatable<TFilter>
+@typeparam TExtras where TExtras : class
 @using NOOSE_Website.Models.Lists
-@using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Prefetch
-@inject IOrgListInsightService Insights
 @inject PrefetchCache Prefetch
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject ILogger<OrgListPage<TRow, TFilter>> Logger
+@inject ILogger<RecordListPage<TRow, TFilter, TExtras>> Logger
 
 <ListHead Title="@Title" Placeholder="@Placeholder" Search="@_search" SearchChanged="SearchAsync">
     <Actions>
-        @Actions(new OrgListHandle<TRow>(FilterState, ApplyViewAsync, ExportRowsAsync))
+        @Actions(new RecordListHandle<TRow>(FilterState, ApplyViewAsync, ExportRowsAsync))
     </Actions>
 </ListHead>
 
@@ -24,7 +23,7 @@
             QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
 
 @code {
-    [Parameter, EditorRequired] public IOrgListKind<TRow, TFilter> Kind { get; set; } = default!;
+    [Parameter, EditorRequired] public IRecordListKind<TRow, TFilter, TExtras> Kind { get; set; } = default!;
 
     /// <summary>The question the page answers.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
@@ -35,11 +34,11 @@
     [Parameter, EditorRequired] public string FirstText { get; set; } = string.Empty;
 
     /// <summary>Buttons beside the search field.</summary>
-    [Parameter, EditorRequired] public RenderFragment<OrgListHandle<TRow>> Actions { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<RecordListHandle<TRow>> Actions { get; set; } = default!;
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private readonly Dictionary<string, OrgRowExtras> _extras = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TExtras> _extras = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
     private TFilter _filter = default!;
     private string _search = string.Empty;
@@ -55,13 +54,13 @@
 
     private bool Filtered => !string.IsNullOrWhiteSpace(_search) || !_filter.Equals(Kind.Everything);
 
-    private string EmptyTitle => Filtered ? $"Dazu gibt es keine {Kind.Noun}" : _partner ? "Noch nichts freigegeben" : $"Noch keine {Kind.Plural}";
+    private string EmptyTitle => Filtered ? Kind.NoneFound : _partner ? "Noch nichts freigegeben" : $"Noch keine {Kind.Plural}";
 
     private string EmptyText => (Filtered, _partner) switch
     {
         (true, true) => $"Prüfen Sie die Schreibweise oder zeigen Sie alle {Kind.Plural} an.",
         (true, false) => $"Prüfe die Schreibweise oder zeig alle {Kind.Plural} an.",
-        (false, true) => $"Für Ihre Behörde wurde noch keine {Kind.Noun} freigegeben.",
+        (false, true) => Kind.NoneReleased,
         _ => FirstText,
     };
 
@@ -101,7 +100,7 @@
     {
         try
         {
-            _counts = await Insights.GetPresetCountsAsync(Kind.EntityType, ViewerScope.From(_user));
+            _counts = await Kind.GetPresetCountsAsync(ViewerScope.From(_user));
         }
         catch (Exception ex)
         {
@@ -130,7 +129,7 @@
         var key = _fresh ? Kind.PrefetchKey(filter, request) : null;
         _fresh = false;
         var page = await Prefetch.TakeOrLoadAsync(key, scope, c => Kind.GetPageAsync(filter, request, scope, c), cancellationToken);
-        var extras = await Insights.GetExtrasAsync(Kind.EntityType, page.Items.Select(Kind.IdOf).ToList(), scope, cancellationToken);
+        var extras = await Kind.GetExtrasAsync(page.Items.Select(Kind.IdOf).ToList(), scope, cancellationToken);
         foreach (var (id, row) in extras)
         {
             _extras[id] = row;

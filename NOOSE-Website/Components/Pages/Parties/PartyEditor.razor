@@ -7,7 +7,7 @@
 @inject IPersonService PersonService
 @inject IDialogService DialogService
 
-<OrgEditorFrame TInput="PartyInput" TField="PartyField" Kind="this" Id="@Id">
+<RecordEditorFrame TInput="PartyInput" TField="PartyField" Kind="this" Id="@Id">
     <Fields Context="edit">
         @{
             var DraftScope = edit.DraftScope;
@@ -34,11 +34,11 @@
             <OrgNewMembers Items="NewMembers(edit.Input)" Add="() => MemberAddAsync(edit.Input)" Remove="i => edit.Input.Members.RemoveAt(i)" />
         }
 
-        <OrgClassificationField Index="6" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
+        <ClassificationField Index="6" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
                                 ValueChanged="v => edit.Input.Classification = v"
                                 RecordHref="@(edit.IsEdit ? $"/parteien/{Id}?tab=einstufung" : null)" />
     </Fields>
-</OrgEditorFrame>
+</RecordEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }

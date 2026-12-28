@@ -33,7 +33,7 @@ else
             </SectionPage>
             break;
         case "agents":
-            <OrgAgentsSection Link="link" User="Args.User" Owner="@($"der {Kind.ShortNoun}")" Load="LoadAgentsAsync"
+            <RecordAgentsSection Link="link" User="Args.User" Owner="@($"der {Kind.ShortNoun}")" Load="LoadAgentsAsync"
                               Allocate="AllocateAsync" SetLead="SetLeadAsync" Remove="RemoveAgentAsync" Changed="Args.LeadChanged"
                               Notices="Args.Notices" />
             break;

@@ -1,3 +1,4 @@
+using NOOSE_Website.Components.Common.Nr;
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.People;
@@ -49,7 +50,7 @@ public sealed class GroupRecordSource(IPersonGroupService service, IPersonGroupP
     public override OrgPicture Picture(PersonGroup record, OrgTexts? texts, IReadOnlyList<SectionLink> links, bool partner, int? listed)
         => GroupPicture.For(record, texts, links, partner, listed);
 
-    public override IReadOnlyList<OrgDetailRow<PersonGroupField>> Rows(PersonGroup record, OrgPicture picture, bool mayInline)
+    public override IReadOnlyList<DetailRow<PersonGroupField>> Rows(PersonGroup record, OrgPicture picture, bool mayInline)
         =>
         [
             new(PersonGroupField.Name, "Name", record.Name, Optional: false, WritersOnly: true),
@@ -59,7 +60,7 @@ public sealed class GroupRecordSource(IPersonGroupService service, IPersonGroupP
                 mayInline ? record.EstimatedMemberCount?.ToString() : null),
         ];
 
-    public override IReadOnlyList<OrgText<PersonGroupField>> Texts(OrgPicture picture)
+    public override IReadOnlyList<DetailText<PersonGroupField>> Texts(OrgPicture picture)
         => [new(PersonGroupField.Targets, picture.Targets), new(PersonGroupField.Description, picture.Description)];
 
     public override string FieldLabel(PersonGroupField field) => PersonGroupFieldDisplay.Label(field);

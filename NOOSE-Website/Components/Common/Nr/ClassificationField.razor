@@ -1,6 +1,6 @@
-@* "Gefahr" of an organisation editor: the level is picked on creation and changed in the record later. *@
+@* The level of a record editor: the level is picked on creation and changed in the record later. *@
 
-<h2 class="klein">Gefahr</h2>
+<h2 class="klein">@Heading</h2>
 @if (RecordHref is not null)
 {
     <p class="muted">Die Einstufung änderst du in der Akte unter <a href="@RecordHref">Einstufung</a>, mit Verlauf und Rangprüfung.</p>
@@ -13,6 +13,8 @@ else
 }
 
 @code {
+    [Parameter] public string Heading { get; set; } = "Gefahr";
+
     [Parameter, EditorRequired] public Classification Value { get; set; }
 
     [Parameter] public EventCallback<Classification> ValueChanged { get; set; }

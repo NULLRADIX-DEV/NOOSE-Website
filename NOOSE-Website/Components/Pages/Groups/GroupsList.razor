@@ -5,12 +5,13 @@
 @using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Prefetch
 @implements IOrgListKind<GroupListRow, GroupListFilter>
+@inject IOrgListInsightService ListInsights
 @inject IPersonGroupService GroupService
 @inject IDialogService DialogService
 
 <PageTitle>Personengruppen · FIB</PageTitle>
 
-<OrgListPage TRow="GroupListRow" TFilter="GroupListFilter" Kind="this" Title="Welche Gruppe?" Placeholder="Name oder Aktenzeichen"
+<RecordListPage TExtras="OrgRowExtras" TRow="GroupListRow" TFilter="GroupListFilter" Kind="this" Title="Welche Gruppe?" Placeholder="Name oder Aktenzeichen"
              FirstText="Lege die erste Personengruppe an, um Mitglieder, Beziehungen und Doks zu erfassen.">
     <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
@@ -23,7 +24,7 @@
             </AuthorizeView>
         </MoreMenu>
     </Actions>
-</OrgListPage>
+</RecordListPage>
 
 @code {
     private static readonly IReadOnlyList<ExportColumn<GroupListRow>> ExportColumns =
@@ -39,6 +40,7 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
+    public IOrgListInsightService Insights => ListInsights;
     public string EntityType => nameof(PersonGroup);
     public string Noun => "Personengruppe";
     public string Plural => "Personengruppen";

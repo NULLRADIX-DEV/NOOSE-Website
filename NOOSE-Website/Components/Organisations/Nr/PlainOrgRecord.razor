@@ -124,7 +124,7 @@
         var id = record.Id;
         if (args.Link.Slug == OrgSections.Master)
         {
-            <OrgDetailsSection TField="TField" Link="args.Link" Scene="args.Picture.Image" EntityType="@Source.EntityType" EntityId="@id"
+            <RecordDetailsSection TField="TField" Link="args.Link" Scene="args.Picture.Image" EntityType="@Source.EntityType" EntityId="@id"
                                User="args.User" BodyLoaded="BodyLoaded" MayInline="args.MayInline"
                                Rows="Source.Rows(record, args.Picture, args.MayInline)" Texts="Source.Texts(args.Picture)"
                                CreatedAt="Source.CreatedAt(record)" ModifiedAt="Source.ModifiedAt(record)"

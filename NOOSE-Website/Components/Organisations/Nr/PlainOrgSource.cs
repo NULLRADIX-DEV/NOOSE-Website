@@ -1,3 +1,4 @@
+using NOOSE_Website.Components.Common.Nr;
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Abstractions;
@@ -59,9 +60,9 @@ public abstract class PlainOrgSource<TRecord, TField>
     public abstract OrgPicture Picture(TRecord record, OrgTexts? texts, IReadOnlyList<SectionLink> links, bool partner, int? listed);
 
     /// <summary>The short values of "Stammdaten".</summary>
-    public abstract IReadOnlyList<OrgDetailRow<TField>> Rows(TRecord record, OrgPicture picture, bool mayInline);
+    public abstract IReadOnlyList<DetailRow<TField>> Rows(TRecord record, OrgPicture picture, bool mayInline);
 
-    public abstract IReadOnlyList<OrgText<TField>> Texts(OrgPicture picture);
+    public abstract IReadOnlyList<DetailText<TField>> Texts(OrgPicture picture);
 
     public abstract string FieldLabel(TField field);
 

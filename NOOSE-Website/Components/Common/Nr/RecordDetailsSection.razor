@@ -1,4 +1,4 @@
-@* "Stammdaten" of an organisation: the short values as entries and the long texts; writers change one at a time. *@
+@* "Stammdaten" of a record: the short values as entries and the long texts; writers change one at a time. *@
 @typeparam TField where TField : struct, Enum
 @using NOOSE_Website.Models.Organisations
 @inject IDialogService DialogService
@@ -78,9 +78,9 @@
 
     [Parameter] public bool MayInline { get; set; }
 
-    [Parameter, EditorRequired] public IReadOnlyList<OrgDetailRow<TField>> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<DetailRow<TField>> Rows { get; set; } = [];
 
-    [Parameter, EditorRequired] public IReadOnlyList<OrgText<TField>> Texts { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<DetailText<TField>> Texts { get; set; } = [];
 
     [Parameter, EditorRequired] public DateTime CreatedAt { get; set; }
 
@@ -114,7 +114,7 @@
     [Parameter] public RenderFragment? Notices { get; set; }
 
     // the fields behind the entries, same order
-    private List<OrgDetailRow<TField>?> _rows = [];
+    private List<DetailRow<TField>?> _rows = [];
     private List<EntryView> _entries = [];
     private List<EntryView> _leaders = [];
 
@@ -122,7 +122,7 @@
     {
         // writers see the empty ones too, to fill them in
         var shown = Rows.Where(r => MayInline || (!r.WritersOnly && !string.IsNullOrWhiteSpace(r.Value))).ToList();
-        _rows = shown.Cast<OrgDetailRow<TField>?>().ToList();
+        _rows = shown.Cast<DetailRow<TField>?>().ToList();
         _entries = shown.Select(r => Entry(r.Label, r.Value ?? "Offen")).ToList();
         Add("Erstellt", CreatedAt);
         if (ModifiedAt is { } modified)
@@ -159,7 +159,7 @@
         return DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
     }
 
-    private Task EditTextAsync(OrgText<TField> text)
+    private Task EditTextAsync(DetailText<TField> text)
     {
         var parameters = Sheet(text.Field);
         parameters.Add(x => x.ImageOwnerType, EntityType);

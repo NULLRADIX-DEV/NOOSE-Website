@@ -1,4 +1,4 @@
-@* "Agenten" of an organisation: who looks after it and who leads; leadership and leads manage. *@
+@* "Agenten" of a record: who looks after it and who leads; leadership and leads manage. *@
 @using NOOSE_Website.Models.Organisations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -14,7 +14,7 @@
         @if (_canManage)
         {
             <div class="taten">
-                <button class="knopf" type="button" @onclick="AllocateAsync">Agent hinzufügen</button>
+                <button class="knopf" type="button" @onclick="AllocateAsync">@AddWord</button>
             </div>
         }
     }
@@ -33,6 +33,15 @@
     [Parameter, EditorRequired] public Func<string, bool, Task> SetLead { get; set; } = default!;
 
     [Parameter, EditorRequired] public Func<string, Task> Remove { get; set; } = default!;
+
+    /// <summary>What a lead of this record is called.</summary>
+    [Parameter] public string LeadWord { get; set; } = "Ermittlungsleiter";
+
+    /// <summary>Word beside a lead in the list.</summary>
+    [Parameter] public string LeadMeta { get; set; } = "Ermittlungsleitung";
+
+    /// <summary>Label of the button that adds an agent.</summary>
+    [Parameter] public string AddWord { get; set; } = "Agent hinzufügen";
 
     /// <summary>"der Fraktion" and the like, for the question before removing.</summary>
     [Parameter, EditorRequired] public string Owner { get; set; } = string.Empty;
@@ -58,7 +67,7 @@
     private async Task ReloadAsync()
     {
         _agents = await Load();
-        _entries = OrgEntries.Agents(_agents);
+        _entries = OrgEntries.Agents(_agents, lead: LeadMeta);
         // leadership or an investigation lead may manage
         var myId = User.GetAgentId();
         _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && a.IsLead));
@@ -72,7 +81,7 @@
             @if (_isLeadership)
             {
                 <button type="button" @onclick="() => ToggleLeadAsync(agent)">
-                    @(agent.IsLead ? "Ermittlungsleiter-Markierung entfernen" : "Als Ermittlungsleiter markieren")
+                    @(agent.IsLead ? $"{LeadWord}-Markierung entfernen" : $"Als {LeadWord} markieren")
                 </button>
             }
             @if (_canManage)
@@ -85,7 +94,7 @@
     private async Task AllocateAsync()
     {
         var exclusion = _agents.Select(a => a.AgentId).ToList();
-        var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(User), _isLeadership);
+        var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(User), _isLeadership, $"Als {LeadWord} zuteilen");
         if (choice is null)
         {
             return;
@@ -95,7 +104,7 @@
 
     private Task ToggleLeadAsync(OrgAgent agent)
         => RunAsync(() => SetLead(agent.Id, !agent.IsLead),
-            agent.IsLead ? "Ermittlungsleiter-Markierung entfernt." : "Als Ermittlungsleiter markiert.");
+            agent.IsLead ? $"{LeadWord}-Markierung entfernt." : $"Als {LeadWord} markiert.");
 
     private async Task RemoveAsync(OrgAgent agent)
     {

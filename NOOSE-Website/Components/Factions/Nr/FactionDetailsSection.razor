@@ -3,7 +3,7 @@
 @using NOOSE_Website.Models.Organisations
 @inject IDialogService DialogService
 
-<OrgDetailsSection TField="FactionField" Link="Link" Scene="Picture.Image" EntityType="@nameof(Faction)" EntityId="@Faction.Id"
+<RecordDetailsSection TField="FactionField" Link="Link" Scene="Picture.Image" EntityType="@nameof(Faction)" EntityId="@Faction.Id"
                    User="User" BodyLoaded="BodyLoaded" MayInline="MayInline" Rows="Rows" Texts="Texts" CreatedAt="Faction.CreatedAt"
                    ModifiedAt="Faction.ModifiedAt" Of="Of" Patch="Patch" FieldLabel="FactionFieldDisplay.Label" DraftPrefix="fraktion"
                    EditHref="@($"/fraktionen/{Faction.Id}/bearbeiten")" Members="Members" AfterTexts="Ranks" AfterLeaders="Stand"
@@ -38,14 +38,14 @@
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
-    private IReadOnlyList<OrgText<FactionField>> Texts =>
+    private IReadOnlyList<DetailText<FactionField>> Texts =>
     [
         new(FactionField.Estate, Picture.Estate),
         new(FactionField.Targets, Picture.Targets),
         new(FactionField.Description, Picture.Description),
     ];
 
-    private IReadOnlyList<OrgDetailRow<FactionField>> Rows
+    private IReadOnlyList<DetailRow<FactionField>> Rows
     {
         get
         {

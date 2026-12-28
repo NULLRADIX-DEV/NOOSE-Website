@@ -1,7 +1,8 @@
-@* The editor of an organisation: loads the form, guards unsaved work, keeps the input on a conflict.
+@* The editor of a record: loads the form, guards unsaved work, keeps the input on a conflict.
    The page hands in the fields between the name and the clearance. *@
-@typeparam TInput where TInput : class, IOrgInput
+@typeparam TInput where TInput : class, IClearanceInput
 @typeparam TField where TField : struct, Enum
+@using NOOSE_Website.Models.Common
 @using NOOSE_Website.Models.Organisations
 @inject ISapGrantService SapGrants
 @inject IClearanceDefaults ClearanceDefaults
@@ -10,7 +11,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? $"{Kind.Noun} bearbeiten" : $"Neue {Kind.Noun}") · FIB</PageTitle>
+<PageTitle>@(IsEdit ? $"{Kind.Noun} bearbeiten" : Kind.NewTitle) · FIB</PageTitle>
 
 <RecordSide Links="_links" Active="@(IsEdit ? OrgSections.Edit : string.Empty)" />
 <UnsavedGuard @ref="_guard" IsDirty="Dirty" />
@@ -30,14 +31,15 @@ else if (_input is null)
 }
 else
 {
-    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : $"Neue {Kind.Noun}")"
-                 Heading="@(IsEdit ? "Was hat sich geändert?" : $"Wie heißt die {Kind.Noun}?")"
+    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : Kind.NewTitle)"
+                 Heading="@(IsEdit ? "Was hat sich geändert?" : Kind.NewQuestion)"
                  Lead="@(IsEdit ? null : "Mehr als den Namen brauchst du nicht zum Anfangen.")" Scene="_scene">
-        <FieldRow Index="0" Scene="_scene" Label="Name" For="f-name" Error="@_nameProblem">
-            <input @ref="_nameField" class="feld" id="f-name" autocomplete="off" maxlength="200" @bind="_input.Name" @bind:event="oninput" />
+        <FieldRow Index="0" Scene="_scene" Label="@Kind.NameLabel" For="f-name" Error="@_nameProblem">
+            <input @ref="_nameField" class="feld" id="f-name" autocomplete="off" maxlength="200" @bind:get="Kind.NameOf(_input)"
+                   @bind:set="NameSet" @bind:event="oninput" />
         </FieldRow>
 
-        @Fields(new OrgEditorState<TInput>(_input, DraftScope, _scene, IsEdit, _clearance))
+        @Fields(new RecordEditorState<TInput>(_input, DraftScope, _scene, IsEdit, _clearance))
 
         @if (_clearance.HasChoice)
         {
@@ -50,6 +52,10 @@ else
         @if (_conflict is not null || _error is not null)
         {
             <p class="lead" role="alert" tabindex="-1" @ref="_messageLine">@(_error ?? _conflict)</p>
+            @if (_pointedAt is not null)
+            {
+                <p class="weiter"><a href="@_pointedAt">Vorhandene Akte öffnen</a></p>
+            }
         }
         <SaveBar Verb="@(IsEdit ? "Speichern" : $"{Kind.Noun} anlegen")" Save="SaveAsync" Busy="_saves"
                  MaySave="@(!IsEdit || _user.MayWrite())" CancelHref="@BackHref" />
@@ -57,18 +63,18 @@ else
 }
 
 @code {
-    [Parameter, EditorRequired] public IOrgEditorKind<TInput, TField> Kind { get; set; } = default!;
+    [Parameter, EditorRequired] public IRecordEditorKind<TInput, TField> Kind { get; set; } = default!;
 
     [Parameter] public string? Id { get; set; }
 
     /// <summary>The fields of the record type.</summary>
-    [Parameter, EditorRequired] public RenderFragment<OrgEditorState<TInput>> Fields { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<RecordEditorState<TInput>> Fields { get; set; } = default!;
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
     private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"{Kind.ListAddress}/{Id}" : Kind.ListAddress;
+    private string BackHref => IsEdit ? $"{Kind.ListAddress}/{Id}" : Kind.NewCancelAddress ?? Kind.ListAddress;
 
     private TInput? _input;
     // state at load
@@ -76,6 +82,7 @@ else
     private string? _nameProblem;
     private string? _conflict;
     private string? _error;
+    private string? _pointedAt;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
@@ -100,7 +107,7 @@ else
     {
         var edit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
             .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = edit ? $"edit:{Id}" : "neu";
+        var key = edit ? $"edit:{Id}" : $"neu:{Kind.NewKey}";
         if (_loadedKey == key)
         {
             return;
@@ -113,6 +120,7 @@ else
         _nameProblem = null;
         _conflict = null;
         _error = null;
+        _pointedAt = null;
         _saves = false;
         _guard?.Arm();
         var listName = Kind.Sections.First(s => s.Slug == OrgSections.List).Name;
@@ -121,8 +129,13 @@ else
         if (!edit)
         {
             _clearance = await ClearanceDefaults.ForNewAsync(Kind.EntityType, _user);
-            _loaded = Kind.New();
-            Show(Kind.New());
+            var scope = ViewerScope.From(_user);
+            var loaded = Kind.New();
+            await Kind.PrepareAsync(loaded, scope);
+            var shown = Kind.New();
+            await Kind.PrepareAsync(shown, scope);
+            _loaded = loaded;
+            Show(shown);
             return;
         }
 
@@ -136,7 +149,7 @@ else
         _loaded = stored.Loaded;
         _loaded.SapAgentIds = _clearance.StoredIds;
         // the open page is listed even for who only reads
-        _links = OrgSections.For(Kind.Sections, new OrgSectionContext(Id!, input.Name, MayWrite: true), Kind.ListAddress);
+        _links = OrgSections.For(Kind.Sections, new OrgSectionContext(Id!, Kind.NameOf(input), MayWrite: true), Kind.ListAddress);
         Show(input);
     }
 
@@ -170,6 +183,14 @@ else
         => !_load && _input is not null && _loaded is not null
             && (Kind.IsDirty(_input, _loaded) || _clearance.ListToSend(_input.SecrecyLevel) is not null);
 
+    private void NameSet(string value)
+    {
+        if (_input is not null)
+        {
+            Kind.SetName(_input, value);
+        }
+    }
+
     private void Say(string message)
     {
         _error = message;
@@ -183,7 +204,8 @@ else
             return;
         }
         _error = null;
-        _nameProblem = OrgEditorRules.NameProblem(_input);
+        _pointedAt = null;
+        _nameProblem = Kind.NameProblem(_input);
         if (_nameProblem is not null)
         {
             _focus = () => _nameField.FocusAsync().AsTask();
@@ -202,6 +224,11 @@ else
         }
         _input.SecrecyReason = secrecyReason;
         _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
+
+        if (IsEdit && !await Kind.ConfirmSaveAsync(_input, _loaded ?? _input))
+        {
+            return;
+        }
 
         _saves = true;
         try
@@ -231,6 +258,7 @@ else
         catch (Exception ex)
         {
             Say(ex.Message);
+            _pointedAt = Kind.AddressOf(ex);
             _saves = false;
         }
     }
