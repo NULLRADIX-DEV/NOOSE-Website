@@ -13,6 +13,8 @@ import { FIBI } from './fibi-bilder.js';
 import { GELD } from './geld-bilder.js';
 import { LEITUNG } from './leitung-bilder.js';
 import { NACHSCHLAGEN } from './nachschlage-bilder.js';
+import { VERWALTUNG } from './verwaltung-bilder.js';
+import { EIGENES } from './eigenes-bilder.js';
 import { network } from './netz.js';
 import { chamber } from './kammer.js';
 import { kennzeichne, markierer } from './marken.js';
@@ -73,6 +75,8 @@ const STATISTICS = {
     ...GELD,
     ...LEITUNG,
     ...NACHSCHLAGEN,
+    ...VERWALTUNG,
+    ...EIGENES,
 };
 
 function read(json) {

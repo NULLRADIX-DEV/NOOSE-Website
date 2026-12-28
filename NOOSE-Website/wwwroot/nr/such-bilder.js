@@ -29,7 +29,7 @@ function broken(text) {
 }
 
 // spots of the letters, from 0 to 1 across and in the same scale down
-function letters(text) {
+export function letters(text) {
     const ready = document.fonts.check(FONT, text);
     const old = known.get(text);
     if (old && (old.ready || !ready)) return old;

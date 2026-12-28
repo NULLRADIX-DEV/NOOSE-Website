@@ -2175,3 +2175,64 @@ html:has(.nr) .noose-rte-entwurf .mud-button-root { min-height: 2.75rem; padding
     :where(.nr) .vorschrift .taten > .muted { flex-basis: 100%; }
     :where(.nr) .dvo-liste .allein { min-height: 2.75rem; font-size: 1.0625rem; }
 }
+
+/* workspace of the Administration: one matter with its texts, the start with what waits */
+:where(.nr) .verfahren .werdegang { margin-top: 1.25rem; }
+:where(.nr) .verfahrenstext { max-width: 62ch; max-height: 30vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; overflow-wrap: anywhere; }
+:where(.nr) .verfahrenstext:focus-visible { outline-offset: 0.25rem; }
+:where(.nr) .kern + .stand-liste { margin-top: 1rem; }
+:where(.nr) :is(.stand-liste + .erledigt, .meldewahl + .muted, .feld.schmal + .muted, .arten + .muted) { margin-top: 1rem; }
+:where(.nr) .erledigt a { color: inherit; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) .erledigt a:hover { color: var(--near); }
+
+/* the inbox: unread first with a dot, as in the window of the header */
+:where(.nr) .meldungen h2.klein { margin-top: 1.5rem; }
+:where(.nr) .meldungen .eintrag { grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; gap: 0.1rem 1rem; padding: 0.6rem 1.25rem 0.6rem 0; }
+:where(.nr) .meldungen .t { white-space: normal; }
+:where(.nr) .meldungen .m { grid-column: 2; justify-self: start; max-width: none; color: var(--mid); text-align: left; }
+:where(.nr) .meldungen li:not(.neu) .t { color: var(--muted); font-variation-settings: "wght" 420, "wdth" 100; }
+:where(.nr) .meldungen .neu .t { font-variation-settings: "wght" 640, "wdth" 100; }
+:where(.nr) .meldungen .neu .d { color: var(--near); }
+:where(.nr) .meldungen .neu .d::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 50%; background: var(--near); }
+
+/* what rings and pings: one line per kind, a switch and a choice */
+:where(.nr) .meldewahl { max-width: 46rem; margin-top: 1.25rem; }
+:where(.nr) .meldewahl ul { max-height: 46vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .meldewahl .spalten, :where(.nr) .meldewahl li { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 9.5rem; align-items: center; gap: 0 1rem; margin: 0; }
+:where(.nr) .meldewahl .spalten { padding-right: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .meldewahl li { min-height: 3.125rem; padding-right: 0.75rem; border-bottom: 1px solid var(--line); }
+:where(.nr) .meldewahl .t { overflow-wrap: anywhere; }
+:where(.nr) .meldewahl .feld { width: 100%; min-height: 2.5rem; margin: 0; padding-block: 0.25rem; }
+:where(.nr) .meldewahl .immer { color: var(--mid); }
+:where(.nr) .geraete { max-width: 46rem; margin-top: 2rem; }
+
+/* updates: a text per line, its area behind it */
+:where(.nr) .aenderungen { max-width: 52rem; margin: 0; padding: 0; list-style: none; }
+:where(.nr) .aenderungen li { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: 0.1rem 1.5rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); line-height: 1.5; }
+:where(.nr) .aenderungen .t { overflow-wrap: anywhere; }
+:where(.nr) .aenderungen .m { color: var(--mid); text-align: right; }
+:where(.nr) .aenderungen .neu .t { font-weight: 620; }
+:where(.nr) .feld.schmal { width: auto; max-width: 16rem; margin-top: 1rem; }
+
+/* forms that stand in the page */
+:where(.nr) .meldeformular { max-width: 42rem; }
+:where(.nr) .meldeformular .reihe { align-items: flex-start; margin-top: 0.5rem; }
+:where(.nr) .meldeformular .reihe > div { flex: 1 1 14rem; min-width: 0; }
+:where(.nr) .meldeformular .feld { width: 100%; }
+:where(.nr) .nachsatz { margin-top: 1.25rem; }
+@media (max-width: 56rem) {
+    :where(.nr) .verfahrenstext { max-height: none; }
+    :where(.nr) .meldungen .eintrag { grid-template-columns: 7.75rem minmax(0, 1fr); gap: 0.1rem 0.75rem; padding-right: 0; }
+    :where(.nr) .meldungen .d { white-space: nowrap; }
+    :where(.nr) .meldungen .handgriff { padding-left: 8.5rem; }
+    :where(.nr) .meldewahl ul { max-height: none; }
+    :where(.nr) .meldewahl .spalten { display: none; }
+    :where(.nr) .meldewahl li { grid-template-columns: minmax(0, 1fr) 3.5rem; gap: 0.25rem 1rem; padding: 0.75rem 0; }
+    :where(.nr) .meldewahl li > :nth-child(2) { justify-self: end; }
+    :where(.nr) .meldewahl li > :last-child { grid-column: 1 / -1; }
+    :where(.nr) .meldewahl li > .immer:last-child { display: none; }
+    :where(.nr) .meldewahl .feld { min-height: 2.75rem; }
+    :where(.nr) .aenderungen li { grid-template-columns: minmax(0, 1fr); }
+    :where(.nr) .aenderungen .m { text-align: left; }
+    :where(.nr) .feld.schmal { width: 100%; max-width: none; }
+}
