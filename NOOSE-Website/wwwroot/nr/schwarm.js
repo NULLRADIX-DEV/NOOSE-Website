@@ -50,7 +50,7 @@ export function schwarm(canvas, stage, isCalm) {
             if (i >= N) return;
             const [nx, ny] = [box.left + px, box.top + py];
             // a grain at the end of its way starts anew instead of flying back
-            if (moving && Math.abs(nx - tx[i]) + Math.abs(ny - ty[i]) > 40) [x[i], y[i], b[i]] = [nx, ny, 0];
+            if (moving && !shape.net && Math.abs(nx - tx[i]) + Math.abs(ny - ty[i]) > 40) [x[i], y[i], b[i]] = [nx, ny, 0];
             [tx[i], ty[i], tb[i], ts[i]] = [nx, ny, light, size];
             i++;
         };
@@ -146,7 +146,7 @@ export function schwarm(canvas, stage, isCalm) {
             const [dx, dy] = [px[i] + ox[i] - pointer.x, py[i] + oy[i] - pointer.y];
             const far = Math.hypot(dx, dy) || 1;
             // a picture that is read under the pointer gives way only a little
-            const reach = shape?.zeiger ? 34 : 95;
+            const reach = shape?.reichweite ?? (shape?.zeiger ? 34 : 95);
             if (far < reach) {
                 const force = PUSH * (reach / 95) * (1 - far / reach) ** 2 / far;
                 ax += dx * force;
@@ -189,10 +189,12 @@ export function schwarm(canvas, stage, isCalm) {
             canvas.width = Math.round(w * density);
             canvas.height = Math.round(h * density);
         }
-        const calm = isCalm();
+        const calm = isCalm() || !!shape?.ruhig;
         const passed = Math.min(1, last ? (now - last) / 1000 : 1 / 60);
         last = now;
-        if (shape?.lebendig && !calm) place(true);
+        shape?.schritt?.(passed);
+        if (shape?.lebendig && (!calm || shape.net)) place(true);
+        const haste = shape?.eile ?? 1;
         const steps = Math.max(1, Math.ceil(passed * 60));
         for (let k = 0; k < steps; k++) {
             const dt = passed / steps;
@@ -204,7 +206,7 @@ export function schwarm(canvas, stage, isCalm) {
                     [x[i], y[i], b[i], s[i], ox[i], oy[i], vx[i], vy[i]] = [tx[i], ty[i], tb[i], ts[i], 0, 0, 0, 0];
                     continue;
                 }
-                const ease = 1 - Math.exp(-pace[i] * dt);
+                const ease = 1 - Math.exp(-pace[i] * haste * dt);
                 x[i] += (tx[i] - x[i]) * ease;
                 y[i] += (ty[i] - y[i]) * ease;
                 b[i] += (tb[i] - b[i]) * ease;
@@ -223,6 +225,10 @@ export function schwarm(canvas, stage, isCalm) {
         if (!shape) return void (last = 0);
         if (fading) paint(fading, fading.edge);
         if (picture) paint(picture, edge());
+        if (shape.malen) {
+            const { left, top } = stage.getBoundingClientRect();
+            shape.malen(g, left, top);
+        }
         // lens split only at impact
         if (split > 0.02 && !calm) {
             g.fillStyle = 'rgb(255,60,60)';
@@ -232,7 +238,8 @@ export function schwarm(canvas, stage, isCalm) {
         }
         g.fillStyle = '#fafafb';
         draw(0, 0);
-        if (!calm && clock < awakeUntil) request = requestAnimationFrame(frame);
+        // a step may have asked already
+        if (!calm && clock < awakeUntil) request ||= requestAnimationFrame(frame);
         else last = 0;
     }
     function wake() {
