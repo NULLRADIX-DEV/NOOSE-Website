@@ -94,6 +94,19 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
         return MentionHtml.Rewrite(html, map, viewer.MayClassifiedRead, plain);
     }
 
+    public async Task<IReadOnlyList<string>> ResolveHtmlManyAsync(IReadOnlyList<string?> htmls, ViewerScope viewer, CancellationToken cancellationToken = default)
+    {
+        var refs = htmls.Select(MentionHtml.Refs).ToList();
+        var all = refs.SelectMany(r => r).Distinct().ToList();
+        if (all.Count == 0)
+        {
+            return htmls.Select(h => h ?? string.Empty).ToList();
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var map = await ResolveMapAsync(db, all, viewer, investigations: true, cancellationToken);
+        return htmls.Select((html, i) => refs[i].Count == 0 ? html ?? string.Empty : MentionHtml.Rewrite(html, map, viewer.MayClassifiedRead, plain: false)).ToList();
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> HtmlLabelsAsync(string? html, ViewerScope viewer, CancellationToken cancellationToken = default, bool investigations = true)
     {
         var labels = new Dictionary<string, string>(StringComparer.Ordinal);

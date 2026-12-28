@@ -345,6 +345,32 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         }
     }
 
+    // a law book resolves all its paragraphs at once
+    [Theory]
+    [InlineData("inv")]
+    [InlineData("outsider")]
+    [InlineData("sta")]
+    public async Task Many_texts_at_once_read_like_each_alone(string viewer)
+    {
+        var svc = Service();
+        var scope = W.Scope(viewer);
+        string?[] texts =
+        [
+            $"<p>Siehe {Token(nameof(InvestigationEvidence), W.Evidence)}</p>",
+            null,
+            "<p>Ohne Verweis</p>",
+            $"<p>{Token(nameof(InvestigationNote), W.Note)} und {Token(nameof(InvestigationEvidence), W.Missing)}</p>",
+        ];
+
+        var many = await svc.ResolveHtmlManyAsync(texts, scope);
+
+        Assert.Equal(texts.Length, many.Count);
+        for (var i = 0; i < texts.Length; i++)
+        {
+            Assert.Equal(await svc.ResolveHtmlAsync(texts[i], scope), many[i]);
+        }
+    }
+
     // ---- FIBI ----
 
     [Fact]
