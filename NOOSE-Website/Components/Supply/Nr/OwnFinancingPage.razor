@@ -1,0 +1,78 @@
+@* One's own funding: what is left this month and the requests of one's own. *@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@inject IFinancingService Financing
+@inject IFinancingBudgetService Budgets
+
+<StaffSide Pages="Pages" Column="true" />
+
+<SectionPage Key="meine" Name="Meine Anträge" Heading="Was kannst du dir noch holen?" Scene="@(_budget is null ? null : FinancingRecord.Glass(_budget, 0))">
+    @if (_budget is not { } budget || _own is not { } own)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        @if (budget.Year > 0)
+        {
+            <p class="tageswert"><b>@Money.Format(budget.Remaining)</b>@($"übrig im {FinancingPeriod.Label(budget.Year, budget.Month)}")</p>
+            <p class="stand">@Origin(budget)</p>
+        }
+        else
+        {
+            <p class="lead">@FinancingRecord.StandingBudget(budget)</p>
+        }
+        @if (_open > 0)
+        {
+            <p class="stand"><a href="@AreaPages.Financing.Of(AreaPages.Everyone)">@($"{NumberWords.Start(NumberWords.Count(_open, "ein Antrag", "Anträge"))} {NumberWords.Verb(_open, "wartet", "warten")} auf eine Entscheidung")</a></p>
+        }
+        @if (User.MayWrite())
+        {
+            <div class="taten"><a class="knopf" href="/finanzierungen/neu">Neuer Antrag</a></div>
+        }
+        <EntryList Items="FinancingRows.Own(own).Take(_shown).ToList()" Empty="Du hast noch nichts beantragt." />
+        @if (own.Count > _shown)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="() => _shown = own.Count">Alle @own.Count zeigen</button></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private FinancingBudgetStatus? _budget;
+    private IReadOnlyList<FinancingRequestDisplay>? _own;
+    // only who decides hears of what waits
+    private int _open;
+    private int _shown = 5;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (User.GetAgentId() is { Length: > 0 } me)
+        {
+            _budget = await Budgets.GetStatusAsync(me);
+            _own = await Financing.GetOwnAsync(User);
+        }
+        else
+        {
+            (_budget, _own) = (FinancingBudgetStatus.Empty, []);
+        }
+        if (User.IsLeadership() && User.MayWrite())
+        {
+            _open = await Financing.GetOpenCountAsync();
+        }
+    }
+
+    private static string Origin(FinancingBudgetStatus budget)
+    {
+        var carry = budget.CarryIn == 0 ? string.Empty
+            : budget.CarryIn > 0 ? $", dazu {Money.Format(budget.CarryIn)} aus dem Vormonat" : $", davon gehen {Money.Format(-budget.CarryIn)} aus dem Vormonat ab";
+        var spent = budget.Consumed == 0 ? "Ausgegeben hast du noch nichts." : $"Ausgegeben hast du {Money.Format(budget.Consumed)}.";
+        return $"Dein {(budget.IsOverride ? "eigenes Budget" : "Budget")} sind {Money.Format(budget.BaseBudget)}{carry}. {spent}";
+    }
+}

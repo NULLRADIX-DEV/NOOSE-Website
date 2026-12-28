@@ -1,0 +1,52 @@
+@* What the FIB pays for: everyone reads it, the leadership keeps it. *@
+@using NOOSE_Website.Navigation.Shell
+@inject IFinancingCatalogService Catalog
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<CatalogPage Pages="Pages" Heading="Was zahlt das FIB?" Shelves="@(_items is null ? null : FinancingRows.Shelves(_items))"
+             Empty="Der Katalog ist leer. Solange kann niemand etwas beantragen." MayManage="_mayManage"
+             OnAdd="() => EditAsync(null)" OnEdit="EditAsync" OnDelete="DeleteAsync" />
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<FinancingItem>? _items;
+    // the page is open to every agent, so the gate must carry BOTH conditions the service enforces
+    private bool _mayManage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        _items = await Catalog.GetAllAsync();
+    }
+
+    private async Task EditAsync(string? id)
+    {
+        if (await FinancingItemSheet.ShowAsync(DialogService, _items?.FirstOrDefault(i => i.Id == id), User))
+        {
+            _items = await Catalog.GetAllAsync();
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (_items?.FirstOrDefault(i => i.Id == id) is not { } item || !await ConfirmDialog.ShowAsync(DialogService, "Position löschen?",
+                $"„{item.Name}“ kann danach nicht mehr beantragt werden. Bereits gestellte Anträge behalten ihre Angaben."))
+        {
+            return;
+        }
+        try
+        {
+            await Catalog.DeleteAsync(id, User);
+            Snackbar.Add("Position gelöscht.", Severity.Success);
+            _items = await Catalog.GetAllAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

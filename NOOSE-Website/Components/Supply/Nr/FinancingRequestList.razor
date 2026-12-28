@@ -1,0 +1,68 @@
+@* Every funding request, what waits first. Leadership and read-only supervision only. *@
+@using NOOSE_Website.Navigation.Shell
+@inject IFinancingService Financing
+@inject IKassenService Kasse
+@inject IMentionService Mentions
+
+@if (_rows is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="FinancingRequestDisplay" TFilter="FinancingFilter" TExtras="FinancingRequestDisplay" Kind="_kind" Title="Wer braucht Geld wofür?"
+                    Placeholder="Agent, Position oder Aktenzeichen" FirstText="Noch hat niemand einen Antrag gestellt." Pages="Pages">
+        <Lead>@FinancingRows.Sentence(_rows, _balance)</Lead>
+        <Actions Context="list" />
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private MemoryListKind<FinancingRequestDisplay, FinancingFilter> _kind = default!;
+    private IReadOnlyList<FinancingRequestDisplay>? _rows;
+    private decimal _balance;
+    // justifications with their names, by request
+    private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
+
+    private IReadOnlyList<FinancingRequestDisplay> Rows => _rows ?? [];
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<FinancingRequestDisplay, FinancingFilter>
+    {
+        EntityType = nameof(FinancingRequest),
+        Plural = "Anträge",
+        NoneFound = "Dazu gibt es keinen Antrag",
+        Nothing = () => Rows.Count > 0 ? null : ("Noch kein Antrag", "Hier steht, was beantragt wird."),
+        Orders = FinancingRows.Orders,
+        Everything = new(),
+        Presets = FinancingRows.Presets,
+        Pairs = filter => [("status", filter.Status?.ToString())],
+        Read = query => new(QueryState.ReadEnum<FinancingStatus>(query, "status")),
+        Source = (filter, search, order, _) => Task.FromResult(FinancingRows.Ordered(Rows.Where(r => FinancingRows.Matches(r, filter, search)), order)),
+        Prepare = ReadReasonsAsync,
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(FinancingRows.Presets.ToDictionary(p => p.Key,
+            p => Rows.Count(r => FinancingRows.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+        Id = row => row.Request.Id,
+        View = (row, order) => FinancingRows.View(row, order, _reasons.GetValueOrDefault(row.Request.Id), DateTime.UtcNow),
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // read once per page load: the balance is a fold over the whole ledger
+        _balance = await Kasse.GetBalanceAsync(KassenKonto.Gruengeld);
+        _rows = await Financing.GetVisibleAsync(null, User);
+    }
+
+    private async Task ReadReasonsAsync(IReadOnlyList<FinancingRequestDisplay> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var fresh = page.Where(r => !_reasons.ContainsKey(r.Request.Id)).ToList();
+        var texts = await MentionWords.ReadAsync(Mentions, fresh.Select(r => (string?)r.Request.Justification).ToList(), scope, cancellationToken);
+        for (var i = 0; i < fresh.Count; i++)
+        {
+            _reasons[fresh[i].Request.Id] = texts[i];
+        }
+    }
+}
