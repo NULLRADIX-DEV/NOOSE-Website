@@ -154,6 +154,7 @@ public static class CounterIntelInsights
         [
             Insight.Paged("regeln", "Regeln",
                 active == 0 ? "Gerade ist keine Regel eingeschaltet."
+                    : active == 1 ? $"Die eine eingeschaltete Regel hat {(struck == 0 ? "nicht " : null)}angeschlagen."
                     : $"{NumberWords.Part(struck, active, "Regeln")} {NumberWords.Verb(struck, "hat", "haben")} angeschlagen.",
                 items,
                 x => new InsightRow(x.Rule.IsActive ? NumberWords.Digits(x.Hits) : "aus", x.Rule.Name, CounterIntelSeverityDisplay.Name(x.Rule.Severity),

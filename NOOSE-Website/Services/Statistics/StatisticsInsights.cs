@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure;
