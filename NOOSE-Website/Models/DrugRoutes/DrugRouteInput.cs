@@ -1,10 +1,11 @@
 using NOOSE_Website.Data.Entities.DrugRoutes;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.DrugRoutes;
 
 /// <summary>Create/edit drug route record.</summary>
-public class DrugRouteInput
+public class DrugRouteInput : IClearanceInput
 {
     public string Designation { get; set; } = string.Empty;
     public string? Substance { get; set; }

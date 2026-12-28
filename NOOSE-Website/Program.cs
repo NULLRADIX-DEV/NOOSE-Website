@@ -245,6 +245,7 @@ builder.Services.AddScoped<IPersonService, PersonService>();
 builder.Services.AddScoped<NOOSE_Website.Services.Lists.IPersonListInsightService, NOOSE_Website.Services.Lists.PersonListInsightService>();
 builder.Services.AddScoped<NOOSE_Website.Services.Lists.IOperationListInsightService, NOOSE_Website.Services.Lists.OperationListInsightService>();
 builder.Services.AddScoped<NOOSE_Website.Services.Lists.IOrgListInsightService, NOOSE_Website.Services.Lists.OrgListInsightService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IFileListInsightService, NOOSE_Website.Services.Lists.FileListInsightService>();
 builder.Services.AddScoped<NOOSE_Website.Services.Lists.IApplicationListInsightService, NOOSE_Website.Services.Lists.ApplicationListInsightService>();
 builder.Services.AddScoped<IPersonDocService, PersonDocService>();
 builder.Services.AddScoped<IRecordUrgencyService, RecordUrgencyService>();

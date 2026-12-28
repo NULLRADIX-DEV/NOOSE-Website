@@ -1,0 +1,128 @@
+@* One sighting: how many people, where and when. *@
+@using System.Globalization
+
+<FormSheet Title="@(Initial is null ? "Sichtung eintragen" : "Sichtung bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <label class="zeig" for="b-zahl">Personen vor Ort</label>
+    <input class="feld" id="b-zahl" type="number" min="0" max="@DrugRouteRules.MaxSighted" step="1" value="@_count" @oninput="CountTyped" />
+    <p class="muted">0, wenn niemand da war.</p>
+    <label class="zeig" for="b-wo">Wo</label>
+    <select class="feld" id="b-wo" value="@_station" @onchange="StationPicked">
+        <option value="@Whole">@DrugRouteRules.WholeRoute</option>
+        @foreach (var option in _options)
+        {
+            <option value="@option.Id">@option.Label</option>
+        }
+    </select>
+    <label class="zeig" for="b-zeit">Zeitpunkt</label>
+    <input class="feld" id="b-zeit" type="datetime-local" value="@_at" @oninput="TimeTyped" />
+    <label class="zeig" for="b-notiz">Notiz (optional)</label>
+    <textarea class="feld kurz" id="b-notiz" rows="2" maxlength="@DrugRouteRules.MaxSightingNote" value="@_note" @oninput="NoteTyped"></textarea>
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    private const string Field = "yyyy-MM-ddTHH:mm";
+
+    // empty reads as unset
+    private const string Whole = "route";
+
+    /// <summary>The sighting being edited; null adds a new one.</summary>
+    [Parameter] public DrugRouteSightingRow? Initial { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<DrugRouteStation> Stations { get; set; } = [];
+
+    /// <summary>Station a new sighting starts with.</summary>
+    [Parameter] public string? StationId { get; set; }
+
+    /// <summary>Stores the sighting.</summary>
+    [Parameter, EditorRequired] public Func<DrugRouteSightingInput, Task> Store { get; set; } = default!;
+
+    private List<(string Id, string Label)> _options = [];
+    private string _count = string.Empty;
+    private string _station = Whole;
+    private string _at = string.Empty;
+    private string _note = string.Empty;
+    private string? _error;
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        _options = Stations.Select(s => (s.Id, s.Location)).ToList();
+        // a removed station stays selectable
+        if (Initial?.StationId is { } old && _options.All(o => o.Id != old))
+        {
+            _options.Add((old, Initial.Station));
+        }
+        var at = Initial is null ? DateTime.Now : DrugRouteActivityCalculator.Local(Initial.SeenAt);
+        _at = at.ToString(Field, CultureInfo.InvariantCulture);
+        _count = Initial?.PersonCount.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        _station = Initial?.StationId ?? StationId ?? Whole;
+        _note = Initial?.Note ?? string.Empty;
+    }
+
+    private void CountTyped(ChangeEventArgs e)
+    {
+        _count = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void StationPicked(ChangeEventArgs e)
+    {
+        _station = e.Value as string ?? Whole;
+        _dirty = true;
+    }
+
+    private void TimeTyped(ChangeEventArgs e)
+    {
+        _at = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void NoteTyped(ChangeEventArgs e)
+    {
+        _note = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (!int.TryParse(_count, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
+        {
+            _error = "Die Personenzahl ist erforderlich.";
+            return false;
+        }
+        if (!DateTime.TryParse(_at, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        {
+            _error = "Der Zeitpunkt ist erforderlich.";
+            return false;
+        }
+        await Store(new DrugRouteSightingInput
+        {
+            StationId = _station == Whole ? null : _station,
+            SeenAt = DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime(),
+            PersonCount = count,
+            Note = _note,
+        });
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once something was stored.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, IReadOnlyList<DrugRouteStation> stations,
+        Func<DrugRouteSightingInput, Task> store, string? stationId = null, DrugRouteSightingRow? initial = null)
+    {
+        var parameters = new DialogParameters<RouteSightingSheet>
+        {
+            { x => x.Stations, stations },
+            { x => x.Store, store },
+            { x => x.StationId, stationId },
+            { x => x.Initial, initial },
+        };
+        var reference = await dialog.ShowAsync<RouteSightingSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false };
+    }
+}

@@ -40,7 +40,8 @@ public sealed class ListFirstPagePrefetcher(
     /// <summary>The faction list as it opens.</summary>
     public static FactionListQuery FactionsQuery() => new FactionListFilter().Query(FactionListOrders.FirstRequest());
 
-    public static CaseListQuery CasesQuery() => new(FirstPage(), ArchiveFilter.Active, null, null, null);
+    /// <summary>The case list as it opens.</summary>
+    public static CaseListQuery CasesQuery() => new CaseListFilter().Query(CaseListOrders.FirstRequest());
 
     /// <summary>The operation list as it opens.</summary>
     public static OperationListQuery OperationsQuery()

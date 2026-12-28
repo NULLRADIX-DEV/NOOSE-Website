@@ -81,7 +81,7 @@ public class DrugRouteService(
         return await ToRowsAsync(db, rows, query, scope, cancellationToken);
     }
 
-    private static async Task<PartnerContent> BlockedAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken)
+    internal static async Task<PartnerContent> BlockedAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken)
         => scope.PartnerAgency is { } agency && (PartnerContentCatalog.ForChildType(nameof(DrugRouteStation)) != PartnerContent.None
             || PartnerContentCatalog.ForChildType(nameof(DrugRoutePhoto)) != PartnerContent.None)
             ? await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken)
@@ -138,7 +138,7 @@ public class DrugRouteService(
     }
 
     /// <summary>Stations the viewer may count.</summary>
-    private static IQueryable<DrugRouteStation> VisibleStations(AppDbContext db, ViewerScope scope, PartnerContent blocked)
+    internal static IQueryable<DrugRouteStation> VisibleStations(AppDbContext db, ViewerScope scope, PartnerContent blocked)
     {
         if (scope.PartnerAgency is not { } agency)
         {
@@ -156,7 +156,7 @@ public class DrugRouteService(
     }
 
     /// <summary>Photos the viewer may see.</summary>
-    private static IQueryable<DrugRoutePhoto> VisiblePhotos(AppDbContext db, ViewerScope scope, PartnerContent blocked)
+    internal static IQueryable<DrugRoutePhoto> VisiblePhotos(AppDbContext db, ViewerScope scope, PartnerContent blocked)
     {
         if (scope.PartnerAgency is not { } agency)
         {

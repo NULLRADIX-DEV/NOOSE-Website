@@ -2,7 +2,10 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.DrugRoutes;
+using NOOSE_Website.Data.Entities.Jobs;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Parties;
@@ -42,6 +45,8 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             nameof(Faction) => OrgAsync(entityType, "/fraktionen", entityId, viewer, news, loadNews, cancellationToken),
             nameof(PersonGroup) => OrgAsync(entityType, "/personengruppen", entityId, viewer, news, loadNews, cancellationToken),
             nameof(Party) => OrgAsync(entityType, "/parteien", entityId, viewer, news, loadNews, cancellationToken),
+            nameof(Case) => CaseAsync(entityId, viewer, news, loadNews, cancellationToken),
+            nameof(DrugRoute) => RouteAsync(entityId, viewer, news, loadNews, cancellationToken),
             _ => Task.FromResult<IReadOnlyList<UrgentView>>([]),
         };
 
@@ -190,6 +195,67 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         if (Shows("wiedervorlagen"))
         {
             lines.AddRange(await FollowupsAsync(db, type, id, scope, DateTime.UtcNow, address, cancellationToken));
+        }
+        if (Shows("historie"))
+        {
+            var fresh = loadNews ? await NewsAsync(type, id, viewer, cancellationToken) : news;
+            AddNews(lines, fresh, address);
+        }
+
+        return lines;
+    }
+
+    // overdue follow-ups, overdue tasks and news
+    private Task<IReadOnlyList<UrgentView>> CaseAsync(string id, ClaimsPrincipal viewer,
+        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        => FileAsync(nameof(Case), "/vorgaenge", id, true, viewer, news, loadNews, cancellationToken);
+
+    // a route has no follow-ups: overdue tasks and news
+    private Task<IReadOnlyList<UrgentView>> RouteAsync(string id, ClaimsPrincipal viewer,
+        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        => FileAsync(nameof(DrugRoute), "/drogenrouten", id, false, viewer, news, loadNews, cancellationToken);
+
+    private async Task<IReadOnlyList<UrgentView>> FileAsync(string type, string listAddress, string id, bool followups,
+        ClaimsPrincipal viewer, IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+    {
+        if (viewer.IsCitizen())
+        {
+            return [];
+        }
+
+        var scope = ViewerScope.From(viewer);
+        var now = DateTime.UtcNow;
+        var address = $"{listAddress}/{Uri.EscapeDataString(id)}?tab=";
+        var lines = new List<UrgentView>();
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, type, id, scope, cancellationToken))
+        {
+            return [];
+        }
+
+        var tabs = scope.IsPartner
+            ? await partnerPolicy.GetVisibleTabsAsync(viewer, type, id, cancellationToken)
+            : null;
+        bool Shows(string tab) => tabs is null || tabs.Contains(tab);
+
+        if (followups && Shows("wiedervorlagen"))
+        {
+            lines.AddRange(await FollowupsAsync(db, type, id, scope, now, address, cancellationToken));
+        }
+        // tasks are the team's own business
+        if (!scope.IsPartner)
+        {
+            var late = await db.Jobs.AsNoTracking().OnlyVisible(db, scope.MayClassifiedRead, scope.MeId)
+                .Where(j => (j.Status == JobStatus.Open || j.Status == JobStatus.InProcessing)
+                    && j.DueDate != null && j.DueDate < now
+                    && db.Links.Any(l => l.SourceType == nameof(Job) && l.SourceId == j.Id && l.TargetType == type && l.TargetId == id))
+                .OrderBy(j => j.DueDate)
+                .Take(FollowupLimit)
+                .Select(j => new { j.Id, j.Title, j.DueDate })
+                .ToListAsync(cancellationToken);
+            lines.AddRange(late.Select(j => new UrgentView(UrgencyRules.TaskDue(j.DueDate!.Value, now), Cut(j.Title),
+                $"/aufgaben/{Uri.EscapeDataString(j.Id)}", true)));
         }
         if (Shows("historie"))
         {

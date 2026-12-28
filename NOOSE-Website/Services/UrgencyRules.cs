@@ -21,6 +21,10 @@ public static class UrgencyRules
     public static string FollowupDue(DateTime dueUtc, DateTime nowUtc)
         => $"Wiedervorlage {ListWording.Since(dueUtc, nowUtc)} fällig";
 
+    /// <summary>Line for an overdue task.</summary>
+    public static string TaskDue(DateTime dueUtc, DateTime nowUtc)
+        => $"Aufgabe {ListWording.Since(dueUtc, nowUtc)} fällig";
+
     /// <summary>Line for an order running out.</summary>
     public static string WarrantRunsOut(DateTime untilUtc, DateTime nowUtc)
         => $"Anordnung läuft {ListWording.Until(untilUtc, nowUtc)} ab";

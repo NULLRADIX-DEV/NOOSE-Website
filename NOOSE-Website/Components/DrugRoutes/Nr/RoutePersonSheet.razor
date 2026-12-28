@@ -1,0 +1,130 @@
+@* One person of a route: an existing record or a new one, and the part they play. *@
+@inject IPersonService PersonService
+@inject IDialogService DialogService
+
+<FormSheet Title="@(IsEdit ? "Rolle bearbeiten" : "Person hinzufügen")" Verb="@(IsEdit ? "Speichern" : "Hinzufügen")" Save="SaveAsync"
+           Dirty="@_dirty">
+    @if (IsEdit)
+    {
+        <p class="muted">@PersonName</p>
+    }
+    else
+    {
+        <ChoiceChips Label="Person" Choices="Modes" Value="@_mode" ValueChanged="PickMode" />
+        @if (_mode == NewMode)
+        {
+            <label class="zeig" for="p-neu">Name der neuen Person</label>
+            <input class="feld" id="p-neu" autocomplete="off" maxlength="200" value="@_newName" @oninput="NameTyped" />
+            <p class="muted">Es wird automatisch eine neue Akte angelegt.</p>
+        }
+        else
+        {
+            <MudAutocomplete T="Person" Label="Person" Value="_person" ValueChanged="PersonPicked" SearchFunc="@SearchPeople"
+                             ToStringFunc="@(p => p?.Name ?? string.Empty)" Variant="Variant.Outlined" Clearable="true"
+                             CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" />
+        }
+    }
+    <label class="zeig" for="p-rolle">Rolle (optional)</label>
+    <input class="feld" id="p-rolle" autocomplete="off" maxlength="100" placeholder="z. B. Fahrer, Verkäufer, Chemiker" value="@_role"
+           @oninput="RoleTyped" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    private const string ExistingMode = "bestehend";
+    private const string NewMode = "neu";
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Modes =
+        [(ExistingMode, "Bestehende Person"), (NewMode, "Neue Person anlegen")];
+
+    [Parameter] public ViewerScope Viewer { get; set; }
+
+    [Parameter] public IReadOnlyList<string> Excluded { get; set; } = [];
+
+    /// <summary>Set to edit the role of a listed person.</summary>
+    [Parameter] public string? PersonName { get; set; }
+
+    [Parameter] public string? Role { get; set; }
+
+    /// <summary>Stores the entry.</summary>
+    [Parameter, EditorRequired] public Func<DrugRoutePersonInput, Task> Store { get; set; } = default!;
+
+    private bool IsEdit => PersonName is not null;
+
+    private Person? _person;
+    private string _mode = ExistingMode;
+    private string _newName = string.Empty;
+    private string _role = string.Empty;
+    private string? _error;
+    private bool _dirty;
+
+    protected override void OnInitialized() => _role = Role ?? string.Empty;
+
+    private void PickMode(string mode)
+    {
+        _mode = mode;
+        _dirty = true;
+    }
+
+    private void PersonPicked(Person? person)
+    {
+        _person = person;
+        _dirty = true;
+    }
+
+    private void NameTyped(ChangeEventArgs e)
+    {
+        _newName = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void RoleTyped(ChangeEventArgs e)
+    {
+        _role = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
+    {
+        var hit = await PersonService.SearchAsync(value, Viewer, 20, token);
+        return hit.Where(p => !Excluded.Contains(p.Id));
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        var input = new DrugRoutePersonInput { Role = _role, PersonName = PersonName };
+        if (!IsEdit)
+        {
+            if (_mode == NewMode)
+            {
+                if (string.IsNullOrWhiteSpace(_newName))
+                {
+                    _error = "Der Name ist erforderlich.";
+                    return false;
+                }
+                input.NewPersonName = _newName.Trim();
+                input.PersonName = input.NewPersonName;
+            }
+            else if (_person is null)
+            {
+                _error = "Wähle eine Person.";
+                return false;
+            }
+            else
+            {
+                input.PersonId = _person.Id;
+                input.PersonName = _person.Name;
+            }
+            // duplicate check
+            if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, Viewer))
+            {
+                return false;
+            }
+        }
+        await Store(input);
+        return true;
+    }
+}

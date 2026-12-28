@@ -1,0 +1,54 @@
+@* The overview of a file: name, one sentence, facts, what presses, the actions and its chapters. *@
+@using NOOSE_Website.Models.Records
+
+<div data-geladen="@(Loaded ? "true" : "false")">
+    <Chapter View="@(new ChapterView("ueberblick", "Überblick", Scene: View.Scene))" Number="0" Start="true">
+        <h1 class="anker">@Name</h1>
+        <p class="alias">@View.Alias</p>
+        @if (View.Summary is { } summary)
+        {
+            <p class="kern">@summary</p>
+        }
+        @Notices
+        <FactGrid Facts="View.Facts" />
+        @if (Urgent is { Count: > 0 } urgent)
+        {
+            <UrgentList Items="urgent" />
+        }
+        @Actions
+        @if (NothingReleased)
+        {
+            <p class="lead muted">Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.</p>
+        }
+    </Chapter>
+
+    @for (var i = 0; i < Chapters.Count; i++)
+    {
+        var chapter = Chapters[i];
+        <Chapter @key="chapter.Key" Number="i + 1"
+                 View="@(new ChapterView(chapter.Key, chapter.Name, chapter.Heading, chapter.Scene))">
+            <ChapterEntries Entries="chapter.Entries" Lead="@chapter.Lead" Empty="@chapter.Empty" Links="chapter.Links" />
+        </Chapter>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public FileView View { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<FileChapter> Chapters { get; set; } = [];
+
+    /// <summary>True once everything the overview shows has arrived.</summary>
+    [Parameter] public bool Loaded { get; set; }
+
+    [Parameter] public IReadOnlyList<UrgentView>? Urgent { get; set; }
+
+    /// <summary>True for a partner whose unit sees no section of this record.</summary>
+    [Parameter] public bool NothingReleased { get; set; }
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

@@ -1,186 +1,101 @@
 @page "/vorgaenge/neu"
 @page "/vorgaenge/{Id}/bearbeiten"
+@using NOOSE_Website.Models.Organisations
+@implements IRecordEditorKind<CaseInput, CaseField>
 @inject ICaseService CaseService
-@inject ISapGrantService SapGrants
-@inject IClearanceDefaults ClearanceDefaults
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject IProfileSuggestionService SuggestionService
 
-<PageTitle>@(IsEdit ? "Vorgang bearbeiten" : "Neuer Vorgang") · FIB</PageTitle>
+<RecordEditorFrame TInput="CaseInput" TField="CaseField" Kind="this" Id="@Id">
+    <Fields Context="edit">
+        @{
+            var DraftScope = edit.DraftScope;
+        }
+        <FieldRow Index="1" Scene="edit.Scene" Label="Typ / Kategorie (optional)">
+            <SuggestInput Label="Typ / Kategorie" Value="@edit.Input.Type" ValueChanged="v => edit.Input.Type = v" Suggestions="_types" />
+        </FieldRow>
+        <FieldRow Index="2" Scene="edit.Scene">
+            <ChoiceChips Label="Status" Choices="Statuses" Value="@edit.Input.Status.ToString()"
+                         ValueChanged="v => edit.Input.Status = Enum.Parse<CaseStatus>(v)" />
+        </FieldRow>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Vorgang nicht gefunden oder nicht zugänglich.
-    </MudAlert>
-}
-else
-{
-    @* the shared page header; no handbook link, as the hand-built title it replaces had none *@
-    <PageHeader Compact="true" BackTooltip="false" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.FolderSpecial)" Title="@(IsEdit ? "Vorgang bearbeiten" : "Neuen Vorgang anlegen")" BackHref="@BackHref" ShowHelp="false" />
+        <h2 class="klein">Akte</h2>
+        <FieldRow Index="3" Scene="edit.Scene" Label="Sachverhalt / Beschreibung" For="f-description">
+            <MentionInput InputId="f-description" Text="@(edit.Input.Description ?? string.Empty)" TextChanged="@(v => edit.Input.Description = v)"
+                          Lines="4" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "description")'
+                          HelperText="@($"Worum geht es in diesem Vorgang? {MentionInput.Hint}")" />
+        </FieldRow>
+        <FieldRow Index="4" Scene="edit.Scene" Label="Aktueller Stand / Zusammenfassung" For="f-summary">
+            <MentionInput InputId="f-summary" Text="@(edit.Input.Summary ?? string.Empty)" TextChanged="@(v => edit.Input.Summary = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "summary")'
+                          HelperText="Kurzer Stand der Ermittlung." />
+        </FieldRow>
+        <FieldRow Index="5" Scene="edit.Scene" Label="Abschlussvermerk" For="f-closing">
+            <MentionInput InputId="f-closing" Text="@(edit.Input.ClosingNote ?? string.Empty)" TextChanged="@(v => edit.Input.ClosingNote = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "closingnote")'
+                          HelperText="Vermerk beim Abschluss des Vorgangs (optional)." />
+        </FieldRow>
 
-    <MudForm @ref="_form">
-        <CaseForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
-                  IsLeadership="_isLeadership" Clearance="_clearance" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Die Einstufung wird in der Akte unter „Einstufung" geändert (mit Verlauf und Rang-Prüfung).
-        </MudText>
-    }
-
-    @if (_conflict is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
-    }
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
-}
+        <ClassificationField Heading="Einstufung" Index="6" Scene="edit.Scene" Value="edit.Input.Classification"
+                             MayHighest="_mayHighest" ValueChanged="v => edit.Input.Classification = v"
+                             RecordHref="@(edit.IsEdit ? $"/vorgaenge/{Id}?tab=einstufung" : null)" />
+    </Fields>
+</RecordEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/vorgaenge/{Id}" : "/vorgaenge";
-
-    private MudForm _form = default!;
-    private CaseInput? _input;
-    // state at load
-    private CaseInput? _loaded;
-    private string? _conflict;
-    private ClaimsPrincipal _user = default!;
-
-    // one scope for every text field of the form; dropped once the save went through
-    private string DraftScope => IsEdit ? $"vorgang:{Id}" : "vorgang:neu";
     private bool _mayHighest;
-    private bool _isLeadership;
-    private bool _load = true;
-    private bool _saves;
-    private string? _loadedId;
-    // level and list
-    private ClearanceDraft _clearance = default!;
+    private IReadOnlyList<string> _types = [];
+
+    public string EntityType => nameof(Case);
+    public string Noun => "Vorgang";
+    public string NewTitle => "Neuer Vorgang";
+    public string NewQuestion => "Wie heißt der Vorgang?";
+    public string ListAddress => CaseSections.ListAddress;
+    public string DraftPrefix => "vorgang";
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => CaseSections.All;
+    public string NameLabel => "Titel";
+
+    // renamed labels apply
+    private static IReadOnlyList<(string Key, string Label)> Statuses
+        => CaseStatusDisplay.All.Select(s => (s.ToString(), CaseStatusDisplay.Name(s))).ToList();
+
+    public string NameOf(CaseInput input) => input.Title;
+
+    public void SetName(CaseInput input, string value) => input.Title = value;
+
+    public string? NameProblem(CaseInput input) => string.IsNullOrWhiteSpace(input.Title) ? "Ohne Titel geht es nicht." : null;
+
+    public CaseInput New() => new();
+
+    public async Task<(CaseInput Input, CaseInput Loaded)?> LoadAsync(string id, ViewerScope scope)
+        => await CaseService.GetDetailAsync(id, scope) is { } v ? (CaseInput.From(v), CaseInput.From(v)) : null;
+
+    public void Opened(CaseInput input)
+    {
+    }
+
+    public bool IsDirty(CaseInput input, CaseInput loaded)
+        => CaseFieldFormat.All.Any(f => CaseFieldFormat.Of(f, input) != CaseFieldFormat.Of(f, loaded))
+            || input.Classification != loaded.Classification;
+
+    public Task<FieldPatchResult<CaseField>> SaveAsync(string id, CaseInput input, CaseInput loaded, ClaimsPrincipal actor)
+        => CaseService.RefreshAsync(id, input, loaded, actor);
+
+    public async Task<(string Id, string CaseNumber)> CreateAsync(CaseInput input, ClaimsPrincipal actor)
+    {
+        var created = await CaseService.CreateAsync(input, actor);
+        return (created.Id, created.CaseNumber);
+    }
+
+    public string FieldLabel(CaseField field) => CaseFieldDisplay.Label(field);
+
+    public void Rebase(CaseInput input, CaseInput loaded, CaseInput fresh) => CaseFieldFormat.Rebase(input, loaded, fresh);
 
     protected override async Task OnInitializedAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayHighest = _user.MayHighestClassification();
-        _isLeadership = _user.IsLeadership();
-    }
-
-    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
-    protected override async Task OnParametersSetAsync()
-    {
-        IsEdit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
-            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = IsEdit ? Id ?? string.Empty : string.Empty;
-        if (_loadedId == key)
-        {
-            return;
-        }
-        _loadedId = key;
-        _load = true;
-        _input = null;
-        _loaded = null;
-        _conflict = null;
-
-        if (!IsEdit)
-        {
-            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Case), _user);
-            _input = new CaseInput();
-            _load = false;
-            return;
-        }
-
-        var v = await CaseService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (v is not null)
-        {
-            _input = CaseInput.From(v);
-            _loaded = CaseInput.From(v);
-        }
-        if (_input is not null)
-        {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Case), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
-            _loaded!.SapAgentIds = _clearance.StoredIds;
-        }
-        _load = false;
-    }
-
-    private async Task SaveAsync()
-    {
-        if (_input is null)
-        {
-            return;
-        }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-
-        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
-        if (secrecyReason is null)
-        {
-            return;
-        }
-        _input.SecrecyReason = secrecyReason;
-        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
-
-        _saves = true;
-        try
-        {
-            if (IsEdit)
-            {
-                var result = await CaseService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
-                if (!result.Saved)
-                {
-                    await ConflictAsync(result);
-                    return;
-                }
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/vorgaenge" : $"/vorgaenge/{Id}");
-            }
-            else
-            {
-                var @case = await CaseService.CreateAsync(_input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Vorgang {@case.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/vorgaenge/{@case.Id}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saves = false;
-        }
-    }
-
-    // keeps the input
-    private async Task ConflictAsync(FieldPatchResult<CaseField> result)
-    {
-        var fields = string.Join(", ", result.Conflicts.Select(c => CaseFieldDisplay.Label(c.Field)));
-        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
-        var fresh = await CaseService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (fresh is not null && _input is not null)
-        {
-            var now = CaseInput.From(fresh);
-            CaseFieldFormat.Rebase(_input, _loaded ?? now, now);
-            _loaded = now;
-            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Case), Id!, fresh.SecrecyLevel, _user));
-            _loaded.SapAgentIds = _clearance.StoredIds;
-        }
-        _saves = false;
+        _mayHighest = (await AuthStateTask).User.MayHighestClassification();
+        _types = await SuggestionService.GetAsync(SuggestionType.CaseType);
     }
 }
