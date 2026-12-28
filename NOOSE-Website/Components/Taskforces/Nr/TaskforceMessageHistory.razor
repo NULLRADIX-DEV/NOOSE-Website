@@ -1,0 +1,84 @@
+@* What a message said before its author changed it; for the leadership, the service checks again. *@
+@inject ITaskforceChatService ChatService
+@inject IMentionService MentionService
+
+<MudDialog AriaLabelledBy="fassungen">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="fassungen">Was stand vorher da?</h2>
+            <p class="muted">@($"Nachricht von {(string.IsNullOrWhiteSpace(Message.AuthorName) ? "Unbekannt" : Message.AuthorName)} vom {MonthWords.Moment(Message.CreatedAt)}. Das sieht nur die Führung.")</p>
+            @if (_error is not null)
+            {
+                <p class="lead" role="alert">@_error</p>
+            }
+            else if (_versions is null)
+            {
+                <BlankLines Count="2" />
+            }
+            else if (_versions.Count == 0)
+            {
+                <p class="lead muted">Zu dieser Nachricht gibt es keine früheren Fassungen.</p>
+            }
+            else
+            {
+                <ol class="fassungen">
+                    @foreach (var version in _versions)
+                    {
+                        <li @key="version.Id">
+                            <p class="wer">@version.When</p>
+                            <div class="gesagt"><MentionText Segments="version.Segments" /></div>
+                        </li>
+                    }
+                </ol>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="() => Dialog.Close()">Schließen</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public TaskforceMessage Message { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private sealed record Shown(string Id, string When, IReadOnlyList<MentionSegment> Segments);
+
+    private IReadOnlyList<Shown>? _versions;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var earlier = await ChatService.GetVersionsAsync(Message.Id, User);
+            var now = await ChatService.GetMessageAsync(Message.Id, ViewerScope.From(User));
+            if (now is null || earlier.Count == 0)
+            {
+                _versions = [];
+                return;
+            }
+            // names as this viewer may read them
+            var segments = await MentionService.ResolveManyAsync(
+                earlier.Select(v => (string?)v.Text).Prepend(now.Text).ToList(), ViewerScope.From(User));
+            _versions = earlier
+                .Select((v, i) => new Shown(v.Id, $"{MonthWords.Moment(v.WrittenAt)} bis {MonthWords.Moment(v.ReplacedAt)}", segments[i + 1]))
+                .Prepend(new Shown(now.Id, $"Jetzt, seit {MonthWords.Moment(earlier[0].ReplacedAt)}", segments[0]))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    public static Task ShowAsync(IDialogService dialogs, TaskforceMessage message, ClaimsPrincipal user)
+        => dialogs.ShowAsync<TaskforceMessageHistory>(null, new DialogParameters<TaskforceMessageHistory>
+        {
+            { x => x.Message, message },
+            { x => x.User, user },
+        }, new DialogOptions { NoHeader = true, CloseOnEscapeKey = true, BackdropClick = true });
+}

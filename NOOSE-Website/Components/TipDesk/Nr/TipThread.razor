@@ -7,79 +7,62 @@
 @implements IDisposable
 
 @* One component, two threads. The citizen-facing rows carry no author at all, so nothing has to be hidden here *@
-<p class="muted">
-    @(IsInternal
-        ? "Nur für Agenten sichtbar."
-        : "Der Hinweisgeber sieht diese Zeilen als Nachricht von „FIB“, nie mit Codename.")
-</p>
+@if (!CanWrite || Closed)
+{
+    <p class="muted">@_reader.Text</p>
+}
 
-@if (_load)
-{
-    <BlankLines Count="3" />
-}
-else if (_messages.Count == 0)
-{
-    <p class="lead muted">Noch keine Nachricht.</p>
-}
-else
-{
-    <div class="faden">
-        @foreach (var message in _messages)
+<Talk Lines="_lines" Kind="@(IsInternal ? TalkKind.Notes : TalkKind.Outside)" Label="@(IsInternal ? "Interne Notizen" : "Schriftwechsel")"
+      Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId"
+      FirstNew="@(IsInternal || Closed || _lines is null ? null : TalkRuns.Unanswered(_lines))" NewWord="Noch ohne Antwort">
+    <Body Context="line">
+        @if (Message(line) is { IsHtml: true } letter)
         {
-            <div @key="message.Id" class="@(message.FromCitizen ? "fremd" : "eigen")">
-                <span class="wer">
-                    @Author(message), @message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(message.EditedAt is null ? "" : ", bearbeitet")
-                </span>
-                @if (_editingId == message.Id)
-                {
-                    @if (IsInternal)
-                    {
-                        <label class="visually-hidden" for="t-neu">Notiz</label>
-                        <textarea class="feld" id="t-neu" maxlength="@TipRules.MaxMessageLength" @bind="_editText" @bind:event="oninput"></textarea>
-                    }
-                    else
-                    {
-                        @* no draft here *@
-                        <div class="buerger-antwort-editor">
-                            <RichTextEditor @key="message.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
-                        </div>
-                    }
-                    <div class="taten">
-                        <button class="knopf" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
-                        <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
-                    </div>
-                }
-                else if (message.IsHtml)
-                {
-                    @* sanitized on save *@
-                    <div class="dokument-html buerger-nachricht-html">@((MarkupString)message.Text)</div>
-                }
-                else
-                {
-                    <span class="brief">@message.Text</span>
-                }
-                @if (CanEdit(message))
-                {
-                    <button class="leise" type="button" @onclick="() => BeginEdit(message)">Bearbeiten</button>
-                }
+            @* sanitized on save *@
+            <div class="dokument-html buerger-nachricht-html">@((MarkupString)letter.Text)</div>
+        }
+        else
+        {
+            <span class="brief">@line.Text</span>
+        }
+    </Body>
+    <Tools Context="line">
+        <button class="leise" type="button" aria-label="@($"Deine Zeile vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+    </Tools>
+    <Editor Context="line">
+        @if (IsInternal)
+        {
+            <label class="visually-hidden" for="t-neu">Notiz</label>
+            <textarea class="feld" id="t-neu" maxlength="@TipRules.MaxMessageLength" @bind="_editText" @bind:event="oninput"></textarea>
+        }
+        else
+        {
+            @* no draft here *@
+            <div class="buerger-antwort-editor">
+                <RichTextEditor @key="line.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
             </div>
         }
-    </div>
-}
+        <div class="taten">
+            <button class="knopf zwei" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
+            <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
+        </div>
+    </Editor>
+</Talk>
 
 @* a closed tip takes no new message, but an old one of your own stays correctable *@
 @if (CanWrite && !Closed)
 {
+    <div class="antwortfeld @(IsInternal ? "im-haus" : null)">
+    <p class="leser"><b>@_reader.Mark</b><span>@_reader.Text</span></p>
     @if (IsInternal)
     {
-        <label class="zeig" for="t-notiz">Notiz</label>
+        <label class="visually-hidden" for="t-notiz">Notiz</label>
         <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
             <textarea class="feld" id="t-notiz" maxlength="@TipRules.MaxMessageLength" @bind="_draft" @bind:event="oninput"></textarea>
         </TextDraft>
     }
     else
     {
-        <p class="zeig">Nachricht an den Hinweisgeber</p>
         <div class="buerger-antwort-editor">
             <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey" ValueChanged="@(v => _draft = v)" />
         </div>
@@ -105,6 +88,7 @@ else
                 }
             </MoreMenu>
         }
+    </div>
     </div>
 }
 
@@ -137,6 +121,8 @@ else
     public string? CitizenName { get; set; }
 
     private IReadOnlyList<TipMessageRow> _messages = Array.Empty<TipMessageRow>();
+    // null until loaded
+    private IReadOnlyList<TalkLine>? _lines;
     private IReadOnlyList<PublicTemplateRow> _templates = Array.Empty<PublicTemplateRow>();
     private bool _templatesLoaded;
     private string _draft = string.Empty;
@@ -147,7 +133,6 @@ else
     private string ComposerDraftKey => $"hinweis:{TipId}:{(IsInternal ? "notiz" : "nachricht")}";
     private long? _suggestCost;
     private LlmQuotaStatus? _suggestQuota;
-    private bool _load = true;
     private bool _busy;
     private string? _loadedId;
     private string? _editingId;
@@ -168,6 +153,7 @@ else
             return;
         }
         _loadedId = TipId;
+        _lines = null;
         await LoadAsync();
     }
 
@@ -204,7 +190,6 @@ else
 
     private async Task LoadAsync()
     {
-        _load = true;
         try
         {
             _messages = await Tips.GetMessagesAsync(TipId, Audience, User);
@@ -215,9 +200,24 @@ else
         }
         finally
         {
-            _load = false;
+            _lines = _messages.Select(Line).ToList();
         }
     }
+
+    // the house is one side towards the citizen; among colleagues only the own notes stand on the right
+    private TalkLine Line(TipMessageRow message)
+        => new(message.Id, Author(message), IsInternal ? message.Mine : !message.FromCitizen, message.CreatedAt,
+            message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text)
+        {
+            EditedAt = message.EditedAt,
+            Tools = CanEdit(message),
+        };
+
+    private TipMessageRow? Message(TalkLine line) => _messages.FirstOrDefault(m => m.Id == line.Id);
+
+    private (string Mark, string Text) _reader => IsInternal
+        ? ("Bleibt im Haus", "Nur für Agenten sichtbar.")
+        : ("Geht nach draußen", "Der Hinweisgeber sieht diese Zeilen als Nachricht von „FIB“, nie mit Codename.");
 
     /// <summary>Fills the composer with a NOOSEI draft; sending it stays the agent's own act.</summary>
     private async Task SuggestAsync()
@@ -284,10 +284,14 @@ else
 
     // author only, and never the citizen's own line: leadership may delete a foreign line, never restate it
     private bool CanEdit(TipMessageRow message)
-        => CanWrite && message.Mine && !message.FromCitizen && _editingId != message.Id;
+        => CanWrite && message.Mine && !message.FromCitizen;
 
-    private void BeginEdit(TipMessageRow message)
+    private void BeginEdit(TalkLine line)
     {
+        if (Message(line) is not { } message || !CanEdit(message))
+        {
+            return;
+        }
         _editingId = message.Id; // one edit at a time
         _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
     }

@@ -1,0 +1,237 @@
+@* Every conversation between people: own side on the right, the others on the left, days and runs divided.
+   gespraech.js keeps the reader's place. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="redewechsel @Look @(Among ? "dazwischen" : null)">
+    @if (Lines is null)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (Lines.Count == 0)
+    {
+        <p class="lead muted">@Empty</p>
+    }
+    @* always there, so the script holds one element *@
+    <div class="redelauf" tabindex="@(Lines is { Count: > 0 } ? "0" : null)" role="region" aria-label="@Label">
+        <div @ref="_list">
+            @if (Lines is { Count: > 0 })
+            {
+                @if (HasOlder)
+                {
+                    <p class="frueher"><button type="button" class="leise" disabled="@OlderBusy" @onclick="() => OnOlder.InvokeAsync()">Ältere laden</button></p>
+                }
+                <ol class="reden">
+                    @for (var i = 0; i < _rows.Count; i++)
+                    {
+                        var (line, day, fresh, head) = _rows[i];
+                        var editing = Editing == line.Id && Editor is not null;
+                        var edited = TalkRuns.Edited(line);
+                        @if (day is not null)
+                        {
+                            <li class="teiler" @key="@($"tag:{line.Id}")"><span>@day</span></li>
+                        }
+                        @if (fresh)
+                        {
+                            <li class="teiler neu" @key="@($"neu:{line.Id}")"><span>@NewWord</span></li>
+                        }
+                        <li class="rede @(line.Own ? "eigen" : "fremd") @(head ? "anfang" : null) @(line.Note ? "notiz" : null)" @key="line.Id"
+                            data-zeile data-i="@i" data-szene="@line.Scene?.ToAttribute()">
+                            <p class="wer @(head ? null : "visually-hidden")">
+                                @if (head && line.WhoId is not null)
+                                {
+                                    <b><AgentLabel Name="@line.Who" AgentId="@line.WhoId" Fallback="Unbekannt" /></b>
+                                }
+                                else
+                                {
+                                    <b>@(string.IsNullOrWhiteSpace(line.Who) ? "Unbekannt" : line.Who)</b>
+                                }
+                                <time datetime="@MonthWords.Local(line.At).ToString("yyyy-MM-ddTHH:mm")">@TalkRuns.Time(line.At)</time>
+                                @if (line.Mark is not null)
+                                {
+                                    <span>@line.Mark</span>
+                                }
+                            </p>
+                            @if (editing)
+                            {
+                                <div class="aendern">@(Editor!.Invoke(line))</div>
+                            }
+                            else
+                            {
+                                <div class="gesagt">@Body(line)</div>
+                                @if (line.Attached && Below is not null)
+                                {
+                                    <div class="anlage">@Below(line)</div>
+                                }
+                                @if (edited is not null || line.Tools)
+                                {
+                                    <div class="tun">
+                                        @if (edited is not null)
+                                        {
+                                            <span>@edited</span>
+                                        }
+                                        @if (line.Tools && Tools is not null)
+                                        {
+                                            @Tools(line)
+                                        }
+                                    </div>
+                                }
+                            }
+                        </li>
+                    }
+                </ol>
+            }
+        </div>
+    </div>
+    <button type="button" class="nach-unten">Neue Nachricht</button>
+    <p class="visually-hidden" role="status">@_news</p>
+</div>
+
+@code {
+    /// <summary>Oldest first; null while loading.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TalkLine>? Lines { get; set; }
+
+    [Parameter] public TalkKind Kind { get; set; }
+
+    /// <summary>Wording of a message.</summary>
+    [Parameter, EditorRequired] public RenderFragment<TalkLine> Body { get; set; } = default!;
+
+    /// <summary>Files below a message that has some.</summary>
+    [Parameter] public RenderFragment<TalkLine>? Below { get; set; }
+
+    /// <summary>Buttons of a message that offers something.</summary>
+    [Parameter] public RenderFragment<TalkLine>? Tools { get; set; }
+
+    /// <summary>The field in place of the message being changed.</summary>
+    [Parameter] public RenderFragment<TalkLine>? Editor { get; set; }
+
+    /// <summary>Id of the message being changed.</summary>
+    [Parameter] public string? Editing { get; set; }
+
+    /// <summary>Id of the message the mark for what is new stands above.</summary>
+    [Parameter] public string? FirstNew { get; set; }
+
+    [Parameter] public string NewWord { get; set; } = "Neu";
+
+    /// <summary>Spoken name of the conversation.</summary>
+    [Parameter] public string Label { get; set; } = "Gespräch";
+
+    /// <summary>Sentence while nothing was said.</summary>
+    [Parameter] public string Empty { get; set; } = "Noch keine Nachricht.";
+
+    /// <summary>Stands among other content: it scrolls in a box of its own and leaves the page where it is.</summary>
+    [Parameter] public bool Among { get; set; }
+
+    [Parameter] public bool HasOlder { get; set; }
+
+    [Parameter] public bool OlderBusy { get; set; }
+
+    [Parameter] public EventCallback OnOlder { get; set; }
+
+    private ElementReference _list;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private IReadOnlyList<TalkRow> _rows = [];
+    private HashSet<string>? _known;
+    private string _news = string.Empty;
+    private string? _wasEditing;
+    private string? _backTo;
+    // the newest message is wanted in view
+    private bool _toEnd = true;
+    private bool _gone;
+
+    private string Look => Kind switch
+    {
+        TalkKind.Outside => "nach-draussen",
+        TalkKind.Notes => "im-haus",
+        _ => "im-team",
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_wasEditing is not null && Editing is null)
+        {
+            _backTo = _wasEditing;
+        }
+        _wasEditing = Editing;
+        if (Lines is null)
+        {
+            // another conversation follows
+            (_known, _toEnd) = (null, true);
+            return;
+        }
+        _rows = TalkRuns.Of(Lines, FirstNew, DateTime.UtcNow);
+        var fresh = TalkRuns.Since(Lines, _known);
+        _known = Lines.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
+        // own words are no news, but are wanted in view
+        _toEnd |= fresh.Any(l => l.Own);
+        var others = fresh.Where(l => !l.Own).ToList();
+        if (others.Count > 0)
+        {
+            _news = string.Join(" ", others.Select(l => $"{l.Who}: {l.Text}"));
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
+                _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _list);
+                // gone while the import ran
+                if (_gone)
+                {
+                    await ReleaseAsync();
+                }
+            }
+            if (_handle is not { } handle || Lines is null)
+            {
+                return;
+            }
+            if (_toEnd)
+            {
+                _toEnd = false;
+                await handle.InvokeVoidAsync("toEnd");
+            }
+            if (_backTo is { } id)
+            {
+                _backTo = null;
+                await handle.InvokeVoidAsync("zurueck", _rows.ToList().FindIndex(r => r.Line.Id == id));
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or OperationCanceledException)
+        {
+            /* the browser keeps the place on its own */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (handle, module) = (_handle, _module);
+        (_handle, _module) = (null, null);
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
+    }
+}

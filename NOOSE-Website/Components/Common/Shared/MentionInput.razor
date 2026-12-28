@@ -10,7 +10,7 @@
 
 @* display:contents keeps the wrapper out of layout: Class="flex-grow-1" still lands on a flex item *@
 <TextDraft @ref="_draft" DraftKey="@DraftKey" OnRestore="RestoreDraftAsync">
-<div @ref="_wrapper" style="display:contents" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
+<div @ref="_wrapper" style="display:contents" data-enter="@(EnterSubmits ? "" : null)" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
 <MudTextField T="string" Value="@_field.Shown" ValueChanged="OnTextChanged" Immediate="true"
               Label="@Label" InputId="@InputId" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
               Lines="@Lines" Sizing="@(AutoGrow ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="@MaxLines" MaxLength="@Room" Counter="@Counter" Disabled="@Disabled" Class="@Class"
@@ -58,6 +58,10 @@
     [Parameter] public string? Placeholder { get; set; }
     /// <summary>Raised on Ctrl+Enter.</summary>
     [Parameter] public EventCallback OnSubmit { get; set; }
+    /// <summary>Enter alone submits, Shift+Enter breaks the line; the page script keeps the break out (gespraech.js).</summary>
+    [Parameter] public bool EnterSubmits { get; set; }
+    /// <summary>Raised on Escape while no picker is open.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
 
     [Parameter] public string? Label { get; set; }
     /// <summary>Id of the input, for a label outside the field.</summary>
@@ -384,7 +388,18 @@
             CloseSnippets();
             return;
         }
-        if (e.Key == "Enter" && e.CtrlKey)
+        if (e.Key == "Escape")
+        {
+            await OnCancel.InvokeAsync();
+            return;
+        }
+        // half a name is finished before the line is
+        if (EnterSubmits && e.Key == "Enter" && !e.ShiftKey && !e.CtrlKey && _pickerOpen && _candidates.Count > 0)
+        {
+            await InsertAsync(_candidates[0]);
+            return;
+        }
+        if (e.Key == "Enter" && (e.CtrlKey || (EnterSubmits && !e.ShiftKey && !e.IsComposing)))
         {
             ClosePicker();
             CloseSnippets();

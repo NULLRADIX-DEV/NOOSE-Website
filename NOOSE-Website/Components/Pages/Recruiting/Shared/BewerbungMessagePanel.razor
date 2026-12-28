@@ -7,57 +7,36 @@
 
 @if (AsNr)
 {
-    @if (_load)
-    {
-        <BlankLines Count="3" />
-    }
-    else if (_messages.Count == 0)
-    {
-        <p class="lead muted">Noch keine Nachricht.</p>
-    }
-    else
-    {
-        @* newest first *@
-        <ul class="eintraege">
-            @foreach (var m in _messages.AsEnumerable().Reverse())
+    <Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="true" Editing="@_editingId">
+        <Body Context="line">
+            @if (_messages.FirstOrDefault(x => x.Id == line.Id) is { } m)
             {
-                <li @key="m.Id">
-                    <div class="eintrag">
-                        <span class="t"><AgentLink Id="@AuthorId(m, IsApplicantView)" Name="@AuthorLabel(m)" /></span>
-                        <span class="m">@m.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(m.ModifiedAt is null ? "" : ", bearbeitet")</span>
-                        <span class="s"><b>@Reader(m)</b></span>
-                        <div class="s">
-                            @if (_editingId == m.Id)
-                            {
-                                @EditField
-                                <div class="taten">
-                                    <button type="button" class="knopf zwei" @onclick="SaveEditAsync"
-                                            disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</button>
-                                    <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
-                                </div>
-                            }
-                            else if (m.Audience == BewerbungMessageAudience.Bewerber)
-                            {
-                                <div class="dokument-html bewerbung-chat-html">@((MarkupString)m.Text)</div>
-                            }
-                            else if (_segments.TryGetValue(m.Id, out var segments))
-                            {
-                                <MentionText Segments="segments" />
-                            }
-                            else
-                            {
-                                <span style="white-space:pre-wrap;">@m.Text</span>
-                            }
-                            @if (CanEdit(m, IsOwn(m)) && CanWrite)
-                            {
-                                <button type="button" class="leise" @onclick="() => BeginEdit(m)">Bearbeiten</button>
-                            }
-                        </div>
-                    </div>
-                </li>
+                @if (m.Audience == BewerbungMessageAudience.Bewerber)
+                {
+                    <div class="dokument-html bewerbung-chat-html">@((MarkupString)m.Text)</div>
+                }
+                else if (_segments.TryGetValue(m.Id, out var segments))
+                {
+                    <MentionText Segments="segments" />
+                }
+                else
+                {
+                    <span class="brief">@m.Text</span>
+                }
             }
-        </ul>
-    }
+        </Body>
+        <Tools Context="line">
+            <button type="button" class="leise" @onclick="() => BeginEdit(_messages.First(m => m.Id == line.Id))">Bearbeiten</button>
+        </Tools>
+        <Editor Context="line">
+            @EditField
+            <div class="taten">
+                <button type="button" class="knopf zwei" @onclick="SaveEditAsync"
+                        disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</button>
+                <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
+            </div>
+        </Editor>
+    </Talk>
 
     @if (CanWrite)
     {
@@ -378,6 +357,17 @@ else
         }
         return m.AuthorName!;
     }
+
+    private TalkLine Line(BewerbungMessage m)
+        => new(m.Id, AuthorLabel(m), IsOwn(m), m.CreatedAt, m.Audience == BewerbungMessageAudience.Bewerber ? HtmlCleanup.PlainText(m.Text)
+            : _segments.TryGetValue(m.Id, out var segments) ? TaskforceChatRules.PlainText(segments) : m.Text)
+        {
+            WhoId = AuthorId(m, IsApplicantView),
+            Mark = Reader(m),
+            Note = m.Audience == BewerbungMessageAudience.Intern,
+            EditedAt = m.ModifiedAt,
+            Tools = CanWrite && CanEdit(m, IsOwn(m)),
+        };
 
     private bool CanEdit(BewerbungMessage m, bool own)
         => m.Audience == BewerbungMessageAudience.Intern && own && _editingId != m.Id;

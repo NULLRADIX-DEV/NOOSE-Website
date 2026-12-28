@@ -1,67 +1,46 @@
-@* The team chat: messages as entries in time order, the writing field below. gespraech.js keeps the reader's place. *@
-@implements IAsyncDisposable
+@* The team chat: messages in time order, the writing field below. The shared talk keeps the reader's place. *@
+@implements IDisposable
 @inject ITaskforceChatService ChatService
 @inject IMentionService MentionService
 @inject TaskforceChatBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject IJSRuntime JS
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
-    @if (_load)
-    {
-        <BlankLines Count="4" />
-    }
-    else if (_morePossible)
-    {
-        <p class="weiter"><button type="button" class="leise" disabled="@_loadsMore" @onclick="OlderLoadAsync">Ältere laden</button></p>
-    }
-    <div @ref="_list">
-        @if (!_load)
-        {
-            if (_entries.Count == 0)
+    <Talk Lines="_lines" Label="Chat der Taskforce" Empty="Noch keine Nachrichten." Editing="@_editingId" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync"
+          FirstNew="@TaskforceChatRules.FirstNewId(_entries.Select(e => e.Msg), _state, _myId)" NewWord="Neu seit deinem letzten Besuch">
+        <Body Context="line">
+            <MentionText Segments="@SegmentsOf(line)" />
+        </Body>
+        <Tools Context="line">
+            @if (_entries.FirstOrDefault(e => e.Msg.Id == line.Id)?.Msg is { } message)
             {
-                <p class="lead muted">Noch keine Nachrichten.</p>
+                @Actions(message)
             }
-            else
-            {
-                var firstNew = TaskforceChatRules.FirstNewId(_entries.Select(e => e.Msg), _state, _myId);
-                <ul class="eintraege">
-                    @for (var i = 0; i < _entries.Count; i++)
-                    {
-                        var entry = _entries[i];
-                        var message = entry.Msg;
-                        if (message.Id == firstNew)
-                        {
-                            <li class="trenner" @key="@($"neu:{message.Id}")"><h2>Neu seit deinem letzten Besuch</h2></li>
-                        }
-                        <Entry @key="message.Id" Item="entry.View" Index="i" Still="true"
-                               Tools="@(MayRetract(message) ? Tools(message) : null)">
-                            <Body>
-                                <span class="t" data-zeile="@message.Id"><AgentLabel Name="@message.AuthorName" AgentId="@message.CreatedById" Fallback="Unbekannt" /></span>
-                                <span class="m">@entry.View.Meta</span>
-                                <span class="mehr"><MentionText Segments="entry.Segments" /></span>
-                            </Body>
-                        </Entry>
-                    }
-                </ul>
-            }
-        }
-    </div>
+        </Tools>
+        <Editor Context="line">
+            <MentionInput Text="@_editText" TextChanged="@(v => _editText = v)" Lines="2" AutoGrow="true" MaxLines="10" AutoFocus="true" MaxLength="@TaskforceChatRules.MaxLength"
+                          Placeholder="@EditPlaceholder" EnterSubmits="true" OnSubmit="SaveEditAsync" OnCancel="CancelEdit"
+                          ImageOwnerType="@nameof(Taskforce)" ImageOwnerId="@TaskforceId" />
+            <div class="taten">
+                <button type="button" class="knopf zwei" disabled="@(_editSaves || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
+                <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
+            </div>
+        </Editor>
+    </Talk>
 
     @if (_mayPost)
     {
         <div class="schreiben">
             <div>
                 <label class="visually-hidden" for="@_field">Deine Nachricht</label>
-                <MentionInput @ref="_input" @bind-Text="_text" InputId="@_field" Placeholder="@Placeholder" OnSubmit="SendAsync"
+                <MentionInput @ref="_input" @bind-Text="_text" InputId="@_field" Placeholder="@Placeholder" OnSubmit="SendAsync" MaxLength="@TaskforceChatRules.MaxLength"
                               ImageOwnerType="@nameof(Taskforce)" ImageOwnerId="@TaskforceId"
                               DraftKey='@($"taskforce-chat:{TaskforceId}")' />
             </div>
             <button type="button" class="knopf" disabled="@(_sends || string.IsNullOrWhiteSpace(_text))" @onclick="SendAsync">Senden</button>
         </div>
     }
-    <p class="visually-hidden" role="status">@_news</p>
 </SectionPage>
 
 @code {
@@ -84,9 +63,6 @@
     private readonly string _field = $"chat-{Guid.NewGuid():N}";
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _closed = new();
-    private ElementReference _list;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _handle;
     private bool _load = true;
     private bool _loadsMore;
     private bool _sends;
@@ -94,24 +70,29 @@
     private bool _isLeadership;
     private bool _mayWrite;
     private bool _mayPost;
-    // the newest message is wanted in view
-    private bool _toEnd = true;
-    private bool _gone;
+    private bool _mayHistory;
+    private string? _editingId;
+    private string _editText = string.Empty;
+    private bool _editSaves;
     private string? _myId;
     private string _text = string.Empty;
-    private string _news = string.Empty;
     private MentionInput? _input;
     private List<Line> _entries = [];
+    // null until loaded
+    private IReadOnlyList<TalkLine>? _lines;
     // read state at opening; the divider stays where it was while the chat is open
     private TaskforceReadState _state = TaskforceReadState.None;
     private bool _marked;
     private (string TaskforceId, string AgentId)? _entered;
 
-    private sealed record Line(TaskforceMessage Msg, IReadOnlyList<MentionSegment> Segments, EntryView View);
+    private const string EditPlaceholder = "Nachricht ändern … (Enter speichert, Esc bricht ab)";
+
+    private sealed record Line(TaskforceMessage Msg, IReadOnlyList<MentionSegment> Segments);
 
     protected override async Task OnInitializedAsync()
     {
         _isLeadership = User.IsLeadership();
+        _mayHistory = User.MayCounterIntel();
         _mayWrite = User.MayWrite();
         // partners may post but not retract; delete stays gated on _mayWrite
         _mayPost = User.MayContribute();
@@ -127,61 +108,18 @@
     // after the first interactive render: a mark set while prerendering would remove the divider it placed
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            await AttachAsync();
-        }
-        if (_load)
+        if (_load || _marked)
         {
             return;
         }
-        if (!_marked)
+        _marked = true;
+        // interactive only, so a prerender never counts as watching
+        if (!string.IsNullOrEmpty(_myId))
         {
-            _marked = true;
-            // interactive only, so a prerender never counts as watching
-            if (!string.IsNullOrEmpty(_myId))
-            {
-                Broadcaster.Enter(TaskforceId, _myId);
-                _entered = (TaskforceId, _myId);
-            }
-            await MarkReadAsync(notify: true);
+            Broadcaster.Enter(TaskforceId, _myId);
+            _entered = (TaskforceId, _myId);
         }
-        await ShowNewestAsync();
-    }
-
-    private async Task AttachAsync()
-    {
-        try
-        {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
-            _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _list);
-            // gone while the import ran
-            if (_gone)
-            {
-                await ReleaseAsync();
-            }
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
-        {
-            /* the browser keeps the place on its own */
-        }
-    }
-
-    private async Task ShowNewestAsync()
-    {
-        if (!_toEnd || _load || _handle is not { } handle)
-        {
-            return;
-        }
-        _toEnd = false;
-        try
-        {
-            await handle.InvokeVoidAsync("toEnd");
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException)
-        {
-            /* the place stays */
-        }
+        await MarkReadAsync(notify: true);
     }
 
     private async Task LoadAsync()
@@ -192,7 +130,7 @@
             var limit = Math.Clamp(_state.Unread + 5, Page, MaxFirstLoad);
             var messages = await ChatService.GetMessagesAsync(TaskforceId, ViewerScope.From(User), limit);
             _morePossible = messages.Count >= limit;
-            _entries = await ToLinesAsync(messages);
+            Show(await ToLinesAsync(messages));
         }
         finally
         {
@@ -242,26 +180,83 @@
     {
         var segments = await MentionService.ResolveManyAsync(
             messages.Select(n => (string?)n.Text).ToList(), ViewerScope.From(User));
-        return messages.Select((n, i) => ToLine(n, segments[i])).ToList();
+        return messages.Select((n, i) => new Line(n, segments[i])).ToList();
     }
 
-    // the picture is the message on paper, from the viewer's own segments
-    private static Line ToLine(TaskforceMessage message, IReadOnlyList<MentionSegment> segments)
+    private void Show(List<Line> entries) => (_entries, _lines) = (entries, entries.Select(ToTalk).ToList());
+
+    private TalkLine ToTalk(Line entry)
     {
+        var message = entry.Msg;
         var author = string.IsNullOrWhiteSpace(message.AuthorName) ? "Unbekannt" : message.AuthorName;
-        var time = message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
-        var scene = Scenes.Paper("Nachricht", author, time, TaskforceChatRules.PlainText(segments), false, null);
-        return new Line(message, segments, new EntryView(author, time, Scene: scene));
+        var text = TaskforceChatRules.PlainText(entry.Segments);
+        return new TalkLine(message.Id, author, message.CreatedById is not null && message.CreatedById == _myId, message.CreatedAt, text)
+        {
+            WhoId = message.CreatedById,
+            EditedAt = message.ModifiedAt,
+            Tools = MayEdit(message) || MayRetract(message) || MayHistory(message),
+            // on paper, from the viewer's own segments
+            Scene = Scenes.Paper("Nachricht", author, MonthWords.Moment(message.CreatedAt), text, false, null),
+        };
     }
+
+    private IReadOnlyList<MentionSegment> SegmentsOf(TalkLine line) => _entries.FirstOrDefault(e => e.Msg.Id == line.Id)?.Segments ?? [];
+
+    private bool MayEdit(TaskforceMessage message) => _mayWrite && message.CreatedById is not null && message.CreatedById == _myId;
 
     private bool MayRetract(TaskforceMessage message) => _mayWrite && (message.CreatedById == _myId || _isLeadership);
 
-    private RenderFragment Tools(TaskforceMessage message) => __builder =>
+    private bool MayHistory(TaskforceMessage message) => _mayHistory && message.ModifiedAt is not null;
+
+    private RenderFragment Actions(TaskforceMessage message) => __builder =>
     {
-        <MoreMenu Down="true" Label="@($"Mehr zur Nachricht von {message.AuthorName}")">
-            <button type="button" @onclick="() => DeleteAsync(message)">Nachricht zurückziehen</button>
+        <MoreMenu Down="true" Label="@($"Nachricht von {message.AuthorName} um {TalkRuns.Time(message.CreatedAt)}")">
+            <Summary><span class="dreipunkt"></span></Summary>
+            <ChildContent>
+                @if (MayEdit(message))
+                {
+                    <button type="button" @onclick="() => BeginEdit(message)">Bearbeiten</button>
+                }
+                @if (MayHistory(message))
+                {
+                    <button type="button" @onclick="() => HistoryAsync(message)">Frühere Fassungen</button>
+                }
+                @if (MayRetract(message))
+                {
+                    <hr />
+                    <button type="button" @onclick="() => DeleteAsync(message)">Zurückziehen</button>
+                }
+            </ChildContent>
         </MoreMenu>
     };
+
+    private void BeginEdit(TaskforceMessage message) => (_editingId, _editText) = (message.Id, message.Text);
+
+    private void CancelEdit() => (_editingId, _editText) = (null, string.Empty);
+
+    private async Task SaveEditAsync()
+    {
+        if (_editSaves || _editingId is not { } id || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _editSaves = true;
+        try
+        {
+            await ChatService.EditAsync(id, _editText, User); // event shows it
+            CancelEdit();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _editSaves = false;
+        }
+    }
+
+    private Task HistoryAsync(TaskforceMessage message) => TaskforceMessageHistory.ShowAsync(DialogService, message, User);
 
     private Task OlderLoadAsync() => GatedAsync(async () =>
     {
@@ -278,7 +273,7 @@
             if (more.Count > 0)
             {
                 var older = await ToLinesAsync(more);
-                _entries = older.Concat(_entries).ToList();
+                Show(older.Concat(_entries).ToList());
             }
         }
         finally
@@ -345,7 +340,7 @@
                 }
                 StateHasChanged();
                 // seen on arrival
-                if (_marked)
+                if (_marked && change.Kind != ChatChangeKind.Edited)
                 {
                     await MarkReadAsync(notify: false);
                 }
@@ -362,7 +357,22 @@
     {
         if (change.Kind == ChatChangeKind.Removed)
         {
-            _entries = _entries.Where(e => e.Msg.Id != change.MessageId).ToList();
+            Show(_entries.Where(e => e.Msg.Id != change.MessageId).ToList());
+            if (_editingId == change.MessageId)
+            {
+                CancelEdit();
+            }
+            return;
+        }
+        if (change.Kind == ChatChangeKind.Edited)
+        {
+            if (_entries.FindIndex(e => e.Msg.Id == change.MessageId) is var at and >= 0
+                && await ChatService.GetMessageAsync(change.MessageId, ViewerScope.From(User)) is { } message)
+            {
+                var entries = _entries.ToList();
+                entries[at] = (await ToLinesAsync([message]))[0];
+                Show(entries);
+            }
             return;
         }
         var shown = _entries.Select(e => e.Msg.Id).ToHashSet();
@@ -384,54 +394,18 @@
         else if (kind == ChatAppendKind.Append)
         {
             var lines = await ToLinesAsync(added);
-            _entries = _entries.Concat(lines).ToList();
-            Announce(lines);
+            Show(_entries.Concat(lines).ToList());
         }
     }
 
-    // own words are no news, but are wanted in view
-    private void Announce(IReadOnlyList<Line> lines)
+    public void Dispose()
     {
-        _toEnd |= lines.Any(l => l.Msg.CreatedById == _myId);
-        var others = lines.Where(l => l.Msg.CreatedById != _myId).ToList();
-        if (others.Count > 0)
-        {
-            _news = string.Join(" ", others.Select(l => $"{l.View.Title}: {TaskforceChatRules.PlainText(l.Segments)}"));
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _gone = true;
         Broadcaster.Changed -= OnChanged;
         _closed.Cancel();
         _closed.Dispose();
         if (_entered is { } watched)
         {
             Broadcaster.Leave(watched.TaskforceId, watched.AgentId);
-        }
-        await ReleaseAsync();
-    }
-
-    private async Task ReleaseAsync()
-    {
-        var (handle, module) = (_handle, _module);
-        (_handle, _module) = (null, null);
-        try
-        {
-            if (handle is not null)
-            {
-                await handle.InvokeVoidAsync("dispose");
-                await handle.DisposeAsync();
-            }
-            if (module is not null)
-            {
-                await module.DisposeAsync();
-            }
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
-        {
-            /* circuit already gone */
         }
     }
 }

@@ -8,56 +8,19 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudStack Spacing="2" Style="height:60vh;">
-    @* column-reverse keeps the newest message at the bottom without JS *@
-    <div style="flex:1 1 auto; display:flex; flex-direction:column-reverse; overflow-y:auto; gap:8px; padding:4px;">
-        @if (_load)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else
-        {
-            var firstNew = FirstNewId;
-            @foreach (var e in _entries.AsEnumerable().Reverse())
+<MudStack Spacing="2">
+    <Talk Lines="@(_load ? null : _entries.Select(Line).ToList())" Label="Chat der Administration" Empty="Noch keine Nachrichten, beginne den Chat." Among="true"
+          FirstNew="@FirstNewId" NewWord="Neu seit deinem letzten Besuch" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync">
+        <Body Context="line">
+            @if (_entries.FirstOrDefault(e => e.Msg.Id == line.Id) is { } entry)
             {
-                var own = e.Msg.CreatedById == _myId;
-                <div style="@(own ? "align-self:flex-end;" : "align-self:flex-start;")max-width:80%;">
-                    <MudPaper Class="pa-2" Elevation="@(own ? 0 : 1)" Outlined="@(!own)"
-                              Style="@(own ? "background-color:var(--mud-palette-primary-hover);" : "")">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-eintrag">
-                            <MudText Typo="Typo.caption"><b><AgentLabel Name="@e.Msg.AuthorName" AgentId="@e.Msg.CreatedById" Fallback="Unbekannt" /></b></MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @e.Msg.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                            @if (_mayPost && (own || _isBoard))
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                               OnClick="@(() => DeleteAsync(e.Msg))" aria-label="Nachricht zurückziehen" />
-                            }
-                        </MudStack>
-                        <MentionText Segments="e.Segments" />
-                    </MudPaper>
-                </div>
-                @if (e.Msg.Id == firstNew)
-                {
-                    <div role="separator" style="display:flex; align-items:center; gap:8px;">
-                        <div style="flex:1; border-top:1px solid var(--mud-palette-primary);"></div>
-                        <MudText Typo="Typo.caption" Color="Color.Primary">Neu seit deinem letzten Besuch</MudText>
-                        <div style="flex:1; border-top:1px solid var(--mud-palette-primary);"></div>
-                    </div>
-                }
+                <MentionText Segments="entry.Segments" />
             }
-            @if (_morePossible)
-            {
-                <div style="align-self:center;">
-                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.ExpandLess"
-                               OnClick="OlderLoadAsync" Disabled="_loadsMore">Ältere laden</MudButton>
-                </div>
-            }
-            @if (_entries.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="align-self:center;">Noch keine Nachrichten – beginne den Chat.</MudText>
-            }
-        }
-    </div>
+        </Body>
+        <Tools Context="line">
+            <button type="button" class="leise" aria-label="Nachricht zurückziehen" @onclick="() => DeleteAsync(_entries.First(e => e.Msg.Id == line.Id).Msg)">Zurückziehen</button>
+        </Tools>
+    </Talk>
 
     @if (_mayPost)
     {
@@ -126,13 +89,20 @@
 
     private async Task LoadAsync()
     {
-        _load = true;
         var limit = Math.Clamp(_state.Unread + 5, Page, MaxFirstLoad);
         var messages = await ChatService.GetMessagesAsync(User, limit);
         _morePossible = messages.Count >= limit;
         _entries = await ToEntriesAsync(messages);
         _load = false;
     }
+
+    private TalkLine Line(Entry entry)
+        => new(entry.Msg.Id, string.IsNullOrWhiteSpace(entry.Msg.AuthorName) ? "Unbekannt" : entry.Msg.AuthorName, entry.Msg.CreatedById == _myId, entry.Msg.CreatedAt,
+            TaskforceChatRules.PlainText(entry.Segments))
+        {
+            WhoId = entry.Msg.CreatedById,
+            Tools = _mayPost && (entry.Msg.CreatedById == _myId || _isBoard),
+        };
 
     private string? FirstNewId => _state is { Unread: > 0, Since: { } since }
         ? _entries.FirstOrDefault(e => e.Msg.CreatedAt > since && e.Msg.CreatedById != _myId)?.Msg.Id

@@ -570,10 +570,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 /* field work: a citizen's words and the thread of a tip */
 :where(.nr) .brief { white-space: pre-wrap; overflow-wrap: anywhere; }
 :where(.nr) p.brief { max-height: 30vh; overflow: auto; }
-:where(.nr) .faden { display: grid; gap: 1.25rem; max-height: 34vh; overflow: auto; margin-block: 1rem; }
-:where(.nr) .faden .wer { display: block; color: var(--muted); }
-:where(.nr) .faden .fremd { border-left: 1px solid var(--far); padding-left: 1rem; }
-:where(.nr) .faden .leise { margin-top: 0.25rem; }
 :where(.nr) .auswahl { max-height: 30vh; overflow: auto; }
 
 /* the shift: who you are, what comes next, the rest by topic */
@@ -1315,11 +1311,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .ticket-lage .fakten { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 0.75rem 0 0; font-size: 0.9375rem; }
 :where(.nr) .ticket-lage .lead { margin-top: 0.5rem; }
 :where(.nr) .ticket-lage .taten { margin-top: 1rem; }
-:where(.nr) .verlauf-ticket .eintrag { padding: 0.75rem 0; }
-:where(.nr) .verlauf-ticket .t { color: var(--muted); font-size: 0.9375rem; }
-:where(.nr) .verlauf-ticket .t.draussen, :where(.nr) .im-haus .t { color: var(--near); }
-:where(.nr) .verlauf-ticket .mehr { color: var(--near); line-height: 1.55; }
-:where(.nr) .verlauf-ticket.im-haus .eintrag { padding-left: 1rem; border-left: 1px solid var(--mid); }
 :where(.nr) .antwortfeld { padding-top: 0.75rem; border-top: 1px solid var(--near); }
 :where(.nr) .antwortfeld.im-haus { border-top: 1px dashed var(--mid); }
 :where(.nr) .antwortfeld .leser { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin-bottom: 0.6rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.45; }
@@ -1329,15 +1320,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 @media screen and (min-width: 56.0625rem) {
     :where(.nr)[data-view="liste"]:has(.ticket) #buehne, :where(.nr)[data-view="liste"]:has(.ticket) .vorn { bottom: 19rem; }
     :where(.nr) .ticket-lage { position: fixed; right: var(--edge); bottom: calc(var(--fuss) + 1rem); left: var(--stage); max-height: 17rem; }
-    :where(.nr) main:has(.ticket) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--fuss) + 0.5rem); }
-    :where(.nr) main:has(.ticket) .noose-seite-inhalt, :where(.nr) .ticket { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     :where(.nr) .ticket { padding-bottom: 0; }
-    :where(.nr) :is(.faden-buerger, .faden-intern) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-    /* reversed, so it opens at the newest line */
-    :where(.nr) .verlauf-ticket { display: flex; flex: 1; flex-direction: column-reverse; min-height: 0; overflow-y: auto; padding-right: 0.75rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
-    :where(.nr) .verlauf-ticket > * { width: 100%; margin-bottom: auto; }
-    :where(.nr) .antwortfeld { flex: none; }
-    :where(.nr) .antwortfeld .ql-editor { max-height: 9rem; overflow-y: auto; }
 }
 @media (max-height: 53rem) {
     :where(.nr) .anstehend .worum { margin-top: 1.25rem; }
@@ -1354,6 +1337,113 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .ticket-lage { margin-top: 1rem; }
 }
 
+
+/* ---------- conversations: own side on the right, the others on the left ---------- */
+:where(.nr) .redewechsel { position: relative; margin-block: 1rem; }
+:where(.nr) .redelauf { border-radius: 6px; }
+:where(.nr) .reden { margin: 0; padding: 0; list-style: none; }
+:where(.nr) .rede { display: grid; grid-template-columns: fit-content(min(82%, 100% - 6.25rem)) minmax(0, 1fr); column-gap: 0.875rem; margin-top: 0.375rem; }
+:where(.nr) .rede.eigen { grid-template-columns: minmax(0, 1fr) fit-content(min(82%, 100% - 6.25rem)); }
+:where(.nr) .rede.anfang { margin-top: 1.75rem; }
+:where(.nr) .rede > .wer { grid-column: 1 / -1; justify-self: start; margin: 0 1.125rem 0.375rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
+:where(.nr) .rede.eigen > .wer { justify-self: end; }
+:where(.nr) .rede > .wer b { color: var(--near); font-weight: 640; }
+:where(.nr) .rede > .wer :is(time, span:not([title])) { margin-left: 0.5rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .gesagt { grid-column: 1; min-width: 0; padding: 0.75rem 1.125rem; border-radius: 16px; background: color-mix(in oklab, var(--near) 6%, var(--void)); color: var(--near); line-height: 1.6; overflow-wrap: anywhere; }
+:where(.nr) .gesagt > .dokument-html > :first-child { margin-top: 0; }
+:where(.nr) .gesagt > .dokument-html > :last-child { margin-bottom: 0; }
+:where(.nr) .fremd.anfang > .gesagt { border-top-left-radius: 4px; }
+:where(.nr) .eigen > .gesagt { grid-column: 2; background: color-mix(in oklab, var(--near) 15%, var(--void)); }
+:where(.nr) .eigen.anfang > .gesagt { border-top-right-radius: 4px; }
+/* notes of the house: an outline of dots, so nobody takes them for a letter */
+:where(.nr) :is(.im-haus .gesagt, .notiz > .gesagt) { border: 2px dotted var(--far); background: none; }
+:where(.nr) .im-haus .eigen > .gesagt, :where(.nr) .eigen.notiz > .gesagt { border-color: var(--mid); }
+:where(.nr) .rede > .anlage { grid-column: 1; justify-self: start; margin: 0.5rem 1.125rem 0; font-size: 0.9375rem; }
+:where(.nr) .eigen > .anlage { grid-column: 2; justify-self: end; }
+:where(.nr) .anlage a { color: var(--near); text-underline-offset: 0.3em; }
+/* what can be done with a message stands beside it, never in its words */
+:where(.nr) .rede > .tun { display: flex; grid-row: 2; grid-column: 2; flex-wrap: wrap; align-items: center; align-self: end; gap: 0 0.875rem; padding-bottom: 0.375rem; color: var(--mid); font-size: 0.875rem; line-height: 1.35; }
+:where(.nr) .rede.eigen > .tun { grid-column: 1; justify-content: flex-end; text-align: right; }
+:where(.nr) .rede:not(.anfang) > .tun { grid-row: 1; }
+:where(.nr) .tun > span { padding: 0.25rem 0; font-variant-numeric: tabular-nums; }
+:where(.nr) .tun .leise { min-height: 2rem; font-size: 0.875rem; }
+:where(.nr) .tun .menu > summary { display: grid; place-items: center; width: 2.75rem; min-height: 2rem; margin-inline: -0.75rem; padding: 0; text-decoration: none; }
+:where(.nr) .dreipunkt { width: 1.125rem; height: 0.25rem; background: radial-gradient(circle, currentColor 0.11rem, transparent 0.13rem) 0 50% / 0.375rem 100% repeat-x; }
+:where(.nr) .rede > .aendern { grid-column: 1 / -1; width: min(100%, 44rem); }
+:where(.nr) .rede.eigen > .aendern { justify-self: end; }
+:where(.nr) .aendern .taten { justify-content: flex-end; margin-top: 0.5rem; }
+/* earlier wordings, the present one on top */
+:where(.nr) .fassungen { display: grid; gap: 1.25rem; margin: 1rem 0; padding: 0; list-style: none; }
+:where(.nr) .fassungen .wer { margin: 0 0 0.375rem; color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .fassungen li:not(:first-child) .gesagt { background: none; border: 2px dotted var(--far); color: var(--muted); }
+/* a conversation among other content */
+:where(.nr) .dazwischen .redelauf { display: flex; flex-direction: column-reverse; max-height: min(34rem, 60vh); padding-right: 1rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .dazwischen .redelauf > * { width: 100%; }
+/* days and the last visit */
+:where(.nr) .teiler { display: flex; align-items: center; gap: 1rem; margin-top: 2rem; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .reden > .teiler:first-child { margin-top: 0.25rem; }
+:where(.nr) .teiler::before, :where(.nr) .teiler::after { content: ""; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--far) 0.07rem, transparent 0.09rem) 0 50% / 0.5rem 100% repeat-x; }
+:where(.nr) .teiler.neu { color: var(--near); font-weight: 640; }
+:where(.nr) .teiler.neu::before, :where(.nr) .teiler.neu::after { background-image: radial-gradient(circle, var(--near) 0.09rem, transparent 0.11rem); }
+:where(.nr) .teiler + .rede.anfang { margin-top: 1rem; }
+:where(.nr) .frueher { text-align: center; }
+/* a message came while the reader was further up */
+:where(.nr) .nach-unten { position: sticky; z-index: 2; bottom: calc(var(--fuss) + 1rem); display: none; margin: 0 auto; min-height: 2.75rem; padding: 0 1.25rem; border: 0; border-radius: 40px; background: var(--near); color: var(--void); font: 600 0.9375rem/1 var(--body); cursor: pointer; }
+:where(.nr) .redewechsel[data-neues] > .nach-unten { display: block; }
+@media screen and (min-width: 56.0625rem) {
+    /* only the talk scrolls, the field stays in reach; its lines never make the page longer */
+    :where(.nr) main:has(.redewechsel:not(.dazwischen)) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(var(--fuss) + 0.5rem); }
+    :where(.nr) main :has(.redewechsel:not(.dazwischen)):not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    :where(.nr) main .kapitel:has(.redewechsel:not(.dazwischen)) { padding-bottom: 0; }
+    :where(.nr) .kapitel:has(.redewechsel:not(.dazwischen)) h1.mittel { margin-bottom: 0.25rem; font-size: 2.25rem; line-height: 1.02; }
+    :where(.nr) main .kapitel:has(.redewechsel:not(.dazwischen)) > * { flex-shrink: 0; }
+    :where(.nr) main .kapitel:has(.redewechsel:not(.dazwischen)) > :is(.redewechsel, div:has(.redewechsel:not(.dazwischen))) { flex-shrink: 1; }
+    :where(.nr) .redewechsel:not(.dazwischen) { display: flex; flex: 1; flex-direction: column; min-height: 11rem; margin-block: 0.75rem; }
+    /* reversed, so it opens at the newest line */
+    :where(.nr) .redewechsel:not(.dazwischen) > .redelauf { contain: size; }
+    :where(.nr) .redelauf { display: flex; flex: 1; flex-direction: column-reverse; min-height: 0; padding-right: 1rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+    :where(.nr) .redelauf:is(:hover, :focus-within) { scrollbar-color: var(--far) transparent; }
+    :where(.nr) .redelauf > * { width: 100%; margin-bottom: auto; }
+    :where(.nr) .nach-unten { position: absolute; bottom: 0.75rem; left: 50%; translate: -50%; }
+    :where(.nr) .antwortfeld .ql-editor { max-height: 9rem; overflow-y: auto; }
+    :where(.nr) main:has(.redewechsel:not(.dazwischen)) .schreiben { position: static; }
+}
+@media (max-width: 56rem) {
+    /* the words need the room */
+    html:has(.nr):has(.redewechsel:not(.dazwischen)) { --bild: min(130px, 16vh); }
+    :where(.nr) .rede, :where(.nr) .rede.eigen { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+    :where(.nr) .rede.eigen { justify-items: end; }
+    :where(.nr) .rede > :not(.wer), :where(.nr) .rede.eigen > :not(.wer) { grid-row: auto; grid-column: 1; }
+    :where(.nr) .gesagt { max-width: 90%; padding: 0.7rem 1rem; }
+    :where(.nr) .rede > .tun { padding: 0; margin-inline: 1rem; }
+    :where(.nr) .tun .leise, :where(.nr) .tun .menu > summary { min-height: 2.75rem; }
+}
+/* ---- interrogation ---- */
+/* numbered pairs: who asks speaks bold, who answers is quoted below, and room stands between two pairs */
+:where(.nr) .fragenfolge { margin: 1.25rem 0 1.5rem; padding: 0; list-style: none; }
+:where(.nr) .wortwechsel { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: 0.875rem 0; outline: none; }
+:where(.nr) .wortwechsel + .wortwechsel { margin-top: 3.25rem; }
+:where(.nr) .wortwechsel > .ziffer { grid-row: 1 / span 2; color: var(--mid); font: 500 2.25rem/1 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+:where(.nr) .wortwechsel:is(:focus, :hover, :focus-within) > .ziffer { color: var(--near); }
+:where(.nr) .wortwechsel > .stimme { grid-column: 2; min-width: 0; margin: 0; }
+:where(.nr) .wortwechsel .wer { display: block; margin: 0 0 0.25rem; color: var(--muted); font: 400 0.875rem/1.35 var(--body); letter-spacing: 0; }
+:where(.nr) .fragt > .brief { font: 640 1.25rem/1.35 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .fragt > .feld { font-weight: 600; }
+:where(.nr) .wortwechsel > .sagt { padding: 0.75rem 1.125rem; border-radius: 4px 16px 16px; background: color-mix(in oklab, var(--near) 7%, var(--void)); line-height: 1.6; }
+:where(.nr) .sagt > q { quotes: "„" "“"; }
+:where(.nr) .sagt > .leise { margin-top: 0.25rem; font-size: 0.875rem; }
+:where(.nr) .spruenge { position: sticky; z-index: 2; top: var(--head); display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.75rem 0 0 -1rem; padding: 0.5rem 0; background: var(--void); }
+:where(.nr) .spruenge button { min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 50%; background: none; color: var(--muted); font: 500 1.0625rem/1 var(--display); font-variant-numeric: tabular-nums; cursor: pointer; }
+:where(.nr) .spruenge button:is(:hover, :focus-visible, [aria-current]) { color: var(--near); font-weight: 700; }
+:where(.nr) .spruenge button[aria-current] { background: color-mix(in oklab, var(--near) 15%, var(--void)); }
+html:has(.nr) .mud-dialog .nr form:has(.fragenfolge) h2.klein { margin: 1.75rem 0 0; font: 640 1.1875rem/1.3 var(--display); letter-spacing: -0.01em; }
+html:has(.nr) .mud-dialog .spruenge { top: -1.75rem; background: var(--surface); }
+@media (max-width: 56rem) {
+    :where(.nr) .wortwechsel { grid-template-columns: 2.25rem minmax(0, 1fr); }
+    :where(.nr) .wortwechsel > .ziffer { font-size: 1.625rem; }
+    :where(.nr) .spruenge { top: calc(var(--head) + var(--bild)); }
+}
+/* ---------- end of conversations ---------- */
 
 /* ---------- shared controls: bedienung.js moves them ---------- */
 /* MudBlazor centres every button and takes the margin of every dialog */

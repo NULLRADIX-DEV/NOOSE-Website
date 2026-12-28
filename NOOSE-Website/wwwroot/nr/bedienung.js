@@ -348,6 +348,48 @@
         if (said && said.firstChild) { said.firstChild.data = slider.value; }
     }, true);
 
+    /* ---------- numbers to jump by ---------- */
+    var spots = function (list) { return Array.from(list.querySelectorAll('[data-sprung]')); };
+    var goal = function (button) { return document.getElementById(button.getAttribute('data-sprung')); };
+    function current(list, chosen) {
+        spots(list).forEach(function (button) {
+            if (button === chosen) { button.setAttribute('aria-current', 'true'); } else { button.removeAttribute('aria-current'); }
+        });
+    }
+    document.addEventListener('click', function (event) {
+        var button = event.target instanceof Element && event.target.closest('[data-sprung]');
+        var at = button && goal(button);
+        if (!at) { return; }
+        var list = button.closest('.spruenge');
+        at.style.scrollMarginTop = list.offsetHeight + 12 + 'px';
+        at.scrollIntoView({ block: 'start', behavior: 'instant' });
+        // the keyboard goes on from there
+        if (event.detail === 0) { at.focus({ preventScroll: true }); }
+        current(list, button);
+    });
+    document.addEventListener('keydown', function (event) {
+        var way = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        var button = event.target instanceof Element && event.target.closest('[data-sprung]');
+        if (!way || !button) { return; }
+        var next = spots(button.closest('.spruenge'))[spots(button.closest('.spruenge')).indexOf(button) + way];
+        if (!next) { return; }
+        event.preventDefault();
+        next.focus();
+        next.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    // the number being read
+    var reading = 0;
+    document.addEventListener('scroll', function () {
+        reading = reading || requestAnimationFrame(function () {
+            reading = 0;
+            document.querySelectorAll('.nr .spruenge').forEach(function (list) {
+                var line = list.getBoundingClientRect().bottom + 24;
+                var passed = spots(list).filter(function (button) { var at = goal(button); return at && at.getBoundingClientRect().top <= line; });
+                current(list, passed[passed.length - 1]);
+            });
+        });
+    }, { capture: true, passive: true });
+
     var queued = false;
     new MutationObserver(function () {
         if (queued) { return; }

@@ -8,54 +8,53 @@
 @inject TicketBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
-<div class="verlauf-ticket @(IsInternal ? "im-haus" : null)">
-    @if (_load)
-    {
-        <BlankLines Count="3" />
-    }
-    else if (_messages.Count == 0)
-    {
-        <p class="lead muted">@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")</p>
-    }
-    else
-    {
-        <ul class="eintraege">
-            @for (var i = 0; i < _messages.Count; i++)
+<Talk Lines="_lines" Kind="@(IsInternal ? TalkKind.Notes : TalkKind.Outside)" Label="@(IsInternal ? "Notizen im Haus" : "Schriftwechsel mit dem Bürger")"
+      Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId"
+      FirstNew="@(IsInternal || Closed || _lines is null ? null : TalkRuns.Unanswered(_lines))" NewWord="Noch ohne Antwort">
+    <Body Context="line">
+        @if (Message(line) is { } message)
+        {
+            @if (IsInternal)
             {
-                var message = _messages[i];
-                <Entry @key="message.Id" Item="@(new EntryView(Author(message), Moment(message), Scene: Picture(message)))" Index="i" Still="true"
-                       Tools="@(CanEdit(message) ? EditTool(message) : null)" Below="@(_editingId == message.Id ? Editor(message) : null)">
-                    <Body>
-                        <span class="t @(message.FromCitizen ? "draussen" : null)">@Author(message)</span>
-                        <span class="m">@Moment(message)</span>
-                        @if (_editingId != message.Id)
-                        {
-                            @if (IsInternal)
-                            {
-                                @* tokens resolve only here; the citizen thread refuses them at the service *@
-                                <span class="mehr text"><MentionText Segments="@SegmentsFor(message)" /></span>
-                            }
-                            else if (message.IsHtml)
-                            {
-                                @* sanitized on save *@
-                                <div class="mehr dokument-html buerger-nachricht-html">@((MarkupString)message.Text)</div>
-                            }
-                            else
-                            {
-                                <span class="mehr text">@message.Text</span>
-                            }
-                        }
-                        @if (message.HasAttachment)
-                        {
-                            @* the desk addresses the file by row id; the citizen's own view uses its position *@
-                            <span class="mehr"><a href="@($"/dateien/tickets/{message.Id}?inline=true")" target="_blank" rel="noopener">@(message.AttachmentName ?? "Bild ansehen")</a></span>
-                        }
-                    </Body>
-                </Entry>
+                @* tokens resolve only here; the citizen thread refuses them at the service *@
+                <MentionText Segments="@SegmentsFor(message)" />
             }
-        </ul>
-    }
-</div>
+            else if (message.IsHtml)
+            {
+                @* sanitized on save *@
+                <div class="dokument-html buerger-nachricht-html">@((MarkupString)message.Text)</div>
+            }
+            else
+            {
+                <span class="brief">@message.Text</span>
+            }
+        }
+    </Body>
+    <Below Context="line">
+        @* the desk addresses the file by row id; the citizen's own view uses its position *@
+        <a href="@($"/dateien/tickets/{line.Id}?inline=true")" target="_blank" rel="noopener">@(Message(line)?.AttachmentName ?? "Bild ansehen")</a>
+    </Below>
+    <Tools Context="line">
+        <button class="leise" type="button" aria-label="@($"Deine Zeile vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+    </Tools>
+    <Editor Context="line">
+        @if (IsInternal)
+        {
+            <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true" MaxLength="@TicketRules.MaxMessageLength" Label="Notiz" />
+        }
+        else
+        {
+            @* no draft here *@
+            <div class="buerger-antwort-editor">
+                <RichTextEditor @key="line.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
+            </div>
+        }
+        <div class="taten">
+            <button class="knopf zwei" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
+            <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
+        </div>
+    </Editor>
+</Talk>
 
 @if (CanWrite && !Closed)
 {
@@ -123,6 +122,8 @@
     [Parameter] public EventCallback<IReadOnlyList<TicketMessageRow>> Loaded { get; set; }
 
     private IReadOnlyList<TicketMessageRow> _messages = Array.Empty<TicketMessageRow>();
+    // null until loaded
+    private IReadOnlyList<TalkLine>? _lines;
     private IReadOnlyList<PublicTemplateRow> _templates = Array.Empty<PublicTemplateRow>();
     private bool _templatesLoaded;
     private string _draft = string.Empty;
@@ -131,7 +132,6 @@
     private ImageAttachmentPicker.PickedImage? _attachment;
     private long? _suggestCost;
     private LlmQuotaStatus? _suggestQuota;
-    private bool _load = true;
     private bool _busy;
     private string? _loadedId;
     private string? _editingId;
@@ -150,8 +150,18 @@
     private IReadOnlyList<MentionSegment> SegmentsFor(TicketMessageRow message)
         => _segments.TryGetValue(message.Id, out var found) ? found : [new MentionSegment(false, message.Text)];
 
-    private static string Moment(TicketMessageRow message)
-        => $"{MonthWords.Moment(message.CreatedAt)}{(message.EditedAt is null ? string.Empty : ", bearbeitet")}";
+    // the house is one side towards the citizen; among colleagues only the own notes stand on the right
+    private TalkLine Line(TicketMessageRow message)
+        => new(message.Id, Author(message), IsInternal ? message.Mine : !message.FromCitizen, message.CreatedAt,
+            IsInternal ? TaskforceChatRules.PlainText(SegmentsFor(message)) : message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text)
+        {
+            EditedAt = message.EditedAt,
+            Tools = CanEdit(message),
+            Attached = message.HasAttachment,
+            Scene = Picture(message),
+        };
+
+    private TicketMessageRow? Message(TalkLine line) => _messages.FirstOrDefault(m => m.Id == line.Id);
 
     // the picture is the message on paper, from the viewer's own segments
     private Scene Picture(TicketMessageRow message)
@@ -171,6 +181,7 @@
             return;
         }
         _loadedId = TicketId;
+        _lines = null;
         await LoadAsync();
     }
 
@@ -221,7 +232,7 @@
         }
         finally
         {
-            _load = false;
+            _lines = _messages.Select(Line).ToList();
         }
         await Loaded.InvokeAsync(_messages);
     }
@@ -302,34 +313,14 @@
 
     // author only, and never the citizen's own line: leadership may delete a foreign line, never restate it
     private bool CanEdit(TicketMessageRow message)
-        => CanWrite && message.Mine && !message.FromCitizen && _editingId != message.Id;
+        => CanWrite && message.Mine && !message.FromCitizen;
 
-    private RenderFragment EditTool(TicketMessageRow message) => __builder =>
+    private void BeginEdit(TalkLine line)
     {
-        <button class="leise" type="button" aria-label="@($"Deine Zeile vom {Moment(message)} bearbeiten")" @onclick="() => BeginEdit(message)">Bearbeiten</button>
-    };
-
-    private RenderFragment Editor(TicketMessageRow message) => __builder =>
-    {
-        @if (IsInternal)
+        if (Message(line) is not { } message || !CanEdit(message))
         {
-            <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true" MaxLength="@TicketRules.MaxMessageLength" Label="Notiz" />
+            return;
         }
-        else
-        {
-            @* no draft here *@
-            <div class="buerger-antwort-editor">
-                <RichTextEditor @key="message.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
-            </div>
-        }
-        <div class="taten">
-            <button class="knopf zwei" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
-            <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
-        </div>
-    };
-
-    private void BeginEdit(TicketMessageRow message)
-    {
         _editingId = message.Id; // one edit at a time
         _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
     }
