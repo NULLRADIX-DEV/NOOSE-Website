@@ -1,0 +1,196 @@
+@* A new account becomes an agent or a partner; what happens stands below the fields before saving. *@
+
+<FormSheet Title="@($"Was wird {Name}?")" Hint="@(_step == 1 ? "Der Zugang öffnet sich mit der nächsten Anmeldung." : null)"
+           Verb="@(_step < Steps.Count ? "Weiter" : "Freischalten")" Save="SaveAsync" Dirty="@_touched">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @if (_step == 1)
+    {
+        <ChoiceChips Label="Zugang" Choices="Ways" Value="@(Draft.Partner is null ? Inside : Outside)" ValueChanged="PickWay" />
+        @if (Draft.Partner is null)
+        {
+            <label class="zeig" for="fs-grad">Dienstgrad</label>
+            <select class="feld" id="fs-grad" value="@Draft.Rank.ToString()" @onchange="e => PickRank(e.Value as string)">
+                @foreach (var rank in Ranks)
+                {
+                    <option value="@rank.ToString()">@RankDisplay.Name(rank, Draft.Home)</option>
+                }
+            </select>
+        }
+        else
+        {
+            <label class="zeig" for="fs-behoerde">Behörde</label>
+            <select class="feld" id="fs-behoerde" value="@Draft.Partner.ToString()" @onchange="e => PickAgency(e.Value as string)">
+                @foreach (var agency in PartnerAgencyDisplay.All)
+                {
+                    <option value="@agency.ToString()">@PartnerAgencyDisplay.LongName(agency)</option>
+                }
+            </select>
+            <label class="zeig" for="fs-einheit">Einheit</label>
+            <select class="feld" id="fs-einheit" value="@(Draft.UnitId ?? string.Empty)" @onchange="e => PickUnit(e.Value as string)">
+                <option value="">Bitte wählen</option>
+                @foreach (var unit in Units.Where(u => u.Agency == Draft.Partner))
+                {
+                    <option value="@unit.Id">@unit.Name</option>
+                }
+            </select>
+            <SwitchRow Label="Leitet die Einheit" @bind-Value="Draft.UnitLead" />
+        }
+    }
+    else
+    {
+        <label class="zeig" for="fs-abteilung">Abteilung</label>
+        @if (MayPickDivision)
+        {
+            <select class="feld" id="fs-abteilung" value="@Draft.Home.ToString()" @onchange="e => PickDivision(e.Value as string)">
+                @foreach (var division in DivisionDisplay.All)
+                {
+                    <option value="@division.ToString()" disabled="@(!DivisionRules.MayHold(division, Draft.Rank))">@DivisionDisplay.Name(division)</option>
+                }
+            </select>
+            @if (DivisionRules.PickerHint(Draft.Rank) is { } hint)
+            {
+                <p class="muted">@hint</p>
+            }
+        }
+        else
+        {
+            <p id="fs-abteilung">@DivisionDisplay.Name(Draft.Home)</p>
+        }
+        @if (MayAssignDepartment && Draft.DepartmentOpen)
+        {
+            <label class="zeig" for="fs-department">Department</label>
+            <select class="feld" id="fs-department" value="@(Draft.Department?.ToString() ?? string.Empty)" @onchange="e => PickDepartment(e.Value as string)">
+                <option value="">Bitte wählen</option>
+                @foreach (var department in DepartmentDisplay.All)
+                {
+                    <option value="@department.ToString()">@DepartmentDisplay.Name(department)</option>
+                }
+            </select>
+        }
+        @if (Draft.AdministrationOpen)
+        {
+            <SwitchRow Label="Administration Division" Hint="Betreut Personalakten, Bewerbungen und Tests." @bind-Value="Draft.Administration" />
+        }
+        <label class="zeig" for="fs-pate">Pate</label>
+        <select class="feld" id="fs-pate" value="@(Draft.MentorId ?? string.Empty)" @onchange="e => PickMentor(e.Value as string)">
+            <option value="">Später festlegen</option>
+            @foreach (var mentor in Mentors)
+            {
+                <option value="@mentor.Id">@mentor.Codename</option>
+            }
+        </select>
+    }
+    <p class="lead folge-satz" role="status">@Draft.Sentence(Name, Units.FirstOrDefault(u => u.Id == Draft.UnitId))</p>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    private const string Inside = "intern";
+    private const string Outside = "partner";
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ReleaseDraft Draft { get; set; } = default!;
+
+    [Parameter] public PromotionStanding Standing { get; set; }
+
+    [Parameter] public bool MayPickDivision { get; set; }
+
+    [Parameter] public bool MayAssignDepartment { get; set; }
+
+    [Parameter] public IReadOnlyList<PartnerUnitView> Units { get; set; } = [];
+
+    /// <summary>Agents who may look after the new one.</summary>
+    [Parameter] public IReadOnlyList<Agent> Mentors { get; set; } = [];
+
+    /// <summary>Releases; words when it was refused, null when it is done.</summary>
+    [Parameter, EditorRequired] public Func<ReleaseDraft, Task<string?>> Release { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Ways = [(Inside, "Agent im FIB"), (Outside, "Partnerbehörde")];
+
+    private int _step = 1;
+    private bool _touched;
+    private string? _problem;
+
+    private IReadOnlyList<string> Steps => Draft.Partner is null ? ["Zugang", "Einteilung"] : ["Zugang"];
+
+    private IReadOnlyList<Rank> Ranks => Draft.Ranks(Standing, MayPickDivision);
+
+    private void PickWay(string way)
+    {
+        Touch();
+        Draft.Partner = way == Outside ? PartnerAgencyDisplay.All[0] : null;
+        Draft.UnitId = null;
+    }
+
+    private void PickRank(string? value)
+    {
+        if (Enum.TryParse<Rank>(value, out var rank))
+        {
+            Touch();
+            Draft.Rank = rank;
+        }
+    }
+
+    private void PickAgency(string? value)
+    {
+        if (Enum.TryParse<PartnerAgency>(value, out var agency))
+        {
+            Touch();
+            // a unit belongs to one agency
+            (Draft.Partner, Draft.UnitId) = (agency, null);
+        }
+    }
+
+    private void PickUnit(string? value)
+    {
+        Touch();
+        Draft.UnitId = string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private void PickDivision(string? value)
+    {
+        if (Enum.TryParse<Division>(value, out var division) && DivisionRules.MayHold(division, Draft.Rank))
+        {
+            Touch();
+            Draft.Home = division;
+        }
+    }
+
+    private void PickDepartment(string? value)
+    {
+        Touch();
+        Draft.Department = Enum.TryParse<Department>(value, out var department) ? department : null;
+    }
+
+    private void PickMentor(string? value)
+    {
+        Touch();
+        Draft.MentorId = string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private void Touch() => (_touched, _problem) = (true, null);
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_step < Steps.Count)
+        {
+            _step++;
+            StateHasChanged();
+            return false;
+        }
+        _problem = Draft.Missing(MayAssignDepartment, Ranks.Count > 0) ?? await Release(Draft);
+        StateHasChanged();
+        return _problem is null;
+    }
+
+    /// <summary>Shows the sheet; true once the account is released.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<ReleaseSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<ReleaseSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

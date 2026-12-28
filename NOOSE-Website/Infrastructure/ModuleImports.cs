@@ -23,4 +23,5 @@ public static class ModuleImports
     public const string Gespraech = "./nr/gespraech.js";
     public const string Funken = "./nr/funken.js";
     public const string Suche = "./nr/suche.js";
+    public const string Blaettern = "./nr/blaettern.js";
 }

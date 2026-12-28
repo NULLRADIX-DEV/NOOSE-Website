@@ -1173,6 +1173,79 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .handgriffe button { min-height: 2.75rem; }
 }
 
+/* approvals, accounts, tickets and the bin */
+:where(.nr) .anstehend h1.mittel { margin: 0; color: var(--muted); font-size: 2rem; line-height: 1.05; letter-spacing: -0.02em; }
+:where(.nr) .anstehend .stand { margin: 0.5rem 0 0; }
+:where(.nr) .anstehend .worum { margin-top: 2.25rem; color: var(--mid); font: 600 0.75rem/1.4 var(--label); letter-spacing: 0.2em; text-transform: uppercase; }
+:where(.nr) .anstehend .gesuch { margin-top: 0.5rem; color: var(--near); font: 640 clamp(3rem, 1rem + 4vw, 4.75rem)/0.95 var(--display); font-variation-settings: "wdth" 78; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+:where(.nr) .anstehend .gesuch.lang { font-size: clamp(2rem, 1rem + 2.4vw, 3rem); line-height: 1; }
+:where(.nr) .anstehend .gesuch a { text-decoration-color: var(--far); text-decoration-thickness: 2px; text-underline-offset: 0.12em; }
+:where(.nr) .anstehend .gesuch a:hover { text-decoration-color: var(--near); }
+:where(.nr) .anstehend .fakten { margin: 1.25rem 0; }
+:where(.nr) .anstehend p.grund { max-height: 22vh; padding-left: 1rem; border-left: 1px solid var(--mid); }
+:where(.nr) .anstehend .grund + .lead { margin-top: 1rem; }
+:where(.nr) .anstehend .wirkung { margin-top: 0.75rem; }
+:where(.nr) .anstehend .blaettern { margin-top: 2rem; }
+:where(.nr) .blaettern .leise:disabled { opacity: 0.45; cursor: default; }
+:where(.nr) #register .wartende span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.nr) .folge-satz { margin-top: 1.25rem; padding-left: 1rem; border-left: 1px solid var(--near); color: var(--near); }
+:where(.nr) .folgen .schwer { border-left: 3px solid var(--near); font-weight: 560; }
+:where(.nr) .konto .fakten { margin: 1.25rem 0; }
+:where(.nr) .konto .rechte .eintrag { grid-template-columns: 11rem minmax(0, 1fr); min-height: 2.5rem; padding: 0.3rem 0; }
+:where(.nr) .konto .rechte .t { overflow: visible; font-family: var(--body); font-size: 1rem; line-height: 1.4; white-space: normal; }
+:where(.nr) .einheiten { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+:where(.nr) .einheiten .leise:disabled { opacity: 0.45; cursor: default; }
+/* bringing back stands on the row itself */
+:where(.nr) .zeilen li:has(> .zurueck) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+:where(.nr) .zeilen .zurueck { padding-left: 1.25rem; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
+/* a ticket: the talk on the left, facts and state below the picture */
+:where(.nr) .ticket h1.mittel { margin: 0; font-size: 2.25rem; line-height: 1.02; overflow-wrap: anywhere; }
+:where(.nr) .ticket h1.lang { font-size: 1.75rem; line-height: 1.08; }
+:where(.nr) .ticket .stand { margin: 0.5rem 0 0; }
+:where(.nr) .ticket .sichten { margin: 1rem 0 0; }
+:where(.nr) .ticket-lage .kern { margin: 0; }
+:where(.nr) .ticket-lage .fakten { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 0.75rem 0 0; font-size: 0.9375rem; }
+:where(.nr) .ticket-lage .lead { margin-top: 0.5rem; }
+:where(.nr) .ticket-lage .taten { margin-top: 1rem; }
+:where(.nr) .verlauf-ticket .eintrag { padding: 0.75rem 0; }
+:where(.nr) .verlauf-ticket .t { color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .verlauf-ticket .t.draussen, :where(.nr) .im-haus .t { color: var(--near); }
+:where(.nr) .verlauf-ticket .mehr { color: var(--near); line-height: 1.55; }
+:where(.nr) .verlauf-ticket.im-haus .eintrag { padding-left: 1rem; border-left: 1px solid var(--mid); }
+:where(.nr) .antwortfeld { padding-top: 0.75rem; border-top: 1px solid var(--near); }
+:where(.nr) .antwortfeld.im-haus { border-top: 1px dashed var(--mid); }
+:where(.nr) .antwortfeld .leser { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin-bottom: 0.6rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.45; }
+:where(.nr) .antwortfeld .leser b { padding: 0.05rem 0.6rem; border: 1px solid var(--near); border-radius: 40px; background: var(--near); color: var(--void); font-weight: 600; }
+:where(.nr) .antwortfeld.im-haus .leser b { background: none; color: var(--near); }
+:where(.nr) .antwortfeld .taten { gap: 0.25rem 1.25rem; margin-top: 0.5rem; }
+@media screen and (min-width: 56.0625rem) {
+    :where(.nr)[data-view="liste"]:has(.ticket) #buehne, :where(.nr)[data-view="liste"]:has(.ticket) .vorn { bottom: 19rem; }
+    :where(.nr) .ticket-lage { position: fixed; right: var(--edge); bottom: calc(var(--fuss) + 1rem); left: var(--stage); max-height: 17rem; }
+    :where(.nr) main:has(.ticket) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--fuss) + 0.5rem); }
+    :where(.nr) main:has(.ticket) .noose-seite-inhalt, :where(.nr) .ticket { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    :where(.nr) .ticket { padding-bottom: 0; }
+    :where(.nr) :is(.faden-buerger, .faden-intern) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    /* reversed, so it opens at the newest line */
+    :where(.nr) .verlauf-ticket { display: flex; flex: 1; flex-direction: column-reverse; min-height: 0; overflow-y: auto; padding-right: 0.75rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+    :where(.nr) .verlauf-ticket > * { width: 100%; margin-bottom: auto; }
+    :where(.nr) .antwortfeld { flex: none; }
+    :where(.nr) .antwortfeld .ql-editor { max-height: 9rem; overflow-y: auto; }
+}
+@media (max-height: 53rem) {
+    :where(.nr) .anstehend .worum { margin-top: 1.25rem; }
+    :where(.nr) .anstehend .blaettern { margin-top: 1rem; }
+    :where(.nr) .anstehend .gesuch:not(.lang) { font-size: 3.5rem; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .anstehend .worum { margin-top: 1.25rem; }
+    :where(.nr) .anstehend .tasten { display: none; }
+    :where(.nr) .konto .rechte .eintrag { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0.5rem 0; }
+    :where(.nr) .konto .rechte .t { grid-column: 1; }
+    :where(.nr) .zeilen .zurueck { padding-left: 0.75rem; }
+    :where(.nr) .zeilen li:has(> .zurueck) .wo b { white-space: nowrap; }
+    :where(.nr) .ticket-lage { margin-top: 1rem; }
+}
+
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
