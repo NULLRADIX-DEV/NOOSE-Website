@@ -131,6 +131,20 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.MeetingMeasures.AnyAsync());
         Assert.True(await db.AgentRankHistories.AnyAsync(h => h.AgentId == "demo-agent-wolf"));
 
+        // the search and FIBI, for a visitor who may store neither
+        var searches = await db.SavedSearch.Where(s => s.AgentId == DemoIdentity.AgentId).ToListAsync();
+        Assert.Equal(3, searches.Count);
+        Assert.All(searches, s => Assert.NotNull(SavedSearchRules.Parse(s.SearchParameterJson)));
+        Assert.Single(searches, s => s.IsWatched && SavedSearchRules.ReadKeys(s.UnseenHitsJson).Count == 1);
+        Assert.Equal(3, await db.NooseiConversations.CountAsync(c => c.AgentId == DemoIdentity.AgentId));
+        Assert.True(await db.LlmRequests.AnyAsync(r => r.AgentId == DemoIdentity.AgentId && !r.Success));
+        var answers = await db.NooseiMessages.Where(m => m.Role == "assistant").ToListAsync();
+        Assert.Equal(new[] { NooseiProposalState.Open, NooseiProposalState.Executed, NooseiProposalState.Dismissed }.Order(),
+            answers.SelectMany(m => NooseiProposalJson.Read(m.ProposalsJson)).Select(p => p.State).Order());
+        // only open records are named
+        var named = answers.SelectMany(m => NooseiSources.Parse(m.SourcesJson).Chips).Where(c => c.Type == "Person").Select(c => c.Id).Distinct().ToList();
+        Assert.False(await db.People.AnyAsync(p => named.Contains(p.Id) && p.SecrecyLevel != DocumentClassification.None));
+
         // history for latecomers
         var late = await db.People.Where(p => p.SecrecyLevel == DocumentClassification.DepartmentCiu).Select(p => p.Id).SingleAsync();
         Assert.True(await db.ClassificationHistory.AnyAsync(h => h.EntityId == late));
