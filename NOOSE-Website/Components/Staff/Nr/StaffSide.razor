@@ -1,4 +1,4 @@
-@* The side list of a personnel page that is no list: its sibling pages and the choices below them. *@
+@* The side list of a page that is no list: its sibling pages and the choices below them. *@
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 
@@ -7,10 +7,22 @@
 
     [Parameter] public IReadOnlyList<StaffSideChoice> Choices { get; set; } = [];
 
+    /// <summary>Takes the column for a page whose content does not do it.</summary>
+    [Parameter] public bool Column { get; set; }
+
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     private IDisposable? _side;
+    private IDisposable? _column;
     private string? _shown;
+
+    protected override void OnInitialized()
+    {
+        if (Column)
+        {
+            _column = Shell?.UseColumn(ShellPageState.RecordView);
+        }
+    }
 
     protected override void OnParametersSet()
     {
@@ -50,5 +62,9 @@
         }
     };
 
-    public void Dispose() => _side?.Dispose();
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
 }

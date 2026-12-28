@@ -23,8 +23,8 @@ function coin(out, x, y, rx, ry, count, light, top) {
     }
 }
 
-// stapel: name, the whole amount, the part that counts and its words; richtung 1 coins come down, -1 they leave
-export function stapel({ stapel: list, richtung = 0, current = -1 }) {
+// stapel: name, the whole amount, the part that counts and its words; richtung 1 coins come down, -1 they leave; von: place of the first one
+export function stapel({ stapel: list, richtung = 0, current = -1, von = 0 }) {
     const most = Math.max(1, ...list.map(s => s[1]));
     const FULL = 22;
     const coins = list.map(s => s[1] > 0 ? Math.max(1, Math.round(FULL * s[1] / most)) : 0);
@@ -51,7 +51,7 @@ export function stapel({ stapel: list, richtung = 0, current = -1 }) {
                     coin(out, x, s.b - i * s.step, s.rx, s.ry, each, i < counts ? light : light * 0.3, i === coins[k] - 1);
                 }
                 // an empty place keeps its ground
-                if (!coins[k]) for (let i = 0; i < 60; i++) out.push([s.x + Math.cos(TAU * i / 60) * s.rx, s.b + Math.sin(TAU * i / 60) * s.ry, light * 0.3, 1.4]);
+                if (!coins[k]) for (let i = 0; i < 220; i++) out.push([s.x + Math.cos(TAU * i / 220) * s.rx, s.b + Math.sin(TAU * i / 220) * s.ry, light * 0.6, 1.5]);
                 if (richtung) for (let i = 0; i < 4; i++) {
                     const way = (noise(i + 3) + t * 0.32) % 1;
                     const u = richtung > 0 ? way * way : 1 - way * way;
@@ -62,7 +62,7 @@ export function stapel({ stapel: list, richtung = 0, current = -1 }) {
             return out;
         },
         orte: (w, h) => plan(w, h).map(s => richtung ? [s.x, s.b + s.ry + 6] : [s.x, s.top - s.ry]),
-        treffer: (x, y, w, h) => plan(w, h).findIndex(s => Math.abs(x - s.x) < s.wide / 2 && y > s.top - 40 && y < s.b + 24),
+        treffer: (x, y, w, h) => { const hit = plan(w, h).findIndex(s => Math.abs(x - s.x) < s.wide / 2 && y > s.top - 40 && y < s.b + 24); return hit < 0 ? -1 : hit + von; },
     }, 'stapel', list.map(([text, , , value]) => ({ side: `${richtung ? 'u' : 'o'} wert${list.length === 1 ? ' gross' : ''}`, value, text }))];
 }
 

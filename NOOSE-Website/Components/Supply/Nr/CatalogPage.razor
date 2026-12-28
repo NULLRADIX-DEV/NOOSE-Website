@@ -1,0 +1,93 @@
+@* A catalogue: its groups in the side list, one group of positions in view, the details below a line. *@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+
+@{
+    var shelf = Shelves?.FirstOrDefault(s => s.Key == _shelf) ?? Shelves?.FirstOrDefault();
+}
+
+<StaffSide Pages="Pages" Column="true" Choices="@(Shelves is { Count: > 1 } && shelf is not null ? [Side(Shelves, shelf)] : [])" />
+
+<SectionPage Key="katalog" Name="Katalog" Heading="@Heading" Scene="@shelf?.Lines[0].Entry.Scene">
+    @if (Shelves is null)
+    {
+        <BlankLines Count="5" />
+    }
+    else if (shelf is null)
+    {
+        <p class="lead muted">@Empty</p>
+    }
+    else
+    {
+        @if (Shelves.Count > 1)
+        {
+            <label class="visually-hidden" for="k-gruppe">Gruppe</label>
+            <select class="feld nur-handy" id="k-gruppe" value="@shelf.Key" @onchange="e => _shelf = e.Value as string">
+                @foreach (var choice in Shelves)
+                {
+                    <option value="@choice.Key">@choice.Name (@choice.Lines.Count)</option>
+                }
+            </select>
+        }
+        <p class="stand">@($"{shelf.Name}, {(shelf.Lines.Count == 1 ? "eine Position" : $"{shelf.Lines.Count} Positionen")}")</p>
+        <FoldingEntries @key="shelf.Key" Items="shelf.Lines.Select(l => l.Entry).ToList()" Empty="@Empty" Text="Details(shelf)"
+                        Tools="@(MayManage ? Menu(shelf) : null)" />
+    }
+    @if (MayManage && Shelves is not null)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="OnAdd">Neue Position</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
+
+    /// <summary>Null while they load.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ShelfView>? Shelves { get; set; }
+
+    [Parameter, EditorRequired] public string Empty { get; set; } = string.Empty;
+
+    [Parameter] public bool MayManage { get; set; }
+
+    [Parameter] public EventCallback OnAdd { get; set; }
+
+    [Parameter] public EventCallback<string> OnEdit { get; set; }
+
+    [Parameter] public EventCallback<string> OnDelete { get; set; }
+
+    private string? _shelf;
+
+    private StaffSideChoice Side(IReadOnlyList<ShelfView> shelves, ShelfView open)
+        => new("Gruppe", shelves.Select(s => (s.Key, s.Name)).ToList(), open.Key, EventCallback.Factory.Create<string>(this, key => _shelf = key));
+
+    private static RenderFragment<int> Details(ShelfView shelf) => index => __builder =>
+    {
+        var line = shelf.Lines[index];
+        @if (!string.IsNullOrWhiteSpace(line.Text))
+        {
+            <p>@line.Text</p>
+        }
+        <FactGrid Facts="line.Facts" />
+        @if (line.Way is { } way)
+        {
+            <p class="weiter"><a href="@way.Href">@way.Label</a></p>
+        }
+        @if (string.IsNullOrWhiteSpace(line.Text) && line.Facts.Count == 0 && line.Way is null)
+        {
+            <p class="muted">Mehr ist dazu nicht hinterlegt.</p>
+        }
+    };
+
+    private RenderFragment<int> Menu(ShelfView shelf) => index => __builder =>
+    {
+        var line = shelf.Lines[index];
+        <MoreMenu Label="@($"Mehr zu {line.Entry.Title}")">
+            <button type="button" @onclick="() => OnEdit.InvokeAsync(line.Id)">Bearbeiten</button>
+            <button type="button" @onclick="() => OnDelete.InvokeAsync(line.Id)">Löschen</button>
+        </MoreMenu>
+    };
+}

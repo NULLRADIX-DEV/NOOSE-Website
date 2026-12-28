@@ -1070,6 +1070,30 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .antwort-fuss .leise, :where(.nr) .nachfragen .leise, :where(.nr) .schrittfolge summary { min-height: 2.75rem; }
 }
 
+/* cash, requests and absences: amounts, quantities, a month to turn */
+:where(.nr) .tageswert.klein { margin: 1.25rem 0 0.25rem; }
+:where(.nr) .tageswert.klein b { font-size: 2.5rem; }
+:where(.nr) .mengen.mengen { margin: 0.75rem 0 1rem; }
+:where(.nr) .mengen .reihe { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.25rem 1rem; margin: 0; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+:where(.nr) .mengen .reihe label { display: grid; gap: 0.1rem; min-width: 0; cursor: pointer; }
+:where(.nr) .mengen .t { color: var(--near); overflow-wrap: anywhere; }
+:where(.nr) .mengen .s { color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .mengen .reihe > .feld.menge { width: 5.5rem; }
+/* the second record of a booking stands under its amount */
+:where(.nr) .buchungen li.mit-mehr { display: block; position: relative; }
+:where(.nr) .buchungen li.mit-mehr .s { padding-right: 5rem; }
+:where(.nr) .buchungen li.mit-mehr > .leise { position: absolute; right: 0; bottom: 0.15rem; font-size: 0.9375rem; }
+:where(.nr) .monatswahl { gap: 0 1.5rem; margin: 0.75rem 0 0; }
+:where(.nr) .monatswahl .t { min-width: 9.5rem; color: var(--near); font: 620 1.125rem/1.3 var(--display); }
+:where(.nr) .auswertung .zahlen.tage .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) auto; }
+:where(.nr) .auswertung .zahlen.tage .d { font-size: 1.0625rem; white-space: nowrap; }
+:where(.nr) .auswertung input[type="search"] { margin: 1rem 0; }
+@media (max-width: 56rem) {
+    :where(.nr) .auswertung .zahlen.tage .eintrag { grid-template-columns: 8.75rem minmax(0, 1fr); }
+    :where(.nr) .tageswert b { font-size: clamp(2.75rem, 14vw, 4.5rem); }
+    :where(.nr) .tageswert.klein b { font-size: 2.25rem; }
+}
+
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }

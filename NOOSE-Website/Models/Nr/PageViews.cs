@@ -77,7 +77,16 @@ public static class MonthDays
 
 /// <summary>One booking; a negative amount went out.</summary>
 /// <param name="Scene">Picture while the booking is pointed at.</param>
-public sealed record MoneyRow(string Title, decimal Amount, string? Note = null, Scenes.Scene? Scene = null, string? Href = null);
+public sealed record MoneyRow(string Title, decimal Amount, string? Note = null, Scenes.Scene? Scene = null, string? Href = null)
+{
+    /// <summary>The amount in own words, a sign for what came in.</summary>
+    public string? Shown { get; init; }
+
+    public PreviewView? Preview { get; init; }
+
+    /// <summary>A second record the booking belongs to, beside the row.</summary>
+    public (string Label, string Href)? Also { get; init; }
+}
 
 /// <summary>The bookings of one day under its name.</summary>
 public sealed record MoneyDay(string Label, IReadOnlyList<MoneyRow> Rows);

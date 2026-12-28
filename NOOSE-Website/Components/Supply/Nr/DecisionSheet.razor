@@ -1,0 +1,106 @@
+@* The decision on a request: yes or no, how much of each position, and why when it goes beyond what is left. *@
+
+<FormSheet Title="@Title" Verb="@(_approve ? "Genehmigen" : "Ablehnen")" Save="SaveAsync" Dirty="@Changed" Class="noose-dialog-lang">
+    @if (MayReject)
+    {
+        <ChoiceChips Label="Entscheidung" Choices="Answers" Value="@(_approve ? "ja" : "nein")" ValueChanged="Answer" />
+    }
+    @if (_approve)
+    {
+        <ul class="eintraege mengen">
+            @foreach (var line in Lines)
+            {
+                <li class="reihe" @key="line.Id">
+                    <label for="@($"e-{line.Id}")"><span class="t">@line.Name</span> <span class="s">@line.Note</span></label>
+                    <input class="feld menge" id="@($"e-{line.Id}")" type="number" min="0" max="@line.Requested"
+                           @bind:get="_typed[line.Id]" @bind:set="value => Set(line, value)" @bind:event="oninput" />
+                    <span class="muted">@($"von {line.Requested}")</span>
+                </li>
+            }
+        </ul>
+        <p class="lead" role="status">@Verdict.Sentence</p>
+        @if (Verdict.TooMuch)
+        {
+            <MentionInput @bind-Text="_overrun" Label="Warum trotzdem?" Lines="2" MaxLength="500" HelperText="Steht danach in der Akte und im Protokoll." />
+        }
+    }
+    else
+    {
+        <p class="lead">@RejectHint</p>
+    }
+    <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="2" MaxLength="2000" HelperText="@MentionInput.Hint" />
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<DecisionLine> Lines { get; set; } = [];
+
+    /// <summary>What the chosen quantities would mean.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyDictionary<string, int>, DecisionVerdict> Judge { get; set; } = default!;
+
+    /// <summary>Decides; words when it was refused, null when it is done.</summary>
+    [Parameter, EditorRequired] public Func<DecisionDraft, Task<string?>> Decide { get; set; } = default!;
+
+    /// <summary>False once it was rejected already.</summary>
+    [Parameter] public bool MayReject { get; set; } = true;
+
+    [Parameter] public string RejectHint { get; set; } = string.Empty;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Answers = [("ja", "Genehmigen"), ("nein", "Ablehnen")];
+
+    // an emptied field strikes the position
+    private readonly Dictionary<string, int?> _typed = new(StringComparer.Ordinal);
+    private bool _approve = true;
+    private string _note = string.Empty;
+    private string _overrun = string.Empty;
+    private string? _problem;
+
+    private Dictionary<string, int> Quantities => _typed.ToDictionary(q => q.Key, q => q.Value ?? 0, StringComparer.Ordinal);
+
+    private DecisionVerdict Verdict => Judge(Quantities);
+
+    private bool Changed => _note.Length > 0 || _overrun.Length > 0 || Lines.Any(l => _typed.GetValueOrDefault(l.Id) != l.Requested);
+
+    protected override void OnInitialized()
+    {
+        foreach (var line in Lines)
+        {
+            _typed[line.Id] = line.Requested;
+        }
+    }
+
+    private void Answer(string key) => (_approve, _problem) = (key == "ja", null);
+
+    // the field takes more than was asked for
+    private void Set(DecisionLine line, int? typed)
+        => (_typed[line.Id], _problem) = (typed is { } value ? Math.Clamp(value, 0, line.Requested) : null, null);
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_approve && Verdict.Nothing)
+        {
+            _problem = "Genehmige mindestens ein Stück, oder lehne ab.";
+            return false;
+        }
+        if (_approve && Verdict.TooMuch && string.IsNullOrWhiteSpace(_overrun))
+        {
+            _problem = "Schreib dazu, warum es trotzdem genehmigt wird.";
+            return false;
+        }
+        _problem = await Decide(new DecisionDraft(_approve, Quantities, string.IsNullOrWhiteSpace(_note) ? null : _note,
+            _approve && Verdict.TooMuch ? _overrun : null));
+        return _problem is null;
+    }
+
+    /// <summary>Shows the sheet; true once it is decided.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<DecisionSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<DecisionSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

@@ -20,12 +20,15 @@ public static class MoneyScenes
     /// <summary>Highest point of the curve on its scale to 100.</summary>
     private const int CurveTop = 96;
 
+    /// <summary>The place where coins would lie.</summary>
+    public static Scene Nothing => Draw("stapel", ("stapel", new List<object[]> { new object[] { string.Empty, 0, 0, string.Empty } }), ("current", -1));
+
     /// <summary>A balance over its bookings, oldest first; the chosen point tells its amount.</summary>
     public static Scene Balance(IReadOnlyList<decimal> balances, int current)
     {
         if (balances.Count == 0)
         {
-            return Scenes.Figure("korb");
+            return Nothing;
         }
         // one booking is a flat line
         var values = balances.Count == 1 ? [balances[0], balances[0]] : balances;
@@ -43,12 +46,13 @@ public static class MoneyScenes
     {
         if (stacks.Count == 0)
         {
-            return Scenes.Figure("korb");
+            return Nothing;
         }
         // the page of stacks that holds the chosen one
         var from = current < 0 ? 0 : current / StackLimit * StackLimit;
         return Draw("stapel", ("stapel", stacks.Skip(from).Take(StackLimit)
-            .Select(s => new object[] { s.Name, s.Amount, s.Counted, Money.Format(s.Counted) }).ToList()), ("current", current < 0 ? -1 : current - from));
+            .Select(s => new object[] { s.Name, s.Amount, s.Counted, Money.Format(s.Counted) }).ToList()), ("current", current < 0 ? -1 : current - from),
+            ("von", from));
     }
 
     /// <summary>What a booking left behind; coins come down or leave.</summary>

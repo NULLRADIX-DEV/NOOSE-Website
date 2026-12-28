@@ -10,11 +10,11 @@ else
     foreach (var day in Days)
     {
         <h2 @key="@($"t:{day.Label}")" class="klein">@day.Label</h2>
-        <ul @key="@($"l:{day.Label}")" class="eintraege">
+        <ul @key="@($"l:{day.Label}")" class="eintraege buchungen">
             @foreach (var row in day.Rows)
             {
-                <Entry Item="@(new EntryView(row.Title, Href: row.Href, Scene: row.Scene))" Index="@(index++)"
-                       OnPick="() => OnPick.InvokeAsync(row)" Body="@Line(row)" />
+                <Entry Item="@(new EntryView(row.Title, Href: row.Href, Scene: row.Scene))" Index="@(index++)" Preview="row.Preview"
+                       OnPick="() => OnPick.InvokeAsync(row)" Body="@Line(row)" Tools="@Beside(row)" />
             }
         </ul>
     }
@@ -30,10 +30,22 @@ else
     /// <summary>Click on a booking without address.</summary>
     [Parameter] public EventCallback<MoneyRow> OnPick { get; set; }
 
+    private static RenderFragment? Beside(MoneyRow row)
+    {
+        if (row.Also is not { } also)
+        {
+            return null;
+        }
+        return __builder =>
+        {
+            <a class="leise" href="@Scene.LocalAddress(also.Href)">@also.Label</a>
+        };
+    }
+
     private static RenderFragment Line(MoneyRow row) => __builder =>
     {
         <span class="t">@row.Title</span>
-        <span class="m betrag @(row.Amount < 0 ? "raus" : null)">@MoneyText.Of(row.Amount)</span>
+        <span class="m betrag @(row.Amount < 0 ? "raus" : null)">@(row.Shown ?? MoneyText.Of(row.Amount))</span>
         @if (!string.IsNullOrWhiteSpace(row.Note))
         {
             <span class="s">@row.Note</span>
