@@ -1252,29 +1252,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 /* clip, not hidden: the layer with the name keeps its place in the window */
 :where(.nr) .pruefung { position: relative; overflow: clip; user-select: none; -webkit-user-select: none; }
 :where(.nr) .pruefung :is(input, textarea) { user-select: text; -webkit-user-select: text; }
-/* larger than the page, so the turned layer covers every corner */
-:where(.nr) .pruefung .wasser { position: absolute; z-index: 3; top: -50%; left: -50%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 48px 64px; width: 200%; height: 200%; color: var(--near); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.08; pointer-events: none; transform: rotate(-30deg); white-space: nowrap; }
-:where(.nr) .pruefung .stand { margin: 0; }
-:where(.nr) .pruefung h1:focus-visible { outline: none; }
-:where(.nr) h1.frage-titel { margin-bottom: 1.5rem; line-height: 1.12; }
-:where(.nr) h1.frage-titel.lang { font-size: 1.5rem; line-height: 1.25; letter-spacing: -0.015em; }
-/* an answer is a large row; the chosen one is white with a full mark and says so, the others step back */
-:where(.nr) .pruefung .antworten label.gruppe { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 3.75rem; margin-inline: -0.375rem; padding: 0.7rem 0.375rem; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-:where(.nr) .pruefung .antworten label.gruppe input { width: 1.625rem; height: 1.625rem; }
-:where(.nr) .pruefung .antworten label.gruppe .t { font-size: 1.25rem; line-height: 1.35; overflow-wrap: anywhere; }
-:where(.nr) .pruefung .antworten label.gruppe:is(:hover, :has(:checked)) { border-color: var(--near); }
-:where(.nr) .pruefung .antworten label.gruppe:has(:checked) { background: color-mix(in oklab, var(--near) 11%, var(--void)); }
-:where(.nr) .pruefung .antworten label.gruppe:has(:checked) .t { font-variation-settings: "wght" 740, "wdth" 100; }
-:where(.nr) .pruefung .antworten:has([type="radio"]:checked) label.gruppe:not(:has(:checked)) .t { color: var(--muted); }
-:where(.nr) .pruefung .antworten label.gruppe:has(:focus-visible) { outline: 2px solid var(--near); outline-offset: 2px; }
-:where(.nr) .pruefung .wahlwort { visibility: hidden; font-size: 0.9375rem; font-weight: 640; }
-:where(.nr) .pruefung label:has(:checked) .wahlwort { visibility: visible; }
-:where(.nr) .pruefung .antworten kbd { color: var(--mid); }
-:where(.nr) .pruefung textarea.feld { min-height: 12rem; font-size: 1.125rem; line-height: 1.55; }
-:where(.nr) .pruefung .kern + .knapp { margin-top: 1.25rem; }
-:where(.nr) .pruefung .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) auto; }
-:where(.nr) .pruefung .taten + .muted { margin-top: 1rem; font-size: 0.9375rem; }
-
 :where(.nr) .pruefung .wasser { position: sticky; z-index: 3; top: 0; height: 100vh; margin-bottom: -100vh; overflow: clip; pointer-events: none; }
 :where(.nr) .pruefung .wasser > div { position: absolute; top: -50%; left: -50%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 48px 64px; width: 200%; height: 200%; color: var(--near); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.08; transform: rotate(-30deg); white-space: nowrap; }
 :where(.nr) .fragenliste { display: grid; gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
