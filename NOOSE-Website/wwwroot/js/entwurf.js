@@ -261,6 +261,8 @@ export function feldAnhaengen(container, dotnetRef, schluessel) {
         id, feld, schluessel, dotnetRef,
         basis: feld.value, text: feld.value,
         schreiben: 0, tot: false, angeboten: null,
+        // shown name and token of every mention; the field itself only holds the names
+        verweise: [], angebotenVerweise: null,
     };
 
     zustand.jetztSchreiben = async () => {
@@ -282,7 +284,7 @@ export function feldAnhaengen(container, dotnetRef, schluessel) {
             await entwurfLoeschen(db, key);
             return;
         }
-        if (await entwurfSchreiben(db, { schluessel: key, text, zeit: Date.now() }) && !zustand.gemeldet && ref) {
+        if (await entwurfSchreiben(db, { schluessel: key, text, zeit: Date.now(), verweise: zustand.verweise }) && !zustand.gemeldet && ref) {
             // the owner learns which keys this field really wrote under, not which it meant to
             zustand.gemeldet = true;
             ref.invokeMethodAsync('OnDraftWritten', zustand.id).catch(() => { });
@@ -370,6 +372,7 @@ export function feldAnhaengen(container, dotnetRef, schluessel) {
         }
         abmelden(zustand);
         zustand.angeboten = eintrag.text;
+        zustand.angebotenVerweise = eintrag.verweise || null;
         melde(zustand, eintrag.zeit);
     }).catch(() => { });
 
@@ -387,6 +390,40 @@ export async function feldEntwurf(id) {
     // the field shows it from the next render on; the stored draft stays until a save
     zustand.text = text;
     return text;
+}
+
+/// the mentions kept with the offered draft; asked for before feldEntwurf takes the offer
+export function feldEntwurfVerweise(id) {
+    const zustand = felder.get(id);
+    return zustand && zustand.angeboten !== null ? zustand.angebotenVerweise : null;
+}
+
+export function feldVerweise(id, verweise) {
+    const zustand = felder.get(id);
+    if (zustand) {
+        zustand.verweise = verweise || [];
+    }
+}
+
+/// Names took the place of what stood open while they were looked up: the same text, shown differently.
+export async function feldUmbenannt(id, text) {
+    const zustand = felder.get(id);
+    if (!zustand || zustand.tot) {
+        return;
+    }
+    if (zustand.basis !== null && gleich(zustand.basis, zustand.text)) {
+        if (!unsaved.has(zustand.schluessel) || !gleich(unsaved.get(zustand.schluessel), text)) {
+            await feldBasis(id, text);
+            return;
+        }
+        // carried over from a field of the same key: still unsaved
+        zustand.basis = null;
+        if (zustand.angeboten !== null && gleich(zustand.angeboten, text)) {
+            zustand.angeboten = null;
+            melde(zustand, 0);
+        }
+    }
+    zustand.text = text;
 }
 
 /// "Verwerfen": the offer and the stored draft go, the field keeps what it shows

@@ -1,4 +1,4 @@
-@* Text field with @-mention picker; inserts @{Type:Id} tokens, Ctrl+Enter submits. *@
+@* Text field with @-mention picker; shows names and hands out @{Type:Id} tokens, Ctrl+Enter submits. *@
 @using System.Text.RegularExpressions
 @inject IMentionService MentionService
 @inject ITextImageService TextImages
@@ -11,9 +11,9 @@
 @* display:contents keeps the wrapper out of layout: Class="flex-grow-1" still lands on a flex item *@
 <TextDraft @ref="_draft" DraftKey="@DraftKey" OnRestore="RestoreDraftAsync">
 <div @ref="_wrapper" style="display:contents" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
-<MudTextField T="string" Value="@_text" ValueChanged="OnTextChanged" Immediate="true"
+<MudTextField T="string" Value="@_field.Shown" ValueChanged="OnTextChanged" Immediate="true"
               Label="@Label" InputId="@InputId" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
-              Lines="@Lines" Sizing="@(AutoGrow ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="@MaxLines" MaxLength="@MaxLength" Counter="@Counter" Disabled="@Disabled" Class="@Class"
+              Lines="@Lines" Sizing="@(AutoGrow ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="@MaxLines" MaxLength="@Room" Counter="@Counter" Disabled="@Disabled" Class="@Class"
               Required="@Required" RequiredError="@RequiredError" AutoFocus="@AutoFocus"
               Adornment="@(PickerOff ? Adornment.None : Adornment.End)" AdornmentIcon="@Icons.Material.Filled.AlternateEmail"
               OnAdornmentClick="ManualOpenAsync" AdornmentAriaLabel="Objekt verlinken"
@@ -132,7 +132,14 @@
         }
     }
 
+    // the stored text; the field shows its names
     private string _text = string.Empty;
+    private readonly MentionFieldText _field = new();
+    private readonly Dictionary<(string Type, string Id), string> _labels = new();
+
+    // a token is longer than the name in its place, the limit is that of the stored text
+    private int Room => Math.Max(_field.Shown.Length, MaxLength - Math.Max(0, _field.Stored.Length - _field.Shown.Length));
+
     private bool _pickerOpen;
     private List<MentionHit> _candidates = new();
     private List<MentionSegment> _references = new();
@@ -157,11 +164,12 @@
         if (_text != (Text ?? string.Empty))
         {
             _text = Text ?? string.Empty;
+            ShowNames();
             // set from outside - a record that loaded late, a reset after sending, a template; typing never
             // lands here, because OnTextChanged already holds the same text when the owner hands it back
             if (fromOutside && _draft is not null)
             {
-                await _draft.SetBaselineAsync(_text);
+                await _draft.SetBaselineAsync(_field.Shown);
             }
             await ReferencesRefreshAsync();
         }
@@ -169,7 +177,10 @@
 
     private async Task OnTextChanged(string? @new)
     {
-        _text = @new ?? string.Empty;
+        if (_field.Edit(@new))
+        {
+            _text = _field.Stored;
+        }
         var run = _debounce.Begin();
         await TextChanged.InvokeAsync(_text);
         await Task.WhenAll(PickerRefreshAsync(run), SnippetRefreshAsync(), ReferencesRefreshAsync());
@@ -181,8 +192,8 @@
         {
             return;
         }
-        var m = ActiveQuery.Match(_text);
-        if (!m.Success || m.Groups[1].Value.Length < 1)
+        var m = ActiveQuery.Match(_field.Shown);
+        if (!m.Success || m.Groups[1].Value.Length < 1 || _field.Covers(m.Index))
         {
             ClosePicker();
             return;
@@ -260,6 +271,7 @@
         var body = await Placeholders.ApplyPlainAsync(
             snippet.Text, ImageOwnerType, ImageOwnerId, (await AuthStateTask).User);
         _text = SnippetTrigger.Insert(_text, body, MaxLength);
+        ShowNames();
         CloseSnippets();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
@@ -269,11 +281,18 @@
 
     private async Task InsertAsync(MentionHit k)
     {
-        var m = ActiveQuery.Match(_text);
+        var m = ActiveQuery.Match(_field.Shown);
         // replace active query with token, else append
-        _text = m.Success
-            ? string.Concat(_text.AsSpan(0, m.Index), MentionParser.Token(k.Type, k.Id), " ")
-            : _text + MentionParser.Token(k.Type, k.Id) + " ";
+        var before = m.Success && !_field.Covers(m.Index) ? _field.Stored[.._field.StoredIndex(m.Index)] : _field.Stored;
+        var next = before + MentionParser.Token(k.Type, k.Id) + " ";
+        if (next.Length > MaxLength)
+        {
+            Snackbar.Add("Für eine weitere Verknüpfung ist der Text zu lang.", Severity.Warning);
+            return;
+        }
+        _labels.TryAdd((k.Type, k.Id), MentionFieldText.LabelOf(k.Type, k.Display));
+        _text = next;
+        ShowNames();
         ClosePicker();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
@@ -289,6 +308,7 @@
         }
         var t = tokens[index];
         _text = _text.Remove(t.Start, t.Length);
+        ShowNames();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
         await NoteChangeAsync();
@@ -297,7 +317,8 @@
     /// <summary>Takes the offered draft over as if it had just been typed.</summary>
     private async Task RestoreDraftAsync(string text)
     {
-        _text = text.Length > MaxLength ? text[..MaxLength] : text;
+        _text = MentionParser.ClipSafe(text, MaxLength);
+        ShowNames();
         ClosePicker();
         CloseSnippets();
         await TextChanged.InvokeAsync(_text);
@@ -305,7 +326,12 @@
     }
 
     // text set from here fires no input event in the browser, so the draft would miss it
-    private Task NoteChangeAsync() => _draft?.NoteChangeAsync(_text) ?? Task.CompletedTask;
+    private Task NoteChangeAsync() => _draft?.NoteChangeAsync(_field.Shown) ?? Task.CompletedTask;
+
+    private Task NoteReferencesAsync() => _draft?.NoteReferencesAsync(_field.References) ?? Task.CompletedTask;
+
+    // unknown names stand open until they are looked up
+    private void ShowNames() => _field.Load(_text, t => _labels.GetValueOrDefault((t.Type, t.Id)));
 
     /// <summary>Call after a successful save or send; the browser drops the draft. Safe to call always.</summary>
     public Task MarkSavedAsync() => _draft?.MarkSavedAsync() ?? Task.CompletedTask;
@@ -315,10 +341,6 @@
 
     private async Task ReferencesRefreshAsync()
     {
-        if (PickerOff)
-        {
-            return; // no picker, no tokens of their own to preview
-        }
         // only re-resolve when the token set changed
         var sig = string.Join(",", MentionParser.Parse(_text).Select(t => $"{t.Type}:{t.Id}"));
         if (sig == _referenceSignature)
@@ -329,10 +351,29 @@
         if (string.IsNullOrEmpty(sig))
         {
             _references = new();
+            await NoteReferencesAsync();
             return;
         }
+        var asked = MentionParser.Parse(_text);
+        // whoever may not see a target gets the neutral name from the service
         var segments = await MentionService.ResolveAsync(_text, _user is null ? default : ViewerScope.From(_user));
-        _references = segments.Where(s => s.IsReference).ToList();
+        var found = segments.Where(s => s.IsReference).ToList();
+        for (var i = 0; i < Math.Min(asked.Count, found.Count); i++)
+        {
+            _labels[(asked[i].Type, asked[i].Id)] = MentionFieldText.LabelOf(asked[i].Type, found[i].Text);
+        }
+        if (sig == _referenceSignature)
+        {
+            // no picker, no chips to take a reference out again
+            _references = PickerOff ? new() : found;
+        }
+        var before = _field.Shown;
+        ShowNames();
+        if (_field.Shown != before && _draft is not null)
+        {
+            await _draft.NoteNamesAsync(_field.Shown);
+        }
+        await NoteReferencesAsync();
     }
 
     private async Task OnKeyDown(KeyboardEventArgs e)
@@ -355,6 +396,7 @@
     {
         var separator = _text.Length > 0 && !_text.EndsWith(" ") && !_text.EndsWith("\n") ? " " : string.Empty;
         _text = $"{_text}{separator}@";
+        ShowNames();
         await TextChanged.InvokeAsync(_text);
     }
 
@@ -415,9 +457,10 @@
             return;
         }
 
-        // the caret sat in the pre-paste text, so it still indexes it; -1 means the field never reported one
-        var at = caret >= 0 && caret <= _text.Length ? caret : _text.Length;
-        _text = _text.Insert(at, token + " ");
+        // the caret sat in the shown text; -1 means the field never reported one
+        var at = caret >= 0 && caret <= _field.Shown.Length ? _field.StoredIndex(caret) : _field.Stored.Length;
+        _text = _field.Stored.Insert(at, token + " ");
+        ShowNames();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
         StateHasChanged();

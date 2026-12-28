@@ -38,6 +38,8 @@
     private bool _mayKeep;
     private string? _attachedKey;
     private (string Key, string Text)? _pendingBaseline;
+    // names of a mention field with their tokens, kept beside the draft
+    private IReadOnlyList<string[]> _references = [];
     // DraftKey per browser handle, and the keys a draft was really written under
     private readonly Dictionary<int, string> _handleKeys = new();
     private readonly HashSet<string> _writtenKeys = new();
@@ -129,6 +131,10 @@
         {
             _handleKeys[_handle] = draftKey;
         }
+        if (_handle != 0 && _references.Count > 0)
+        {
+            await _module.InvokeVoidAsync("feldVerweise", _handle, _references);
+        }
         // only a baseline meant for this key: one queued for a key that never attached belongs to another field
         if (!_disposed && _pendingBaseline is { } pending && pending.Key == key && _handle != 0)
         {
@@ -170,9 +176,10 @@
         }
         try
         {
+            var references = await _module.InvokeAsync<string[][]?>("feldEntwurfVerweise", _handle);
             if (await _module.InvokeAsync<string?>("feldEntwurf", _handle) is { } text)
             {
-                await OnRestore.InvokeAsync(text);
+                await OnRestore.InvokeAsync(MentionFieldText.Restore(text, references));
             }
         }
         catch (JSDisconnectedException)
@@ -189,6 +196,47 @@
     {
         _found = null;
         await CallAsync("feldVerwerfen");
+    }
+
+    /// <summary>Which shown name stands for which token, so a restored draft links again.</summary>
+    public async Task NoteReferencesAsync(IReadOnlyList<string[]> references)
+    {
+        if (references.Count == 0 && _references.Count == 0)
+        {
+            return;
+        }
+        _references = references;
+        await PassAsync("feldVerweise", references);
+    }
+
+    /// <summary>Names arrived for what stood open: the same text, only shown differently.</summary>
+    public Task NoteNamesAsync(string shown)
+    {
+        if (_pendingBaseline is { } waiting)
+        {
+            _pendingBaseline = (waiting.Key, shown);
+        }
+        return PassAsync("feldUmbenannt", shown);
+    }
+
+    private async Task PassAsync(string function, object value)
+    {
+        if (_module is null || _handle == 0)
+        {
+            return;
+        }
+        try
+        {
+            await _module.InvokeVoidAsync(function, _handle, value);
+        }
+        catch (JSDisconnectedException)
+        {
+            /* ignore */
+        }
+        catch (Exception)
+        {
+            /* best effort */
+        }
     }
 
     /// <summary>A change made from .NET fires no input event in the browser; this saves it all the same.</summary>
