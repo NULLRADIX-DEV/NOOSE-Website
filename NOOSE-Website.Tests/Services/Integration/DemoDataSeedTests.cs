@@ -86,6 +86,11 @@ public sealed class DemoDataSeedTests
         Assert.All(activeInternal.Where(u => !DepartmentRules.MayHold(u.Rank)), u => Assert.Null(u.Department));
         Assert.DoesNotContain(activeInternal, u => DepartmentRules.IsPending(u));
         Assert.Equal(3, activeInternal.Select(u => u.Department).Where(d => d is not null).Distinct().Count());
+        // the personnel area has partners and a probation about to end
+        Assert.Equal(5, await db.Users.CountAsync(u => u.PartnerAgency != null && u.Rank == null));
+        var probations = await db.AgentProbations.Where(p => p.ClosedAt == null).ToListAsync();
+        Assert.Equal(2, probations.Count);
+        Assert.Single(probations, p => p.EndsAt <= DateTime.UtcNow.AddDays(ProbationRules.ReminderLeadDays));
         Assert.Equal(10, await db.Cases.CountAsync());
         Assert.Equal(7, await db.Operations.CountAsync());
         var protocols = await db.OperationEvidenceProtocols.Include(p => p.Lines).Include(p => p.Operation).OrderBy(p => p.Number).ToListAsync();

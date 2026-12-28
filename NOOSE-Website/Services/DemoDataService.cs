@@ -29,6 +29,7 @@ public partial class DemoDataService(
         // identity rows first: UserManager writes on its own context and must be committed before a FK points at it
         var added = await EnsureDemoAgentAsync();
         added += await EnsureColleaguesAsync();
+        added += await EnsurePartnerAccountsAsync();
         added += await EnsureApplicantAccountsAsync();
         added += await EnsureCitizenAccountsAsync();
 
@@ -97,6 +98,7 @@ public partial class DemoDataService(
         added += await SeedRankHistoryAsync(db, cancellationToken);
         added += await SeedPersonnelFilesAsync(db, restamps, cancellationToken);
         added += await SeedTrainingAsync(db, cancellationToken);
+        added += await SeedProbationsAsync(db, cancellationToken);
         added += await SeedFieldReportsAsync(db, cancellationToken);
         added += await SeedColleagueAbsencesAsync(db, cancellationToken);
         added += await SeedApplicationsAsync(db, restamps, cancellationToken);
