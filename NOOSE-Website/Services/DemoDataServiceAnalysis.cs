@@ -1,22 +1,90 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Usage;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Dashboard;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Graph;
+using NOOSE_Website.Models.Statistics;
 using NOOSE_Website.Services.Usage;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Demo reads, edits, feature use and load times, so statistics and evidence log have something to draw.</summary>
+/// <summary>Demo reads, edits, feature use, load times, report figures and a view of the net, so the analysis has something to draw.</summary>
 public partial class DemoDataService
 {
     private const int LogDays = 30;
 
     private static async Task<int> SeedAnalysisAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
-        => await SeedLogsAsync(db, people, factions, ct) + await SeedFeatureUseAsync(db, ct) + await SeedLoadTimesAsync(db, ct);
+        => await SeedLogsAsync(db, people, factions, ct) + await SeedFeatureUseAsync(db, ct) + await SeedLoadTimesAsync(db, ct)
+            + await SeedReportFiguresAsync(db, people, factions, ct) + await SeedNetViewAsync(db, factions, ct);
+
+    /// <summary>Reports seeded as mere anchors get the figures of the demo records.</summary>
+    private static async Task<int> SeedReportFiguresAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
+    {
+        var bare = await db.SituationReports.Where(r => r.SnapshotJson == "{}").OrderByDescending(r => r.Year).ThenByDescending(r => r.Month).ToListAsync(ct);
+        for (var i = 0; i < bare.Count; i++)
+        {
+            var month = new DateTime(bare[i].Year, bare[i].Month, 1);
+            bare[i].SnapshotJson = JsonSerializer.Serialize(DemoReport(people.Values, factions.Values, month, i));
+            bare[i].ReleasedSnapshotJson = JsonSerializer.Serialize(DemoReport(people.Values.Where(p => p.SecrecyLevel == DocumentClassification.None),
+                factions.Values.Where(f => f.SecrecyLevel == DocumentClassification.None), month, i));
+            bare[i].FinancingJson = JsonSerializer.Serialize(new FinancingReport(84000m - i * 9500m, 61000m - i * 8000m, 14 - i, 9 - i, 3,
+                [new("Dienstwaffe", 6), new("Schutzweste", 4), new("Fahrzeugmiete", 2)],
+                [new("Special Agent", 60000m, 41000m - i * 3000m), new("Section Chief", 90000m, 38000m), new("Trainee", 20000m, 22500m)]));
+        }
+        return bare.Count;
+    }
+
+    private static StatisticsReport DemoReport(IEnumerable<Person> people, IEnumerable<Faction> factions, DateTime month, int back)
+    {
+        var (persons, groups) = (people.ToList(), factions.ToList());
+        List<DistributionSegment> Hazard(IEnumerable<int?> scores)
+        {
+            var levels = scores.CountBy(HazardLevelLogic.From).ToDictionary();
+            return HazardLevelLogic.All.Select(l => new DistributionSegment(HazardLevelLogic.Name(l), levels.GetValueOrDefault(l))).ToList();
+        }
+        int[] measures = [3, 5, 2, 6, 4, 8, 7, 5, 9, 6, 11, 8];
+        int[] entries = [1, 2, 2, 4, 3, 3, 6, 5, 4, 7, 5, 9];
+        return new StatisticsReport(
+            new DashboardMetrics(persons.Count - back, groups.Count + 6, 9 - back, 6, 4 + back, 5, 7 + 2 * back),
+            ClassificationDisplay.All.Select(c => new DistributionSegment(ClassificationDisplay.Name(c), persons.Count(p => p.Classification == c))).ToList(),
+            Hazard(persons.Select(p => p.ThreatScore)),
+            LifeStatusDisplay.All.Select(s => new DistributionSegment(LifeStatusDisplay.Name(s), persons.Count(p => p.LifeStatus == s))).ToList(),
+            Hazard(groups.Select(f => f.ThreatScore)),
+            MeasureOutcomeDisplay.All.Select((o, i) => new DistributionSegment(MeasureOutcomeDisplay.Name(o), 11 - 3 * i)).ToList(),
+            CaseStatusDisplay.All.Select((s, i) => new DistributionSegment(CaseStatusDisplay.Name(s), 5 - i)).ToList(),
+            persons.Where(p => p.ThreatScore > 0).OrderByDescending(p => p.ThreatScore).Take(10)
+                .Select(p => new StatisticsTopEntry(p.Name, p.CaseNumber, $"/personen/{p.Id}", p.ThreatScore ?? 0, HazardLevelLogic.From(p.ThreatScore))).ToList(),
+            groups.Where(f => f.ThreatScore > 0).OrderByDescending(f => f.ThreatScore).Take(10)
+                .Select(f => new StatisticsTopEntry(f.Name, f.CaseNumber, $"/fraktionen/{f.Id}", f.ThreatScore ?? 0, HazardLevelLogic.From(f.ThreatScore))).ToList(),
+            Enumerable.Range(0, 12).Select(i => (Start: month.AddMonths(i - 11), At: (i + 12 - back) % 12))
+                .Select(m => new StatisticsMonth(m.Start.Year, m.Start.Month, $"{m.Start:MM/yy}", measures[m.At], entries[m.At])).ToList());
+    }
+
+    /// <summary>One kept view of the net for the demo visitor, who may not store any.</summary>
+    private static async Task<int> SeedNetViewAsync(AppDbContext db, Dictionary<string, Faction> factions, CancellationToken ct)
+    {
+        const string name = "Rund um die Grove Street";
+        if (!factions.TryGetValue("Grove Street Families", out var faction)
+            || await db.GraphCanvasLayouts.AnyAsync(g => g.AgentId == DemoIdentity.AgentId && g.Name == name, ct))
+        {
+            return 0;
+        }
+        db.GraphCanvasLayouts.Add(new GraphCanvasLayout
+        {
+            AgentId = DemoIdentity.AgentId,
+            Name = name,
+            LayoutJson = GraphViewPayload.Wrap("{}", new GraphViewState(Centrality: true, FocusMode: true, FocusType: nameof(Faction), FocusId: faction.Id,
+                FocusName: faction.Name, Depth: 1)),
+        });
+        return 1;
+    }
 
     private static async Task<int> SeedLogsAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
     {
