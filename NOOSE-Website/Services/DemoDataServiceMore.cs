@@ -405,6 +405,7 @@ public partial class DemoDataService
         }
         (string Agenda, string Job)[] specs =
         [
+            ("Wer übernimmt das Terminal Nord?", "Zeugenvernehmung Hafenarbeiter vorbereiten"),
             ("Stand Hafenobservation", "Mobiltelefon von Ricardo Mendez auswerten"),
             ("Auswertung Bürgerhinweise", "Zeugenvernehmung Hafenarbeiter vorbereiten"),
             ("Rückblick Zugriff Hafenviertel", "Durchsuchungsbeschluss für das Clubhaus beantragen"),

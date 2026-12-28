@@ -638,7 +638,7 @@ public partial class DemoDataService
                 FeedbackStatus.Done, "Der Export trägt jetzt ein UTF-8-BOM.", 30),
             (FeedbackKind.Improvement, "/kalender", null,
                 "Im Kalender fehlt eine Wochenansicht mit Agentenspalten.",
-                FeedbackStatus.Deferred, "Zurückgestellt, bis FullCalendar die Ressourcenansicht in der freien Version anbietet.", 44),
+                FeedbackStatus.Deferred, "Zurückgestellt, bis klar ist, wer die Räume pflegt.", 44),
         ];
 
         var existing = (await db.Feedbacks.IgnoreQueryFilters().Select(f => f.Text).ToListAsync(ct))
@@ -752,7 +752,7 @@ public partial class DemoDataService
         return added;
     }
 
-    /// <summary>Two past meetings with agenda and minutes plus one upcoming; reminders pre-stamped so the worker stays quiet.</summary>
+    /// <summary>Two past meetings with agenda and minutes plus one upcoming and one running; reminders pre-stamped so the worker stays quiet.</summary>
     private async Task<int> SeedMeetingsAsync(AppDbContext db, CancellationToken ct)
     {
         var existing = (await db.Meetings.IgnoreQueryFilters().Select(m => m.Title).ToListAsync(ct))
@@ -822,7 +822,53 @@ public partial class DemoDataService
                 added++;
             }
         }
-        return added;
+        return added + (existing.Add(RunningMeeting) ? await SeedRunningMeetingAsync(db, ct) : 0);
+    }
+
+    private const string RunningMeeting = "Lagerunde vor der Nachtschicht";
+
+    /// <summary>One meeting that has just begun, so the page of a running one shows something.</summary>
+    private async Task<int> SeedRunningMeetingAsync(AppDbContext db, CancellationToken ct)
+    {
+        var start = DateTime.UtcNow.AddMinutes(-20);
+        var meeting = new Meeting
+        {
+            CaseNumber = await caseNumbers.NextAsync(db, MeetingPrefix, ct),
+            Title = RunningMeeting,
+            Start = start,
+            End = start.AddHours(3),
+            Location = "Besprechungsraum 2, FIB HQ",
+            ReminderDaySentAt = start.AddDays(-1),
+            ReminderSoonSentAt = start.AddMinutes(-30),
+        };
+        db.Meetings.Add(meeting);
+
+        (string Title, string? Note, bool Done)[] agenda =
+        [
+            ("Übergabe der Tagschicht", "Ruhiger Tag, zwei offene Funksprüche. Fuchs kümmert sich.", true),
+            ("Wer übernimmt das Terminal Nord?", "Dachs und Specht lösen um 22 Uhr ab.", false),
+            ("Fahrzeuge und Ausrüstung", null, false),
+            ("Verschiedenes", null, false),
+        ];
+        for (var i = 0; i < agenda.Length; i++)
+        {
+            var (title, note, done) = agenda[i];
+            db.MeetingAgendaItems.Add(new MeetingAgendaItem
+            {
+                MeetingId = meeting.Id, Title = title, Sorting = i, NotesHtml = note is null ? null : Paragraph(note), Done = done,
+                DoneAt = done ? start.AddMinutes(8) : null,
+            });
+        }
+
+        string[] there = [Falke, Habicht, Fuchs, Dachs, Specht];
+        foreach (var agent in there)
+        {
+            db.MeetingAttendances.Add(new MeetingAttendance
+            {
+                MeetingId = meeting.Id, AgentId = agent, Status = MeetingAttendanceStatus.Present, MarkedAt = start.AddMinutes(2), MarkedById = Falke,
+            });
+        }
+        return 1 + agenda.Length + there.Length;
     }
 
     private static async Task<int> SeedAbsencesAsync(AppDbContext db, CancellationToken ct)
