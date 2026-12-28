@@ -153,7 +153,6 @@ public static class FeedbackPageTabs
     [
         new("uebersicht", "Übersicht"),
         new("kompromittiert", "Kompromittierte Akten"),
-        new("papierkorb", "Papierkorb"),
     ];
 
     public static readonly FeedbackTab[] Evidence =

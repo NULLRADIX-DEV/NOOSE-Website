@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.WantedDesk;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
 
@@ -158,7 +159,7 @@ public sealed class SectionPoliciesTests
         var pages = RailPages();
 
         // no empty scan
-        foreach (var route in new[] { "/einstellungen", "/nachweis", "/finanzierungen", "/verpflegung", "/kasse", "/fahndung" })
+        foreach (var route in new[] { "/einstellungen", "/nachweis", "/finanzierungen", "/verpflegung", "/kasse" })
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }
@@ -204,12 +205,25 @@ public sealed class SectionPoliciesTests
     }
 
     [Fact]
+    public void The_internal_pages_of_the_wanted_desk_are_guarded_like_their_links()
+    {
+        Assert.Equal(WantedPages.InternalOnly.Order(), SectionPolicies.ByRoute["/fahndung"].Keys.Order());
+        Assert.All(SectionPolicies.ByRoute["/fahndung"].Values, policy => Assert.Equal(Policies.InternalAgent, policy));
+        Assert.All(WantedPages.InternalOnly, tab => Assert.Equal(WantedPages.Board, WantedPages.Known(tab, internalAgent: false)));
+    }
+
+    [Fact]
     public void Every_mapped_section_exists_and_is_wrapped_by_its_page()
     {
         var pages = ScannedPages();
         var problems = new List<string>();
         foreach (var (route, sections) in SectionPolicies.ByRoute)
         {
+            // gated by their page model, tested below
+            if (MergedPageSections.BySiblings.ContainsKey(route))
+            {
+                continue;
+            }
             if (!pages.TryGetValue(route, out var file))
             {
                 problems.Add($"{route}: keine Seite gefunden");

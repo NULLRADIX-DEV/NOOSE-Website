@@ -25,7 +25,6 @@ public sealed class TextDraftScanTests
         ["Pages/Admin/Shared/DocTemplateDialog.razor#_input.DefaultReceivedInformation"] = "template default, not prose",
         ["Pages/Admin/Shared/LlmQuotaRulesPanel.razor#_addendum"] = "configuration, not prose",
         ["Pages/Admin/Shared/ModuleDialog.razor#_description"] = "one-line description",
-        ["Pages/Admin/Shared/ObjectionListPanel.razor#_note"] = "decision reason",
         ["Pages/Meetings/Shared/MeetingMeasureDialog.razor#_note"] = "short note on a measure, like a reminder note",
         ["Pages/Ki/Shared/NooseiChatPanel.razor#_input"] = "the answer is what counts, not the question",
         ["Pages/Personnel/Shared/TerminationDialog.razor#_reason"] = "decision reason",
@@ -33,7 +32,6 @@ public sealed class TextDraftScanTests
         ["Pages/Tickets/Shared/InternalTicketOpenDialog.razor#_text"] = "also opened from the citizen portal, which keeps nothing in the browser",
         ["Pages/Tickets/Shared/TicketCloseDialog.razor#_note"] = "decision note",
         ["Pages/Tickets/Shared/TicketMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
-        ["Pages/Tips/Shared/TipMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
     };
 
     private static string ComponentsRoot([CallerFilePath] string here = "")

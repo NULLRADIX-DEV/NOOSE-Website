@@ -84,7 +84,7 @@ public static class MergedPageSections
     // sections from data
     public static readonly string[] Regulation = ["vorschriften", "aufgehoben", "papierkorb"];
 
-    public static readonly string[] Abductions = ["uebersicht", "kompromittiert", "papierkorb"];
+    public static readonly string[] Abductions = ["uebersicht", "kompromittiert"];
 
     public static readonly string[] Tips = ["eingang", "bearbeitung", "erledigt"];
 
@@ -101,7 +101,6 @@ public static class MergedPageSections
         {
             ["/einstellungen"] = Settings,
             ["/papierkorb"] = Trash,
-            ["/fahndung"] = Wanted,
             ["/abmeldungen"] = Absences,
             ["/bewerbungen"] = Recruiting,
             ["/statistik"] = Statistics,
@@ -115,9 +114,20 @@ public static class MergedPageSections
             ["/feedback"] = Feedback,
             ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
-            ["/entfuehrungen"] = Abductions,
-            ["/hinweise"] = Tips,
             ["/ki-assistent"] = KiAssistant,
             ["/profil"] = Profile,
         };
+
+    /// <summary>Pages whose <c>?tab=</c> values are sibling pages of the side list rather than a section rail.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> BySiblings =
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/fahndung"] = Wanted,
+            ["/entfuehrungen"] = Abductions,
+            ["/hinweise"] = Tips,
+        };
+
+    /// <summary>Every page a <c>?tab=</c> value may point into.</summary>
+    public static IReadOnlyDictionary<string, string[]> Known { get; } =
+        ByRoute.Concat(BySiblings).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
 }

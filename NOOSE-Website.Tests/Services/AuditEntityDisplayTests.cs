@@ -180,7 +180,7 @@ public class AuditEntityDisplayTests
         Assert.Equal(route, AuditEntityDisplay.Route(type, string.Empty));
 
         var split = route.Split("?tab=");
-        Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
+        Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
         Assert.Contains(split[1], slugs!);
     }
 
@@ -336,7 +336,7 @@ public class AuditEntityDisplayTests
 
             Assert.True(route is not null, $"{key} has neither a section nor a place in the worker-state list");
             var split = route!.Split("?tab=");
-            Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
+            Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
             Assert.Contains(split[1], slugs!);
         }
     }
@@ -346,7 +346,7 @@ public class AuditEntityDisplayTests
     public void SystemSetting_EveryRoute_NamesAnExistingSection(string key, string route)
     {
         var split = route.Split("?tab=");
-        Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
+        Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
         Assert.Contains(split[1], slugs!);
     }
 
@@ -468,7 +468,7 @@ public class AuditEntityDisplayTests
         Assert.Equal(route, AuditEntityDisplay.Route(type, string.Empty));
 
         var split = route.Split("?tab=");
-        Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
+        Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
         Assert.Contains(split[1], slugs!);
     }
 

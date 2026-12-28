@@ -25,7 +25,6 @@ public static class SectionPolicies
                 Group(Policies.TicketDesk, "offen", "bearbeitung", "wartet", "geschlossen"),
                 Group(Policies.InternalAgent, "beteiligt")),
             ["/dienstverordnung"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
-            ["/entfuehrungen"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
             ["/statistik"] = Sections(
                 Group(Policies.LeadershipPage, "kasse", "finanzierung", "verpflegung", "dienststelle", "lageberichte"),
                 Group(Policies.Admin, "nutzung", "ladezeiten")),
