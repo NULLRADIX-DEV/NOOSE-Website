@@ -983,7 +983,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .wofuer .leise { min-height: 2.25rem; }
 :where(.nr) form .wofuer { margin: 0.75rem 0 1rem; }
 :where(.nr) .vorrat { color: var(--near); font: 500 1rem/1.4 var(--display); font-variant-numeric: tabular-nums; text-wrap: balance; }
-:where(.nr) .taten .vorrat { flex: 1 1 14rem; min-width: 0; }
+:where(.nr) .taten .vorrat { order: -1; flex: 0 0 100%; min-width: 0; }
 
 /* the search: one field, then the hits as rows; what matched stands out by its weight */
 :where(.nr) .suchseite { padding-bottom: 0; }

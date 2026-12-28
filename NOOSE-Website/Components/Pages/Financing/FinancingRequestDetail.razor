@@ -132,7 +132,7 @@ else
                 <button class="knopf" type="button" disabled="@(FinancingRecord.PayoutProblem(request, _basis) is not null)" @onclick="PayAsync">Auszahlen</button>
                 @if (FinancingRecord.PayoutSentence(request, _basis) is { } cash)
                 {
-                    <p class="vorrat" data-i="cash" data-szene="@PayoutPicture?.ToAttribute()">@cash</p>
+                    <p class="vorrat" data-i="cash" data-szene="@PayoutPicture?.ToAttribute()">@cash.Replace(" $", "\u00a0$")</p>
                 }
                 break;
             case RequestStep.AddNote:
