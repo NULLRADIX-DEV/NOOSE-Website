@@ -128,11 +128,17 @@ public partial class DemoDataService
                 db.ProfileSuggestions.Add(new ProfileSuggestion { Type = SuggestionType.EvidenceCategory, Value = category });
                 added++;
             }
-            if (items.ContainsKey(name))
+            if (items.TryGetValue(name, out var known))
             {
+                // only one that still is the invented one
+                if (!known.IsDeleted && known.Description == description && await DrawEvidenceAsync(known, ct))
+                {
+                    added++;
+                }
                 continue;
             }
             var item = new EvidenceItem { Name = name, Category = category, Description = description };
+            await DrawEvidenceAsync(item, ct);
             db.EvidenceItems.Add(item);
             items[name] = item;
             fresh.Add((item, deposited, withdrawn));

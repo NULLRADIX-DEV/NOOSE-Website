@@ -22,7 +22,8 @@ public partial class DemoDataService(
     UserManager<Agent> userManager,
     Public.IPublicSituationService situation,
     RareData rare,
-    ITextImageStorageService? textImages = null) : IDemoDataService
+    ITextImageStorageService? textImages = null,
+    IEvidenceImageStorageService? evidenceImages = null) : IDemoDataService
 {
     public async Task<int> SeedAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {

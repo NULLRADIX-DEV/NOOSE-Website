@@ -75,6 +75,57 @@ public sealed class StoreRoomTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task The_shelves_show_the_things_in_the_shape_of_their_pictures()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        var asked = new List<string>();
+        page.Request += (_, request) => { if (request.Url.Contains("/dateien/asservate/", StringComparison.Ordinal)) lock (asked) { asked.Add(new Uri(request.Url).AbsolutePath); } };
+        try
+        {
+            await RoomAsync(page);
+            await ShapedAsync(page);
+            Assert.True(int.Parse((await page.Locator("#kammer").GetAttributeAsync("data-formen"))!) >= 4);
+            await PictureAsync(page, "raum-formen");
+
+            await Named(page, Shelves, Shelf).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Shelf, Said);
+            await Named(page, Things, Item).HoverAsync();
+            await PictureAsync(page, "raum-formen-regal");
+            // one answer for all shelves, no picture of a single thing
+            lock (asked) { Assert.Equal(["/dateien/asservate/formen"], asked.Distinct()); }
+
+            await Named(page, Things, Item).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Item, Said);
+            await page.WaitForFunctionAsync("() => document.querySelector('img[data-ding-bild]')?.naturalWidth > 0", null, Soon);
+            await page.WaitForTimeoutAsync(2500);
+            await KeepAsync(page, "raum-formen-hand");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Without_the_shapes_the_room_stands_with_its_symbols()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await page.RouteAsync("**/dateien/asservate/formen", route => route.AbortAsync());
+            await RoomAsync(page);
+            await Named(page, Shelves, Shelf).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Shelf, Said);
+            await PictureAsync(page, "raum-symbole");
+            Assert.Null(await page.Locator("#kammer").GetAttributeAsync("data-formen"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task A_click_beside_the_thing_in_the_hand_goes_back_to_its_shelf()
     {
         var page = await fixture.NewPageAsync(1440, 900);
@@ -191,6 +242,7 @@ public sealed class StoreRoomTests(E2EFixture fixture)
 
             await page.Locator("#inhalt .stand button").Filter(new LocatorFilterOptions { HasText = "Als Raum" }).TapAsync();
             await Assertions.Expect(page.Locator(Shelves).First).ToBeVisibleAsync(Seen);
+            await ShapedAsync(page);
             await PictureAsync(page, "handy-raum");
             await NarrowAsync(page);
 
@@ -257,6 +309,10 @@ public sealed class StoreRoomTests(E2EFixture fixture)
 
     private static Task RestAsync(IPage page)
         => page.Locator("#kammer[data-ruht]").WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
+
+    // every shape has its dots
+    private static Task ShapedAsync(IPage page)
+        => page.Locator("#kammer[data-formen]").WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
 
     private static async Task PictureAsync(IPage page, string name)
     {

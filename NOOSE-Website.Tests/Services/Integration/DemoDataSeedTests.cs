@@ -14,6 +14,7 @@ using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
+using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Activities;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
@@ -29,7 +30,9 @@ using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Presentations;
 using NOOSE_Website.Models.Taskforces;
 using NOOSE_Website.Services;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services.Public;
+using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -65,7 +68,8 @@ public sealed class DemoDataSeedTests
         return new ClaimsPrincipal(identity);
     }
 
-    private static (DemoDataService Service, TestDbContextFactory Factory, AppDbContext IdentityDb) Build(SqliteTestContext ctx)
+    private static (DemoDataService Service, TestDbContextFactory Factory, AppDbContext IdentityDb) Build(SqliteTestContext ctx,
+        IEvidenceImageStorageService? evidenceImages = null)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(ctx.Connection)
@@ -78,7 +82,42 @@ public sealed class DemoDataSeedTests
             new IdentityErrorDescriber(), null!, NullLogger<UserManager<Agent>>.Instance);
         var cache = new MemoryCache(new MemoryCacheOptions());
         var situation = new PublicSituationService(factory, new PublicModuleService(factory, cache), cache);
-        return (new DemoDataService(factory, new CountingCaseNumbers(), users, situation, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), factory, identityDb);
+        return (new DemoDataService(factory, new CountingCaseNumbers(), users, situation, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh(),
+            evidenceImages: evidenceImages), factory, identityDb);
+    }
+
+    [Fact]
+    public async Task Some_items_get_a_drawing_with_a_shape_of_its_own()
+    {
+        using var ctx = new SqliteTestContext();
+        var drawn = new Dictionary<string, byte[]>();
+        var storage = Substitute.For<IEvidenceImageStorageService>();
+        storage.SaveAsync(Arg.Any<Stream>(), "image/png", Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            using var copy = new MemoryStream();
+            call.Arg<Stream>().CopyTo(copy);
+            var name = $"{drawn.Count}.png";
+            drawn[name] = copy.ToArray();
+            return name;
+        });
+        var (service, factory, identityDb) = Build(ctx, storage);
+        await using var _ = identityDb;
+
+        await service.SeedAsync(Bootstrap());
+
+        await using var db = factory.CreateDbContext();
+        var pictured = await db.EvidenceItems.Where(i => i.ImageFileName != null).ToListAsync();
+        Assert.Contains(pictured, i => i.Name == "Combat Pistol");
+        Assert.Equal(drawn.Count, pictured.Count);
+        Assert.True(await db.EvidenceItems.AnyAsync(i => i.ImageFileName == null));
+        Assert.All(pictured, i =>
+        {
+            Assert.Equal("image/png", i.ImageContentType);
+            Assert.NotNull(ImageShape.From(new MemoryStream(drawn[i.ImageFileName!])));
+        });
+
+        Assert.Equal(0, await service.SeedAsync(Bootstrap()));
+        Assert.Equal(drawn.Count, pictured.Count);
     }
 
     [Fact]
