@@ -4,9 +4,9 @@
    from it, so a reconnect needs no resynchronisation. Isolated from the page on purpose: the page renders
    forty watermark spans, and re-diffing those once a second for half an hour is pure waste. *@
 
-@if (Look is not null)
+@if (Face is not null)
 {
-    @Look(new TestClockView(_deadline is null ? null : Remaining, Ansage, SaveText, _failed))
+    @Face(new TestClockView(_deadline is null ? null : Remaining, Ansage, SaveText, _failed))
     return;
 }
 @* no chip without a deadline: an unlimited attempt still autosaves, it just has nothing to count down *@
@@ -50,7 +50,7 @@
 
     /// <summary>Draws clock and save state in the page's own way; the ticking stays here.</summary>
     [Parameter]
-    public RenderFragment<TestClockView>? Look { get; set; }
+    public RenderFragment<TestClockView>? Face { get; set; }
 
     private static readonly TimeSpan SaveInterval = TimeSpan.FromSeconds(10);
     private static readonly int[] Marken = [20, 10, 5, 2, 1];

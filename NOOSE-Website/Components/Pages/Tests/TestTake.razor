@@ -92,7 +92,7 @@ else
     <section class="kapitel seite" id="kapitel-frage" data-k="0" data-szene="@ExamScenes.Way(_paper).ToAttribute()">
         @* the bar owns the autosave *@
         <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync" OnExpired="OnExpiredAsync">
-            <Look Context="clock"><TestClock View="clock" /></Look>
+            <Face Context="clock"><TestClock View="clock" /></Face>
         </PruefungStatusBar>
         @if (_expiring)
         {
