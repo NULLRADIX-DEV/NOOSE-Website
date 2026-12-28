@@ -481,14 +481,14 @@ internal static class DemoDataSeed
     // ---- Drug routes -------------------------------------------------------
 
     internal sealed record DrugRouteSpec(
-        string Designation, string Faction, string Substance, string Description, string? Findings,
+        string Designation, string? Category, string Faction, string Substance, string Description, string? Findings,
         (DrugRouteStationKind Kind, string Location, string? Description)[] Stations,
         (string Person, string Role)[] People,
         (int DaysAgo, int Hour, int? Station, int Count, string? Note)[] Sightings);
 
     public static readonly DrugRouteSpec[] DrugRoutes =
     [
-        new("Rancho-Route", "Los Santos Vagos", "Kokain",
+        new("Rancho-Route", "Drogen", "Los Santos Vagos", "Kokain",
             "Kokain kommt per Boot nach Paleto Bay, wird in Sandy Shores gestreckt und über ein Lagerhaus in Rancho in East LS verkauft.",
             "Die Vagos fahren die Ware nachts in zwei Fahrzeugen, ein Vorausfahrzeug sichert die Strecke ab.",
             [
@@ -512,5 +512,18 @@ internal static class DemoDataSeed
                 (2, 19, 2, 3, null),
                 (1, 21, null, 11, "Kolonne auf der ganzen Strecke."),
             ]),
+        new("Waschsalon-Kette", "Schwarzgeld", "", "Schwarzgeld",
+            "Bargeld aus dem Straßenverkauf läuft über zwei Waschsalons in Davis und kommt als Tageseinnahme zurück.", null,
+            [
+                (DrugRouteStationKind.Gathering, "Waschsalon Davis", "Annahme am späten Abend."),
+                (DrugRouteStationKind.Handover, "Parkplatz Strawberry", "Übergabe an einen Boten."),
+            ],
+            [], []),
+        new("Hafentransport", null, "", "Sturmgewehre",
+            "Kisten ohne Frachtpapiere verlassen den Hafen nachts Richtung Norden.", null,
+            [
+                (DrugRouteStationKind.Storage, "Hafen, Lager 7", "Container mit doppeltem Boden."),
+            ],
+            [], []),
     ];
 }

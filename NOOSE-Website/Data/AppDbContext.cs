@@ -121,6 +121,7 @@ public class AppDbContext : IdentityDbContext<Agent>
 
     // drug routes
     public DbSet<DrugRoute> DrugRoutes => Set<DrugRoute>();
+    public DbSet<DrugRouteCategory> DrugRouteCategories => Set<DrugRouteCategory>();
     public DbSet<DrugRouteStation> DrugRouteStations => Set<DrugRouteStation>();
     public DbSet<DrugRouteSighting> DrugRouteSightings => Set<DrugRouteSighting>();
     public DbSet<DrugRoutePerson> DrugRoutePeople => Set<DrugRoutePerson>();
@@ -1135,6 +1136,8 @@ public class AppDbContext : IdentityDbContext<Agent>
 
             b.HasOne(d => d.Faction).WithMany()
                 .HasForeignKey(d => d.FactionId).OnDelete(DeleteBehavior.SetNull);
+            b.HasOne(d => d.Category).WithMany()
+                .HasForeignKey(d => d.CategoryId).OnDelete(DeleteBehavior.SetNull);
             b.HasMany(d => d.Stations).WithOne(s => s.DrugRoute!)
                 .HasForeignKey(s => s.DrugRouteId).OnDelete(DeleteBehavior.Cascade);
             b.HasMany(d => d.People).WithOne(p => p.DrugRoute!)
@@ -1142,6 +1145,8 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasMany(d => d.Photos).WithOne(f => f.DrugRoute!)
                 .HasForeignKey(f => f.DrugRouteId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<DrugRouteCategory>(b => b.Property(c => c.Name).HasMaxLength(60).IsRequired());
 
         modelBuilder.Entity<DrugRouteStation>(b =>
         {

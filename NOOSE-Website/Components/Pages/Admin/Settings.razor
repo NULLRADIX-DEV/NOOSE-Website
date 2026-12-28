@@ -1,5 +1,6 @@
 ﻿@page "/einstellungen"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
+@using NOOSE_Website.Components.DrugRoutes.Nr
 @using NOOSE_Website.Models.Errors
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Services.Errors
@@ -9,12 +10,16 @@
 
 <PageTitle>Einstellungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.SettingsApplications"
-            Title="Einstellungen"
-            Subtitle="Alles, was sich an der Seite konfigurieren lässt, an einer Stelle." />
+@* a rebuilt section brings its own heading *@
+@if (_section != RouteCategories)
+{
+    <PageHeader Icon="@Icons.Material.Filled.SettingsApplications"
+                Title="Einstellungen"
+                Subtitle="Alles, was sich an der Seite konfigurieren lässt, an einer Stelle." />
+}
 
 @* Admin-only sections are wrapped, so they neither render nor register a rail button. *@
-<RecordSectionRail>
+<RecordSectionRail Switched="@(slug => _section = slug)">
     <AuthorizeView Policy="@Policies.AdminPage" Context="systemSection">
         <RecordSection Group="Betrieb" Slug="system" Label="System &amp; Erscheinungsbild"
                        Icon="@Icons.Material.Filled.SettingsApplications">
@@ -82,6 +87,10 @@
     <RecordSection Group="Akten-Konfiguration" Slug="tags" Label="Tags"
                    Icon="@Icons.Material.Filled.Label">
         <TagsPanel />
+    </RecordSection>
+    <RecordSection Group="Akten-Konfiguration" Slug="routen-kategorien" Label="Routen-Kategorien"
+                   Icon="@Icons.Material.Filled.Route">
+        <RouteCategoriesPanel />
     </RecordSection>
     <RecordSection Group="Akten-Konfiguration" Slug="aktualitaet" Label="Aktualitäts-Ampel"
                    Icon="@Icons.Material.Filled.Timelapse">
@@ -254,9 +263,12 @@
 </RecordSectionRail>
 
 @code {
+    private const string RouteCategories = "routen-kategorien";
+
     // on the page, not in the panel: the rail rebuilds a panel on every section switch
     private UnseenFindings? _anomaliesUnseen;
     private int? _openErrors;
+    private string? _section;
     private readonly ErrorFilter _errorFilter = new();
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
@@ -264,6 +276,7 @@
     // three sections left for /nachweis; forward old deep links instead of silently falling back
     protected override void OnInitialized()
     {
+        _section = QueryState.Read(Nav, "tab");
         if (LegacyRoutes.MovedSettingsTab(QueryState.Read(Nav, "tab")) is { } target)
         {
             Nav.NavigateTo(target, replace: true);

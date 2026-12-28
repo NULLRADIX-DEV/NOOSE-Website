@@ -153,6 +153,7 @@ public static class PublicVisibility
             ["PartyAgent"] = Assignment,
             ["PartyPhoto"] = "Bilddatei der Akte; nach außen nur über den geprüften Publikations-Pfad.",
             ["DrugRoute"] = InternalRecord,
+            ["DrugRouteCategory"] = Operational,
             ["DrugRouteStation"] = Operational,
             ["DrugRouteSighting"] = Operational,
             ["DrugRoutePerson"] = "Liste der beteiligten Personen; nach außen nie.",

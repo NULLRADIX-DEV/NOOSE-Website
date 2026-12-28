@@ -3,6 +3,7 @@
 @using NOOSE_Website.Models.Organisations
 @implements IRecordEditorKind<DrugRouteInput, DrugRouteField>
 @inject IDrugRouteService RouteService
+@inject IDrugRouteCategoryService Categories
 @inject IFactionService FactionService
 @inject IDialogService DialogService
 
@@ -11,11 +12,20 @@
         @{
             var DraftScope = edit.DraftScope;
         }
-        <FieldRow Index="1" Scene="edit.Scene" Label="Ware" For="f-ware">
-            <input class="feld" id="f-ware" autocomplete="off" maxlength="100" placeholder="Kokain, Schwarzgeld, Waffen …"
+        <FieldRow Index="1" Scene="edit.Scene" Label="Kategorie" For="f-kategorie">
+            <select class="feld" id="f-kategorie" @bind="edit.Input.CategoryId">
+                <option value="">Noch keine</option>
+                @foreach (var category in _categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </FieldRow>
+        <FieldRow Index="2" Scene="edit.Scene" Label="Ware" For="f-ware">
+            <input class="feld" id="f-ware" autocomplete="off" maxlength="100" placeholder="Kokain, Falschgeld, Sturmgewehre …"
                    @bind="edit.Input.Substance" />
         </FieldRow>
-        <FieldRow Index="2" Scene="edit.Scene" Label="Fraktion">
+        <FieldRow Index="3" Scene="edit.Scene" Label="Fraktion">
             <MudAutocomplete T="Faction" Value="FactionOf(edit.Input)" ValueChanged="f => FactionPicked(edit.Input, f)"
                              SearchFunc="SearchFactions" ToStringFunc="@(f => f?.Name ?? string.Empty)" Variant="Variant.Outlined"
                              Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
@@ -24,17 +34,17 @@
         </FieldRow>
 
         <h2 class="klein">Akte</h2>
-        <FieldRow Index="3" Scene="edit.Scene" Label="Beschreibung" For="f-description">
+        <FieldRow Index="4" Scene="edit.Scene" Label="Beschreibung" For="f-description">
             <MentionInput InputId="f-description" Text="@(edit.Input.Description ?? string.Empty)" TextChanged="@(v => edit.Input.Description = v)"
                           Lines="3" AutoGrow="true" MaxLines="14" MaxLength="4000" DraftKey='@DraftKeys.In(DraftScope, "description")'
                           HelperText="@MentionInput.Hint" />
         </FieldRow>
-        <FieldRow Index="4" Scene="edit.Scene" Label="Erkenntnisse" For="f-findings">
+        <FieldRow Index="5" Scene="edit.Scene" Label="Erkenntnisse" For="f-findings">
             <MentionInput InputId="f-findings" Text="@(edit.Input.Findings ?? string.Empty)" TextChanged="@(v => edit.Input.Findings = v)"
                           Lines="6" AutoGrow="true" MaxLines="18" MaxLength="8000" DraftKey='@DraftKeys.In(DraftScope, "findings")'
                           HelperText="Was über den Weg der Route bekannt ist, wer sie nutzt und wie sie abgesichert wird." />
         </FieldRow>
-        <FieldRow Index="5" Scene="edit.Scene" Label="Bemerkungen" For="f-remarks">
+        <FieldRow Index="6" Scene="edit.Scene" Label="Bemerkungen" For="f-remarks">
             <MentionInput InputId="f-remarks" Text="@(edit.Input.Remarks ?? string.Empty)" TextChanged="@(v => edit.Input.Remarks = v)"
                           Lines="3" AutoGrow="true" MaxLines="14" MaxLength="2000" DraftKey='@DraftKeys.In(DraftScope, "remarks")'
                           HelperText="Interne Vermerke (getrennt von Beschreibung und Erkenntnissen)." />
@@ -44,7 +54,7 @@
             <p class="muted">Stationen mit Beweisbildern und beteiligte Personen ergänzt du in der Akte, sobald die Route angelegt ist.</p>
         }
 
-        <ClassificationField Heading="Einstufung" Index="6" Scene="edit.Scene" Value="edit.Input.Classification"
+        <ClassificationField Heading="Einstufung" Index="7" Scene="edit.Scene" Value="edit.Input.Classification"
                              MayHighest="_mayHighest" ValueChanged="v => edit.Input.Classification = v"
                              RecordHref="@(edit.IsEdit ? $"/drogenrouten/{Id}?tab=einstufung" : null)" />
     </Fields>
@@ -60,6 +70,7 @@
     private bool _mayHighest;
     private ViewerScope _viewer;
     private Faction? _faction;
+    private IReadOnlyList<DrugRouteCategoryRow> _categories = [];
 
     public string EntityType => nameof(DrugRoute);
     public string Noun => "Route";
@@ -144,6 +155,7 @@
         var user = (await AuthStateTask).User;
         _mayHighest = user.MayHighestClassification();
         _viewer = ViewerScope.From(user);
+        _categories = (await Categories.GetAsync(_viewer)).Categories;
     }
 
     // a stand-in for the picker, kept while the choice stays

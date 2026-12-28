@@ -32,6 +32,7 @@ public sealed class RoutePicture
 
     public string Name { get; private init; } = string.Empty;
     public string? Substance { get; private init; }
+    public string? Category { get; private init; }
     public string? FactionId { get; private init; }
 
     /// <summary>Null while the faction is unknown or closed to the viewer.</summary>
@@ -79,6 +80,7 @@ public sealed class RoutePicture
         {
             Name = route.Designation,
             Substance = route.Substance,
+            Category = route.Category?.Name,
             FactionId = route.FactionId,
             FactionName = route.Faction?.Name,
             Classification = route.Classification,
@@ -106,6 +108,7 @@ public sealed class RoutePicture
             return entries;
         }
         Add("Bezeichnung", Name);
+        Add("Kategorie", Category);
         Add("Ware", Substance);
         Add("Fraktion", FactionWord);
         Add("Beschreibung", RecordEntries.Plain(Description));
@@ -171,6 +174,7 @@ public static class RouteFacts
     private static IEnumerable<FactView?> Candidates(DrugRoute route, RoutePicture picture, OrgFreshness? freshness,
         bool partner, DateTime nowUtc)
     {
+        yield return new FactView("Kategorie", picture.Category);
         yield return new FactView("Ware", picture.Substance);
         yield return new FactView("Fraktion", picture.FactionWord,
             Href: picture.FactionName is null ? null : $"/fraktionen/{picture.FactionId}");

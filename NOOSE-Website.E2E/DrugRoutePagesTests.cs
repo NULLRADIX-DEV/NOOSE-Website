@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
 namespace NOOSE_Website.E2E;
 
 /// <summary>The rebuilt drug route list, record and editor on the demo data.</summary>
@@ -21,7 +24,7 @@ public sealed class DrugRoutePagesTests(E2EFixture fixture)
     {
         Siblings = null,
         Topics = ["Zuletzt passiert", "Zu tun", "Weg", "Sichtungen", "Umfeld", "Eckdaten"],
-        FirstFact = "Ware",
+        FirstFact = "Kategorie",
         Groups = ["Akte", "Route", "Struktur", "Verlauf"],
         HoverRow = 0,
         Folder = "vorgang",
@@ -41,4 +44,61 @@ public sealed class DrugRoutePagesTests(E2EFixture fixture)
 
     [E2EFact]
     public Task A_phone_never_scrolls_sideways() => Walk.PhoneAsync(fixture);
+
+    [E2EFact]
+    public async Task The_list_stands_under_its_categories_and_shows_one_of_them()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/drogenrouten");
+            await Assertions.Expect(page.Locator("#inhalt .trenner h2")).ToHaveTextAsync(
+                new[] { new Regex("Drogen"), new Regex("Schwarzgeld"), new Regex("Ohne Kategorie") }, new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+            await KeepAsync(page, "route-kategorien");
+
+            await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Schwarzgeld" }).ClickAsync();
+            await RecordLinks.AddressAsync(page, u => u.Contains("kategorie=", StringComparison.Ordinal));
+            await Assertions.Expect(page.Locator("#inhalt .zeilen a.zeile")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+            await KeepAsync(page, "route-eine-kategorie");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2ETheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_settings_name_the_categories_and_a_reader_changes_nothing(bool phone)
+    {
+        var page = phone ? await fixture.NewPhonePageAsync(375, 812) : await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/einstellungen?tab=routen-kategorien");
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Wofür gibt es Routen?",
+                new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#inhalt .eintrag .t")).ToHaveTextAsync(new[] { "Drogen", "Schwarzgeld", "Waffen" },
+                new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#inhalt .knopf")).ToHaveCountAsync(0);
+            if (phone)
+            {
+                await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+            }
+            await KeepAsync(page, phone ? "handy-route-einstellungen" : "route-einstellungen");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    private static async Task KeepAsync(IPage page, string name)
+    {
+        // the figure needs a moment to gather
+        await page.WaitForTimeoutAsync(1500);
+        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "vorgang");
+        Directory.CreateDirectory(folder);
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
+    }
 }

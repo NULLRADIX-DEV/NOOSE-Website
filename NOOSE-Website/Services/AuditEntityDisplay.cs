@@ -21,6 +21,7 @@ public static class AuditEntityDisplay
         "PersonGroup" => "Personengruppe",
         "Party" => "Partei",
         "DrugRoute" => "Route",
+        "DrugRouteCategory" => "Routen-Kategorie",
         // no route for these: the audit row carries the child id, not the route it hangs on
         "DrugRouteStation" => "Route: Station",
         "DrugRouteSighting" => "Route: Sichtung",
@@ -346,6 +347,7 @@ public static class AuditEntityDisplay
         "Tag" => "/einstellungen?tab=tags",
         "RecencyThreshold" => "/einstellungen?tab=aktualitaet",
         "ThreatScoreConfig" => "/einstellungen?tab=bedrohungs-score",
+        "DrugRouteCategory" => "/einstellungen?tab=routen-kategorien",
         "AgentInvite" => "/einstellungen?tab=einladungen",
         "TrainingModule" => "/einstellungen?tab=module",
         // the agency profile and the release rules are edited together in the partner section

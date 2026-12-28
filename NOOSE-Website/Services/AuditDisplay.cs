@@ -47,6 +47,8 @@ public static class AuditDisplay
         "InvestigationId", "InvestigationPersonId", "LawId", "PartnerUnitId", "ItemType", "ItemId", "SortOrder", "AssigneeId",
         // a linked record's id; participants may not see that record
         "RecordId",
+        // what a decision did to the case stands on the case
+        "CaseClosedAt", "CaseStatusBefore",
         // evidence protocol bookkeeping
         "ProtocolId", "SecuredById", "Sort", "ReadAt",
     };
@@ -125,7 +127,7 @@ public static class AuditDisplay
         ["FromDate"] = "Von", ["ToDate"] = "Bis (einschließlich)", ["Days"] = "Tage",
         ["AcknowledgedAt"] = "Kenntnis genommen am", ["AcknowledgedByName"] = "Kenntnis genommen von",
         ["Sighting"] = "Wahrnehmung", ["IsInternalOnly"] = "Nur intern",
-        ["IsInvestigationLead"] = "Ermittlungsleitung",
+        ["IsInvestigationLead"] = "Ermittlungsleitung", ["IsCaseLead"] = "Vorgangsleitung",
         ["PageRoute"] = "Seite", ["PageTab"] = "Seiten-Tab",
         ["Response"] = "Antwort", ["DeciderName"] = "Entschieden von", ["DecidedAt"] = "Entschieden am",
         ["LawBook"] = "Gesetzbuch", ["Paragraph"] = "Paragraf", ["Sentence"] = "Strafmaß",
@@ -221,6 +223,8 @@ public static class AuditDisplay
     // a warrant's case is an id like its person; the page links both
     private static bool IsHiddenFor(string field, string? entityType)
         => (entityType == nameof(Warrant) && field == "CaseId")
+           // the name stands in a row of its own
+           || (entityType == "DrugRoute" && field == "CategoryId")
            // names stand beside ids
            || (IsRegulationType(entityType) && field is "RepealedById" or "SectionId" or "ParagraphId" or "PublishedById")
            // a link's label describes the linked record, which a history reader may not be allowed to see
@@ -346,6 +350,7 @@ public static class AuditDisplay
         "Status" when entityType == nameof(Ticket) => TicketStatusDisplay.Name((TicketStatus)n),
         "ClosingReason" when entityType == nameof(Ticket)
             => TicketAbschlussgrundDisplay.Name((TicketAbschlussgrund)n),
+        "Status" when entityType == "Case" => CaseStatusDisplay.Name((CaseStatus)n),
         "Status" when entityType == nameof(Warrant) => WarrantStatusDisplay.Name((WarrantStatus)n),
         "Type" when entityType == nameof(Warrant) => WarrantTypeDisplay.Name((WarrantType)n),
         // the investigation's own enums; their history passes the entity type

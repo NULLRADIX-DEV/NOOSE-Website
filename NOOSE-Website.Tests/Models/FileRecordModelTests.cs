@@ -57,6 +57,7 @@ public sealed class FileRecordModelTests
     {
         Assert.Equal(CaseListOrders.Default, CaseListOrders.Known("nope"));
         Assert.Equal(DrugRouteListOrders.Default, DrugRouteListOrders.Known(null));
-        Assert.Equal(DrugRouteListOrders.GroupedKey, DrugRouteListOrders.Sorts(DrugRouteListOrders.Default)[0].Key);
+        Assert.Equal(DrugRouteListOrders.CategoryKey, DrugRouteListOrders.Sorts(DrugRouteListOrders.Default)[0].Key);
+        Assert.Equal(DrugRouteListOrders.GroupedKey, DrugRouteListOrders.Sorts("ware")[0].Key);
     }
 }

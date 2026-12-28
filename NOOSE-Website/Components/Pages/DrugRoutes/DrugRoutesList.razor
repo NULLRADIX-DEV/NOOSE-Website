@@ -1,16 +1,19 @@
 @page "/drogenrouten"
 @using NOOSE_Website.Components.Organisations.Nr
 @using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.DrugRoutes
 @using NOOSE_Website.Services.Lists
 @implements IRecordListKind<DrugRouteListRow, DrugRouteListFilter, FileRowExtras>
 @inject IFileListInsightService Insights
 @inject IDrugRouteService RouteService
+@inject IDrugRouteCategoryService Categories
+@inject ILogger<DrugRoutesList> Logger
 @inject IDialogService DialogService
 
 <PageTitle>Routen · FIB</PageTitle>
 
 <RecordListPage TRow="DrugRouteListRow" TFilter="DrugRouteListFilter" TExtras="FileRowExtras" Kind="this" Title="Welche Route?"
-                Placeholder="Bezeichnung, Aktenzeichen, Ware oder Fraktion" FirstText="Lege die erste Route mit ihren Stationen an.">
+                Placeholder="Bezeichnung, Aktenzeichen, Kategorie, Ware oder Fraktion" FirstText="Lege die erste Route mit ihren Stationen an.">
     <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <a class="knopf zwei" href="/drogenrouten/neu">Neue Route</a>
@@ -19,6 +22,7 @@
             <ListExportButton AsPlain="true" T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=drogenrouten">Papierkorb</a>
+                <a href="/einstellungen?tab=routen-kategorien">Kategorien verwalten</a>
             </AuthorizeView>
         </MoreMenu>
     </Actions>
@@ -30,6 +34,7 @@
         new("Bezeichnung", r => r.Designation),
         new("Aktenzeichen", r => r.CaseNumber),
         new("Archiviert", r => ExportText.Flag(r.IsArchived)),
+        new("Kategorie", r => r.Category),
         new("Ware", r => r.Substance),
         new("Fraktion", r => r.FactionName ?? (r.FactionId is null ? "unbekannt" : "nicht einsehbar")),
         new("Stationen", r => r.StationCount.ToString()),
@@ -38,8 +43,28 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    // rows stand under their ware only in that order
-    private bool _grouped;
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    // decides what the rows stand under
+    private string? _firstSort;
+    private DrugRouteCategoryList _categories = DrugRouteCategoryList.Empty;
+    // the numbers wait for it
+    private Task _loading = Task.CompletedTask;
+
+    protected override Task OnInitializedAsync() => _loading = LoadCategoriesAsync();
+
+    private async Task LoadCategoriesAsync()
+    {
+        try
+        {
+            _categories = await Categories.GetAsync(ViewerScope.From((await AuthStateTask).User));
+        }
+        catch (Exception ex)
+        {
+            // the list works without them
+            Logger.LogWarning(ex, "Die Kategorien der Routen ließen sich nicht laden.");
+        }
+    }
 
     public string EntityType => nameof(DrugRoute);
     public string Plural => "Routen";
@@ -49,23 +74,36 @@
     public string KnownOrder(string? key) => DrugRouteListOrders.Known(key);
     public IReadOnlyList<ListSort> Sorts(string order) => DrugRouteListOrders.Sorts(order);
     public DrugRouteListFilter Everything => new();
-    public IReadOnlyList<FilterPreset<DrugRouteListFilter>> PresetsFor(bool partner) => DrugRouteListPresets.For(partner);
+    public IReadOnlyList<FilterPreset<DrugRouteListFilter>> PresetsFor(bool partner) => DrugRouteListPresets.For(partner, _categories);
 
     public IEnumerable<(string Name, string? Value)> FilterPairs(DrugRouteListFilter filter) =>
     [
         ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
         ("freigabe", filter.Secrecy?.ToString()),
+        ("kategorie", filter.Category),
     ];
 
     public DrugRouteListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
         QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
-        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user));
+        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user),
+        QueryState.Read(query, "kategorie"));
 
     public async Task<DrugRouteListFilter?> PickAsync(DrugRouteListFilter current, ClaimsPrincipal user)
     {
-        var draft = new OrgFilterDraft { Archive = current.Archive.ToString(), Secrecy = current.Secrecy?.ToString() ?? string.Empty };
-        var picked = await OrgFilterDialog.ShowAsync(DialogService, draft, ClearanceScope.From(user).ReadableOptions(), []);
-        return picked?.ToPartyFilter() is { } chosen ? new DrugRouteListFilter(chosen.Archive, chosen.Secrecy) : null;
+        var draft = new OrgFilterDraft
+        {
+            Archive = current.Archive.ToString(),
+            Secrecy = current.Secrecy?.ToString() ?? string.Empty,
+            Kind = current.Category ?? string.Empty,
+        };
+        (string Key, string Label)[] kinds = _categories.Categories.Count == 0
+            ? []
+            : [("", "Alle"), .. _categories.Categories.Select(c => (c.Id, c.Name)),
+                (DrugRouteCategoryRules.NoneKey, DrugRouteCategoryRules.NoCategory)];
+        var picked = await OrgFilterDialog.ShowAsync(DialogService, draft, ClearanceScope.From(user).ReadableOptions(), kinds);
+        return picked?.ToPartyFilter() is { } chosen
+            ? new DrugRouteListFilter(chosen.Archive, chosen.Secrecy, picked.Kind.TrimToNull())
+            : null;
     }
 
     public string? PrefetchKey(DrugRouteListFilter filter, ListRequest request) => null;
@@ -73,7 +111,7 @@
     public Task<ListPage<DrugRouteListRow>> GetPageAsync(DrugRouteListFilter filter, ListRequest request, ViewerScope scope,
         CancellationToken cancellationToken)
     {
-        _grouped = request.Sorts.Count > 0 && request.Sorts[0].Key == DrugRouteListOrders.GroupedKey;
+        _firstSort = request.Sorts.Count > 0 ? request.Sorts[0].Key : null;
         return RouteService.GetPageAsync(filter.Query(request), scope, cancellationToken);
     }
 
@@ -86,8 +124,16 @@
         CancellationToken cancellationToken)
         => Insights.GetExtrasAsync(EntityType, ids, scope, cancellationToken);
 
-    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
-        => Insights.GetPresetCountsAsync(EntityType, scope);
+    public async Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
+    {
+        await _loading;
+        var counts = new Dictionary<string, int>(await Insights.GetPresetCountsAsync(EntityType, scope), StringComparer.Ordinal);
+        foreach (var (key, count) in DrugRouteListPresets.Counts(_categories))
+        {
+            counts[key] = count;
+        }
+        return counts;
+    }
 
-    public RowView ToView(DrugRouteListRow row, FileRowExtras? extras, bool partner) => RouteRows.View(row, extras, _grouped);
+    public RowView ToView(DrugRouteListRow row, FileRowExtras? extras, bool partner) => RouteRows.View(row, extras, RouteRows.Heading(row, _firstSort));
 }

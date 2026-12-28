@@ -1,4 +1,4 @@
-@* "Drogenrouten": the routes a person takes part in; the map shows the stations of the route pointed at. *@
+@* "Routen": the routes a person takes part in; the map shows the stations of the route pointed at. *@
 @inject IDrugRouteService RouteService
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
@@ -37,7 +37,7 @@
                 .Take(PersonEntries.DrawnLimit).ToList();
             var about = string.Join(", ", new[]
             {
-                route.CaseNumber, route.Substance,
+                route.CaseNumber, route.Category?.Name, route.Substance,
                 route.IsArchived ? "Archiviert" : null,
                 DocumentClassificationRules.IsRestricted(route.SecrecyLevel) ? "Verschlusssache" : null,
             }.Where(x => !string.IsNullOrWhiteSpace(x)));

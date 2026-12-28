@@ -20,6 +20,7 @@ public static class FeedbackPageTabs
         new("fehler", "Fehler"),
         new("custom-felder", "Custom-Felder"),
         new("tags", "Tags"),
+        new("routen-kategorien", "Routen-Kategorien"),
         new("aktualitaet", "Aktualitäts-Ampel"),
         new("bedrohungs-score", "Bedrohungs-Score"),
         new("vorlagen-dok", "Dok-Vorlagen"),

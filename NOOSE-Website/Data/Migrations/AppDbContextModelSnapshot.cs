@@ -4692,6 +4692,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(32)")
                         .HasColumnName("Aktenzeichen");
 
+                    b.Property<string>("CategoryId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("KategorieId");
+
                     b.Property<int>("Classification")
                         .HasColumnType("int")
                         .HasColumnName("Einstufung");
@@ -4778,6 +4782,8 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("CaseNumber")
                         .IsUnique();
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("Designation");
 
                     b.HasIndex("FactionId");
@@ -4787,6 +4793,41 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("LegacyClassified");
 
                     b.ToTable("Drogenrouten");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.DrugRoutes.DrugRouteCategory", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<int>("Sorting")
+                        .HasColumnType("int")
+                        .HasColumnName("Reihenfolge");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RoutenKategorien");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.DrugRoutes.DrugRoutePerson", b =>
@@ -14262,11 +14303,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Geburtsdatum");
 
+                    b.Property<DateTime?>("CaseClosedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VorgangGeschlossenAm");
+
                     b.Property<string>("CaseNumber")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)")
                         .HasColumnName("Aktenzeichen");
+
+                    b.Property<int?>("CaseStatusBefore")
+                        .HasColumnType("int")
+                        .HasColumnName("VorgangStatusVorher");
 
                     b.Property<string>("CoverLetter")
                         .HasColumnType("longtext")
@@ -16578,10 +16627,17 @@ namespace NOOSE_Website.Data.Migrations
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.DrugRoutes.DrugRoute", b =>
                 {
+                    b.HasOne("NOOSE_Website.Data.Entities.DrugRoutes.DrugRouteCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NOOSE_Website.Data.Entities.Factions.Faction", "Faction")
                         .WithMany()
                         .HasForeignKey("FactionId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
 
                     b.Navigation("Faction");
                 });

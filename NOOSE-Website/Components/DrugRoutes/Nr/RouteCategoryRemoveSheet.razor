@@ -1,0 +1,41 @@
+@* Removing a route category: where its routes go. *@
+
+<FormSheet Title="@($"„{Category.Name}“ entfernen?")" Hint="@Told" Verb="Entfernen" Save="SaveAsync">
+    @if (Others.Count > 0)
+    {
+        <ChoiceChips Label="Wohin mit den Routen?" Choices="_choices" @bind-Value="_target" />
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public DrugRouteCategoryRow Category { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<DrugRouteCategoryRow> Others { get; set; } = [];
+
+    /// <summary>Removes and moves the routes to the category, null for none; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string?, Task<bool>> Run { get; set; } = default!;
+
+    private IReadOnlyList<(string Key, string Label)> _choices = [];
+    private string _target = string.Empty;
+
+    // the count holds only what the viewer sees, the choice counts for all
+    private string Told
+    {
+        get
+        {
+            var count = Category.Routes + Category.Archived;
+            var rest = Others.Count > 0 ? "Deine Wahl gilt für alle Routen der Kategorie." : "Sie bleiben ohne Kategorie.";
+            return count switch
+            {
+                0 => $"Du siehst keine Route in dieser Kategorie. {(Others.Count > 0 ? "Gibt es andere, gilt deine Wahl auch für sie." : string.Empty)}".TrimEnd(),
+                1 => $"Eine Route gehört dazu. {(Others.Count > 0 ? rest : "Sie bleibt ohne Kategorie.")}",
+                _ => $"{count} Routen gehören dazu, auch die im Archiv. {rest}",
+            };
+        }
+    }
+
+    protected override void OnInitialized()
+        => _choices = [("", DrugRouteCategoryRules.NoCategory), .. Others.Select(c => (c.Id, c.Name))];
+
+    private Task<bool> SaveAsync() => Run(string.IsNullOrEmpty(_target) ? null : _target);
+}

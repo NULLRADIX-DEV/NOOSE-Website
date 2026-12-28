@@ -6,6 +6,7 @@
 @using NOOSE_Website.Models.Records
 @implements IFileRecordKind<DrugRoute, RouteRecordData>
 @inject IDrugRouteService RouteService
+@inject IDrugRouteCategoryService Categories
 @inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -19,6 +20,19 @@
     private static readonly DrugRouteBody EmptyBody = new(null, null, null);
     private DrugRouteBody _body = EmptyBody;
     private bool _bodyLoaded;
+    private IReadOnlyList<(string Key, string Label)> _choices = [("", "Noch keine")];
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    // only who may write picks one
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateTask).User;
+        if (user.MayWrite())
+        {
+            _choices = [("", "Noch keine"), .. (await Categories.GetAsync(ViewerScope.From(user))).Categories.Select(c => (c.Id, c.Name))];
+        }
+    }
 
     public string EntityType => nameof(DrugRoute);
     public string Noun => "Route";
@@ -270,10 +284,11 @@
                              Changed="args.Changed" Notices="args.Notices" />
     };
 
-    private static IReadOnlyList<DetailRow<DrugRouteField>> Rows(DrugRoute record, RoutePicture picture) =>
+    private IReadOnlyList<DetailRow<DrugRouteField>> Rows(DrugRoute record, RoutePicture picture) =>
     [
         new(DrugRouteField.Designation, DrugRouteFieldDisplay.Label(DrugRouteField.Designation), record.Designation,
             Optional: false, WritersOnly: true),
+        new(DrugRouteField.Category, DrugRouteFieldDisplay.Label(DrugRouteField.Category), picture.Category, _choices),
         new(DrugRouteField.Substance, DrugRouteFieldDisplay.Label(DrugRouteField.Substance), record.Substance),
         // the faction is picked in the editor
         new(null, DrugRouteFieldDisplay.Label(DrugRouteField.Faction), picture.FactionWord),

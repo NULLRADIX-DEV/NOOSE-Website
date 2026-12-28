@@ -131,6 +131,9 @@ else
     /// <summary>Lets the page renew section inputs.</summary>
     [Parameter] public EventCallback Opening { get; set; }
 
+    /// <summary>Tells the page which section is asked for, on every switch.</summary>
+    [Parameter] public EventCallback<string?> Switched { get; set; }
+
     /// <summary>A neighbouring page listed after the first section; the shell draws it as a plain link.</summary>
     [Parameter] public PageSection? Linked { get; set; }
 
@@ -171,6 +174,7 @@ else
         {
             await Opening.InvokeAsync();
             SetActive(QueryState.Read(Nav, "tab"));
+            await Switched.InvokeAsync(_activeSlug);
             StateHasChanged();
         });
 
@@ -294,6 +298,7 @@ else
     {
         await Opening.InvokeAsync();
         SetActive(slug);
+        await Switched.InvokeAsync(slug);
         await QueryState.WriteAsync(JS, Nav, ("tab", slug));
         try
         {

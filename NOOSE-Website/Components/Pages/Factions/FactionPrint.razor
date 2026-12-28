@@ -189,11 +189,11 @@ else
             <section>
                 <h2>Routen</h2>
                 <table class="druck-tabelle">
-                    <thead><tr><th>Bezeichnung</th><th>Aktenzeichen</th><th>Ware</th><th>Stationen</th></tr></thead>
+                    <thead><tr><th>Bezeichnung</th><th>Aktenzeichen</th><th>Kategorie</th><th>Ware</th><th>Stationen</th></tr></thead>
                     <tbody>
                         @foreach (var d in _routes)
                         {
-                            <tr><td>@d.Designation@(d.IsArchived ? " (archiviert)" : "")</td><td>@d.CaseNumber</td><td>@(d.Substance ?? "—")</td><td>@d.Stations.Count</td></tr>
+                            <tr><td>@d.Designation@(d.IsArchived ? " (archiviert)" : "")</td><td>@d.CaseNumber</td><td>@(d.Category?.Name ?? "—")</td><td>@(d.Substance ?? "—")</td><td>@d.Stations.Count</td></tr>
                         }
                     </tbody>
                 </table>

@@ -469,7 +469,7 @@ public static partial class DossierContextBuilder
 
     static async Task<DossierContext?> BuildDrugRouteAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
     {
-        var r = await db.DrugRoutes.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var r = await db.DrugRoutes.AsNoTracking().Include(x => x.Category).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (r is null)
         {
             return null;
@@ -480,6 +480,7 @@ public static partial class DossierContextBuilder
         sb.AppendLine("Route");
         Line(sb, "Aktenzeichen", r.CaseNumber);
         Line(sb, "Bezeichnung", r.Designation);
+        Line(sb, "Kategorie", r.Category?.Name);
         Line(sb, "Ware", r.Substance);
         Line(sb, "Einstufung", ClassificationDisplay.Name(r.Classification));
         Line(sb, "Freigabestufe", Secrecy(r.SecrecyLevel));
@@ -708,7 +709,7 @@ public static partial class DossierContextBuilder
         await AppendAgentsAsync(sb, db,
             db.CaseAgents.AsNoTracking().Where(x => x.CaseId == id)
                 .Select(x => new AgentProj { AgentId = x.AgentId, Flag = x.IsCaseLead }),
-            "Fallführer", ct);
+            "Vorgangsleitung", ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Case), id, includeClassificationHistory: true, view, ct);
         return new DossierContext($"{c.Title} ({c.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(c.SecrecyLevel), Level: c.SecrecyLevel);

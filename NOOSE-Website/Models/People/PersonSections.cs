@@ -54,7 +54,7 @@ public static class PersonSections
         new("orte", "Bekannte Orte", "Orte", c => Released(c, "steckbrief"), c => $"Wo trifft man {Short(c)} an?"),
         new("ueberwachung", "Überwachung", "Orte", c => Released(c, "ueberwachung"), _ => "Was haben wir beobachtet?"),
         // routes stand with the memberships on the record
-        new("drogenrouten", "Drogenrouten", "Orte", c => c.HasDrugRoutes && Released(c, "zugehoerigkeit"),
+        new("drogenrouten", "Routen", "Orte", c => c.HasDrugRoutes && Released(c, "zugehoerigkeit"),
             c => $"Auf welchen Routen taucht {Short(c)} auf?"),
 
         new("historie", "Zeitstrahl", "Verlauf", c => Released(c, "historie"), _ => "Was ist der Reihe nach passiert?"),

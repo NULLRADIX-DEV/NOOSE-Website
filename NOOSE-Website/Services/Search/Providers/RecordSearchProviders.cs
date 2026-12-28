@@ -409,6 +409,7 @@ public sealed class DrugRouteSearchProvider(IDbContextFactory<AppDbContext> dbFa
             var s = query.Text;
             q = q.Where(r => r.Designation.Contains(s) || r.CaseNumber.Contains(s)
                 || (r.Substance != null && r.Substance.Contains(s))
+                || (r.Category != null && r.Category.Name.Contains(s))
                 || (r.Description != null && r.Description.Contains(s))
                 || (r.Findings != null && r.Findings.Contains(s))
                 || (r.Remarks != null && r.Remarks.Contains(s)));
@@ -422,11 +423,11 @@ public sealed class DrugRouteSearchProvider(IDbContextFactory<AppDbContext> dbFa
             return hits;
         }
         var raw = await Visible(db, query).OrderByDescending(r => r.ModifiedAt ?? r.CreatedAt).Take(query.FuzzyCandidates)
-            .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.Substance, r.Description, r.Findings, r.Remarks })
+            .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.Substance, Category = r.Category!.Name, r.Description, r.Findings, r.Remarks })
             .ToListAsync(cancellationToken);
         var candidates = raw.Select(x => new SearchProviderKit.Candidate(x.Id, x.Designation, x.CaseNumber, x.Description ?? string.Empty,
             query.Deep
-                ? TextSimilarity.Tokens(x.Designation, x.CaseNumber, x.Substance, x.Description, x.Findings, x.Remarks)
+                ? TextSimilarity.Tokens(x.Designation, x.CaseNumber, x.Substance, x.Category, x.Description, x.Findings, x.Remarks)
                 : TextSimilarity.Tokens(x.Designation, x.CaseNumber)));
         return SearchProviderKit.FuzzySupplement(nameof(DrugRoute), hits, query, candidates);
     }

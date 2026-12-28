@@ -616,6 +616,7 @@ public partial class DemoDataService
         var existing = (await db.DrugRoutes.IgnoreQueryFilters().Select(r => r.Designation).ToListAsync(ct))
             .Select(DrugRouteRules.Key)
             .ToHashSet();
+        var categories = await db.DrugRouteCategories.ToDictionaryAsync(c => c.Name, c => c.Id, ct);
         var added = 0;
         foreach (var spec in DemoDataSeed.DrugRoutes)
         {
@@ -628,6 +629,7 @@ public partial class DemoDataService
                 CaseNumber = await caseNumbers.NextAsync(db, "DR", ct),
                 Designation = spec.Designation,
                 Substance = spec.Substance,
+                CategoryId = spec.Category is { } category ? categories.GetValueOrDefault(category) : null,
                 Description = spec.Description,
                 Findings = spec.Findings,
                 FactionId = factions.TryGetValue(spec.Faction, out var faction) ? faction.Id : null,

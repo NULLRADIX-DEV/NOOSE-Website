@@ -435,6 +435,7 @@ public sealed class RecordCommands(
         var detail = await drugRoutes.GetDetailAsync(route.Id, call.Scope, call.Ct);
         parts.Add(DiscordCards.Text(DiscordCards.Fields(
             ("Aktenzeichen", route.CaseNumber),
+            ("Kategorie", route.Category is { } category ? DiscordCards.Inline(category.Name, 60) : null),
             ("Ware", DiscordCards.Inline(route.Substance, 60)),
             ("Stationen", route.Stations.Count == 0 ? null : string.Join(" → ", route.Stations
                 .OrderBy(s => s.SortOrder).Take(8).Select(s => DiscordCards.Inline(s.Location, 40)))),

@@ -76,6 +76,14 @@ public class Bewerbung : IAuditable, ISoftDelete
     [Column("VorgangId")]
     public string? LinkedCaseId { get; set; }
 
+    /// <summary>Set while the decision keeps the case closed; equals the completion time it wrote there.</summary>
+    [Column("VorgangGeschlossenAm")]
+    public DateTime? CaseClosedAt { get; set; }
+
+    /// <summary>Status the case goes back to when the decision is taken back.</summary>
+    [Column("VorgangStatusVorher")]
+    public CaseStatus? CaseStatusBefore { get; set; }
+
     [Column("SicherheitBestanden")]
     public bool? SecurityCheckPassed { get; set; }
 

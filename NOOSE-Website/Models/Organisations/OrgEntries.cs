@@ -97,7 +97,7 @@ public static class OrgEntries
                 r.IsArchived ? "Archiviert" : null,
                 string.Join(", ", new[]
                 {
-                    r.CaseNumber, r.Substance,
+                    r.CaseNumber, r.Category?.Name, r.Substance,
                     r.Stations.Count == 0 ? null : r.Stations.Count == 1 ? "1 Station" : $"{r.Stations.Count} Stationen",
                     DocumentClassificationRules.IsRestricted(r.SecrecyLevel) ? "Verschlusssache" : null,
                 }.Where(x => !string.IsNullOrWhiteSpace(x))),
