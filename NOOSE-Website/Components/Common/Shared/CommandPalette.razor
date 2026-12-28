@@ -17,6 +17,7 @@
 
 @* opened and closed by app.js *@
 <dialog id="sprung" aria-label="Alles durchsuchen" @ref="_dialog">
+    <canvas aria-hidden="true"></canvas>
     <label class="visually-hidden" for="sprung-q">Suchbegriff</label>
     <input id="sprung-q" type="search" autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
            role="combobox" aria-autocomplete="list" aria-controls="sprung-liste"
@@ -208,7 +209,7 @@
                 .ToList();
             var favRoutes = prefs.Favorites.Select(f => f.Route).ToHashSet(StringComparer.Ordinal);
             _recents = prefs.Recents
-                .Where(r => !favRoutes.Contains(r.Route))
+                .Where(r => !favRoutes.Contains(r.Route) && !NavCatalog.IsRetired(r.Route))
                 .Take(8)
                 .Select(r => new PaletteItem(r.Label, null, r.Icon, r.Route, PaletteKind.Recent))
                 .ToList();

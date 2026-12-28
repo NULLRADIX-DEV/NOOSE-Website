@@ -30,12 +30,24 @@ export function unregisterCommandPalette() {
 // native search dialog
 export function openSearch(dialog) {
     if (!dialog) { return; }
-    if (!dialog.open) { dialog.showModal(); }
+    if (!dialog.open) {
+        dialog.showModal();
+        turnGlobe(dialog);
+    }
     // backdrop closes
     dialog.onclick = (e) => { if (e.target === dialog) { dialog.close(); } };
     const input = dialog.querySelector('input');
     input.value = '';
     input.focus();
+}
+
+// runs while the dialog is open
+async function turnGlobe(dialog) {
+    const canvas = dialog.querySelector('canvas');
+    if (!canvas) { return; }
+    const { turn } = await import('./nr/globus.js');
+    if (!dialog.open) { return; }
+    dialog.addEventListener('close', turn(canvas), { once: true });
 }
 
 export function closeSearch(dialog) {
