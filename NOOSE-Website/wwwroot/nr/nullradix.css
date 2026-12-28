@@ -1656,9 +1656,8 @@ html:has(.nr) .mud-input-number-control .mud-input input { padding-right: 5rem; 
 }
 @media (pointer: coarse) { :where(.nr) .menu > div > :is(a, button), :where(.nr) .menu > div > section > :is(a, button) { min-height: 2.75rem; } }
 /* wider panels with more than words in them */
-:where(.nr) .menu > div:is(#ich, #neues) { width: 20rem; }
-:where(.nr) .menu > div:is(#neues, #favoriten) > :is(a, button) { white-space: normal; }
-:where(.nr) .menu > div#neues > :is(a, button) { padding-block: 0.4rem; }
+:where(.nr) .menu > div#ich { width: 20rem; }
+:where(.nr) .menu > div#favoriten > :is(a, button) { white-space: normal; }
 
 /* sliders: the line, the part behind, the grip under the finger */
 :where(.nr) .regler { --rand: 14px; touch-action: none; }
@@ -1781,3 +1780,29 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
     :where(.nr) #marke-abbruch { flex: 1 0 55%; margin-left: 0; }
     :where(.nr) #marke-sichern { padding: 0 1.25rem; }
 }
+
+/* the notifications behind the header: head and foot stand, the list between them scrolls; a white dot marks what is new */
+:where(.nr) .menu > div#neues { width: min(27rem, calc(100vw - 1rem)); padding: 0; overflow: hidden; }
+:where(.nr) .menu > div#neues:popover-open { display: flex; flex-direction: column; }
+:where(.nr) #neues > header { display: flex; flex: none; align-items: baseline; gap: 0.75rem; min-height: 0; padding: 1.125rem 1.5rem 0.875rem; }
+:where(.nr) #neues h2 { margin: 0; color: var(--near); font: 560 1.5rem/1.1 var(--display); letter-spacing: -0.02em; }
+:where(.nr) #neues > header span { color: var(--near); font-size: 0.9375rem; font-weight: 600; }
+:where(.nr) #neues > header button { min-height: 0; margin-left: auto; padding: 0; font-size: 0.9375rem; }
+:where(.nr) #neues > p { min-height: 0; margin: 0; padding: 0.5rem 1.5rem 1.75rem; color: var(--muted); font-size: 1rem; }
+:where(.nr) #neues > ol { display: block; flex: 0 1 auto; min-height: 0; max-height: min(34rem, 66vh); margin: 0; padding: 0 0.75rem 0.75rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; outline: none; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) #neues .tageskopf { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.75rem 0.35rem; border: 0; }
+:where(.nr) #neues .tageskopf:first-child { padding-top: 0.25rem; }
+:where(.nr) #neues .tageskopf::after { content: ""; flex: 1; height: 3px; background: radial-gradient(circle, var(--far) 1px, transparent 1.4px) 0 50% / 7px 3px repeat-x; }
+:where(.nr) #neues h3 { margin: 0; color: var(--muted); font: 600 0.8125rem/1.4 var(--body); }
+:where(.nr) #neues li > :is(a, button) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 1rem; width: 100%; padding: 0.6rem 0.75rem 0.65rem 1.75rem; border: 0; border-radius: 8px; background: none; color: var(--muted); text-align: left; text-decoration: none; transition: background-color var(--fast) var(--ease); }
+:where(.nr) #neues li > :is(a, button):is(:hover, :focus-visible) { background: color-mix(in oklab, var(--near) 7%, transparent); }
+:where(.nr) #neues .was { display: -webkit-box; grid-column: 1 / -1; overflow: hidden; color: inherit; font-size: 1rem; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+:where(.nr) #neues .art, :where(.nr) #neues time { color: var(--mid); font-size: 0.875rem; line-height: 1.4; }
+:where(.nr) #neues .art { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.nr) #neues time { font-variant-numeric: tabular-nums; }
+:where(.nr) #neues .neu .was { color: var(--near); font-weight: 600; }
+:where(.nr) #neues .neu :is(.art, time) { color: var(--muted); font-weight: 400; }
+:where(.nr) #neues .neu > ::before { content: ""; position: absolute; top: 1.05rem; left: 0.65rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--near); }
+:where(.nr) #neues > footer { flex: none; min-height: 0; padding: 0.875rem 1.5rem 1rem; border-top: 1px solid var(--line); }
+:where(.nr) #neues > footer a { color: var(--near); font-size: 0.9375rem; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) #neues > footer a:hover { text-decoration-color: var(--near); }
