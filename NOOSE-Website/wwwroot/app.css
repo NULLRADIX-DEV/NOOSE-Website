@@ -2343,111 +2343,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     min-width: 0;
 }
 
-/* evidence tiles */
-.asservat-raster {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr));
-    gap: 12px;
-}
-
-.asservat-kachel {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 10px;
-    border: 1px solid var(--mud-palette-lines-default);
-    cursor: pointer;
-    transition: border-color var(--noose-dauer) ease;
-}
-
-    .asservat-kachel:hover {
-        border-color: var(--mud-palette-primary);
-    }
-
-.asservat-kachel:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
-    outline-offset: 2px;
-}
-
-.asservat-kachel-gewaehlt {
-    border-color: var(--mud-palette-primary);
-    background: var(--mud-palette-action-default-hover);
-}
-
-.asservat-kachel-bild {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    aspect-ratio: 4 / 3;
-    border-radius: 6px;
-    background: var(--mud-palette-background-gray);
-    overflow: hidden;
-}
-
-    .asservat-kachel-bild img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-    }
-
-    .asservat-kachel-bild .asservat-kachel-symbol {
-        width: 44%;
-        height: 44%;
-        color: var(--mud-palette-primary-lighten);
-        opacity: .85;
-    }
-
-.asservat-kachel-name {
-    overflow: hidden;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* category ellipsises */
-.asservat-kachel-fuss {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-    .asservat-kachel-fuss > .noose-pille {
-        flex: none;
-    }
-
-.asservat-kachel-kategorie {
-    overflow: hidden;
-    color: var(--mud-palette-text-secondary);
-    font-size: .75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Inert marker, not a checkbox: the tile owns the click, so this must not be a second target. */
-.asservat-kachel-haken {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    z-index: 1;
-    pointer-events: none;
-    line-height: 0;
-    padding: 2px;
-    border-radius: 4px;
-    background: var(--mud-palette-surface);
-}
-
-.asservat-aktionsleiste {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    /* pulls into the rail pane's pa-4 so nothing scrolls through the gap below the bar */
-    margin-bottom: -1rem;
-    padding: 0.5rem 0.5rem 1.5rem;
-    border-top: 1px solid var(--mud-palette-divider);
-}
-
 /* search result snippet: two lines, so a content hit shows the context around the match */
 .suche-snippet {
     display: -webkit-box;
@@ -2465,7 +2360,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     padding: 0 1px;
 }
 
-/* selection bar on /suche: no rail pane here, so none of the evidence bar's negative margin */
+/* selection bar on /suche */
 .auswahl-aktionsleiste {
     position: sticky;
     bottom: 0;
@@ -5896,11 +5791,6 @@ button.noose-zeile {
 
     .noose-bewerbung-kopf .noose-kennzahlen > div {
         padding: 8px;
-    }
-
-    .asservat-raster {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
     }
 }
 

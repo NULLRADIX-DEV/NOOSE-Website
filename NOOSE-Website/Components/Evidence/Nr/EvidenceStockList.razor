@@ -1,0 +1,176 @@
+@* The stock of the evidence room: one row per item; adding and clearing under "Mehr". *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
+@implements IRecordListKind<EvidenceItemDisplay, EvidenceStockFilter, EvidenceItemDisplay>
+@inject IEvidenceService Evidence
+@inject IProfileSuggestionService SuggestionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (_rows is null)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else
+{
+    var rows = _rows;
+    <RecordListPage @key="_round" TRow="EvidenceItemDisplay" TFilter="EvidenceStockFilter" TExtras="EvidenceItemDisplay" Kind="this"
+                    Title="Was liegt in der Kammer?" Placeholder="Gegenstand suchen" Pages="EvidenceRoomSections.Pages(false)"
+                    FirstText="Erfasse den ersten Eintrag. Neue Gegenstände legt er selbst an.">
+        <Lead>
+            @EvidenceStock.Sentence(rows) Schwarzgeld und Grüngeld bucht die <a href="/kasse">Kasse</a>.
+        </Lead>
+        <Actions Context="list">
+            @if (_mayWrite)
+            {
+                <a class="knopf zwei" href="/asservatenkammer/eintrag/neu">Neuer Eintrag</a>
+            }
+            <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
+                <MoreMenu Down="true">
+                    @if (_mayClear)
+                    {
+                        var category = CategoryIn(list.Filters);
+                        var nothing = rows.Count == 0;
+                        <a href="/asservatenkammer/item/neu">Neuer Gegenstand</a>
+                        <button type="button" disabled="@nothing" @onclick="() => ClearAsync(null, category)">@ClearLabel(category)</button>
+                        <button type="button" disabled="@nothing" @onclick="() => ClearAsync([], null)">Einzelne auswählen und räumen</button>
+                    }
+                    <a href="/papierkorb?tab=asservate-items">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private List<EvidenceItemDisplay>? _rows;
+    private IReadOnlyList<string> _categories = [];
+    private ClaimsPrincipal _user = default!;
+    private bool _mayWrite;
+    private bool _mayClear;
+    // a booking draws the list anew
+    private int _round;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayWrite();
+        _mayClear = _user.IsLeadership() && _user.MayWrite();
+        _categories = await SuggestionService.GetAsync(SuggestionType.EvidenceCategory);
+        _rows = await Evidence.GetItemsAsync();
+    }
+
+    private static string? CategoryIn((string Name, string? Value)[] filters)
+        => EvidenceStock.CategoryOf(filters.FirstOrDefault(f => f.Name == "kategorie").Value);
+
+    private static string ClearLabel(string? category)
+        => category is null ? "Kammer räumen" : $"„{EvidenceCategories.Label(category)}“ räumen";
+
+    private async Task ClearAsync(IReadOnlyCollection<string>? preselected, string? category)
+    {
+        var outcome = await EvidenceClearingDialog.ShowAsync(DialogService, _user, preselected, category);
+        if (outcome is null)
+        {
+            return;
+        }
+        var result = outcome.Result;
+        _rows = await Evidence.GetItemsAsync();
+        _round++;
+
+        if (!result.Booked)
+        {
+            Snackbar.Add("Nichts zu räumen, die ausgewählten Gegenstände standen bereits auf 0.", Severity.Warning);
+            return;
+        }
+
+        var parts = new List<string>();
+        if (result.ClearedItems > 0)
+        {
+            parts.Add($"{result.ClearedItems} Gegenstände entnommen ({result.ClearedPieces} Stück)");
+        }
+        if (result.CorrectedItems > 0)
+        {
+            parts.Add($"{result.CorrectedItems} negative Bestände korrigiert (+{result.CorrectedPieces} Stück)");
+        }
+        if (result.SkippedItems > 0)
+        {
+            parts.Add($"{result.SkippedItems} übersprungen");
+        }
+        // scope comes from the sheet, not from this list's filter
+        Snackbar.Add($"{outcome.Scope}: {string.Join(", ", parts)}.", Severity.Success);
+    }
+
+    public string EntityType => nameof(EvidenceItem);
+    public string Plural => "Gegenstände";
+    public string NoneFound => "Dazu liegt nichts in der Kammer";
+    public string NoneReleased => "Für Ihre Behörde ist die Kammer nicht freigegeben.";
+
+    public (string Title, string Text)? NothingAtAll(bool partner)
+    {
+        if (_rows is not { } rows || rows.Any(r => r.OnHand != 0))
+        {
+            return null;
+        }
+        return rows.Count == 0
+            ? ("Noch keine Gegenstände", "Erfasse den ersten Eintrag. Neue Gegenstände legt er selbst an.")
+            : ("Kammer ist leer", $"Alle {rows.Count} Gegenstände stehen auf Bestand 0. Unter „Auch leere“ siehst du sie.");
+    }
+
+    public IReadOnlyList<ListPreset> Orders => EvidenceStock.Orders;
+    public string KnownOrder(string? key) => EvidenceStock.KnownOrder(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => [new ListSort(order, false)];
+    public EvidenceStockFilter Everything => new();
+    public IReadOnlyList<FilterPreset<EvidenceStockFilter>> PresetsFor(bool partner) => EvidenceStock.Presets;
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(EvidenceStockFilter filter) =>
+    [
+        ("kategorie", EvidenceStock.CategoryKey(filter.Category)),
+        ("leere", filter.ShowZero ? "1" : null),
+    ];
+
+    public EvidenceStockFilter ReadFilter(string query, ClaimsPrincipal user)
+        => new(EvidenceStock.CategoryOf(QueryState.Read(query, "kategorie")), QueryState.Read(query, "leere") == "1");
+
+    public async Task<EvidenceStockFilter?> PickAsync(EvidenceStockFilter current, ClaimsPrincipal user)
+        => await EvidenceFilterDialog.ShowAsync(DialogService, _categories, current.Category, current.ShowZero) is { } picked
+            ? new EvidenceStockFilter(picked.Category, picked.ShowZero)
+            : null;
+
+    public string? PrefetchKey(EvidenceStockFilter filter, ListRequest request) => null;
+
+    public Task<ListPage<EvidenceItemDisplay>> GetPageAsync(EvidenceStockFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+    {
+        var all = Filtered(filter, request);
+        return Task.FromResult(new ListPage<EvidenceItemDisplay>(
+            all.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(), all.Count));
+    }
+
+    public Task<IReadOnlyList<EvidenceItemDisplay>> GetExportAsync(EvidenceStockFilter filter, ListRequest request, ViewerScope scope)
+        => Task.FromResult(Filtered(filter, request));
+
+    private IReadOnlyList<EvidenceItemDisplay> Filtered(EvidenceStockFilter filter, ListRequest request)
+        => EvidenceStock.Ordered((_rows ?? []).Where(r => EvidenceStock.Matches(r, filter, request.Search)),
+            request.Sorts.Count > 0 ? request.Sorts[0].Key : EvidenceStock.DefaultOrder);
+
+    public string IdOf(EvidenceItemDisplay row) => row.Item.Id;
+
+    public Task<IReadOnlyDictionary<string, EvidenceItemDisplay>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<string, EvidenceItemDisplay>>(new Dictionary<string, EvidenceItemDisplay>());
+
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
+    {
+        var counts = EvidenceStock.Presets.ToDictionary(p => p.Key,
+            p => (_rows ?? []).Count(r => EvidenceStock.Matches(r, p.Filter, null)), StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlyDictionary<string, int>>(counts);
+    }
+
+    public RowView ToView(EvidenceItemDisplay row, EvidenceItemDisplay? extras, bool partner) => EvidenceStock.View(row);
+}

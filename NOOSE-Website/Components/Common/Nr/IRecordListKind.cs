@@ -44,6 +44,9 @@ public interface IRecordListKind<TRow, TFilter, TExtras> where TFilter : class, 
 
     TFilter ReadFilter(string query, ClaimsPrincipal user);
 
+    /// <summary>False where the side list holds every filter.</summary>
+    bool HasDetailedFilter => true;
+
     /// <summary>"Genauer filtern"; null when closed without a choice.</summary>
     Task<TFilter?> PickAsync(TFilter current, ClaimsPrincipal user);
 

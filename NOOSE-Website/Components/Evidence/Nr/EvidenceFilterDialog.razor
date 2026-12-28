@@ -1,0 +1,66 @@
+@* "Genauer filtern" of the two lists of the evidence room: the category, on the stock also empty items. *@
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    <ChoiceChips Label="Kategorie" Choices="Choices" @bind-Value="_category" />
+    @if (ShowZero is not null)
+    {
+        <label class="gruppe um">
+            <span class="t">Auch leere zeigen</span>
+            <input class="schalter" type="checkbox" role="switch" @bind="_showZero" />
+        </label>
+    }
+</FormSheet>
+
+@code {
+    private const string All = "*";
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Categories { get; set; } = [];
+
+    [Parameter] public string? Category { get; set; }
+
+    /// <summary>Set on the stock list only.</summary>
+    [Parameter] public bool? ShowZero { get; set; }
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<string?, bool> Picked { get; set; } = default!;
+
+    private string _category = All;
+    private bool _showZero;
+
+    private IReadOnlyList<(string Key, string Label)> Choices =>
+    [
+        (All, "Alle"),
+        .. Categories.Select(c => (c, c)),
+        (EvidenceStock.NoCategoryKey, "Ohne Kategorie"),
+    ];
+
+    protected override void OnInitialized()
+    {
+        _category = EvidenceStock.CategoryKey(Category) ?? All;
+        _showZero = ShowZero == true;
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Picked(_category == All ? null : EvidenceStock.CategoryOf(_category), _showZero);
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null when cancelled.</summary>
+    public static async Task<(string? Category, bool ShowZero)?> ShowAsync(IDialogService dialog, IReadOnlyList<string> categories,
+        string? category, bool? showZero)
+    {
+        (string? Category, bool ShowZero)? picked = null;
+        Action<string?, bool> take = (chosen, zero) => picked = (chosen, zero);
+        var parameters = new DialogParameters<EvidenceFilterDialog>
+        {
+            { x => x.Categories, categories },
+            { x => x.Category, category },
+            { x => x.ShowZero, showZero },
+            { x => x.Picked, take },
+        };
+        var reference = await dialog.ShowAsync<EvidenceFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

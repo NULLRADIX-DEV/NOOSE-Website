@@ -17,8 +17,13 @@
     </Actions>
 </ListHead>
 
+@if (Lead is not null)
+{
+    <p class="stand">@Lead</p>
+}
+
 <ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
-             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
+             OrderChanged="OrderAsync" OpenDetailed="Detailed" />
 
 <RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
             QueryKey="@($"{_filter}|{Version}")" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
@@ -40,6 +45,9 @@
     /// <summary>A new value draws the rows again.</summary>
     [Parameter] public string? Version { get; set; }
 
+    /// <summary>A sentence about the whole list, below the search.</summary>
+    [Parameter] public RenderFragment? Lead { get; set; }
+
     /// <summary>Buttons beside the search field.</summary>
     [Parameter, EditorRequired] public RenderFragment<RecordListHandle<TRow>> Actions { get; set; } = default!;
 
@@ -56,6 +64,9 @@
     private bool _fresh = true;
 
     private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(Kind.PresetsFor(_partner), _counts);
+
+    // no button where the side list already holds every filter
+    private EventCallback Detailed => Kind.HasDetailedFilter ? EventCallback.Factory.Create(this, FilterAsync) : default;
 
     private string Preset => FilterPresets.KeyOf(Kind.PresetsFor(_partner), _filter) ?? ListFilters.CustomKey;
 

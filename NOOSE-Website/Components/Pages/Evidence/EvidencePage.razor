@@ -1,35 +1,28 @@
 @page "/asservatenkammer"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Evidence.Nr
+@inject NavigationManager Nav
 
 <PageTitle>Asservatenkammer · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Inventory2"
-            Title="Asservatenkammer"
-            Subtitle="Ein- und Auslagerung von Gegenständen mit Bestand, Bild und Besitzer." />
+@if (Tab == EvidenceRoomSections.EntriesTab)
+{
+    <EvidenceLedgerList />
+}
+else
+{
+    <EvidenceStockList />
+}
 
-<MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-    Schwarzgeld und Grüngeld werden nicht hier, sondern in der <MudLink Href="/kasse" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
-</MudAlert>
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
-<RecordSectionRail>
-    <RecordSection Slug="bestand" Label="Bestand" Icon="@Icons.Material.Filled.Inventory2">
-        <EvidenceItemsPanel />
-    </RecordSection>
-    <RecordSection Slug="eintraege" Label="Einträge" Icon="@Icons.Material.Filled.ReceiptLong">
-        <EvidenceEntriesPanel />
-    </RecordSection>
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="trash">
-        <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete">
-            <MudStack Spacing="6">
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Gelöschte Items</MudText>
-                    <TrashPanel Kind="asservate-items" />
-                </div>
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Gelöschte Einträge</MudText>
-                    <TrashPanel Kind="asservate-eintraege" />
-                </div>
-            </MudStack>
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+    protected override void OnParametersSet()
+    {
+        // the bin moved to the shared one, which checks its own rights
+        if (Tab == EvidenceRoomSections.TrashTab)
+        {
+            Nav.NavigateTo("/papierkorb?tab=asservate-items", replace: true);
+        }
+    }
+}

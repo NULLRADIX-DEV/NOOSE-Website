@@ -493,6 +493,11 @@ html:has(.nr) body { background: none; }
 :where(.nr) .schreiben { align-items: flex-end; }
 :where(.nr) .schreiben > div { flex: 1; min-width: 0; }
 
+/* evidence room and warrants */
+:where(.nr) :is(.lead, .stand) a { color: var(--near); text-underline-offset: 0.3em; }
+:where(.nr) .reihe > .feld.menge { flex: 0 0 6rem; }
+:where(.nr) .bilder { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-top: 1rem; }
+
 /* a ticking time keeps its width */
 :where(.nr) .restzeit { display: inline-block; min-width: 10ch; font-variant-numeric: tabular-nums; }
 
