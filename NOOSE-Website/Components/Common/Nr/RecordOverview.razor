@@ -11,7 +11,7 @@
 <div data-geladen="@(Loaded ? "true" : "false")">
     <Chapter View="@(new ChapterView("ueberblick", "Überblick", Scene: topic?.Scene ?? Scene))" Number="0" Start="true"
              Preview="@(topic is { Latest: true } && rows is { Count: > 0 } ? rows[0].Row.Preview : null)">
-        <h1 class="anker">@Name</h1>
+        <h1 class="anker @(OverviewTopics.Long(Name) ? "lang" : null)">@Name</h1>
         @if (!string.IsNullOrWhiteSpace(Summary))
         {
             <p class="kern">@Summary</p>
@@ -142,6 +142,9 @@
         {
             <span class="t">@row.Title</span>
         }
-        <span class="m">@row.End</span>
+        @if (!string.IsNullOrWhiteSpace(row.End))
+        {
+            <span class="m">@row.End</span>
+        }
     };
 }

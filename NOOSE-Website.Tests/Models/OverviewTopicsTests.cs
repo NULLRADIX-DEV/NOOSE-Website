@@ -44,6 +44,8 @@ public sealed class OverviewTopicsTests
         Assert.Equal(["Haftbefehl läuft ab", "Drei neue Einträge", "Ausschreibung beantragt", "Stand: Veraltet", "Halter ermitteln"],
             topic.Entries!.Select(e => e.Title));
         Assert.Equal(["Dringend", "Neu", "Offen", "Offen", null], topic.Entries!.Select(e => e.Meta));
+        // what it is about stands in the line itself
+        Assert.Equal("Noch nicht vollstreckt", OverviewTopics.Row(topic.Entries![0]).End);
         Assert.All(topic.Entries!, e => Assert.NotNull(e.Scene));
         Assert.Null(OverviewTopics.Waiting(null, [], null).Entries);
         Assert.Empty(OverviewTopics.Waiting([], [], null).Entries!);

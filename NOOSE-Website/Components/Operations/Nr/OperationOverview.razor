@@ -93,7 +93,7 @@
         {
             if (Shows(OperationSections.Log))
             {
-                return Data.Log is { } log ? OperationEntries.Log(log, OperationEntries.ChapterLimit) : null;
+                return Data.Log is { } log ? OperationEntries.Recent(log) : null;
             }
             if (Shows(OperationSections.Timeline))
             {

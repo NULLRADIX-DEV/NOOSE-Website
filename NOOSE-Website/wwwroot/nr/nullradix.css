@@ -456,6 +456,14 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
 :where(.nr) .knapp .d.alarm { justify-self: start; padding: 0.15rem 0.6rem; color: var(--void); }
 :where(.nr) .start .taten .taten { margin-top: 0; }
 :where(.nr) .start .taten:not(:has(> *)) { display: none; }
+/* on a wide screen the name of a line goes first, the word at its end takes what is left */
+@media (min-width: 56.0625rem) {
+    :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, auto) minmax(5.5rem, 1fr); }
+    :where(.nr) .knapp .eintrag:not(:has(.m)) { grid-template-columns: 6.5rem minmax(0, 1fr); }
+    :where(.nr) .knapp .m { max-width: none; }
+    :where(.nr) .sichten button { min-height: 2.25rem; }
+}
+@media (min-width: 56.0625rem) and (min-height: 53.01rem) { :where(.nr) .start h1.lang { font-size: 4rem; line-height: 0.95; } }
 /* two more lines of the profile where the window is high enough */
 @media (min-width: 56.0625rem) and (max-height: 60rem) { :where(.nr) .knapp li:nth-child(n+6) { display: none; } }
 /* logout posts a form that stands beside the menu */

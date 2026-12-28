@@ -13,7 +13,7 @@ public static class OverviewWalk
     public static async Task CheckAsync(IPage page, string[] topics, Func<string, Task> keep, string? urgent = null)
     {
         var order = await page.EvaluateAsync<string[]>("""
-            () => [...document.querySelectorAll('#inhalt .start > *')].map(e => e.className || e.getAttribute('role'))
+            () => [...document.querySelectorAll('#inhalt .start > *')].map(e => e.classList[0] || e.getAttribute('role'))
               .filter(c => ['anker', 'kern', 'fakten', 'sichten', 'tabpanel', 'taten'].includes(c))
             """);
         Assert.Equal(["anker", "kern", "fakten", "sichten", "tabpanel", "taten"], order);

@@ -184,6 +184,14 @@ public static class OperationEntries
         }).ToList();
     }
 
+    /// <summary>The newest reports for the overview: the kind at the end of the line, who and where on the stage.</summary>
+    public static List<EntryView> Recent(IReadOnlyList<OperationLogLine> lines, int take = ChapterLimit)
+        => Log(lines, take).Select(e =>
+        {
+            var words = (e.Sub ?? string.Empty).Split(", ", 2);
+            return e with { Sub = words[0], More = OverviewTopics.Sentences(e.More, words.Length > 1 ? words[1] : null) };
+        }).ToList();
+
     /// <summary>The preview of a protocol's first picture, else the crate.</summary>
     public static Scene ProtocolScene(EvidenceProtocolView protocol, int photo = 0)
         => protocol.Photos.Count > photo

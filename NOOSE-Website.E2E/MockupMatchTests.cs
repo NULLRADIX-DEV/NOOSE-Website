@@ -90,6 +90,8 @@ public sealed class MockupMatchTests(E2EFixture fixture)
             var expected = MockupValues.For(page);
             // the notice of the demo mode moves everything below it
             await browser.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+            // the template has short names, long ones are set smaller on purpose
+            await browser.EvaluateAsync("() => document.querySelector('main h1.lang')?.classList.remove('lang')");
             // as text, objects come with reference marks
             var raw = await browser.EvaluateAsync<string>(ReadScript, expected.Select(v => v.Selector).ToArray());
             var shown = JsonSerializer.Deserialize<Dictionary<string, ShownElement?>>(raw, _json)!;

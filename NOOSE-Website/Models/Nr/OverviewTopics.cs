@@ -35,6 +35,11 @@ public static class OverviewTopics
     private const int EndLimit = 26;
     private const int PreviewLimit = 280;
 
+    // longer names are set smaller
+    private const int NameLimit = 20;
+
+    public static bool Long(string name) => name.Length > NameLimit;
+
     public static int Limit(string key) => key == Profile ? ProfileLimit : RowLimit;
 
     /// <summary>The facts on top and the rest; <paramref name="first"/> names the labels that lead.</summary>
@@ -64,7 +69,7 @@ public static class OverviewTopics
         if (lines is not null)
         {
             entries = lines.OrderByDescending(l => l.Pressing)
-                .Select(l => new EntryView(l.Title, Word(l), More: l.Sub, Href: l.Href))
+                .Select(l => new EntryView(l.Title, Word(l), l.Sub, Href: l.Href))
                 .Concat(rest.Where(f => f.Urgent).Select(f => new EntryView($"{f.Label}: {f.Value}", "Offen", Href: f.Href)))
                 .Concat(tasks ?? [])
                 .ToList();
