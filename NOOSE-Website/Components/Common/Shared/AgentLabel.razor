@@ -1,7 +1,15 @@
 @* Codename with the real name beside it, for viewers allowed to see real names. Never on print pages. *@
 @inject IAgentRealNames RealNames
 
-@(string.IsNullOrWhiteSpace(Name) ? Fallback : Name)@if (_realName is not null)
+@if (Linked && !string.IsNullOrWhiteSpace(Name))
+{
+    <AgentLink Id="@AgentId" Name="@Name" />
+}
+else
+{
+    @(string.IsNullOrWhiteSpace(Name) ? Fallback : Name)
+}
+@if (_realName is not null)
 {
     <span class="mud-text-secondary" style="font-weight:normal;" title="Klarname"> · @_realName</span>
 }
@@ -15,6 +23,9 @@
 
     /// <summary>Text when no name is stored.</summary>
     [Parameter] public string Fallback { get; set; } = "System";
+
+    /// <summary>False where the label stands inside a link.</summary>
+    [Parameter] public bool Linked { get; set; } = true;
 
     private string? _realName;
 

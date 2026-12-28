@@ -14,7 +14,11 @@ public sealed record FileChapter(string Key, string Name, string Heading, Scene 
     string Empty, IReadOnlyList<SectionLink> Links, string? Lead = null);
 
 /// <summary>What the overview of a file shows, built from what the viewer may see.</summary>
-public sealed record FileView(Scene Scene, string Alias, string? Summary, IReadOnlyList<FactView> Facts);
+public sealed record FileView(Scene Scene, string Alias, string? Summary, IReadOnlyList<FactView> Facts)
+{
+    /// <summary>Agents named in the summary.</summary>
+    public IReadOnlyList<NamedAgent> Agents { get; init; } = [];
+}
 
 /// <summary>Turns what a file page has loaded into entries, counts and the search inside the record; plain text only.</summary>
 public static class FileRecordEntries

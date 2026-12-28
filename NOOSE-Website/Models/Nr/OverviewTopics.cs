@@ -58,7 +58,7 @@ public static class OverviewTopics
 
     /// <summary>Facts as lines of the profile.</summary>
     public static IEnumerable<EntryView> Lines(IEnumerable<FactView> facts)
-        => facts.Select(f => new EntryView(f.Value!, f.Label, Href: f.Href, Urgent: f.Urgent));
+        => facts.Select(f => new EntryView(f.Value!, f.Label, Href: f.Href, Urgent: f.Urgent) { Agents = f.Agents });
 
     /// <summary>"Zuletzt passiert"; <paramref name="scene"/> stands on the stage before an entry is pointed at.</summary>
     public static OverviewTopic Happened(IReadOnlyList<EntryView>? entries, string empty, Scene scene, SectionLink? way)
@@ -73,7 +73,7 @@ public static class OverviewTopics
         {
             entries = lines.OrderByDescending(l => l.Pressing)
                 .Select(l => new EntryView(l.Title, Word(l), l.Sub, Href: l.Href))
-                .Concat(rest.Where(f => f.Urgent).Select(f => new EntryView($"{f.Label}: {f.Value}", "Offen", Href: f.Href)))
+                .Concat(rest.Where(f => f.Urgent).Select(f => new EntryView($"{f.Label}: {f.Value}", "Offen", Href: f.Href) { Agents = f.Agents }))
                 .Concat(tasks ?? [])
                 .ToList();
             var count = Math.Min(entries.Count, RowLimit);
@@ -92,11 +92,11 @@ public static class OverviewTopics
     {
         if (entry is { Meta: null, Sub: null, More: { } text })
         {
-            return new OverviewRow(entry.Title, text, null, new PreviewView(entry.Title, null, [], Short(text)));
+            return new OverviewRow(entry.Title, text, null, new PreviewView(entry.Title, null, [], Short(text)) { Agents = entry.Agents });
         }
         var repeated = entry.Sub is { Length: > EndLimit } ? entry.Sub : null;
         return new OverviewRow(entry.Meta, entry.Title, entry.Sub,
-            new PreviewView(entry.Title, null, [], Short(Sentences(repeated, entry.More))), entry.Sub is { Length: > WordyLimit });
+            new PreviewView(entry.Title, null, [], Short(Sentences(repeated, entry.More))) { Agents = entry.Agents }, entry.Sub is { Length: > WordyLimit });
     }
 
     /// <summary>Two texts as sentences behind each other.</summary>

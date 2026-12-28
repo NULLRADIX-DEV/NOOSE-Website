@@ -969,6 +969,11 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .abtippen { font-size: clamp(1.25rem, 8vw, 2rem); letter-spacing: 0.1rem; }
 }
 
+/* a name that leads to the personnel file */
+:where(.nr) a.agent { color: var(--near); text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.25em; }
+:where(.nr) a.agent:hover { text-decoration-color: var(--near); }
+:where(.nr) .alarm a.agent { color: inherit; }
+
 /* requests: what for, over the whole width; what the cash or the shelf holds now and afterwards */
 :where(.nr) .wofuer { margin-top: 1rem; }
 :where(.nr) .wofuer + .wofuer { margin-top: 0.5rem; }

@@ -8,6 +8,7 @@ public static class NrPages
         "Components/Pages/People/PeopleList.razor", "Components/Pages/Home.razor",
         "Components/Common/Nr/MenuGroup.razor", "Components/Common/Nr/MoreMenu.razor", "Components/Common/Nr/NumberInput.razor",
         "Components/Common/Nr/PickNames.razor", "Components/Common/Nr/WhenInput.razor",
+        "Components/Common/Nr/AgentLink.razor", "Components/Common/Nr/AgentText.razor",
         "Components/Common/Nr/BlankLines.razor", "Components/Pages/Dashboard/TodayChapter.razor",
         "Components/Pages/Dashboard/InventoryChapter.razor", "Components/Pages/Dashboard/HazardChapter.razor",
         "Components/Pages/Dashboard/PulseChapter.razor", "Components/Pages/Dashboard/RequestsChapter.razor",

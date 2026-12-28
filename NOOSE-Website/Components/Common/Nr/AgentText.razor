@@ -1,0 +1,36 @@
+@* A sentence that names agents; their names lead to the personnel files. *@
+@Words
+
+@code {
+    [Parameter] public string? Text { get; set; }
+
+    [Parameter] public IReadOnlyList<NamedAgent> Agents { get; set; } = [];
+
+    /// <summary>Who reads it; falls back to the signed-in account.</summary>
+    [Parameter] public ClaimsPrincipal? User { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private IReadOnlyList<(string Text, string? Href)> _parts = [];
+
+    // built by hand, so no space slips between a name and its comma
+    private RenderFragment Words => builder =>
+    {
+        foreach (var (text, href) in _parts)
+        {
+            if (href is null)
+            {
+                builder.AddContent(0, text);
+                continue;
+            }
+            builder.OpenElement(1, "a");
+            builder.AddAttribute(2, "class", "agent");
+            builder.AddAttribute(3, "href", href);
+            builder.AddContent(4, text);
+            builder.CloseElement();
+        }
+    };
+
+    protected override async Task OnParametersSetAsync()
+        => _parts = AgentLinks.Parts(Text, Agents, Agents.Count == 0 ? null : User ?? (AuthStateTask is null ? null : (await AuthStateTask).User));
+}

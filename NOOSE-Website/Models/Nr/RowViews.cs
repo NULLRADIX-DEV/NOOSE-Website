@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using NOOSE_Website.Models.Enums;
@@ -38,8 +39,12 @@ public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(s
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    /// <summary>Agents named in the preview; their names lead to the personnel files.</summary>
+    public IReadOnlyList<NamedAgent> Agents { get; init; } = [];
+
     /// <summary>The data-vorschau value; null when there is nothing to say.</summary>
-    public string? ToAttribute()
+    /// <param name="viewer">Gets the names of agents as links where the files are open to them.</param>
+    public string? ToAttribute(ClaimsPrincipal? viewer = null)
     {
         var facts = Facts.Where(f => !string.IsNullOrWhiteSpace(f.Value))
             .Take(FactLimit)
@@ -50,8 +55,13 @@ public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(s
         var more = string.IsNullOrWhiteSpace(More) ? null : More;
         return summary is null && more is null && hint is null && facts.Count == 0
             ? null
-            : JsonSerializer.Serialize(new { summary, more, hint, facts }, Json);
+            : JsonSerializer.Serialize(new { summary, more, hint, facts, agents = Linked(viewer) }, Json);
     }
+
+    // no id leaves the server for who may not open the file
+    private List<string[]>? Linked(ClaimsPrincipal? viewer)
+        => Agents.Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select(a => (a.Name, Href: AgentLinks.Href(a.Id, viewer)))
+            .Where(a => a.Href is not null).Select(a => new[] { a.Name!, a.Href! }).ToList() is { Count: > 0 } linked ? linked : null;
 }
 
 /// <summary>One choice in the side list; the count stands behind it.</summary>

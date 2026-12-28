@@ -226,7 +226,7 @@ else
             <Body>
                 <span class="t">@view.Title</span>
                 <span class="m @(view.Urgent ? "alarm" : null)">@view.Meta</span>
-                <span class="s">@view.Sub, <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" /></span>
+                <span class="s">@view.Sub, <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" Linked="@(view.Href is null && !view.Large)" /></span>
                 @if (!string.IsNullOrWhiteSpace(view.More))
                 {
                     <span class="mehr text">@view.More</span>

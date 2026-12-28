@@ -6,7 +6,7 @@
         @for (var i = 0; i < Items.Count; i++)
         {
             var item = Items[i];
-            <Entry Item="item" Index="@(From + i)" OnPick="() => OnPick.InvokeAsync(item)" Tools="@(Tools?.Invoke(i))" />
+            <Entry Item="item" Index="@(From + i)" OnPick="@(OnPick.HasDelegate ? EventCallback.Factory.Create(this, () => OnPick.InvokeAsync(item)) : default)" Tools="@(Tools?.Invoke(i))" />
         }
     </ul>
 }

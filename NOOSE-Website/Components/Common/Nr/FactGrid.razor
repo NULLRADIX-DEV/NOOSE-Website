@@ -17,6 +17,10 @@
                     {
                         <a href="@href">@fact.Value</a>
                     }
+                    else if (fact.Agents.Count > 0)
+                    {
+                        <AgentText Text="@fact.Value" Agents="fact.Agents" />
+                    }
                     else if (fact.Level is { } level)
                     {
                         <LevelBars Level="level" />

@@ -1,27 +1,33 @@
 @* One entry of a record list: a link when it leads somewhere, else a button that chooses it, or still text. *@
 
 <li class="@(Tools is null ? null : "mit-mehr")" id="@Anchor">
-    @if (Scene.LocalAddress(Item.Href) is { } href)
+    @if (Address is { } href)
     {
-        <a class="eintrag" href="@href" aria-current="@Marked" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Preview?.ToAttribute()">@(Body ?? Inner)</a>
+        <a class="eintrag" href="@href" aria-current="@Marked" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Told">@(Body ?? Inner)</a>
     }
     else if (External is not null)
     {
-        <a class="eintrag" href="@External" aria-current="@Marked" target="_blank" rel="noopener noreferrer" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Preview?.ToAttribute()">@(Body ?? Inner)</a>
+        <a class="eintrag" href="@External" aria-current="@Marked" target="_blank" rel="noopener noreferrer" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Told">@(Body ?? Inner)</a>
     }
-    else if (Still)
+    else if (Quiet)
     {
         @* text with links of its own; focus still reaches the picture *@
-        <div class="eintrag" tabindex="0" aria-current="@Marked" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Preview?.ToAttribute()">@(Body ?? Inner)</div>
+        <div class="eintrag" tabindex="0" aria-current="@Marked" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Told">@(Body ?? Inner)</div>
     }
     else
     {
-        <button type="button" class="eintrag" aria-current="@Marked" aria-expanded="@Unfolded" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Preview?.ToAttribute()" data-gross="@(Item.Large ? "true" : null)" @onclick="OnPick">@(Body ?? Inner)</button>
+        <button type="button" class="eintrag" aria-current="@Marked" aria-expanded="@Unfolded" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Told" data-gross="@(Item.Large ? "true" : null)" @onclick="OnPick">@(Body ?? Inner)</button>
     }
     @Tools
-    @if (Below is not null)
+    @if (Below is not null || Unfolds)
     {
-        <div class="unter">@Below</div>
+        <div class="unter">
+            @Below
+            @if (Unfolds)
+            {
+                <p class="muted">Personalakte: <AgentText Text="@string.Join(", ", Item.Agents.Select(a => a.Name))" Agents="Item.Agents" User="_viewer" /></p>
+            }
+        </div>
     }
 </li>
 
@@ -61,21 +67,45 @@
     /// <summary>Set where a click folds the text below in and out.</summary>
     [Parameter] public bool? Expanded { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private ClaimsPrincipal? _viewer;
+
+    protected override async Task OnParametersSetAsync() => _viewer = AuthStateTask is null ? null : (await AuthStateTask).User;
+
+    // a line that is nothing but an agent leads to the file as a whole
+    private string? Address => Scene.LocalAddress(Item.Href)
+        ?? (External is null && !Still && !OnPick.HasDelegate && Item.Self is { } agent ? AgentLinks.Href(agent.Id, _viewer) : null);
+
+    private bool Linked => Item.Agents.Any(a => AgentLinks.Href(a.Id, _viewer) is not null);
+
+    // text with links of its own cannot be a button
+    private bool Quiet => Still || (Linked && !OnPick.HasDelegate && !Item.Large && Expanded is null);
+
+    // a line that folds is a button, so its names lead on from below
+    private bool Unfolds => Expanded is true && Linked;
+
+    // no link inside a link or a button
+    private IReadOnlyList<NamedAgent> Named => Address is null && External is null && Quiet ? Item.Agents : [];
+
+    // the preview has the names instead
+    private string? Told => (Preview is { Agents.Count: 0 } && Item.Agents.Count > 0 ? Preview with { Agents = Item.Agents } : Preview)?.ToAttribute(_viewer);
+
     private string? Marked => Current ? "true" : null;
 
     private string? Unfolded => Expanded switch { true => "true", false => "false", _ => null };
 
     private RenderFragment Inner => __builder =>
     {
-        <span class="t">@Item.Title</span>
-        <span class="m @(Item.Urgent ? "alarm" : null)">@Item.Meta</span>
+        <span class="t"><AgentText Text="@Item.Title" Agents="Named" /></span>
+        <span class="m @(Item.Urgent ? "alarm" : null)"><AgentText Text="@Item.Meta" Agents="Named" /></span>
         @if (!string.IsNullOrWhiteSpace(Item.Sub))
         {
-            <span class="s">@Item.Sub</span>
+            <span class="s"><AgentText Text="@Item.Sub" Agents="Named" /></span>
         }
         @if (!string.IsNullOrWhiteSpace(Item.More))
         {
-            <span class="mehr">@Item.More</span>
+            <span class="mehr"><AgentText Text="@Item.More" Agents="Named" /></span>
         }
     };
 }

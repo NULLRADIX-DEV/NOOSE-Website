@@ -150,6 +150,29 @@ function write(tag, text) {
     return element;
 }
 
+// a text with its names as links, whole words only
+function linked(element, text, agents) {
+    let rest = String(text);
+    const known = [...agents].sort((a, b) => b[0].length - a[0].length);
+    while (rest) {
+        const [at, name, href] = known.map(([n, address]) => [find(rest, n), n, address]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0])[0] ?? [-1];
+        if (at < 0) break;
+        const link = write('a', name);
+        link.setAttribute('href', href);
+        link.className = 'agent';
+        element.append(rest.slice(0, at), link);
+        rest = rest.slice(at + name.length);
+    }
+    element.append(rest);
+    return element;
+}
+function find(text, name) {
+    const letter = sign => sign !== undefined && /[\p{L}\p{N}]/u.test(sign);
+    for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1))
+        if (!letter(text[at - 1]) && !letter(text[at + name.length])) return at;
+    return -1;
+}
+
 function summary(json) {
     let data = null;
     try {
@@ -157,9 +180,11 @@ function summary(json) {
     } catch { /* no preview */ }
     if (!data) return [];
     const box = write('div');
-    if (data.summary) box.append(write('p', data.summary));
+    // names of agents lead to their files, sent only to who may open them
+    const agents = Array.isArray(data.agents) ? data.agents.filter(([name, href]) => name && local(href)) : [];
+    if (data.summary) box.append(linked(write('p'), data.summary, agents));
     if (data.more) {
-        const more = write('p', data.more);
+        const more = linked(write('p'), data.more, agents);
         more.className = 'dazu';
         box.append(more);
     }
@@ -172,7 +197,7 @@ function summary(json) {
         const list = write('dl');
         for (const [name, value] of data.facts) {
             const pair = write('div');
-            pair.append(write('dt', name), write('dd', value));
+            pair.append(write('dt', name), linked(write('dd'), value, agents));
             list.append(pair);
         }
         box.append(list);
@@ -569,8 +594,8 @@ function stageFor(root) {
     on(root, 'pointerout', event => {
         const inside = event.target.closest?.('.eintraege, .stufen, .faecher, .hausbaum');
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
-        // photos, sheets and names in the web stay, else the pointer never reaches them
-        if (asked === 'vorschau' || asked === 'netz') return;
+        // photos, sheets, names in the web and links in the preview stay, else the pointer never reaches them
+        if (asked === 'vorschau' || asked === 'netz' || $('vorschau')?.querySelector('a')) return;
         release();
         show(source());
     });

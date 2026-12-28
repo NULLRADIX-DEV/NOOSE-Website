@@ -1,0 +1,11 @@
+@* The name of an agent: a link to the personnel file for who may open it, else plain text. *@
+<AgentText Text="@Name" Agents="NamedAgent.Of(Id, Name)" User="User" />
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>Who reads it; falls back to the signed-in account.</summary>
+    [Parameter] public ClaimsPrincipal? User { get; set; }
+}

@@ -14,7 +14,7 @@
         <h1 class="anker @(OverviewTopics.Long(Name) ? "lang" : null)">@Name</h1>
         @if (!string.IsNullOrWhiteSpace(Summary))
         {
-            <p class="kern">@Summary</p>
+            <p class="kern"><AgentText Text="@Summary" Agents="Named" /></p>
         }
         @Notices
         <FactGrid Facts="Facts" Contents="Contents" />
@@ -80,6 +80,9 @@
 
     [Parameter] public string? Summary { get; set; }
 
+    /// <summary>Agents named in the sentence.</summary>
+    [Parameter] public IReadOnlyList<NamedAgent> Named { get; set; } = [];
+
     /// <summary>The facts under the sentence, see <see cref="OverviewTopics.Split"/>.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
 
@@ -133,6 +136,8 @@
 
     private RenderFragment Line(EntryView entry, OverviewRow row, string topic) => __builder =>
     {
+        // no link inside a link: there the preview has the names
+        var named = entry is { Href: null, Self: null, Large: false } ? entry.Agents : [];
         <span class="d @(entry.Urgent && row.Side is not null ? "alarm" : null)">@row.Side</span>
         @if (topic == OverviewTopics.Profile && entry.Meta is { } label && Contents is not null && Contents.TryGetValue(label, out var content))
         {
@@ -140,11 +145,11 @@
         }
         else
         {
-            <span class="t">@row.Title</span>
+            <span class="t"><AgentText Text="@row.Title" Agents="named" /></span>
         }
         @if (!string.IsNullOrWhiteSpace(row.End))
         {
-            <span class="m @(row.Wordy ? "satz" : null)">@row.End</span>
+            <span class="m @(row.Wordy ? "satz" : null)"><AgentText Text="@row.End" Agents="named" /></span>
         }
     };
 }

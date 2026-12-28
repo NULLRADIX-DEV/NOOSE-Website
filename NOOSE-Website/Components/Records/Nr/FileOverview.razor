@@ -1,7 +1,7 @@
 @* The overview of a file, its chapters as topics. *@
 @using NOOSE_Website.Models.Records
 
-<RecordOverview Name="@Name" Summary="@View.Summary" Facts="OverviewTopics.Split(View.Facts).Head" Scene="View.Scene"
+<RecordOverview Name="@Name" Summary="@View.Summary" Named="View.Agents" Facts="OverviewTopics.Split(View.Facts).Head" Scene="View.Scene"
                 Topics="@(NothingReleased ? [] : FileTopics.For(View, Chapters, Urgent, Loaded))" Loaded="Loaded"
                 NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
