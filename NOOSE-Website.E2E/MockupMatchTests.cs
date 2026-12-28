@@ -21,7 +21,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         "/asservatenkammer", "/anordnungen", "/anordnungen/{id}",
         "/fahndung", "/hinweise", "/informanten", "/informanten/{id}", "/entfuehrungen", "/entfuehrungen/{id}", "/schusswaffengebrauch",
         "/meine-schicht", "/aufgaben", "/aufgaben/{id}", "/brett", "/brett/{id}", "/aktivitaeten", "/aktivitaeten/{id}",
-        "/statistik", "/nachweis", "/ermittlungshinweise",
+        "/statistik", "/nachweis", "/ermittlungshinweise", "/graph",
         "/kalender", "/kalender/{id}", "/besprechungen", "/besprechungen/{id}", "/praesentationen", "/praesentationen/{id}",
     ];
 

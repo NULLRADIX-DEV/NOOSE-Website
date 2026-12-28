@@ -7,8 +7,7 @@ namespace NOOSE_Website.Tests.Services;
 /// <remarks>
 /// <c>RichHtml</c> decides on <c>Plain</c> whether to resolve mentions as links and whether to mark glossary
 /// terms. Every print page passes it today, which is the only reason a bubble cannot reach paper - and route
-/// sniffing is no substitute, because not every print page lives under a /druck address
-/// (<c>/lageberichte/{Id}</c> uses the print layout too). A new print page that forgets it turns this red
+/// sniffing is no substitute, because nothing ties the print layout to a /druck address. A new print page that forgets it turns this red
 /// instead of shipping a dotted underline into a PDF that leaves the building.
 /// </remarks>
 public sealed class PrintRichHtmlScanTests

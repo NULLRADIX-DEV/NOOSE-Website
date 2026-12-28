@@ -234,14 +234,6 @@ public sealed class PageHeaderScanTests
             "Undo | else von else von if (_load), if (_request is null) > if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)",
             "Undo | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FoodRequestStatus.Approved)",
         ],
-        ["Components/Pages/Graph/RelationGraph.razor"] =
-        [
-            "CenterFocusStrong | ",
-            "Download | ",
-            "Fullscreen | ",
-            "MyLocation | if (_focus is not null)",
-            "PanTool | ",
-        ],
         ["Components/Pages/Notifications/NotificationInbox.razor"] =
         [
             "DoneAll | ",

@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using MudBlazor;
-using NOOSE_Website.Models.Calendar;
 using NOOSE_Website.Theme;
 
 namespace NOOSE_Website.Tests.Services;
@@ -178,32 +176,6 @@ public class ThemeColourTests
 
     // ---- mirrored literals ----
 
-    private static Dictionary<string, string> Block(string text, string start, string pattern)
-    {
-        var from = text.IndexOf(start, StringComparison.Ordinal);
-        Assert.True(from >= 0, $"{start} not found");
-        var to = text.IndexOf("};", from, StringComparison.Ordinal);
-        return Regex.Matches(text[from..to], pattern).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.ToUpperInvariant());
-    }
-
-    [Fact]
-    public void The_graph_legend_mirrors_the_node_colours_in_the_script()
-    {
-        var js = Block(Read("wwwroot", "js", "graph.js"), "const TYP_FARBE", @"(\w+): '(#[0-9A-Fa-f]{6})'");
-        var legend = Regex.Matches(Read("Components", "Pages", "Graph", "RelationGraph.razor"), @"new\(nameof\((\w+)\), ""[^""]+"", ""(#[0-9A-Fa-f]{6})""\)")
-            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.ToUpperInvariant());
-
-        Assert.Equal(13, legend.Count);
-        foreach (var (type, hex) in legend)
-        {
-            Assert.True(js.TryGetValue(type, out var scripted), $"{type} missing in graph.js");
-            Assert.Equal(hex, scripted);
-        }
-        // the focus ring stays the one hue no node type uses
-        Assert.DoesNotContain("#F778BA", js.Values);
-        Assert.All(js.Values, c => Assert.False(Hue(c) is >= 170 and <= 260, $"{c} is blue-ish"));
-    }
-
     // ---- leftovers of the old scheme ----
 
     private static readonly string[] OldLiterals =
@@ -214,7 +186,6 @@ public class ThemeColourTests
 
     [Theory]
     [InlineData("wwwroot/app.css")]
-    [InlineData("wwwroot/js/graph.js")]
     [InlineData("Components/Layout/ReconnectModal.razor.css")]
     [InlineData("Components/Pages/Presentations/Shared/SlideView.razor.css")]
     [InlineData("Components/Layout/PublicLayout.razor")]

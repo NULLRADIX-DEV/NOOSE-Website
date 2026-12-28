@@ -1,0 +1,332 @@
+using Microsoft.Playwright;
+
+namespace NOOSE_Website.E2E;
+
+/// <summary>The net of relations and the situation reports on the demo data; the demo account reads only.</summary>
+[Collection(E2ECollection.Name)]
+public sealed class AnalysisGraphTests(E2EFixture fixture)
+{
+    private const string Names = "#inhalt [data-knoten]";
+    private const string Sentence = "#inhalt .kern";
+    private const string Preview = ".netz-tafel";
+
+    private static readonly LocatorAssertionsToBeVisibleOptions Seen = new() { Timeout = 15_000 };
+    private static readonly LocatorAssertionsToHaveTextOptions Said = new() { Timeout = 15_000 };
+    private static readonly LocatorAssertionsToContainTextOptions Told = new() { Timeout = 15_000 };
+    private static readonly LocatorClickOptions Patient = new() { Timeout = 15_000 };
+    private static readonly PageWaitForFunctionOptions Soon = new() { Timeout = 15_000 };
+
+    // a place on the stage whose record stands in the list
+    private const string FindNode = """
+        () => {
+          const stage = document.querySelector('#buehne');
+          const box = stage.getBoundingClientRect();
+          for (let y = 20; y < box.height - 140; y += 8) for (let x = 20; x < box.width - 20; x += 8) {
+            stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: box.left + x, clientY: box.top + y, pointerId: 77, pointerType: 'mouse' }));
+            if (stage.style.cursor === 'pointer' && document.querySelector('[data-knoten].aktiv')) return [box.left + x, box.top + y];
+          }
+          return [];
+        }
+        """;
+
+    private async Task<IPage> OpenAsync(string address)
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        await RecordLinks.OpenAsync(page, address);
+        await Assertions.Expect(page.Locator(Names).First).ToBeVisibleAsync(Seen);
+        // the notice of the demo mode is no part of the page
+        await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('#labels .lab.knoten').length > 0", null, Soon);
+        return page;
+    }
+
+    /// <summary>Address of the surroundings of the busiest record.</summary>
+    private static async Task<string> AroundAsync(IPage page)
+    {
+        var id = (await page.Locator(Names).First.GetAttributeAsync("data-knoten"))!.Split(':', 2);
+        return $"/graph?typ={id[0]}&id={id[1]}";
+    }
+
+    private static Task ChooseAsync(IPage page, string side)
+        => page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = side }).First.ClickAsync(Patient);
+
+    private static async Task MoreAsync(IPage page, string name)
+    {
+        await page.Locator(".netz-griffe summary").ClickAsync(Patient);
+        await page.Locator(".netz-griffe .menu div").GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = name, Exact = true }).ClickAsync(Patient);
+    }
+
+    [E2EFact]
+    public async Task The_whole_net_fits_the_window()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Wer kennt wen?", Said);
+            await Assertions.Expect(page.Locator(Sentence)).ToContainTextAsync("Akten hängen zusammen", Told);
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null, Soon);
+            await KeepAsync(page, "graph-ganz");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_deep_link_opens_the_surroundings_of_its_record()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            var name = await page.Locator($"{Names} .t").First.TextContentAsync();
+            await RecordLinks.OpenAsync(page, await AroundAsync(page));
+
+            await Assertions.Expect(page.Locator(Sentence)).ToContainTextAsync($"im Umfeld von {name}", Told);
+            await Assertions.Expect(page.Locator("#register .wahl button[aria-pressed='true']").First).ToHaveTextAsync("Umfeld einer Akte", Said);
+            await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null, Soon);
+            await KeepAsync(page, "graph-umfeld");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Pointing_at_a_name_lights_its_record_and_pointing_at_a_record_marks_its_name()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            var name = await page.Locator($"{Names} .t").Nth(1).TextContentAsync();
+            await page.Locator(Names).Nth(1).HoverAsync();
+            await Assertions.Expect(page.Locator("#labels .lab.knoten.aktiv")).ToContainTextAsync(name!, Told);
+            await KeepAsync(page, "graph-zeigen");
+
+            var spot = await page.EvaluateAsync<float[]>(FindNode);
+            Assert.Equal(2, spot.Length);
+            await page.Mouse.MoveAsync(spot[0], spot[1]);
+            await Assertions.Expect(page.Locator($"{Names}.aktiv")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_name_opens_and_closes_its_preview_by_keyboard()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            var name = await page.Locator($"{Names} .t").First.TextContentAsync();
+            // nothing takes the focus by itself
+            Assert.True(await page.EvaluateAsync<bool>("() => document.activeElement === document.body || document.activeElement?.id === 'inhalt' || document.activeElement?.matches('h1')"));
+
+            await page.Locator(Names).First.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await Assertions.Expect(page.Locator($"{Preview} h2")).ToHaveTextAsync(name!, Said);
+            await Assertions.Expect(page.Locator($"{Preview} h2")).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = 15_000 });
+            Assert.InRange(await page.Locator($"{Preview} .fakten > div").CountAsync(), 1, 3);
+            await KeepAsync(page, "graph-gewaehlt");
+
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(page.Locator(Preview)).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator(Names).First).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = 15_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_record_becomes_the_middle_and_the_address_follows()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            var name = await page.Locator($"{Names} .t").Nth(2).TextContentAsync();
+            await page.Locator(Names).Nth(2).ClickAsync(Patient);
+            await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Als Mittelpunkt" }).ClickAsync(Patient);
+
+            await Assertions.Expect(page.Locator(Sentence)).ToContainTextAsync($"im Umfeld von {name}", Told);
+            await page.WaitForFunctionAsync("() => new URLSearchParams(location.search).has('typ') && new URLSearchParams(location.search).has('id')", null, Soon);
+
+            await ChooseAsync(page, "Ganzes Netz");
+            await page.WaitForFunctionAsync("() => !new URLSearchParams(location.search).has('id')", null, Soon);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_way_between_two_records_is_drawn_with_its_steps()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Weg finden" }).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(".mud-dialog h2")).ToHaveTextAsync("Wie hängen zwei Akten zusammen?", Said);
+            await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Weg zeigen" }).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(".mud-dialog [role=alert]")).ToHaveTextAsync("Wähl beide Akten aus.", Said);
+
+            foreach (var (at, name) in new[] { (0, "Lamar Davis"), (1, "Michael De Santa") })
+            {
+                await page.Locator(".mud-dialog .netz-paar input").Nth(at).FillAsync(name);
+                await page.Locator(".mud-popover-open .mud-list-item").Filter(new LocatorFilterOptions { HasText = name }).First.ClickAsync(Patient);
+            }
+            await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Weg zeigen" }).ClickAsync(Patient);
+
+            await Assertions.Expect(page.Locator(Sentence)).ToContainTextAsync("Michael De Santa", Told);
+            await Assertions.Expect(page.Locator($"{Names} .t").First).ToHaveTextAsync("Lamar Davis", Said);
+            await KeepAsync(page, "graph-weg");
+
+            await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Zurück zum Netz" }).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(Sentence)).ToContainTextAsync("Akten hängen zusammen", Told);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Free_arranging_keeps_a_dragged_record_where_it_was_put()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            await MoreAsync(page, "Frei anordnen");
+            await page.WaitForFunctionAsync("() => JSON.parse(document.querySelector('[data-stand]').dataset.stand).frei === true", null, Soon);
+            var spot = await page.EvaluateAsync<float[]>(FindNode);
+            Assert.Equal(2, spot.Length);
+
+            await page.Mouse.MoveAsync(spot[0], spot[1]);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(spot[0] + 90, spot[1] + 60, new MouseMoveOptions { Steps = 8 });
+            await page.Mouse.UpAsync();
+
+            await page.WaitForFunctionAsync("() => document.querySelector('[data-netz-ruf]').value.startsWith('platz [[')", null, Soon);
+            await KeepAsync(page, "graph-frei");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_kept_view_opens_and_a_reader_is_offered_no_changes()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            await page.Locator(".netz-griffe summary").ClickAsync(Patient);
+            var menu = page.Locator(".netz-griffe .menu div button");
+            await Assertions.Expect(menu.Filter(new LocatorFilterOptions { HasText = "Zeichen erklären" })).ToBeVisibleAsync(Seen);
+            Assert.DoesNotContain(await menu.AllInnerTextsAsync(), t => t.Trim() is "Verknüpfen" or "Ansicht speichern");
+            await KeepAsync(page, "graph-mehr");
+            await menu.Filter(new LocatorFilterOptions { HasText = "Rund um die Grove Street" }).ClickAsync(Patient);
+
+            await Assertions.Expect(page.Locator(Sentence)).ToContainTextAsync("im Umfeld von Grove Street Families", Told);
+            await MoreAsync(page, "Zeichen erklären");
+            await Assertions.Expect(page.Locator(".mud-dialog .zeichen dt").First).ToBeVisibleAsync(Seen);
+            await KeepAsync(page, "graph-zeichen");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task On_a_phone_the_net_stands_on_top_and_the_names_below()
+    {
+        var page = await fixture.NewPhonePageAsync(375, 812);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/graph");
+            var first = page.Locator(Names).First;
+            await Assertions.Expect(first).ToBeVisibleAsync(Seen);
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null, Soon);
+            await KeepAsync(page, "handy-graph");
+
+            var net = await page.Locator("#buehne").BoundingBoxAsync();
+            var names = await first.BoundingBoxAsync();
+            Assert.True(names!.Y >= net!.Y + net.Height - 1, "names overlap the net");
+
+            await first.ClickAsync(Patient);
+            await Assertions.Expect(page.Locator($"{Preview} h2")).ToBeVisibleAsync(Seen);
+            await KeepAsync(page, "handy-graph-gewaehlt");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    // ---- situation reports ----
+
+    [E2EFact]
+    public async Task The_archive_leads_to_the_statistics_and_a_report_reads_on_one_screen()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/lageberichte/archiv");
+            await page.WaitForURLAsync(u => u.Contains("/statistik?tab=lageberichte"), new PageWaitForURLOptions { Timeout = 15_000 });
+            var path = await RecordLinks.FindDetailPathAsync(page, "/lageberichte/");
+            Assert.True(path is not null, "no report in the demo data");
+
+            foreach (var part in new[] { "", "personen", "fraktionen", "arbeit", "geld" })
+            {
+                await RecordLinks.OpenAsync(page, part.Length == 0 ? path! : $"{path}?teil={part}");
+                await Assertions.Expect(page.Locator(Sentence)).ToBeVisibleAsync(Seen);
+                await Assertions.Expect(page.Locator("#inhalt .auswertung .eintrag").First).ToBeVisibleAsync(Seen);
+                await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+                await page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null, Soon);
+                await KeepAsync(page, $"lagebericht{(part.Length == 0 ? "" : $"-{part}")}");
+            }
+            await Assertions.Expect(page.Locator("#inhalt a.knopf")).ToHaveAttributeAsync("href", $"{path}/druck");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_report_on_a_phone_never_scrolls_sideways()
+    {
+        var page = await fixture.NewPhonePageAsync(375, 812);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/statistik?tab=lageberichte");
+            var path = await RecordLinks.FindDetailPathAsync(page, "/lageberichte/");
+            Assert.True(path is not null, "no report in the demo data");
+            await RecordLinks.OpenAsync(page, path!);
+            await Assertions.Expect(page.Locator(Sentence)).ToBeVisibleAsync(Seen);
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null, Soon);
+            await KeepAsync(page, "handy-lagebericht");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    private static async Task KeepAsync(IPage page, string name)
+    {
+        // the figure needs a moment to gather
+        await page.WaitForTimeoutAsync(1500);
+        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "analyse");
+        Directory.CreateDirectory(folder);
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
+    }
+}

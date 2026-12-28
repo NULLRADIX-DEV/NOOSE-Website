@@ -64,7 +64,7 @@ public static class MockupValues
         new(Everywhere, "#zeile-1 button:not(.an)", Flex, 17, "500", Mid, Top: 12, Height: 40),
         new(Everywhere, "#zeile-2 .an", Flex, 15, "740", Near, Top: 52, Height: 34) { NotOn = ["/dashboard", "/meine-schicht", "/schusswaffengebrauch"] },
         new(Everywhere, "#register > :first-child", Left: 32, Top: 124),
-        new(Everywhere, "#register li a", Inter, 15, "400", Left: 32, Height: 24) { NotOn = ["/operationen", "/einsatzalarme", "/informanten", "/schusswaffengebrauch", "/vorgaenge", "/taskforces", "/anordnungen", "/drogenrouten", "/aufgaben", "/aktivitaeten", "/ermittlungshinweise"] },
+        new(Everywhere, "#register li a", Inter, 15, "400", Left: 32, Height: 24) { NotOn = ["/operationen", "/einsatzalarme", "/informanten", "/schusswaffengebrauch", "/vorgaenge", "/taskforces", "/anordnungen", "/drogenrouten", "/aufgaben", "/aktivitaeten", "/ermittlungshinweise", "/graph"] },
         new(Everywhere, "#register h2", Grotesk, 11.2, "600", Mid, Left: 32) { NotOn = ["/dashboard", "/bewerbungen/{id}"] },
         new(Everywhere, "main", Left: 296),
         new(Everywhere, ".leiste", Left: 0, Top: 848, Height: 52),
@@ -292,6 +292,11 @@ public static class MockupValues
         new("/praesentationen/{id}", "main h1", Flex, 36, "500", Near, Left: 296),
         new("/praesentationen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/praesentationen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/graph", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
+        new("/graph", ".kern", Flex, 18, "500", Near, Left: 296),
+        new("/graph", ".netzseite .eintrag .t", Flex, 17, Color: Near, Left: 296),
+        new("/graph", ".netz-griffe button", Inter, 16, "400", Left: 600),
 
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),

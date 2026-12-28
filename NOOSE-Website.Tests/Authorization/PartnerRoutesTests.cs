@@ -249,6 +249,7 @@ public class PartnerRoutesTests
     [InlineData("funk", PartnerFeature.Radio)]
     [InlineData("lageberichte/archiv", PartnerFeature.SituationReports)]
     [InlineData("lageberichte/abc", PartnerFeature.SituationReports)]
+    [InlineData("lageberichte/abc/druck", PartnerFeature.SituationReports)]
     [InlineData("anfragen", PartnerFeature.ShareRequests)]
     public void IsAllowed_FunctionPage_OnlyWithItsFunction(string path, PartnerFeature feature)
     {

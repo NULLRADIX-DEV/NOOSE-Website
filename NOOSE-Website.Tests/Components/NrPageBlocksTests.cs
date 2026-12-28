@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -228,15 +227,8 @@ public sealed class NrPageBlocksTests
     }
 
     [Fact]
-    public void Network_data_drops_ties_to_missing_records()
+    public void Money_keeps_its_sign_on_one_line()
     {
-        var graph = new NetGraph([new("A \"<img>\"", "/a"), new("B", null, Full: true)], [(0, 1), (0, 7), (1, 1)]);
-
-        using var data = JsonDocument.Parse(graph.ToAttribute());
-
-        Assert.Equal(new[] { 1, 1 }, graph.Degrees());
-        Assert.Equal(1, data.RootElement.GetProperty("edges").GetArrayLength());
-        Assert.Equal("A \"<img>\"", data.RootElement.GetProperty("nodes")[0].GetProperty("name").GetString());
         Assert.Equal("1\u00a0$", MoneyText.Of(1));
         Assert.Equal("\u221212.400\u00a0$", MoneyText.Of(-12400));
     }
