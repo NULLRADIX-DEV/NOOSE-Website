@@ -51,15 +51,31 @@ public sealed class TaskforcePageModelTests
     }
 
     [Fact]
-    public void A_partners_head_names_no_lead_and_no_number_of_agents()
+    public void A_partner_gets_neither_lead_nor_number_of_agents()
     {
         var record = new Taskforce { Id = "tf", Name = "Hafen", CreatedAt = Now };
+        (string, TaskforceRole)[] leads = [("Wolf", TaskforceRole.LeadInvestigator)];
 
-        var labels = TaskforceRecord.Facts(record, ["Wolf (Chefermittler)"], 4, null, true, Now).Select(f => f.Label).ToList();
+        var head = TaskforceRecord.Facts(record, leads, true).Select(f => f.Label).ToList();
+        var details = TaskforceRecord.DetailFacts(record, leads, 4, null, true, Now).Select(f => f.Label).ToList();
 
-        Assert.DoesNotContain("Leitung", labels);
-        Assert.DoesNotContain("Agenten", labels);
-        Assert.Contains("Status", labels);
+        Assert.Equal(["Status", "Eröffnet"], head);
+        Assert.DoesNotContain("Leitung", details);
+        Assert.DoesNotContain("Agenten", details);
+    }
+
+    [Fact]
+    public void The_head_names_three_figures_and_the_line_under_the_name_the_secrecy()
+    {
+        var record = new Taskforce
+        {
+            Id = "tf", Name = "Hafen", CaseNumber = "FIB-TF-1", IsClassified = true, CreatedAt = Now,
+        };
+
+        var head = TaskforceRecord.Facts(record, [("Wolf", TaskforceRole.LeadInvestigator)], false);
+
+        Assert.Equal(["Status", "Leitung", "Eröffnet"], head.Select(f => f.Label));
+        Assert.Equal("Taskforce, FIB-TF-1, Verschlusssache", TaskforceRecord.Alias(record));
     }
 
     [Fact]

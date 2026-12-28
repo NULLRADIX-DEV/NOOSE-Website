@@ -24,7 +24,7 @@
                 <ChoiceChips Label="Beteiligte Partnerbehörden" Choices="Agencies" Multiple="true"
                              Values="@edit.Input.PartnerAgencies.Select(a => a.ToString()).ToList()"
                              Toggled="v => Toggle(edit.Input, v.Key, v.On)" />
-                <p class="muted">Nur Behörden, die hier eingetragen sind, können an Ermittlungen dieser Taskforce beteiligt werden. Die Leitung einer Einheit mit entsprechender Einstellung (z. B. SID) sieht dann alles in dieser Taskforce.</p>
+                <p class="muted">Nur diese Behörden können mitermitteln. Manche Einheitsleitungen (z. B. SID) sehen dann alles hier.</p>
             </FieldRow>
         }
         <SwitchRow Label="Verschlusssache" Hint="Nur die Führung sieht die Taskforce." Index="3" Scene="edit.Scene"

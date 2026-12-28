@@ -36,20 +36,46 @@ public static class TaskforceRecord
     public static string Agencies(Taskforce record)
         => string.Join(", ", record.PartnerAgencies.Select(p => PartnerAgencyDisplay.Name(p.Agency)).Order(StringComparer.Ordinal));
 
-    /// <summary>The head facts; a partner gets no lead and no agent count.</summary>
-    public static IReadOnlyList<FactView> Facts(Taskforce record, IReadOnlyList<string> leads, int? agents, OrgFreshness? freshness,
-        bool partner, DateTime nowUtc)
-        => FactSelection.Take(Candidates(record, leads, agents, freshness, partner, nowUtc));
-
-    // the order is the priority: what no longer fits drops from the end
-    private static IEnumerable<FactView?> Candidates(Taskforce record, IReadOnlyList<string> leads, int? agents,
-        OrgFreshness? freshness, bool partner, DateTime nowUtc)
+    /// <summary>The line under the name: what the head always said about the record.</summary>
+    public static string Alias(Taskforce record)
     {
-        yield return new FactView("Status", TaskforceStatusDisplay.Name(record.Status));
+        var parts = new List<string> { "Taskforce", record.CaseNumber };
+        var agencies = Agencies(record);
+        if (record.Scope == TaskforceScope.CrossAgency)
+        {
+            var scope = TaskforceScopeDisplay.Name(record.Scope);
+            parts.Add(agencies.Length == 0 ? scope : $"{scope} mit {agencies}");
+        }
+        if (record.IsClassified)
+        {
+            parts.Add("Verschlusssache");
+        }
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>The three key figures; a partner gets no lead.</summary>
+    public static IReadOnlyList<FactView> Facts(Taskforce record, IReadOnlyList<(string Codename, TaskforceRole Role)> leads,
+        bool partner)
+        => FactSelection.Take(
+        [
+            new FactView("Status", TaskforceStatusDisplay.Name(record.Status)),
+            partner ? null : new FactView("Leitung", string.Join(", ", leads.Select(l => l.Codename))),
+            new FactView("Eröffnet", RecordEntries.Date(record.CreatedAt)),
+        ]);
+
+    /// <summary>Everything else about the record, for the section "stammdaten"; a partner gets no lead and no agent count.</summary>
+    public static IReadOnlyList<FactView> DetailFacts(Taskforce record, IReadOnlyList<(string Codename, TaskforceRole Role)> leads,
+        int? agents, OrgFreshness? freshness, bool partner, DateTime nowUtc)
+        => FactSelection.Take(Details(record, leads, agents, freshness, partner, nowUtc));
+
+    private static IEnumerable<FactView?> Details(Taskforce record, IReadOnlyList<(string Codename, TaskforceRole Role)> leads,
+        int? agents, OrgFreshness? freshness, bool partner, DateTime nowUtc)
+    {
         yield return new FactView("Geltungsbereich", TaskforceScopeDisplay.Name(record.Scope));
+        yield return new FactView("Status", TaskforceStatusDisplay.Name(record.Status));
         if (!partner)
         {
-            yield return new FactView("Leitung", leads.Count == 0 ? null : string.Join(", ", leads));
+            yield return new FactView("Leitung", string.Join(", ", leads.Select(l => LeadName(l.Codename, l.Role))));
         }
         yield return new FactView("Partnerbehörden", Agencies(record));
         yield return new FactView("Freigabe", record.IsClassified ? "Verschlusssache" : partner ? null : "Offen");
@@ -57,16 +83,19 @@ public static class TaskforceRecord
         {
             yield return new FactView("Agenten", agents is { } count ? $"{count}" : null);
         }
-        yield return new FactView("Eröffnet", RecordEntries.Date(record.CreatedAt));
         if (freshness is { } fresh)
         {
-            var value = fresh.Level == RecencyLevel.Fresh
-                ? RecencyLevelDisplay.Name(fresh.Level)
-                : $"{RecencyLevelDisplay.Name(fresh.Level)}, {ListWording.Since(fresh.Reference, nowUtc)}";
-            yield return new FactView("Stand", value, Urgent: fresh.Level == RecencyLevel.Stale);
-            yield return new FactView("Geändert", ListWording.Day(fresh.Reference, nowUtc));
+            yield return new FactView("Stand", RecencyLevelDisplay.Name(fresh.Level), Urgent: fresh.Level == RecencyLevel.Stale);
         }
+        var changed = record.ModifiedAt ?? record.CreatedAt;
+        yield return new FactView("Zuletzt geändert", changed.ToLocalTime().ToString("dd.MM.yyyy HH:mm"));
     }
+
+    /// <summary>A stale file as a line under "Jetzt wichtig"; null otherwise.</summary>
+    public static UrgentView? StaleLine(OrgFreshness? freshness, DateTime nowUtc)
+        => freshness is { Level: RecencyLevel.Stale } stale
+            ? new UrgentView("Die Akte ist veraltet", $"Zuletzt geändert {ListWording.Since(stale.Reference, nowUtc)}", null, false)
+            : null;
 
     /// <summary>The unread messages as a line under "Jetzt wichtig"; null without any.</summary>
     public static UrgentView? UnreadLine(string id, int unread)

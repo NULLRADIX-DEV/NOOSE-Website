@@ -25,7 +25,7 @@ public sealed class TaskforcePagesTests(E2EFixture fixture)
         ])
     {
         Siblings = null,
-        Chapters = ["agenten", "ermittlungen", "beziehungen", "stand", "verlauf"],
+        Chapters = ["verlauf", "ermittlungen", "beziehungen", "agenten", "stand"],
         FirstFact = "Status",
         Groups = ["Akte", "Struktur", "Kommunikation", "Anhänge", "Verlauf"],
         Folder = "vorgang",

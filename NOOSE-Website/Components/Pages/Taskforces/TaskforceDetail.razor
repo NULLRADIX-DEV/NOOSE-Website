@@ -52,8 +52,8 @@ else if (_taskforce is null || view.Active is null || view.Head is null)
 else if (view.Active.Slug == OrgSections.Overview)
 {
     var chapters = Chapters(_taskforce, view.Links);
-    <FileOverview @key="@($"{_taskforce.Id}:ueberblick")" Name="@_taskforce.Name" View="Shown(_taskforce, view.Head)" Chapters="chapters"
-                  Loaded="@(RecordLoaded && chapters.All(c => c.Entries is not null))" Urgent="UrgentLines(view.Links)"
+    <FileOverview @key="@($"{_taskforce.Id}:ueberblick")" Name="@_taskforce.Name" View="Shown(_taskforce)" Chapters="chapters"
+                  Loaded="@(RecordLoaded && chapters.All(c => c.Entries is not null))" Urgent="UrgentLines(view.Links, view.Head)"
                   NothingReleased="@(_isPartner && _visibleTabs is { Count: 0 })" Notices="@Notices(view.Head)" Actions="@Actions" />
 }
 else if (view.Active.Slug == TaskforceSections.Search)
@@ -87,7 +87,7 @@ else
     private Taskforce? _taskforce;
     private TaskforceBody _body = EmptyBody;
     private bool _bodyLoaded;
-    private List<string> _lead = [];
+    private List<(string Codename, TaskforceRole Role)> _lead = [];
     private RecordHeaderState? _header;
     private TaskforceRecordData _data = new();
     private ClaimsPrincipal _user = default!;
@@ -164,19 +164,31 @@ else
     private OrgFreshness? Freshness(OrgHead head)
         => _data.Recency is { } recency ? OrgFreshness.For(head, recency, DateTime.UtcNow) : null;
 
-    private FileView Shown(Taskforce record, OrgHead head)
-        => new(TaskforceRecord.Picture, $"Taskforce, {record.CaseNumber}",
+    private FileView Shown(Taskforce record)
+        => new(TaskforceRecord.Picture, TaskforceRecord.Alias(record),
             ListWording.Summary(TabOn(TaskforceSections.Master) ? _body.Purpose : null) ?? TaskforceRecord.Sentence(record.Status),
-            TaskforceRecord.Facts(record, _lead, _data.Agents?.Count, Freshness(head), _isPartner, DateTime.UtcNow));
+            TaskforceRecord.Facts(record, _lead, _isPartner));
 
-    private IReadOnlyList<UrgentView>? UrgentLines(IReadOnlyList<SectionLink> links)
+    // the overview fits one screen, the rest stands in its sections
+    private const int UrgentShown = 3;
+
+    private IReadOnlyList<UrgentView>? UrgentLines(IReadOnlyList<SectionLink> links, OrgHead head)
     {
         if (_data.Urgent is not { } urgent)
         {
             return null;
         }
-        var unread = links.Any(l => l.Slug == TaskforceSections.Chat) ? TaskforceRecord.UnreadLine(Id, _chatUnread) : null;
-        return unread is null ? urgent : [unread, .. urgent];
+        var lines = new List<UrgentView>();
+        if (links.Any(l => l.Slug == TaskforceSections.Chat) && TaskforceRecord.UnreadLine(Id, _chatUnread) is { } unread)
+        {
+            lines.Add(unread);
+        }
+        lines.AddRange(urgent);
+        if (TaskforceRecord.StaleLine(Freshness(head), DateTime.UtcNow) is { } stale)
+        {
+            lines.Add(stale);
+        }
+        return lines.Take(UrgentShown).ToList();
     }
 
     private IReadOnlyList<FileChapter> Chapters(Taskforce record, IReadOnlyList<SectionLink> links)
@@ -186,12 +198,12 @@ else
         List<SectionLink> Only(string slug, int total, string word)
             => FileRecordEntries.Group(links, "Struktur", (slug, total, word)).Where(l => l.Slug == slug).ToList();
 
-        if (Shows(TaskforceSections.Agents))
+        if (Shows(OrgSections.Timeline))
         {
-            chapters.Add(new FileChapter("agenten", "Agenten", "Wer gehört dazu?", Scenes.Figure("gruppe"),
-                FileRecordEntries.Settled(AgentEntries(FileRecordEntries.ChapterLimit), _data.Failed.Contains("agents")),
-                _data.Failed.Contains("agents") ? "Die Agenten ließen sich nicht laden." : "Noch niemand zugeteilt.",
-                Only(TaskforceSections.Agents, _data.Agents?.Count ?? 0, "Agenten")));
+            var course = _data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, FileRecordEntries.ChapterLimit) : null;
+            chapters.Add(new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?",
+                course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), course, "Noch nichts passiert.",
+                FileRecordEntries.Group(links, "Verlauf")));
         }
         if (Shows(TaskforceSections.Investigations))
         {
@@ -211,6 +223,13 @@ else
                 _data.Failed.Contains("links") ? "Die Beziehungen ließen sich nicht laden." : "Noch nichts verknüpft.",
                 Only(TaskforceSections.Relations, related?.Count ?? 0, "Verknüpfungen")));
         }
+        if (Shows(TaskforceSections.Agents))
+        {
+            chapters.Add(new FileChapter("agenten", "Agenten", "Wer gehört dazu?", Scenes.Figure("gruppe"),
+                FileRecordEntries.Settled(AgentEntries(FileRecordEntries.ChapterLimit), _data.Failed.Contains("agents")),
+                _data.Failed.Contains("agents") ? "Die Agenten ließen sich nicht laden." : "Noch niemand zugeteilt.",
+                Only(TaskforceSections.Agents, _data.Agents?.Count ?? 0, "Agenten")));
+        }
         if (Shows(TaskforceSections.Master) || Tags.Count > 0)
         {
             var entries = Shows(TaskforceSections.Master) ? TaskforceRecord.MasterEntries(record, _body) : [];
@@ -220,13 +239,6 @@ else
             }
             chapters.Add(new FileChapter("stand", "Stand", "Wozu gibt es sie?", Scenes.Figure("schrift"),
                 _bodyLoaded ? entries : null, "Noch nichts beschrieben.", FileRecordEntries.Group(links, "Akte")));
-        }
-        if (Shows(OrgSections.Timeline))
-        {
-            var course = _data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, FileRecordEntries.ChapterLimit) : null;
-            chapters.Add(new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?",
-                course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), course, "Noch nichts passiert.",
-                FileRecordEntries.Group(links, "Verlauf")));
         }
         return chapters;
     }
@@ -313,7 +325,7 @@ else
     private RenderFragment Details(SectionLink link, Taskforce record, OrgHead head) => __builder =>
     {
         <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="@Notices(head)" Scene="TaskforceRecord.Picture">
-            <FactGrid Facts="DetailFacts(record)" />
+            <FactGrid Facts="TaskforceRecord.DetailFacts(record, _lead, _data.Agents?.Count, Freshness(head), _isPartner, DateTime.UtcNow)" />
             @if (!_bodyLoaded)
             {
                 <BlankLines Count="3" />
@@ -340,15 +352,6 @@ else
             </AuthorizeView>
         </SectionPage>
     };
-
-    private static IReadOnlyList<FactView> DetailFacts(Taskforce record) =>
-    [
-        new("Geltungsbereich", TaskforceScopeDisplay.Name(record.Scope)),
-        new("Status", TaskforceStatusDisplay.Name(record.Status)),
-        new("Partnerbehörden", TaskforceRecord.Agencies(record)),
-        new("Eröffnet", record.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")),
-        new("Zuletzt geändert", (record.ModifiedAt ?? record.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
-    ];
 
     private RenderFragment Notices(OrgHead head) => __builder =>
     {
@@ -659,7 +662,7 @@ else
         => RecordPart.Of(c => TaskforceService.GetLeadAsync(id, scope, c),
             lead =>
             {
-                _lead = lead.Select(a => TaskforceRecord.LeadName(a.Agent?.Codename ?? "?", a.Role)).ToList();
+                _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList();
                 _leadLoaded = true;
             });
 
