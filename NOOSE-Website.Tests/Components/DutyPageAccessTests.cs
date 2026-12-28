@@ -248,7 +248,7 @@ public sealed class DutyPageAccessTests
             Assert.Equal(menus, page.FindAll(".zeilen .menu").Count);
             Assert.Equal(menus, page.FindAll(".knopf").Count(b => b.TextContent.Contains("Neuer Kanal", StringComparison.Ordinal)));
             // the picker's taskforces are read for writers only
-            await stage.Taskforces.Received(menus).GetListAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            await stage.Taskforces.Received(menus).GetListAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<ArchiveFilter>(), Arg.Any<CancellationToken>());
         }
     }
 
