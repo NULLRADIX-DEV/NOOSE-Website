@@ -7,6 +7,8 @@ const TAU = Math.PI * 2;
 const [SPRING, DAMP, PUSH] = [38, 7.5, 5200];
 const AWAKE = 4.6;
 const EDGE = 360;
+// dots fade out over this way towards a name
+const CLEAR = 9;
 const LEVELS = [0.12, 0.22, 0.36, 0.55, 0.8, 1];
 // every second particle once frames run slow, for the whole visit
 let stride = 1;
@@ -24,7 +26,8 @@ function seeded(a) {
 export function schwarm(canvas, stage, isCalm) {
     const g = canvas.getContext('2d');
     const make = () => new Float32Array(N);
-    const [x, y, b, s, tx, ty, tb, ts, ox, oy, vx, vy, pace] = Array.from({ length: 13 }, make);
+    const [x, y, b, s, tx, ty, tb, ts, ox, oy, vx, vy, pace, lit] = Array.from({ length: 14 }, make);
+    let names = [];
     const R = seeded(7);
     for (let i = 0; i < N; i++) pace[i] = 3 + 6.5 * R();
     const pointer = { x: 0, y: 0, on: false };
@@ -159,13 +162,23 @@ export function schwarm(canvas, stage, isCalm) {
         oy[i] += vy[i] * dt;
     }
 
+    // no dot under a name, so it needs no box behind it
+    function dim() {
+        lit.set(b);
+        for (const [l, t, r, d] of names) for (let i = 0; i < N; i += stride) {
+            const [px, py] = [x[i] + ox[i], y[i] + oy[i]];
+            const far = Math.max(l - px, px - r, t - py, py - d);
+            if (far < CLEAR) lit[i] *= Math.max(0, far / CLEAR);
+        }
+    }
+
     function draw(dx, dy) {
         for (let level = 0; level < LEVELS.length; level++) {
             const [low, high] = [level ? LEVELS[level - 1] : 0, LEVELS[level]];
             g.globalAlpha = high * (dx ? 0.55 : 1);
             g.beginPath();
             for (let i = 0; i < N; i += stride) {
-                if (b[i] <= low || b[i] > high) continue;
+                if (lit[i] <= low || lit[i] > high) continue;
                 const [px, py] = [x[i] + ox[i] + dx, y[i] + oy[i] + dy];
                 if (s[i] < 2.3) g.rect(px - s[i] / 2, py - s[i] / 2, s[i], s[i]);
                 else {
@@ -229,6 +242,7 @@ export function schwarm(canvas, stage, isCalm) {
             const { left, top } = stage.getBoundingClientRect();
             shape.malen(g, left, top);
         }
+        dim();
         // lens split only at impact
         if (split > 0.02 && !calm) {
             g.fillStyle = 'rgb(255,60,60)';
@@ -260,6 +274,11 @@ export function schwarm(canvas, stage, isCalm) {
 
     return {
         wake,
+        // boxes of the names on the stage, in window coordinates
+        frei(boxes) {
+            names = boxes;
+            wake();
+        },
         // no stage: clear and stop
         rest() {
             shape = picture = fading = null;

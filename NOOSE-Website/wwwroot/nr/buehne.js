@@ -202,6 +202,15 @@ function stageFor(root) {
 
     /* ---------- picture ---------- */
     function place() {
+        names();
+        // the swarm leaves the names free
+        swarm.frei([...labels.children].flatMap(name => {
+            const { left, top, right, bottom, width } = name.getBoundingClientRect();
+            return width && !drawn?.shape.net ? [[left, top, right, bottom]] : [];
+        }));
+    }
+
+    function names() {
         if (!drawn) return;
         const { shape } = drawn;
         const { width, height, left: start } = stage.getBoundingClientRect();
@@ -320,6 +329,7 @@ function stageFor(root) {
         wanted++;
         swarm.rest();
         labels.replaceChildren();
+        swarm.frei([]);
         number.hidden = true;
     }
 
@@ -579,11 +589,14 @@ function stageFor(root) {
         touched(target);
     });
     /* ---------- the day slider ---------- */
-    // no round trip
+    // no round trip, and the words of the days are read once
+    let days = ['', []];
     on(root, 'input', event => {
         const slider = event.target.closest?.('.regler');
         const box = slider?.closest('.kapitel');
-        const [count, line, day] = JSON.parse(slider?.dataset.tage ?? '[]')[+slider?.value] ?? [];
+        const json = slider?.dataset.tage ?? '[]';
+        if (days[0] !== json) days = [json, JSON.parse(json)];
+        const [count, line, day] = days[1][+slider?.value] ?? [];
         if (!box || line === undefined) return;
         const text = box.querySelector('.tageswert');
         // keep the nodes
