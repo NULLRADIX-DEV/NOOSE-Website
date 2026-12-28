@@ -30,6 +30,7 @@ public partial class DemoDataService(
         var added = await EnsureDemoAgentAsync();
         added += await EnsureColleaguesAsync();
         added += await EnsurePartnerAccountsAsync();
+        added += await EnsureLeadAccountsAsync();
         added += await EnsureApplicantAccountsAsync();
         added += await EnsureCitizenAccountsAsync();
 
@@ -130,6 +131,8 @@ public partial class DemoDataService(
         added += await SeedMeetingMeasuresAsync(db, cancellationToken);
         added += await SeedAnalysisAsync(db, people, factions, cancellationToken);
         added += await SeedDutyAsync(db, people, factions, records, restamps, cancellationToken);
+        added += await SeedWaitingAsync(db, people, wanted.Notices, restamps, cancellationToken);
+        added += await SeedBinAsync(db, restamps, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await ApplyTimestampsAsync(db, stamps, cancellationToken);
