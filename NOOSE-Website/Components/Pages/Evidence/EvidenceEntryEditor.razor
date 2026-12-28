@@ -216,6 +216,9 @@ else
 
     /// <summary>Evidence protocol to deposit; new entries only.</summary>
     [SupplyParameterFromQuery(Name = "protokoll")] public string? ProtocolId { get; set; }
+
+    /// <summary>Item the first position starts with; new entries only.</summary>
+    [SupplyParameterFromQuery(Name = EvidenceVault.ItemKey)] public string? FirstItemId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool IsEdit => !string.IsNullOrEmpty(Id);
@@ -444,7 +447,8 @@ else
 
         if (_input.Lines.Count == 0)
         {
-            _input.Lines.Add(new EvidenceLineInput());
+            var first = IsEdit || protocolId is not null ? null : items.FirstOrDefault(i => i.Item.Id == FirstItemId)?.Item;
+            _input.Lines.Add(first is null ? new EvidenceLineInput() : new EvidenceLineInput { ItemId = first.Id, ItemName = first.Name });
         }
         _start = Signature();
         _load = false;
