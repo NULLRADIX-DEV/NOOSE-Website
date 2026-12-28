@@ -1,144 +1,94 @@
 @page "/fraktionen/neu"
 @page "/fraktionen/{Id}/bearbeiten"
 @using MudBlazor.Utilities
+@using NOOSE_Website.Components.Organisations.Nr
 @using NOOSE_Website.Models.Organisations
+@implements IOrgEditorKind<FactionInput, FactionField>
 @inject IFactionService FactionService
 @inject IPersonService PersonService
-@inject ISapGrantService SapGrants
-@inject IClearanceDefaults ClearanceDefaults
 @inject IProfileSuggestionService Suggestions
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? "Fraktion bearbeiten" : "Neue Fraktion") · FIB</PageTitle>
-
-<RecordSide Links="_links" Active="@(IsEdit ? OrgSections.Edit : string.Empty)" />
-<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
-
-@if (_load)
-{
-    <section class="kapitel start seite" aria-busy="true">
-        <h1 class="anker">&nbsp;</h1>
-        <BlankLines Count="4" />
-    </section>
-}
-else if (_input is null)
-{
-    <section class="kapitel start seite">
-        <p class="lead" role="alert">Fraktion nicht gefunden oder nicht zugänglich.</p>
-    </section>
-}
-else
-{
-    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : "Neue Fraktion")"
-                 Heading="@(IsEdit ? "Was hat sich geändert?" : "Wie heißt die Fraktion?")"
-                 Lead="@(IsEdit ? null : "Mehr als den Namen brauchst du nicht zum Anfangen.")" Scene="_scene">
-        <FieldRow Index="0" Scene="_scene" Label="Name" For="f-name" Error="@_nameProblem">
-            <input @ref="_nameField" class="feld" id="f-name" autocomplete="off" maxlength="200" @bind="_input.Name" @bind:event="oninput" />
-        </FieldRow>
-        <FieldRow Index="1" Scene="_scene" Label="Art, z. B. Gang, Konzern">
-            <SuggestInput Label="Art" Suggestions="_kinds" Value="@_input.Kind" ValueChanged="v => _input.Kind = v" />
-        </FieldRow>
-        <FieldRow Index="2" Scene="_scene">
-            <ChoiceChips Label="Kennzeichen" Choices="StandingChoices" Value="@Standing.ToString()" ValueChanged="SetStanding" />
-        </FieldRow>
-
-        <h2 class="klein">Erreichbarkeit</h2>
-        <FieldRow Index="3" Scene="_scene" Label="Funk" For="f-radio">
-            <input class="feld" id="f-radio" autocomplete="off" maxlength="200" @bind="_input.Radio" @bind:event="oninput" />
-        </FieldRow>
-        <FieldRow Index="4" Scene="_scene" Label="Darkchat" For="f-darkchat">
-            <input class="feld" id="f-darkchat" autocomplete="off" maxlength="200" @bind="_input.Darkchat" @bind:event="oninput" />
-        </FieldRow>
-        <FieldRow Index="5" Scene="_scene" Label="Aufstellungszeiten" For="f-times">
-            <input class="feld" id="f-times" autocomplete="off" maxlength="200" @bind="_input.IssuingTimes" @bind:event="oninput" />
-        </FieldRow>
-        <FieldRow Index="6" Scene="_scene" Label="Geschätzte Mitgliederzahl" For="f-estimate">
-            <input class="feld" id="f-estimate" type="number" min="0" step="1" @bind="_input.EstimatedMemberCount" />
-        </FieldRow>
-        <FieldRow Index="7" Scene="_scene" Label="Erkennungsfarbe (freiwillig)">
-            <MudColorPicker Value="_colour" ValueChanged="ColourSet" Variant="Variant.Outlined" Placeholder="z. B. #71614A"
-                            Clearable="true" aria-label="Erkennungsfarbe" />
-        </FieldRow>
-
-        <h2 class="klein">Profil</h2>
-        <FieldRow Index="8" Scene="_scene" Label="Anwesen" For="f-estate">
-            <MentionInput InputId="f-estate" Text="@(_input.Estate ?? string.Empty)" TextChanged="@(v => _input.Estate = v)"
-                          Lines="2" DraftKey='@DraftKeys.In(DraftScope, "estate")'
-                          HelperText="Sitz der Fraktion, Adresse und Notizen." />
-        </FieldRow>
-        <FieldRow Index="9" Scene="_scene" Label="Ziele" For="f-targets">
-            <MentionInput InputId="f-targets" Text="@(_input.Targets ?? string.Empty)" TextChanged="@(v => _input.Targets = v)"
-                          Lines="2" DraftKey='@DraftKeys.In(DraftScope, "targets")' />
-        </FieldRow>
-        <FieldRow Index="10" Scene="_scene" Label="Beschreibung" For="f-description">
-            <MentionInput InputId="f-description" Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                          Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "description")'
-                          HelperText="@MentionInput.Hint" />
-        </FieldRow>
-
-        <h2 class="klein">Struktur</h2>
-        <RowList TRow="RankInput" Index="11" Scene="_scene" Label="Ränge" Noun="Rang" Items="_input.Ranks" Create="() => new RankInput()">
-            <Fields Context="row">
-                <input class="feld" autocomplete="off" maxlength="100" aria-label="Rang" placeholder="Rang" @bind="row.Designation" @bind:event="oninput" />
-                <button type="button" class="leise" disabled="@(_input.Ranks.IndexOf(row) == 0)" aria-label="@($"{row.Designation} nach oben")"
-                        @onclick="() => MoveRank(row, -1)">Nach oben</button>
-                <button type="button" class="leise" disabled="@(_input.Ranks.IndexOf(row) == _input.Ranks.Count - 1)"
-                        aria-label="@($"{row.Designation} nach unten")" @onclick="() => MoveRank(row, 1)">Nach unten</button>
-            </Fields>
-        </RowList>
-        <RowList TRow="StockInput" Index="12" Scene="_scene" Label="Waffenbestand" Noun="Waffe" Items="_input.WeaponStock" Create="() => new StockInput()">
-            <Fields Context="row">
-                <SuggestInput Label="Waffe" Suggestions="_weapons" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
-                <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
-            </Fields>
-        </RowList>
-        <RowList TRow="StockInput" Index="13" Scene="_scene" Label="Inventar" Noun="Gegenstand" Items="_input.Inventory" Create="() => new StockInput()">
-            <Fields Context="row">
-                <SuggestInput Label="Gegenstand" Suggestions="_items" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
-                <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
-            </Fields>
-        </RowList>
-        <p class="muted">Routen haben eine eigene Akte. Du legst sie über die Fraktionsakte unter „Bestände“ oder unter Routen an.</p>
-
-        @if (!IsEdit)
-        {
-            <h2 class="klein">Mitglieder</h2>
-            <EntryList Items="NewMembers" Empty="Noch keine Mitglieder. Du kannst sie auch später in der Akte ergänzen." Tools="MemberTools" />
-            <p class="weiter"><button type="button" class="leise" @onclick="MemberAddAsync">Mitglied hinzufügen</button></p>
+<OrgEditorFrame TInput="FactionInput" TField="FactionField" Kind="this" Id="@Id">
+    <Fields Context="edit">
+        @{
+            var DraftScope = edit.DraftScope;
         }
-
-        <h2 class="klein">Gefahr</h2>
-        @if (IsEdit)
-        {
-            <p class="muted">Die Einstufung änderst du in der Akte unter <a href="@($"/fraktionen/{Id}?tab=einstufung")">Einstufung</a>, mit Verlauf und Rangprüfung.</p>
-        }
-        else
-        {
-            <FieldRow Index="14" Scene="_scene">
-                <ChoiceChips Label="Einstufung" Choices="ClassificationChoices" Value="@_input.Classification.ToString()"
-                             ValueChanged="v => _input.Classification = Enum.Parse<Classification>(v)" />
+            <FieldRow Index="1" Scene="edit.Scene" Label="Art, z. B. Gang, Konzern">
+                <SuggestInput Label="Art" Suggestions="_kinds" Value="@edit.Input.Kind" ValueChanged="v => edit.Input.Kind = v" />
             </FieldRow>
-        }
-
-        @if (_clearance.HasChoice)
-        {
-            <h2 class="klein">Verwaltung</h2>
-            <FieldRow Index="15" Scene="_scene">
-                <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
+            <FieldRow Index="2" Scene="edit.Scene">
+                <ChoiceChips Label="Kennzeichen" Choices="StandingChoices" Value="@StandingOf(edit.Input).ToString()" ValueChanged="v => SetStanding(edit, v)" />
             </FieldRow>
-        }
 
-        @if (_conflict is not null || _error is not null)
-        {
-            <p class="lead" role="alert" tabindex="-1" @ref="_messageLine">@(_error ?? _conflict)</p>
-        }
-        <SaveBar Verb="@(IsEdit ? "Speichern" : "Fraktion anlegen")" Save="SaveAsync" Busy="_saves"
-                 MaySave="@(!IsEdit || _user.MayWrite())" CancelHref="@BackHref" />
-    </SectionPage>
-}
+            <h2 class="klein">Erreichbarkeit</h2>
+            <FieldRow Index="3" Scene="edit.Scene" Label="Funk" For="f-radio">
+                <input class="feld" id="f-radio" autocomplete="off" maxlength="200" @bind="edit.Input.Radio" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="4" Scene="edit.Scene" Label="Darkchat" For="f-darkchat">
+                <input class="feld" id="f-darkchat" autocomplete="off" maxlength="200" @bind="edit.Input.Darkchat" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="5" Scene="edit.Scene" Label="Aufstellungszeiten" For="f-times">
+                <input class="feld" id="f-times" autocomplete="off" maxlength="200" @bind="edit.Input.IssuingTimes" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="6" Scene="edit.Scene" Label="Geschätzte Mitgliederzahl" For="f-estimate">
+                <input class="feld" id="f-estimate" type="number" min="0" step="1" @bind="edit.Input.EstimatedMemberCount" />
+            </FieldRow>
+            <FieldRow Index="7" Scene="edit.Scene" Label="Erkennungsfarbe (freiwillig)">
+                <MudColorPicker Value="_colour" ValueChanged="c => ColourSet(edit.Input, c)" Variant="Variant.Outlined" Placeholder="z. B. #71614A"
+                                Clearable="true" aria-label="Erkennungsfarbe" />
+            </FieldRow>
+
+            <h2 class="klein">Profil</h2>
+            <FieldRow Index="8" Scene="edit.Scene" Label="Anwesen" For="f-estate">
+                <MentionInput InputId="f-estate" Text="@(edit.Input.Estate ?? string.Empty)" TextChanged="@(v => edit.Input.Estate = v)"
+                              Lines="2" DraftKey='@DraftKeys.In(DraftScope, "estate")'
+                              HelperText="Sitz der Fraktion, Adresse und Notizen." />
+            </FieldRow>
+            <FieldRow Index="9" Scene="edit.Scene" Label="Ziele" For="f-targets">
+                <MentionInput InputId="f-targets" Text="@(edit.Input.Targets ?? string.Empty)" TextChanged="@(v => edit.Input.Targets = v)"
+                              Lines="2" DraftKey='@DraftKeys.In(DraftScope, "targets")' />
+            </FieldRow>
+            <FieldRow Index="10" Scene="edit.Scene" Label="Beschreibung" For="f-description">
+                <MentionInput InputId="f-description" Text="@(edit.Input.Description ?? string.Empty)" TextChanged="@(v => edit.Input.Description = v)"
+                              Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "description")'
+                              HelperText="@MentionInput.Hint" />
+            </FieldRow>
+
+            <h2 class="klein">Struktur</h2>
+            <RowList TRow="RankInput" Index="11" Scene="edit.Scene" Label="Ränge" Noun="Rang" Items="edit.Input.Ranks" Create="() => new RankInput()">
+                <Fields Context="row">
+                    <input class="feld" autocomplete="off" maxlength="100" aria-label="Rang" placeholder="Rang" @bind="row.Designation" @bind:event="oninput" />
+                    <button type="button" class="leise" disabled="@(edit.Input.Ranks.IndexOf(row) == 0)" aria-label="@($"{row.Designation} nach oben")"
+                            @onclick="() => MoveRank(edit.Input, row, -1)">Nach oben</button>
+                    <button type="button" class="leise" disabled="@(edit.Input.Ranks.IndexOf(row) == edit.Input.Ranks.Count - 1)"
+                            aria-label="@($"{row.Designation} nach unten")" @onclick="() => MoveRank(edit.Input, row, 1)">Nach unten</button>
+                </Fields>
+            </RowList>
+            <RowList TRow="StockInput" Index="12" Scene="edit.Scene" Label="Waffenbestand" Noun="Waffe" Items="edit.Input.WeaponStock" Create="() => new StockInput()">
+                <Fields Context="row">
+                    <SuggestInput Label="Waffe" Suggestions="_weapons" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
+                    <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
+                </Fields>
+            </RowList>
+            <RowList TRow="StockInput" Index="13" Scene="edit.Scene" Label="Inventar" Noun="Gegenstand" Items="edit.Input.Inventory" Create="() => new StockInput()">
+                <Fields Context="row">
+                    <SuggestInput Label="Gegenstand" Suggestions="_items" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
+                    <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
+                </Fields>
+            </RowList>
+            <p class="muted">Routen haben eine eigene Akte. Du legst sie über die Fraktionsakte unter „Bestände“ oder unter Routen an.</p>
+
+            @if (!edit.IsEdit)
+            {
+                <OrgNewMembers Items="NewMembers(edit.Input)" Add="() => MemberAddAsync(edit.Input)" Remove="i => edit.Input.Members.RemoveAt(i)" />
+            }
+
+            <OrgClassificationField Index="14" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
+                                    ValueChanged="v => edit.Input.Classification = v"
+                                    RecordHref="@(edit.IsEdit ? $"/fraktionen/{Id}?tab=einstufung" : null)" />
+    </Fields>
+</OrgEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
@@ -147,65 +97,56 @@ else
     private static readonly IReadOnlyList<(string Key, string Label)> StandingChoices =
         Enum.GetValues<FactionStanding>().Select(s => (s.ToString(), FactionFieldDisplay.Label(s))).ToList();
 
-    private static readonly IReadOnlyList<SectionLink> NewLinks =
-        [new SectionLink(OrgSections.List, "Alle Fraktionen", "", "", FactionSections.ListAddress)];
-
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/fraktionen/{Id}" : "/fraktionen";
-
-    private FactionInput? _input;
-    // state at load
-    private FactionInput _loaded = new();
     private MudColor? _colour;
-    private string? _nameProblem;
-    private string? _conflict;
-    private string? _error;
     private ClaimsPrincipal _user = default!;
-
-    // one scope for every text field of the form; dropped once the save went through
-    private string DraftScope => IsEdit ? $"fraktion:{Id}" : "fraktion:neu";
     private bool _mayHighest;
-    private bool _load = true;
-    private bool _saves;
-    private string? _loadedId;
-    // level and list
-    private ClearanceDraft _clearance = default!;
-
-    private IReadOnlyList<SectionLink> _links = NewLinks;
     private IReadOnlyList<string> _kinds = [];
     private IReadOnlyList<string> _weapons = [];
     private IReadOnlyList<string> _items = [];
-    private Scene _scene = Scenes.Figure("gruppe");
-    private ElementReference _nameField;
-    private ElementReference _messageLine;
-    private UnsavedGuard? _guard;
-    private Func<Task>? _focus;
 
-    private IReadOnlyList<(string Key, string Label)> ClassificationChoices => ClassificationDisplay.All
-        .Where(c => c != Classification.SecuredStateThreatening || _mayHighest)
-        .Select(c => (c.ToString(), ClassificationDisplay.Name(c)))
-        .ToList();
+    public string EntityType => nameof(Faction);
+    public string Noun => "Fraktion";
+    public string ListAddress => FactionSections.ListAddress;
+    public string DraftPrefix => "fraktion";
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => FactionSections.All;
 
-    private FactionStanding Standing => _input switch
+    public FactionInput New() => new();
+
+    public async Task<(FactionInput Input, FactionInput Loaded)?> LoadAsync(string id, ViewerScope scope)
+        => await FactionService.GetDetailAsync(id, scope) is { } f ? (FactionInput.From(f), FactionInput.From(f)) : null;
+
+    public void Opened(FactionInput input)
+        => _colour = FactionFieldFormat.IsColour(input.RecognitionColor) && !string.IsNullOrWhiteSpace(input.RecognitionColor)
+            ? new MudColor(input.RecognitionColor)
+            : null;
+
+    public bool IsDirty(FactionInput input, FactionInput loaded) => FactionEditorRules.IsDirty(input, loaded);
+
+    public Task<FieldPatchResult<FactionField>> SaveAsync(string id, FactionInput input, FactionInput loaded, ClaimsPrincipal actor)
+        => FactionService.RefreshAsync(id, input, loaded, actor);
+
+    public async Task<(string Id, string CaseNumber)> CreateAsync(FactionInput input, ClaimsPrincipal actor)
+    {
+        var faction = await FactionService.CreateAsync(input, actor);
+        return (faction.Id, faction.CaseNumber);
+    }
+
+    public string FieldLabel(FactionField field) => FactionFieldDisplay.Label(field);
+
+    public void Rebase(FactionInput input, FactionInput loaded, FactionInput fresh) => FactionFieldFormat.Rebase(input, loaded, fresh);
+
+    private static FactionStanding StandingOf(FactionInput input) => input switch
     {
         { IsStateFaction: true } => FactionStanding.State,
         { IsBadFaction: true } => FactionStanding.Bad,
         _ => FactionStanding.Neutral,
     };
 
-    private List<EntryView> NewMembers
-        => _input?.Members.Select(m => new EntryView(m.PersonName ?? "?", m.Rank,
+    private static List<EntryView> NewMembers(FactionInput input)
+        => input.Members.Select(m => new EntryView(m.PersonName ?? "?", m.Rank,
                 string.Join(", ", new[] { m.IsLead ? "Leitung" : null, m.Status == FactionMemberStatus.Suspected ? "Verdacht" : null }
                     .Where(x => x is not null))))
-            .ToList() ?? [];
-
-    private RenderFragment<int> MemberTools => index => __builder =>
-    {
-        <MoreMenu Down="true">
-            <button type="button" @onclick="() => _input!.Members.RemoveAt(index)">Entfernen</button>
-        </MoreMenu>
-    };
+            .ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -216,118 +157,37 @@ else
         _items = await Suggestions.GetAsync(SuggestionType.Inventory);
     }
 
-    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
-    protected override async Task OnParametersSetAsync()
-    {
-        IsEdit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
-            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = IsEdit ? Id ?? string.Empty : string.Empty;
-        if (_loadedId == key)
-        {
-            return;
-        }
-        _loadedId = key;
-        _load = true;
-        _input = null;
-        _loaded = new FactionInput();
-        _colour = null;
-        _nameProblem = null;
-        _conflict = null;
-        _error = null;
-        _saves = false;
-        _guard?.Arm();
-        _links = NewLinks;
-
-        if (!IsEdit)
-        {
-            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Faction), _user);
-            _input = new FactionInput();
-            Show();
-            return;
-        }
-
-        var f = await FactionService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (f is null)
-        {
-            _load = false;
-            return;
-        }
-        var input = FactionInput.From(f);
-        _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Faction), Id!, input.SecrecyLevel.GetValueOrDefault(), _user);
-        _loaded = FactionInput.From(f);
-        _loaded.SapAgentIds = _clearance.StoredIds;
-        // the open page is listed even for who only reads
-        _links = FactionSections.For(new OrgSectionContext(f.Id, f.Name, MayWrite: true));
-        _input = input;
-        _colour = FactionFieldFormat.IsColour(input.RecognitionColor) && !string.IsNullOrWhiteSpace(input.RecognitionColor)
-            ? new MudColor(input.RecognitionColor)
-            : null;
-        Show();
-    }
-
-    // last step of a load, nothing awaits after it
-    private void Show()
-    {
-        _load = false;
-        _focus = () => _nameField.FocusAsync(preventScroll: true).AsTask();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_focus is not { } focus)
-        {
-            return;
-        }
-        _focus = null;
-        try
-        {
-            await focus();
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
-        {
-            /* the words stay without focus */
-        }
-    }
-
-    private bool Dirty()
-        => !_load && _input is not null
-            && (FactionEditorRules.IsDirty(_input, _loaded) || _clearance.ListToSend(_input.SecrecyLevel) is not null);
-
-    private void SetStanding(string value)
+    private static void SetStanding(OrgEditorState<FactionInput> edit, string value)
     {
         var standing = Enum.Parse<FactionStanding>(value);
-        _input!.IsStateFaction = standing == FactionStanding.State;
-        _input.IsBadFaction = standing == FactionStanding.Bad;
-        _clearance.SetBadFaction(_input.IsBadFaction);
+        edit.Input.IsStateFaction = standing == FactionStanding.State;
+        edit.Input.IsBadFaction = standing == FactionStanding.Bad;
+        edit.Clearance.SetBadFaction(edit.Input.IsBadFaction);
     }
 
-    private void ColourSet(MudColor? colour)
+    private void ColourSet(FactionInput input, MudColor? colour)
     {
         _colour = colour;
-        _input!.RecognitionColor = colour is null ? null : colour.ToString(MudColorOutputFormats.Hex);
+        input.RecognitionColor = colour is null ? null : colour.ToString(MudColorOutputFormats.Hex);
     }
 
-    private void MoveRank(RankInput row, int delta)
+    private static void MoveRank(FactionInput input, RankInput row, int delta)
     {
-        var index = _input!.Ranks.IndexOf(row);
+        var index = input.Ranks.IndexOf(row);
         var target = index + delta;
-        if (index < 0 || target < 0 || target >= _input.Ranks.Count)
+        if (index < 0 || target < 0 || target >= input.Ranks.Count)
         {
             return;
         }
-        (_input.Ranks[index], _input.Ranks[target]) = (_input.Ranks[target], _input.Ranks[index]);
+        (input.Ranks[index], input.Ranks[target]) = (input.Ranks[target], input.Ranks[index]);
     }
 
-    private async Task MemberAddAsync()
+    private async Task MemberAddAsync(FactionInput input)
     {
-        if (_input is null)
-        {
-            return;
-        }
         var viewer = ViewerScope.From(_user);
-        var exclusion = _input.Members.Select(m => m.PersonId).ToList();
+        var exclusion = input.Members.Select(m => m.PersonId).ToList();
         // offer the rank designations entered in the form
-        var ranks = _input.Ranks.Where(r => !string.IsNullOrWhiteSpace(r.Designation)).Select(r => r.Designation).ToList();
+        var ranks = input.Ranks.Where(r => !string.IsNullOrWhiteSpace(r.Designation)).Select(r => r.Designation).ToList();
         var added = await MemberDialog.ShowAsync(DialogService, viewer, ranks, exclusion);
         if (added is null)
         {
@@ -339,95 +199,12 @@ else
         }
         // avoid duplicates: same existing person or same new name
         var exists =
-            (!string.IsNullOrWhiteSpace(added.PersonId) && _input.Members.Any(m => m.PersonId == added.PersonId))
+            (!string.IsNullOrWhiteSpace(added.PersonId) && input.Members.Any(m => m.PersonId == added.PersonId))
             || (!string.IsNullOrWhiteSpace(added.NewPersonName)
-                && _input.Members.Any(m => string.Equals(m.NewPersonName, added.NewPersonName, StringComparison.OrdinalIgnoreCase)));
+                && input.Members.Any(m => string.Equals(m.NewPersonName, added.NewPersonName, StringComparison.OrdinalIgnoreCase)));
         if (!exists)
         {
-            _input.Members.Add(added);
+            input.Members.Add(added);
         }
-    }
-
-    private void Say(string message)
-    {
-        _error = message;
-        _focus = () => _messageLine.FocusAsync().AsTask();
-    }
-
-    private async Task SaveAsync()
-    {
-        if (_input is null || _saves)
-        {
-            return;
-        }
-        _error = null;
-        _nameProblem = FactionEditorRules.NameProblem(_input);
-        if (_nameProblem is not null)
-        {
-            _focus = () => _nameField.FocusAsync().AsTask();
-            return;
-        }
-        if (_clearance.Problem(_input.SecrecyLevel) is { } problem)
-        {
-            Say(problem);
-            return;
-        }
-
-        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
-        if (secrecyReason is null)
-        {
-            return;
-        }
-        _input.SecrecyReason = secrecyReason;
-        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
-
-        _saves = true;
-        try
-        {
-            if (IsEdit)
-            {
-                var result = await FactionService.RefreshAsync(Id!, _input, _loaded, _user);
-                if (!result.Saved)
-                {
-                    await ConflictAsync(result);
-                    return;
-                }
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                _guard?.Release();
-                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/fraktionen" : $"/fraktionen/{Id}");
-            }
-            else
-            {
-                var faction = await FactionService.CreateAsync(_input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Fraktion {faction.CaseNumber} angelegt.", Severity.Success);
-                _guard?.Release();
-                Nav.NavigateTo($"/fraktionen/{faction.Id}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Say(ex.Message);
-            _saves = false;
-        }
-    }
-
-    // keeps the input
-    private async Task ConflictAsync(FieldPatchResult<FactionField> result)
-    {
-        var fields = string.Join(", ", result.Conflicts.Select(c => FactionFieldDisplay.Label(c.Field)));
-        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
-        _focus = () => _messageLine.FocusAsync().AsTask();
-        var fresh = await FactionService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (fresh is not null && _input is not null)
-        {
-            var now = FactionInput.From(fresh);
-            FactionFieldFormat.Rebase(_input, _loaded, now);
-            _loaded = now;
-            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Faction), Id!, fresh.SecrecyLevel, _user));
-            _loaded.SapAgentIds = _clearance.StoredIds;
-        }
-        _saves = false;
     }
 }

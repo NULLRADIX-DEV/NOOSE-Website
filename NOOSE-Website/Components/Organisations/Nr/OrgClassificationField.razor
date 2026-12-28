@@ -1,0 +1,35 @@
+@* "Gefahr" of an organisation editor: the level is picked on creation and changed in the record later. *@
+
+<h2 class="klein">Gefahr</h2>
+@if (RecordHref is not null)
+{
+    <p class="muted">Die Einstufung änderst du in der Akte unter <a href="@RecordHref">Einstufung</a>, mit Verlauf und Rangprüfung.</p>
+}
+else
+{
+    <FieldRow Index="Index" Scene="Scene">
+        <ChoiceChips Label="Einstufung" Choices="Choices" Value="@Value.ToString()" ValueChanged="PickAsync" />
+    </FieldRow>
+}
+
+@code {
+    [Parameter, EditorRequired] public Classification Value { get; set; }
+
+    [Parameter] public EventCallback<Classification> ValueChanged { get; set; }
+
+    /// <summary>Set while editing: the section of the record that changes the level.</summary>
+    [Parameter] public string? RecordHref { get; set; }
+
+    [Parameter] public bool MayHighest { get; set; }
+
+    [Parameter] public int Index { get; set; }
+
+    [Parameter] public Scene? Scene { get; set; }
+
+    private IReadOnlyList<(string Key, string Label)> Choices => ClassificationDisplay.All
+        .Where(c => c != Classification.SecuredStateThreatening || MayHighest)
+        .Select(c => (c.ToString(), ClassificationDisplay.Name(c)))
+        .ToList();
+
+    private Task PickAsync(string key) => ValueChanged.InvokeAsync(Enum.Parse<Classification>(key));
+}

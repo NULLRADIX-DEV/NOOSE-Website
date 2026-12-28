@@ -1,4 +1,5 @@
-@* The overview of a faction: name, one sentence, facts, what presses, the actions and its chapters. *@
+@* The overview of an organisation: name, one sentence, facts, what presses, the actions and its chapters. *@
+@using NOOSE_Website.Data.Entities.Common
 @using NOOSE_Website.Models.Organisations
 
 <div data-geladen="@(Loaded ? "true" : "false")">
@@ -22,29 +23,29 @@
         }
     </Chapter>
 
-    @if (Shows(FactionSections.Members))
+    @if (Shows(OrgSections.Members))
     {
         <Chapter View="@(View("mitglieder", "Mitglieder", "Wer gehört dazu?", Scenes.Group(Picture.MemberCount)))" Number="1">
             <ChapterEntries Entries="Members" Empty="@(Data.Failed.Contains("members") ? "Die Mitglieder ließen sich nicht laden." : "Noch keine Mitglieder erfasst.")"
-                            Links="@(Group("Struktur", (FactionSections.Members, Data.Members?.Count ?? 0, "Mitglieder")))" />
+                            Links="@(Group("Struktur", (OrgSections.Members, Data.Members?.Count ?? 0, "Mitglieder")))" />
         </Chapter>
     }
-    @if (Shows(FactionSections.Relations))
+    @if (Shows(OrgSections.Relations))
     {
         var relations = Relations;
         <Chapter View="@(View("beziehungen", "Beziehungen", "Mit wem im Streit, mit wem im Bund?", relations?.FirstOrDefault()?.Scene ?? Scenes.Figure("gruppe")))" Number="2">
             <ChapterEntries Entries="relations" Empty="Keine Konflikte und keine Bündnisse erfasst." />
         </Chapter>
     }
-    @if (Shows(FactionSections.Docs))
+    @if (Shows(OrgSections.Docs))
     {
         var docs = Docs;
         <Chapter View="@(View("unterlagen", "Unterlagen", "Was liegt in der Akte?", docs?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift")))" Number="3">
             <ChapterEntries Entries="docs" Empty="@(Data.Failed.Contains("docs") ? "Die Doks ließen sich nicht laden." : "Noch keine Doks.")"
-                            Links="@(Group("Ermittlung", (FactionSections.Docs, Data.Docs?.Count ?? 0, "Doks")).Concat(Group("Anhänge")).ToList())" />
+                            Links="@(Group("Ermittlung", (OrgSections.Docs, Data.Docs?.Count ?? 0, "Doks")).Concat(Group("Anhänge")).ToList())" />
         </Chapter>
     }
-    @if (Shows(FactionSections.Timeline))
+    @if (Shows(OrgSections.Timeline))
     {
         var course = Data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, RecentShown) : null;
         <Chapter View="@(View("verlauf", "Verlauf", "Was ist zuletzt passiert?", course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift")))" Number="4">
@@ -63,15 +64,18 @@
     /// <summary>Timeline entries the overview asks for.</summary>
     public const int RecentShown = 5;
 
-    [Parameter, EditorRequired] public Faction Faction { get; set; } = default!;
+    /// <summary>"Fraktion" and the like, first word under the name.</summary>
+    [Parameter, EditorRequired] public string TypeWord { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string CaseNumber { get; set; } = string.Empty;
 
     /// <summary>What the viewer may see of the record.</summary>
-    [Parameter, EditorRequired] public FactionPicture Picture { get; set; } = default!;
+    [Parameter, EditorRequired] public OrgPicture Picture { get; set; } = default!;
 
     /// <summary>The sections this viewer gets.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
 
-    [Parameter, EditorRequired] public FactionRecordData Data { get; set; } = default!;
+    [Parameter, EditorRequired] public OrgRecordData Data { get; set; } = default!;
 
     [Parameter] public bool BodyLoaded { get; set; }
 
@@ -91,12 +95,12 @@
     private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
 
     private bool Loaded => BodyLoaded && Data.Urgent is not null
-        && (!Shows(FactionSections.Members) || Data.Members is not null || Data.Failed.Contains("members"))
-        && (!Shows(FactionSections.Relations) || Data.Conflicts is not null)
-        && (!Shows(FactionSections.Docs) || Data.Docs is not null)
-        && (!Shows(FactionSections.Timeline) || Data.Timeline is not null);
+        && (!Shows(OrgSections.Members) || Data.Members is not null || Data.Failed.Contains("members"))
+        && (!Shows(OrgSections.Relations) || Data.Conflicts is not null)
+        && (!Shows(OrgSections.Docs) || Data.Docs is not null)
+        && (!Shows(OrgSections.Timeline) || Data.Timeline is not null);
 
-    private string Alias => string.Join(", ", new[] { "Fraktion", Picture.Kind, Faction.CaseNumber }
+    private string Alias => string.Join(", ", new[] { TypeWord, Picture.Kind, CaseNumber }
         .Where(x => !string.IsNullOrWhiteSpace(x)));
 
     // the colour is data of the record, drawn as a small square before its value
@@ -104,30 +108,30 @@
         => Picture.Colour is { } colour
             ? new Dictionary<string, RenderFragment>(StringComparer.Ordinal)
             {
-                [FactionFacts.ColourLabel] = Swatch(colour),
+                [OrgFacts.ColourLabel] = Swatch(colour),
             }
             : null;
 
     private static RenderFragment Swatch(string colour) => __builder =>
     {
         <span class="noose-farbfeld" style="@($"background:{colour};")"></span>
-        @colour
+        @($" {colour}")
     };
 
     private List<EntryView>? Members
         => Data.Members is { } members
-            ? MemberList.Entries(MemberList.Ordered(members), 0, FactionEntries.ChapterLimit)
+            ? MemberList.Entries(MemberList.Ordered(members), 0, OrgRecordEntries.ChapterLimit)
             : Data.Failed.Contains("members") ? [] : null;
 
     private List<EntryView>? Relations
         => Data.Conflicts is { } conflicts && Data.Alliances is { } alliances
-            ? OrgEntries.Relations(conflicts, alliances, FactionEntries.ChapterLimit)
+            ? OrgEntries.Relations(conflicts, alliances, OrgRecordEntries.ChapterLimit)
             : null;
 
     private List<EntryView>? Docs
         => Data.Docs is { } docs
-            ? OrgEntries.Docs(docs, FactionEntries.ChapterLimit)
-                .Select(e => e with { More = null, Href = Links.First(l => l.Slug == FactionSections.Docs).Href })
+            ? OrgEntries.Docs(docs, OrgRecordEntries.ChapterLimit)
+                .Select(e => e with { More = null, Href = Links.First(l => l.Slug == OrgSections.Docs).Href })
                 .ToList()
             : null;
 
@@ -135,7 +139,7 @@
     {
         get
         {
-            var entries = FactionEntries.Master(Picture);
+            var entries = Picture.MasterEntries();
             if (Tags.Count > 0)
             {
                 entries.Add(new EntryView("Tags", More: string.Join(", ", Tags.Select(t => t.Name))));
@@ -151,7 +155,7 @@
         => Links.Where(l => l.Group == group && l.Slug != OrgSections.Edit)
             .Select(l =>
             {
-                var more = cut.FirstOrDefault(c => c.Slug == l.Slug && c.Total > FactionEntries.ChapterLimit);
+                var more = cut.FirstOrDefault(c => c.Slug == l.Slug && c.Total > OrgRecordEntries.ChapterLimit);
                 return more.Slug is null ? l : l with { Name = $"Alle {more.Total} {more.Word}" };
             })
             .ToList();

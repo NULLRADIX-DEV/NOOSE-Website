@@ -1,0 +1,51 @@
+@* "Genauer filtern" of the person group and party lists: every filter at once, combinable. *@
+@using NOOSE_Website.Models.Lists
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    @if (Kinds.Count > 0)
+    {
+        <ChoiceChips Label="Kategorie" Choices="Kinds" @bind-Value="Draft.Kind" />
+    }
+    @if (Levels.Count > 1)
+    {
+        <ChoiceChips Label="Freigabe" Choices="FilterChoices.Levels(Levels)" @bind-Value="Draft.Secrecy" />
+    }
+    <ChoiceChips Label="Archiv" Choices="FilterChoices.Archives" @bind-Value="Draft.Archive" />
+</FormSheet>
+
+@code {
+    /// <summary>A copy the sheet edits.</summary>
+    [Parameter, EditorRequired] public OrgFilterDraft Draft { get; set; } = default!;
+
+    /// <summary>Clearance levels this viewer can read.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DocumentClassification> Levels { get; set; } = [];
+
+    /// <summary>Categories with "Alle"; empty leaves the row out.</summary>
+    [Parameter] public IReadOnlyList<(string Key, string Label)> Kinds { get; set; } = [];
+
+    /// <summary>Receives the chosen filters before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<OrgFilterDraft> Picked { get; set; } = default!;
+
+    private Task<bool> SaveAsync()
+    {
+        Picked(Draft);
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null when cancelled.</summary>
+    public static async Task<OrgFilterDraft?> ShowAsync(IDialogService dialog, OrgFilterDraft draft,
+        IReadOnlyList<DocumentClassification> levels, IReadOnlyList<(string Key, string Label)> kinds)
+    {
+        OrgFilterDraft? picked = null;
+        var parameters = new DialogParameters<OrgFilterDialog>
+        {
+            { x => x.Draft, draft },
+            { x => x.Levels, levels },
+            { x => x.Kinds, kinds },
+            { x => x.Picked, value => picked = value },
+        };
+        var reference = await dialog.ShowAsync<OrgFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

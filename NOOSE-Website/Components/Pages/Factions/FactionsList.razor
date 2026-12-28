@@ -1,43 +1,32 @@
 @page "/fraktionen"
+@using NOOSE_Website.Components.Organisations.Nr
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Models.Organisations
-@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Prefetch
+@implements IOrgListKind<FactionListRow, FactionListFilter>
 @inject IFactionService FactionService
-@inject IFactionListInsightService Insights
-@inject PrefetchCache Prefetch
 @inject IDialogService DialogService
-@inject NavigationManager Nav
-@inject IJSRuntime JS
-@inject ILogger<FactionsList> Logger
 
 <PageTitle>Fraktionen · FIB</PageTitle>
 
-<ListHead Title="Welche Fraktion?" Placeholder="Name, Art oder Aktenzeichen" Search="@_search" SearchChanged="SearchAsync">
-    <Actions>
+<OrgListPage TRow="FactionListRow" TFilter="FactionListFilter" Kind="this" Title="Welche Fraktion?" Placeholder="Name, Art oder Aktenzeichen"
+             FirstText="Lege die erste Fraktion an, um Mitglieder, Bestände und Konflikte zu erfassen.">
+    <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <a class="knopf zwei" href="/fraktionen/neu">Neue Fraktion</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
-            <SavedViewButton AsPlain="true" BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
+            <ListExportButton AsPlain="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <SavedViewButton AsPlain="true" BaseRoute="/fraktionen" Filters="list.Filters" OnApply="list.ApplyViewAsync" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=fraktionen">Papierkorb</a>
             </AuthorizeView>
         </MoreMenu>
     </Actions>
-</ListHead>
-
-<ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="FactionListOrders.All" Order="@_order"
-             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
-
-<RecordRows TRow="FactionListRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="FactionListOrders.Sorts(_order)"
-            QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
+</OrgListPage>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
     private static readonly IReadOnlyList<ExportColumn<FactionListRow>> ExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
@@ -53,117 +42,59 @@
         new("Ältester Bereich", r => FactionRecencyFacetDisplay.Name(r.OldestFacet)),
     ];
 
-    private readonly Dictionary<string, OrgRowExtras> _extras = new(StringComparer.Ordinal);
-    private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
-    private FactionListFilter _filter = new();
-    private string _search = string.Empty;
-    private string _order = FactionListOrders.Default;
-    private ClaimsPrincipal _user = new();
-    private bool _partner;
-    // only the first load may take the prefetched page
-    private bool _fresh = true;
+    public string EntityType => nameof(Faction);
+    public string Noun => "Fraktion";
+    public string Plural => "Fraktionen";
+    public IReadOnlyList<ListPreset> Orders => FactionListOrders.All;
+    public string KnownOrder(string? key) => FactionListOrders.Known(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => FactionListOrders.Sorts(order);
+    public FactionListFilter Everything => new();
+    public IReadOnlyList<FilterPreset<FactionListFilter>> PresetsFor(bool partner) => FactionListPresets.For(partner);
 
-    private IReadOnlyList<SideLink> Pages => OrgPages.For(_partner)
-        .Select(p => new SideLink(p.Name, p.Href,
-            p.Slug == OrgPages.Factions && _counts.TryGetValue(FactionListPresets.All, out var all) ? all : null,
-            p.Slug == OrgPages.Factions))
-        .ToList();
-
-    private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(FactionListPresets.For(_partner), _counts);
-
-    private string Preset => FactionListPresets.KeyOf(_filter, _partner) ?? ListFilters.CustomKey;
-
-    private bool Filtered => !string.IsNullOrWhiteSpace(_search) || _filter != new FactionListFilter();
-
-    private string EmptyTitle => Filtered ? "Dazu gibt es keine Fraktion" : _partner ? "Noch nichts freigegeben" : "Noch keine Fraktionen";
-
-    private string EmptyText => (Filtered, _partner) switch
-    {
-        (true, true) => "Prüfen Sie die Schreibweise oder zeigen Sie alle Fraktionen an.",
-        (true, false) => "Prüfe die Schreibweise oder zeig alle Fraktionen an.",
-        (false, true) => "Für Ihre Behörde wurde noch keine Fraktion freigegeben.",
-        _ => "Lege die erste Fraktion an, um Mitglieder, Bestände und Konflikte zu erfassen.",
-    };
-
-    /// <summary>The filters as query pairs: written to the address, and what a saved view keeps.</summary>
-    private (string Name, string? Value)[] FilterState =>
+    public IEnumerable<(string Name, string? Value)> FilterPairs(FactionListFilter filter) =>
     [
-        ("q", _search),
-        ("einstufung", _filter.Classification?.ToString()),
-        ("aktualitaet", _filter.Recency?.ToString()),
-        ("archiv", _filter.Archive == ArchiveFilter.Active ? null : _filter.Archive.ToString()),
-        ("freigabe", _filter.Secrecy?.ToString()),
-        ("badfrak", _filter.BadOnly ? "1" : null),
-        ("ordnung", _order == FactionListOrders.Default ? null : _order),
+        ("einstufung", filter.Classification?.ToString()),
+        ("aktualitaet", filter.Recency?.ToString()),
+        ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
+        ("freigabe", filter.Secrecy?.ToString()),
+        ("badfrak", filter.BadOnly ? "1" : null),
     ];
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        _partner = _user.IsPartner();
-        // restore the view from the URL so back-navigation and shared links keep the filters
-        ReadFilters(new Uri(Nav.Uri).Query);
-    }
+    public FactionListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
+        QueryState.ReadFlag(query, "badfrak"),
+        QueryState.ReadEnum<Classification>(query, "einstufung"),
+        QueryState.ReadEnum<RecencyLevel>(query, "aktualitaet"),
+        QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
+        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user));
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    public async Task<FactionListFilter?> PickAsync(FactionListFilter current, ClaimsPrincipal user)
     {
-        if (firstRender)
+        FactionListFilter? picked = null;
+        var parameters = new DialogParameters<FactionFilterDialog>
         {
-            await CountAsync();
-            StateHasChanged();
-        }
+            { x => x.Filter, current },
+            { x => x.Levels, ClearanceScope.From(user).ReadableOptions() },
+            { x => x.Picked, value => picked = value },
+        };
+        var dialog = await DialogService.ShowAsync<FactionFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await dialog.Result;
+        return result is null || result.Canceled ? null : picked;
     }
 
-    // a list without numbers beats no list
-    private async Task CountAsync()
-    {
-        try
-        {
-            _counts = await Insights.GetPresetCountsAsync(ViewerScope.From(_user));
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Zahlen der Fraktionsliste ließen sich nicht laden.");
-        }
-    }
+    public string PrefetchKey(FactionListFilter filter, ListRequest request)
+        => ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Factions, filter.Query(request));
 
-    private void ReadFilters(string query)
-    {
-        _search = QueryState.Read(query, "q") ?? string.Empty;
-        _order = FactionListOrders.Known(QueryState.Read(query, "ordnung"));
-        _filter = new FactionListFilter(
-            QueryState.ReadFlag(query, "badfrak"),
-            QueryState.ReadEnum<Classification>(query, "einstufung"),
-            QueryState.ReadEnum<RecencyLevel>(query, "aktualitaet"),
-            QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
-            ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user));
-    }
+    public Task<ListPage<FactionListRow>> GetPageAsync(FactionListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => FactionService.GetPageAsync(filter.Query(request), scope, cancellationToken);
 
-    // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
-    private async Task ApplyViewAsync(string query)
-    {
-        ReadFilters(query);
-        await InvokeAsync(StateHasChanged);
-    }
+    public Task<IReadOnlyList<FactionListRow>> GetExportAsync(FactionListFilter filter, ListRequest request, ViewerScope scope)
+        => FactionService.GetExportAsync(filter.Query(request), scope);
 
-    private async Task<ListPage<FactionListRow>> LoadAsync(ListRequest request, CancellationToken cancellationToken)
-    {
-        var scope = ViewerScope.From(_user);
-        var query = _filter.Query(request);
-        var key = _fresh ? ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Factions, query) : null;
-        _fresh = false;
-        var page = await Prefetch.TakeOrLoadAsync(key, scope, c => FactionService.GetPageAsync(query, scope, c), cancellationToken);
-        var extras = await Insights.GetExtrasAsync(page.Items.Select(f => f.Id).ToList(), scope, cancellationToken);
-        foreach (var (id, row) in extras)
-        {
-            _extras[id] = row;
-        }
-        return page;
-    }
+    public string IdOf(FactionListRow row) => row.Id;
 
-    private RowView ToView(FactionListRow row)
+    public RowView ToView(FactionListRow row, OrgRowExtras? extras, bool partner)
     {
-        var extras = _extras.GetValueOrDefault(row.Id);
         var state = extras?.State == true;
         var level = state ? new LevelView("Staatsfraktion", 0, 0) : LevelView.FromScore(row.ThreatScore);
         var score = row.ThreatScore is { } s
@@ -178,7 +109,7 @@
         [
             ("Gefahr", score),
             // a partner may simply not know the leaders
-            ("Leitung", extras?.Lead is { } lead ? lead.Length > 0 ? lead : _partner ? string.Empty : "Niemand" : string.Empty),
+            ("Leitung", extras?.Lead is { } lead ? lead.Length > 0 ? lead : partner ? string.Empty : "Niemand" : string.Empty),
             ("Einstufung", ClassificationDisplay.Name(row.Classification)),
         ]);
         var status = row.IsArchived ? "Archiviert"
@@ -189,61 +120,10 @@
             : null;
         var kind = row.Kind == "—" ? null : row.Kind;
         // partners never learn the number
-        var members = _partner ? string.Empty : row.MemberCount == 1 ? "1 Mitglied" : $"{row.MemberCount} Mitglieder";
+        var members = partner ? string.Empty : row.MemberCount == 1 ? "1 Mitglied" : $"{row.MemberCount} Mitglieder";
         var scene = RecordAvatar.Url(nameof(Faction), extras?.PhotoId) is { } url
             ? Scenes.Photo(url, row.Name, kind)
-            : Scenes.Group(_partner ? null : row.MemberCount);
+            : Scenes.Group(partner ? null : row.MemberCount);
         return new RowView(row.Id, $"/fraktionen/{row.Id}", row.Name, kind, members, level, status, false, null, scene, preview);
-    }
-
-    private Task SearchAsync(string value)
-    {
-        _search = value;
-        return PersistAsync();
-    }
-
-    // a preset starts over, without the search
-    private Task PickAsync(string key)
-    {
-        if (FactionListPresets.For(_partner).FirstOrDefault(p => p.Key == key) is not { } preset)
-        {
-            return Task.CompletedTask;
-        }
-        _filter = preset.Filter;
-        _search = string.Empty;
-        return PersistAsync();
-    }
-
-    private Task OrderAsync(string key)
-    {
-        _order = FactionListOrders.Known(key);
-        return PersistAsync();
-    }
-
-    private async Task FilterAsync()
-    {
-        FactionListFilter? picked = null;
-        var parameters = new DialogParameters<FactionFilterDialog>
-        {
-            { x => x.Filter, _filter },
-            { x => x.Levels, ClearanceScope.From(_user).ReadableOptions() },
-            { x => x.Picked, value => picked = value },
-        };
-        var dialog = await DialogService.ShowAsync<FactionFilterDialog>(null, parameters, FormSheet.Options);
-        var result = await dialog.Result;
-        if (result is null || result.Canceled || picked is null)
-        {
-            return;
-        }
-        _filter = picked;
-        await PersistAsync();
-    }
-
-    private Task PersistAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
-
-    private async Task<IEnumerable<FactionListRow>> ExportRowsAsync()
-    {
-        var request = new ListRequest(0, ListRequest.MaxPageSize, FactionListOrders.Sorts(_order), _search);
-        return await FactionService.GetExportAsync(_filter.Query(request), ViewerScope.From(_user));
     }
 }

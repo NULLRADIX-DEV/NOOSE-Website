@@ -1,0 +1,114 @@
+@* One section of an organisation record: the type's own, else a shared component or panel in its section form. *@
+@using NOOSE_Website.Data.Entities.People
+@using NOOSE_Website.Models.Abstractions
+@using NOOSE_Website.Models.Organisations
+@typeparam TRecord where TRecord : class, IClassifiableRecord
+
+@{
+    var link = Args.Link;
+    var head = Kind.Head(Args.Record);
+    var own = Kind.Section(Args);
+}
+
+@if (own is not null)
+{
+    @own
+}
+else
+{
+    switch (link.Slug)
+    {
+        case "einstufung":
+            <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices" Lead="@ClassificationLead"
+                         Scene="@Args.Picture.Image">
+                <ClassificationPanel AsNr="true" Current="head.Classification" History="ClassificationHistory" User="Args.User"
+                                     OnSet="ClassificationSet" EntityType="@Kind.EntityType" EntityId="@head.Id"
+                                     TargetDesignation="@($"{head.Name} ({head.CaseNumber})")" />
+            </SectionPage>
+            break;
+        case "zusatzfelder":
+            <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices" Scene="@Scenes.Lines(4, -1, true)"
+                         Lead="Felder, die das FIB selbst festgelegt hat.">
+                <CustomFieldsPanel AsNr="true" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            </SectionPage>
+            break;
+        case "agents":
+            <OrgAgentsSection Link="link" User="Args.User" Owner="@($"der {Kind.ShortNoun}")" Load="LoadAgentsAsync"
+                              Allocate="AllocateAsync" SetLead="SetLeadAsync" Remove="RemoveAgentAsync" Changed="Args.LeadChanged"
+                              Notices="Args.Notices" />
+            break;
+        case "beziehungen":
+            <OrgRelationsSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" Notices="Args.Notices" />
+            break;
+        case "doks":
+            <OrgDocsSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" Changed="Args.Changed"
+                            Notices="Args.Notices" />
+            break;
+        case "aktivitaeten":
+            <OrgActivitiesSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" Notices="Args.Notices" />
+            break;
+        case "entfuehrungen":
+            <AbductionsPanel Section="link" Notices="Args.Notices" PerpetratorType="@Kind.EntityType" PerpetratorId="@head.Id" />
+            break;
+        case "fotos":
+            <OrgPhotosSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" ChildType="@Kind.PhotoType"
+                              Photos="Args.Picture.Photos" User="Args.User" MaxBytes="Kind.MaxPhotoBytes" IsAllowedType="Kind.IsAllowedPhoto"
+                              Add="AddPhotoAsync" SetTitle="SetTitleAsync" Remove="RemovePhotoAsync" Changed="PhotosChanged"
+                              Notices="Args.Notices" />
+            break;
+        case "quellen":
+            <SourcesPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            break;
+        case "historie":
+            <TimelinePanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User"
+                           NewSince="Since" @key="HistoryKey" />
+            break;
+        case "kommentare":
+            <CommentPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            break;
+        case "wiedervorlagen":
+            <FollowupPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            break;
+        case "ki-kurzbrief":
+            <KiBriefPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IOrgRecordKind<TRecord> Kind { get; set; } = default!;
+
+    /// <summary>The open section, already checked against the viewer's rights.</summary>
+    [Parameter, EditorRequired] public OrgSectionArgs<TRecord> Args { get; set; } = default!;
+
+    [Parameter] public List<ClassificationHistory> ClassificationHistory { get; set; } = [];
+
+    [Parameter] public EventCallback<(Classification New, string? Justification)> ClassificationSet { get; set; }
+
+    /// <summary>Previous visit, for the timeline's marks.</summary>
+    [Parameter] public DateTime? Since { get; set; }
+
+    [Parameter] public Guid HistoryKey { get; set; }
+
+    [Parameter] public EventCallback PhotosChanged { get; set; }
+
+    private string RecordId => Args.Record.Id;
+
+    private string? ClassificationLead
+        => Args.User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
+
+    private Task<List<OrgAgent>> LoadAgentsAsync() => Kind.GetAgentsAsync(RecordId, CancellationToken.None);
+
+    private Task AllocateAsync(string agentId, bool asLead) => Kind.AgentAllocateAsync(RecordId, agentId, asLead, Args.User);
+
+    private Task SetLeadAsync(string allocationId, bool lead) => Kind.LeadSetAsync(allocationId, lead, Args.User);
+
+    private Task RemoveAgentAsync(string allocationId) => Kind.AgentRemoveAsync(allocationId, Args.User);
+
+    private Task AddPhotoAsync(Stream content, string name, string contentType, long size)
+        => Kind.PhotoAddAsync(RecordId, content, name, contentType, size, Args.User);
+
+    private Task SetTitleAsync(string photoId) => Kind.TitleSetAsync(photoId, Args.User);
+
+    private Task RemovePhotoAsync(string photoId) => Kind.PhotoRemoveAsync(photoId, Args.User);
+}

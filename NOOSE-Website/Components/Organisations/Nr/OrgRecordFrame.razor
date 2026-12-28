@@ -1,0 +1,712 @@
+@* The frame of an organisation record: loads it, then shows the overview, the search inside it or one section.
+   The page says what is special about its type. *@
+@typeparam TRecord where TRecord : class, IClassifiableRecord
+@using NOOSE_Website.Data.Entities.Common
+@using NOOSE_Website.Data.Entities.People
+@using NOOSE_Website.Models.Abstractions
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Models.Records
+@using NOOSE_Website.Models.Timeline
+@inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
+@inject ITimelineService TimelineService
+@inject IRecordHeaderService HeaderService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IPartnerVisibilityPolicyService PartnerPolicy
+@inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
+@inject IRecordUrgencyService Urgency
+@inject IRecencyService Recency
+@inject ITagService TagService
+@inject ILinkService LinkService
+@inject IInvestigationLinkService InvestigationLinks
+@inject IPersonDocService DocService
+@inject ICommentService CommentService
+@inject IFollowupService FollowupService
+@inject ISourceService SourceService
+@implements IDisposable
+
+@{
+    var view = Compose();
+}
+
+<PageTitle>@(_name ?? Kind.Noun) · FIB</PageTitle>
+
+<RecordSide Links="view.Links" Active="@(view.Active?.Slug ?? string.Empty)" Counts="view.Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
+@if (_load)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else if (_record is null || view.Active is null || view.Head is null || view.Picture is null || view.Record is null)
+{
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@Kind.Noun nicht gefunden oder nicht zugänglich (vielleicht eingestuft).</p>
+    </section>
+}
+else if (view.Active.Slug == OrgSections.Overview)
+{
+    <OrgOverview @key="@($"{_record.Id}:ueberblick")" TypeWord="@Kind.Noun" CaseNumber="@view.Record.CaseNumber"
+                 Picture="view.Picture" Links="view.Links" Data="_data" BodyLoaded="Kind.BodyLoaded"
+                 NothingReleased="@(_isPartner && _visibleTabs is { Count: 0 })" Tags="@(_isPartner ? [] : _header?.Tags ?? [])"
+                 Facts="view.Head.Facts" Notices="@Notices(view.Head)" Actions="@Actions" />
+}
+else if (view.Active.Slug == OrgSections.Search)
+{
+    <RecordSearchView @key="@($"{_record.Id}:inhalt")" Heading="@view.Active.Question" Sections="@(() => SearchEntries(view))"
+                      Loading="@(!RecordLoaded)" Scene="@view.Picture.Image" Unsearched="@Unsearched(view.Links)" />
+}
+else
+{
+    <OrgSectionView @key="@($"{_record.Id}:{view.Active.Slug}")" TRecord="TRecord" Kind="Kind" Args="@ArgsOf(view)"
+                    ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
+                    Since="_since" HistoryKey="_historyKey" PhotosChanged="PhotosModifiedAsync" />
+}
+
+@code {
+    /// <summary>What the page says about its record type.</summary>
+    [Parameter, EditorRequired] public IOrgRecordKind<TRecord> Kind { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = default!;
+
+    /// <summary>The <c>?tab=</c> value of the address.</summary>
+    [Parameter] public string? Tab { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private bool _load = true;
+    private bool _isPartner;
+    // slot reserved early
+    private bool _hasChannels;
+    private bool _mayInline;
+    // list panel reloads
+    private int _sapVersion;
+    private TRecord? _record;
+    private string? _name;
+    private List<ClassificationHistory> _classificationHistory = new();
+    private bool _historyLoaded;
+    private List<string> _investigationLead = new();
+    private RecordHeaderState? _header;
+    // what overview, sections and search need beside the record
+    private OrgRecordData _data = new();
+    private ClaimsPrincipal _user = default!;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
+    private Guid _historyKey = Guid.NewGuid();
+    private string? _loadedId;
+    // section of the last load
+    private string? _shownTab;
+    // head-loaded, no pop-in
+    private bool _headFollowed;
+    // previous visit
+    private DateTime? _since;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
+
+    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
+    private IReadOnlySet<string>? _visibleTabs;
+    private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
+
+    private sealed record PageView(IReadOnlyList<SectionLink> Links, SectionLink? Active = null, OrgHeadFacts? Head = null,
+        IReadOnlyDictionary<string, int>? Counts = null, OrgPicture? Picture = null, OrgHead? Record = null);
+
+    private OrgSectionContext ContextOf(OrgHead head)
+        => new(head.Id, head.Name, _isPartner, _user.MayWrite(), _visibleTabs);
+
+    private SectionLink FindSection(OrgHead head)
+        => OrgSections.Find(Kind.Sections, ContextOf(head), Tab, Kind.ListAddress);
+
+    private string Section => _record is { } record ? FindSection(Kind.Head(record)).Slug : string.Empty;
+
+    // overview and search read what only they load
+    private bool ShowsRecord => _record is not null && Section is OrgSections.Overview or OrgSections.Search;
+
+    private bool RecordLoaded => Kind.BodyLoaded && _data.Urgent is not null
+        && (!TabOn("mitglieder") || _data.Members is not null || _data.Failed.Contains("members"))
+        && (!TabOn("historie") || _data.TimelineComplete);
+
+    private PageView Compose()
+    {
+        if (_load || _record is not { } record)
+        {
+            return new PageView([]);
+        }
+        var head = Kind.Head(record);
+        var links = OrgSections.For(Kind.Sections, ContextOf(head), Kind.ListAddress);
+        var picture = Kind.Picture(record, links, _data, _isPartner);
+        var counts = Kind.Counts(picture, _data, _historyLoaded ? _classificationHistory : null, links);
+        return new PageView(links, FindSection(head),
+            Kind.Facts(record, picture, _data, _isPartner ? [] : _investigationLead, _isPartner), counts, picture, head);
+    }
+
+    private OrgSectionArgs<TRecord> ArgsOf(PageView view)
+        => new(view.Active!, _record!, view.Picture!, view.Links, _data, _user, _isPartner, _mayInline, Notices(view.Head!))
+        {
+            Changed = NewLoadAsync,
+            MembersChanged = MembersModifiedAsync,
+            LeadChanged = InvestigationLeadRefreshAsync,
+            RunLatest = (key, part) => _phases.RunLatestAsync(key, _run, part),
+        };
+
+    // built only when the search asks
+    private IReadOnlyList<SectionEntries> SearchEntries(PageView view)
+        => view.Picture is { } picture
+            ? Kind.SearchSections(picture, _data, _historyLoaded ? _classificationHistory : null,
+                _isPartner ? [] : _header?.Tags ?? [], view.Links)
+            : [];
+
+    // never read for the search, or not read this time
+    private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
+        => links.Where(l => Kind.NeverSearched.Contains(l.Slug)
+                || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
+            .Select(l => l.Name)
+            .ToList();
+
+    // the load behind each section's entries
+    private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
+    {
+        ["mitglieder"] = "members", ["agents"] = "agents", ["beziehungen"] = "ties", ["doks"] = "docs", ["historie"] = "timeline",
+        ["kommentare"] = "notes", ["wiedervorlagen"] = "followups", ["quellen"] = "sources",
+    };
+
+    private RenderFragment Notices(OrgHeadFacts facts) => __builder =>
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        var head = Kind.Head(_record);
+        @Kind.OwnNotices(_record)
+        @foreach (var notice in facts.Notices)
+        {
+            <p class="lead">@notice.Text</p>
+        }
+        @if (_header is not null && Kind.Compromisable)
+        {
+            <CompromisedNotice Sources="_header.Compromises" Linked="!_isPartner" />
+        }
+        @if (_record.SecrecyLevel == DocumentClassification.Sap)
+        {
+            <SapMembersPanel EntityType="@Kind.EntityType" EntityId="@_record.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" AsPlain="true" />
+        }
+        @if (head.Archived)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="zurueck">
+                <p class="weiter"><button type="button" class="leise" @onclick="UnarchiveAsync">Zurückholen</button></p>
+            </AuthorizeView>
+        }
+    };
+
+    // every action of the old head, each behind the same check
+    private RenderFragment Actions => __builder =>
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        var head = Kind.Head(_record);
+        <div class="taten">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="haupt">
+                <a class="knopf" href="@($"{Kind.ListAddress}/{head.Id}/bearbeiten")">Bearbeiten</a>
+            </AuthorizeView>
+            <MoreMenu>
+                <span>Aktenzeichen @head.CaseNumber</span>
+                <a href="@($"{Kind.ListAddress}/{Id}/druck")" target="_blank">Drucken</a>
+                <DossierExportButton AsPlain="true" EntityType="@Kind.EntityType" EntityId="@Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton EntityType="@Kind.EntityType" EntityId="@head.Id" User="_user" Followed="_headFollowed"
+                                  Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                    <JobCreateButton AsPlain="true" EntityType="@Kind.EntityType" EntityId="@head.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@Kind.EntityType" EntityId="@head.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_record)" Preloaded="_header" AsPlain="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <button type="button" disabled>In Discord teilen</button>
+                    }
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton AsPlain="true" EntityType="@Kind.EntityType" EntityId="@head.Id" />
+                </AuthorizeView>
+                @if (_mayInline)
+                {
+                    <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
+                }
+                @if (!_isPartner && _user.MayWrite() && _header is not null)
+                {
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                }
+                <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
+                    <button type="button" @onclick="ToggleAgingAsync">@(head.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+                </AuthorizeView>
+                @if (_header is not null && Kind.Compromisable)
+                {
+                    <CompromisedBadge EntityType="@Kind.EntityType" EntityId="@head.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!head.Archived)
+                    {
+                        <button type="button" @onclick="ArchiveAsync">Archivieren</button>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </AuthorizeView>
+            </MoreMenu>
+        </div>
+    };
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _isPartner = _user.IsPartner();
+    }
+
+    // the page is reused across ids, so OnInitializedAsync won't re-run; react to the id change here
+    protected override async Task OnParametersSetAsync()
+    {
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
+        {
+            await EnterSectionAsync();
+            return;
+        }
+        _loadedId = Id;
+        _load = true;
+        _record = null;
+        _name = null;
+        _header = null;
+        _classificationHistory = new();
+        _historyLoaded = false;
+        _investigationLead = new();
+        Kind.Reset();
+        _data = Kind.NewData();
+        _hasChannels = false;
+        _headFollowed = false;
+        _since = null;
+        _sinceEntries = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var run = _run = _phases.Begin();
+        var id = Id;
+        var type = Kind.EntityType;
+        var scope = ViewerScope.From(_user);
+        var opened = OpenService.OpenAsync(type, id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(type, id), scope,
+            c2 => Kind.GetHeadAsync(id, scope, c2), c), run);
+        var tabs = VisibleTabsAsync(id, run);
+        var followed = HeaderService.IsFollowedAsync(type, id, _user, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        var settings = Settings.GetAsync();
+        try
+        {
+            await Task.WhenAll(opened, tabs, followed, channels, settings);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var result = await opened;
+        using var proven = result.Proof?.Enter();
+        _record = result.Head;
+        _name = _record is null ? null : Kind.Head(_record).Name;
+        _hasChannels = await channels;
+        _headFollowed = await followed;
+        _since = result.PreviousVisit;
+        _visibleTabs = _record is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (_record is not null)
+        {
+            // parallel after visibility
+            var sinceTask = TabOn("historie")
+                ? RecordVisits.PreloadNewAsync(TimelineService, type, id, _user, _since, run)
+                : Task.FromResult<IReadOnlyList<TimelineEntry>?>(null);
+            var ownTask = Kind.BeforeShownAsync(id, _isPartner, run);
+            await Task.WhenAll(sinceTask, ownTask);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = await sinceTask;
+            var apply = await ownTask;
+            apply();
+        }
+        _load = false;
+        if (_record is null)
+        {
+            return;
+        }
+        _shownTab = Tab;
+        var parts = Parts(id, scope);
+        StateHasChanged();
+        await _phases.RunAsync(run, parts);
+    }
+
+    // entries may have changed in the section left behind
+    private async Task EnterSectionAsync()
+    {
+        if (_load || _record is null || _shownTab == Tab)
+        {
+            return;
+        }
+        _shownTab = Tab;
+        if (ShowsRecord)
+        {
+            await ReloadRecordAsync();
+        }
+    }
+
+    private Task ReloadRecordAsync()
+    {
+        if (_record is not { } record)
+        {
+            return Task.CompletedTask;
+        }
+        var parts = RecordExtras(record.Id, ViewerScope.From(_user));
+        return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
+    }
+
+    // head stays on screen meanwhile
+    private async Task NewLoadAsync()
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        var run = _run = _phases.Begin();
+        var id = _record.Id;
+        var scope = ViewerScope.From(_user);
+        var head = Kind.GetHeadAsync(id, scope, run);
+        var tabs = VisibleTabsAsync(id, run);
+        var settings = Settings.GetAsync();
+        try
+        {
+            await Task.WhenAll(head, tabs, settings);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var fresh = await head;
+        _record = fresh;
+        _name = fresh is null ? null : Kind.Head(fresh).Name;
+        _visibleTabs = fresh is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        _historyKey = Guid.NewGuid();
+        StateHasChanged();
+        if (fresh is null)
+        {
+            return;
+        }
+        Kind.Reloading();
+        await _phases.RunAsync(run, [.. Parts(id, scope), .. Kind.ReloadParts(id, scope)]);
+    }
+
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
+        => _mayInline = _record is { } record
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, Kind.EntityType, record.Id, record.SecrecyLevel);
+
+    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
+        => _isPartner
+            ? PartnerPolicy.GetVisibleTabsAsync(_user, Kind.EntityType, id, cancellationToken)
+            : Task.FromResult<IReadOnlySet<string>?>(null);
+
+    private RecordPart[] Parts(string id, ViewerScope scope)
+    {
+        var parts = new List<RecordPart>(Kind.Parts(id, scope))
+        {
+            RecordPart.Of(c => Recency.GetSettingsAsync(Kind.EntityType, c), recency => _data.Recency = recency),
+        };
+        // some types show partners no header block
+        if (!_isPartner || Kind.HeaderForPartners)
+        {
+            parts.Add(HeaderPart(id).Keyed("header"));
+        }
+        if (TabOn("mitglieder"))
+        {
+            parts.Add(MembersPart(id, scope));
+        }
+        // known from head
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => Kind.GetClassificationHistoryAsync(id, scope, c), ApplyHistory));
+        }
+        // internal only
+        if (!_isPartner)
+        {
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
+        }
+        if (ShowsRecord)
+        {
+            parts.AddRange(RecordExtras(id, scope));
+        }
+        return [.. parts];
+    }
+
+    // only what the viewer's sections show is asked for
+    private List<RecordPart> RecordExtras(string id, ViewerScope scope)
+    {
+        var data = _data;
+        var user = _user;
+        var type = Kind.EntityType;
+        var search = Section == OrgSections.Search;
+        var parts = new List<RecordPart>
+        {
+            Extra("urgent", c => Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c),
+                urgent => data.Urgent = urgent, () => data.Urgent = []),
+        };
+        if (TabOn("beziehungen"))
+        {
+            parts.Add(Extra("ties",
+                c => LinkService.GetForRecordByKindAsync(type, id, scope, [LinkKind.Conflict, LinkKind.Alliance], c),
+                byKind =>
+                {
+                    data.Conflicts = byKind[LinkKind.Conflict];
+                    data.Alliances = byKind[LinkKind.Alliance];
+                },
+                () =>
+                {
+                    data.Conflicts = [];
+                    data.Alliances = [];
+                }));
+            parts.Add(Extra<IReadOnlyList<InvestigationLinkView>>("investigations",
+                async c => await InvestigationLinks.GetForRecordAsync(type, id, user, c),
+                investigations => data.Investigations = investigations, () => data.Investigations = null));
+        }
+        if (TabOn("doks"))
+        {
+            parts.Add(Extra<IReadOnlyList<PersonDocDisplay>>("docs",
+                async c => await DocService.GetForOrgAsync(type, id, scope, c),
+                docs => data.Docs = docs, () => data.Docs = []));
+        }
+        if (TabOn("historie"))
+        {
+            parts.Add(Extra("timeline", c => search
+                    ? TimelineService.GetTimelineAsync(type, id, user, c)
+                    : TimelineService.GetNewestAsync(type, id, user, OrgOverview.RecentShown, c),
+                timeline =>
+                {
+                    data.Timeline = timeline;
+                    data.TimelineComplete = search;
+                },
+                () =>
+                {
+                    data.Timeline = [];
+                    data.TimelineComplete = search;
+                }));
+        }
+        // a failed load leaves no count, never a false none
+        if (TabOn("kommentare"))
+        {
+            parts.Add(Extra<IReadOnlyList<Comment>>("notes",
+                async c => await CommentService.GetForRecordAsync(type, id, scope, c),
+                notes => data.Comments = notes, () => data.Comments = null));
+        }
+        if (TabOn("wiedervorlagen"))
+        {
+            parts.Add(Extra<IReadOnlyList<FollowupItem>>("followups",
+                async c => await FollowupService.GetForRecordAsync(type, id, user, c),
+                followups => data.Followups = followups, () => data.Followups = null));
+        }
+        if (TabOn("quellen"))
+        {
+            parts.Add(Extra<IReadOnlyList<Source>>("sources",
+                async c => await SourceService.GetForRecordAsync(type, id, scope, c),
+                sources => data.Sources = sources, () => data.Sources = null));
+        }
+        if (!_isPartner)
+        {
+            parts.Add(Extra<IReadOnlyList<OrgAgent>>("agents",
+                async c => await Kind.GetAgentsAsync(id, c),
+                agents => data.Agents = agents, () => data.Agents = null));
+        }
+        return parts;
+    }
+
+    // a failed list never takes the page down
+    private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
+        => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
+
+    private RecordPart MembersPart(string id, ViewerScope scope)
+        => Extra<IReadOnlyList<OrgMember>>("members",
+            async c => await Kind.GetMembersAsync(id, scope, c),
+            members => _data.Members = members, () => _data.Members = null);
+
+    private void ApplyHistory(List<ClassificationHistory> history)
+    {
+        _classificationHistory = history;
+        _historyLoaded = true;
+    }
+
+    private RecordPart LeadPart(string id, ViewerScope scope)
+        => RecordPart.Of(c => Kind.GetLeadsAsync(id, scope, c), leads => _investigationLead = leads);
+
+    private RecordPart HeaderPart(string id)
+        => RecordPart.Of(c => HeaderService.GetAsync(Kind.EntityType, id, _user, c), header => _header = header);
+
+    private async Task ReloadHeaderAsync()
+    {
+        if (_record is { } record)
+        {
+            await _phases.RunLatestAsync("header", _run, HeaderPart(record.Id));
+        }
+    }
+
+    private async Task InvestigationLeadRefreshAsync()
+    {
+        if (_record is { } record)
+        {
+            await _phases.RunLatestAsync("lead", _run, LeadPart(record.Id, ViewerScope.From(_user)));
+        }
+    }
+
+    private async Task MembersModifiedAsync()
+    {
+        if (_record is { } record)
+        {
+            await _phases.RunLatestAsync("members", _run, MembersPart(record.Id, ViewerScope.From(_user)));
+        }
+    }
+
+    public void Dispose() => _phases?.Dispose();
+
+    private async Task PhotosModifiedAsync()
+    {
+        if (_record is { } record)
+        {
+            // refresh the title picture
+            await Kind.RefreshPhotosAsync(record);
+            StateHasChanged();
+        }
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_record is not { } shown || !await Kind.EditClearanceAsync(shown.Id, shown.SecrecyLevel, _user))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
+    }
+
+    private async Task EditTagsAsync()
+    {
+        if (_record is not { } record || _header is not { } header)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, header.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(Kind.EntityType, record.Id, selected, _user);
+            await ReloadHeaderAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ToggleAgingAsync()
+    {
+        if (_record is not { } record)
+        {
+            return;
+        }
+        var disabled = !Kind.Head(record).AgingDisabled;
+        try
+        {
+            await Recency.SetRecordExemptionAsync(Kind.EntityType, record.Id, disabled, _user);
+            Snackbar.Add(disabled ? "Veralterung für diese Akte deaktiviert." : "Veralterung wieder aktiv.", Severity.Success);
+            await NewLoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ClassificationSetAsync((Classification New, string? Justification) input)
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        await Kind.ClassificationSetAsync(_record.Id, input.New, input.Justification, _user);
+        await NewLoadAsync();
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        var reason = await ReasonDialog.ShowAsync(DialogService, $"{Kind.Noun} archivieren?",
+            $"Diese {Kind.Noun} verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
+            + "Erwähnungen und der Graph bleiben unverändert; zurückholen kann sie jeder mit Schreibrecht.",
+            confirmText: "Archivieren", label: "Grund (optional)", maxLength: RecordArchive.MaxReasonLength);
+        if (reason is null)
+        {
+            return;
+        }
+        await Kind.ArchiveAsync(_record.Id, reason, _user);
+        Snackbar.Add($"{Kind.Noun} archiviert.", Severity.Success);
+        await NewLoadAsync();
+    }
+
+    private async Task UnarchiveAsync()
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        await Kind.UnarchiveAsync(_record.Id, _user);
+        Snackbar.Add("Wieder im aktiven Bestand.", Severity.Success);
+        await NewLoadAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_record is null)
+        {
+            return;
+        }
+        var reason = await CriticalReasonPrompt.DeleteAsync(DialogService, $"{Kind.Noun} löschen?",
+            $"Die {Kind.ShortNoun} wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.");
+        if (reason is null)
+        {
+            return;
+        }
+        await Kind.DeleteAsync(_record.Id, reason, _user);
+        Snackbar.Add($"{Kind.Noun} in den Papierkorb verschoben.", Severity.Success);
+        Nav.NavigateTo(Kind.ListAddress);
+    }
+}

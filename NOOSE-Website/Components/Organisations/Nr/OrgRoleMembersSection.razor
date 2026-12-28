@@ -1,0 +1,105 @@
+@* The members of a person group or party: the shared list with the role sheet behind its buttons. *@
+@using NOOSE_Website.Models.Organisations
+@inject IPersonService PersonService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<OrgMembersSection Link="Link" Members="_members" MayWrite="_mayWrite" RankLabel="Rolle" NoRankLabel="Ohne Rolle"
+                   Notices="Notices" Add="AddAsync" Edit="EditAsync" Remove="RemoveAsync" />
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>"der Gruppe" or "der Partei", for the question before removing.</summary>
+    [Parameter, EditorRequired] public string Owner { get; set; } = string.Empty;
+
+    /// <summary>Catalog of roles; null offers none.</summary>
+    [Parameter] public SuggestionType? Roles { get; set; }
+
+    /// <summary>Line under the role field.</summary>
+    [Parameter, EditorRequired] public string Example { get; set; } = string.Empty;
+
+    /// <summary>Members the page already loaded; without them the section loads its own.</summary>
+    [Parameter] public IReadOnlyList<OrgMember>? Preloaded { get; set; }
+
+    [Parameter, EditorRequired] public Func<Task<List<OrgMember>>> Load { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<OrgMemberInput, Task> Add { get; set; } = default!;
+
+    /// <summary>Membership id, role, lead mark.</summary>
+    [Parameter, EditorRequired] public Func<string, string?, bool, Task> Change { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<string, Task> Remove { get; set; } = default!;
+
+    /// <summary>Reloads the page's copy.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _mayWrite;
+    private IReadOnlyList<OrgMember>? _members;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        _members = await PreloadedList.OrLoadAsync(Preloaded, Load);
+    }
+
+    private async Task RefreshAsync()
+    {
+        _members = await Load();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var exclusion = (_members ?? []).Select(m => m.PersonId).ToList();
+        var input = await OrgMemberSheet.ShowAsync(DialogService, ViewerScope.From(User), exclusion, Roles, Example);
+        if (input is null)
+        {
+            return;
+        }
+        // warn about same-name duplicates when creating a new person
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, ViewerScope.From(User)))
+        {
+            return;
+        }
+        await RunAsync(() => Add(input), "Mitglied hinzugefügt.");
+    }
+
+    private async Task EditAsync(OrgMember member)
+    {
+        var input = await OrgMemberSheet.ShowToEditAsync(DialogService, member.Name, member.Rank, member.IsLead, Roles, Example);
+        if (input is null)
+        {
+            return;
+        }
+        await RunAsync(() => Change(member.Id, input.Role, input.IsLead), "Mitgliedschaft aktualisiert.");
+    }
+
+    private async Task RemoveAsync(OrgMember member)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Mitglied entfernen?",
+                $"„{member.Name}“ wird aus {Owner} entfernt.", "Entfernen"))
+        {
+            return;
+        }
+        await RunAsync(() => Remove(member.Id), "Mitglied entfernt.");
+    }
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

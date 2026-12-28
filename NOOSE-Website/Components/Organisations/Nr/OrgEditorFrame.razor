@@ -1,0 +1,255 @@
+@* The editor of an organisation: loads the form, guards unsaved work, keeps the input on a conflict.
+   The page hands in the fields between the name and the clearance. *@
+@typeparam TInput where TInput : class, IOrgInput
+@typeparam TField where TField : struct, Enum
+@using NOOSE_Website.Models.Organisations
+@inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(IsEdit ? $"{Kind.Noun} bearbeiten" : $"Neue {Kind.Noun}") · FIB</PageTitle>
+
+<RecordSide Links="_links" Active="@(IsEdit ? OrgSections.Edit : string.Empty)" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
+
+@if (_load)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else if (_input is null)
+{
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@Kind.Noun nicht gefunden oder nicht zugänglich.</p>
+    </section>
+}
+else
+{
+    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : $"Neue {Kind.Noun}")"
+                 Heading="@(IsEdit ? "Was hat sich geändert?" : $"Wie heißt die {Kind.Noun}?")"
+                 Lead="@(IsEdit ? null : "Mehr als den Namen brauchst du nicht zum Anfangen.")" Scene="_scene">
+        <FieldRow Index="0" Scene="_scene" Label="Name" For="f-name" Error="@_nameProblem">
+            <input @ref="_nameField" class="feld" id="f-name" autocomplete="off" maxlength="200" @bind="_input.Name" @bind:event="oninput" />
+        </FieldRow>
+
+        @Fields(new OrgEditorState<TInput>(_input, DraftScope, _scene, IsEdit, _clearance))
+
+        @if (_clearance.HasChoice)
+        {
+            <h2 class="klein">Verwaltung</h2>
+            <FieldRow Index="50" Scene="_scene">
+                <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
+            </FieldRow>
+        }
+
+        @if (_conflict is not null || _error is not null)
+        {
+            <p class="lead" role="alert" tabindex="-1" @ref="_messageLine">@(_error ?? _conflict)</p>
+        }
+        <SaveBar Verb="@(IsEdit ? "Speichern" : $"{Kind.Noun} anlegen")" Save="SaveAsync" Busy="_saves"
+                 MaySave="@(!IsEdit || _user.MayWrite())" CancelHref="@BackHref" />
+    </SectionPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IOrgEditorKind<TInput, TField> Kind { get; set; } = default!;
+
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>The fields of the record type.</summary>
+    [Parameter, EditorRequired] public RenderFragment<OrgEditorState<TInput>> Fields { get; set; } = default!;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
+    private bool IsEdit { get; set; }
+    private string BackHref => IsEdit ? $"{Kind.ListAddress}/{Id}" : Kind.ListAddress;
+
+    private TInput? _input;
+    // state at load
+    private TInput? _loaded;
+    private string? _nameProblem;
+    private string? _conflict;
+    private string? _error;
+    private ClaimsPrincipal _user = default!;
+
+    // one scope for every text field of the form; dropped once the save went through
+    private string DraftScope => IsEdit ? $"{Kind.DraftPrefix}:{Id}" : $"{Kind.DraftPrefix}:neu";
+    private bool _load = true;
+    private bool _saves;
+    private string? _loadedKey;
+    // level and list
+    private ClearanceDraft _clearance = default!;
+
+    private IReadOnlyList<SectionLink> _links = [];
+    private Scene _scene = Scenes.Figure("gruppe");
+    private ElementReference _nameField;
+    private ElementReference _messageLine;
+    private UnsavedGuard? _guard;
+    private Func<Task>? _focus;
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+
+    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
+    protected override async Task OnParametersSetAsync()
+    {
+        var edit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
+            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
+        var key = edit ? $"edit:{Id}" : "neu";
+        if (_loadedKey == key)
+        {
+            return;
+        }
+        IsEdit = edit;
+        _loadedKey = key;
+        _load = true;
+        _input = null;
+        _loaded = null;
+        _nameProblem = null;
+        _conflict = null;
+        _error = null;
+        _saves = false;
+        _guard?.Arm();
+        var listName = Kind.Sections.First(s => s.Slug == OrgSections.List).Name;
+        _links = [new SectionLink(OrgSections.List, listName, "", "", Kind.ListAddress)];
+
+        if (!edit)
+        {
+            _clearance = await ClearanceDefaults.ForNewAsync(Kind.EntityType, _user);
+            _loaded = Kind.New();
+            Show(Kind.New());
+            return;
+        }
+
+        if (await Kind.LoadAsync(Id!, ViewerScope.From(_user)) is not { } stored)
+        {
+            _load = false;
+            return;
+        }
+        var input = stored.Input;
+        _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, Kind.EntityType, Id!, input.SecrecyLevel.GetValueOrDefault(), _user);
+        _loaded = stored.Loaded;
+        _loaded.SapAgentIds = _clearance.StoredIds;
+        // the open page is listed even for who only reads
+        _links = OrgSections.For(Kind.Sections, new OrgSectionContext(Id!, input.Name, MayWrite: true), Kind.ListAddress);
+        Show(input);
+    }
+
+    // last step of a load, nothing awaits after it
+    private void Show(TInput input)
+    {
+        Kind.Opened(input);
+        _input = input;
+        _load = false;
+        _focus = () => _nameField.FocusAsync(preventScroll: true).AsTask();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } focus)
+        {
+            return;
+        }
+        _focus = null;
+        try
+        {
+            await focus();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            /* the words stay without focus */
+        }
+    }
+
+    private bool Dirty()
+        => !_load && _input is not null && _loaded is not null
+            && (Kind.IsDirty(_input, _loaded) || _clearance.ListToSend(_input.SecrecyLevel) is not null);
+
+    private void Say(string message)
+    {
+        _error = message;
+        _focus = () => _messageLine.FocusAsync().AsTask();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_input is null || _saves)
+        {
+            return;
+        }
+        _error = null;
+        _nameProblem = OrgEditorRules.NameProblem(_input);
+        if (_nameProblem is not null)
+        {
+            _focus = () => _nameField.FocusAsync().AsTask();
+            return;
+        }
+        if (_clearance.Problem(_input.SecrecyLevel) is { } problem)
+        {
+            Say(problem);
+            return;
+        }
+
+        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
+        if (secrecyReason is null)
+        {
+            return;
+        }
+        _input.SecrecyReason = secrecyReason;
+        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
+
+        _saves = true;
+        try
+        {
+            if (IsEdit)
+            {
+                var result = await Kind.SaveAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
+                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
+                _guard?.Release();
+                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? Kind.ListAddress : $"{Kind.ListAddress}/{Id}");
+            }
+            else
+            {
+                var created = await Kind.CreateAsync(_input, _user);
+                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+                Snackbar.Add($"{Kind.Noun} {created.CaseNumber} angelegt.", Severity.Success);
+                _guard?.Release();
+                Nav.NavigateTo($"{Kind.ListAddress}/{created.Id}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Say(ex.Message);
+            _saves = false;
+        }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<TField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => Kind.FieldLabel(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        _focus = () => _messageLine.FocusAsync().AsTask();
+        var stored = await Kind.LoadAsync(Id!, ViewerScope.From(_user));
+        if (stored is { Input: var now } && _input is not null)
+        {
+            Kind.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, Kind.EntityType, Id!,
+                now.SecrecyLevel.GetValueOrDefault(), _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
+        }
+        _saves = false;
+    }
+}

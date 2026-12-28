@@ -19,7 +19,7 @@
                @oninput="e => Search(e.Value as string)" />
         @if (_ranks.Count > 1)
         {
-            <ChoiceChips Label="Rang" Choices="_ranks" Value="@_rank" ValueChanged="PickRank" />
+            <ChoiceChips Label="@RankLabel" Choices="_ranks" Value="@_rank" ValueChanged="PickRank" />
         }
         <p class="lead muted" role="status">@Summary</p>
         @if (_hits.Count == 0)
@@ -69,6 +69,11 @@
 
     [Parameter] public EventCallback<OrgMember> Remove { get; set; }
 
+    /// <summary>"Rang", or "Rolle" for groups and parties.</summary>
+    [Parameter] public string RankLabel { get; set; } = "Rang";
+
+    [Parameter] public string NoRankLabel { get; set; } = "Ohne Rang";
+
     [Parameter] public RenderFragment? Notices { get; set; }
 
     private IReadOnlyList<OrgMember>? _seen;
@@ -87,7 +92,7 @@
         if (!ReferenceEquals(_seen, Members))
         {
             _seen = Members;
-            _ranks = MemberList.Ranks(Members ?? []);
+            _ranks = MemberList.Ranks(Members ?? [], NoRankLabel);
             if (_ranks.All(r => r.Key != _rank))
             {
                 _rank = string.Empty;

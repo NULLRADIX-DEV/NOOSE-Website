@@ -1,188 +1,117 @@
 @page "/personengruppen/neu"
 @page "/personengruppen/{Id}/bearbeiten"
+@using NOOSE_Website.Components.Organisations.Nr
+@using NOOSE_Website.Models.Organisations
+@implements IOrgEditorKind<PersonGroupInput, PersonGroupField>
 @inject IPersonGroupService GroupService
-@inject ISapGrantService SapGrants
-@inject IClearanceDefaults ClearanceDefaults
+@inject IPersonService PersonService
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? "Personengruppe bearbeiten" : "Neue Personengruppe") · FIB</PageTitle>
+<OrgEditorFrame TInput="PersonGroupInput" TField="PersonGroupField" Kind="this" Id="@Id">
+    <Fields Context="edit">
+        @{
+            var DraftScope = edit.DraftScope;
+        }
+        <FieldRow Index="1" Scene="edit.Scene">
+            <ChoiceChips Label="Kategorie" Choices="Kinds" Value="@edit.Input.Kind.ToString()"
+                         ValueChanged="v => edit.Input.Kind = Enum.Parse<GroupsKind>(v)" />
+        </FieldRow>
+        <FieldRow Index="2" Scene="edit.Scene" Label="Geschätzte Mitgliederzahl" For="f-estimate">
+            <input class="feld" id="f-estimate" type="number" min="0" step="1" @bind="edit.Input.EstimatedMemberCount" />
+        </FieldRow>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Personengruppe nicht gefunden oder nicht zugänglich.
-    </MudAlert>
-}
-else
-{
-    @* no help button: the editor never had one *@
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Diversity3)"
-                Title="@(IsEdit ? "Personengruppe bearbeiten" : "Neue Personengruppe anlegen")" ShowHelp="false" />
+        <h2 class="klein">Profil</h2>
+        <FieldRow Index="3" Scene="edit.Scene" Label="Ziele" For="f-targets">
+            <MentionInput InputId="f-targets" Text="@(edit.Input.Targets ?? string.Empty)" TextChanged="@(v => edit.Input.Targets = v)"
+                          Lines="2" DraftKey='@DraftKeys.In(DraftScope, "targets")' />
+        </FieldRow>
+        <FieldRow Index="4" Scene="edit.Scene" Label="Beschreibung" For="f-description">
+            <MentionInput InputId="f-description" Text="@(edit.Input.Description ?? string.Empty)" TextChanged="@(v => edit.Input.Description = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "description")'
+                          HelperText="@MentionInput.Hint" />
+        </FieldRow>
 
-    <MudForm @ref="_form">
-        <GroupForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
-                   ShowMembers="@(!IsEdit)" Viewer="_viewer" Clearance="_clearance" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Die Einstufung wird in der Akte unter „Einstufung" geändert (mit Verlauf und Rang-Prüfung).
-        </MudText>
-    }
+        @if (!edit.IsEdit)
+        {
+            <OrgNewMembers Items="NewMembers(edit.Input)" Add="() => MemberAddAsync(edit.Input)" Remove="i => edit.Input.Members.RemoveAt(i)" />
+        }
 
-    @* pinned to the bottom of the screen below 960px; from 960px up the left-aligned row as before *@
-    @if (_conflict is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
-    }
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
-}
+        <OrgClassificationField Index="5" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
+                                ValueChanged="v => edit.Input.Classification = v"
+                                RecordHref="@(edit.IsEdit ? $"/personengruppen/{Id}?tab=einstufung" : null)" />
+    </Fields>
+</OrgEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/personengruppen/{Id}" : "/personengruppen";
-
-    private MudForm _form = default!;
-    private PersonGroupInput? _input;
-    // state at load
-    private PersonGroupInput? _loaded;
-    private string? _conflict;
     private ClaimsPrincipal _user = default!;
-
-    // one scope for every text field of the form; dropped once the save went through
-    private string DraftScope => IsEdit ? $"personengruppe:{Id}" : "personengruppe:neu";
     private bool _mayHighest;
-    private ViewerScope _viewer;
-    private bool _load = true;
-    private bool _saves;
-    private string? _loadedId;
-    // level and list
-    private ClearanceDraft _clearance = default!;
+
+    public string EntityType => nameof(PersonGroup);
+    public string Noun => "Personengruppe";
+    public string ListAddress => GroupSections.ListAddress;
+    public string DraftPrefix => "personengruppe";
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => GroupSections.All;
+
+    // renamed labels apply
+    private static IReadOnlyList<(string Key, string Label)> Kinds
+        => GroupsKindDisplay.All.Select(k => (k.ToString(), GroupsKindDisplay.Name(k))).ToList();
+
+    public PersonGroupInput New() => new();
+
+    public async Task<(PersonGroupInput Input, PersonGroupInput Loaded)?> LoadAsync(string id, ViewerScope scope)
+        => await GroupService.GetDetailAsync(id, scope) is { } g ? (PersonGroupInput.From(g), PersonGroupInput.From(g)) : null;
+
+    public void Opened(PersonGroupInput input)
+    {
+    }
+
+    public bool IsDirty(PersonGroupInput input, PersonGroupInput loaded) => OrgEditorRules.IsDirty(input, loaded);
+
+    public Task<FieldPatchResult<PersonGroupField>> SaveAsync(string id, PersonGroupInput input, PersonGroupInput loaded,
+        ClaimsPrincipal actor)
+        => GroupService.RefreshAsync(id, input, loaded, actor);
+
+    public async Task<(string Id, string CaseNumber)> CreateAsync(PersonGroupInput input, ClaimsPrincipal actor)
+    {
+        var group = await GroupService.CreateAsync(input, actor);
+        return (group.Id, group.CaseNumber);
+    }
+
+    public string FieldLabel(PersonGroupField field) => PersonGroupFieldDisplay.Label(field);
+
+    public void Rebase(PersonGroupInput input, PersonGroupInput loaded, PersonGroupInput fresh)
+        => PersonGroupFieldFormat.Rebase(input, loaded, fresh);
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _viewer = ViewerScope.From(_user);
     }
 
-    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
-    protected override async Task OnParametersSetAsync()
+    private static List<EntryView> NewMembers(PersonGroupInput input)
+        => input.Members.Select(m => new EntryView(m.PersonName ?? "?", m.Role, m.IsLead ? "Leitung" : null)).ToList();
+
+    private async Task MemberAddAsync(PersonGroupInput input)
     {
-        IsEdit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
-            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = IsEdit ? Id ?? string.Empty : string.Empty;
-        if (_loadedId == key)
+        var viewer = ViewerScope.From(_user);
+        var exclusion = input.Members.Select(m => m.PersonId).ToList();
+        var added = await OrgMemberSheet.ShowAsync(DialogService, viewer, exclusion, null, "z. B. Anführer, Kurier");
+        if (added is null
+            || !await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, added.NewPersonName, viewer)
+            || OrgEditorRules.IsListed(input.Members.Select(m => (m.PersonId, m.NewPersonName)), added))
         {
             return;
         }
-        _loadedId = key;
-        _load = true;
-        _input = null;
-        _loaded = null;
-        _conflict = null;
-
-        if (!IsEdit)
+        input.Members.Add(new GroupMemberInput
         {
-            _clearance = await ClearanceDefaults.ForNewAsync(nameof(PersonGroup), _user);
-            _input = new PersonGroupInput();
-            _load = false;
-            return;
-        }
-
-        var g = await GroupService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (g is not null)
-        {
-            _input = PersonGroupInput.From(g);
-            _loaded = PersonGroupInput.From(g);
-        }
-        if (_input is not null)
-        {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(PersonGroup), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
-            _loaded!.SapAgentIds = _clearance.StoredIds;
-        }
-        _load = false;
-    }
-
-    private async Task SaveAsync()
-    {
-        if (_input is null)
-        {
-            return;
-        }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-
-        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
-        if (secrecyReason is null)
-        {
-            return;
-        }
-        _input.SecrecyReason = secrecyReason;
-        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
-
-        _saves = true;
-        try
-        {
-            if (IsEdit)
-            {
-                var result = await GroupService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
-                if (!result.Saved)
-                {
-                    await ConflictAsync(result);
-                    return;
-                }
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/personengruppen" : $"/personengruppen/{Id}");
-            }
-            else
-            {
-                var group = await GroupService.CreateAsync(_input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Personengruppe {group.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/personengruppen/{group.Id}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saves = false;
-        }
-    }
-
-    // keeps the input
-    private async Task ConflictAsync(FieldPatchResult<PersonGroupField> result)
-    {
-        var fields = string.Join(", ", result.Conflicts.Select(c => PersonGroupFieldDisplay.Label(c.Field)));
-        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
-        var fresh = await GroupService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (fresh is not null && _input is not null)
-        {
-            var now = PersonGroupInput.From(fresh);
-            PersonGroupFieldFormat.Rebase(_input, _loaded ?? now, now);
-            _loaded = now;
-            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(PersonGroup), Id!, fresh.SecrecyLevel, _user));
-            _loaded.SapAgentIds = _clearance.StoredIds;
-        }
-        _saves = false;
+            PersonId = added.PersonId,
+            NewPersonName = added.NewPersonName,
+            PersonName = added.PersonName,
+            Role = added.Role,
+            IsLead = added.IsLead,
+        });
     }
 }
