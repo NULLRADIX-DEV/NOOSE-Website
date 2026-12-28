@@ -1999,6 +1999,8 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .handbuch-liste summary:hover, :where(.nr) .handbuch-liste [open] > summary { color: var(--near); }
 :where(.nr) .handbuch-liste [open] > summary { font-weight: 640; }
 :where(.nr) .handbuch-liste ul { padding: 0 0 0.75rem 0.875rem; }
+:where(.nr) #register .handbuch-liste li a { height: auto; min-height: 1.5rem; padding: 0.1rem 0; }
+:where(.nr) #register .handbuch-liste li a span { overflow: visible; line-height: 1.3; white-space: normal; }
 :where(.nr) .handbuch .regalkopf { margin-bottom: 1.5rem; }
 :where(.nr) .handbuch > :is(.lead, .kern) { max-width: 46rem; }
 :where(.nr) .handbuch > .eintraege { max-width: 56rem; }
@@ -2065,6 +2067,7 @@ html:has(.nr):has(.recht) { scroll-padding-top: 5.5rem; }
 }
 @media (max-width: 56rem) {
     :where(.nr) .handbuch-liste summary { min-height: 2.75rem; font-size: 1.0625rem; }
+    :where(.nr) #register .handbuch-liste li a { min-height: 2.75rem; }
     :where(.nr) .handbuch .regalkopf { margin-bottom: 0.75rem; }
     :where(.nr) .begriffe > div { grid-template-columns: 1fr; }
     :where(.nr) .begriffe .weiter :is(a, button) { min-height: 2.75rem; }
