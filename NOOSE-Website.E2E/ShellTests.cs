@@ -441,11 +441,8 @@ public sealed class ShellTests(E2EFixture fixture)
         {
             Assert.True(await page.EvaluateAsync<bool>("() => matchMedia('(prefers-reduced-motion: reduce)').matches"),
                 "der Test läuft nicht mit angeforderter reduzierter Bewegung");
-            // a record with the section rail, which fades between its sections
-            await RecordLinks.OpenAsync(page, "/personal");
-            var detail = await RecordLinks.FindDetailPathAsync(page, "/personal/");
-            Assert.True(detail is not null, "/personal: kein Datensatz in den Demo-Daten");
-            await RecordLinks.OpenAsync(page, detail!);
+            // a page with the section rail, which fades between its sections
+            await RecordLinks.OpenAsync(page, "/papierkorb");
             await page.Locator(SideTabs).First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 });
             await page.EvaluateAsync("""
                 () => {

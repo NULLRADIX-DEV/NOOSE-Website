@@ -78,9 +78,11 @@ jobs:
             filter: "FullyQualifiedName~.Analysis"
           - part: duty
             filter: "FullyQualifiedName~.Duty"
+          - part: staff
+            filter: "FullyQualifiedName~.Staff"
           # whatever no other part takes
           - part: other
-            filter: "FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.MockupMatchTests&FullyQualifiedName!~.Analysis&FullyQualifiedName!~.Duty&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation&FullyQualifiedName!~.DrugRoute&FullyQualifiedName!~.Case&FullyQualifiedName!~.Investigation&FullyQualifiedName!~.Taskforce&FullyQualifiedName!~.Fieldwork"
+            filter: "FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.MockupMatchTests&FullyQualifiedName!~.Analysis&FullyQualifiedName!~.Duty&FullyQualifiedName!~.Staff&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation&FullyQualifiedName!~.DrugRoute&FullyQualifiedName!~.Case&FullyQualifiedName!~.Investigation&FullyQualifiedName!~.Taskforce&FullyQualifiedName!~.Fieldwork"
     services:
       mariadb:
         image: mariadb:10.11

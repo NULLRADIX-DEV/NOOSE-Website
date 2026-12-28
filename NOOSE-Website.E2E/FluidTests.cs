@@ -215,7 +215,7 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/personal");
-            var link = page.Locator("#inhalt a.personal-karte-name[href^='/personal/']").First;
+            var link = page.Locator("#inhalt .brett a.t[href^='/personal/']").First;
             await link.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             var href = await link.GetAttributeAsync("href");
             Assert.False(string.IsNullOrEmpty(href), "/personal: keine Karte in den Demo-Daten");
@@ -233,7 +233,7 @@ public sealed class FluidTests(E2EFixture fixture)
 
             await link.ClickAsync();
             await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == href, new PageWaitForURLOptions { Timeout = 15_000 });
-            await Assertions.Expect(page.Locator(".noose-aktenkopf").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#inhalt h1.anker").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
 
             Assert.Equal(0, await page.EvaluateAsync<int>("() => window.__vt"));
         }

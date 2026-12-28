@@ -249,6 +249,13 @@ public static class MockupValues
         new("/aufgaben/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/aufgaben/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
 
+        new("/personal", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/personal", ".brett h2", Flex, 18, "640", Near, Left: 296),
+
+        new("/personal/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/personal/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/personal/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
         new("/brett/{id}", "main h1", Flex, 49.28, "500", Near, Left: 296),
 
         new("/aktivitaeten/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
