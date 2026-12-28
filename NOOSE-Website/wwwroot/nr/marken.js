@@ -130,8 +130,8 @@ function platz({ art, punkte: [ax, ay, bx, by] }, w, h, wide, high) {
     return [clamp(x, wide / 2 + 4, Math.max(wide / 2 + 4, w - wide / 2 - 4)), clamp(free, 3, Math.max(3, h - high - 3))];
 }
 
-/** Draws the marks over a picture that fills x, y, w, h of a canvas. */
-export function malen(g, marks, x, y, w, h, light = 1) {
+/** Draws the marks over a picture that fills x, y, w, h of a canvas; words stay in the part of it that is not cut away. */
+export function malen(g, marks, x, y, w, h, light = 1, [l, t, r, d] = [x, y, x + w, y + h]) {
     if (!marks?.length || verborgen()) return;
     const [dot, gap] = [3.6, 8];
     g.save();
@@ -149,14 +149,18 @@ export function malen(g, marks, x, y, w, h, light = 1) {
     g.font = '600 12px Inter, sans-serif';
     [g.textAlign, g.textBaseline, g.lineJoin] = ['center', 'top', 'round'];
     for (const mark of marks) if (mark.text) {
-        const rows = reihen(mark.text, Math.min(w - 8, 180), row => g.measureText(row).width);
+        const [ml, mt, mr, mb] = box(mark.punkte);
+        if (x + mr * w < l || x + ml * w > r || y + mb * h < t || y + mt * h > d) continue;
+        const rows = reihen(mark.text, Math.min(r - l - 16, 180), row => g.measureText(row).width);
         const wide = Math.max(...rows.map(row => g.measureText(row).width));
-        const [tx, ty] = platz(mark, w, h, wide, rows.length * 15);
+        const [px, py] = platz(mark, w, h, wide, rows.length * 15);
+        const tx = clamp(x + px, l + wide / 2 + 8, r - wide / 2 - 8);
+        const ty = clamp(y + py, t + 8, d - rows.length * 15 - 8);
         rows.forEach((row, i) => {
             [g.strokeStyle, g.lineWidth] = ['rgba(12,12,13,0.9)', 4];
-            g.strokeText(row, x + tx, y + ty + i * 15);
+            g.strokeText(row, tx, ty + i * 15);
             g.fillStyle = '#fafafb';
-            g.fillText(row, x + tx, y + ty + i * 15);
+            g.fillText(row, tx, ty + i * 15);
         });
     }
     g.restore();

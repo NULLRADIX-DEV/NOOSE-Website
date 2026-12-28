@@ -166,7 +166,7 @@ export function schwarm(canvas, stage, isCalm) {
         g.globalAlpha = light;
         g.imageSmoothingQuality = 'high';
         g.drawImage(bild, (l + r - w) / 2, (t + d - h) / 2, w, h);
-        malen(g, marken, (l + r - w) / 2, (t + d - h) / 2, w, h, light);
+        malen(g, marken, (l + r - w) / 2, (t + d - h) / 2, w, h, light, [l, t, r, d]);
         g.restore();
     }
 
