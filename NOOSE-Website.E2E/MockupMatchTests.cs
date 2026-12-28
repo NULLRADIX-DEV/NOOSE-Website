@@ -29,7 +29,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         "/admin/freigaben", "/admin/agenten", "/tickets", "/tickets/{id}", "/papierkorb",
     ];
 
-    private static readonly (int Width, int Height)[] _sizes = [(Width, Height), (1280, 720), (375, 812)];
+    private static readonly (int Width, int Height)[] _desks = [(Width, Height), (1280, 720)];
 
     /// <summary>Pages not rebuilt yet; remove a page once it is.</summary>
     private static readonly HashSet<string> Pending = new(StringComparer.Ordinal);
@@ -77,7 +77,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
     {
         var data = new TheoryData<string, int, int>();
         foreach (var page in _pages)
-            foreach (var (width, height) in _sizes)
+            foreach (var (width, height) in _desks)
                 data.Add(page, width, height);
         return data;
     }
@@ -112,9 +112,16 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         }
     }
 
+    // two theories, so that CI can run them side by side
     [E2ETheory]
     [MemberData(nameof(Shots))]
-    public async Task Page_is_photographed(string page, int width, int height)
+    public Task Desk_is_photographed(string page, int width, int height) => PhotographAsync(page, width, height);
+
+    [E2ETheory]
+    [MemberData(nameof(Pages))]
+    public Task Phone_is_photographed(string page) => PhotographAsync(page, 375, 812);
+
+    private async Task PhotographAsync(string page, int width, int height)
     {
         var browser = width < 600
             ? await fixture.NewPhonePageAsync(width, height)

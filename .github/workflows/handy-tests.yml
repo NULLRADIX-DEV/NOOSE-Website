@@ -82,7 +82,9 @@ jobs:
           - part: books
             filter: "FullyQualifiedName~.BookPagesTests"
           - part: mockup
-            filter: "FullyQualifiedName~.MockupMatchTests"
+            filter: "FullyQualifiedName~.MockupMatchTests&FullyQualifiedName!~.Desk_is_photographed"
+          - part: photos
+            filter: "FullyQualifiedName~.MockupMatchTests.Desk_is_photographed"
           - part: analysis
             filter: "FullyQualifiedName~.Analysis"
           - part: duty
