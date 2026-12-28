@@ -30,14 +30,7 @@
             <Authorized>
                 <AuthorizeView Policy="@Policies.ActiveAgent" Context="suche">
                     <Authorized>
-                        @if (RendererInfo.IsInteractive)
-                        {
-                            <button id="suchen" class="suchknopf" type="button" @onclick="OnSearch"><span>Suchen</span><kbd>/</kbd></button>
-                        }
-                        else
-                        {
-                            <a id="suchen" class="suchknopf" href="/suche"><span>Suchen</span><kbd>/</kbd></a>
-                        }
+                        <a id="suchen" class="suchknopf" href="/suche"><span>Suchen</span><kbd>/</kbd></a>
                     </Authorized>
                 </AuthorizeView>
                 <NotificationBell User="auth.User" />
@@ -57,9 +50,6 @@
     [Parameter] public string? AvatarUrl { get; set; }
     [Parameter] public bool HasLogo { get; set; }
     [Parameter] public bool IsPartner { get; set; }
-
-    /// <summary>Opens the search.</summary>
-    [Parameter] public EventCallback OnSearch { get; set; }
 
     /// <summary>Opens the navigation customizer.</summary>
     [Parameter] public EventCallback OnCustomize { get; set; }

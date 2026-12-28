@@ -171,6 +171,10 @@
         }
     }
 
+    /// <summary>The key of the search at the top.</summary>
+    [JSInvokable]
+    public void OpenSearch() => Nav.NavigateTo("/suche");
+
     [JSInvokable]
     public async Task Open()
     {

@@ -14,7 +14,9 @@ export function registerCommandPalette(dotnetRef) {
         if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)
             && !document.querySelector('.mud-dialog, dialog[open]')) {
             e.preventDefault();
-            dotnetRef.invokeMethodAsync('Open');
+            // the search page, or its field when it is open already
+            const field = document.querySelector('[data-suchfeld]');
+            if (field) { field.focus(); } else { dotnetRef.invokeMethodAsync('OpenSearch'); }
         }
     };
     window.addEventListener('keydown', commandPaletteHandler);

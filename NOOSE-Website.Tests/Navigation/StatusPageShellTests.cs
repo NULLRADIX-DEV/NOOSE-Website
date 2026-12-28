@@ -75,7 +75,7 @@ public sealed class StatusPageShellTests
         var source = Read("Pages", page);
         Assert.Single(Regex.Matches(source, "/dashboard"));
         Assert.Matches(new Regex(
-            @"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>\s*<MudButton Href=""/dashboard"""),
+            @"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>(?:(?!</Authorized>)[\s\S])*<a class=""knopf"" href=""/dashboard"""),
             source);
     }
 

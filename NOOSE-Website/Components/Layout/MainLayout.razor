@@ -34,7 +34,7 @@
          data-amt="@(ShellState.Public ? "" : null)">
         <div class="geist" aria-hidden="true">FIB</div>
         <ShellHeader Viewer="_viewer" AvatarUrl="@_avatarUrl" HasLogo="@(_configuration?.HasLogo == true)"
-                     IsPartner="_isPartner" OnSearch="OpenPaletteAsync" OnCustomize="CustomizeNavAsync" />
+                     IsPartner="_isPartner" OnCustomize="CustomizeNavAsync" />
 
         @* signed in is not enough: a citizen on an internal URL lands here, and most areas only shut out partners *@
         <AuthorizeView Policy="@Policies.ActiveAgent" Context="verzeichnis">
@@ -52,24 +52,22 @@
                 @* maintenance mode blocks content for everyone except admins *@
                 @if (UnderMaintenance)
                 {
-                    <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-12">
-                        <MudText Typo="Typo.h5">Wartungsmodus</MudText>
-                        <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:480px;text-align:center;">
-                            @(_configuration!.MaintenanceModeText ?? "Das System wird gerade gewartet. Bitte versuche es in Kürze erneut.")
-                        </MudText>
-                    </MudStack>
+                    <SectionPage Key="wartung" Name="Wartung" Heading="Gerade wird gewartet" Scene="@Scenes.Figure("schloss")"
+                                 Lead="@(_configuration!.MaintenanceModeText ?? "Das System wird gerade gewartet. Bitte versuche es in Kürze erneut.")">
+                        <div class="taten">
+                            <a class="knopf zwei" href="@Nav.Uri">Noch einmal versuchen</a>
+                        </div>
+                    </SectionPage>
                 }
                 else if (GateFor(CurrentPath) == PartnerGate.Blocked)
                 {
                     @* partner read access: released areas only *@
-                    <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-12">
-                        <MudText Typo="Typo.h5">Kein Zugriff</MudText>
-                        <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:480px;text-align:center;">
-                            Dieser Bereich ist für Partnerbehörden nicht freigegeben. Du siehst ausschließlich die für deine
-                            Behörde freigegebenen Akten.
-                        </MudText>
-                        <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary">Zur Startseite</MudButton>
-                    </MudStack>
+                    <SectionPage Key="gesperrt" Name="Kein Zugriff" Heading="Kein Zugriff" Scene="@Scenes.Figure("schloss")"
+                                 Lead="Dieser Bereich ist für Partnerbehörden nicht freigegeben. Sie sehen nur Akten, die für Ihre Behörde freigegeben sind.">
+                        <div class="taten">
+                            <a class="knopf" href="/dashboard">Zur Startseite</a>
+                        </div>
+                    </SectionPage>
                 }
                 else if (GateFor(CurrentPath) == PartnerGate.Open)
                 {

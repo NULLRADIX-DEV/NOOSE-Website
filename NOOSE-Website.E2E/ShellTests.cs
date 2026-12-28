@@ -225,7 +225,7 @@ public sealed class ShellTests(E2EFixture fixture)
                     await Assertions.Expect(page.Locator(panel)).ToBeHiddenAsync();
                 }
 
-                await page.Locator("#suchen").ClickAsync();
+                await page.Keyboard.PressAsync("Control+k");
                 await Assertions.Expect(page.Locator("#sprung")).ToBeVisibleAsync(Shown);
                 await page.Keyboard.PressAsync("Escape");
                 await Assertions.Expect(page.Locator("#sprung")).ToBeHiddenAsync();
@@ -250,13 +250,50 @@ public sealed class ShellTests(E2EFixture fixture)
     }
 
     [E2EFact]
-    public async Task Search_is_a_combobox_that_says_what_it_found()
+    public async Task The_search_at_the_top_opens_the_search_page()
     {
         var page = await fixture.NewPageAsync(Width, Height);
         try
         {
             await RecordLinks.OpenAsync(page, "/dashboard");
             await page.Locator("#suchen").ClickAsync();
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/suche");
+
+            await RecordLinks.OpenAsync(page, "/personen");
+            await page.Keyboard.PressAsync("/");
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/suche");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task An_unknown_address_gets_a_page_of_the_design()
+    {
+        var page = await fixture.NewPageAsync(Width, Height);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/das-gibt-es-nicht");
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Seite nicht gefunden");
+            await Assertions.Expect(page.Locator("#inhalt .knopf")).ToHaveAttributeAsync("href", "/dashboard");
+            await Assertions.Expect(page.Locator("#inhalt .mud-paper")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Search_is_a_combobox_that_says_what_it_found()
+    {
+        var page = await fixture.NewPageAsync(Width, Height);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            await page.Keyboard.PressAsync("Control+k");
             var input = page.Locator("#sprung-q[role='combobox']");
             await input.FillAsync("a");
             await Assertions.Expect(page.Locator("#sprung [role='status']")).ToHaveTextAsync(
