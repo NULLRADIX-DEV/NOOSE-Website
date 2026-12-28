@@ -262,14 +262,14 @@ public static class AbductionRules
             var kinds = string.Join(", ", LeakCategoryDisplay.Flags(a.LeakCategories).Select(LeakCategoryDisplay.Name));
             if (kinds.Length > 0)
             {
-                leak.Add(new("Betroffen", Sub: kinds, Scene: Scenes.Scenes.Figure("schloss")));
+                leak.Add(new("Betroffen", More: kinds, Scene: Scenes.Scenes.Figure("schloss")));
             }
         }
 
         List<EntryView> state = [];
         if (notes is not null)
         {
-            state.Add(new("Bemerkungen", Sub: notes, Scene: Scenes.Scenes.Figure("schrift")));
+            state.Add(new("Bemerkungen", More: notes, Scene: Scenes.Scenes.Figure("schrift")));
         }
 
         return

@@ -123,9 +123,9 @@ public static class InformantRules
         var contact = new List<EntryView>();
         if (!string.IsNullOrWhiteSpace(row.ContactInfo))
         {
-            contact.Add(new("Kontakt", Sub: row.ContactInfo, Scene: Scenes.Scenes.Figure("telefon")));
+            contact.Add(new("Kontakt", More: row.ContactInfo, Scene: Scenes.Scenes.Figure("telefon")));
         }
-        contact.Add(new("Führung", Sub: row.HandlerName ?? "niemand", Scene: Scenes.Scenes.Figure("maske")));
+        contact.Add(new("Führung", More: row.HandlerName ?? "niemand", Scene: Scenes.Scenes.Figure("maske")));
 
         var ties = new List<EntryView>();
         if (row.PersonId is { } person)
@@ -135,17 +135,17 @@ public static class InformantRules
         }
         if (row.FactionId is { } faction)
         {
-            ties.Add(new("Fraktion", Sub: row.FactionName, Href: $"/fraktionen/{faction}", Scene: Scenes.Scenes.Group(null)));
+            ties.Add(new("Fraktion", More: row.FactionName, Href: $"/fraktionen/{faction}", Scene: Scenes.Scenes.Group(null)));
         }
 
         var profile = new List<EntryView>();
         if (description is not null)
         {
-            profile.Add(new("Beschreibung", Sub: description, Scene: Scenes.Scenes.Figure("schrift")));
+            profile.Add(new("Beschreibung", More: description, Scene: Scenes.Scenes.Figure("schrift")));
         }
         if (notes is not null)
         {
-            profile.Add(new("Notizen", Sub: notes, Scene: Scenes.Scenes.Figure("stift")));
+            profile.Add(new("Notizen", More: notes, Scene: Scenes.Scenes.Figure("stift")));
         }
 
         return

@@ -57,7 +57,7 @@ public sealed class FieldworkRecordAccessTests : IDisposable
             view.Name, view.Place, view.Side, view.Scene.ToAttribute(), view.Preview.ToAttribute(),
             overview.Alias, overview.Summary, overview.Scene.ToAttribute(),
             string.Join('|', overview.Facts.Select(f => $"{f.Value} {f.Href}")),
-            string.Join('|', chapters.SelectMany(c => c.Entries ?? []).Select(e => $"{e.Title} {e.Meta} {e.Sub} {e.Href} {e.Scene?.ToAttribute()}")));
+            string.Join('|', chapters.SelectMany(c => c.Entries ?? []).Select(e => $"{e.Title} {e.Meta} {e.Sub} {e.More} {e.Href} {e.Scene?.ToAttribute()}")));
     }
 
     [Fact]
