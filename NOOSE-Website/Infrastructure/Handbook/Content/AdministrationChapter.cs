@@ -30,7 +30,7 @@ internal static class AdministrationChapter
                 <p>Unter <em>Zugeteilte Agents</em> steht außerdem der Abschnitt <em>Department-Zuordnung
                 ausstehend</em>: die Agenten von Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die
                 früheren Mitglieder der CID. Die Administration wählt dort je Zeile das Department aus.</p>
-                <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Wiedervorlagen</em> und
+                <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Reminder</em> und
                 <em>Notizen</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,
                 Ehrungsvorschläge und parlamentarische Anfragen. Disziplinarverfahren haben ihren eigenen.</p>
                 <p><strong>Personalbeziehungen</strong> sind Ehen, Partnerschaften und enge Verwandtschaft unter
@@ -99,7 +99,7 @@ internal static class AdministrationChapter
                 <p>Ein <strong>Disziplinarverfahren</strong> leitet die Administration unter
                 <em>Ermittlungsverfahren</em> ein: Agent wählen, Anlass beschreiben. Bei Trainees und Agents in der
                 Probezeit reicht die <strong>vereinfachte Anhörung</strong>. Das Verfahren bekommt ein Aktenzeichen
-                und eine eigene Akte mit Ermittlungsnotizen, Quellen, Wiedervorlagen und Zeitstrahl.</p>
+                und eine eigene Akte mit Ermittlungsnotizen, Quellen, Remindern und Zeitstrahl.</p>
                 <p>Läuft wegen derselben Sache ein Strafverfahren, lässt sich das Verfahren <em>aussetzen</em>. Eine
                 vorläufige Suspendierung wird am Verfahren vermerkt. Solange es läuft, ist eine Beförderung gesperrt.</p>
                 <p>Abgeschlossen wird es auf zwei Wegen: <em>Einstellen</em> mit Begründung oder eine
@@ -118,7 +118,7 @@ internal static class AdministrationChapter
                     new Step("Gavel", "Verfahren einleiten",
                         "Agent und Anlass angeben. Bei Trainees ist die vereinfachte Anhörung vorgeschlagen."),
                     new Step("Comment", "Ermitteln",
-                        "Notizen, Quellen und Wiedervorlagen an der Verfahrensakte."),
+                        "Notizen, Quellen und Reminder an der Verfahrensakte."),
                     new Step("TaskAlt", "Abschließen",
                         "Einstellen oder Verfügung erlassen. Der Agent wird benachrichtigt."),
                 ]),

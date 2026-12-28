@@ -58,7 +58,7 @@ internal static class GettingStartedChapter
                 <em>Rechte des Beschuldigten</em> zum Vorlesen bei einer Festnahme, die Suche, <em>FIBI</em>, das
                 <strong>Fragezeichen</strong> und die Glocke. Hinter dem Fragezeichen liegt alles zum Nachschlagen:
                 Handbuch, Neuerungen, Gesetzbuch, Dienstverordnung, Funkplan, Dokumente und Feedback. Ein Klick auf
-                <strong>deinen Namen</strong> öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Wiedervorlagen und Tickets,
+                <strong>deinen Namen</strong> öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Reminder und Tickets,
                 <em>Navigation anpassen</em> und <em>Abmelden</em>.</p>
                 <p>Auf dem <strong>Handy</strong> ist das Menü eingeklappt: Der Knopf oben links klappt es auf, nach
                 einem Tipp auf eine Seite geht es wieder zu. Oben rechts bleiben Suche, Glocke und dein Profilbild.
@@ -82,7 +82,7 @@ internal static class GettingStartedChapter
                 """
                 <p><em>Meine Schicht</em> ganz oben im Menü sammelt auf einer Seite, was sonst auf
                 fünf verteilt ist: deine <strong>offenen Aufgaben</strong>, deine fälligen und in den nächsten sieben
-                Tagen anstehenden <strong>Wiedervorlagen</strong>, ungelesene <strong>Erwähnungen</strong>, Einträge
+                Tagen anstehenden <strong>Reminder</strong>, ungelesene <strong>Erwähnungen</strong>, Einträge
                 am Brett und Absätze der Dienstverordnung, die du noch <strong>quittieren</strong> musst, Änderungen an
                 <strong>beobachteten Akten</strong> und ungelesene Nachrichten anderer in deinen <strong>Taskforces</strong> - dieselbe
                 Zahl, die auch die Taskforce-Liste zeigt.</p>

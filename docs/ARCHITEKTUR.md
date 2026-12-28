@@ -55,7 +55,7 @@ Fünf SaveChanges-Interceptors laufen in fester Reihenfolge (`Program.cs`), und 
 
 Soft-Delete und Audit hängen an Marker-Interfaces (`ISoftDelete`, `IAuditable`). Ein globaler Query-Filter auf `!IsDeleted` entsteht per Reflection. Eine neue Entity implementiert das passende Interface, mehr braucht es nicht.
 
-Live-Updates laufen über Singleton-Broadcaster. Ein Scoped-Dienst schreibt die Zeile und ruft danach den Broadcaster, der die verbundenen Circuits benachrichtigt, etwa `NotificationBroadcaster`, `TaskforceChatBroadcaster`, `TipsBroadcaster` oder `TicketBroadcaster`. Dazu kommt der `WatchlistDispatcher`. Daneben laufen Hintergrund-Worker als `AddHostedService`, zum Beispiel für Wiedervorlagen, die tägliche Neuberechnung der Bedrohungs-Scores, den Lagebericht und den Ablauf von Eignungstests und öffentlichen Ausschreibungen.
+Live-Updates laufen über Singleton-Broadcaster. Ein Scoped-Dienst schreibt die Zeile und ruft danach den Broadcaster, der die verbundenen Circuits benachrichtigt, etwa `NotificationBroadcaster`, `TaskforceChatBroadcaster`, `TipsBroadcaster` oder `TicketBroadcaster`. Dazu kommt der `WatchlistDispatcher`. Daneben laufen Hintergrund-Worker als `AddHostedService`, zum Beispiel für Reminder, die tägliche Neuberechnung der Bedrohungs-Scores, den Lagebericht und den Ablauf von Eignungstests und öffentlichen Ausschreibungen.
 
 Auch die Middleware hat eine feste Reihenfolge. `PublicIndexingMiddleware` setzt außerhalb der öffentlichen Routen `noindex` und sitzt vor dem ExceptionHandler, damit auch eine Fehlerseite den Header behält. Der RateLimiter läuft nach Antiforgery, damit ein POST ohne Token kein Kontingent verbraucht.
 
@@ -69,7 +69,7 @@ Es gibt genau einen `AppDbContext : IdentityDbContext<Agent>`, alle Fluent-Konfi
 
 Aktenzeichen sind für Menschen lesbar, etwa `FIB-P-2026-0001`, und entstehen ohne Kollision über `CaseNumberCounter`. Jeder Bereich hat sein eigenes Präfix, etwa `P` für Personen, `FA` für öffentliche Ausschreibungen, `H` für Bürgerhinweise, `T` für Tickets, `EIN` für Einsprüche, `BEL` für Belohnungsbelege, `PM` für Pressemitteilungen, `KAS` für Kassenbuchungen, `ASS` für Asservate und `ENT` für Entführungen. Das Präfix `FIB` steht in `CaseNumberService.AgencyPrefix`. Vor der Umstellung begannen die Nummern mit `NOOSE-`, die Datenmigration hat sie umgeschrieben. Alte Plakate und Links bleiben gültig, weil jeder Nachschlageweg für eine eingegebene oder gedruckte Nummer sie durch `CaseNumbers.Normalize` schickt, das ein `NOOSE-…` auf das heutige Präfix setzt.
 
-Quellen, Notizen, Tags, Verknüpfungen und Wiedervorlagen hängen polymorph an jeder Akte, über das Paar `(EntityType, EntityId)` und ohne echten Fremdschlüssel.
+Quellen, Notizen, Tags, Verknüpfungen und Reminder hängen polymorph an jeder Akte, über das Paar `(EntityType, EntityId)` und ohne echten Fremdschlüssel.
 
 Der öffentliche Bereich hat eine eigene Domäne in `Data/Entities/Public/`, darunter Ausschreibung mit Warnhinweisen, Kopfgeld-Anteil, Einspruch, Hinweis mit Nachricht und Belohnung, Ticket mit Beteiligten und Nachrichten, Pressemitteilung, Warnung, Lagebericht, Fraktionsprofil, Telefonnummer der Führung für die Mitarbeiterliste, Seite, FAQ, Modul, Vorlage und Bürgerprofil. Was von welcher Tabelle nach außen gehen darf, und warum der Rest nie hinausgeht, steht ausnahmslos in `Services/Public/PublicVisibility.cs`. Ein Test prüft über alle DbSets, dass keine Tabelle fehlt.
 

@@ -23,7 +23,7 @@ internal static class ToolsChapter
                 lesen darfst, schlägt sie für dich nicht nach. Verlierst du den Zugriff später, blendet der Chat auch
                 alte Antworten aus, die sich auf die Akte stützen.</li>
                 <li><strong>FIBI schreibt nicht selbst.</strong> Sie liest, fasst zusammen und formuliert
-                Entwürfe. Bittest du sie um eine Änderung - eine Wiedervorlage, ein Stichwort, eine Aufgabe, eine
+                Entwürfe. Bittest du sie um eine Änderung - ein Reminder, ein Stichwort, eine Aufgabe, eine
                 Verknüpfung oder das Beobachten einer Akte -, legt sie unter der Antwort eine
                 <strong>Vorschlagskarte</strong> an. Erst dein Klick auf <em>Ausführen</em> schreibt, und zwar mit
                 deinen Rechten, die in diesem Moment noch einmal geprüft werden. <em>Verwerfen</em> schließt die
@@ -295,9 +295,9 @@ internal static class ToolsChapter
                 <em>/gesetz</em>, <em>/dvo</em>, <em>/lage</em> und <em>/funk</em> holen Gesetze, Dienstverordnung,
                 Gefahrenlage und Funkplan, <em>/fibi</em> stellt FIBI eine Frage.</p>
                 <p><strong>Deine Schicht:</strong> <em>/fib</em> ist deine Dienst-Zentrale mit Knöpfen für Aufgaben,
-                Wiedervorlagen, offene Kenntnisnahmen und Termine. <em>/abmeldung</em> trägt eine Abmeldung ein oder beendet
+                Reminder, offene Kenntnisnahmen und Termine, <em>/meine-reminder</em> listet, woran du denken musst. <em>/abmeldung</em> trägt eine Abmeldung ein oder beendet
                 sie. Datumsangaben verstehen „heute“, „morgen“, „+3“ oder „20.11.“.</p>
-                <p><strong>Erfassen:</strong> <em>/notiz</em>, <em>/wiedervorlage</em>, <em>/aufgabe</em>,
+                <p><strong>Erfassen:</strong> <em>/notiz</em>, <em>/reminder</em>, <em>/aufgabe</em>,
                 <em>/schusswaffe</em> und <em>/alarm</em> schreiben direkt in die Akten. Per Rechtsklick auf eine Nachricht
                 und <em>Apps → An Akte hängen</em> übernimmst du sie samt Bildern als Notiz in eine Akte; per Rechtsklick
                 auf einen Nutzer zeigt <em>Agentenprofil</em>, wer das ist.</p>

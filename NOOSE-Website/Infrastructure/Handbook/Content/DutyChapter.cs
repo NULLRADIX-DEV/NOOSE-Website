@@ -34,7 +34,7 @@ internal static class DutyChapter
                 klickst.</p>
                 <p>Jeder Termin hat eine <strong>Kategorie</strong> (die die Farbe bestimmt), eine
                 Sichtbarkeitsstufe und einen Status. Termine, die aus anderen Bereichen kommen - Operationen,
-                Besprechungen, Wiedervorlagen - erscheinen automatisch mit.</p>
+                Besprechungen, Reminder - erscheinen automatisch mit.</p>
                 <p>Achte auf die Sichtbarkeit. Ein Termin, der die ganze Dienststelle betrifft, sollte auch für
                 sie sichtbar sein; ein Zugriff, der noch geheim ist, nicht.</p>
                 """,
@@ -48,7 +48,7 @@ internal static class DutyChapter
                 deiner Kalender-App als Kalender per Link ein (bei Google <em>Per URL</em>, bei Apple
                 <em>Abonnierten Kalender hinzufügen</em>). Die App holt die Einträge dann selbst ab, meist einmal die
                 Stunde.</p>
-                <p>Im Abo stehen deine Termine, die Besprechungen, deine fälligen Aufgaben, deine Wiedervorlagen,
+                <p>Im Abo stehen deine Termine, die Besprechungen, deine fälligen Aufgaben, deine Reminder,
                 deine Abmeldungen und die Operationen, soweit du sie auch im <em>Kalender</em> siehst, von 30 Tagen
                 zurück bis 180 Tage voraus. Abgesagte oder erledigte Einträge fehlen. Observationen, Personen-Doks,
                 Fraktions-Aktivitäten und die Abmeldungen anderer stehen nie darin.</p>
@@ -60,7 +60,7 @@ internal static class DutyChapter
                 höchstens einmal je halbe Stunde, im Zugriffsprotokoll.</p>
                 <p><strong>Das Abo verlässt die Seite.</strong> Deine Kalender-App speichert die Einträge bei ihrem
                 Anbieter, zum Beispiel Google oder Apple, und das FIB kann sie dort nicht mehr zurückholen. Deshalb
-                heißen Operationen und Wiedervorlagen im Abo nur <em>Operation</em> und <em>Wiedervorlage</em>, ohne
+                heißen Operationen und Reminder im Abo nur <em>Operation</em> und <em>Reminder</em>, ohne
                 Namen und ohne Akte. Termine, Besprechungen und Aufgaben tragen ihren Titel: schreibe dort nichts
                 hinein, was nicht auf ein Handy gehört, oder schalte <em>Titel im Abo neutral halten</em> ein, dann
                 steht nur <em>Termin</em>, <em>Besprechung</em> und <em>Aufgabe fällig</em> in der App. Teamleitungen
@@ -81,7 +81,7 @@ internal static class DutyChapter
                 <p>Vorher trägst du die Punkte ein, über die gesprochen werden soll - jeder Teilnehmer kann
                 sich darauf vorbereiten. Hinterher hältst du fest, was beschlossen wurde.</p>
                 <p>Wird zu einem Punkt etwas beschlossen, legt die Führung dort mit <em>Maßnahme</em> eine
-                <strong>Aufgabe</strong> oder eine <strong>Wiedervorlage</strong> an, mit Zuständigem und Frist.
+                <strong>Aufgabe</strong> oder einen <strong>Reminder</strong> an, mit Zuständigem und Frist.
                 Der Punkt zeigt danach dauerhaft ihren Stand: offen, überfällig oder erledigt. Lass den Punkt offen,
                 wenn er in der nächsten Besprechung wieder auf den Tisch soll; er wandert dann samt Maßnahmen mit.</p>
                 <p>Eine Besonderheit bei der Sichtbarkeit: Tagesordnung und Protokoll sind
@@ -153,7 +153,7 @@ internal static class DutyChapter
                 Administration Division. Die beiden bearbeiten auch Abmeldungen anderer Agents. Den Grund zeigt
                 das Formular dabei nicht, er bleibt, wie er ist.</p>
                 <p>Das ist keine Formalität. Wer abgemeldet ist, trägt beim Zuweisen einer <em>Aufgabe</em>,
-                eines <em>Termins</em> oder einer <em>Wiedervorlage</em> den Zusatz <em>abgemeldet bis …</em> -
+                eines <em>Termins</em> oder eines <em>Reminders</em> den Zusatz <em>abgemeldet bis …</em> -
                 im Anlegen-Formular ebenso wie später im Abschnitt <em>Beteiligte</em> beziehungsweise
                 <em>Teilnehmer</em>. Gefragt wird nach dem Tag, um den es geht: der Fälligkeit, dem Beginn. Steht
                 dort noch kein Datum, gilt der heutige Tag. Wählbar bleibst du trotzdem - die Seite warnt, sie
@@ -346,7 +346,7 @@ internal static class DutyChapter
                 "Die Glocke - was dort landet und warum.",
                 """
                 <p>Oben rechts sitzt die <strong>Glocke</strong>. Dort landet alles, was dich persönlich
-                betrifft: eine Erwähnung in einer Notiz, eine fällige Wiedervorlage, eine Änderung an einer
+                betrifft: eine Erwähnung in einer Notiz, ein Reminder, eine Änderung an einer
                 Akte, der du folgst, eine Entscheidung über deinen Antrag.</p>
                 <p>Jede Benachrichtigung führt mit einem Klick genau dorthin, wo etwas passiert ist. Gelesene
                 verschwinden aus der Zahl, nicht aus der Liste.</p>
@@ -369,7 +369,7 @@ internal static class DutyChapter
                 Titel einer Akte.</p>
                 <p>Ob und wann, legst du im selben Abschnitt des Profils unter <em>Pings auf Discord</em> fest, je Art
                 <em>Sofort</em>, <em>Gesammelt</em> oder <em>Nie</em>, nach denselben Gruppen wie die Glocke.
-                Erwähnungen, Aufgaben, Einladungen zu einem Termin, fällige Wiedervorlagen, überfällige Quittierungen,
+                Erwähnungen, Aufgaben, Einladungen zu einem Termin, Reminder, überfällige Quittierungen,
                 Tests, Treffer gespeicherter Suchen und der Chat deiner Taskforces stehen von Anfang an auf
                 <em>Sofort</em>, alles andere auf <em>Nie</em>, bis du es einschaltest. Neue Nachrichten im Chat einer
                 Taskforce pingen dich einmal, danach erst wieder, wenn du den Chat geöffnet hast.
@@ -418,7 +418,7 @@ internal static class DutyChapter
                 bist, wohin etwas gehört.</li>
                 <li>Ein <strong>Bild</strong> fügst du mit Strg+V direkt in ein Textfeld ein; es landet an der
                 Akte, nicht bei dir.</li>
-                <li>Eine <strong>Wiedervorlage</strong> kostet zehn Sekunden und verhindert, dass etwas
+                <li>Ein <strong>Reminder</strong> kostet zehn Sekunden und verhindert, dass etwas
                 vergessen wird.</li>
                 </ul>
                 <p>Die Regel dahinter: lieber eine unvollständige Notiz heute als ein perfekter Bericht, den

@@ -140,7 +140,7 @@ internal static class PersonnelChapter
                 <ul>
                 <li><strong>Aktivität</strong> - das letzte Lebenszeichen, die Tage ohne eines (abgemeldete
                 ausgenommen, wie im Inaktivitäts-Radar) und die Schreibleistung je Woche.</li>
-                <li><strong>Wiedervorlagen</strong> - wie viele im Zeitraum pünktlich, verspätet oder gar nicht
+                <li><strong>Reminder</strong> - wie viele im Zeitraum pünktlich, verspätet oder gar nicht
                 erledigt wurden.</li>
                 <li><strong>Besprechungen</strong> - anwesend, abgemeldet, gefehlt. Es zählen nur Besprechungen,
                 deren Anwesenheit abgeschlossen ist.</li>
@@ -157,25 +157,27 @@ internal static class PersonnelChapter
                 Bewerbern.</p>
                 """),
 
-            new Article("art-wiedervorlagen-rueckstand", "wiedervorlagen-rueckstand", "Der Wiedervorlagen-Rückstand",
-                "Welche Wiedervorlagen in der Behörde liegen bleiben - und wie die Führung sie umhängt.",
+            new Article("art-wiedervorlagen-rueckstand", "wiedervorlagen-rueckstand", "Der Reminder-Rückstand",
+                "Welche Reminder in der Behörde liegen bleiben - und wie die Führung sie umhängt.",
                 """
-                <p>Unter <em>Wiedervorlagen-Rückstand</em> im Bereich <em>Leitung</em> sieht die Führung die
-                offenen <strong>Wiedervorlagen</strong> aller Agenten zu den Akten, die sie selbst lesen darf. Zuerst stehen nur die
-                <strong>überfälligen</strong> da; schaltest du <em>Nur überfällige</em> aus, kommen die noch
-                anstehenden dazu. Sortieren lässt sich nach <em>Zuständig</em>, nach <em>Alter</em> - wie lange sie
-                schon überfällig ist - und nach <em>Akte</em>.</p>
-                <p>Mit <em>Umhängen</em> gibst du eine Wiedervorlage einem anderen Agenten. Angeboten wird nur, wer
+                <p>Unter <em>Reminder-Rückstand</em> im Bereich <em>Leitung</em> sieht die Führung die
+                offenen <strong>Reminder</strong> aller Agenten zu den Akten, die sie selbst lesen darf. Zuerst stehen nur die
+                <strong>überfälligen</strong> da. Links wechselst du zu <em>Alle offenen</em>, zu denen, die der Führung
+                schon gemeldet sind, und zu denen <em>Ohne Zuständigen</em>. Sortieren lässt sich nach <em>Am längsten</em>,
+                <em>Nach Agent</em> und <em>Nach Akte</em>.</p>
+                <p>Die Zeichnung daneben zeigt alle offenen auf einen Blick: jede Kugel ist ein Reminder, je weiter rechts
+                und je heller, desto länger wartet er. Zeigst du auf eine Zeile, leuchtet ihr Stapel.</p>
+                <p>Mit <em>Umhängen</em> gibst du einen Reminder einem anderen Agenten. Angeboten wird nur, wer
                 gerade zugeteilt werden kann, und wer die Akte nicht sehen darf, wird abgelehnt. Der neue Zuständige
-                bekommt eine Benachrichtigung. Steht in der Zeile <em>nicht zuteilbar</em>, ist der bisherige
-                Zuständige gekündigt, gesperrt oder gar nicht mehr da - dann wartet die Wiedervorlage auf
+                bekommt eine Benachrichtigung. Steht dort <em>nicht mehr zuteilbar</em>, ist der bisherige
+                Zuständige gekündigt, gesperrt oder gar nicht mehr da - dann wartet der Reminder auf
                 niemanden.</p>
-                <p>Ist eine Wiedervorlage <strong>sieben Tage</strong> überfällig, bekommt die Führung eine
+                <p>Ist ein Reminder <strong>sieben Tage</strong> überfällig, bekommt die Führung eine
                 Benachrichtigung. Es ist immer dieselbe Meldung, bis du sie gelesen hast, und sie nennt weder Akte
-                noch Agent - das steht hier in der Liste, als <em>gemeldet am …</em>. Jede Wiedervorlage meldet sich
+                noch Agent - wann sie kam, steht hier in der Liste. Jeder Reminder meldet sich dort
                 nur einmal; erst ein neues Fälligkeitsdatum setzt das zurück. Im Profil lässt sich die Meldung
                 stummschalten.</p>
-                <p>Wiedervorlagen an Akten, deren Freigabestufe du nicht liest, fehlen in der Liste. Bist du selbst
+                <p>Reminder an Akten, deren Freigabestufe du nicht liest, fehlen in der Liste. Bist du selbst
                 zuständig, bleibt die Zeile stehen, aber ohne Akte und Notiz, und lässt sich nicht umhängen. Die
                 <strong>Nur-Lese-Aufsicht</strong> sieht die Liste, hängt aber nichts um.</p>
                 """,
@@ -685,7 +687,7 @@ internal static class PersonnelChapter
                 Personalbeziehung steht, kündigt ihn nicht.</p>
                 <p>Was noch an ihm hängt, übergibt die Führung oder die Administration mit <em>Arbeit übergeben</em> oben in seiner
                 Personalakte an Nachfolger. Nach einer Kündigung öffnet sich das Fenster von selbst. Es listet alles
-                Offene: seine Wiedervorlagen und Aufgaben, die Vorgänge, Operationen, Taskforces, Fraktionen,
+                Offene: seine Reminder und Aufgaben, die Vorgänge, Operationen, Taskforces, Fraktionen,
                 Personengruppen und Parteien, denen er zugeteilt ist, und die V-Personen, die er führt. Der
                 <strong>Nachfolger</strong> oben gilt für alle Zeilen; einzelne Zeilen stellst du auf jemand anderen
                 um oder wählst sie ab. Eine Leitung oder Taskforce-Rolle geht mit über, außer der Nachfolger hat

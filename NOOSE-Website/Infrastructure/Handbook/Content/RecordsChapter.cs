@@ -22,7 +22,7 @@ internal static class RecordsChapter
                 <p>Die Akte ist in <strong>Abschnitte</strong> unterteilt, die links in einer Leiste stehen:
                 <em>Akte</em> (Steckbrief, Einstufung, Gefährdung, Fotos), <em>Ermittlung</em> (Doks,
                 Überwachung, Verknüpfungen, Zugehörigkeit), <em>Anhänge</em> (Quellen, Fotos) und
-                <em>Verlauf</em> (Notizen, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
+                <em>Verlauf</em> (Notizen, Reminder, Zeitstrahl). Du siehst nur die Abschnitte, für
                 die deine Rechte reichen.</p>
                 <p>Der <em>Zeitstrahl</em> unter <em>Verlauf</em> zeigt zuerst 50 Einträge, mit
                 <em>Weitere laden</em> folgen die nächsten.</p>
@@ -343,25 +343,29 @@ internal static class RecordsChapter
                 Feld für …“, ohne dass die Seite umgebaut werden muss.</p>
                 """),
 
-            new Article("art-wiedervorlagen", "wiedervorlagen", "Wiedervorlagen",
+            new Article("art-wiedervorlagen", "wiedervorlagen", "Reminder",
                 "Die Erinnerung an einer Akte - damit nichts liegen bleibt.",
                 """
-                <p>Eine <strong>Wiedervorlage</strong> ist eine Erinnerung, die an einer Akte hängt: „am 14.
-                nochmal prüfen, ob sich die Fraktionslage geändert hat“. Du setzt Datum, Text und wer
-                zuständig ist.</p>
-                <p>Wird sie fällig, bekommt der Zuständige eine Benachrichtigung - und die Wiedervorlage steht
-                auf seinem Lagezentrum, bis sie erledigt ist. Sie verschwindet nicht von selbst.</p>
-                <p>Alle Wiedervorlagen, für die du zuständig bist, stehen unter <em>Meine Wiedervorlagen</em> im
+                <p>Ein <strong>Reminder</strong> ist eine Erinnerung, die an einer Akte hängt: „am 14. um 18 Uhr
+                nochmal prüfen, ob sich die Fraktionslage geändert hat“. Du setzt Tag, Uhrzeit, Text und wer
+                zuständig ist. Ohne Uhrzeit gilt er den ganzen Tag.</p>
+                <p>Mit einer Uhrzeit wählst du auch, wann die Meldung kommt: <strong>zur Zeit selbst</strong>,
+                <strong>10 Minuten</strong>, <strong>1 Stunde</strong> oder <strong>1 Tag vorher</strong>. Unter den Feldern
+                steht in einem Satz, wann das ist. Ist der Zeitpunkt schon vorbei, kommt die Meldung sofort.</p>
+                <p>Die Meldung bekommen der Zuständige und alle, die der Akte folgen, soweit sie die Akte sehen dürfen:
+                in der Glocke, als Push auf dem Handy und über Discord, so wie jeder es in seinem Profil eingestellt
+                hat. Sie kommt einmal. Änderst du Tag, Uhrzeit oder Vorlauf, kommt sie für die neue Zeit noch einmal.</p>
+                <p>Alle Reminder, für die du zuständig bist, stehen unter <em>Meine Reminder</em> im
                 Menü hinter deinem Namen oben rechts, sortiert nach <strong>überfällig</strong>, <strong>heute</strong>,
-                <strong>diese Woche</strong> (bis Sonntag) und <strong>später</strong>. Dort verschiebst du eine mit
-                einem Klick um <em>+1 Tag</em> oder <em>+1 Woche</em> oder hakst sie mit <em>Erledigt</em> ab, ohne
-                die Akte zu öffnen. Ist sie schon überfällig, zählt das Verschieben ab heute: <em>+1 Tag</em> heißt
-                dann morgen.</p>
-                <p>Hängt eine deiner Wiedervorlagen an einer Akte, die du nicht sehen darfst, zählt die Seite sie
-                nur mit, ohne Akte und ohne Notiz. Umhängen kann sie, wer zur Führung gehört und die Akte lesen
+                <strong>diese Woche</strong> (bis Sonntag) und <strong>später</strong>. Dort verschiebst du einen mit
+                <em>Einen Tag später</em> oder <em>Eine Woche später</em> oder hakst ihn mit <em>Erledigt</em> ab, ohne
+                die Akte zu öffnen. Die Uhrzeit bleibt beim Verschieben gleich. Ist er schon überfällig, zählt das
+                Verschieben ab heute: ein Tag später heißt dann morgen.</p>
+                <p>Hängt einer deiner Reminder an einer Akte, die du nicht sehen darfst, zählt die Seite ihn
+                nur mit, ohne Akte und ohne Notiz. Umhängen kann ihn, wer zur Führung gehört und die Akte lesen
                 darf.</p>
-                <p>Bleibt eine Wiedervorlage sieben Tage überfällig, erfährt die Führung davon, einmal je
-                Fälligkeitsdatum. Verschiebst du sie, beginnt die Frist neu.</p>
+                <p>Bleibt ein Reminder sieben Tage überfällig, erfährt die Führung davon, einmal je
+                Fälligkeitsdatum. Verschiebst du ihn, beginnt die Frist neu.</p>
                 <p>Nutze sie großzügig. Eine Akte, die auf etwas wartet, ohne dass jemand daran erinnert wird,
                 wartet für immer.</p>
                 """,
