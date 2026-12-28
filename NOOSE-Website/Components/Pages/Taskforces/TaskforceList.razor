@@ -59,7 +59,7 @@ else
                 .Where(r => _unread.GetValueOrDefault(r.Id) > 0)
                 .Select(r => new SideLink($"Chat: {r.Name}",
                     $"{TaskforceSections.ListAddress}/{Uri.EscapeDataString(r.Id)}?tab={TaskforceSections.Chat}",
-                    _unread[r.Id]))
+                    _unread[r.Id], false))
                 .ToList();
             if (chats.Count > 0)
             {
