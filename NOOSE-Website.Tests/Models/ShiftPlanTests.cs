@@ -111,7 +111,13 @@ public sealed class ShiftPlanTests
     public void Nothing_open_closes_the_path_and_a_long_one_is_cut()
     {
         Assert.Equal("ring", ShiftPlan.Empty.Path().Kind);
-        Assert.Equal(12, Plan(Enumerable.Range(0, 20).Select(i => Job($"j{i}", i)).ToList()).Path().Data!["steps"]);
+        var plan = Plan(Enumerable.Range(0, 20).Select(i => Job($"j{i}", i)).ToList());
+        Assert.Equal(12, plan.Path().Data!["steps"]);
+        // one far down stays lit, with the ones before it
+        var far = plan.Path(plan.Things[15]);
+        Assert.Equal(12, far.Data!["steps"]);
+        Assert.Equal(11, far.Data["current"]);
+        Assert.Equal("30.12.", far.Labels![11].Text);
     }
 
     [Fact]
