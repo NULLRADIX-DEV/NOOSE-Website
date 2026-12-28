@@ -1,129 +1,53 @@
+@* The tags every agent can put on a record. *@
+@inherits SettingsSection
 @inject ITagService TagService
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-
-<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
-    <MudSpacer />
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewAsync">
-        Neuer Tag
-    </MudButton>
-</MudStack>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Tags sind übergreifende Labels, die jeder aktive Agent an Akten vergeben kann. Hier werden sie zentral
-    verwaltet (anlegen, umbenennen, einfärben, löschen). Beim Löschen verschwindet das Tag von allen Akten.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudTable Items="_entries" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh><MudTableSortLabel T="TagUsage" SortBy="@(x => x.Tag.Name)">Tag</MudTableSortLabel></MudTh>
-            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="TagUsage" SortBy="@(x => x.Tag.Colour)">Farbe</MudTableSortLabel></MudTh>
-            <MudTh><MudTableSortLabel T="TagUsage" SortBy="@(x => x.Count)">Verwendungen</MudTableSortLabel></MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Tag">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@ColourBy(context.Tag.Colour)">@context.Tag.Name</MudChip>
-            </MudTd>
-            <MudTd DataLabel="Farbe" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.Tag.Colour ?? "Standard")</MudText>
-            </MudTd>
-            <MudTd DataLabel="Verwendungen">
-                <MudText Typo="Typo.body2">@context.Count</MudText>
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                   OnClick="@(() => EditAsync(context))" aria-label="Tag bearbeiten" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                   OnClick="@(() => DeleteAsync(context))" aria-label="Tag löschen" />
-                </MudStack>
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Noch keine Tags angelegt.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+<SettingsFrame Of="this" Slug="tags" Heading="Welche Tags gibt es?" Scene="@SettingsScenes.Slips(_entries.Count)" Lead="Jeder Agent kann sie an Akten hängen. Angelegt und umbenannt werden sie nur hier.">
+    @if (_entries.Count > 12)
+    {
+        <div class="suche">
+            <label class="visually-hidden" for="t-suche">Tag suchen</label>
+            <input class="feld" id="t-suche" type="search" autocomplete="off" placeholder="Tag suchen" @bind="_text" @bind:event="oninput" />
+        </div>
+    }
+    <SettingsRows TItem="TagUsage" Items="Shown" Key="t => t.Tag.Id" OnPick="EditAsync" Tools="Tools" Compact="true" Empty="@(_entries.Count == 0 ? "Noch gibt es keine Tags." : "So heißt keiner.")"
+                  Row="@(t => new EntryView(t.Tag.Name, t.Count switch { 0 => "Nirgends", 1 => "1 Akte", var n => $"{n} Akten" }))" />
+    <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Tag hinzufügen</button></div>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private List<TagUsage> _entries = [];
+    private string _text = string.Empty;
 
-    private bool _load = true;
-    private List<TagUsage> _entries = new();
-    private ClaimsPrincipal _user = default!;
+    private IReadOnlyList<TagUsage> Shown => string.IsNullOrWhiteSpace(_text) ? _entries
+        : _entries.Where(t => t.Tag.Name.Contains(_text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task ReadAsync() => _entries = await TagService.GetWithUsageAsync(ViewerScope.From(User));
+
+    private RenderFragment<TagUsage> Tools => entry => __builder =>
     {
-        _user = (await AuthStateTask).User;
-        await LoadAsync();
-    }
+        <MoreMenu Down="true" Label="@($"Mehr zu {entry.Tag.Name}")">
+            <button type="button" @onclick="() => EditAsync(entry)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(entry)">Löschen</button>
+        </MoreMenu>
+    };
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        _entries = await TagService.GetWithUsageAsync(ViewerScope.From(_user));
-        _load = false;
-    }
+    private Task NewAsync()
+        => TagSheet.ShowAsync(DialogService, "Neuer Tag", input => RunAsync(() => TagService.CreateAsync(input.Name, input.Colour, User), $"Tag „{input.Name}“ angelegt."));
 
-    private async Task NewAsync()
-    {
-        var input = await TagDialog.ShowAsync(DialogService, "Neuer Tag");
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await TagService.CreateAsync(input.Name, input.Colour, _user);
-            Snackbar.Add($"Tag „{input.Name}“ angelegt.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
-
-    private async Task EditAsync(TagUsage entry)
-    {
-        var input = await TagDialog.ShowAsync(DialogService, "Tag bearbeiten", entry.Tag.Name, entry.Tag.Colour);
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await TagService.RefreshAsync(entry.Tag.Id, input.Name, input.Colour, _user);
-            Snackbar.Add("Tag gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Task EditAsync(TagUsage entry)
+        => TagSheet.ShowAsync(DialogService, "Tag bearbeiten", input => RunAsync(() => TagService.RefreshAsync(entry.Tag.Id, input.Name, input.Colour, User), "Tag gespeichert."),
+            entry.Tag.Name, entry.Tag.Colour);
 
     private async Task DeleteAsync(TagUsage entry)
     {
         var text = entry.Count > 0
-            ? $"„{entry.Tag.Name}“ wird gelöscht und von {entry.Count} Akte(n) entfernt."
+            ? $"„{entry.Tag.Name}“ wird gelöscht und verschwindet von {(entry.Count == 1 ? "einer Akte" : $"{entry.Count} Akten")}."
             : $"„{entry.Tag.Name}“ wird gelöscht.";
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Tag löschen?", text);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Tag löschen?", text))
         {
-            return;
+            await RunAsync(() => TagService.DeleteAsync(entry.Tag.Id, User), "Tag gelöscht.");
         }
-        await TagService.DeleteAsync(entry.Tag.Id, _user);
-        Snackbar.Add("Tag gelöscht.", Severity.Success);
-        await LoadAsync();
     }
-
-    private static Color ColourBy(string? colour) => Enum.TryParse<Color>(colour, out var c) ? c : Color.Default;
 }

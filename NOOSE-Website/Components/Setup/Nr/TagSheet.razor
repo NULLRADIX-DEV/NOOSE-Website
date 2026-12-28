@@ -1,0 +1,60 @@
+@* A tag, new or changed; its colour still marks it on the pages that show colours. *@
+
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_name != (Name ?? string.Empty) || _colour != Start)">
+    <label class="zeig" for="t-name">Name</label>
+    <input class="feld" id="t-name" autocomplete="off" @bind="_name" @bind:event="oninput" />
+    <ChoiceChips Label="Farbe" Choices="Colours" Value="@_colour" ValueChanged="v => _colour = v" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Der Tag braucht einen Namen.</p>
+    }
+</FormSheet>
+
+@code {
+    private static readonly IReadOnlyList<(string Key, string Label)> Colours = TagColours.All.Select(c => (c.ToString(), Word(c))).ToList();
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public string? Colour { get; set; }
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<TagInput, Task<bool>> Run { get; set; } = default!;
+
+    private string _name = string.Empty;
+    private string _colour = nameof(Color.Default);
+    private bool _error;
+
+    private string Start => Enum.TryParse<Color>(Colour, out var c) ? c.ToString() : nameof(Color.Default);
+
+    protected override void OnInitialized() => (_name, _colour) = (Name ?? string.Empty, Start);
+
+    private static string Word(Color colour) => colour switch
+    {
+        Color.Primary => "Hauptfarbe",
+        Color.Secondary => "Zweitfarbe",
+        Color.Tertiary => "Drittfarbe",
+        Color.Info => "Blau",
+        Color.Success => "Grün",
+        Color.Warning => "Orange",
+        Color.Error => "Rot",
+        Color.Dark => "Dunkel",
+        _ => "Ohne",
+    };
+
+    private async Task<bool> SaveAsync()
+    {
+        _error = string.IsNullOrWhiteSpace(_name);
+        return !_error && await Run(new TagInput { Name = _name.Trim(), Colour = _colour == nameof(Color.Default) ? null : _colour });
+    }
+
+    public static Task ShowAsync(IDialogService dialog, string title, Func<TagInput, Task<bool>> run, string? name = null, string? colour = null)
+        => dialog.ShowAsync<TagSheet>(null, new DialogParameters<TagSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Run, run },
+            { x => x.Name, name },
+            { x => x.Colour, colour },
+        }, FormSheet.Options);
+}
