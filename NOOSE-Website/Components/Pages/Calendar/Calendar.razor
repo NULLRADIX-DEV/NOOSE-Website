@@ -1,292 +1,291 @@
 @page "/kalender"
 @using System.Globalization
+@using NOOSE_Website.Components.Duty.Nr
 @inject ICalendarService CalendarService
-@inject IJSRuntime JS
+@inject IAppointmentService Appointments
+@inject IMeetingService Meetings
 @inject NavigationManager Nav
-@inject Microsoft.Extensions.Logging.ILogger<Calendar> Logger
-@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<Calendar> Logger
 
 <PageTitle>Kalender · FIB</PageTitle>
 
-<MudStack Spacing="3">
-    @* page title with the h5 it always had (PageHeader would make it h4 on desktop). Below 960px the bin gives way to
-       the ⋮ menu behind the same check; below 600px the large icon goes and the two calendars are a select *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-        <div class="noose-eintrag-titel noose-kalender-titel">
-            <MudText Typo="Typo.h5">Kalender</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary noose-kopf-text">@SubtitleText</MudText>
-        </div>
+<CalendarSide Mode="_mode" ModeChanged="ModeAsync" View="_view" ViewChanged="ViewAsync" Hidden="_hidden" Toggled="ToggleAsync" OnAll="AllAsync"
+              Counts="_counts" />
 
-        @* the wrapper is the row item: MudSelect puts Class on its inner control, so the outer .mud-select
-           (flex-grow 1) would stay in the desktop row and push the button group away from the title *@
-        <div class="noose-nur-handy noose-kalender-ansicht">
-            <MudSelect T="CalendarMode" Value="_mode" ValueChanged="ModeSetAsync" Label="Ansicht" Dense="true"
-                       Variant="Variant.Outlined" Margin="Margin.Dense">
-                <MudSelectItem T="CalendarMode" Value="CalendarMode.My">Mein Kalender</MudSelectItem>
-                <MudSelectItem T="CalendarMode" Value="CalendarMode.Authority">Behörden-Kalender</MudSelectItem>
-            </MudSelect>
-        </div>
-        <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small" OverrideStyles="false" Class="ml-2 noose-mobil-aus">
-            <MudButton Variant="@(_mode == CalendarMode.My ? Variant.Filled : Variant.Outlined)"
-                       Color="@(_mode == CalendarMode.My ? Color.Primary : Color.Default)"
-                       StartIcon="@Icons.Material.Filled.Person" OnClick="@(() => ModeSetAsync(CalendarMode.My))">Mein Kalender</MudButton>
-            <MudButton Variant="@(_mode == CalendarMode.Authority ? Variant.Filled : Variant.Outlined)"
-                       Color="@(_mode == CalendarMode.Authority ? Color.Primary : Color.Default)"
-                       StartIcon="@Icons.Material.Filled.AccountBalance" OnClick="@(() => ModeSetAsync(CalendarMode.Authority))">Behörden-Kalender</MudButton>
-        </MudButtonGroup>
-
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
-                <MudTooltip Text="Papierkorb (gelöschte Termine)">
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=kalender" aria-label="Papierkorb" />
-                </MudTooltip>
-            </AuthorizeView>
-        </div>
+<div class="brettseite kalenderseite">
+    <PageBar Title="@CalendarPlan.Title(_view, _day)">
+        <button type="button" class="leise" @onclick="() => TurnAsync(-1)">@CalendarPlan.StepWord(_view, _day, -1)</button>
+        <button type="button" class="leise" disabled="@Current" @onclick="() => GoAsync(_today)">Heute</button>
+        <button type="button" class="leise" @onclick="() => TurnAsync(1)">@CalendarPlan.StepWord(_view, _day, 1)</button>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary" Href="/kalender/neu">Neuer Termin</MudButton>
+            <a class="knopf" href="@NewAddress(null)">Termin anlegen</a>
         </AuthorizeView>
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=kalender">Papierkorb</MudMenuItem>
-            </HeaderMenu>
-        </AuthorizeView>
-    </MudStack>
+        <MoreMenu Down="true">
+            <a href="/profil?tab=kalender">Auf dem Handy abonnieren</a>
+            <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
+                <a href="/papierkorb?tab=kalender">Papierkorb</a>
+            </AuthorizeView>
+        </MoreMenu>
+    </PageBar>
 
-    <PageSwitch Current="kalender" />
-
-    @if (_loadError)
+    @if (_failed)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-            Der Kalender konnte nicht geladen werden. Bitte die Seite mit Strg+F5 neu laden.
-        </MudAlert>
+        <p class="stand" role="alert">
+            Der Kalender ließ sich nicht laden.
+            <button type="button" class="leise" @onclick="LoadAsync">Noch einmal versuchen</button>
+        </p>
     }
-
-    <MudPaper Elevation="2" Class="pa-3" Style="position:relative;">
-        <div id="@ContainerId" style="width:100%;"></div>
-        @if (_load)
+    else if (_entries is null)
+    {
+        <div aria-busy="true"><BlankLines Count="6" /></div>
+    }
+    else
+    {
+        <p class="stand" role="status">@CalendarPlan.Sentence(Shown, _now, Current)</p>
+        @switch (_view)
         {
-            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.15);">
-                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-            </div>
+            case CalendarView.Month:
+            case CalendarView.Week:
+                if (_view == CalendarView.Month && Current && _day.Day > 1)
+                {
+                    <p class="nur-handy frueher"><button type="button" class="leise" aria-expanded="@(_earlier ? "true" : "false")" @onclick="() => _earlier = !_earlier">@(_earlier ? "Ab heute zeigen" : "Frühere Tage zeigen")</button></p>
+                }
+                <div class="raster @(Current && !_earlier ? "ab-heute" : null)">
+                    <MonthGrid Month="_day" Week="@(_view == CalendarView.Week)" Items="_items" Today="_today" Limit="LineLimit" Open="_open" OnDay="day => _open = day"
+                               OnTurn="GoAsync" OnPoint="TellAsync" Now="@(_view == CalendarView.Week ? TimeOnly.FromDateTime(_now) : null)">
+                        <Told Context="item">
+                            <strong>@item.Title</strong>
+                            <span>@item.Span</span>
+                            @if (_told.TryGetValue(item.Id, out var told))
+                            {
+                                @if (told.Place is not null)
+                                {
+                                    <span>@told.Place</span>
+                                }
+                                @if (told.People is not null)
+                                {
+                                    <span>@told.People</span>
+                                }
+                            }
+                            <span class="muted">@item.Word</span>
+                        </Told>
+                        <Sheet Context="day">
+                            <h3>@day.ToString("dddd, d. MMMM", German)</h3>
+                            @if (_items.Any(i => i.Day == day))
+                            {
+                                <ul>
+                                    @foreach (var item in CalendarItemView.Ordered(_items.Where(i => i.Day == day)))
+                                    {
+                                        <li @key="item.Id" class="@(item.Tone == CalendarTone.Quiet ? "matt" : null) @(item.Over ? "hinfaellig" : null)">
+                                            @if (Scene.LocalAddress(item.Href) is { } href)
+                                            {
+                                                <a href="@href"><small>@item.Span</small> @item.Title</a>
+                                            }
+                                            else
+                                            {
+                                                <small>@item.Span</small> @item.Title
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            else
+                            {
+                                <p class="muted">An diesem Tag steht nichts an.</p>
+                            }
+                            <div class="weiter">
+                                <button type="button" class="leise" @onclick="() => ShowDayAsync(day)">Ganzer Tag</button>
+                                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                                    <a href="@NewAddress(day)">Eintragen</a>
+                                </AuthorizeView>
+                                <button type="button" class="leise" @onclick="() => _open = null">Schließen</button>
+                            </div>
+                        </Sheet>
+                    </MonthGrid>
+                </div>
+                break;
+            default:
+                <CalendarDays Items="_items" Headed="@(_view == CalendarView.List)" Today="_today" Empty="@(_view == CalendarView.Day ? "An diesem Tag steht nichts an." : "In diesem Monat steht nichts an.")" />
+                break;
         }
-    </MudPaper>
-
-    <MudPaper Class="pa-3" Elevation="1">
-        <MudStack Row="true" Spacing="2" Class="flex-wrap" AlignItems="AlignItems.Center">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">ARTEN</MudText>
-            @foreach (var q in LegendSources)
-            {
-                var active = _activeSources.Contains(q);
-                <MudChip T="string" Size="Size.Small" OnClick="@(() => SourceToggleAsync(q))"
-                         Variant="@(active ? Variant.Filled : Variant.Outlined)" Style="@LegendStyle(q, active)">
-                    @CalendarDisplay.Name(q)
-                </MudChip>
-            }
-            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="AllShowAsync"
-                       Disabled="@(_activeSources.Count == LegendSources.Length)">Alle</MudButton>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">· Art anklicken zum Aus-/Einblenden · Eintrag anklicken öffnet die Akte</MudText>
-        </MudStack>
-    </MudPaper>
-</MudStack>
+    }
+</div>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private const string ContainerId = "noose-kalender";
+    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
-    private ClaimsPrincipal _user = default!;
-    private IJSObjectReference? _module;
-    private DotNetObjectReference<Calendar>? _ref;
-    private bool _ready;
-    private bool _load = true;
-    private bool _loadError;
-    private int _loadToken;
+    /// <summary>Place and people of an entry, as far as this viewer may open it.</summary>
+    private sealed record Details(string? Place, string? People);
 
-    private CalendarMode _mode = CalendarMode.My;
-    private DateTime? _sourceUtc;
-    private DateTime? _untilUtc;
-    private IReadOnlyList<CalendarEntry>? _allEntries;
-    private HashSet<CalendarSource> _activeSources = new(_legendMy);
+    private ClaimsPrincipal _user = new();
+    private CalendarMode _mode;
+    private CalendarView _view;
+    private DateTime _now = DateTime.Now;
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private DateOnly _day = DateOnly.FromDateTime(DateTime.Now);
+    private HashSet<CalendarSource> _hidden = [];
+    private IReadOnlyList<CalendarEntry>? _entries;
+    private IReadOnlyList<CalendarItemView> _items = [];
+    private IReadOnlyDictionary<CalendarSource, int>? _counts;
+    private readonly Dictionary<string, Details> _told = new(StringComparer.Ordinal);
+    private DateOnly? _open;
+    private bool _earlier;
+    private bool _failed;
+    private int _generation;
 
-    private string SubtitleText => _mode == CalendarMode.My
-        ? "Meine Termine, mir zugewiesene Aufgaben, meine fälligen Wiedervorlagen, Besprechungen & meine Abmeldungen."
-        : "Öffentliche Termine, Operationen, Überwachungsfenster, Personen-Doks, Fraktions-Aktivitäten, Besprechungen & Abmeldungen der anderen Agenten.";
+    // a sixth row leaves room for two lines
+    private int LineLimit => _view == CalendarView.Week ? 8 : MonthDays.Of(_day).Count > 35 ? 2 : 3;
 
-    private static readonly CalendarSource[] _legendMy =
+    private bool Current
     {
-        CalendarSource.Appointment, CalendarSource.Job, CalendarSource.Followup,
-        CalendarSource.Meeting, CalendarSource.Absence,
-    };
-    private static readonly CalendarSource[] _legendAuthority =
-    {
-        CalendarSource.Appointment, CalendarSource.Operation, CalendarSource.Observation,
-        CalendarSource.PersonDoc, CalendarSource.FactionActivity, CalendarSource.Meeting,
-        CalendarSource.TeamAbsence,
-    };
-    private CalendarSource[] LegendSources => _mode == CalendarMode.My ? _legendMy : _legendAuthority;
+        get
+        {
+            var (from, to) = CalendarPlan.Period(_view, _day);
+            return _today >= from && _today <= to;
+        }
+    }
+
+    private List<CalendarEntry> Shown => (_entries ?? []).Where(e => !_hidden.Contains(e.Source)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        _mode = QueryState.Read(Nav, "wer") == "behoerde" ? CalendarMode.Authority : CalendarMode.My;
+        _view = CalendarPlan.ReadView(QueryState.Read(Nav, "ansicht"));
+        _day = CalendarPlan.ReadDay(QueryState.Read(Nav, "tag"), _today);
+        _hidden = CalendarPlan.ReadHidden(QueryState.Read(Nav, "ohne"));
+        // circuit only
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task LoadAsync()
     {
-        if (!firstRender)
-        {
-            return;
-        }
+        // fast paging overlaps loads, only the newest counts
+        var generation = ++_generation;
+        _failed = false;
+        _open = null;
+        var (from, to) = CalendarPlan.Period(_view, _day);
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Kalender);
-            _ref = DotNetObjectReference.Create(this);
-            _ready = true;
-            // Render empty; FullCalendar reports its range (datesSet) and data loads then
-            await _module.InvokeVoidAsync("render", ContainerId, Array.Empty<CalendarEntry>(), _ref, "de");
-        }
-        catch (JSDisconnectedException)
-        {
-            /* ignore */
+            var entries = await CalendarService.GetEntriesAsync(Utc(from), Utc(to.AddDays(1)), _user, _mode);
+            if (generation != _generation)
+            {
+                return;
+            }
+            _now = DateTime.Now;
+            _today = DateOnly.FromDateTime(_now);
+            _entries = entries;
+            Arrange();
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Kalender konnte nicht initialisiert werden (JS-Interop).");
-            _loadError = true;
-            _load = false;
-            StateHasChanged();
+            Logger.LogWarning(ex, "Kalender: Einträge konnten nicht geladen werden.");
+            _failed = generation == _generation;
         }
     }
 
-    private async Task ModeSetAsync(CalendarMode mode)
+    // the service shows server time
+    private static DateTime Utc(DateOnly day) => DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local).ToUniversalTime();
+
+    private void Arrange()
+    {
+        var (from, to) = CalendarPlan.Period(_view, _day);
+        _items = CalendarPlan.Items(Shown, from, to);
+        _counts = CalendarPlan.Items(_entries ?? [], from, to).Select(i => i.Id).Distinct()
+            .Join(_entries ?? [], id => id, e => e.Id, (_, e) => e.Source)
+            .GroupBy(s => s).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private Task PersistAsync() => QueryState.WriteAsync(JS, Nav,
+        ("wer", _mode == CalendarMode.Authority ? "behoerde" : null), ("ansicht", CalendarPlan.KeyOf(_view)),
+        ("tag", _day == _today ? null : CalendarPlan.WriteDay(_day)), ("ohne", CalendarPlan.WriteHidden(_hidden)));
+
+    private async Task ModeAsync(CalendarMode mode)
     {
         if (_mode == mode)
         {
             return;
         }
         _mode = mode;
-        // Re-enable all sources of the new view
-        _activeSources = new HashSet<CalendarSource>(LegendSources);
-        await NewLoadAsync();
+        // the other calendar holds other kinds
+        _hidden = [];
+        await PersistAsync();
+        await LoadAsync();
     }
 
-    /// <summary>FullCalendar reports its visible range; load that window.</summary>
-    [JSInvokable]
-    public async Task OnDateRange(string sourceIso, string untilIso)
+    private async Task ViewAsync(CalendarView view)
     {
-        _sourceUtc = ParseWindowUtc(sourceIso, DateTime.UtcNow.AddDays(-31));
-        _untilUtc = ParseWindowUtc(untilIso, DateTime.UtcNow.AddDays(31));
-        await NewLoadAsync();
+        _view = view;
+        await PersistAsync();
+        await LoadAsync();
     }
 
-    private async Task NewLoadAsync()
+    private Task TurnAsync(int by) => GoAsync(CalendarPlan.Step(_view, _day, by));
+
+    private async Task GoAsync(DateOnly day)
     {
-        if (_module is null || !_ready || _sourceUtc is null || _untilUtc is null)
+        _day = day;
+        _earlier = false;
+        await PersistAsync();
+        await LoadAsync();
+    }
+
+    private Task ShowDayAsync(DateOnly day)
+    {
+        _view = CalendarView.Day;
+        return GoAsync(day);
+    }
+
+    private Task ToggleAsync(CalendarSource source)
+    {
+        if (!_hidden.Remove(source))
+        {
+            _hidden.Add(source);
+        }
+        Arrange();
+        return PersistAsync();
+    }
+
+    private Task AllAsync()
+    {
+        _hidden = [];
+        Arrange();
+        return PersistAsync();
+    }
+
+    // the records' own services decide what is told
+    private async Task TellAsync(CalendarItemView item)
+    {
+        if (_told.ContainsKey(item.Id) || _entries?.FirstOrDefault(e => e.Id == item.Id) is not { EntityId: { } id } entry)
         {
             return;
         }
-        // Fast paging can overlap loads; apply only the latest request
-        var token = ++_loadToken;
-        _load = true;
-        StateHasChanged();
         try
         {
-            var entries = await CalendarService.GetEntriesAsync(_sourceUtc.Value, _untilUtc.Value, _user, _mode);
-            if (token != _loadToken)
+            if (entry.Source == CalendarSource.Appointment && await Appointments.GetDetailAsync(id, _user) is { } appointment)
             {
-                return; // stale window/mode
+                var names = (await Appointments.GetParticipantAsync(id)).Select(p => p.Agent?.Codename).OfType<string>().ToList();
+                _told[item.Id] = new Details(appointment.Location, names.Count == 0 ? null : WhenWords.Names(names));
             }
-            _allEntries = entries;
-            _load = false;
-            StateHasChanged();
-            await PushFilteredAsync();
+            else if (entry.Source == CalendarSource.Meeting && await Meetings.GetDetailAsync(id) is { } meeting)
+            {
+                _told[item.Id] = new Details(meeting.Location, "Alle Agenten");
+            }
         }
-        catch (JSDisconnectedException) { /* ignore */ }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Kalender: Einträge konnten nicht geladen werden.");
-            if (token == _loadToken)
-            {
-                _load = false;
-                StateHasChanged();
-            }
+            // time and title stay
+            Logger.LogDebug(ex, "Kalender: Einzelheiten ließen sich nicht laden.");
         }
     }
 
-    private async Task SourceToggleAsync(CalendarSource source)
-    {
-        if (!_activeSources.Remove(source))
-        {
-            _activeSources.Add(source);
-        }
-        await PushFilteredAsync();
-    }
-
-    private async Task AllShowAsync()
-    {
-        _activeSources = new HashSet<CalendarSource>(LegendSources);
-        await PushFilteredAsync();
-    }
-
-    private async Task PushFilteredAsync()
-    {
-        if (_module is null || !_ready)
-        {
-            return;
-        }
-        var filtered = (_allEntries ?? Array.Empty<CalendarEntry>())
-            .Where(e => _activeSources.Contains(e.Source)).ToList();
-        try
-        {
-            await _module.InvokeVoidAsync("setzeEreignisse", ContainerId, filtered);
-        }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Kalender: Filter-Anzeige fehlgeschlagen.");
-        }
-    }
-
-    private static string LegendStyle(CalendarSource source, bool active)
-    {
-        var colour = CalendarDisplay.Colour(source);
-        return active
-            ? $"background:{colour};border-color:{colour};color:#fff;cursor:pointer;"
-            : $"background:transparent;border-color:{colour};color:var(--mud-palette-text-secondary);opacity:.6;cursor:pointer;";
-    }
-
-    [JSInvokable]
-    public async Task OnEventClick(string href)
-    {
-        if (!string.IsNullOrWhiteSpace(href))
-        {
-            await InvokeAsync(() => Nav.NavigateTo(href));
-        }
-    }
-
-    // ISO without offset = local wall time; convert to UTC
-    private static DateTime ParseWindowUtc(string iso, DateTime fallback)
-    {
-        if (DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var dto))
-        {
-            return dto.UtcDateTime;
-        }
-        return fallback;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_module is not null)
-            {
-                await _module.InvokeVoidAsync("zerstoere", ContainerId);
-                await _module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception) { /* best effort */ }
-        _ref?.Dispose();
-    }
+    private string NewAddress(DateOnly? day)
+        => day is null && (_view != CalendarView.Day || Current) ? $"{CalendarPlan.Address}/neu"
+            : $"{CalendarPlan.Address}/neu?tag={CalendarPlan.WriteDay(day ?? _day)}";
 }

@@ -1,0 +1,93 @@
+@* The choices of the calendar in the side list: whose, which view and which kinds. *@
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public CalendarMode Mode { get; set; }
+
+    [Parameter] public EventCallback<CalendarMode> ModeChanged { get; set; }
+
+    [Parameter, EditorRequired] public CalendarView View { get; set; }
+
+    [Parameter] public EventCallback<CalendarView> ViewChanged { get; set; }
+
+    /// <summary>Kinds left out.</summary>
+    [Parameter, EditorRequired] public IReadOnlySet<CalendarSource> Hidden { get; set; } = new HashSet<CalendarSource>();
+
+    /// <summary>A kind is shown or hidden.</summary>
+    [Parameter] public EventCallback<CalendarSource> Toggled { get; set; }
+
+    [Parameter] public EventCallback OnAll { get; set; }
+
+    /// <summary>Entries per kind in the period shown; null while they load.</summary>
+    [Parameter] public IReadOnlyDictionary<CalendarSource, int>? Counts { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the layout, so only on a change
+        var state = $"{Mode}|{View}|{string.Join(',', Hidden.Order())}|{string.Join(',', (Counts ?? new Dictionary<CalendarSource, int>()).OrderBy(c => c.Key))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="wahl">
+            <h2>Kalender</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@Pressed(Mode == CalendarMode.My)" @onclick="() => ModeChanged.InvokeAsync(CalendarMode.My)"><span>Nur meine</span></button></li>
+                <li><button type="button" aria-pressed="@Pressed(Mode == CalendarMode.Authority)" @onclick="() => ModeChanged.InvokeAsync(CalendarMode.Authority)"><span>Ganze Behörde</span></button></li>
+            </ul>
+        </section>
+        <section class="wahl">
+            <h2>Ansicht</h2>
+            <ul>
+                @foreach (var choice in CalendarPlan.Views)
+                {
+                    <li><button type="button" aria-pressed="@Pressed(View == choice.View)" @onclick="() => ViewChanged.InvokeAsync(choice.View)"><span>@choice.Label</span></button></li>
+                }
+            </ul>
+        </section>
+        <section class="wahl">
+            <h2>Zeigen</h2>
+            <ul>
+                @foreach (var source in CalendarPlan.Sources(Mode))
+                {
+                    <li>
+                        <button type="button" aria-pressed="@Pressed(!Hidden.Contains(source))" @onclick="() => Toggled.InvokeAsync(source)">
+                            <span>@CalendarDisplay.Name(source)</span>
+                            @if (Counts is not null)
+                            {
+                                var count = Counts.GetValueOrDefault(source);
+                                <b class="@(count == 0 ? "null" : null)">@count</b>
+                            }
+                        </button>
+                    </li>
+                }
+                @if (CalendarPlan.Sources(Mode).Any(Hidden.Contains))
+                {
+                    <li><button type="button" @onclick="OnAll"><span>Alles zeigen</span></button></li>
+                }
+            </ul>
+        </section>
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _side?.Dispose();
+}

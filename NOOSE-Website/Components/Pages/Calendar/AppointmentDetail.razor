@@ -1,175 +1,195 @@
 @page "/kalender/{Id}"
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
 @inject IAppointmentService AppointmentService
 @inject IRecordOpenService OpenService
+@inject ITimelineService TimelineService
+@inject ILinkService LinkService
+@inject ITagService TagService
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>@(_appointment?.Title ?? "Termin") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_appointment is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Termin nicht gefunden.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Termin nicht gefunden.</p>
+        <p class="weiter"><a href="@CalendarPlan.Address">Zum Kalender</a></p>
+    </section>
 }
 else
 {
-    @* Record toolbar with the h5 title it always had (PageHeader would make it h4 on desktop). Below 960px the row wraps,
-       Bearbeiten stays and Löschen gives way to the ⋮ menu behind the same check; the d-contents wrapper adds no box,
-       so from 960px up the row is the one it was. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/kalender" aria-label="Zurück" />
-        <MudIcon Icon="@CategoryIcon(_appointment.Category)" Color="Color.Primary" />
-        <MudText Typo="Typo.h5">@_appointment.Title</MudText>
-        @if (_appointment.Visibility != AppointmentVisibilityLevel.Public)
-        {
-            <MudTooltip Text="@AppointmentVisibilityLevelDisplay.Help(_appointment.Visibility)">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@AppointmentVisibilityLevelDisplay.Icon(_appointment.Visibility)"
-                         Color="@(_appointment.Visibility == AppointmentVisibilityLevel.Private ? Color.Secondary : Color.Warning)">@AppointmentVisibilityLevelDisplay.Name(_appointment.Visibility)</MudChip>
-            </MudTooltip>
-        }
-        <MudSpacer />
-        @if (_canEdit)
-        {
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/kalender/{_appointment.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </HeaderMenu>
-        }
-    </MudStack>
-
-    <MudPaper Class="pa-2 mb-4" Elevation="1">
-        <TagChips EntityType="@nameof(Appointment)" EntityId="@_appointment.Id" User="_user" />
-    </MudPaper>
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <MudPaper Class="pa-4" Elevation="2">
-                <MudStack Spacing="3">
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Aktenzeichen</MudText>
-                        <MudText Typo="Typo.body1">@_appointment.CaseNumber</MudText>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Kategorie</MudText>
-                        <div><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">@AppointmentCategoryDisplay.Name(_appointment.Category)</MudChip></div>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Status</MudText>
-                        <div><MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="StatusColour(_appointment.Status)">@AppointmentStatusDisplay.Name(_appointment.Status)</MudChip></div>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Beginn</MudText>
-                        <MudText Typo="Typo.body2">@TimeText(_appointment.Start)</MudText>
-                    </div>
-                    @if (_appointment.End is { } end)
-                    {
-                        <div>
-                            <MudText Typo="Typo.overline" Class="mud-text-secondary">Ende</MudText>
-                            <MudText Typo="Typo.body2">@TimeText(end)</MudText>
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_appointment.Location))
-                    {
-                        <div>
-                            <MudText Typo="Typo.overline" Class="mud-text-secondary">Ort</MudText>
-                            <MudText Typo="Typo.body2">@_appointment.Location</MudText>
-                        </div>
-                    }
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Teilnehmer</MudText>
-                        @if (_participant.Count == 0)
+    var appointment = _appointment;
+    var link = Active;
+    var now = DateTime.Now;
+    if (link.Slug == OrgSections.Overview)
+    {
+        <div class="satzname">
+            <FileOverview @key="@($"{appointment.Id}:ueberblick")" Name="@appointment.Title"
+                          View="AppointmentRecord.Overview(appointment, Names, Mine, now)"
+                          Chapters="AppointmentRecord.Chapters(appointment, _people, _data, Links)" Loaded="@(_data.Timeline is not null)"
+                          Actions="@Actions" />
+        </div>
+    }
+    else
+    {
+        <div @key="@($"{appointment.Id}:{link.Slug}")">
+            @switch (link.Slug)
+            {
+                case AppointmentRecord.People:
+                    <ParticipantsSection Link="link" AppointmentId="@appointment.Id" User="_user" People="_people" CanManage="_mayEdit"
+                                         Day="@DateOnly.FromDateTime(AppointmentRecord.Start(appointment))" Changed="ReloadAsync" />
+                    break;
+                case AppointmentRecord.Links:
+                    <RecordLinkedSection Link="link" EntityType="@nameof(Appointment)" EntityId="@appointment.Id" User="_user" AddWord="Akte verknüpfen"
+                                         Empty="Noch nichts verknüpft. Verknüpfe die Person, die Operation oder den Vorgang, um den es geht."
+                                         Changed="ReloadOverviewAsync" />
+                    break;
+                case AppointmentRecord.Comments:
+                    <CommentPanel Section="link" EntityType="@nameof(Appointment)" EntityId="@appointment.Id" User="_user" />
+                    break;
+                case AppointmentRecord.Sources:
+                    <SourcesPanel Section="link" EntityType="@nameof(Appointment)" EntityId="@appointment.Id" User="_user" />
+                    break;
+                case AppointmentRecord.History:
+                    <TimelinePanel Section="link" EntityType="@nameof(Appointment)" EntityId="@appointment.Id" User="_user" @key="_historyKey" />
+                    break;
+                default:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="AppointmentRecord.Picture(appointment)">
+                        @if (string.IsNullOrWhiteSpace(appointment.Description))
                         {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                            <p class="lead muted">Keine Beschreibung erfasst.</p>
                         }
                         else
                         {
-                            <div class="d-flex flex-wrap" style="gap:.25rem;">
-                                @foreach (var z in _participant)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Person">@z.Agent?.Codename</MudChip>
-                                }
+                            <p class="lead brief"><MentionDisplay Text="@appointment.Description" /></p>
+                        }
+                        <FactGrid Facts="@([.. AppointmentRecord.Facts(appointment, Names, now), new FactView("Aktenzeichen", appointment.CaseNumber)])" />
+                        @if (_mayEdit)
+                        {
+                            <div class="taten">
+                                <a class="knopf" href="@EditAddress(appointment)">Bearbeiten</a>
                             </div>
                         }
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Angelegt</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@_appointment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                    </div>
-                </MudStack>
-            </MudPaper>
-        </MudItem>
-
-        <MudItem xs="12" md="8" lg="9">
-            <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4" Class="noose-reiter-handy"
-                     @bind-ActivePanelIndex="_activeTab"
-                     @bind-ActivePanelIndex:after="@(() => TabUrlState.WriteAsync(JS, Nav, _tabs, _activeTab))">
-                <MudTabPanel Text="Stammdaten" Icon="@Icons.Material.Filled.Info">
-                    @if (!string.IsNullOrWhiteSpace(_appointment.Description))
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_appointment.Description" /></MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung erfasst.</MudText>
-                    }
-                </MudTabPanel>
-                <MudTabPanel Text="Teilnehmer" Icon="@Icons.Material.Filled.ManageAccounts">
-                    @* Start is stored UTC, so the day has to come from the local rendering of it *@
-                    <AppointmentParticipantPanel AppointmentId="@_appointment.Id" User="_user" CanManage="_canEdit"
-                                                 Changed="ParticipantRefreshAsync"
-                                                 StartDay="@DateOnly.FromDateTime(_appointment.Start.ToLocalTime())" />
-                </MudTabPanel>
-                <MudTabPanel Text="Verknüpfungen" Icon="@Icons.Material.Filled.Hub">
-                    <AppointmentContentPanel AppointmentId="@_appointment.Id" User="_user" />
-                </MudTabPanel>
-                <MudTabPanel Text="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-                    <CommentPanel EntityType="@nameof(Appointment)" EntityId="@_appointment.Id" User="_user" />
-                </MudTabPanel>
-                <MudTabPanel Text="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-                    <SourcesPanel EntityType="@nameof(Appointment)" EntityId="@_appointment.Id" User="_user" />
-                </MudTabPanel>
-                <MudTabPanel Text="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                    <TimelinePanel EntityType="@nameof(Appointment)" EntityId="@_appointment.Id" User="_user" @key="_historyKey" />
-                </MudTabPanel>
-            </MudTabs>
-        </MudItem>
-    </MudGrid>
+                    </SectionPage>
+                    break;
+            }
+        </div>
+    }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
+    private bool _saves;
     private Appointment? _appointment;
-    private List<AppointmentAssignment> _participant = new();
+    private List<OrgAgent> _people = [];
+    private AppointmentRecordData _data = AppointmentRecordData.Loading;
     private ClaimsPrincipal _user = default!;
-    private bool _canEdit;
+    // creator or leadership, never who only reads
+    private bool _mayEdit;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    private RecordPhases _phases = default!;
 
-    private int _activeTab;
-    private static readonly string[] _tabs =
+    private IReadOnlyList<string> Names => _people.Select(p => p.Name).ToList();
+
+    private bool Mine => _user.GetAgentId() is { } me && _people.Any(p => p.AgentId == me);
+
+    private IReadOnlyList<SectionLink> Links => _appointment is { } a ? AppointmentRecord.Sections(a.Id) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? AppointmentRecord.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Termin", string.Empty, string.Empty, CalendarPlan.Address);
+
+    private IReadOnlyDictionary<string, int> Counts
     {
-        "stammdaten", "teilnehmer", "verknuepfungen", "kommentare", "quellen", "historie",
+        get
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (_appointment is not null)
+            {
+                counts[AppointmentRecord.People] = _people.Count;
+            }
+            if (_data.Links is { } links)
+            {
+                counts[AppointmentRecord.Links] = links.Count(l => !l.Automatic);
+            }
+            return counts;
+        }
+    }
+
+    private static string EditAddress(Appointment appointment) => $"{AppointmentRecord.Address(appointment.Id)}/bearbeiten";
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_appointment is not { } appointment)
+        {
+            return;
+        }
+        var step = AppointmentRecord.NextStep(appointment, _mayEdit, DateTime.Now);
+        <div class="taten">
+            @if (step == AppointmentStep.Finish)
+            {
+                <button class="knopf" type="button" disabled="@_saves" @onclick="() => StatusAsync(AppointmentStatus.Perceived)">Hat stattgefunden</button>
+                <a class="knopf zwei" href="@EditAddress(appointment)">Bearbeiten</a>
+            }
+            else if (step == AppointmentStep.Reschedule)
+            {
+                <a class="knopf" href="@EditAddress(appointment)">Neuen Tag festlegen</a>
+            }
+            else if (step == AppointmentStep.Edit)
+            {
+                <a class="knopf" href="@EditAddress(appointment)">Bearbeiten</a>
+            }
+            else if (_user.MayWrite())
+            {
+                <button class="knopf" type="button" @onclick="NoteAsync">Notiz schreiben</button>
+            }
+            @if (_user.MayWrite())
+            {
+                <MoreMenu>
+                    @if (step != AppointmentStep.None)
+                    {
+                        <button type="button" @onclick="NoteAsync">Notiz schreiben</button>
+                    }
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                    @if (_mayEdit)
+                    {
+                        foreach (var status in AppointmentStatusDisplay.All.Where(s => s != appointment.Status
+                                     && !(s == AppointmentStatus.Perceived && step == AppointmentStep.Finish)))
+                        {
+                            <button type="button" disabled="@_saves" @onclick="() => StatusAsync(status)">Status: @AppointmentStatusDisplay.Name(status)</button>
+                        }
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    }
+                </MoreMenu>
+            }
+        </div>
     };
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-    }
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -181,32 +201,133 @@ else
         _loadedId = Id;
         _load = true;
         _appointment = null;
-        _activeTab = TabUrlState.Read(Nav, _tabs);
-        await LoadAsync();
+        _people = [];
+        _data = AppointmentRecordData.Loading;
+        var id = Id;
+        var run = _phases.Begin();
+        RecordOpenResult<Appointment> opened;
+        try
+        {
+            opened = await OpenService.OpenAsync(nameof(Appointment), id, ViewerScope.From(_user),
+                c => AppointmentService.GetDetailAsync(id, _user, c), run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        await ApplyAsync(opened.Head);
+        if (_appointment is not null && !run.IsCancellationRequested)
+        {
+            StateHasChanged();
+            await LoadOverviewAsync(id);
+        }
     }
 
-    private async Task LoadAsync()
+    private async Task ReloadAsync()
     {
-        var id = Id;
-        _appointment = (await OpenService.OpenAsync(nameof(Appointment), id, ViewerScope.From(_user),
-            c => AppointmentService.GetDetailAsync(id, _user, c))).Head;
-        if (_appointment is not null)
+        await ApplyAsync(await AppointmentService.GetDetailAsync(Id, _user));
+        _historyKey = Guid.NewGuid();
+        await LoadOverviewAsync(Id);
+    }
+
+    private async Task ApplyAsync(Appointment? appointment)
+    {
+        // participants only of an appointment the viewer may open
+        List<OrgAgent> people = appointment is null ? [] : AppointmentRecord.Participants(await AppointmentService.GetParticipantAsync(appointment.Id));
+        // another appointment meanwhile
+        if (appointment is not null && appointment.Id != Id)
         {
-            _participant = await AppointmentService.GetParticipantAsync(_appointment.Id);
-            var meId = _user.GetAgentId();
-            _canEdit = _user.IsLeadership() || _appointment.CreatedById == meId;
+            return;
         }
+        _appointment = appointment;
+        _people = people;
+        _mayEdit = appointment is not null && AppointmentRecord.MayEdit(appointment, _user);
         _load = false;
     }
 
-    private async Task ParticipantRefreshAsync()
+    private Task ReloadOverviewAsync() => LoadOverviewAsync(Id);
+
+    private async Task LoadOverviewAsync(string id)
     {
-        if (_appointment is not null)
+        if (_appointment is not { } appointment)
         {
-            _participant = await AppointmentService.GetParticipantAsync(_appointment.Id);
+            return;
         }
-        _historyKey = Guid.NewGuid();
-        StateHasChanged();
+        var scope = ViewerScope.From(_user);
+        var timeline = await TimelineService.GetNewestAsync(nameof(Appointment), id, _user, OverviewTopics.RowLimit);
+        var links = await LinkService.GetForRecordAsync(nameof(Appointment), id, scope, LinkKind.Default);
+        var tags = await TagService.GetForRecordAsync(nameof(Appointment), id);
+        var description = (await MentionWords.ReadAsync(Mentions, [appointment.Description], scope))[0];
+        if (id != Id)
+        {
+            return;
+        }
+        _data = new AppointmentRecordData(timeline, links, tags, description);
+    }
+
+    private async Task StatusAsync(AppointmentStatus wanted)
+    {
+        if (_saves || _appointment is null)
+        {
+            return;
+        }
+        _saves = true;
+        try
+        {
+            // the service takes the whole form, so it starts from what is stored now
+            if (await AppointmentService.GetDetailAsync(Id, _user) is { } fresh)
+            {
+                var input = AppointmentRecord.InputOf(fresh);
+                input.Status = wanted;
+                await AppointmentService.RefreshAsync(Id, input, _user);
+                Snackbar.Add($"Status: {AppointmentStatusDisplay.Name(wanted)}.", Severity.Success);
+            }
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saves = false;
+        }
+    }
+
+    private async Task NoteAsync()
+    {
+        var parameters = new DialogParameters<NoteSheet> { { x => x.EntityType, nameof(Appointment) }, { x => x.EntityId, Id }, { x => x.Title, "Was sollten Kollegen wissen?" } };
+        var dialog = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadOverviewAsync(Id);
+        }
+    }
+
+    private async Task EditTagsAsync()
+    {
+        if (_appointment is not { } appointment)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, _data.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Appointment), appointment.Id, selected, _user);
+            await LoadOverviewAsync(appointment.Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
     private async Task DeleteAsync()
@@ -225,7 +346,7 @@ else
         {
             await AppointmentService.DeleteAsync(_appointment.Id, _user);
             Snackbar.Add("Termin in den Papierkorb verschoben.", Severity.Success);
-            Nav.NavigateTo("/kalender");
+            Nav.NavigateTo(CalendarPlan.Address);
         }
         catch (Exception ex)
         {
@@ -233,26 +354,5 @@ else
         }
     }
 
-    private string TimeText(DateTime utc)
-    {
-        var local = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
-        return _appointment is { AllDay: true } ? local.ToString("dd.MM.yyyy") : local.ToString("dd.MM.yyyy HH:mm");
-    }
-
-    private static Color StatusColour(AppointmentStatus status) => status switch
-    {
-        AppointmentStatus.Perceived => Color.Success,
-        AppointmentStatus.Canceled => Color.Error,
-        AppointmentStatus.Postponed => Color.Warning,
-        _ => Color.Default,
-    };
-
-    private static string CategoryIcon(AppointmentCategory category) => category switch
-    {
-        AppointmentCategory.CourtDate => Icons.Material.Filled.Gavel,
-        AppointmentCategory.Meeting => Icons.Material.Filled.Groups,
-        AppointmentCategory.Deployment => Icons.Material.Filled.Radar,
-        AppointmentCategory.Deadline => Icons.Material.Filled.Alarm,
-        _ => Icons.Material.Filled.Event,
-    };
+    public void Dispose() => _phases.Dispose();
 }

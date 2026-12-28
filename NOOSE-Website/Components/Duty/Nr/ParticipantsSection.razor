@@ -1,0 +1,82 @@
+@* "Teilnehmer" of an appointment: who comes; its creator and the leadership add and remove. *@
+@using NOOSE_Website.Models.Organisations
+@inject IAppointmentService Appointments
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("gruppe")">
+    <EntryList Items="_entries" Empty="Noch niemand eingetragen." Tools="@(CanManage ? Tools : null)" />
+    @if (CanManage)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AssignAsync">Teilnehmer hinzufügen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AppointmentId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The participants, loaded with the appointment.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<OrgAgent> People { get; set; } = [];
+
+    /// <summary>May the viewer add and remove (creator or leadership)?</summary>
+    [Parameter] public bool CanManage { get; set; }
+
+    /// <summary>Day of the appointment, so the picker can say who is signed off for it.</summary>
+    [Parameter, EditorRequired] public DateOnly Day { get; set; }
+
+    /// <summary>Runs after a change; the page reads the participants anew.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private List<EntryView> _entries = [];
+
+    protected override void OnParametersSet() => _entries = OrgEntries.Agents(People);
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var person = People[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {person.Name}")">
+            <button type="button" @onclick="() => RemoveAsync(person)">Teilnahme aufheben</button>
+        </MoreMenu>
+    };
+
+    private async Task AssignAsync()
+    {
+        var choice = await AgentAllocateDialog.ShowAsync(DialogService, People.Select(p => p.AgentId).ToList(), RealNameScope.For(User), false,
+            referenceDay: Day);
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(() => Appointments.AgentAssignAsync(AppointmentId, choice.AgentId, User), "Teilnehmer hinzugefügt.");
+    }
+
+    private async Task RemoveAsync(OrgAgent person)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Teilnahme aufheben?",
+            $"„{person.Name}“ ist diesem Termin nicht mehr zugeteilt.", "Entfernen");
+        if (ok)
+        {
+            await RunAsync(() => Appointments.AgentRemoveAsync(person.Id, User), "Teilnahme aufgehoben.");
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}
