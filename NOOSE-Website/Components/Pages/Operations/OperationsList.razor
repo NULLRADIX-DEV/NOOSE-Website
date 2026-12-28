@@ -19,8 +19,8 @@
             <a class="knopf zwei" href="/operationen/neu">Neue Operation</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
-            <SavedViewButton AsPlain="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
+            <ListExportButton T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
+            <SavedViewButton BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=operationen">Papierkorb</a>
             </AuthorizeView>

@@ -3,50 +3,25 @@
 @using NOOSE_Website.Services.Public
 @inject IWarnhinweisService Warnings
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
-            @if (_load)
-            {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-            }
-            else if (_all.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Es ist kein aktiver Warnhinweis hinterlegt.
-                </MudText>
-            }
-            else
-            {
-                <MudStack Row="true" Spacing="1" Class="flex-wrap">
-                    @foreach (var hint in _all)
-                    {
-                        var selected = _selected.Contains(hint.Id);
-                        <MudChip T="string" Size="Size.Small"
-                                 Color="@WarnhinweisColours.Resolve(hint.Colour)"
-                                 Variant="@(selected ? Variant.Filled : Variant.Outlined)"
-                                 OnClick="@(() => Toggle(hint.Id))">
-                            @(selected ? "✓ " : string.Empty)@hint.Name
-                        </MudChip>
-                    }
-                </MudStack>
-            }
-
-            @* no inline create, unlike the tag picker: this list is editorial, not learned *@
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Die Liste wird unter Einstellungen › Warnhinweise gepflegt.
-            </MudText>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Apply">Übernehmen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Welche Warnungen gelten?" Verb="Übernehmen" Save="@(() => Task.FromResult(true))" Result="@(() => _selected.ToList())">
+    @if (_load)
+    {
+        <BlankLines Count="2" />
+    }
+    else if (_all.Count == 0)
+    {
+        <p class="lead muted">Es ist kein aktiver Warnhinweis hinterlegt.</p>
+    }
+    else
+    {
+        <ChoiceChips Label="Warnhinweise" Choices="_all.Select(h => (h.Id, h.Name)).ToList()" Multiple="true" Values="_selected"
+                     Toggled="@(e => Toggle(e.Key))" />
+    }
+    @* no inline create, unlike the tag picker: this list is editorial, not learned *@
+    <p class="muted small">Die Liste wird in den Einstellungen unter Warnhinweise gepflegt.</p>
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     /// <summary>Pre-selected warning ids.</summary>
     [Parameter] public List<string> AlreadySet { get; set; } = new();
 
@@ -80,8 +55,6 @@
         }
     }
 
-    private void Apply() => MudDialog.Close(DialogResult.Ok(_selected.ToList()));
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the picker; returns the selected ids or null on cancel.</summary>
     public static async Task<List<string>?> ShowAsync(IDialogService dialog, List<string> alreadySet)
@@ -90,7 +63,7 @@
         {
             { x => x.AlreadySet, alreadySet },
         };
-        var reference = await dialog.ShowAsync<WarnhinweisPickerDialog>("Warnhinweise zuordnen", parameters);
+        var reference = await dialog.ShowAsync<WarnhinweisPickerDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: List<string> ids } ? ids : null;
     }

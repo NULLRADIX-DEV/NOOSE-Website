@@ -2,7 +2,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog Class="@Class" AriaLabelledBy="@_headingId">
+<MudDialog Class="@Class" AriaLabelledBy="@_headingId" DefaultFocus="@(Typing ? DefaultFocus.FirstChild : null)">
     <DialogContent>
         <div class="nr">
             <form novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault>
@@ -13,8 +13,9 @@
                 }
                 @ChildContent
                 <div class="taten">
-                    <button class="knopf" type="submit" disabled="@_busy">@Verb</button>
-                    <button class="leise" type="button" disabled="@_busy" @onclick="CancelAsync">Abbrechen</button>
+                    <button class="knopf" type="submit" disabled="@(_busy || Blocked)">@Verb</button>
+                    <button class="leise" type="button" disabled="@_busy" @onclick="CancelAsync">@CancelText</button>
+                    @More
                 </div>
             </form>
         </div>
@@ -48,6 +49,20 @@
     /// <summary>True while input would be lost on closing.</summary>
     [Parameter] public bool Dirty { get; set; }
 
+    /// <summary>What the caller gets back; true when left out.</summary>
+    [Parameter] public Func<object?>? Result { get; set; }
+
+    /// <summary>The first field takes the focus, for a sheet that only asks for a text.</summary>
+    [Parameter] public bool Typing { get; set; }
+
+    /// <summary>The main button waits for an answer.</summary>
+    [Parameter] public bool Blocked { get; set; }
+
+    [Parameter] public string CancelText { get; set; } = "Abbrechen";
+
+    /// <summary>Quiet actions after "Abbrechen".</summary>
+    [Parameter] public RenderFragment? More { get; set; }
+
     /// <summary>The fields.</summary>
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
 
@@ -66,7 +81,7 @@
         {
             if (await Save())
             {
-                Dialog.Close(DialogResult.Ok(true));
+                Dialog.Close(DialogResult.Ok(Result?.Invoke() ?? true));
             }
         }
         catch (Exception ex)

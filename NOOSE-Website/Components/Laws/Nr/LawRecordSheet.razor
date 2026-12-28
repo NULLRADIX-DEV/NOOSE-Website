@@ -42,7 +42,7 @@
                         <button type="button" @onclick="PinAsync">@(_pinned ? "Paragraf lösen" : "Paragraf anheften")</button>
                     }
                     <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                        <PartnerShareButton AsPlain="true" EntityType="@nameof(Law)" EntityId="@Paragraph.Id" />
+                        <PartnerShareButton EntityType="@nameof(Law)" EntityId="@Paragraph.Id" />
                     </AuthorizeView>
                     <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fuehrung">
                         <button type="button" @onclick="() => Close(Edit)">Bearbeiten</button>

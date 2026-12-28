@@ -1,12 +1,15 @@
-﻿@* Reusable confirmation dialog. *@
-<MudDialog>
+﻿@* Reusable confirmation dialog: the question, what follows from it, a verb and a way back. *@
+<MudDialog AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudText Typo="Typo.body1">@Text</MudText>
+        <div class="nr">
+            <h2 id="@_headingId">@Title</h2>
+            <p class="lead">@Text</p>
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="Confirm">@ConfirmText</button>
+                <button class="leise" type="button" @onclick="Cancel">@CancelText</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">@CancelText</MudButton>
-        <MudButton Color="@Colour" Variant="Variant.Filled" OnClick="Confirm">@ConfirmText</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -17,8 +20,8 @@
     [Parameter] public string ConfirmText { get; set; } = "Löschen";
     [Parameter] public string CancelText { get; set; } = "Abbrechen";
 
-    /// <summary>Colour of the confirm button; red is right for a deletion and wrong for everything else.</summary>
-    [Parameter] public Color Colour { get; set; } = Color.Error;
+    // names the dialog
+    private readonly string _headingId = $"frage-{Guid.NewGuid():N}";
 
     private void Confirm() => MudDialog.Close(DialogResult.Ok(true));
     private void Cancel() => MudDialog.Cancel();
@@ -27,7 +30,7 @@
     /// <remarks>
     /// The destructive default stays: 62 call sites are deletions and lean on it. Every other action passes its own
     /// verb — a publish confirmation labelled "Löschen" is what this parameter exists to prevent
-    /// (ConfirmDialogLabelTests pins it).
+    /// (ConfirmDialogLabelTests pins it). The colour is only read by callers: the button has none.
     /// </remarks>
     public static async Task<bool> ShowAsync(IDialogService dialog, string title, string text,
         string confirmText = "Löschen", Color colour = Color.Error, string cancelText = "Abbrechen")
@@ -37,10 +40,9 @@
             { x => x.Title, title },
             { x => x.Text, text },
             { x => x.ConfirmText, confirmText },
-            { x => x.Colour, colour },
             { x => x.CancelText, cancelText },
         };
-        var reference = await dialog.ShowAsync<ConfirmDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<ConfirmDialog>(null, parameters, ReadSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: true };
     }

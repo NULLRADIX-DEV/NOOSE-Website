@@ -277,7 +277,7 @@ else
         }
         @if (_person.SecrecyLevel == DocumentClassification.Sap)
         {
-            <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" AsPlain="true" />
+            <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
         }
         @if (_person.IsArchived)
         {
@@ -303,15 +303,15 @@ else
                 <span>Aktenzeichen @_person.CaseNumber</span>
                 <MenuGroup Title="Ansehen">
                     <a href="@($"/personen/{_person.Id}/druck")" target="_blank">Drucken</a>
-                    <DossierExportButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                    <DossierExportButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
                     @if (!_isPartner)
                     {
                         <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
                         @if (_header is not null)
                         {
                             <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                                Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" AsPlain="true" />
+                                                Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" />
                         }
                         else if (_hasChannels)
                         {
@@ -338,16 +338,16 @@ else
                     </AuthorizeView>
                     @if (_header is not null)
                     {
-                        <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                        <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
                     }
                     <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                        <PartnerShareButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                        <PartnerShareButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
                     </AuthorizeView>
                 </MenuGroup>
                 <MenuGroup Title="Zuständig">
                     @if (!_isPartner)
                     {
-                        <JobCreateButton AsPlain="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                        <JobCreateButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
                     }
                     @if (_data.Keepers is { } keepers)
                     {

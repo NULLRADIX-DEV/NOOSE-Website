@@ -1,64 +1,40 @@
-@* Files one share of a bounty: amount, origin, and — for agency money — the account it is to come from. *@
+@* Files one share of a bounty: amount, origin, and, for agency money, the account it is to come from. *@
 @using NOOSE_Website.Models.Enums
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
-            <div class="nr">
-                <label class="zeig" for="kopfgeld-betrag">Betrag ($)</label>
-                <NumberInput Id="kopfgeld-betrag" Min="1" Step="1000" @bind-Value="_amount" />
-            </div>
-
-            @if (MayOfficial)
+<FormSheet Title="Wie viel Kopfgeld?" Verb="@(_origin == BountyOrigin.NooseKasse && !MayCommit ? "Beantragen" : "Setzen")"
+           Save="@(() => Task.FromResult(_amount > 0))" Blocked="@(_amount <= 0)"
+           Result="@(() => new BountyDialogResult(_origin, _amount, _account, _justification))"
+           Hint="Nach außen geht nur die Gesamtsumme, weder Herkunft noch Stifter noch die Zahl der Anteile.">
+    <label class="zeig" for="kopfgeld-betrag">Betrag ($)</label>
+    <NumberInput Id="kopfgeld-betrag" Min="1" Step="1000" Immediate="true" @bind-Value="_amount" />
+    @if (MayOfficial)
+    {
+        <ChoiceChips Label="Woher kommt das Geld?" Choices="Origins" Value="@_origin.ToString()"
+                     ValueChanged="@(v => _origin = Enum.Parse<BountyOrigin>(v))" />
+    }
+    @if (_origin == BountyOrigin.NooseKasse)
+    {
+        <label class="zeig" for="kopfgeld-konto">Konto, aus dem es später bezahlt wird</label>
+        <select class="feld" id="kopfgeld-konto" @bind="_account">
+            @foreach (var account in KassenKontoDisplay.All)
             {
-                <MudSelect T="BountyOrigin" @bind-Value="_origin" Label="Herkunft" Variant="Variant.Outlined">
-                    @foreach (var origin in BountyOriginDisplay.All)
-                    {
-                        <MudSelectItem T="BountyOrigin" Value="@origin">@BountyOriginDisplay.Name(origin)</MudSelectItem>
-                    }
-                </MudSelect>
+                <option value="@account">@KassenKontoDisplay.Name(account)</option>
             }
-
-            @if (_origin == BountyOrigin.NooseKasse)
-            {
-                <MudSelect T="KassenKonto" @bind-Value="_account" Label="Konto" Variant="Variant.Outlined"
-                           HelperText="Aus diesem Kassenbuch wird das behördliche Kopfgeld später bezahlt.">
-                    @foreach (var account in KassenKontoDisplay.All)
-                    {
-                        <MudSelectItem T="KassenKonto" Value="@account">@KassenKontoDisplay.Name(account)</MudSelectItem>
-                    }
-                </MudSelect>
-
-                @if (!MayCommit)
-                {
-                    <MudTextField @bind-Value="_justification" Label="Begründung" Variant="Variant.Outlined"
-                                  Lines="3"
-                                  HelperText="Ab Senior Special Agent wird direkt zugesagt; darunter entscheidet die Führung." />
-                }
-            }
-            else
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Privates Kopfgeld zählt sofort zur öffentlichen Summe. Einzahlen kannst du es danach jederzeit.
-                </MudAlert>
-            }
-
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Nach außen geht nur die Gesamtsumme — weder Herkunft noch Stifter noch die Zahl der Anteile.
-            </MudText>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Apply" Disabled="@(_amount <= 0)">
-            @(_origin == BountyOrigin.NooseKasse && !MayCommit ? "Beantragen" : "Setzen")
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+        </select>
+        @if (!MayCommit)
+        {
+            <label class="zeig" for="kopfgeld-grund">Begründung</label>
+            <textarea class="feld" id="kopfgeld-grund" rows="3" @bind="_justification"></textarea>
+            <p class="muted small">Ab Senior Special Agent wird direkt zugesagt; darunter entscheidet die Führung.</p>
+        }
+    }
+    else
+    {
+        <p class="muted small">Privates Kopfgeld zählt sofort zur öffentlichen Summe. Einzahlen kannst du es danach jederzeit.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     /// <summary>Whether agency money is offered at all; a citizen-facing rank never sees the choice.</summary>
     [Parameter] public bool MayOfficial { get; set; } = true;
 
@@ -70,10 +46,8 @@
     private KassenKonto _account = KassenKonto.Gruengeld;
     private string? _justification;
 
-    private void Apply()
-        => MudDialog.Close(DialogResult.Ok(new BountyDialogResult(_origin, _amount, _account, _justification)));
-
-    private void Cancel() => MudDialog.Cancel();
+    private static IReadOnlyList<(string Key, string Label)> Origins
+        => BountyOriginDisplay.All.Select(o => (o.ToString(), BountyOriginDisplay.Name(o))).ToList();
 
     /// <summary>What the dialog collected; null when the author cancelled.</summary>
     public record BountyDialogResult(BountyOrigin Origin, decimal Amount, KassenKonto Account, string? Justification);
@@ -85,7 +59,7 @@
             { x => x.MayOfficial, mayOfficial },
             { x => x.MayCommit, mayCommit },
         };
-        var reference = await dialog.ShowAsync<BountyDialog>("Kopfgeld setzen", parameters);
+        var reference = await dialog.ShowAsync<BountyDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: BountyDialogResult data } ? data : null;
     }

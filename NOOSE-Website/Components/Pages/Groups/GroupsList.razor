@@ -18,7 +18,7 @@
             <a class="knopf zwei" href="/personengruppen/neu">Neue Gruppe</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="GroupListRow" RecordType="@nameof(PersonGroup)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <ListExportButton T="GroupListRow" RecordType="@nameof(PersonGroup)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=personengruppen">Papierkorb</a>
             </AuthorizeView>

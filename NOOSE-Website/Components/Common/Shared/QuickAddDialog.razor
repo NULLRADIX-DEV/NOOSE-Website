@@ -16,72 +16,61 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudDialog>
-    <DialogContent>
-        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="noose-reiter-handy"
-                 ActivePanelIndex="_tab" ActivePanelIndexChanged="TabChangedAsync">
-
-            <MudTabPanel Text="Neue Akte" Icon="@Icons.Material.Filled.NoteAdd">
-                <MudStack Spacing="3">
-                    <MudSelect T="string" Label="Aktentyp" @bind-Value="_type" Variant="Variant.Outlined" Dense="true">
-                        @foreach (var option in _types)
-                        {
-                            <MudSelectItem T="string" Value="@option.Value">@option.Display</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudTextField @bind-Value="_designation" Label="@DesignationLabel" Variant="Variant.Outlined"
-                                  Immediate="true" AutoFocus="true" OnKeyDown="KeyPressed"
-                                  HelperText="Es wird nur das Pflichtfeld erfasst – alle Details lassen sich danach in der Akte ergänzen." />
-                </MudStack>
-            </MudTabPanel>
-
-            <MudTabPanel Text="Notiz" Icon="@Icons.Material.Filled.StickyNote2">
-                <MudStack Spacing="3">
-                    <QuickRecordPicker Allowed="QuickCapture.CommentTargets" @bind-Value="_noteTarget"
-                                       Label="Akte" Placeholder="Akte suchen …" Disabled="@NoteTargetLocked"
-                                       HelperText="@NoteTargetHelper" />
-                    @* one draft per record: a pasted picture belongs to its record, and so does an unsaved note *@
-                    <MentionInput @ref="_noteInput" @bind-Text="_noteText" Lines="4" Placeholder="@NotePlaceholder"
-                                  Disabled="@(_noteTarget is null)" OnSubmit="NoteAsync"
-                                  ImageOwnerType="@(_noteTarget?.Category)" ImageOwnerId="@(_noteTarget?.TargetId)"
-                                  DraftKey="@NoteDraftKey" />
-                </MudStack>
-            </MudTabPanel>
-
-            <MudTabPanel Text="Einsatz" Icon="@Icons.Material.Filled.Radar">
-                <MudStack Spacing="3">
-                    <MudTextField @bind-Value="_activityTitle" Label="Titel" Variant="Variant.Outlined"
-                                  Immediate="true" MaxLength="200" Placeholder="z. B. Bankraub – Bloc13" />
-                    @* type, date and time side by side; below 600px each takes its own line *@
-                    <MudStack Row="true" Spacing="2" Class="noose-eintrag">
-                        <MudAutocomplete T="string" @bind-Value="_activityKind" Label="Typ" Variant="Variant.Outlined"
-                                         SearchFunc="SearchKinds" CoerceValue="true" Clearable="true"
-                                         MinCharacters="0" Immediate="true" Class="flex-grow-1 noose-breite-frei" />
-                        <MudDatePicker @bind-Date="_activityDate" Label="Datum" Variant="Variant.Outlined" Class="noose-breite-frei" />
-                        <MudTimePicker @bind-Time="_activityTime" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" Class="noose-breite-frei" />
-                    </MudStack>
-                    <QuickRecordPicker Allowed="QuickCapture.ActivityTargets" @bind-Value="_activityOrg"
-                                       Label="Fraktion oder Gruppe (optional)" Placeholder="Suchen …"
-                                       HelperText="Verknüpft den Einsatz als Beteiligte; bei einer Fraktion zählt er für Score und Aktualität." />
-                    <MudSwitch T="bool" @bind-Value="_running" Color="Color.Primary" Label="@RunningLabel" />
-                    <MentionInput @ref="_activityInput" @bind-Text="_activityText" Lines="3" Placeholder="@ActivityPlaceholder"
-                                  DraftKey="schnellerfassung:einsatz" />
-                    <MudLink Typo="Typo.caption" OnClick="LongFormAsync">
-                        Ausführlich erfassen – mit Beteiligten, Legitimation und Beweismitteln
-                    </MudLink>
-                </MudStack>
-            </MudTabPanel>
-
-        </MudTabs>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync"
-                   Disabled="@(_busy || !CanSubmit)">
-            @SubmitLabel
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Was hältst du fest?" Verb="@SubmitLabel" Save="SubmitAndStayAsync" Blocked="@(_busy || !CanSubmit)" Class="noose-dialog-lang">
+    <div class="sichten" role="tablist" aria-label="Was festhalten">
+        @foreach (var (index, label) in Tabs)
+        {
+            <button type="button" role="tab" id="@($"erfassen-{index}")" aria-selected="@(index == _tab ? "true" : "false")"
+                    aria-controls="erfassen-blatt" @onclick="@(() => TabChangedAsync(index))"><span data-name="@label">@label</span></button>
+        }
+    </div>
+    <div id="erfassen-blatt" role="tabpanel" aria-labelledby="@($"erfassen-{_tab}")">
+        @if (_tab == NoteTab)
+        {
+            <div class="felder">
+                <QuickRecordPicker Allowed="QuickCapture.CommentTargets" @bind-Value="_noteTarget"
+                                   Label="Akte" Placeholder="Akte suchen" Disabled="@NoteTargetLocked"
+                                   HelperText="@NoteTargetHelper" />
+                @* one draft per record: a pasted picture belongs to its record, and so does an unsaved note *@
+                <MentionInput @ref="_noteInput" @bind-Text="_noteText" Lines="4" Placeholder="@NotePlaceholder"
+                              Disabled="@(_noteTarget is null)" OnSubmit="NoteAsync"
+                              ImageOwnerType="@(_noteTarget?.Category)" ImageOwnerId="@(_noteTarget?.TargetId)"
+                              DraftKey="@NoteDraftKey" />
+            </div>
+        }
+        else if (_tab == ActivityTab)
+        {
+            <label class="zeig" for="einsatz-titel">Titel</label>
+            <input class="feld" id="einsatz-titel" autocomplete="off" maxlength="200" placeholder="z. B. Bankraub Bloc13"
+                   @bind="_activityTitle" @bind:event="oninput" />
+            <label class="zeig" for="einsatz-wann">Wann</label>
+            <WhenInput Id="einsatz-wann" Clock="true" @bind-Value="_activityWhen" />
+            <div class="felder">
+                <SuggestInput Label="Art des Einsatzes, wenn bekannt" Suggestions="_kinds" @bind-Value="_activityKind" />
+                <QuickRecordPicker Allowed="QuickCapture.ActivityTargets" @bind-Value="_activityOrg"
+                                   Label="Fraktion oder Gruppe (optional)" Placeholder="Suchen"
+                                   HelperText="Verknüpft den Einsatz als Beteiligte; bei einer Fraktion zählt er für Score und Aktualität." />
+                <MentionInput @ref="_activityInput" @bind-Text="_activityText" Lines="3" Placeholder="@ActivityPlaceholder"
+                              DraftKey="schnellerfassung:einsatz" />
+            </div>
+            <SwitchRow Label="Läuft noch" Hint="@(_running ? "Danach öffnet sich das Einsatztagebuch." : "Er wird als abgeschlossen festgehalten.")" @bind-Value="_running" />
+            <button type="button" class="leise" @onclick="LongFormAsync">Ausführlich mit Beteiligten, Legitimation und Beweismitteln</button>
+        }
+        else
+        {
+            <label class="zeig" for="akte-art">Aktentyp</label>
+            <select class="feld" id="akte-art" @bind="_type">
+                @foreach (var option in _types)
+                {
+                    <option value="@option.Value">@option.Display</option>
+                }
+            </select>
+            <label class="zeig" for="akte-name">@DesignationLabel</label>
+            <input class="feld" id="akte-name" autocomplete="off" @bind="_designation" @bind:event="oninput" />
+            <p class="muted small">Mehr braucht es nicht. Alle Details ergänzt du danach in der Akte.</p>
+        }
+    </div>
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -99,6 +88,8 @@
         new(nameof(Taskforce), "Taskforce"),
         new(nameof(Job), "Aufgabe"),
     };
+
+    private static readonly IReadOnlyList<(int Index, string Label)> Tabs = [(0, "Neue Akte"), (NoteTab, "Notiz"), (ActivityTab, "Einsatz")];
 
     private const int NoteTab = 1;
     private const int ActivityTab = 2;
@@ -119,8 +110,7 @@
 
     private string _activityTitle = string.Empty;
     private string? _activityKind;
-    private DateTime? _activityDate;
-    private TimeSpan? _activityTime;
+    private string? _activityWhen;
     private string _activityText = string.Empty;
     private MentionInput? _noteInput;
     private MentionInput? _activityInput;
@@ -129,39 +119,37 @@
     private bool _kindsLoaded;
     private bool _running;
 
-    private string RunningLabel => _running
-        ? "Läuft noch – danach das Einsatztagebuch öffnen"
-        : "Ist vorbei – als abgeschlossen festhalten";
-
     private string DesignationLabel => _type is nameof(Operation) or nameof(Case) or nameof(Job) ? "Titel" : "Name";
 
     /// <summary>A pasted picture already hangs on the picked record, so the target must stay put.</summary>
     private bool NoteTargetLocked => QuickCapture.HoldsImage(_noteText);
 
     private string NoteTargetHelper => NoteTargetLocked
-        ? "Das eingefügte Bild hängt an dieser Akte – die Auswahl lässt sich jetzt nicht mehr wechseln."
+        ? "Das eingefügte Bild hängt an dieser Akte, die Auswahl lässt sich jetzt nicht mehr wechseln."
         : "Erst die Akte wählen, dann schreiben.";
+
+    private DateTime? ActivityStart
+        => DateTime.TryParse(_activityWhen, System.Globalization.CultureInfo.InvariantCulture, out var start) ? start : null;
 
     private bool CanSubmit => _tab switch
     {
         NoteTab => _noteTarget is not null && !string.IsNullOrWhiteSpace(_noteText),
-        ActivityTab => !string.IsNullOrWhiteSpace(_activityTitle) && _activityDate is not null,
+        ActivityTab => !string.IsNullOrWhiteSpace(_activityTitle) && ActivityStart is not null,
         _ => !string.IsNullOrWhiteSpace(_designation),
     };
 
     private string SubmitLabel => _tab switch
     {
-        NoteTab => _busy ? "Wird gespeichert…" : "Notiz speichern",
-        ActivityTab => _busy ? "Wird gespeichert…" : _running ? "Einsatz starten" : "Einsatz festhalten",
-        _ => _busy ? "Wird angelegt…" : "Anlegen",
+        NoteTab => _busy ? "Wird gespeichert" : "Notiz speichern",
+        ActivityTab => _busy ? "Wird gespeichert" : _running ? "Einsatz starten" : "Einsatz festhalten",
+        _ => _busy ? "Wird angelegt" : "Anlegen",
     };
 
     protected override void OnInitialized()
     {
         // the usual case is "what I just did", so the clock starts on now
         var now = DateTime.Now;
-        _activityDate = now.Date;
-        _activityTime = now.TimeOfDay;
+        _activityWhen = now.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private async Task TabChangedAsync(int index)
@@ -184,19 +172,12 @@
         }
     }
 
-    private Task<IEnumerable<string>> SearchKinds(string value, CancellationToken token)
+    // every way closes the sheet itself
+    private async Task<bool> SubmitAndStayAsync()
     {
-        var v = value?.Trim() ?? string.Empty;
-        IEnumerable<string> hit = string.IsNullOrWhiteSpace(v)
-            ? _kinds
-            : _kinds.Where(a => a.Contains(v, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(hit);
+        await SubmitAsync();
+        return false;
     }
-
-    private void Cancel() => MudDialog.Cancel();
-
-    private Task KeyPressed(KeyboardEventArgs e)
-        => e.Key == "Enter" && !_busy && CanSubmit ? SubmitAsync() : Task.CompletedTask;
 
     private Task SubmitAsync() => _tab switch
     {
@@ -244,7 +225,7 @@
     private async Task ActivityAsync()
     {
         var title = _activityTitle.Trim();
-        if (_busy || string.IsNullOrWhiteSpace(title) || _activityDate is null)
+        if (_busy || string.IsNullOrWhiteSpace(title) || ActivityStart is not { } start)
         {
             return;
         }
@@ -259,7 +240,7 @@
                 Type = string.IsNullOrWhiteSpace(_activityKind) ? null : _activityKind.Trim(),
                 Status = _running ? OperationStatus.Running : OperationStatus.Completed,
                 // combine date+time as local; the service converts to UTC
-                Start = _activityDate.Value.Date + (_activityTime ?? TimeSpan.Zero),
+                Start = start,
                 Expiry = string.IsNullOrWhiteSpace(_activityText) ? null : _activityText,
             };
             var operation = await OperationService.CreateAsync(input, user);
@@ -282,7 +263,7 @@
             MudDialog.Close(DialogResult.Ok(true));
             if (_running)
             {
-                Snackbar.Add($"Einsatz {operation.CaseNumber} läuft – führe jetzt das Einsatztagebuch.", Severity.Success);
+                Snackbar.Add($"Einsatz {operation.CaseNumber} läuft. Führe jetzt das Einsatztagebuch.", Severity.Success);
                 Nav.NavigateTo($"/operationen/{operation.Id}?tab=einsatztagebuch");
             }
             else
@@ -308,7 +289,7 @@
             || !string.IsNullOrWhiteSpace(_activityKind))
         {
             var ok = await ConfirmDialog.ShowAsync(DialogService, "Ausführlich erfassen?",
-                "Titel, Typ und Text nimmt das ausführliche Formular nicht mit – nur die gewählte Organisation.",
+                "Titel, Typ und Text nimmt das ausführliche Formular nicht mit, nur die gewählte Organisation.",
                 "Zum Formular", Color.Warning);
             if (!ok)
             {
@@ -375,7 +356,7 @@
                     break;
             }
 
-            Snackbar.Add("Akte angelegt – Details können jetzt ergänzt werden.", Severity.Success);
+            Snackbar.Add("Akte angelegt. Details können jetzt ergänzt werden.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
             Nav.NavigateTo(target);
         }
@@ -392,5 +373,5 @@
     /// <summary>Opens the quick-capture dialog.</summary>
     public static Task ShowAsync(IDialogService dialog)
         => dialog.ShowAsync<QuickAddDialog>("Schnellerfassung",
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { NoHeader = true, CloseOnEscapeKey = true, BackdropClick = false });
 }

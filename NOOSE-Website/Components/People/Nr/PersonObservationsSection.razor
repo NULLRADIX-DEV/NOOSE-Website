@@ -80,7 +80,7 @@
     {
         var obs = _rows[index].Obs;
         <MoreMenu Down="true">
-            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(Observation)" ChildId="@obs.Id" />
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Observation)" ChildId="@obs.Id" />
             @if (_mayWrite)
             {
                 <hr />

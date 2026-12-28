@@ -14,14 +14,10 @@
             }
         </select>
     }
-    <MudGrid>
-        <MudItem xs="12" sm="7">
-            <MudDatePicker Label="Datum der Maßnahme" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
-        </MudItem>
-        <MudItem xs="12" sm="5">
-            <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
-        </MudItem>
-    </MudGrid>
+    <div class="reihe wann">
+        <MudDatePicker Label="Datum der Maßnahme" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
+        <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
+    </div>
     @if (_error is not null)
     {
         <p class="muted" role="alert">@_error</p>

@@ -18,7 +18,7 @@
             <a class="knopf" href="/aufgaben/neu">Aufgabe anlegen</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <SavedViewButton AsPlain="true" BaseRoute="/aufgaben" Filters="FilterState" OnApply="ApplyViewAsync" />
+            <SavedViewButton BaseRoute="/aufgaben" Filters="FilterState" OnApply="ApplyViewAsync" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=aufgaben">Papierkorb</a>
             </AuthorizeView>

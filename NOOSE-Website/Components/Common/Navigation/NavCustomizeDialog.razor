@@ -1,5 +1,5 @@
 @* Per-account navigation customizer: hide/show, drag-reorder, favorites, saved views, start page.
-   On phones the dialog fills the screen and up/down buttons stand in for dragging, which a touch screen cannot do. *@
+   Two small buttons stand in for dragging, which a touch screen and a keyboard cannot do. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Models.Navigation
 @inject INavPreferencesService NavPrefs
@@ -8,176 +8,136 @@
 @inject IAuthorizationService Authorization
 @inject ISnackbar Snackbar
 
-<MudDialog Class="noose-dialog-lang">
-    <DialogContent>
+<ReadSheet Title="Wie soll dein Menü sein?" Class="noose-dialog-lang" Hint="Jede Änderung gilt sofort, nur für dich.">
+    <div class="sichten" role="tablist" aria-label="Was einstellen">
+        @foreach (var (topic, label) in Topics)
+        {
+            <button type="button" role="tab" id="@($"menue-{topic}")" aria-selected="@(topic == _topic ? "true" : "false")"
+                    aria-controls="menue-blatt" @onclick="() => _topic = topic"><span data-name="@label">@label</span></button>
+        }
+    </div>
+    <div id="menue-blatt" role="tabpanel" aria-labelledby="@($"menue-{_topic}")">
         @if (_load)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <BlankLines Count="4" />
+        }
+        else if (_topic == Topic.Menu)
+        {
+            <p class="muted">Zieh Einträge in deine Reihenfolge, hefte an, was du oft brauchst, und schalte aus, was du nie öffnest.</p>
+            @if (_zones.Count > 1)
+            {
+                <label class="visually-hidden" for="menue-bereich">Bereich</label>
+                <select class="feld" id="menue-bereich" @bind="_area">
+                    @foreach (var area in _zones)
+                    {
+                        <option value="@area">@NavAreaCatalog.Name(area)</option>
+                    }
+                </select>
+            }
+            @* one area at a time, so a drag never leaves it *@
+            <MudDropContainer T="NavEntry" @key="_area" @ref="_menuContainer" Items="_menuItems"
+                              ItemsSelector="@((item, zone) => item.Area.ToString() == zone)"
+                              CanDrop="@((item, zone) => item.Area.ToString() == zone)"
+                              ItemDropped="OnMenuDropAsync">
+                <ChildContent>
+                    <MudDropZone T="NavEntry" Identifier="@_area.ToString()" AllowReorder="true" />
+                </ChildContent>
+                <ItemRenderer>
+                    <div class="@(IsHidden(context) ? "menuezeile aus" : "menuezeile")">
+                        <i class="griff" aria-hidden="true"></i>
+                        <span class="t">@context.Label<small>@context.Description</small></span>
+                        @Steps(context.Label, CanMove(context, -1), CanMove(context, 1), step => MoveMenuAsync(context, step))
+                        <button type="button" class="leise" aria-pressed="@(IsFavorite(context) ? "true" : "false")" aria-label="@($"{context.Label} als Favorit anheften")"
+                                @onclick="@(() => ToggleFavoriteAsync(context))">@(IsFavorite(context) ? "Angeheftet" : "Anheften")</button>
+                        <input class="schalter" type="checkbox" role="switch" checked="@(!IsHidden(context))" aria-label="@($"{context.Label} im Menü zeigen")"
+                               @onchange="@(() => ToggleHiddenAsync(context))" />
+                    </div>
+                </ItemRenderer>
+            </MudDropContainer>
+        }
+        else if (_topic == Topic.Favorites)
+        {
+            @if (_favItems.Count == 0)
+            {
+                <p class="lead muted">Noch keine Favoriten. Hefte unter „Menü“ einen Eintrag an oder in einer Akte die Akte selbst.</p>
+            }
+            else
+            {
+                <p class="muted">Zieh deine Favoriten in die gewünschte Reihenfolge.</p>
+                <MudDropContainer T="NavFavorite" @ref="_favContainer" Items="_favItems"
+                                  ItemsSelector="@((item, zone) => true)" ItemDropped="OnFavoriteDropAsync">
+                    <ChildContent>
+                        <MudDropZone T="NavFavorite" Identifier="favorites" AllowReorder="true" />
+                    </ChildContent>
+                    <ItemRenderer>
+                        <div class="menuezeile">
+                            <i class="griff" aria-hidden="true"></i>
+                            <span class="t">@context.Label</span>
+                            @Steps(context.Label, CanMove(context, -1), CanMove(context, 1), step => MoveFavoriteAsync(context, step))
+                            <button type="button" class="leise" aria-label="@($"{context.Label} aus den Favoriten entfernen")"
+                                    @onclick="@(() => RemoveFavoriteAsync(context))">Entfernen</button>
+                        </div>
+                    </ItemRenderer>
+                </MudDropContainer>
+            }
+        }
+        else if (_topic == Topic.Views)
+        {
+            @if (_prefs.SavedViews.Count == 0)
+            {
+                <p class="lead muted">Noch keine Ansichten. Stell auf einer Liste Filter ein und wähle dort unter „Mehr“ den Eintrag „Diese Ansicht merken“.</p>
+            }
+            else
+            {
+                <p class="muted">Gemerkte Listen mit ihren Filtern. Sie stehen unter Favoriten und in der Suche.</p>
+                @foreach (var view in _prefs.SavedViews)
+                {
+                    <div class="menuezeile" @key="view.Id">
+                        <span class="t">@view.Label<small>@NavCatalog.ByRoute(view.Route)?.Label</small></span>
+                        <button type="button" class="leise" aria-label="@($"Ansicht „{view.Label}“ entfernen")"
+                                @onclick="@(() => RemoveViewAsync(view))">Entfernen</button>
+                    </div>
+                }
+            }
+        }
+        else if (_topic == Topic.Start)
+        {
+            <label class="zeig" for="menue-start">Welche Seite öffnet sich nach dem Anmelden?</label>
+            <select class="feld" id="menue-start" value="@(_prefs.StartRoute ?? "/dashboard")" @onchange="@(e => OnStartRouteChangedAsync(e.Value as string ?? "/dashboard"))">
+                <option value="/dashboard">Dashboard (Standard)</option>
+                @foreach (var e in _startOptions)
+                {
+                    <option value="@e.Route">@e.Label</option>
+                }
+            </select>
         }
         else
         {
-            <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Class="mt-1 noose-reiter-handy">
-                <MudTabPanel Text="Menü" Icon="@Icons.Material.Filled.Reorder">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                        Blende nicht genutzte Einträge mit dem Auge aus, ziehe Einträge in deine Wunsch-Reihenfolge
-                        und markiere häufig genutzte mit dem Stern als Favorit.
-                    </MudText>
-                    @* zones mirror the header's areas, so a drag lands where the entry actually shows up *@
-                    <MudDropContainer T="NavEntry" @ref="_menuContainer" Items="_menuItems"
-                                      ItemsSelector="@((item, zone) => item.Area.ToString() == zone)"
-                                      CanDrop="@((item, zone) => item.Area.ToString() == zone)"
-                                      ItemDropped="OnMenuDropAsync">
-                        <ChildContent>
-                            @foreach (var area in _zones)
-                            {
-                                @MenuZone(area)
-                            }
-                        </ChildContent>
-                        <ItemRenderer>
-                            <MudPaper Class="d-flex align-center pa-2 mb-1" Elevation="1" Style="@(IsHidden(context) ? "opacity:.45;" : null)">
-                                <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Class="mr-2 mud-text-secondary noose-mobil-aus" Size="Size.Small" />
-                                <MudIcon Icon="@context.Icon" Class="mr-2" Size="Size.Small" />
-                                <div class="d-flex flex-column noose-eintrag-titel">
-                                    <MudText Typo="Typo.body2">@context.Label</MudText>
-                                    @if (!string.IsNullOrWhiteSpace(context.Description))
-                                    {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.Description</MudText>
-                                    }
-                                </div>
-                                <MudSpacer />
-                                <div class="d-flex noose-nur-handy">
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small"
-                                                   Disabled="@(!CanMove(context, -1))" OnClick="@(() => MoveMenuAsync(context, -1))"
-                                                   aria-label="Nach oben" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
-                                                   Disabled="@(!CanMove(context, 1))" OnClick="@(() => MoveMenuAsync(context, 1))"
-                                                   aria-label="Nach unten" />
-                                </div>
-                                <MudIconButton Icon="@(IsFavorite(context) ? Icons.Material.Filled.Star : Icons.Material.Filled.StarBorder)"
-                                               Color="@(IsFavorite(context) ? Color.Warning : Color.Default)" Size="Size.Small"
-                                               OnClick="@(() => ToggleFavoriteAsync(context))" aria-label="Als Favorit markieren" />
-                                <MudIconButton Icon="@(IsHidden(context) ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
-                                               Size="Size.Small" OnClick="@(() => ToggleHiddenAsync(context))" aria-label="Ein- oder ausblenden" />
-                            </MudPaper>
-                        </ItemRenderer>
-                    </MudDropContainer>
-                </MudTabPanel>
-
-                <MudTabPanel Text="Favoriten" Icon="@Icons.Material.Filled.Star">
-                    @if (_favItems.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Noch keine Favoriten. Markiere Einträge im Tab „Menü" mit dem Stern oder hefte eine Akte direkt an.
-                        </MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">Ziehe Favoriten in die gewünschte Reihenfolge.</MudText>
-                        <MudDropContainer T="NavFavorite" @ref="_favContainer" Items="_favItems"
-                                          ItemsSelector="@((item, zone) => true)" ItemDropped="OnFavoriteDropAsync">
-                            <ChildContent>
-                                <MudDropZone T="NavFavorite" Identifier="favorites" AllowReorder="true" Class="pa-1" />
-                            </ChildContent>
-                            <ItemRenderer>
-                                <MudPaper Class="d-flex align-center pa-2 mb-1" Elevation="1">
-                                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Class="mr-2 mud-text-secondary noose-mobil-aus" Size="Size.Small" />
-                                    <MudIcon Icon="@context.Icon" Class="mr-2" Size="Size.Small" />
-                                    <MudText Typo="Typo.body2" Class="noose-eintrag-titel">@context.Label</MudText>
-                                    <MudSpacer />
-                                    <div class="d-flex noose-nur-handy">
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small"
-                                                       Disabled="@(!CanMove(context, -1))" OnClick="@(() => MoveFavoriteAsync(context, -1))"
-                                                       aria-label="Nach oben" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
-                                                       Disabled="@(!CanMove(context, 1))" OnClick="@(() => MoveFavoriteAsync(context, 1))"
-                                                       aria-label="Nach unten" />
-                                    </div>
-                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                                                   OnClick="@(() => RemoveFavoriteAsync(context))" aria-label="Favorit entfernen" />
-                                </MudPaper>
-                            </ItemRenderer>
-                        </MudDropContainer>
-                    }
-                </MudTabPanel>
-
-                @* the demo visitors share one account; they get no views, so the tab would only explain a missing button *@
-                @if (!_user.IsDemo())
-                {
-                    <MudTabPanel Text="Ansichten" Icon="@Icons.Material.Filled.BookmarkBorder">
-                        @if (_prefs.SavedViews.Count == 0)
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                Noch keine Ansichten. Stell auf einer Liste Filter ein und wähle oben rechts
-                                <i>Ansichten</i> → <i>Diese Ansicht merken</i>.
-                            </MudText>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                                Gemerkte Listen mit ihren Filtern. Sie stehen unter Favoriten und in der Suche.
-                            </MudText>
-                            @foreach (var view in _prefs.SavedViews)
-                            {
-                                <MudPaper Class="d-flex align-center pa-2 mb-1" Elevation="1">
-                                    <MudIcon Icon="@view.Icon" Class="mr-2" Size="Size.Small" />
-                                    <MudText Typo="Typo.body2" Class="noose-eintrag-titel">@view.Label</MudText>
-                                    @if (NavCatalog.ByRoute(view.Route) is { } list)
-                                    {
-                                        <MudText Typo="Typo.caption" Class="ml-2 mud-text-secondary">@list.Label</MudText>
-                                    }
-                                    <MudSpacer />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                                                   OnClick="@(() => RemoveViewAsync(view))" aria-label="Ansicht entfernen" />
-                                </MudPaper>
-                            }
-                        }
-                    </MudTabPanel>
-                }
-
-                <MudTabPanel Text="Startseite" Icon="@Icons.Material.Filled.Home">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">Welche Seite soll nach dem Login zuerst geöffnet werden?</MudText>
-                    <MudSelect T="string" Value="@(_prefs.StartRoute ?? "/dashboard")" ValueChanged="OnStartRouteChangedAsync"
-                               Label="Startseite" Dense="true" Variant="Variant.Outlined" Style="max-width:360px;">
-                        <MudSelectItem T="string" Value="@("/dashboard")">Dashboard (Standard)</MudSelectItem>
-                        @foreach (var e in _startOptions)
-                        {
-                            <MudSelectItem T="string" Value="@e.Route">@e.Label</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudTabPanel>
-
-                <MudTabPanel Text="Lesen" Icon="@Icons.Material.Filled.MenuBook">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                        Fachwörter aus dem Glossar bekommen in Texten eine gepunktete Linie. Fährst du mit der Maus
-                        darüber, erscheint die Erklärung in einem Satz. Jeder Begriff nur beim ersten Vorkommen.
-                    </MudText>
-                    <MudSwitch T="bool" Value="_prefs.GlossarBlasen" ValueChanged="OnGlossarBlasenChangedAsync"
-                               Color="Color.Primary" Label="Fachwörter erklären" />
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-                        Wirkt auf Seiten, die du danach öffnest.
-                    </MudText>
-                    <MudText Typo="Typo.subtitle2" Class="mt-4">Bewegung</MudText>
-                    <MudRadioGroup T="FluidLevel" Value="_prefs.Bewegung" ValueChanged="OnBewegungChangedAsync">
-                        <MudRadio T="FluidLevel" Value="FluidLevel.Krass" Color="Color.Primary">Krass</MudRadio>
-                        <MudRadio T="FluidLevel" Value="FluidLevel.Mittel" Color="Color.Primary">Mittel</MudRadio>
-                        <MudRadio T="FluidLevel" Value="FluidLevel.Aus" Color="Color.Primary">Aus</MudRadio>
-                    </MudRadioGroup>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-                        Mittel: ruhigere Übergänge. Aus: alles steht still.
-                    </MudText>
-                </MudTabPanel>
-            </MudTabs>
+            <SwitchRow Label="Fachwörter erklären" Value="_prefs.GlossarBlasen" ValueChanged="OnGlossarBlasenChangedAsync"
+                       Hint="Wörter aus dem Glossar bekommen beim ersten Vorkommen eine gepunktete Linie, beim Zeigen erscheint die Erklärung. Wirkt auf Seiten, die du danach öffnest." />
+            <ChoiceChips Label="Bewegung" Choices="Levels" Value="@_prefs.Bewegung.ToString()"
+                         ValueChanged="@(v => OnBewegungChangedAsync(Enum.Parse<FluidLevel>(v)))" />
+            <p class="muted small">Mittel: ruhigere Übergänge. Aus: alles steht still.</p>
         }
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">Schließen</MudButton>
-    </DialogActions>
-</MudDialog>
+    </div>
+</ReadSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private enum Topic { Menu, Favorites, Views, Start, Reading }
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Levels =
+        [(nameof(FluidLevel.Krass), "Krass"), (nameof(FluidLevel.Mittel), "Mittel"), (nameof(FluidLevel.Aus), "Aus")];
+
+    // demo visitors share one account and get no views
+    private IEnumerable<(Topic Topic, string Label)> Topics => new[]
+    {
+        (Topic.Menu, "Menü"), (Topic.Favorites, "Favoriten"), (Topic.Views, "Ansichten"), (Topic.Start, "Startseite"), (Topic.Reading, "Lesen"),
+    }.Where(t => t.Item1 != Topic.Views || (!_load && !_user.IsDemo()));
+
+    private Topic _topic;
+    private NavArea _area;
     private bool _load = true;
     private bool _isPartner;
     private string _agentId = string.Empty;
@@ -246,6 +206,10 @@
                 .Where(e => !e.Retired && _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)))).ToList();
         }
 
+        if (!_zones.Contains(_area) && _zones.Count > 0)
+        {
+            _area = _zones[0];
+        }
         _favItems = _prefs.Favorites.ToList();
         _menuContainer?.Refresh();
         _favContainer?.Refresh();
@@ -255,10 +219,12 @@
     private IEnumerable<NavEntry> Permitted(NavArea area)
         => NavAreaCatalog.DrawerEntries(area, e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)));
 
-    private RenderFragment MenuZone(NavArea area) =>@<div class="mb-2">
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">@NavAreaCatalog.Name(area)</MudText>
-        <MudDropZone T="NavEntry" Identifier="@area.ToString()" AllowReorder="true" Class="pa-1" />
-    </div>;
+    // for touch and keyboard
+    private RenderFragment Steps(string name, bool up, bool down, Func<int, Task> move) =>
+        @<span class="schritte">
+            <button type="button" class="hoch" disabled="@(!up)" aria-label="@($"{name} nach oben")" @onclick="@(() => move(-1))"></button>
+            <button type="button" class="tief" disabled="@(!down)" aria-label="@($"{name} nach unten")" @onclick="@(() => move(1))"></button>
+        </span>;
 
     private bool IsFavorite(NavEntry e) => _prefs.Favorites.Any(f => f.Kind == "page" && f.Key == e.Key);
     private bool IsHidden(NavEntry e) => _prefs.HiddenKeys.Contains(e.Key);
@@ -351,9 +317,7 @@
         }
     }
 
-    private void Close() => MudDialog.Close();
-
     public static Task ShowAsync(IDialogService dialog)
         => dialog.ShowAsync<NavCustomizeDialog>("Navigation anpassen",
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+            new DialogOptions { NoHeader = true, CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true });
 }

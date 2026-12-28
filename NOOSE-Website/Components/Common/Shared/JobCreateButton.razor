@@ -1,36 +1,12 @@
 @inject NavigationManager Nav
 
 <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-    @if (AsPlain)
-    {
-        <button type="button" @onclick="Create">Aufgabe anlegen</button>
-    }
-    else if (AsMenuItem)
-    {
-        <MudMenuItem Icon="@Icons.Material.Filled.AddTask" OnClick="Create">Aufgabe zu dieser Akte anlegen</MudMenuItem>
-    }
-    else if (AsDrop)
-    {
-        <ActionDrop Icon="@Icons.Material.Filled.AddTask" Label="Aufgabe zu dieser Akte anlegen" OnClick="Create" />
-    }
-    else
-    {
-        <MudTooltip Text="Aufgabe zu dieser Akte anlegen">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddTask"
-                       OnClick="Create">Aufgabe</MudButton>
-        </MudTooltip>
-    }
+    <button type="button" @onclick="Create">Aufgabe anlegen</button>
 </AuthorizeView>
 
 @code {
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
-    /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
-    [Parameter] public bool AsMenuItem { get; set; }
-    /// <summary>Renders the action as a plain button, for a menu of the new design.</summary>
-    [Parameter] public bool AsPlain { get; set; }
-    /// <summary>Renders the action as a drop, behind the same check.</summary>
-    [Parameter] public bool AsDrop { get; set; }
 
     private void Create()
         => Nav.NavigateTo($"/aufgaben/neu?bezugTyp={Uri.EscapeDataString(EntityType)}&bezugId={Uri.EscapeDataString(EntityId)}");

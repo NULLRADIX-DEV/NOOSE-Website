@@ -114,10 +114,7 @@
                                              CoerceText="true" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
                                              Immediate="true" Disabled="_busy">
                                 <ItemTemplate Context="p">
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                        <MudText Typo="Typo.body2">@p.Name</MudText>
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                                    </MudStack>
+                                    <span class="namenzeile"><span>@p.Name</span><small>@p.CaseNumber</small></span>
                                 </ItemTemplate>
                             </MudAutocomplete>
                         }

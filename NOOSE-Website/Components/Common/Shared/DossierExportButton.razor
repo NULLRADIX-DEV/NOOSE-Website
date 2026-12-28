@@ -3,37 +3,14 @@
 @inject ISnackbar Snackbar
 
 @* leadership and the read-only supervision: a whole record as a file goes no wider than the classified read *@
-@if (_mayExport && AsPlain)
+@if (_mayExport)
 {
     <button type="button" disabled="@_busy" @onclick="ExportAsync">Dossier herunterladen</button>
-}
-else if (_mayExport && AsMenuItem)
-{
-    <MudMenuItem Icon="@Icons.Material.Filled.FileDownload" OnClick="ExportAsync" Disabled="_busy">
-        Dossier herunterladen
-    </MudMenuItem>
-}
-else if (_mayExport && AsDrop)
-{
-    <ActionDrop Icon="@Icons.Material.Filled.FileDownload" Label="Dossier herunterladen" OnClick="ExportAsync" Disabled="_busy" />
-}
-else if (_mayExport)
-{
-    <MudTooltip Text="Dossier (.md) – die ganze Akte als Datei herunterladen">
-        <MudIconButton Icon="@Icons.Material.Filled.FileDownload" Color="Color.Default"
-                       OnClick="ExportAsync" Disabled="_busy" aria-label="Dossier herunterladen" />
-    </MudTooltip>
 }
 
 @code {
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
-    /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
-    [Parameter] public bool AsMenuItem { get; set; }
-    /// <summary>Renders the action as a plain button, for a menu of the new design.</summary>
-    [Parameter] public bool AsPlain { get; set; }
-    /// <summary>Renders the action as a drop, behind the same check.</summary>
-    [Parameter] public bool AsDrop { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _mayExport;

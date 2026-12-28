@@ -7,20 +7,7 @@
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
         <ItemTemplate Context="a">
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@(a.PartnerAgency is null ? Icons.Material.Filled.Person : Icons.Material.Filled.Handshake)"
-                         Size="Size.Small" Color="@(a.PartnerAgency is null ? Color.Primary : Color.Info)" />
-                <MudText Typo="Typo.body2">@a.Codename</MudText>
-                @if (RealNames.Of(a) is { } shownRealName)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">(@shownRealName)</MudText>
-                }
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@(a.PartnerAgency is { } ag ? PartnerUnitDisplay.OfAccount(ag, a.PartnerUnitId) : DivisionRules.RankName(a))</MudText>
-                @if (ReferenceDay is { } day && AbsenceHint.For(_absent, a.Id, day) is { Length: > 0 } hint)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@hint</MudText>
-                }
-            </MudStack>
+            <span class="namenzeile"><span>@a.Codename</span><small>@About(a)</small></span>
         </ItemTemplate>
     </MudAutocomplete>
     @* a hint you lose by picking the entry is a hint nobody acted on *@
@@ -91,6 +78,14 @@
             }
         }
     }
+
+    // name, unit or rank, absence
+    private string About(Agent a) => string.Join(", ", new[]
+    {
+        RealNames.Of(a),
+        a.PartnerAgency is { } agency ? PartnerUnitDisplay.OfAccount(agency, a.PartnerUnitId) : DivisionRules.RankName(a),
+        ReferenceDay is { } day ? AbsenceHint.For(_absent, a.Id, day) : null,
+    }.Where(p => !string.IsNullOrEmpty(p)));
 
     private string SelectedAbsenceNote()
         => ReferenceDay is { } day && _agent is not null

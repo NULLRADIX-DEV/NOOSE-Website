@@ -276,7 +276,7 @@ else if (_lastCost is { } cost)
                 { x => x.Alignment, alignment },
                 { x => x.Caption, caption },
             };
-            var dialog = await Dialogs.ShowAsync<ImageFormatDialog>("Bild formatieren", parameters);
+            var dialog = await Dialogs.ShowAsync<ImageFormatDialog>(null, parameters, FormSheet.Options);
             var result = await dialog.Result;
             if (result is { Canceled: false, Data: ImageFormatResult format })
             {

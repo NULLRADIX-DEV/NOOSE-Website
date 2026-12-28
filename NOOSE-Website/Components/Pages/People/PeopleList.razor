@@ -20,8 +20,8 @@
             <a class="knopf zwei" href="/personen/neu">Neue Person</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
-            <SavedViewButton AsPlain="true" BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
+            <ListExportButton T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" />
+            <SavedViewButton BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
         </MoreMenu>
     </Actions>
 </ListHead>

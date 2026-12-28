@@ -40,7 +40,7 @@
                 <button class="leise" type="button" @onclick="ResetFiltersAsync">Filter zurücksetzen</button>
             }
             <MoreMenu>
-                <SavedViewButton AsPlain="true" BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
+                <SavedViewButton BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
                 <a href="@ProfileSections.Of(ProfileSections.Notices)">Einstellen, was dich erreicht</a>
             </MoreMenu>
         </div>

@@ -18,8 +18,8 @@
             <a class="knopf zwei" href="/fraktionen/neu">Neue Fraktion</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
-            <SavedViewButton AsPlain="true" BaseRoute="/fraktionen" Filters="list.Filters" OnApply="list.ApplyViewAsync" />
+            <ListExportButton T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <SavedViewButton BaseRoute="/fraktionen" Filters="list.Filters" OnApply="list.ApplyViewAsync" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=fraktionen">Papierkorb</a>
             </AuthorizeView>

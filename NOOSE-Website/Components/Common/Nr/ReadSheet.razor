@@ -1,0 +1,53 @@
+@* A sheet that is read or saves as you go: title, hint, content and "Schließen". Root of a dialog component. *@
+
+<MudDialog Class="@Class" AriaLabelledBy="@_headingId">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="@_headingId">@Title</h2>
+            @if (!string.IsNullOrWhiteSpace(Hint))
+            {
+                <p class="muted">@Hint</p>
+            }
+            @ChildContent
+            <div class="taten">
+                @Actions
+                <button class="@(Actions is null ? "knopf zwei" : "leise")" type="button" @onclick="CloseAsync">Schließen</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    /// <summary>Options for showing it: nothing is lost by a click beside it.</summary>
+    public static readonly DialogOptions Options = new() { NoHeader = true, CloseOnEscapeKey = true };
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>Extra dialog class, e.g. for a long sheet.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>A main button in front of "Schließen".</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Takes the place of closing, e.g. to hand something back.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
+    private Task CloseAsync()
+    {
+        if (OnClose.HasDelegate)
+        {
+            return OnClose.InvokeAsync();
+        }
+        Dialog.Cancel();
+        return Task.CompletedTask;
+    }
+}

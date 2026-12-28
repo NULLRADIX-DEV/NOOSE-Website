@@ -6,66 +6,42 @@
 @inject IUsageTracker Usage
 @implements IAsyncDisposable
 
-<MudDialog @bind-Visible="_open" Options="_options">
-    <TitleContent>
-        <MudText Typo="Typo.subtitle1">
-            <MudIcon Icon="@Icons.Material.Filled.Keyboard" Size="Size.Small" Class="mr-1" />Tastenkürzel
-        </MudText>
-    </TitleContent>
+<MudDialog @bind-Visible="_open" Options="ReadSheet.Options" AriaLabelledBy="kuerzel-titel">
     <DialogContent>
-        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-            <tbody>
-                <tr>
-                    <td style="width:9rem;"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Strg</MudChip> <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">K</MudChip></td>
-                    <td>Schnellsuche: Seiten, Akten und Befehle</td>
-                </tr>
-                <tr>
-                    <td><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">/</MudChip></td>
-                    <td>Große Suche öffnen</td>
-                </tr>
-                <tr>
-                    <td><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">?</MudChip></td>
-                    <td>Diese Übersicht</td>
-                </tr>
-                <tr>
-                    <td><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">n</MudChip></td>
-                    <td>
-                        Auf einer Liste: neuen Eintrag anlegen
-                        @if (ShortcutRoutes.NewLabelFor(CurrentPath) is { } what)
+        <div class="nr">
+            <h2 id="kuerzel-titel">Welche Taste macht was?</h2>
+            <p class="muted">Kürzel greifen nur, solange du nicht gerade in ein Feld schreibst.</p>
+            <dl class="kuerzel">
+                <dt><kbd>Strg</kbd> <kbd>K</kbd></dt>
+                <dd>Schnellsuche: Seiten, Akten und Befehle</dd>
+                <dt><kbd>/</kbd></dt>
+                <dd>Große Suche öffnen</dd>
+                <dt><kbd>?</kbd></dt>
+                <dd>Diese Übersicht</dd>
+                <dt><kbd>n</kbd></dt>
+                <dd>@(ShortcutRoutes.NewLabelFor(CurrentPath) is { } what ? $"Auf einer Liste neu anlegen, hier: {what}" : "Auf einer Liste neu anlegen")</dd>
+                <dt><kbd>e</kbd></dt>
+                <dd>Auf einer Akte: bearbeiten</dd>
+            </dl>
+            @* the part disappears entirely rather than standing there empty for a viewer with no targets *@
+            @if (ShortcutRoutes.Areas.Any(a => _allowedAreas.Contains(a.Value)))
+            {
+                <h3 class="klein">Erst <kbd>g</kbd>, dann der Buchstabe</h3>
+                <dl class="kuerzel zwei">
+                    @foreach (var (letter, key) in ShortcutRoutes.Areas)
+                    {
+                        @if (_allowedAreas.Contains(key) && NavCatalog.ByKey(key) is { } entry)
                         {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">hier: @what</MudText>
+                            <dt><kbd>@letter</kbd></dt>
+                            <dd>@entry.Label</dd>
                         }
-                    </td>
-                </tr>
-                <tr>
-                    <td><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">e</MudChip></td>
-                    <td>Auf einer Akte: bearbeiten</td>
-                </tr>
-                @* the row disappears entirely rather than standing there empty for a viewer with no targets *@
-                @if (ShortcutRoutes.Areas.Any(a => _allowedAreas.Contains(a.Value)))
-                {
-                    <tr>
-                        <td><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">g</MudChip> dann …</td>
-                        <td>
-                            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                                @foreach (var (letter, key) in ShortcutRoutes.Areas)
-                                {
-                                    @if (_allowedAreas.Contains(key) && NavCatalog.ByKey(key) is { } entry)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@entry.Icon">
-                                            @letter · @entry.Label
-                                        </MudChip>
-                                    }
-                                }
-                            </MudStack>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3 d-block">
-            Kürzel greifen nur, solange du nicht gerade in ein Feld schreibst.
-        </MudText>
+                    }
+                </dl>
+            }
+            <div class="taten">
+                <button class="knopf zwei" type="button" @onclick="@(() => _open = false)">Schließen</button>
+            </div>
+        </div>
     </DialogContent>
 </MudDialog>
 
@@ -76,7 +52,6 @@
     private ClaimsPrincipal? _user;
     private IJSObjectReference? _module;
     private DotNetObjectReference<KeyboardShortcuts>? _ref;
-    private readonly DialogOptions _options = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
 
     /// <summary>Nav keys this viewer may jump to; the same gate the command palette applies.</summary>
     private HashSet<string> _allowedAreas = new(StringComparer.Ordinal);

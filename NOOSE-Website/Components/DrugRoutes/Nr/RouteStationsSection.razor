@@ -167,7 +167,7 @@
                     <button type="button" disabled="@_busy" @onclick="() => TitleAsync(photo.Id)">Als Titelbild setzen</button>
                 }
             }
-            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(DrugRoutePhoto)" ChildId="@photo.Id" />
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(DrugRoutePhoto)" ChildId="@photo.Id" />
             @if (_mayWrite)
             {
                 <hr />

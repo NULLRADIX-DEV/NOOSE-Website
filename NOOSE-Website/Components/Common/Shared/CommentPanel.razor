@@ -241,7 +241,7 @@ else
     private RenderFragment Menu(Comment comment, bool mayEdit, bool mayDelete) => __builder =>
     {
         <MoreMenu Down="true">
-            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@comment.Id" />
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@comment.Id" />
             @if (mayEdit)
             {
                 <button type="button" @onclick="() => BeginEdit(comment)">Bearbeiten</button>

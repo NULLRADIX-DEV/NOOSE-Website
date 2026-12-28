@@ -4,25 +4,17 @@
 
 <FormSheet Title="@(IsEdit ? "Was stimmt an der Überwachung nicht?" : "Was wurde beobachtet?")" Class="noose-dialog-lang"
            Verb="@(IsEdit ? "Änderungen speichern" : "Überwachung speichern")" Save="SaveAsync">
-    <MudGrid>
-        <MudItem xs="12" sm="7">
-            <MudDatePicker Label="Beginn (Datum)" @bind-Date="_startDate" Required="true"
-                           RequiredError="Beginn ist erforderlich" DateFormat="dd.MM.yyyy" />
-        </MudItem>
-        <MudItem xs="12" sm="5">
-            <MudTimePicker Label="Uhrzeit" @bind-Time="_startTime" />
-        </MudItem>
-    </MudGrid>
+    <div class="reihe wann">
+        <MudDatePicker Label="Beginn (Datum)" @bind-Date="_startDate" Required="true"
+                       RequiredError="Beginn ist erforderlich" DateFormat="dd.MM.yyyy" />
+        <MudTimePicker Label="Uhrzeit" @bind-Time="_startTime" />
+    </div>
 
-    <MudGrid>
-        <MudItem xs="12" sm="7">
-            <MudDatePicker Label="Ende (Datum, optional)" Date="_endDate" DateChanged="PickEnd" Clearable="true" DateFormat="dd.MM.yyyy"
-                           HelperText="Leer lassen, wenn die Observation noch läuft / kein Ende erfasst wird." />
-        </MudItem>
-        <MudItem xs="12" sm="5">
-            <MudTimePicker Label="Uhrzeit" @bind-Time="_endTime" Clearable="true" />
-        </MudItem>
-    </MudGrid>
+    <div class="reihe wann">
+        <MudDatePicker Label="Ende (Datum, optional)" Date="_endDate" DateChanged="PickEnd" Clearable="true" DateFormat="dd.MM.yyyy"
+                       HelperText="Leer lassen, wenn die Observation noch läuft / kein Ende erfasst wird." />
+        <MudTimePicker Label="Uhrzeit" @bind-Time="_endTime" Clearable="true" />
+    </div>
 
     @if (_error is not null)
     {

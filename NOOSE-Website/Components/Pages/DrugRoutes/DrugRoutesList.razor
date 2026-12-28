@@ -19,7 +19,7 @@
             <a class="knopf zwei" href="/drogenrouten/neu">Neue Route</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=drogenrouten">Papierkorb</a>
                 <a href="/einstellungen?tab=routen-kategorien">Kategorien verwalten</a>

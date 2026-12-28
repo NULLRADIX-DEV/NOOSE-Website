@@ -18,7 +18,7 @@
             <a class="knopf zwei" href="/parteien/neu">Neue Partei</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <ListExportButton T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=parteien">Papierkorb</a>
             </AuthorizeView>

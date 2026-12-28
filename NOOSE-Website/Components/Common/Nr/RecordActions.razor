@@ -12,18 +12,18 @@
             <a href="@($"{ListAddress}/{RecordId}/druck")" target="_blank">Drucken</a>
             @if (Dossier)
             {
-                <DossierExportButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+                <DossierExportButton EntityType="@EntityType" EntityId="@RecordId" />
             }
             @if (!IsPartner)
             {
                 <FollowButton EntityType="@EntityType" EntityId="@RecordId" User="User" Followed="Followed"
-                              Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
+                              Preloaded="Header" OnChanged="HeaderChanged" />
                 @if (Record is not null)
                 {
                     if (Header is not null)
                     {
                         <ChannelShareButton EntityType="@EntityType" EntityId="@RecordId"
-                                            Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" AsPlain="true" />
+                                            Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" />
                     }
                     else if (HasChannels)
                     {
@@ -46,16 +46,16 @@
             </AuthorizeView>
             @if (Header is not null && Compromisable)
             {
-                <CompromisedBadge EntityType="@EntityType" EntityId="@RecordId" Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
+                <CompromisedBadge EntityType="@EntityType" EntityId="@RecordId" Preloaded="Header" OnChanged="HeaderChanged" />
             }
             <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+                <PartnerShareButton EntityType="@EntityType" EntityId="@RecordId" />
             </AuthorizeView>
         </MenuGroup>
         <MenuGroup Title="Zuständig">
             @if (!IsPartner)
             {
-                <JobCreateButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+                <JobCreateButton EntityType="@EntityType" EntityId="@RecordId" />
             }
             @ChildContent
         </MenuGroup>

@@ -1,96 +1,66 @@
+@* Who keeps a person record up to date, and who stands in. *@
 @inject IAgentManagementService AgentService
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:380px;" Class="noose-min-breite-frei">
-            <MudAutocomplete T="Agent" Label="Aktenführer" @bind-Value="_keeper"
-                             SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
-                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.FolderShared"
-                             HelperText="Hält die Akte aktuell. Leer = niemand.">
-                <ItemTemplate Context="a">@Item(a)</ItemTemplate>
-            </MudAutocomplete>
-            <MudAutocomplete T="Agent" Label="Vertretung (optional)" @bind-Value="_deputy"
-                             SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
-                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" Disabled="@(_keeper is null)"
-                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PeopleAlt"
-                             HelperText="Springt ein, wenn der Aktenführer abwesend ist.">
-                <ItemTemplate Context="a">@Item(a)</ItemTemplate>
-            </MudAutocomplete>
-            @if (_keeper is not null && _deputy is not null && _keeper.Id == _deputy.Id)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
-                    Aktenführer und Vertretung müssen verschiedene Agents sein.
-                </MudAlert>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(!Valid)">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Wer führt die Akte?" Verb="Speichern" Save="@(() => Task.FromResult(Valid))" Blocked="@(!Valid)" Result="Chosen">
+    <label class="zeig" for="fuehrer">Aktenführer, hält die Akte aktuell</label>
+    <PickNames Id="fuehrer" Choices="@Offered(_keeper)" Picked="_keeper" Max="1" Placeholder="Niemand, Name eintippen" Changed="StateHasChanged" />
+    @if (_keeper.Count > 0)
+    {
+        <label class="zeig" for="vertretung">Vertretung, springt bei Abwesenheit ein</label>
+        <PickNames Id="vertretung" Choices="@Offered(_deputy)" Picked="_deputy" Max="1" Placeholder="Niemand, Name eintippen" Changed="StateHasChanged" />
+    }
+    @if (!Valid)
+    {
+        <p role="alert">Aktenführer und Vertretung müssen verschiedene Agents sein.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public string? KeeperId { get; set; }
     [Parameter] public string? DeputyId { get; set; }
     [Parameter] public RealNameScope RealNames { get; set; }
 
-    private Agent? _keeper;
-    private Agent? _deputy;
-    private List<Agent> _all = new();
+    private readonly List<string> _keeper = [];
+    private readonly List<string> _deputy = [];
+    private readonly Dictionary<string, Agent> _gone = new(StringComparer.Ordinal);
+    private List<Agent> _all = [];
 
-    private bool Valid => !(_keeper is not null && _deputy is not null && _keeper.Id == _deputy.Id);
+    private bool Valid => _keeper.Count == 0 || !_deputy.Contains(_keeper[0]);
 
     protected override async Task OnInitializedAsync()
     {
         _all = await AgentService.GetSelectableAsync();
         // a stored agent who is no longer selectable must round-trip, but stays out of the offer list
-        _keeper = await ResolveAsync(KeeperId);
-        _deputy = await ResolveAsync(DeputyId);
+        await TakeAsync(KeeperId, _keeper);
+        await TakeAsync(DeputyId, _deputy);
     }
 
-    private async Task<Agent?> ResolveAsync(string? id)
-        => string.IsNullOrEmpty(id) ? null : _all.FirstOrDefault(a => a.Id == id) ?? await AgentService.FindAsync(id);
-
-    private Task<IEnumerable<Agent>> SearchAgents(string value, CancellationToken token)
+    private async Task TakeAsync(string? id, List<string> into)
     {
-        var search = value.Trim();
-        IEnumerable<Agent> hit = string.IsNullOrWhiteSpace(value)
-            ? _all
-            : _all.Where(a => a.Codename.Contains(search, StringComparison.OrdinalIgnoreCase)
-                            || ((RealNames.Of(a) ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)));
-        return Task.FromResult(hit);
-    }
-
-    private RenderFragment Item(Agent a) => __builder =>
-    {
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
-            <MudText Typo="Typo.body2">@a.Codename</MudText>
-            @if (RealNames.Of(a) is { } shownRealName)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">(@shownRealName)</MudText>
-            }
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">@DivisionRules.RankName(a)</MudText>
-        </MudStack>
-    };
-
-    private void Save()
-    {
-        if (!Valid)
+        if (string.IsNullOrEmpty(id))
         {
             return;
         }
-        // a deputy without a keeper is dropped, as the service would refuse it
-        MudDialog.Close(DialogResult.Ok((_keeper?.Id, _keeper is null ? null : _deputy?.Id)));
+        if (_all.All(a => a.Id != id))
+        {
+            if (await AgentService.FindAsync(id) is not { } agent)
+            {
+                return;
+            }
+            _gone[id] = agent;
+        }
+        into.Add(id);
     }
 
-    private void Cancel() => MudDialog.Cancel();
+    private IReadOnlyList<NameChoice> Offered(List<string> picked)
+        => _all.Concat(picked.Where(_gone.ContainsKey).Select(id => _gone[id])).Select(Choice).ToList();
+
+    private NameChoice Choice(Agent agent)
+        => new(agent.Id, agent.Codename, string.Join(", ", new[] { RealNames.Of(agent), DivisionRules.RankName(agent) }.Where(p => !string.IsNullOrEmpty(p))));
+
+    // a deputy without a keeper is dropped, as the service would refuse it
+    private object Chosen()
+        => ((string?)_keeper.FirstOrDefault(), _keeper.Count == 0 ? null : _deputy.FirstOrDefault());
 
     /// <summary>Shows the dialog; returns keeper and deputy, or null on cancel.</summary>
     public static async Task<(string? Keeper, string? Deputy)?> ShowAsync(IDialogService dialog, string? keeperId,
@@ -102,7 +72,7 @@
             { x => x.DeputyId, deputyId },
             { x => x.RealNames, realNames },
         };
-        var reference = await dialog.ShowAsync<PersonKeeperDialog>("Aktenführung", parameters);
+        var reference = await dialog.ShowAsync<PersonKeeperDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: ValueTuple<string?, string?> pair } ? pair : null;
     }

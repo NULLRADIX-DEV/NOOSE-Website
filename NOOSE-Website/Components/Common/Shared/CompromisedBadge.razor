@@ -1,36 +1,17 @@
-@* Shows a red flag on any record currently compromised by an abduction; lets a writer re-classify it as normal. *@
+@* Menu entry of a record compromised by an abduction: a writer takes it back to normal. *@
 @inject IAbductionService AbductionService
 @inject ISnackbar Snackbar
-@inject NavigationManager Nav
 
-@if (_active.Count > 0 && AsPlain)
+@if (_active.Count > 0)
 {
     <AuthorizeView Policy="@Policies.WriteAccess">
         <button type="button" @onclick="ClearAllAsync">Kompromittierung bereinigt</button>
     </AuthorizeView>
 }
-else if (_active.Count > 0)
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-        <MudTooltip Text="@_tooltip">
-            <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled"
-                     Icon="@Icons.Material.Filled.GppBad" OnClick="GoToSource">Kompromittiert</MudChip>
-        </MudTooltip>
-        <AuthorizeView Policy="@Policies.WriteAccess">
-            <MudTooltip Text="Alle offenen Kompromittierungen dieser Akte als bereinigt markieren">
-                <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success"
-                               OnClick="ClearAllAsync" aria-label="Wieder als normal einstufen" />
-            </MudTooltip>
-        </AuthorizeView>
-    </MudStack>
-}
 
 @code {
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
-
-    /// <summary>Only the way to clear it, as a plain button; the page says the rest.</summary>
-    [Parameter] public bool AsPlain { get; set; }
 
     /// <summary>Raised after the flag is cleared, so the host can refresh.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
@@ -41,7 +22,6 @@ else if (_active.Count > 0)
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private List<CompromisedRecord> _active = new();
-    private string _tooltip = string.Empty;
     private string? _key;
     private RecordHeaderState? _applied;
 
@@ -79,18 +59,6 @@ else if (_active.Count > 0)
     private void Show(List<CompromisedRecord> active)
     {
         _active = active;
-        _tooltip = _active.Count == 0
-            ? string.Empty
-            : "Kompromittiert durch: " + string.Join(", ", _active.Select(c => c.AbductionCaseNumber).Distinct());
-    }
-
-    private void GoToSource()
-    {
-        var first = _active.FirstOrDefault();
-        if (first is not null)
-        {
-            Nav.NavigateTo($"/entfuehrungen/{first.AbductionId}");
-        }
     }
 
     private async Task ClearAllAsync()

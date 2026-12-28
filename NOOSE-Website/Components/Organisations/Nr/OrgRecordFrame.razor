@@ -193,7 +193,7 @@ else
         }
         @if (_record.SecrecyLevel == DocumentClassification.Sap)
         {
-            <SapMembersPanel EntityType="@Kind.EntityType" EntityId="@_record.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" AsPlain="true" />
+            <SapMembersPanel EntityType="@Kind.EntityType" EntityId="@_record.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
         }
         @if (head.Archived)
         {

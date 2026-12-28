@@ -3,109 +3,82 @@
 @using NOOSE_Website.Models.Public
 @using NOOSE_Website.Services.Public
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:520px;max-width:640px;" Class="noose-min-breite-frei">
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning"
-                         Variant="@(Draft.Available > 0 ? Variant.Filled : Variant.Outlined)">
-                    @Money.Format(Draft.Available) verfügbar
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Color="@(Rest < 0 ? Color.Info : Color.Default)"
-                         Variant="Variant.Outlined">
-                    @Money.Format(Total) verteilt ·
-                    @(Rest < 0 ? $"{Money.Format(-Rest)} Aufstockung" : $"{Money.Format(Rest)} offen")
-                </MudChip>
-            </MudStack>
+<FormSheet Title="Wer bekommt die Belohnung?" Verb="Auszahlen" Save="@(() => Task.FromResult(MayApply))" Blocked="@(!MayApply)"
+           Result="Paid" Class="noose-dialog-lang" Hint="@Whose">
+    <dl class="fakten">
+        <div><dt>Verfügbar</dt><dd>@Money.Format(Draft.Available)</dd></div>
+        <div><dt>Verteilt</dt><dd>@Money.Format(Total)</dd></div>
+        <div><dt>@(Rest < 0 ? "Aufstockung" : "Offen")</dt><dd>@Money.Format(Math.Abs(Rest))</dd></div>
+    </dl>
 
-            @if (Rest < 0)
+    @if (Draft.Payable.Count == 0)
+    {
+        <p class="lead">Auf dieser Ausschreibung ist kein Hinweis auszahlbar.</p>
+    }
+    else
+    {
+        <ul class="verteilen">
+            @foreach (var tip in Draft.Payable)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Das liegt @Money.Format(-Rest) über dem ausgesetzten Kopfgeld. Die Differenz wird als behördliche
-                    Aufstockung aus dem gewählten Konto gebucht — nach außen dringt davon nichts.
-                </MudAlert>
-                <MudSelect T="KassenKonto" @bind-Value="_topUpAccount" Label="Konto der Aufstockung"
-                           Variant="Variant.Outlined">
-                    @foreach (var account in KassenKontoDisplay.All)
-                    {
-                        <MudSelectItem T="KassenKonto" Value="@account">@KassenKontoDisplay.Name(account)</MudSelectItem>
-                    }
-                </MudSelect>
+                <li @key="tip.TipId">
+                    <div>
+                        <b>@tip.CitizenName</b>
+                        <small>@tip.CaseNumber, @TipTrust.Label(tip.TrustTier)</small>
+                        <p class="muted">@tip.Excerpt</p>
+                    </div>
+                    <NumberInput Label="@($"Betrag für {tip.CitizenName} in $")" Min="0" Step="1000" Immediate="true" Value="@Amount(tip.TipId)"
+                                 ValueChanged="@((decimal v) => Set(tip.TipId, v))" />
+                </li>
             }
+        </ul>
+    }
 
-            @if (Draft.Handover > 0)
+    @if (Rest < 0)
+    {
+        <label class="zeig" for="aufstockung-konto">Konto der Aufstockung</label>
+        <select class="feld" id="aufstockung-konto" @bind="_topUpAccount">
+            @foreach (var account in KassenKontoDisplay.All)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    @Money.Format(Draft.Handover) davon sind zugesagtes Privatgeld, das der Stifter selbst übergibt —
-                    dafür entsteht keine Kassenbuchung. Zuerst wird das Geld der Kasse verwendet.
-                </MudAlert>
+                <option value="@account">@KassenKontoDisplay.Name(account)</option>
             }
-
-            @if (Draft.Payable.Count == 0)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    Auf dieser Ausschreibung ist kein Hinweis auszahlbar.
-                </MudAlert>
-            }
-            else
-            {
-                <MudText Typo="Typo.subtitle2">Belohnung verteilen</MudText>
-                @foreach (var tip in Draft.Payable)
-                {
-                    <MudPaper Elevation="0" Outlined="true" Class="pa-3">
-                        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                            <MudStack Spacing="0" Style="flex:1 1 260px;">
-                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                    <MudText Typo="Typo.body2"><b>@tip.CitizenName</b></MudText>
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@tip.CaseNumber</MudChip>
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">
-                                        @TipTrust.Label(tip.TrustTier)
-                                    </MudChip>
-                                </MudStack>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@tip.Excerpt</MudText>
-                            </MudStack>
-                            <div class="nr" style="flex:0 0 180px;">
-                                <NumberInput Label="Betrag in $" Min="0" Step="1000" Value="@Amount(tip.TipId)"
-                                             ValueChanged="@((decimal v) => Set(tip.TipId, v))" />
-                            </div>
-                        </MudStack>
-                    </MudPaper>
-                }
-            }
-
-            @if (Draft.Blocked.Count > 0)
-            {
-                <MudDivider />
-                <MudText Typo="Typo.subtitle2">Nicht auszahlbar</MudText>
+        </select>
+        <p class="muted small">
+            Das liegt @Money.Format(-Rest) über dem ausgesetzten Kopfgeld. Die Differenz wird als behördliche
+            Aufstockung aus dem gewählten Konto gebucht. Nach außen dringt davon nichts.
+        </p>
+    }
+    @if (Draft.Handover > 0)
+    {
+        <p class="muted small">
+            @Money.Format(Draft.Handover) davon sind zugesagtes Privatgeld, das der Stifter selbst übergibt.
+            Dafür entsteht keine Kassenbuchung. Zuerst wird das Geld der Kasse verwendet.
+        </p>
+    }
+    @if (Draft.Blocked.Count > 0)
+    {
+        <details class="auf">
+            <summary>@($"Nicht auszahlbar: {Draft.Blocked.Count}")</summary>
+            <ul>
                 @foreach (var blocked in Draft.Blocked)
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @blocked.CaseNumber — @blocked.Reason
-                    </MudText>
+                    <li>@($"{blocked.CaseNumber}: {blocked.Reason}")</li>
                 }
-            }
-
-            <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true">
-                Nach der Auszahlung ist das Kopfgeld dieser Ausschreibung erledigt und die belohnten Hinweise stehen
-                auf „Führte zur Ergreifung“ — beides lässt sich nicht zurücknehmen.
-            </MudAlert>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Success" Variant="Variant.Filled" Disabled="@(!MayApply)" OnClick="Apply">
-            Auszahlen
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+            </ul>
+        </details>
+    }
+    <p class="endgueltig">
+        Nach der Auszahlung ist das Kopfgeld dieser Ausschreibung erledigt und die belohnten Hinweise stehen
+        auf „Führte zur Ergreifung“. Beides lässt sich nicht zurücknehmen.
+    </p>
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter, EditorRequired] public RewardDraft Draft { get; set; } = default!;
 
     private readonly Dictionary<string, decimal> _amounts = new(StringComparer.Ordinal);
     private KassenKonto _topUpAccount = KassenKonto.Gruengeld;
+
+    private string Whose => Draft.WantedCaseNumber is { Length: > 0 } number ? $"{Draft.DisplayName}, {number}" : Draft.DisplayName;
 
     private decimal Total => _amounts.Values.Sum();
     private decimal Rest => Draft.Available - Total;
@@ -125,15 +98,13 @@
 
     private void Set(string tipId, decimal value) => _amounts[tipId] = value < 0m ? 0m : value;
 
-    private void Apply()
-        => MudDialog.Close(DialogResult.Ok(new RewardPayoutDialogResult(
+    private object Paid()
+        => new RewardPayoutDialogResult(
             _amounts
                 .Where(a => a.Value > 0m)
                 .Select(a => new RewardTipAmount { TipId = a.Key, Amount = a.Value })
                 .ToList(),
-            Rest < 0 ? _topUpAccount : null)));
-
-    private void Cancel() => MudDialog.Cancel();
+            Rest < 0 ? _topUpAccount : null);
 
     /// <summary>What the dialog collected; the account is set only when the payout exceeds the bounty.</summary>
     public record RewardPayoutDialogResult(List<RewardTipAmount> Tips, KassenKonto? TopUpAccount);
@@ -142,10 +113,7 @@
     public static async Task<RewardPayoutDialogResult?> ShowAsync(IDialogService dialog, RewardDraft draft)
     {
         var parameters = new DialogParameters<RewardPayoutDialog> { { x => x.Draft, draft } };
-        var title = draft.WantedCaseNumber is { Length: > 0 } number
-            ? $"Belohnung — {draft.DisplayName} ({number})"
-            : $"Belohnung — {draft.DisplayName}";
-        var reference = await dialog.ShowAsync<RewardPayoutDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<RewardPayoutDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: RewardPayoutDialogResult data } ? data : null;
     }

@@ -1,7 +1,7 @@
 @* Several people found by typing; the picked ones stand below as names to take out again. *@
 
 <div>
-    @if (Picked.Count < Max)
+    @if (Picked.Count < Max && !Disabled)
     {
         <MudAutocomplete @ref="_field" @key="_round" T="NameChoice" InputId="@Id" ValueChanged="AddAsync" SearchFunc="FindAsync"
                          ToStringFunc="@(c => c?.Name ?? string.Empty)" Placeholder="@Placeholder" Variant="Variant.Outlined"
@@ -18,7 +18,7 @@
             @foreach (var key in Picked)
             {
                 var name = Choices.FirstOrDefault(c => c.Key == key)?.Name ?? "Nicht mehr vorhanden";
-                <li @key="key"><button type="button" aria-label="@($"{name} entfernen")" @onclick="() => RemoveAsync(key)">@name</button></li>
+                <li @key="key"><button type="button" disabled="@Disabled" aria-label="@($"{name} entfernen")" @onclick="() => RemoveAsync(key)">@name</button></li>
             }
         </ul>
     }
@@ -37,6 +37,8 @@
 
     /// <summary>At this many the field goes away.</summary>
     [Parameter] public int Max { get; set; } = int.MaxValue;
+
+    [Parameter] public bool Disabled { get; set; }
 
     [Parameter] public EventCallback Changed { get; set; }
 

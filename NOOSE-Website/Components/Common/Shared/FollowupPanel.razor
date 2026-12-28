@@ -230,7 +230,7 @@ else
     private RenderFragment Menu(FollowupItem w) => __builder =>
     {
         <MoreMenu Down="true">
-            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" />
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" />
             @if (w.MayEdit)
             {
                 @if (w.Done)

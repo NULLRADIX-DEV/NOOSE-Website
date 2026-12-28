@@ -3,41 +3,23 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            Geben Sie diesen einzelnen Eintrag gezielt für Partnerbehörden frei. Wirksam, sobald die
-            übergeordnete Akte als Hülle (ohne „Ganze Akte") für die jeweilige Behörde freigegeben ist.
-            Steht die Akte auf FAP, wird sie mit der Freigabe auf „Offen“ gestuft.
-        </MudText>
-        @if (_load)
+<ReadSheet Title="Welche Behörde darf das sehen?"
+           Hint="Wirksam, sobald die übergeordnete Akte als Hülle (ohne „Ganze Akte“) für die Behörde freigegeben ist. Steht die Akte auf FAP, wird sie mit der Freigabe auf „Offen“ gestuft.">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        @foreach (var st in _states)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <SwitchRow @key="st.Agency" Label="@PartnerAgencyDisplay.Name(st.Agency)" Hint="@PartnerAgencyDisplay.LongName(st.Agency)"
+                       Value="st.Released" ValueChanged="@(v => ReleasedChanged(st, v))" />
         }
-        else
-        {
-            @foreach (var st in _states)
-            {
-                <MudPaper Class="pa-3 mb-2" Outlined="true">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                        <div class="noose-eintrag-titel">
-                            <MudText Typo="Typo.subtitle2">@PartnerAgencyDisplay.Name(st.Agency)</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@PartnerAgencyDisplay.LongName(st.Agency)</MudText>
-                        </div>
-                        <MudSwitch T="bool" Value="st.Released" ValueChanged="@(v => ReleasedChanged(st, v))"
-                                   Color="Color.Primary" Label="Freigegeben" />
-                    </MudStack>
-                </MudPaper>
-            }
-        }
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">Schließen</MudButton>
-    </DialogActions>
-</MudDialog>
+    }
+</ReadSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string ChildType { get; set; } = default!;
@@ -81,8 +63,6 @@
         }
     }
 
-    private void Close() => MudDialog.Close();
-
     public static Task ShowAsync(IDialogService dialog, string childType, string childId)
     {
         var parameters = new DialogParameters<PartnerChildShareDialog>
@@ -90,7 +70,6 @@
             { x => x.ChildType, childType },
             { x => x.ChildId, childId },
         };
-        return dialog.ShowAsync<PartnerChildShareDialog>("Einzel-Freigabe für Partner", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        return dialog.ShowAsync<PartnerChildShareDialog>(null, parameters, ReadSheet.Options);
     }
 }

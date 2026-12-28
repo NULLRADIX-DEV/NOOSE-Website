@@ -336,13 +336,13 @@ else
                         @if (_access.Personnel)
                         {
                             <a href="@($"{record}/druck?tage={_supervisionDays}")" target="_blank" rel="noopener">Druckansicht</a>
-                            <FollowButton EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" AsPlain="true" />
+                            <FollowButton EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" />
                         }
                     </MenuGroup>
                     <MenuGroup Title="Zuständig" Long="true">
                         @if (_access.Personnel)
                         {
-                            <JobCreateButton AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" />
+                            <JobCreateButton EntityType="@nameof(Agent)" EntityId="@agent.Id" />
                         }
                         @if (_rights.HandOver && next != StaffStep.HandOver)
                         {
@@ -350,7 +350,7 @@ else
                         }
                         @if (_compromised.Count > 0)
                         {
-                            <CompromisedBadge AsPlain="true" EntityType="@nameof(Agent)" EntityId="@agent.Id" OnChanged="ReloadAsync" />
+                            <CompromisedBadge EntityType="@nameof(Agent)" EntityId="@agent.Id" OnChanged="ReloadAsync" />
                         }
                         @if (_rights.Reinstate)
                         {

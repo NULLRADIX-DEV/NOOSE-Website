@@ -76,7 +76,7 @@ else
             </p>
             @if (_document.SecrecyLevel == DocumentClassification.Sap)
             {
-                <SapMembersPanel EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" Changed="LoadAsync" AsPlain="true" />
+                <SapMembersPanel EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" Changed="LoadAsync" />
             }
             <div class="taten">
                 @if (_mayEdit)
@@ -90,7 +90,7 @@ else
                         <button type="button" @onclick="PinToggleAsync">@(_document.Pinned ? "Nicht mehr anpinnen" : "In der Bibliothek anpinnen")</button>
                     }
                     <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                        <PartnerShareButton AsPlain="true" EntityType="@nameof(Document)" EntityId="@_document.Id" />
+                        <PartnerShareButton EntityType="@nameof(Document)" EntityId="@_document.Id" />
                     </AuthorizeView>
                     @if (_mayDelete)
                     {

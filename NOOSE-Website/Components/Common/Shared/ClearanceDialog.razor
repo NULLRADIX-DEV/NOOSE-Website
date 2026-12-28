@@ -1,15 +1,9 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <ClearancePicker @bind-Value="_level" Draft="Draft" />
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Wer darf die Akte sehen?" Verb="Speichern" Save="SaveAsync" Result="@(() => _result)">
+    <ClearancePicker @bind-Value="_level" Draft="Draft" />
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -20,23 +14,25 @@
 
     protected override void OnInitialized() => _level = Draft.Stored;
 
-    private async Task SaveAsync()
+    private Result? _result;
+
+    private async Task<bool> SaveAsync()
     {
         var level = _level ?? Draft.Stored;
         var agents = Draft.ListToSend(level);
         var untouched = level == Draft.Stored && agents is null && Draft.Problem(level) is null;
         if (untouched)
         {
-            Cancel();
-            return;
+            MudDialog.Cancel();
+            return false;
         }
         if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Draft, level) is { } reason)
         {
-            MudDialog.Close(DialogResult.Ok(new Result(level, agents, reason)));
+            _result = new Result(level, agents, reason);
+            return true;
         }
+        return false;
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>SapAgentIds null keeps the list.</summary>
     public sealed record Result(DocumentClassification Level, IReadOnlyList<string>? SapAgentIds, string Reason);
@@ -45,8 +41,7 @@
     public static async Task<Result?> ShowAsync(IDialogService dialog, ClearanceDraft draft)
     {
         var parameters = new DialogParameters<ClearanceDialog> { { x => x.Draft, draft } };
-        var reference = await dialog.ShowAsync<ClearanceDialog>("Freigabestufe ändern", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var reference = await dialog.ShowAsync<ClearanceDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: Result choice } ? choice : null;
     }

@@ -91,7 +91,7 @@
 
     private async Task TagAsync()
     {
-        var tagIds = await TagPickerDialog.ShowAsync(DialogService, [], User, "Stichworte hinzufügen");
+        var tagIds = await TagPickerDialog.ShowAsync(DialogService, [], User, "Welche Tags kommen dazu?");
         if (tagIds is not { Count: > 0 })
         {
             return;

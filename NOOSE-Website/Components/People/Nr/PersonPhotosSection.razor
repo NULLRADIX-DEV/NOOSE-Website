@@ -72,7 +72,7 @@
             {
                 <button type="button" @onclick="() => EditFocalPointAsync(photo)">Ausschnitt festlegen</button>
             }
-            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(PersonPhoto)" ChildId="@photo.Id" />
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(PersonPhoto)" ChildId="@photo.Id" />
             @if (_mayWrite)
             {
                 <hr />

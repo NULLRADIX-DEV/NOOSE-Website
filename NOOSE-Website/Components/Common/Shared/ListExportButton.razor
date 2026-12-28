@@ -4,26 +4,9 @@
 @inject ISnackbar Snackbar
 
 @* every internal agent: the file holds the rows the list already shows them *@
-@if (_mayExport && AsPlain)
+@if (_mayExport)
 {
     <button type="button" disabled="@(Disabled || _busy)" @onclick="ExportAsync">CSV herunterladen</button>
-}
-else if (_mayExport && AsMenuItem)
-{
-    <MudMenuItem Icon="@Icons.Material.Filled.Download" OnClick="ExportAsync" Disabled="@(Disabled || _busy)">
-        CSV herunterladen
-    </MudMenuItem>
-}
-else if (_mayExport && AsDrop)
-{
-    <ActionDrop Icon="@Icons.Material.Filled.Download" Label="CSV herunterladen" OnClick="ExportAsync" Disabled="@(Disabled || _busy)" />
-}
-else if (_mayExport)
-{
-    <MudTooltip Text="Die gefilterte Liste in der angezeigten Sortierung als CSV herunterladen">
-        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Download"
-                   OnClick="ExportAsync" Disabled="@(Disabled || _busy)">CSV</MudButton>
-    </MudTooltip>
 }
 
 @code {
@@ -34,12 +17,6 @@ else if (_mayExport)
     [Parameter] public Func<Task<IEnumerable<T>>>? ItemsAsync { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ExportColumn<T>> Columns { get; set; } = default!;
     [Parameter] public bool Disabled { get; set; }
-    /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
-    [Parameter] public bool AsMenuItem { get; set; }
-    /// <summary>Renders the action as a drop, behind the same check.</summary>
-    [Parameter] public bool AsDrop { get; set; }
-    /// <summary>Renders a bare button for the "Mehr" menu of a rebuilt page, behind the same check.</summary>
-    [Parameter] public bool AsPlain { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _mayExport;

@@ -47,7 +47,7 @@
             @if (_mayWrite || _canShareChildren)
             {
                 <MoreMenu>
-                    <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@nameof(PersonDoc)" ChildId="@doc.Id" />
+                    <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(PersonDoc)" ChildId="@doc.Id" />
                     @if (_mayWrite)
                     {
                         <hr />

@@ -17,8 +17,8 @@
             <a class="knopf zwei" href="/vorgaenge/neu">Neuer Vorgang</a>
         </AuthorizeView>
         <MoreMenu Down="true">
-            <ListExportButton AsPlain="true" T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
-            <SavedViewButton AsPlain="true" BaseRoute="/vorgaenge" Filters="list.Filters" OnApply="list.ApplyViewAsync" />
+            <ListExportButton T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <SavedViewButton BaseRoute="/vorgaenge" Filters="list.Filters" OnApply="list.ApplyViewAsync" />
             <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
                 <a href="/papierkorb?tab=vorgaenge">Papierkorb</a>
             </AuthorizeView>
