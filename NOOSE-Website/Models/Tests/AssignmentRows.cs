@@ -61,6 +61,17 @@ public static class AssignmentRows
         return open == 0 ? $"{first} {second}." : $"{first}, {second}{third}.";
     }
 
+    /// <summary>How many hand-ins wait for the viewer's own points.</summary>
+    public static string Desk(int waiting)
+        => waiting == 1 ? "Eine Abgabe wartet auf deine Punkte." : $"{NumberWords.Start(NumberWords.Of(waiting))} Abgaben warten auf deine Punkte.";
+
+    /// <summary>Hand-ins as short lines that lead to their correction.</summary>
+    public static IReadOnlyList<EntryView> DeskLines(IReadOnlyList<AgentTestRow> rows)
+        => rows.Select(r => new EntryView(r.AgentCodename, RecordEntries.Date(r.CompletedAt!.Value), r.TestTitle,
+                $"Abgegeben am {MonthWords.Moment(r.CompletedAt!.Value)}{(r.TimedOut ? ", als die Zeit abgelaufen war" : string.Empty)}.",
+                TestPages.Grade(r.AssignmentId), Scene: Scenes.Scenes.Figure("umschlag")))
+            .ToList();
+
     public static RowView View(AgentTestRow row, string order, DateTime nowUtc)
     {
         var late = row.IsOverdue(nowUtc);

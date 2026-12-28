@@ -19,7 +19,7 @@
         }
         else
         {
-            <p class="kern">@(_takes ? tests.Sentence(_now) : "Dieses Konto liest nur mit und legt keine Tests ab.")</p>
+            <p class="kern">@(!_takes ? "Dieses Konto liest nur mit und legt keine Tests ab." : _desk.Count > 0 ? $"{tests.Sentence(_now)} {AssignmentRows.Desk(_desk.Count)}" : tests.Sentence(_now))</p>
             @if (tests.Next is { } next)
             {
                 <section class="naechstes" aria-labelledby="naechstes-wort">
@@ -31,11 +31,17 @@
                     </div>
                 </section>
             }
-            else if (TestPages.Offered(TestPages.Grading, User))
+
+            @if (_desk.Count > 0)
             {
-                <div class="taten">
-                    <a class="knopf zwei" href="@TestPages.Of(TestPages.Grading)">Zur Korrektur</a>
-                </div>
+                <section class="wartet" aria-labelledby="wartet-wort">
+                    <h2 class="klein" id="wartet-wort">Wartet auf deine Punkte</h2>
+                    <ShortLines Items="AssignmentRows.DeskLines(_desk.Take(DeskStep).ToList())" />
+                    @if (_desk.Count > DeskStep)
+                    {
+                        <p class="weiter"><a href="@TestPages.Of(TestPages.Grading)">Alle @_desk.Count Abgaben ansehen</a></p>
+                    }
+                </section>
             }
 
             @if (tests.Others.Count > 0 && tests.Done.Count > 0)
@@ -51,18 +57,18 @@
             }
             @if (_lines.Count > 0)
             {
-                <ShortLines @key="@($"{_finished}:{_from}")" Items="_lines.Skip(_from).Take(OwnTests.Step).ToList()" />
+                <ShortLines @key="@($"{_finished}:{_from}")" Items="_lines.Skip(_from).Take(Step).ToList()" />
             }
-            @if (_lines.Count > OwnTests.Step)
+            @if (_lines.Count > Step)
             {
                 <p class="weiter">
                     @if (_from > 0)
                     {
-                        <button type="button" class="leise" @onclick="() => _from -= OwnTests.Step">Vorige zeigen</button>
+                        <button type="button" class="leise" @onclick="() => _from -= Step">Vorige zeigen</button>
                     }
-                    @if (_from + OwnTests.Step < _lines.Count)
+                    @if (_from + Step < _lines.Count)
                     {
-                        <button type="button" class="leise" @onclick="() => _from += OwnTests.Step">@(_lines.Count - _from - OwnTests.Step) weitere zeigen</button>
+                        <button type="button" class="leise" @onclick="() => _from += Step">@(_lines.Count - _from - Step) weitere zeigen</button>
                     }
                 </p>
             }
@@ -75,9 +81,18 @@
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Hand-ins without points; empty for who corrects none.</summary>
+    [Parameter] public IReadOnlyList<AgentTestRow> Waiting { get; set; } = [];
+
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
+    // hand-ins shown beside the own tests
+    private const int DeskStep = 3;
+    // lines of the own list below them
+    private const int BesideStep = 2;
+
     private IDisposable? _column;
+    private IReadOnlyList<AgentTestRow> _desk = [];
     private OwnTests? _tests;
     private IReadOnlyList<EntryView> _lines = [];
     private bool _takes;
@@ -85,6 +100,9 @@
     private int _from;
     private string? _me;
     private DateTime _now = DateTime.UtcNow;
+
+    // both lists fit one screen
+    private int Step => _desk.Count > 0 ? BesideStep : OwnTests.Step;
 
     private Scene Picture => _tests?.Next is { } next ? OwnTests.Picture(next) : Scenes.Figure("haken");
 
@@ -94,11 +112,14 @@
     {
         _column = Shell?.UseColumn(ShellPageState.RecordView);
         _me = User.GetAgentId();
-        // read-only supervision, partners and demo take no tests; the guard would refuse them
-        _takes = User.MayWrite() && User.IsInternalAgent();
+        _takes = TestPages.Takes(User);
         Broadcaster.Modified += OnModified;
         await LoadAsync();
     }
+
+    // nobody corrects the own attempt
+    protected override void OnParametersSet()
+        => _desk = User.MayStaffingWrite() ? Waiting.Where(r => r.AgentId != _me).ToList() : [];
 
     private async Task LoadAsync()
     {

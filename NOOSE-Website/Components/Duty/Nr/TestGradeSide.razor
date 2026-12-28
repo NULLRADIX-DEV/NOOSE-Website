@@ -1,16 +1,11 @@
-@* The way through the answers of a hand-in: a knot each, filters below. Only for who may grade. *@
+@* Which answers of a hand-in are shown, with their numbers. Only for who may grade. *@
 @implements IDisposable
 
 @code {
     /// <summary>Null while the attempt has no evaluation yet.</summary>
     [Parameter] public TestEvaluation? Evaluation { get; set; }
 
-    /// <summary>The open answer; -1 is the overview.</summary>
-    [Parameter] public int At { get; set; } = -1;
-
     [Parameter] public string Filter { get; set; } = TestGradingWords.Everything;
-
-    [Parameter] public EventCallback<int> OnStep { get; set; }
 
     [Parameter] public EventCallback<string> FilterChanged { get; set; }
 
@@ -25,7 +20,7 @@
     protected override void OnParametersSet()
     {
         // publishing redraws the layout, so only on a change
-        var state = $"{At}|{Filter}|{(Evaluation is null ? null : string.Join(',', Evaluation.Items.Select(TestGradingWords.StateOf)))}";
+        var state = $"{Filter}|{(Evaluation is null ? null : string.Join(',', Evaluation.Items.Select(TestGradingWords.StateOf)))}";
         if (state == _shown)
         {
             return;
@@ -48,23 +43,10 @@
                 <li><a href="@TestPages.Of(TestPages.Grading)"><span>Alle Zuweisungen</span></a></li>
             </ul>
         </section>
-        @if (Evaluation is { Items.Count: > 0 } evaluation)
+        @if (Evaluation is { Items.Count: > 1 } evaluation)
         {
             <section class="wahl">
                 <h2>Antworten</h2>
-                <ul>
-                    <li><button type="button" aria-pressed="@(At < 0 ? "true" : "false")" @onclick="() => OnStep.InvokeAsync(-1)"><span>Überblick</span></button></li>
-                </ul>
-                <div class="fragen">
-                    @foreach (var place in TestGradingWords.Places(evaluation, Filter))
-                    {
-                        <button type="button" class="@(evaluation.Items[place].IsGraded ? "da" : null)" aria-current="@(place == At ? "step" : null)"
-                                aria-label="@($"Frage {place + 1}, {TestGradingWords.StateWord(evaluation.Items[place]).ToLowerInvariant()}")" @onclick="() => OnStep.InvokeAsync(place)">@(place + 1)</button>
-                    }
-                </div>
-            </section>
-            <section class="wahl">
-                <h2>Zeigen</h2>
                 <ul>
                     @foreach (var (key, label) in TestGradingWords.Filters)
                     {

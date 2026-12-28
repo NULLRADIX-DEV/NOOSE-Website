@@ -1,4 +1,4 @@
-// The pictures of the tests and the radio plan: the way through the questions, a sandglass, the dial. A point is [x, y, brightness, size].
+// The pictures of the tests and the radio plan: the way through the questions, a corrected sheet, a sandglass, the dial. A point is [x, y, brightness, size].
 import { clamp, mix } from './linien.js';
 
 const TAU = Math.PI * 2;
@@ -65,6 +65,54 @@ export function fragenweg({ stand, current = -1, fertig, wort = 'beantwortet', r
         },
         orte: (w, h) => { const f = form(w, h); return [[w / 2, Math.min(h - (h < 420 ? 74 : 92), f.y + f.rows / 2 * f.dy + (h < 420 ? 0 : 14))]]; },
     }, 'fragenweg', [{ side: 'u wert gross', value: `${fertig} von ${stand.length}`, text: wort }]];
+}
+
+/* ---------- a corrected sheet: an arc per question around the reached sum ---------- */
+// stand per question: r right, t partly, f wrong, o without points yet, n counts for nothing
+export function testbogen({ stand, current = -1, wert, text }) {
+    const n = Math.max(1, stand.length);
+    const step = TAU / n;
+    const gap = Math.min(step * 0.22, 0.07);
+    const from = i => -Math.PI / 2 + step * i + gap / 2;
+    const long = step - gap;
+    const form = (w, h) => {
+        const low = h < 420;
+        const r = Math.min(w * (low ? 0.4 : 0.38), h * (low ? 0.4 : 0.36));
+        return { x: w / 2, y: h * (low ? 0.48 : 0.47), r, thick: r * 0.17 };
+    };
+    return [{
+        kind: 'statistik', current,
+        punkte(w, h) {
+            const f = form(w, h);
+            const out = [];
+            const each = clamp(Math.floor(5600 / n), 40, 620);
+            const put = (angle, far, light, size) => out.push([f.x + Math.cos(angle) * far, f.y + Math.sin(angle) * far, light, size]);
+            for (let i = 0; i < stand.length; i++) {
+                const start = from(i);
+                const here = i === current;
+                const [inner, outer] = [f.r - f.thick / 2, f.r + f.thick / 2];
+                // the filled part of the arc, the rest is its outline
+                const full = { r: 1, t: 0.5 }[stand[i]] ?? 0;
+                for (let k = 0; k < each * full; k++) put(start + long * full * noise(i * 977 + k), mix(inner, outer, noise(i * 491 + k + 0.5)), 0.45 + 0.5 * noise(k), 1.8);
+                if (full < 1 && stand[i] !== 'n') {
+                    const line = Math.max(6, Math.floor(each * 0.16));
+                    for (let k = 0; k < line; k++) for (const far of [inner, outer]) put(start + long * k / (line - 1), far, 0.55, 1.5);
+                    for (let k = 0; k < 7; k++) for (const at of [start, start + long]) put(at, mix(inner, outer, k / 6), 0.55, 1.5);
+                }
+                if (stand[i] === 'n') for (let k = 0; k < 14; k++) put(start + long * k / 13, f.r, 0.35, 1.5);
+                // what waits for points carries a bright knot outside the ring
+                if (stand[i] === 'o') out.push(...disc(f.x + Math.cos(start + long / 2) * (outer + f.r * 0.12), f.y + Math.sin(start + long / 2) * (outer + f.r * 0.12), clamp(f.r * long * 0.14, 3, f.r * 0.05), 90, 1, 1.9));
+                if (here) for (let k = 0; k < 90; k++) for (const far of [inner - 6, outer + 6]) put(start - gap / 4 + (long + gap / 2) * k / 89, far, 1, 1.9);
+            }
+            return out;
+        },
+        orte: (w, h) => { const f = form(w, h); return [[f.x, f.y]]; },
+        treffer(x, y, w, h) {
+            const f = form(w, h);
+            if (Math.abs(Math.hypot(x - f.x, y - f.y) - f.r) > f.thick) return -1;
+            return Math.floor(((Math.atan2(y - f.y, x - f.x) + Math.PI / 2 + TAU) % TAU) / step) % stand.length;
+        },
+    }, 'testbogen', [{ side: 'mittig wert gross summe-wort', value: wert, text }]];
 }
 
 /* ---------- a sandglass: the minutes wait above ---------- */
@@ -134,4 +182,4 @@ export function skala({ marken, stelle, wert, name }) {
     }, 'skala', [{ side: 'mittig wert gross', value: wert, text: name }]];
 }
 
-export const PRUEFUNG = { fragenweg, sanduhr, skala };
+export const PRUEFUNG = { fragenweg, testbogen, sanduhr, skala };

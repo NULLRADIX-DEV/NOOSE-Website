@@ -45,6 +45,25 @@ public static class TestGradingWords
     public static IReadOnlyList<int> Places(TestEvaluation evaluation, string filter)
         => Enumerable.Range(0, evaluation.Items.Count).Where(i => filter == Everything || StateOf(evaluation.Items[i]) == filter).ToList();
 
+    /// <summary>The same places with those of <paramref name="first"/> before the others.</summary>
+    /// <param name="first">Questions that waited for points when the page opened, so none jumps away while it gets them.</param>
+    /// <param name="kept">A question that stays although the filter no longer lets it through.</param>
+    public static (IReadOnlyList<int> First, IReadOnlyList<int> Then) Split(TestEvaluation evaluation, string filter, IReadOnlySet<string> first, string? kept = null)
+    {
+        var shown = Enumerable.Range(0, evaluation.Items.Count)
+            .Where(i => filter == Everything || StateOf(evaluation.Items[i]) == filter || evaluation.Items[i].QuestionId == kept)
+            .ToLookup(i => first.Contains(evaluation.Items[i].QuestionId));
+        return (shown[true].ToList(), shown[false].ToList());
+    }
+
+    /// <summary>The points at the end of a line.</summary>
+    public static string PointsWord(TestEvaluationItem item) => item switch
+    {
+        { Points: 0 } => "zählt nicht",
+        { IsGraded: false } => $"bis {item.Points}",
+        _ => $"{item.AwardedPoints} von {item.Points}",
+    };
+
     /// <summary>The next answer without points behind this one, from the start again at the end; -1 without any.</summary>
     public static int NextOpen(TestEvaluation evaluation, int at)
     {
@@ -107,12 +126,6 @@ public static class TestGradingWords
         new("Korrigiert von", evaluation.GradedAt is null ? null : evaluation.GradedByName),
         new("Korrigiert am", evaluation.GradedAt is { } graded ? MonthWords.Moment(graded) : null),
     ];
-
-    /// <summary>The answers without points as lines, their places beside them.</summary>
-    public static IReadOnlyList<(int Place, EntryView Line)> OpenLines(TestEvaluation evaluation)
-        => Places(evaluation, Open).Select(i => (i, new EntryView(evaluation.Items[i].Prompt, $"Frage {i + 1}",
-                evaluation.Items[i].Points == 1 ? "1 Punkt" : $"{evaluation.Items[i].Points} Punkte")))
-            .ToList();
 
     // once time was granted the span also covers the hours the attempt sat expired, so nothing to compare with
     private static string? Duration(ITestAttempt attempt)

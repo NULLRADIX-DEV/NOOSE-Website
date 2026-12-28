@@ -62,7 +62,8 @@ export function showActiveHit(dialog) {
 
 // scrolls an element into view (smooth, below the fixed app bar via scroll-margin)
 export function scrollToElement(element) {
-    element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.nr.calm');
+    element?.scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' });
 }
 
 // keyboard shortcuts; the browser only recognises the sequence, C# decides what it means

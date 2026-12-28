@@ -15,13 +15,17 @@ public static class TestPages
 
     private static readonly (string Tab, string Label, Func<ClaimsPrincipal, bool> Open)[] All =
     [
-        (Mine, "Meine Tests", _ => true),
+        // who takes none and corrects none still gets a page that says so
+        (Mine, "Meine Tests", u => Takes(u) || !u.MayStaffing()),
         // the services answer the Administration and the supervision only
         (Grading, "Korrektur", u => u.MayStaffing()),
         (Catalog, "Katalog", u => u.MayStaffing()),
     ];
 
     public static IReadOnlyList<string> Tabs { get; } = All.Select(p => p.Tab).ToList();
+
+    /// <summary>Mirrors <c>RequireTestTaker</c>: read-only supervision, partners and demo take no tests.</summary>
+    public static bool Takes(ClaimsPrincipal user) => user.MayWrite() && user.IsInternalAgent();
 
     public static string Of(string tab) => tab == Mine ? Address : $"{Address}?tab={tab}";
 
@@ -33,8 +37,9 @@ public static class TestPages
     public static bool Offered(string tab, ClaimsPrincipal user)
         => !user.IsPartner() && All.Any(p => p.Tab == tab && p.Open(user));
 
-    /// <summary>The page of a <c>?tab=</c> value; unknown or forbidden ones give the own tests.</summary>
-    public static string Known(string? tab, ClaimsPrincipal user) => tab is not null && Offered(tab, user) ? tab : Mine;
+    /// <summary>The page of a <c>?tab=</c> value; without a known one the first page this account can do something on.</summary>
+    public static string Known(string? tab, ClaimsPrincipal user)
+        => tab is not null && Offered(tab, user) ? tab : Offered(Mine, user) || user.IsPartner() ? Mine : Grading;
 
     public static IReadOnlyList<SideLink> Pages(string current, ClaimsPrincipal user, IReadOnlyDictionary<string, int>? counts = null)
         => All.Where(p => Offered(p.Tab, user))

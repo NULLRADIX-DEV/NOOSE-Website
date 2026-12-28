@@ -28,10 +28,6 @@ public static class ExamScenes
     public static Scene Gate(int? minutes)
         => minutes is { } limit ? Drawing("sanduhr", ("minuten", limit)) : Scenes.Figure("stift");
 
-    /// <summary>One knot per answer of a hand-in, the ones with points full.</summary>
-    public static Scene Graded(IReadOnlyList<bool> done, int current)
-        => Drawing("fragenweg", ("stand", done.Select(d => d ? 1 : 0).ToArray()), ("current", current), ("fertig", done.Count(d => d)), ("wort", "bewertet"));
-
     /// <summary>The dial with a mark per frequency, turned to one of them.</summary>
     /// <param name="marks">Places of all frequencies from 0 to 1000, null where a text is no number.</param>
     public static Scene Dial(IReadOnlyList<int?> marks, int? at, string frequency, string label)

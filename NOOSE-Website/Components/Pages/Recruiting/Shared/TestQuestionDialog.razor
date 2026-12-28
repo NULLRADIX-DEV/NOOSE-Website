@@ -25,15 +25,15 @@
             {
                 case TestQuestionType.MultipleChoice:
                     <p class="zeig">Antworten</p>
-                    <p class="muted">Der Haken links markiert die richtigen. Enter legt die nächste an.</p>
+                    <p class="muted">Der Haken links markiert die richtigen, sie stehen weiß da. Enter legt die nächste an.</p>
                     @for (var i = 0; i < _input.Options.Count; i++)
                     {
                         var index = i;
                         var option = _input.Options[index];
-                        <div class="reihe" @key="option">
-                            <label>
-                                <input type="checkbox" checked="@option.IsCorrect" @onchange="() => ToggleCorrect(option)" />
-                                Richtig
+                        <div class="reihe antwortzeile @(option.IsCorrect ? "gilt" : null)" @key="option">
+                            <label class="schluessel">
+                                <input type="checkbox" checked="@option.IsCorrect" aria-label="@($"Antwort {index + 1} ist richtig")" @onchange="() => ToggleCorrect(option)" />
+                                <DotSign Kind="@(option.IsCorrect ? DotSign.Sign.Check : DotSign.Sign.Open)" /> Richtig
                             </label>
                             <input class="feld" @ref="_optionFields[option]" autocomplete="off" maxlength="500"
                                    aria-label="@($"Antwort {index + 1}")" placeholder="@($"Antwort {index + 1}")"

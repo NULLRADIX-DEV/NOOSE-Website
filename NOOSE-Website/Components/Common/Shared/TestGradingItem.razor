@@ -3,24 +3,13 @@
 <div class="gruppe hoch">
     <span class="t">@Number. @Item.Prompt</span>
     <p class="muted">@Meta</p>
-    @if (Item is { Type: TestQuestionType.MultipleChoice, Options: { Count: > 0 } choices })
+    @if (AnswerMarks.Of(Item) is { Count: > 0 } marks)
     {
-        @foreach (var o in choices)
+        @if (AnswerMarks.Verdict(marks) is { } verdict)
         {
-            <p class="lead zitat">@(o.Ticked ? "Angekreuzt" : "Nicht angekreuzt"): @o.Label@OptionWord(o)</p>
+            <p class="urteilssatz">@verdict</p>
         }
-        @if (!choices.Any(o => o.Ticked))
-        {
-            <p class="muted">Nichts angekreuzt.</p>
-        }
-    }
-    else if (Item.Type == TestQuestionType.YesNo)
-    {
-        <p class="lead zitat">Antwort: @(string.IsNullOrWhiteSpace(Item.AnswerText) ? "keine" : Item.AnswerText)</p>
-        @if (Item.CorrectAnswer is not null)
-        {
-            <p class="muted">Lösung: @Item.CorrectAnswer</p>
-        }
+        <AnswerKey Marks="marks" Label="@($"Antworten auf Frage {Number}")" />
     }
     else
     {
@@ -62,12 +51,4 @@
         $"{Item.AwardedPoints} von {Item.Points} Punkten",
         Item.ManualPoints is not null ? "von Hand bewertet" : null,
     }.Where(x => !string.IsNullOrWhiteSpace(x)));
-
-    private static string OptionWord(TestEvaluationOption o) => (o.Ticked, o.IsCorrect) switch
-    {
-        (true, true) => ", richtig",
-        (true, false) => ", falsch",
-        (false, true) => ", fehlt",
-        _ => string.Empty,
-    };
 }

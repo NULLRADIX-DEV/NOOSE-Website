@@ -1,0 +1,79 @@
+@* What came back for one question, what would have been right and the points. Only for who may grade. *@
+
+<div class="loesung">
+    @if (_marks.Count > 0)
+    {
+        @if (_verdict is not null)
+        {
+            <p class="urteilssatz">@_verdict</p>
+        }
+        <AnswerKey Marks="_marks" Label="@($"Antworten auf Frage {Number}")" />
+    }
+    else
+    {
+        <div class="gegenueber">
+            <section>
+                <h3 class="klein">Antwort</h3>
+                <p class="brief @(string.IsNullOrWhiteSpace(Item.AnswerText) ? "muted" : null)">@(string.IsNullOrWhiteSpace(Item.AnswerText) ? "Keine Antwort." : Item.AnswerText)</p>
+            </section>
+            <section>
+                <h3 class="klein">Lösung</h3>
+                @if (Item.MatchedKeywords.Count + Item.MissedKeywords.Count > 0)
+                {
+                    <ul class="stichworte">
+                        @foreach (var word in Item.MatchedKeywords)
+                        {
+                            <li class="da"><DotSign Kind="DotSign.Sign.Check" /> <span>@word</span> <span class="w">kommt vor</span></li>
+                        }
+                        @foreach (var word in Item.MissedKeywords)
+                        {
+                            <li><DotSign Kind="DotSign.Sign.Open" /> <span>@word</span> <span class="w">fehlt</span></li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="muted">@(Item.CorrectAnswer is { Length: > 0 } right ? right : Item.Points == 0 ? "Diese Frage zählt nicht." : "Keine Schlagwörter hinterlegt, die Punkte kommen von Hand.")</p>
+                }
+            </section>
+        </div>
+    }
+    @if (_marks.Count > 0 && _marks.All(m => m.Right is null) && Item.Points > 0)
+    {
+        <p class="muted">Zu dieser Frage ist keine Lösung hinterlegt.</p>
+    }
+    @if (Editable && Item.Points > 0)
+    {
+        <div class="vergabe">
+            <h3 class="klein">Punkte</h3>
+            <PointsPicker Item="Item" Number="Number" Busy="Busy" OnSetPoints="OnSetPoints" />
+        </div>
+    }
+    @if (Notes.Length > 0)
+    {
+        <p class="muted small">@Notes</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    private IReadOnlyList<AnswerMark> _marks = [];
+    private string? _verdict;
+
+    private string Notes => string.Join(" ", new[]
+    {
+        string.IsNullOrWhiteSpace(Item.Category) ? null : $"Kategorie {Item.Category}.",
+        Item.ManualPoints is null ? null : "Von Hand bewertet.",
+    }.Where(n => n is not null));
+
+    protected override void OnParametersSet()
+    {
+        _marks = AnswerMarks.Of(Item);
+        _verdict = AnswerMarks.Verdict(_marks);
+    }
+}

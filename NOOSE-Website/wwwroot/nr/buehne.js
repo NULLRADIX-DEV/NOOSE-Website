@@ -273,7 +273,11 @@ function stageFor(root) {
         number.hidden = !scene?.ring;
         if (scene?.ring) {
             number.textContent = scene.count;
-            [number.style.left, number.style.top, number.style.fontSize] = [`${scene.ring[0]}px`, `${scene.ring[1]}px`, `${scene.ring[2] * 0.85}px`];
+            const [x, y, radius] = scene.ring;
+            [number.style.left, number.style.top, number.style.fontSize] = [`${x}px`, `${y}px`, `${radius * 0.85}px`];
+            // a longer figure gets smaller and stays inside its ring
+            const wide = number.offsetWidth;
+            if (wide > radius * 1.55) number.style.fontSize = `${radius * 0.85 * radius * 1.55 / wide}px`;
         }
         place();
     }

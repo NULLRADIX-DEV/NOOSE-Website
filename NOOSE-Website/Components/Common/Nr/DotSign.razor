@@ -1,0 +1,30 @@
+@* A small sign drawn out of dots in the colour of the text beside it; the word always stands there as well. *@
+
+<svg class="punktzeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    @foreach (var (x, y) in Drawings[Kind])
+    {
+        <circle cx="@x" cy="@y" r="2" />
+    }
+</svg>
+
+@code {
+    public enum Sign
+    {
+        Check,
+        Cross,
+        Half,
+        Open,
+        Rest,
+    }
+
+    [Parameter, EditorRequired] public Sign Kind { get; set; }
+
+    private static readonly IReadOnlyDictionary<Sign, (int X, int Y)[]> Drawings = new Dictionary<Sign, (int X, int Y)[]>
+    {
+        [Sign.Check] = [(2, 13), (5, 16), (8, 19), (11, 16), (14, 12), (17, 8), (20, 4)],
+        [Sign.Cross] = [(4, 4), (8, 8), (12, 12), (16, 16), (20, 20), (20, 4), (16, 8), (8, 16), (4, 20)],
+        [Sign.Half] = [(12, 3), (6, 5), (3, 11), (5, 17), (12, 21), (12, 9), (12, 15), (8, 12)],
+        [Sign.Open] = [(12, 3), (18, 6), (21, 12), (18, 18), (12, 21), (6, 18), (3, 12), (6, 6)],
+        [Sign.Rest] = [(5, 12), (12, 12), (19, 12)],
+    };
+}

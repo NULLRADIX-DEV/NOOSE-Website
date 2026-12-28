@@ -98,7 +98,7 @@ else
                         {
                             var (question, number) = shown[i];
                             <Entry @key="question.Question.Id" Item="ApplicationProcess.PoolQuestion(question, number)" Index="i"
-                                   Still="!_canWrite" OnPick="() => EditAsync(question, number)"
+                                   Still="!_canWrite" OnPick="() => EditAsync(question, number)" Below="Key(question)"
                                    Tools="@(_canWrite ? Tools(question, number) : null)" />
                         }
                     </ul>
@@ -263,6 +263,18 @@ else
                 }
             </div>
         }
+    };
+
+    // the right answer shows without a click
+    private static RenderFragment? Key(TestQuestionEdit question)
+    {
+        var marks = AnswerMarks.Of(question);
+        return marks.Count == 0 ? null : Marked(marks);
+    }
+
+    private static RenderFragment Marked(IReadOnlyList<AnswerMark> marks) => __builder =>
+    {
+        <AnswerKey Marks="marks" Flat="true" />
     };
 
     private RenderFragment Tools(TestQuestionEdit question, int number) => __builder =>

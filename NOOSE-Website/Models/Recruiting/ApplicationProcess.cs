@@ -115,7 +115,7 @@ public static class ApplicationProcess
         _ => "Freitext",
     };
 
-    /// <summary>One question of the pool, the answer key included.</summary>
+    /// <summary>One question of the pool; its possible answers stand below it as <see cref="AnswerMarks"/>.</summary>
     public static EntryView PoolQuestion(TestQuestionEdit edit, int number)
     {
         var q = edit.Question;
@@ -141,16 +141,8 @@ public static class ApplicationProcess
         var q = edit.Question;
         switch (q.Type)
         {
-            case TestQuestionType.MultipleChoice:
-                var right = edit.Options.Where(o => o.IsCorrect).Select(o => o.Label).ToList();
-                var wrong = edit.Options.Where(o => !o.IsCorrect).Select(o => o.Label).ToList();
-                return string.Join(" ", new[]
-                {
-                    right.Count == 0 ? null : $"Richtig: {string.Join(", ", right)}.",
-                    wrong.Count == 0 ? null : $"Falsch: {string.Join(", ", wrong)}.",
-                }.Where(x => x is not null));
-            case TestQuestionType.YesNo:
-                return q.CorrectYesNo is { } yes ? $"Richtig: {(yes ? "Ja" : "Nein")}." : string.Empty;
+            case TestQuestionType.MultipleChoice or TestQuestionType.YesNo:
+                return string.Empty;
             default:
                 var words = TestGrading.SplitKeywords(q.Keywords);
                 if (words.Count == 0)

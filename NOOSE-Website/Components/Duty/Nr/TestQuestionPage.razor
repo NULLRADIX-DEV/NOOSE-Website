@@ -28,6 +28,7 @@
                             <input type="@(q.AllowMultiple ? "checkbox" : "radio")" name="antwort" data-wahl="@number" checked="@choice.Picked"
                                    @onchange="e => PickAsync(q, choice.Key, e)" />
                             <span class="t">@choice.Label</span>
+                            <span class="wahlwort" aria-hidden="true">Gewählt</span>
                             @if (number < 10)
                             {
                                 <kbd aria-hidden="true">@number</kbd>
