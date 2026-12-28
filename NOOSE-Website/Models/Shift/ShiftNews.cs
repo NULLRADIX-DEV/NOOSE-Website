@@ -61,7 +61,7 @@ public static class ShiftNews
                     $"Zuletzt am {MonthWords.Moment(c.LastAtUtc)}{(string.IsNullOrWhiteSpace(c.LastAuthor) ? null : $" von {c.LastAuthor}")}.",
                     $"/taskforces/{c.TaskforceId}?tab=chat", Scene: Scenes.Scenes.Group(null))))))
             .Concat(watched.Where(w => w.Notice is not null).Select(w => (w.Notice!.CreatedAt, Line: new ShiftLine($"w:{w.Notice.Id}",
-                new EntryView(w.Display, RecordEntries.Date(w.Notice.CreatedAt), w.Type is { } type ? RecordTypeDisplay.Name(type) : "Geändert",
+                new EntryView(RecordNames.Short(w.Display), RecordEntries.Date(w.Notice.CreatedAt), w.Type is { } type ? RecordTypeDisplay.Name(type) : "Geändert",
                     $"Geändert am {MonthWords.Moment(w.Notice.CreatedAt)}.", Scene: Scenes.Scenes.Figure("auge")), w.Notice))))
             .OrderByDescending(x => x.CreatedAt)
             .Select(x => x.Line)
@@ -75,7 +75,7 @@ public static class ShiftNews
                     $"{k.Role}, {k.CaseNumber}, zuletzt am {MonthWords.Local(k.ReferenceUtc).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}.",
                     k.Href, k.Level == RecencyLevel.Stale, Scenes.Scenes.Figure("wieder"))))
             .Concat(watched.Where(w => w.Notice is null).Select((w, i) => new ShiftLine($"f:{i}:{w.Href}",
-                new EntryView(w.Display, "Beobachtet", w.Type is { } type ? RecordTypeDisplay.Name(type) : null,
+                new EntryView(RecordNames.Short(w.Display), "Beobachtet", w.Type is { } type ? RecordTypeDisplay.Name(type) : null,
                     $"Du folgst der Akte {ListWording.Since(w.FollowedAt, DateTime.UtcNow)}.", w.Href, Scene: Scenes.Scenes.Figure("auge")))))
             .ToList();
 

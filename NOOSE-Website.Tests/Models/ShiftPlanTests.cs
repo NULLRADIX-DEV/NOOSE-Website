@@ -101,6 +101,10 @@ public sealed class ShiftPlanTests
         Assert.Equal(2, path.Data["current"]);
         Assert.Equal(0, plan.Path().Data!["current"]);
         Assert.Equal(["14.12.", "Heute", "20.12."], path.Labels!.Select(l => l.Text));
+        // one label for a day, unless its second thing is lit
+        var day = Plan([Job("a", 1), Job("b", 1), Job("c", 1)]);
+        Assert.Equal(["16.12.", "", ""], day.Path().Labels!.Select(l => l.Text));
+        Assert.Equal(["16.12.", "", "16.12."], day.Path(day.Things[2]).Labels!.Select(l => l.Text));
     }
 
     [Fact]

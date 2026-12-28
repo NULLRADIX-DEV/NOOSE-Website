@@ -31,7 +31,7 @@ else if (Whole)
     <section class="kapitel seite" data-k="0" data-szene="@Scenes.Figure("schrift").ToAttribute()">
         <article class="lesen aushang">
             <h1 class="mittel">@view.Activity.Title</h1>
-            <p class="stand">Am @MonthWords.Moment(view.Activity.ActivityDate) von @view.OwnerName</p>
+            <p class="stand">Am @MonthWords.Moment(view.Activity.ActivityDate) von @ActivityRecord.Owner(view.OwnerName)</p>
             @if (string.IsNullOrWhiteSpace(view.Activity.ContentHtml))
             {
                 <p class="muted">Keine Beschreibung.</p>

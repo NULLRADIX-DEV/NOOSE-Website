@@ -22,6 +22,9 @@ public static class ShiftScenes
                 ["done"] = 0,
                 ["current"] = Math.Clamp(current, 0, shown.Count - 1),
             },
-            shown.Select((knot, i) => new SceneLabel($"neben {(i % 2 == 1 ? "u" : "o")}", knot)).ToList());
+            // things of one day share one label, the lit one always has its own
+            shown.Select((knot, i) => i > 0 && i != current && knot == shown[i - 1]
+                ? new SceneLabel("still", string.Empty)
+                : new SceneLabel($"neben {(i % 2 == 1 ? "u" : "o")}", knot)).ToList());
     }
 }

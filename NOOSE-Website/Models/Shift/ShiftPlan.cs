@@ -137,7 +137,7 @@ public sealed class ShiftPlan
     {
         var day = MeetingTime.Day(item.DueAt);
         var (pressure, when) = Press(day, today);
-        return new ShiftThing(ShiftThingKind.Followup, item.Id, item.Display, item.Href ?? FollowupPlanRules.Route, pressure, day, when,
+        return new ShiftThing(ShiftThingKind.Followup, item.Id, RecordNames.Short(item.Display), item.Href ?? FollowupPlanRules.Route, pressure, day, when,
             note, 1);
     }
 
@@ -162,7 +162,8 @@ public sealed class ShiftPlan
             ? (ShiftPressure.Late, "Die Frist ist abgelaufen")
             : day == today ? (ShiftPressure.Today, $"Bis heute, {MonthWords.Local(entry.DueAt!.Value).ToString("HH:mm", CultureInfo.InvariantCulture)}")
             : (ShiftPressure.Waiting, day is { } later ? $"Frist {Until(later, today)}" : $"Offen {ListWording.Since(entry.Since, nowUtc)}");
-        return new ShiftThing(entry.IsRegulation ? ShiftThingKind.Paragraph : ShiftThingKind.Notice, entry.Id, entry.Title, entry.Href,
+        return new ShiftThing(entry.IsRegulation ? ShiftThingKind.Paragraph : ShiftThingKind.Notice, entry.Id,
+            entry.IsRegulation ? entry.Title.Replace(" · ", ", ", StringComparison.Ordinal) : entry.Title, entry.Href,
             pressure, day, when,
             entry.IsRegulation ? "Ein Absatz der Dienstverordnung." : entry.Important ? "Ein wichtiger Aushang." : "Ein Aushang am Schwarzen Brett.",
             entry.IsRegulation || entry.Important ? 2 : 1);

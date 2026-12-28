@@ -1,4 +1,5 @@
 using System.Globalization;
+using NOOSE_Website.Models.Analysis;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services;
@@ -24,12 +25,12 @@ public static class ShiftWording
             var today = things.Count(t => t.Pressure == ShiftPressure.Today);
             return today > 0
                 ? $"{Upper(Things(today))} heute fällig, überfällig ist nichts."
-                : $"Nichts ist überfällig, {(others == 1 ? "eine Sache steht" : $"{ListWording.Count(others)} Dinge stehen")} noch an.";
+                : $"Nichts ist überfällig, {(others == 1 ? "eine Sache steht" : $"{NumberWords.Of(others)} Dinge stehen")} noch an.";
         }
         var clauses = new List<string>();
         if (running > 0)
         {
-            clauses.Add(running == 1 ? "ein Test läuft" : $"{ListWording.Count(running)} Tests laufen");
+            clauses.Add(running == 1 ? "ein Test läuft" : $"{NumberWords.Of(running)} Tests laufen");
         }
         if (late.Count > 0)
         {
@@ -39,7 +40,7 @@ public static class ShiftWording
         {
             0 => news == 0 ? "sonst ist alles ruhig" : News(news),
             1 => "eine weitere Sache wartet",
-            _ => $"{ListWording.Count(others)} weitere Dinge warten",
+            _ => $"{NumberWords.Of(others)} weitere Dinge warten",
         };
         return $"{Upper(string.Join(" und ", clauses))}, {after}.";
     }
@@ -65,7 +66,7 @@ public static class ShiftWording
         {
             (0, _) => null,
             (1, 0) => "Die Akte, die du führst, ist aktuell.",
-            (_, 0) => $"Alle {ListWording.Count(kept.Count)} Akten, die du führst, sind aktuell.",
+            (_, 0) => $"Alle {NumberWords.Of(kept.Count)} Akten, die du führst, sind aktuell.",
             (1, _) => "Die Akte, die du führst, braucht dich.",
             (_, 1) => $"Eine von {kept.Count} Akten, die du führst, braucht dich.",
             _ => $"{aging} von {kept.Count} Akten, die du führst, brauchen dich.",
@@ -73,9 +74,9 @@ public static class ShiftWording
     }
 
     private static string News(int count)
-        => count == 1 ? "eine Neuigkeit wartet auf dich" : $"{ListWording.Count(count)} Neuigkeiten warten auf dich";
+        => count == 1 ? "eine Neuigkeit wartet auf dich" : $"{NumberWords.Of(count)} Neuigkeiten warten auf dich";
 
-    private static string Things(int count) => count == 1 ? "eine Sache ist" : $"{ListWording.Count(count)} Dinge sind";
+    private static string Things(int count) => count == 1 ? "eine Sache ist" : $"{NumberWords.Of(count)} Dinge sind";
 
     private static string Nouns(IReadOnlyList<ShiftThing> things)
     {
@@ -96,7 +97,7 @@ public static class ShiftWording
             ShiftThingKind.Test => ("ein Test", "Tests"),
             _ => ("eine Bestätigung", "Bestätigungen"),
         };
-        return count == 1 ? one : $"{ListWording.Count(count)} {many}";
+        return count == 1 ? one : $"{NumberWords.Of(count)} {many}";
     }
 
     private static string Upper(string text) => char.ToUpper(text[0], DashboardWording.Culture) + text[1..];

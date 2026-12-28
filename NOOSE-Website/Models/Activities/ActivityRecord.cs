@@ -73,16 +73,18 @@ public static class ActivityRecord
 
     public static string AddressOf(string id) => $"{Address}/{Uri.EscapeDataString(id)}";
 
+    public static string Owner(string name) => name is "" or "—" ? "unbekannt" : name;
+
     public static string OrgHref(AgentActivityOrgRef org)
         => $"{(org.TargetType == nameof(Faction) ? "/fraktionen" : "/personengruppen")}/{Uri.EscapeDataString(org.TargetId)}";
 
     public static RowView View(ActivityListRow row, bool grouped)
-        => new(row.Id, AddressOf(row.Id), row.Title, MonthWords.Day(row.ActivityDate), row.OwnerName, null, row.Kind, false,
+        => new(row.Id, AddressOf(row.Id), row.Title, MonthWords.Day(row.ActivityDate), Owner(row.OwnerName), null, row.Kind, false,
             grouped ? MonthWords.Month(row.ActivityDate) : null, Picture(row.Orgs, -1),
             new PreviewView(row.Title, null,
             [
                 ("Wann", MonthWords.Moment(row.ActivityDate)),
-                ("Agent", row.OwnerName),
+                ("Agent", Owner(row.OwnerName)),
                 ("Akten", string.Join(", ", row.Orgs.Select(o => o.DisplayName))),
             ]));
 
@@ -123,7 +125,7 @@ public static class ActivityRecord
     public static IReadOnlyList<FactView> Facts(AgentActivityDetailView view)
         =>
         [
-            new("Agent", view.OwnerName),
+            new("Agent", Owner(view.OwnerName)),
             new("Wann", MonthWords.Moment(view.Activity.ActivityDate)),
             new("Art", view.Activity.Kind),
         ];
