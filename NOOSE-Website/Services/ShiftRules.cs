@@ -25,7 +25,7 @@ public static class ShiftRules
     /// <summary>Follow-ups due within this span count as upcoming.</summary>
     public static readonly TimeSpan UpcomingFollowups = TimeSpan.FromDays(7);
 
-    /// <summary>Rows per list; the tile still counts all of them.</summary>
+    /// <summary>Notices read per kind; the number behind a topic still counts all of them.</summary>
     public const int ListCap = 10;
 
     /// <summary>Records a look at the page and returns the window it shows.</summary>
@@ -65,9 +65,9 @@ public static class ShiftRules
     {
         var rows = paragraphs
             .Select(p => new ShiftAcknowledgment($"/dienstverordnung/absatz/{p.ParagraphId}", p.Label,
-                Important: true, IsRegulation: true, p.Since, DueAt: null))
+                Important: true, IsRegulation: true, p.Since, DueAt: null, p.ParagraphId))
             .Concat(board.Select(b => new ShiftAcknowledgment($"/brett/{b.AnnouncementId}", b.Title,
-                b.Important, IsRegulation: false, b.CreatedAt, b.DueAt)));
+                b.Important, IsRegulation: false, b.CreatedAt, b.DueAt, b.AnnouncementId)));
         // paragraphs are listed first, so the stable sort keeps them ahead on equal waiting time
         return rows
             .OrderByDescending(r => r.IsRegulation || r.Important)
