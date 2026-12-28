@@ -106,6 +106,74 @@ public sealed class DocumentServiceTests
         Assert.Equal(new[] { "none" }, result.Select(d => d.Id).ToArray());
     }
 
+    // ---- GetOpeningsAsync --------------------------------------------------
+
+    /// <summary>The start of a text is shown to exactly the people whose list names the document.</summary>
+    [Theory]
+    [InlineData("trainee")]
+    [InlineData("leadership")]
+    [InlineData("supervision")]
+    [InlineData("demo")]
+    [InlineData("partner")]
+    public async Task GetOpeningsAsync_ShowsWhatTheListShows(string viewer)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("open"));
+            db.Documents.Add(Doc("shared"));
+            db.Documents.Add(Doc("sharedButLeadership", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
+            db.Documents.Add(Doc("leadership", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
+            db.Documents.Add(Doc("sap", configure: d => d.SecrecyLevel = DocumentClassification.Sap));
+            db.PartnerShares.Add(new PartnerShare { Id = "s1", EntityType = nameof(Document), EntityId = "shared", Agency = PartnerAgency.DoJ });
+            db.PartnerShares.Add(new PartnerShare { Id = "s2", EntityType = nameof(Document), EntityId = "sharedButLeadership", Agency = PartnerAgency.DoJ });
+            db.SaveChanges();
+        }
+        var user = viewer switch
+        {
+            "trainee" => Junior(),
+            "leadership" => Leader(),
+            "supervision" => ReadOnlySupervisor(),
+            "demo" => ClaimsPrincipalBuilder.Agent("demo").WithRank(Rank.Director).AsDemo().Build(),
+            _ => Partner("p1"),
+        };
+        var svc = NewService(ctx);
+        var scope = DocumentViewerScope.From(user);
+
+        var listed = await svc.GetListAsync(scope, partnerAgency: user.GetPartnerAgency(), partnerAgentId: user.GetAgentId());
+        var openings = await svc.GetOpeningsAsync(["open", "shared", "sharedButLeadership", "leadership", "sap", "gone"], scope,
+            partnerAgency: user.GetPartnerAgency(), partnerAgentId: user.GetAgentId());
+
+        Assert.Equal(listed.Select(d => d.Id).Order(StringComparer.Ordinal), openings.Keys.Order(StringComparer.Ordinal));
+        Assert.DoesNotContain("sap", openings.Keys);
+        if (viewer == "partner")
+        {
+            Assert.Equal("shared", Assert.Single(openings).Key);
+        }
+        if (viewer == "trainee")
+        {
+            Assert.DoesNotContain("leadership", openings.Keys);
+        }
+    }
+
+    [Fact]
+    public async Task GetOpeningsAsync_CutsLongTexts_AndAsksOnlyForTheRowsOfThePage()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("long", configure: d => d.ContentHtml = $"<p>{new string('x', 9000)}</p>"));
+            db.Documents.Add(Doc("other"));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        var openings = await svc.GetOpeningsAsync(["long"], PrivilegedScope());
+
+        Assert.Equal(4000, Assert.Single(openings).Value.Length);
+        Assert.Empty(await svc.GetOpeningsAsync([], PrivilegedScope()));
+    }
+
     [Fact]
     public async Task GetListAsync_TruScope_SeesTruDocs()
     {
