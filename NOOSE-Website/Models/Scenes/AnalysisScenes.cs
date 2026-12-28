@@ -122,6 +122,10 @@ public static class AnalysisScenes
         => Draw("glaeser", ("glaeser", glasses.Select(g => new object[] { g.Name, g.Used, g.Limit }).ToList()), ("current", current),
             ("von", First(from)));
 
+    /// <summary>A glass per name with what is left of its limit; one who took too much holds an empty one.</summary>
+    public static Scene Left(IReadOnlyList<(string Name, double Used, double Limit)> glasses, int current = -1)
+        => Glasses(glasses.Select(g => (g.Name, Math.Max(0, g.Limit - g.Used), g.Limit)).ToList(), current);
+
     /// <summary>A row of heads per name, or one head per name as large as its figure.</summary>
     public static Scene Heads(IReadOnlyList<ScenePart> rows, bool sized, int current = -1, int from = 0)
         => Draw("koepfe", ("reihen", rows.Select(Group).ToList()), ("gross", sized ? true : null), ("current", current), ("von", First(from)));

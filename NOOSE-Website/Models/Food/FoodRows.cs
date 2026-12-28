@@ -57,7 +57,8 @@ public static class FoodRows
         var granted = r.FoodApproved is null && r.DrinkApproved is null ? string.Empty : NumberWords.Start(FoodRecord.Pieces(r.FoodApproved ?? 0, r.DrinkApproved ?? 0));
         return new RowView(r.Id, FoodRecord.Address(r.Id), FoodRecord.Title(r), row.AgentCodename,
             $"{(FoodRequestStatusDisplay.IsOpen(r.Status) ? $"wartet {ListWording.Since(r.CreatedAt, nowUtc)}" : $"gestellt am {RecordEntries.Date(r.CreatedAt)}")}, {r.CaseNumber}",
-            new LevelView(granted.Length > 0 ? granted : Asked(row), 0, 0), FoodRequestStatusDisplay.Name(r.Status), FoodRequestStatusDisplay.IsOpen(r.Status),
+            // the full words stand on the stage
+            new LevelView($"{(granted.Length > 0 ? (r.FoodApproved ?? 0) + (r.DrinkApproved ?? 0) : r.FoodRequested + r.DrinkRequested)} Stück", 0, 0), FoodRequestStatusDisplay.Name(r.Status), FoodRequestStatusDisplay.IsOpen(r.Status),
             order == OpenFirst ? Group(r.Status) : null, FoodRecord.Picture(r),
             new PreviewView(ListWording.Summary(reason), null, [("Angefordert", Asked(row)), ("Genehmigt", granted)]));
     }

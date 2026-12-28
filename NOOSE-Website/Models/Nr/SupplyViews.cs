@@ -33,7 +33,7 @@ public static class GlassPaging
 
     /// <summary>The glasses of one page, the chosen one lit.</summary>
     public static Scene Draw(IReadOnlyList<GlassLine> page, int current = -1)
-        => page.Count == 0 ? AnalysisScenes.Quiet : AnalysisScenes.Glasses(page.Select(l => (l.Name, l.Used, l.Limit)).ToList(), current);
+        => page.Count == 0 ? AnalysisScenes.Quiet : AnalysisScenes.Left(page.Select(l => (l.Name, l.Used, l.Limit)).ToList(), current);
 }
 
 /// <summary>One line of a request while it is decided.</summary>

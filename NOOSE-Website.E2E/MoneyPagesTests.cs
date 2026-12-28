@@ -133,7 +133,7 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
 
             await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Nächster Monat" }).ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt .monatswahl .t")).Not.ToHaveTextAsync(shown, Said);
-            await page.WaitForURLAsync(u => u.Contains("monat=", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("monat=", StringComparison.Ordinal));
             await StillAsync(page);
             await KeepAsync(page, "abmeldungen-naechster-monat");
 
@@ -186,9 +186,9 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/kasse?tab=statistik");
-            await page.WaitForURLAsync(u => u.Contains("/statistik?tab=kasse", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("/statistik?tab=kasse", StringComparison.Ordinal));
             await RecordLinks.OpenAsync(page, "/finanzierungen?tab=papierkorb");
-            await page.WaitForURLAsync(u => u.Contains("/papierkorb?tab=finanzierungen", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("/papierkorb?tab=finanzierungen", StringComparison.Ordinal));
         }
         finally
         {

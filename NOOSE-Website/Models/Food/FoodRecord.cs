@@ -282,9 +282,9 @@ public static class FoodRecord
 
     /// <summary>What is left of the week.</summary>
     public static string StandingLimit(FoodLimitStatus limit)
-        => $"Bis Sonntag stehen dir noch {Math.Max(0, limit.FoodRemaining)} von {limit.FoodLimit} Essen und {Math.Max(0, limit.DrinkRemaining)} von {limit.DrinkLimit} Trinken zu.";
+        => $"Bis Sonntag stehen dir noch {Math.Max(0, limit.FoodRemaining)} von {limit.FoodLimit} Essen und {Math.Max(0, limit.DrinkRemaining)} von {limit.DrinkLimit} Getränken zu.";
 
     /// <summary>Both glasses, filled further by the basket.</summary>
     public static Scene Glass(FoodLimitStatus limit, int food = 0, int drink = 0)
-        => AnalysisScenes.Glasses([("Essen", limit.FoodConsumed + food, limit.FoodLimit), ("Trinken", limit.DrinkConsumed + drink, limit.DrinkLimit)]);
+        => AnalysisScenes.Left([("Essen", limit.FoodConsumed + food, limit.FoodLimit), ("Trinken", limit.DrinkConsumed + drink, limit.DrinkLimit)]);
 }

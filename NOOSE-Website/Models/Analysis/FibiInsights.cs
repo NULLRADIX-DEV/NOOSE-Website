@@ -27,7 +27,7 @@ public static class FibiInsights
         rows.Add(new InsightRow(NumberWords.Digits(status.CarryIn), "Übertrag der Vorwoche", $"höchstens {NumberWords.Digits(status.CarryCap)}",
             Preview: new PreviewView($"Vom Rest einer Woche gehen {status.CarryPercent}\u00a0% in die nächste.", null, [])));
         return new InsightTopic("woche", "Diese Woche", Left(status),
-            rows.Select((row, i) => row with { Scene = AnalysisScenes.Glasses(glasses, i < drawn ? i : -1) }).ToList(), [AnalysisScenes.Glasses(glasses)])
+            rows.Select((row, i) => row with { Scene = AnalysisScenes.Left(glasses, i < drawn ? i : -1) }).ToList(), [AnalysisScenes.Left(glasses)])
         {
             Wide = true,
             Note = "Lange Antworten mit vielen Akten kosten mehr als eine kurze Rückfrage. Reicht es für einen Einsatz nicht, frag bei Atze nach.",

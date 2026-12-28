@@ -38,7 +38,11 @@ public static class AttendanceWords
                 report.Anomalies) with { Note = note };
     }
 
-    private static string Times(int n) => n == 1 ? "einmal" : $"{NumberWords.Of(n)}-mal";
+    private static string Times(int n)
+    {
+        var word = NumberWords.Of(n);
+        return n == 1 ? "einmal" : char.IsDigit(word[0]) ? $"{word}-mal" : $"{word}mal";
+    }
 
     private static InsightTopic Everyone(AttendanceReport report, string closed)
         => report.AllAgents.Count == 0 ? Insight.Nothing(Agents, "Alle Agenten", "Noch ist kein Agent freigegeben.")

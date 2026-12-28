@@ -33,6 +33,8 @@ export function stapel({ stapel: list, richtung = 0, current = -1, von = 0 }) {
         // the words below a moving stack need their line
         if (richtung && box.low) box.b -= 44;
         const alone = list.length === 1;
+        // amount and name of a single stack stand above it
+        if (!richtung && box.low && alone) box.t += 48;
         const wide = Math.min((box.r - box.l) / list.length, box.low ? 160 : alone ? 320 : 210);
         const rx = Math.min(wide * 0.36, box.low ? (alone ? 52 : 34) : alone ? 112 : 74);
         const step = Math.min((box.b - box.t - rx * 0.6) / FULL, rx * 0.3);

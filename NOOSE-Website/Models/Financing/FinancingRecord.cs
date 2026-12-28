@@ -225,5 +225,5 @@ public static class FinancingRecord
 
     /// <summary>The one glass that fills with the basket.</summary>
     public static Scene Glass(FinancingBudgetStatus budget, decimal added)
-        => AnalysisScenes.Glasses([("Dein Budget", (double)(budget.Consumed + added), (double)budget.Available)]);
+        => AnalysisScenes.Left([("Dein Budget", (double)(budget.Consumed + added), (double)budget.Available)]);
 }
