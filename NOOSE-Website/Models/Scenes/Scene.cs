@@ -108,9 +108,10 @@ public static class Scenes
         return new(Figures.Contains(kind) ? kind : "frage", Data(("current", current)));
     }
 
-    /// <summary>One head per ten members, one to nine; three when the number is unknown.</summary>
+    /// <summary>One head per ten members, at most nine; three when the number is unknown.</summary>
     public static Scene Group(int? members)
-        => new("gruppe", Data(("heads", members is { } count ? Math.Clamp((count + 9) / 10, 1, 9) : 3)));
+        // a single head would read as a person
+        => new("gruppe", Data(("heads", members is { } count ? Math.Clamp((count + 9) / 10, count > 1 ? 2 : 1, 9) : 3)));
 
     /// <summary>Contacts around the record.</summary>
     public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)

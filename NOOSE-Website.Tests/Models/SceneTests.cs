@@ -200,8 +200,10 @@ public class SceneTests
     [Theory]
     [InlineData(null, 3)]
     [InlineData(0, 1)]
-    [InlineData(10, 1)]
-    [InlineData(11, 2)]
+    [InlineData(1, 1)]
+    [InlineData(4, 2)]
+    [InlineData(20, 2)]
+    [InlineData(21, 3)]
     [InlineData(400, 9)]
     public void A_group_has_one_head_per_ten_members(int? members, int heads)
         => Assert.Equal(heads, Scenes.Group(members).Data!["heads"]);
