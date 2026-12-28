@@ -6,7 +6,7 @@ using NOOSE_Website.Models.Public;
 namespace NOOSE_Website.Models.WantedDesk;
 
 /// <summary>Filter of the public notices; null shows every one.</summary>
-public sealed record NoticeFilter(string? Stage = null);
+public sealed record PublicNoticeFilter(string? Stage = null);
 
 /// <summary>Filters, orders and rows of the public wanted notices.</summary>
 public static class NoticeListRules
@@ -16,7 +16,7 @@ public static class NoticeListRules
     public const string Drafts = "entwurf";
     public const string Over = "erledigt";
 
-    public static IReadOnlyList<FilterPreset<NoticeFilter>> Presets { get; } =
+    public static IReadOnlyList<FilterPreset<PublicNoticeFilter>> Presets { get; } =
     [
         new("alle", "Alle", new()),
         new(Waiting, "Wartet auf Freigabe", new(Waiting)),
@@ -44,7 +44,7 @@ public static class NoticeListRules
         _ => 3,
     };
 
-    public static bool Matches(PublicWantedEdit row, NoticeFilter filter, string? search)
+    public static bool Matches(PublicWantedEdit row, PublicNoticeFilter filter, string? search)
         => (filter.Stage is null || Stage(row.Status) == filter.Stage)
             && (string.IsNullOrWhiteSpace(search)
                 || new[] { row.DisplayName, row.CaseNumber, row.PersonCaseNumber }

@@ -11,7 +11,7 @@
 }
 else
 {
-    <RecordListPage TRow="PublicWantedEdit" TFilter="NoticeFilter" TExtras="PublicWantedEdit" Kind="_kind" Title="Was steht draußen?"
+    <RecordListPage TRow="PublicWantedEdit" TFilter="PublicNoticeFilter" TExtras="PublicWantedEdit" Kind="_kind" Title="Was steht draußen?"
                     Placeholder="Name oder Aktenzeichen" Pages="Pages"
                     FirstText="Noch keine Ausschreibung. Angelegt wird sie in der Personenakte unter „Öffentliche Ausschreibung“.">
         <Lead>
@@ -26,7 +26,7 @@ else
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     private IReadOnlyList<PublicWantedEdit>? _rows;
-    private MemoryListKind<PublicWantedEdit, NoticeFilter>? _kind;
+    private MemoryListKind<PublicWantedEdit, PublicNoticeFilter>? _kind;
 
     protected override async Task OnInitializedAsync()
     {
@@ -45,7 +45,7 @@ else
             }
         }
         _rows = rows;
-        _kind = new MemoryListKind<PublicWantedEdit, NoticeFilter>
+        _kind = new MemoryListKind<PublicWantedEdit, PublicNoticeFilter>
         {
             EntityType = "OeffentlicheFahndung",
             Plural = "Ausschreibungen",
