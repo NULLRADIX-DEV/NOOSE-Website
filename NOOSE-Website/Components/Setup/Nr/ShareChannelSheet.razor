@@ -1,0 +1,35 @@
+@* One channel records can be shared to; a stored webhook is never shown again. *@
+
+<FormSheet Title="@(Name is null ? "Neuer Kanal" : "Kanal bearbeiten")" Verb="Speichern" Save="() => Run(_name, _webhook)" Dirty="@(_name != (Name ?? string.Empty) || !string.IsNullOrEmpty(_webhook))">
+    <label class="zeig" for="t-name">Name</label>
+    <input class="feld" id="t-name" autocomplete="off" maxlength="@ChannelShareRules.MaxNameLength" @bind="_name" @bind:event="oninput" />
+    <label class="zeig" for="t-webhook">@(Masked is null ? "Webhook des Kanals" : "Neuer Webhook, leer behält den alten")</label>
+    <input class="feld" id="t-webhook" autocomplete="off" placeholder="https://discord.com/api/webhooks/…" @bind="_webhook" @bind:event="oninput" />
+    @if (Masked is not null)
+    {
+        <p class="muted">Gespeichert: @Masked</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Null for a new channel.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public string? Masked { get; set; }
+
+    /// <summary>Saves name and webhook; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, string?, Task<bool>> Run { get; set; } = default!;
+
+    private string _name = string.Empty;
+    private string? _webhook;
+
+    protected override void OnInitialized() => _name = Name ?? string.Empty;
+
+    public static Task ShowAsync(IDialogService dialog, string? name, string? masked, Func<string, string?, Task<bool>> run)
+        => dialog.ShowAsync<ShareChannelSheet>(null, new DialogParameters<ShareChannelSheet>
+        {
+            { x => x.Name, name },
+            { x => x.Masked, masked },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

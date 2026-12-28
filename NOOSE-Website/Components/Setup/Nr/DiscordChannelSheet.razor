@@ -1,0 +1,45 @@
+@* The channel of one kind of message, with its role or threshold. *@
+
+<FormSheet Title="@NotificationTypeDisplay.Name(Type)" Hint="@Told" Verb="Speichern" Save="() => Run(Input)" Dirty="@(Input != Current)">
+    <label class="zeig" for="k-webhook">Webhook des Kanals</label>
+    <input class="feld" id="k-webhook" autocomplete="off" placeholder="https://discord.com/api/webhooks/…" @bind="_webhook" @bind:event="oninput" />
+    <p class="muted">In Discord unter Kanal, Einstellungen, Integrationen, Webhooks. Leer heißt: nicht weiterleiten.</p>
+    @if (DiscordRouting.PingsRole(Type))
+    {
+        <label class="zeig" for="k-rolle">Rollen-ID für den Ping</label>
+        <input class="feld" id="k-rolle" autocomplete="off" placeholder="@DiscordRouting.DefaultRole(Type)" @bind="_role" @bind:event="oninput" />
+    }
+    @if (Type == NotificationType.FactionThreatBoard)
+    {
+        <label class="zeig" for="k-schwelle">Fraktionen mit einem Score über</label>
+        <NumberInput Id="k-schwelle" @bind-Value="_threshold" Min="DiscordWebhookConfig.MinThreatBoardThreshold" Max="DiscordWebhookConfig.MaxThreatBoardThreshold" />
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public NotificationType Type { get; set; }
+
+    [Parameter, EditorRequired] public DiscordChannelInput Current { get; set; } = default!;
+
+    [Parameter] public string? Told { get; set; }
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<DiscordChannelInput, Task<bool>> Run { get; set; } = default!;
+
+    private string? _webhook;
+    private string? _role;
+    private int _threshold;
+
+    private DiscordChannelInput Input => new(_webhook, _role, _threshold);
+
+    protected override void OnInitialized() => (_webhook, _role, _threshold) = (Current.Webhook, Current.Role, Current.Threshold);
+
+    public static Task ShowAsync(IDialogService dialog, NotificationType type, DiscordChannelInput current, string? told, Func<DiscordChannelInput, Task<bool>> run)
+        => dialog.ShowAsync<DiscordChannelSheet>(null, new DialogParameters<DiscordChannelSheet>
+        {
+            { x => x.Type, type },
+            { x => x.Current, current },
+            { x => x.Told, told },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

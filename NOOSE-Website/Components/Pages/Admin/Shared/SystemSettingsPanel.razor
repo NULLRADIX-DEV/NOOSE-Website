@@ -1,247 +1,137 @@
-@* System and appearance settings: maintenance mode, banner, theme colours, logo upload. Saving is admin-only. *@
+@* System and appearance: maintenance, banner, colours, logo, thresholds. Saving is admin-only. *@
+@inherits SettingsSection
 @using MudBlazor.Utilities
 @inject ISystemSettingService SettingService
 @inject IFileStorageService FileStorage
-@inject ISnackbar Snackbar
-@inject IDialogService DialogService
 @inject IDemoDataService DemoData
 @inject IConfiguration Configuration
+@inject IAuthorizationService Authorization
 
-
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Wartungsmodus, Ankündigungsbanner, Theme-Farben und Behörden-Logo – ohne Code änderbar.
-    Änderungen werden für laufende Sitzungen beim nächsten Seitenwechsel bzw. Neuladen wirksam.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudStack Spacing="4">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Wartungsmodus</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Im Wartungsmodus sehen alle Agenten außer Admins nur noch eine Wartungsseite.
-                Admins arbeiten normal weiter (mit Hinweis-Banner).
-            </MudText>
-            <MudSwitch T="bool" @bind-Value="_input.MaintenanceModeActive" Color="Color.Error" Label="Wartungsmodus aktiv" />
-            <MudTextField @bind-Value="_input.MaintenanceModeText" Label="Hinweistext (optional)" Variant="Variant.Outlined"
-                          Class="mt-2" Placeholder="z. B. Geplante Wartung – wir sind in Kürze zurück." />
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Demo-Modus</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Macht die gesamte Website ohne Login als schreibgeschützte Vorschau mit Beispieldaten sichtbar
-                (Portfolio/Showcase). <b>Nur auf der Demo-Instanz aktivieren</b> – niemals mit echten Daten.
-                Vorbehalten den <b>Bootstrap-Admins</b>.
-            </MudText>
-            <AuthorizeView Policy="@Policies.BootstrapAdmin" Context="bootstrap">
-                <Authorized>
-                    @if (_demoInstance)
+<SettingsFrame Of="this" Slug="system" Heading="Wie verhält sich die Seite?" Scene="Picture"
+               Lead="Änderungen gelten in offenen Sitzungen ab dem nächsten Seitenwechsel.">
+    <SettingsTopics Topics="Topics" Context="topic">
+        @switch (topic)
+        {
+            case "ankuendigung":
+                <SettingsText Id="s-banner" Label="Text über jeder Seite" @bind-Value="_input.BannerText" Disabled="!_mayEdit"
+                              Hint="Alle Agenten sehen ihn oben. Leer heißt: kein Banner." />
+                <ChoiceChips Label="Wie dringend?" Choices="Levels" Value="@_input.BannerLevel" ValueChanged="v => _input.BannerLevel = v" Disabled="!_mayEdit" />
+                break;
+            case "aussehen":
+                <p class="muted">Die Farben gelten nur auf den öffentlichen Seiten.</p>
+                @Colour("s-primaer", "Erste Farbe", _input.ThemePrimary, NooseTheme.DefaultPrimary, v => _input.ThemePrimary = v)
+                @Colour("s-sekundaer", "Zweite Farbe", _input.ThemeSecondary, NooseTheme.DefaultSecondary, v => _input.ThemeSecondary = v)
+                @Colour("s-tertiaer", "Dritte Farbe", _input.ThemeTertiary, NooseTheme.DefaultTertiary, v => _input.ThemeTertiary = v)
+                <div class="gruppe hoch" data-einfuegen-zone="1">
+                    <label>Logo in der Kopfzeile</label>
+                    <img class="logo-probe" src="@(_configuration!.HasLogo ? "/system/logo" : "FibIcon.png")" alt="Aktuelles Logo" />
+                    <p class="s">Ersetzt das Wappen. JPG, PNG, WebP oder GIF, wird sofort gespeichert.</p>
+                    @if (_mayEdit)
                     {
-                        <MudSwitch T="bool" Value="_input.DemoModeActive" Color="Color.Error"
-                                   Label="Demo-Modus aktiv (öffentlich, ohne Login)"
-                                   ValueChanged="DemoModeToggleAsync" />
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-2"
-                                   StartIcon="@Icons.Material.Filled.DataObject" OnClick="SeedDemoDataAsync"
-                                   Disabled="_seeding">Demo-Daten einspielen</MudButton>
+                        <div class="taten">
+                            <PasteImageButton AsPlain="true" OnPasted="@(p => LogoUploadAsync(p.ToBrowserFile()))" MaxBytes="LogoMaxBytes"
+                                              IsAllowedType="FileStorage.IsAllowedType" NeedsClick="true" />
+                            <MudFileUpload T="IBrowserFile" FilesChanged="LogoUploadAsync" Accept="image/*">
+                                <CustomContent>
+                                    <button type="button" class="leise" @onclick="@context.OpenFilePickerAsync">Neues Logo hochladen</button>
+                                </CustomContent>
+                                <SelectedTemplate />
+                            </MudFileUpload>
+                            @if (_configuration!.HasLogo)
+                            {
+                                <button type="button" class="leise" @onclick="LogoRemoveAsync">Logo entfernen</button>
+                            }
+                        </div>
                     }
-                    else
-                    {
-                        @* production: demo mode would show the real data to every visitor, demo data would mix into it *@
-                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                            Diese Instanz ist keine Demo. Demo-Modus und Demo-Daten gibt es nur auf demo.fibhq.com.
-                        </MudAlert>
-                    }
-                </Authorized>
-                <NotAuthorized>
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Demo-Modus und Demo-Daten können nur von Bootstrap-Admins gesteuert werden.
-                    </MudAlert>
-                </NotAuthorized>
-            </AuthorizeView>
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Ankündigungsbanner</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Wird allen Agenten oben auf jeder Seite angezeigt. Leer lassen, um das Banner auszublenden.
-            </MudText>
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="flex-wrap">
-                <MudTextField @bind-Value="_input.BannerText" Label="Banner-Text" Variant="Variant.Outlined" Style="flex:1;min-width:260px;" Class="noose-min-breite-frei" />
-                <MudSelect T="string" @bind-Value="_input.BannerLevel" Label="Dringlichkeit" Variant="Variant.Outlined"
-                           Dense="true" Style="max-width:200px;">
-                    @foreach (var level in BannerLevels.All)
-                    {
-                        <MudSelectItem T="string" Value="@level">@level</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudStack>
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Bearbeiten direkt in der Akte</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Wer Felder einer Person, Fraktion, Personengruppe, Partei, Route, Operation oder eines Vorgangs mit einem Klick direkt
-                ändern kann, ohne die Seite „Bearbeiten“ zu öffnen.
-                Zum Ausprobieren erst „Nur Admins“ wählen.
-            </MudText>
-            <MudSelect T="InlineEditingMode" @bind-Value="_input.InlineEditing" Label="Bearbeiten direkt in der Akte"
-                       Variant="Variant.Outlined" Dense="true" Style="max-width:260px;">
-                <MudSelectItem T="InlineEditingMode" Value="InlineEditingMode.Aus">Aus</MudSelectItem>
-                <MudSelectItem T="InlineEditingMode" Value="InlineEditingMode.NurAdmins">Nur Admins</MudSelectItem>
-                <MudSelectItem T="InlineEditingMode" Value="InlineEditingMode.Alle">Alle</MudSelectItem>
-            </MudSelect>
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Fahndung</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Ab welcher Gefahrenstufe Personen automatisch auf der <MudLink Href="/fahndung">Fahndungs-Seite</MudLink>
-                erscheinen. Manuell zur Fahndung ausgeschriebene Personen werden immer angezeigt – unabhängig von dieser Schwelle.
-            </MudText>
-            <MudSelect T="HazardLevel" @bind-Value="_input.WantedBoardMinHazard" Label="Mindest-Gefahrenstufe"
-                       Variant="Variant.Outlined" Dense="true" Style="max-width:260px;">
-                @foreach (var level in WantedHazardThresholds)
+                </div>
+                break;
+            case "akten":
+                <ChoiceChips Label="Wer darf Felder direkt in der Akte ändern?" Choices="Modes" Value="@_input.InlineEditing.ToString()"
+                             ValueChanged="v => _input.InlineEditing = Enum.Parse<InlineEditingMode>(v)" Disabled="!_mayEdit" />
+                <p class="muted">Ein Klick auf das Feld genügt dann, ohne die Seite „Bearbeiten“. Zum Ausprobieren erst „Nur Admins“ wählen.</p>
+                <ChoiceChips Label="Ab welcher Gefahrenstufe steht jemand auf der Fahndung?" Choices="Hazards" Value="@_input.WantedBoardMinHazard.ToString()"
+                             ValueChanged="v => _input.WantedBoardMinHazard = Enum.Parse<HazardLevel>(v)" Disabled="!_mayEdit" />
+                <p class="muted">Wer von Hand ausgeschrieben ist, steht immer auf der <a href="/fahndung">Fahndung</a>.</p>
+                break;
+            case "besprechungen":
+                <SettingsNumber TValue="int" Id="s-fenster" Label="Wie viele Besprechungen zählen?" @bind-Value="_input.MeetingWindowSize" Min="1" Max="50" Disabled="!_mayEdit"
+                                Hint="@($"Üblich sind {MeetingAnomalyDefaults.WindowSize}. Wer weniger hatte, wird nie markiert.")" />
+                <SettingsNumber TValue="int" Id="s-gelb" Label="Auffällig ab so vielen Fehlzeiten" @bind-Value="_input.MeetingAnomalyYellow" Min="1" Max="50" Disabled="!_mayEdit"
+                                Hint="@($"Üblich sind {MeetingAnomalyDefaults.Yellow}. Nur unentschuldigtes Fehlen zählt.")" />
+                <SettingsNumber TValue="int" Id="s-rot" Label="Sehr auffällig ab" @bind-Value="_input.MeetingAnomalyRed" Min="1" Max="50" Disabled="!_mayEdit"
+                                Hint="@($"Üblich sind {MeetingAnomalyDefaults.Red}. Passen die drei Zahlen nicht zusammen, werden sie beim Speichern angeglichen.")" />
+                <p class="weiter"><a href="/abmeldungen?tab=anwesenheit">Zur Anwesenheit</a></p>
+                break;
+            case "demo":
+                @if (!_bootstrap)
                 {
-                    <MudSelectItem T="HazardLevel" Value="@level">@HazardLevelLogic.Name(level)</MudSelectItem>
+                    <p class="lead">Demo-Modus und Demo-Daten steuern nur Bootstrap-Admins.</p>
                 }
-            </MudSelect>
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Besprechungen – Auffälligkeiten</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Ab wann ein Agent in der <MudLink Href="/abmeldungen?tab=anwesenheit">Anwesenheits-Übersicht</MudLink>
-                hervorgehoben wird. Gezählt werden nur unentschuldigte Fehlzeiten in abgeschlossenen Besprechungen.
-            </MudText>
-            <MudGrid Spacing="2" Style="max-width:640px;">
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" @bind-Value="_input.MeetingWindowSize" Label="Fenstergröße"
-                                     Variant="Variant.Outlined" Min="1" Max="50"
-                                     HelperText="@($"Standard: {MeetingAnomalyDefaults.WindowSize}")" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" @bind-Value="_input.MeetingAnomalyYellow" Label="Gelb ab"
-                                     Variant="Variant.Outlined" Min="1" Max="50"
-                                     HelperText="@($"Standard: {MeetingAnomalyDefaults.Yellow}")" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" @bind-Value="_input.MeetingAnomalyRed" Label="Rot ab"
-                                     Variant="Variant.Outlined" Min="1" Max="50"
-                                     HelperText="@($"Standard: {MeetingAnomalyDefaults.Red}")" />
-                </MudItem>
-            </MudGrid>
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-3">
-                Agenten mit weniger abgeschlossenen Besprechungen als die Fenstergröße gelten als „Zu wenig Daten"
-                und werden nie markiert. Werte werden beim Speichern begradigt (Fenster ≥ Rot ≥ Gelb ≥ 1).
-            </MudAlert>
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Theme-Farben</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Akzentfarben per Color-Picker wählen (oder Hex-Wert eintippen). „Zurücksetzen" stellt die
-                jeweilige Standardfarbe wieder her. Diese Farben gelten nur für die öffentlichen Seiten.
-            </MudText>
-            <MudStack Spacing="2">
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="flex-wrap">
-                    <MudColorPicker Label="@($"Primär (Standard {NooseTheme.DefaultPrimary})")" ShowAlpha="false"
-                                    Variant="Variant.Outlined" Value="@AsColour(_input.ThemePrimary, NooseTheme.DefaultPrimary)"
-                                    ValueChanged="@(c => _input.ThemePrimary = c.ToString(MudColorOutputFormats.Hex))"
-                                    Style="min-width:260px;" Class="noose-min-breite-frei" />
-                    <MudTooltip Text="Auf Standardfarbe zurücksetzen">
-                        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small"
-                                       OnClick="@(() => _input.ThemePrimary = null)" aria-label="Primärfarbe zurücksetzen" />
-                    </MudTooltip>
-                </MudStack>
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="flex-wrap">
-                    <MudColorPicker Label="@($"Sekundär (Standard {NooseTheme.DefaultSecondary})")" ShowAlpha="false"
-                                    Variant="Variant.Outlined" Value="@AsColour(_input.ThemeSecondary, NooseTheme.DefaultSecondary)"
-                                    ValueChanged="@(c => _input.ThemeSecondary = c.ToString(MudColorOutputFormats.Hex))"
-                                    Style="min-width:260px;" Class="noose-min-breite-frei" />
-                    <MudTooltip Text="Auf Standardfarbe zurücksetzen">
-                        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small"
-                                       OnClick="@(() => _input.ThemeSecondary = null)" aria-label="Sekundärfarbe zurücksetzen" />
-                    </MudTooltip>
-                </MudStack>
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="flex-wrap">
-                    <MudColorPicker Label="@($"Tertiär (Standard {NooseTheme.DefaultTertiary})")" ShowAlpha="false"
-                                    Variant="Variant.Outlined" Value="@AsColour(_input.ThemeTertiary, NooseTheme.DefaultTertiary)"
-                                    ValueChanged="@(c => _input.ThemeTertiary = c.ToString(MudColorOutputFormats.Hex))"
-                                    Style="min-width:260px;" Class="noose-min-breite-frei" />
-                    <MudTooltip Text="Auf Standardfarbe zurücksetzen">
-                        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small"
-                                       OnClick="@(() => _input.ThemeTertiary = null)" aria-label="Tertiärfarbe zurücksetzen" />
-                    </MudTooltip>
-                </MudStack>
-            </MudStack>
-        </MudPaper>
-
-        <MudPaper Class="pa-4" Elevation="2" data-einfuegen-zone="1">
-            <MudText Typo="Typo.h6" Class="mb-2">Behörden-Logo</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Ersetzt das Standard-Wappen in der Topbar. Nur Bilddateien (JPG, PNG, WebP, GIF).
-            </MudText>
-            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="flex-wrap">
-                <MudImage Src="@(_configuration!.HasLogo ? "/system/logo" : "FibIcon.png")" Alt="Aktuelles Logo" Height="48" />
-                <AuthorizeView Policy="@Policies.Admin" Context="admin">
-                    <PasteImageButton OnPasted="@(p => LogoUploadAsync(p.ToBrowserFile()))" MaxBytes="LogoMaxBytes"
-                                      IsAllowedType="FileStorage.IsAllowedType" NeedsClick="true" />
-                    <MudFileUpload T="IBrowserFile" FilesChanged="LogoUploadAsync" Accept="image/*">
-                        <CustomContent>
-                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
-                                       OnClick="@context.OpenFilePickerAsync">
-                                Neues Logo hochladen
-                            </MudButton>
-                        </CustomContent>
-                        <SelectedTemplate />
-                    </MudFileUpload>
-                    @if (_configuration!.HasLogo)
-                    {
-                        <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
-                                   OnClick="LogoRemoveAsync">Logo entfernen</MudButton>
-                    }
-                </AuthorizeView>
-            </MudStack>
-        </MudPaper>
-
-        <AuthorizeView Policy="@Policies.Admin" Context="admin">
-            <MudStack Row="true" Justify="Justify.FlexEnd">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
-            </MudStack>
-        </AuthorizeView>
-    </MudStack>
-}
+                else if (!DemoSite)
+                {
+                    @* production: demo mode would show the real data to every visitor, demo data would mix into it *@
+                    <p class="lead">Diese Instanz ist keine Demo. Demo-Modus und Demo-Daten gibt es nur auf demo.fibhq.com.</p>
+                }
+                else
+                {
+                    <SwitchRow Label="Demo-Modus" Hint="Jeder sieht die ganze Seite ohne Login, ändern kann er nichts. Wird sofort gespeichert."
+                               Value="_input.DemoModeActive" ValueChanged="DemoModeToggleAsync" Disabled="Busy" />
+                    <div class="taten"><button type="button" class="leise" disabled="@Busy" @onclick="SeedDemoDataAsync">Demo-Daten einspielen</button></div>
+                }
+                break;
+            default:
+                <SwitchRow Label="Wartungsmodus" Hint="Alle außer Admins sehen nur noch eine Wartungsseite." @bind-Value="_input.MaintenanceModeActive" Disabled="!_mayEdit" />
+                <SettingsText Id="s-wartung" Label="Was steht auf der Wartungsseite?" @bind-Value="_input.MaintenanceModeText" Disabled="!_mayEdit"
+                              Placeholder="Geplante Wartung, wir sind in Kürze zurück." Hint="Freiwillig." />
+                break;
+        }
+    </SettingsTopics>
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern können das nur Admins." />
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics =
+    [
+        ("wartung", "Wartung"), ("ankuendigung", "Ankündigung"), ("aussehen", "Aussehen"), ("akten", "Akten"),
+        ("besprechungen", "Besprechungen"), ("demo", "Demo"),
+    ];
 
-    private bool _load = true;
-    private bool _busy;
-    private bool _seeding;
-    private bool _demoInstance => NOOSE_Website.Infrastructure.DemoInstance.IsDemo(Configuration);
-    private SystemConfiguration? _configuration;
-    private SystemConfigurationInput _input = new();
-    private ClaimsPrincipal _user = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Levels = BannerLevels.All.Select(l => (l, l)).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Modes =
+    [
+        (nameof(InlineEditingMode.Aus), "Niemand"), (nameof(InlineEditingMode.NurAdmins), "Nur Admins"), (nameof(InlineEditingMode.Alle), "Alle"),
+    ];
 
     // "Keine" is excluded: a floor of No would list every scored person
-    private static readonly HazardLevel[] WantedHazardThresholds =
-        { HazardLevel.Low, HazardLevel.Medium, HazardLevel.High, HazardLevel.Critical };
+    private static readonly IReadOnlyList<(string Key, string Label)> Hazards =
+        new[] { HazardLevel.Low, HazardLevel.Medium, HazardLevel.High, HazardLevel.Critical }
+            .Select(l => (l.ToString(), HazardLevelLogic.Name(l))).ToList();
 
-    protected override async Task OnInitializedAsync()
+    // mirrors FileUploadOptions.MaxBytes; service revalidates
+    private const long LogoMaxBytes = 10 * 1024 * 1024;
+
+    private bool _mayEdit;
+    private bool _bootstrap;
+    private SystemConfiguration? _configuration;
+    private SystemConfigurationInput _input = new();
+
+    private bool DemoSite => NOOSE_Website.Infrastructure.DemoInstance.IsDemo(Configuration);
+
+    protected override string State => Shape(_input);
+
+    private Scene Picture => SettingsScenes.Desk(
+        [_input.MeetingWindowSize / 50d, _input.MeetingAnomalyYellow / 50d, _input.MeetingAnomalyRed / 50d, (int)_input.WantedBoardMinHazard / 4d],
+        [_input.MaintenanceModeActive, !string.IsNullOrWhiteSpace(_input.BannerText), _input.InlineEditing != InlineEditingMode.Aus]);
+
+    protected override async Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        await LoadAsync();
+        _mayEdit = (await Authorization.AuthorizeAsync(User, Policies.Admin)).Succeeded;
+        _bootstrap = (await Authorization.AuthorizeAsync(User, Policies.BootstrapAdmin)).Succeeded;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _load = true;
         _configuration = await SettingService.GetAsync();
         _input = new SystemConfigurationInput
         {
@@ -259,58 +149,41 @@ else
             MeetingAnomalyRed = _configuration.MeetingAnomalyRed,
             InlineEditing = _configuration.InlineEditing,
         };
-        _load = false;
     }
 
-    /// <summary>Hex value (or default when empty) as a MudColor for the picker.</summary>
-    private static MudColor AsColour(string? value, string @default)
+    private RenderFragment Colour(string id, string label, string? value, string standard, Action<string?> set) => __builder =>
+    {
+        <div class="gruppe farbwahl">
+            <label for="@id">@label</label>
+            <span class="reihe">
+                <input type="color" id="@id" value="@Hex(value, standard)" disabled="@(!_mayEdit)" @oninput="@(e => set(e.Value as string))" />
+                <button type="button" class="leise" disabled="@(!_mayEdit || value is null)" aria-label="@($"{label} zurücksetzen")" @onclick="@(() => set(null))">Zurücksetzen</button>
+            </span>
+        </div>
+    };
+
+    /// <summary>The stored colour, or the default when empty or unreadable.</summary>
+    private static string Hex(string? value, string standard)
     {
         try
         {
-            return new MudColor(string.IsNullOrWhiteSpace(value) ? @default : value.Trim());
+            return new MudColor(string.IsNullOrWhiteSpace(value) ? standard : value.Trim()).ToString(MudColorOutputFormats.Hex);
         }
         catch (Exception)
         {
-            // Unparsable stored value: fall back to default.
-            return new MudColor(@default);
+            return new MudColor(standard).ToString(MudColorOutputFormats.Hex);
         }
     }
 
-    private async Task SaveAsync()
-    {
-        _busy = true;
-        try
-        {
-            await SettingService.SaveAsync(_input, _user);
-            Snackbar.Add("Systemeinstellungen gespeichert – wirksam beim nächsten Seitenwechsel.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+    private Task SaveAsync() => RunAsync(() => SettingService.SaveAsync(_input, User), "Gespeichert, wirksam ab dem nächsten Seitenwechsel.");
 
     private async Task DemoModeToggleAsync(bool value)
     {
-        if (value)
+        if (value && !await ConfirmedAsync("Demo-Modus aktivieren", new DialogParameters<DemoModeConfirmDialog>()))
         {
-            var dialog = await DialogService.ShowAsync<DemoModeConfirmDialog>("Demo-Modus aktivieren");
-            var result = await dialog.Result;
-            if (result is null || result.Canceled || result.Data is not true)
-            {
-                return; // not confirmed → stays off
-            }
-            _input.DemoModeActive = true;
+            return; // not confirmed → stays off
         }
-        else
-        {
-            _input.DemoModeActive = false;
-        }
+        _input.DemoModeActive = value;
         await SaveAsync();
     }
 
@@ -320,40 +193,21 @@ else
         {
             { x => x.Heading, "Demo-Daten einspielen?" },
             { x => x.ConfirmText, "Demo-Daten einspielen" },
-            { x => x.Consequence, SeedConsequence },
+            { x => x.Consequence, "Rund 14 Fraktionen und 40 Personen samt Beziehungen, Mitgliedschaften und Beispiel-Dokumenten kommen in die Datenbank dieser Instanz. "
+                + "Nur auf der Demo-Instanz ausführen, niemals auf der Produktiv-Instanz mit echten Akten." },
         };
-        var dialog = await DialogService.ShowAsync<DemoModeConfirmDialog>("Demo-Daten einspielen", parameters);
-        var result = await dialog.Result;
-        if (result is null || result.Canceled || result.Data is not true)
+        if (!await ConfirmedAsync("Demo-Daten einspielen", parameters))
         {
             return; // not confirmed → nothing written
         }
-
-        _seeding = true;
-        try
-        {
-            var count = await DemoData.SeedAsync(_user);
-            Snackbar.Add($"Demo-Daten eingespielt ({count} neue Datensätze).", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _seeding = false;
-        }
+        await RunAsync(async () => Snackbar.Add($"Demo-Daten eingespielt ({await DemoData.SeedAsync(User)} neue Datensätze).", Severity.Success), reload: false);
     }
 
-    private RenderFragment SeedConsequence =>
-        @<MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-            Es werden rund <b>14 Fraktionen</b> und <b>40 Personen</b> samt Beziehungen, Mitgliedschaften
-            und Beispiel-Dokumenten in die Datenbank <b>dieser Instanz</b> geschrieben.
-            Nur auf der Demo-Instanz ausführen, <b>niemals auf der Produktiv-Instanz mit echten Akten</b>.
-        </MudAlert>;
-
-    // mirrors FileUploadOptions.MaxBytes; service revalidates
-    private const long LogoMaxBytes = 10 * 1024 * 1024;
+    private async Task<bool> ConfirmedAsync(string title, DialogParameters<DemoModeConfirmDialog> parameters)
+    {
+        var dialog = await DialogService.ShowAsync<DemoModeConfirmDialog>(title, parameters, FormSheet.Options);
+        return await dialog.Result is { Canceled: false, Data: true };
+    }
 
     private async Task LogoUploadAsync(IBrowserFile? file)
     {
@@ -361,32 +215,24 @@ else
         {
             return;
         }
-        try
+        await KeepInputAsync(async () =>
         {
             await using var buffer = new MemoryStream();
             await file.OpenReadStream(LogoMaxBytes).CopyToAsync(buffer);
             buffer.Position = 0;
-            await SettingService.LogoSetAsync(buffer, file.Name, file.ContentType, file.Size, _user);
-            Snackbar.Add("Logo gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+            await SettingService.LogoSetAsync(buffer, file.Name, file.ContentType, file.Size, User);
+        }, "Logo gespeichert.");
     }
 
-    private async Task LogoRemoveAsync()
+    private Task LogoRemoveAsync()
+        => KeepInputAsync(() => SettingService.LogoRemoveAsync(User), "Logo entfernt, das Wappen steht wieder da.");
+
+    // the logo is stored apart from the form
+    private async Task KeepInputAsync(Func<Task> write, string done)
     {
-        try
+        if (await RunAsync(write, done, reload: false))
         {
-            await SettingService.LogoRemoveAsync(_user);
-            Snackbar.Add("Logo entfernt – das Standard-Wappen wird wieder verwendet.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _configuration = await SettingService.GetAsync();
         }
     }
 }

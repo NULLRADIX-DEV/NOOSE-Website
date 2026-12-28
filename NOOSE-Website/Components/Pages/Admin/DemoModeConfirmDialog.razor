@@ -1,69 +1,46 @@
 @implements IDisposable
 
-@* Three-stage confirmation before enabling public demo mode (anonymous read access). *@
-<MudDialog>
+@* Three steps before something reaches every visitor: ask, tell the effect with a pause, type a word. *@
+<MudDialog AriaLabelledBy="demo-titel">
     <DialogContent>
-        @if (_step == 1)
-        {
-            <MudStack Spacing="3">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Error" Size="Size.Large" />
-                    <MudText Typo="Typo.h6">@Heading</MudText>
-                </MudStack>
-                <MudText Typo="Typo.body1">Willst du das wirklich?</MudText>
-            </MudStack>
-        }
-        else if (_step == 2)
-        {
-            <MudStack Spacing="3">
-                <MudText Typo="Typo.h6" Color="Color.Error">Auswirkungen</MudText>
-                @if (Consequence is not null)
+        <div class="nr">
+            <h2 id="demo-titel">@(_step switch { 1 => Heading, 2 => "Was passiert dann?", _ => "Letzte Bestätigung" })</h2>
+            @if (_step == 1)
+            {
+                <p class="lead">Willst du das wirklich?</p>
+            }
+            else if (_step == 2)
+            {
+                <p class="kern" role="alert">@(Consequence ?? DemoWarning)</p>
+                <p class="muted">Weiter geht es erst nach ein paar Sekunden, damit du es in Ruhe liest.</p>
+            }
+            else
+            {
+                <ChallengeWordInput Length="6" MatchedChanged="@(m => _matched = m)" />
+            }
+            <div class="taten">
+                @if (_step == 1)
                 {
-                    @Consequence
+                    <button type="button" class="knopf" @onclick="GoToStep2">Ja, fortfahren</button>
+                }
+                else if (_step == 2)
+                {
+                    <button type="button" class="knopf" disabled="@(_lockSeconds > 0)" @onclick="GoToStep3">@(_lockSeconds > 0 ? $"Weiter ({_lockSeconds})" : "Weiter")</button>
                 }
                 else
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-                        Anonyme Besucher sehen <b>ALLE Daten dieser Instanz</b> – inklusive eingestufter Akten
-                        und Klarnamen – <b>ohne Login</b>. Nur auf der Demo-Instanz mit Beispieldaten aktivieren,
-                        niemals auf der Produktiv-Instanz mit echten Akten.
-                    </MudAlert>
+                    <button type="button" class="knopf" disabled="@(!_matched)" @onclick="Confirm">@ConfirmText</button>
                 }
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Der „Weiter"-Button ist gesperrt, bis du die Auswirkungen gelesen hast.
-                </MudText>
-            </MudStack>
-        }
-        else
-        {
-            <MudStack Spacing="3">
-                <MudText Typo="Typo.h6">Bestätigung</MudText>
-                <ChallengeWordInput Length="6" MatchedChanged="@(m => _matched = m)" />
-            </MudStack>
-        }
+                <button type="button" class="leise" @onclick="Cancel">Abbrechen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        @if (_step == 1)
-        {
-            <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="GoToStep2">Ja, fortfahren</MudButton>
-        }
-        else if (_step == 2)
-        {
-            <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="_lockSeconds > 0" OnClick="GoToStep3">
-                @(_lockSeconds > 0 ? $"Weiter ({_lockSeconds})" : "Weiter")
-            </MudButton>
-        }
-        else
-        {
-            <MudButton Color="Color.Error" Variant="Variant.Filled"
-                       Disabled="@(!_matched)"
-                       OnClick="Confirm">@ConfirmText</MudButton>
-        }
-    </DialogActions>
 </MudDialog>
 
 @code {
+    private const string DemoWarning = "Anonyme Besucher sehen ALLE Daten dieser Instanz, auch eingestufte Akten und Klarnamen, ohne Login. "
+        + "Nur auf der Demo-Instanz mit Beispieldaten aktivieren, niemals auf der Produktiv-Instanz mit echten Akten.";
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     /// <summary>Heading shown on the first step.</summary>
@@ -72,8 +49,8 @@
     /// <summary>Label of the final confirm button.</summary>
     [Parameter] public string ConfirmText { get; set; } = "Demo-Modus aktivieren";
 
-    /// <summary>Consequence content for the second step; falls back to the demo-mode warning when null.</summary>
-    [Parameter] public RenderFragment? Consequence { get; set; }
+    /// <summary>What the second step says; the demo-mode warning when null.</summary>
+    [Parameter] public string? Consequence { get; set; }
 
     private int _step = 1;
     private int _lockSeconds = 10;

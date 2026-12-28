@@ -1,88 +1,34 @@
+@* The technical state: database, version, environment. *@
+@inherits SettingsSection
 @using System.Reflection
 @using Microsoft.EntityFrameworkCore
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject IHostEnvironment Env
 
-
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">Technischer Zustand der Anwendung (Phase 0).</MudText>
-
-<MudGrid>
-    <MudItem xs="12" md="6">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudIcon Icon="@Icons.Material.Filled.Storage" Color="Color.Primary" />
-                    <MudText Typo="Typo.subtitle1">Datenbank-Verbindung</MudText>
-                </MudStack>
-                @if (!_checked)
-                {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                }
-                else if (_dbOk)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
-                        <MudText Typo="Typo.subtitle2" Color="Color.Success">Verbunden</MudText>
-                    </MudStack>
-                }
-                else
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" />
-                        <MudText Typo="Typo.subtitle2" Color="Color.Error">Keine Verbindung</MudText>
-                    </MudStack>
-                }
-            </MudStack>
-
-            @if (_checked && _dbOk && _serverVersion is not null)
-            {
-                <MudDivider Class="my-3" />
-                <div class="d-flex justify-space-between">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Server-Version</MudText>
-                    <MudText Typo="Typo.body2">MySQL @_serverVersion</MudText>
-                </div>
-            }
-            @if (_checked && !_dbOk && _error is not null)
-            {
-                <MudDivider Class="my-3" />
-                <MudText Typo="Typo.caption" Color="Color.Error">@_error</MudText>
-            }
-        </MudPaper>
-    </MudItem>
-
-    <MudItem xs="12" md="6">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.subtitle1" Class="mb-3">Anwendung</MudText>
-            <MudStack Spacing="2">
-                <div class="d-flex justify-space-between">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Version</MudText>
-                    <MudText Typo="Typo.body2">@_version</MudText>
-                </div>
-                <div class="d-flex justify-space-between">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Umgebung</MudText>
-                    <MudText Typo="Typo.body2">@Env.EnvironmentName</MudText>
-                </div>
-                <div class="d-flex justify-space-between">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Render-Modus</MudText>
-                    <MudText Typo="Typo.body2">Interactive Server</MudText>
-                </div>
-                <div class="d-flex justify-space-between">
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Health-Endpoint</MudText>
-                    <MudLink Href="/health" Target="_blank">/health</MudLink>
-                </div>
-            </MudStack>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+<SettingsFrame Of="this" Slug="status" Heading="Läuft alles?" Scene="@SettingsScenes.Desk([], [_dbOk])"
+               Lead="@(_dbOk ? "Ja, die Datenbank antwortet." : "Nein, die Datenbank antwortet nicht.")">
+    <dl class="fakten">
+        <div><dt>Datenbank</dt><dd class="@(_dbOk ? null : "alarm")">@(_dbOk ? _serverVersion is null ? "Verbunden" : $"MySQL {_serverVersion}" : "Keine Verbindung")</dd></div>
+        <div><dt>Umgebung</dt><dd>@Env.EnvironmentName</dd></div>
+        <div><dt>Darstellung</dt><dd>Interactive Server</dd></div>
+    </dl>
+    <h2 class="klein">Version</h2>
+    <p class="umbruch">@Version</p>
+    @if (_error is not null)
+    {
+        <p class="stand" role="alert">@_error</p>
+    }
+    <p class="weiter"><a href="/health" target="_blank">Health-Endpoint öffnen</a></p>
+</SettingsFrame>
 
 @code {
-    private bool _checked;
+    private static readonly string Version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unbekannt";
+
     private bool _dbOk;
     private string? _error;
     private string? _serverVersion;
-    private string _version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unbekannt";
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task ReadAsync()
     {
         try
         {
@@ -100,10 +46,6 @@
         {
             _dbOk = false;
             _error = ex.Message;
-        }
-        finally
-        {
-            _checked = true;
         }
     }
 }

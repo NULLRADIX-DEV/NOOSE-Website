@@ -1,79 +1,63 @@
 @* Add or edit one release heading. The build number is not editable here: the server stamps it on deploy. *@
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_version" Label="Fassung" Variant="Variant.Outlined"
-                           Required="true" RequiredError="Die Fassung braucht eine Versionsnummer."
-                           MaxLength="32" Placeholder="z. B. 2.1.00"
-                           HelperText="Dreiteilig vergeben. Die Build-Nummer stempelt der Server beim nächsten Start selbst dazu." />
-
-            <MudDatePicker @bind-Date="_date" Label="Datum" Variant="Variant.Outlined"
-                           DateFormat="dd.MM.yyyy" Editable="true" />
-
-            <MudTextField @bind-Value="_title" Label="Überschrift (optional)" Variant="Variant.Outlined"
-                          MaxLength="200" Placeholder="z. B. Belohnungen und Einspruch"
-                          HelperText="Eine Zeile, die sagt, worum es in dieser Fassung ging." />
-
-            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
-                <MudNumericField T="int" @bind-Value="_sortOrder" Label="Reihenfolge" Variant="Variant.Outlined"
-                                 Style="max-width:160px;"
-                                 HelperText="Nur relevant bei zwei Fassungen am selben Tag." />
-                <MudSwitch T="bool" @bind-Value="_isVisible" Color="Color.Primary" Label="Sichtbar" />
-            </MudStack>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_version) || _date is null)">
-            Speichern
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Input != _start)">
+    <label class="zeig" for="f-nummer">Nummer</label>
+    <input class="feld" id="f-nummer" autocomplete="off" maxlength="32" placeholder="2.1.00" @bind="_version" @bind:event="oninput" />
+    <p class="muted">Drei Teile. Die Build-Nummer kommt beim nächsten Start von selbst dazu.</p>
+    <label class="zeig" for="f-tag">Datum</label>
+    <WhenInput Id="f-tag" @bind-Value="_date" />
+    <label class="zeig" for="f-titel">Überschrift, freiwillig</label>
+    <input class="feld" id="f-titel" autocomplete="off" maxlength="200" placeholder="Belohnungen und Einspruch" @bind="_title" @bind:event="oninput" />
+    <label class="zeig" for="f-ordnung">Reihenfolge, nur für zwei Fassungen am selben Tag</label>
+    <NumberInput Id="f-ordnung" @bind-Value="_sortOrder" />
+    <SwitchRow Label="Sichtbar" @bind-Value="_isVisible" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Die Fassung braucht eine Nummer und ein Datum.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public ChangelogReleaseInput? Preset { get; set; }
 
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<ChangelogReleaseInput, Task<bool>> Run { get; set; } = default!;
+
     private string _version = string.Empty;
-    private DateTime? _date = DateTime.Today;
+    private string _date = Text(DateTime.Today);
     private string? _title;
     private int _sortOrder;
     private bool _isVisible = true;
+    private bool _error;
+    private ChangelogReleaseInput? _start;
 
-    protected override void OnParametersSet()
+    private ChangelogReleaseInput Input => new(_version, Day ?? DateTime.Today, _title, _sortOrder, _isVisible);
+
+    private DateTime? Day => DateTime.TryParse(_date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+
+    private static string Text(DateTime day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
     {
         if (Preset is { } p)
         {
-            _version = p.Version;
-            _date = p.Date;
-            _title = p.Title;
-            _sortOrder = p.SortOrder;
-            _isVisible = p.IsVisible;
+            (_version, _date, _title, _sortOrder, _isVisible) = (p.Version, Text(p.Date), p.Title, p.SortOrder, p.IsVisible);
         }
+        _start = Input;
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    private void Save()
-        => MudDialog.Close(DialogResult.Ok(
-            new ChangelogReleaseInput(_version, _date ?? DateTime.Today, _title, _sortOrder, _isVisible)));
-
-    /// <summary>Shows the dialog; returns the input or null if cancelled.</summary>
-    public static async Task<ChangelogReleaseInput?> ShowAsync(
-        IDialogService dialog,
-        string title,
-        ChangelogReleaseInput? preset = null)
+    private async Task<bool> SaveAsync()
     {
-        var parameters = new DialogParameters<ChangelogReleaseDialog>
-        {
-            { x => x.Preset, preset },
-        };
-        var reference = await dialog.ShowAsync<ChangelogReleaseDialog>(title, parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: ChangelogReleaseInput e } ? e : null;
+        _error = string.IsNullOrWhiteSpace(_version) || Day is null;
+        return !_error && await Run(Input);
     }
+
+    public static Task ShowAsync(IDialogService dialog, string title, Func<ChangelogReleaseInput, Task<bool>> run, ChangelogReleaseInput? preset = null)
+        => dialog.ShowAsync<ChangelogReleaseDialog>(null, new DialogParameters<ChangelogReleaseDialog>
+        {
+            { x => x.Title, title },
+            { x => x.Run, run },
+            { x => x.Preset, preset },
+        }, FormSheet.Options);
 }

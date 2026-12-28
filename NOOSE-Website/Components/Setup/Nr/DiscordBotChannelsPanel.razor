@@ -1,0 +1,82 @@
+@* The channels of the bot, one per purpose; each is saved on its own. Admins edit, leadership reads. *@
+@inherits SettingsSection
+@using NOOSE_Website.Services.Discord.Bot
+@inject IDiscordBotSettingsService BotSettings
+@inject IRegulationTestPost RegulationTest
+
+@if (!Loaded)
+{
+    <BlankLines Count="3" />
+}
+else
+{
+    <SettingsRows TItem="Channel" Items="Channels" Drawn="false" From="300" Compact="true"
+                  Row="@(c => new EntryView(c.Name, c.Read(_settings) is { Length: > 0 } id ? id : c.None))"
+                  OnPick="@(_mayEdit ? EventCallback.Factory.Create<Channel>(this, EditAsync) : default)" Tools="@(_mayEdit ? Tools : null)" />
+    @if (!_mayEdit)
+    {
+        <p class="stand">Ändern können das nur Admins.</p>
+    }
+}
+
+@code {
+    /// <summary>One purpose with its channel.</summary>
+    /// <param name="None">What an empty field means, for the row.</param>
+    private sealed record Channel(string Name, string None, string Hint, Func<DiscordBotSettings, string> Read, Func<DiscordBotSettings, string, DiscordBotSettings> Write, int Max = 20);
+
+    private static readonly IReadOnlyList<Channel> Channels =
+    [
+        new("Alarme", "Wie der Alarm-Webhook", "Jeder Einsatzalarm und jeder Ping erscheint hier als Karte mit „Komme“ und „Komme nicht“. Sie pingt die Gerufenen und aktualisiert sich mit jeder Antwort. Leer heißt: im Kanal des Alarm-Webhooks.",
+            s => $"{s.AlarmChannelId}", (s, id) => s with { AlarmChannelId = DiscordBotSettingsService.ParseId(id) }),
+        new("Alarme für HRT und Verschlusssachen", "Kein eigener", "Alarme mit Ziel HRT oder mit dem Haken „Verschlusssache“ gehen hierhin statt in den Alarmkanal. Leer heißt: HRT-Alarme bleiben im Alarmkanal, Verschlusssachen gehen gar nicht nach Discord.",
+            s => $"{s.SecretAlarmChannelId}", (s, id) => s with { SecretAlarmChannelId = DiscordBotSettingsService.ParseId(id) }),
+        new("Fahndungstafel", "Aus", "Eine angepinnte Nachricht mit den Gesuchten, ohne eingestufte Akten, und den höchsten Kopfgeldern, alle zwei Minuten aktuell.",
+            s => $"{s.WantedChannelId}", (s, id) => s with { WantedChannelId = DiscordBotSettingsService.ParseId(id) }),
+        new("Fraktionstafel", "Wie die Gefahrenlage", "Eine angepinnte Nachricht mit der gefährlichsten Fraktion und den fünf dahinter, nur über der Schwelle der Gefahrenlage, ohne eingestufte Akten, Staatsfraktionen und Archiv. Sie ersetzt die Gefahrenlage des Webhooks, sobald sie steht. Kann der Bot dort nicht schreiben, bleibt die alte Nachricht. Leer heißt: im Kanal der Gefahrenlage.",
+            s => $"{s.FactionChannelId}", (s, id) => s with { FactionChannelId = DiscordBotSettingsService.ParseId(id) }),
+        new("Befehlsliste", "Aus", "Alle Befehle mit Aufruf, Zweck und Feldern. Ändert sich ein Befehl, passt der Bot die Liste von selbst an.",
+            s => $"{s.CommandsChannelId}", (s, id) => s with { CommandsChannelId = DiscordBotSettingsService.ParseId(id) }),
+        new(Regulation, "Aus", "Geänderte, neue und aufgehobene Absätze der Dienstverordnung, gesammelt 15 Minuten nach der letzten Änderung, mit Ping der Ankündigungsrolle. Korrekturen stehen kurz unter „Sonstiges“.",
+            s => $"{s.DvoChannelId}", (s, id) => s with { DvoChannelId = DiscordBotSettingsService.ParseId(id) }),
+        new("Teilen erlaubt in", "Jedem Kanal", "Kanal-IDs durch Komma getrennt. Leer heißt: in jedem Kanal des FIB-Servers. Eine geteilte Karte sieht jeder im Kanal.",
+            s => string.Join(", ", s.ShareChannelIds), (s, ids) => s with { ShareChannelIds = DiscordBotSettingsService.ParseIds(ids) }, 2000),
+    ];
+
+    private const string Regulation = "Änderungen der Dienstverordnung";
+
+    // twin of the service guards (write access, then admin)
+    private bool _mayEdit;
+    private DiscordBotSettings _settings = default!;
+
+    protected override Task PrepareAsync()
+    {
+        _mayEdit = User.IsAdmin() && User.MayWrite();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ReadAsync() => _settings = await BotSettings.GetAsync();
+
+    private RenderFragment<Channel> Tools => channel => __builder =>
+    {
+        @if (channel.Name == Regulation)
+        {
+            <button type="button" class="leise" disabled="@Busy" title="Postet ein Beispiel in den gespeicherten Kanal, ohne jemanden zu pingen" @onclick="SendSampleAsync">Testen</button>
+        }
+    };
+
+    private Task EditAsync(Channel channel)
+        => ChannelSheet.ShowAsync(DialogService, channel.Name, channel.Hint, channel.Read(_settings), channel.Max, async text => _mayEdit && await RunAsync(async () =>
+            // read again, the switches may have changed meanwhile
+            await BotSettings.SaveAsync(channel.Write(await BotSettings.GetAsync(), text), User), "Gespeichert."));
+
+    private Task SendSampleAsync() => !_mayEdit ? Task.CompletedTask : RunAsync(async () =>
+    {
+        var (text, severity) = await RegulationTest.SendAsync(User) switch
+        {
+            RegulationTestOutcome.Sent => ("Beispiel gesendet. Niemand wurde gepingt.", Severity.Success),
+            RegulationTestOutcome.NoChannel => ("Dafür ist noch kein Kanal gespeichert.", Severity.Warning),
+            _ => ("Der Bot ist aus oder läuft nicht.", Severity.Warning),
+        };
+        Snackbar.Add(text, severity);
+    }, reload: false);
+}

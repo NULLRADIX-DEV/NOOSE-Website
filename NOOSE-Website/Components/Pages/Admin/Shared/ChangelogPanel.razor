@@ -1,275 +1,113 @@
-@* Editorial view of /neuerungen: releases with their lines, editable by leadership. *@
+@* Editorial view of /neuerungen: one release at a time with its lines, editable by leadership. *@
+@inherits SettingsSection
 @inject IChangelogService ChangelogService
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Was auf <MudLink Href="/neuerungen">/neuerungen</MudLink> steht. Ein Teil davon wird mit der Anwendung
-    ausgeliefert; sobald du eine solche Zeile bearbeitest, gehört sie dir und wird bei keinem Deploy mehr
-    überschrieben. Neue Fassungen bekommen ihre Build-Nummer beim nächsten Start automatisch.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <AuthorizeView Policy="@Policies.LeadershipWrite" Context="redaktionsAktionen">
-        <MudStack Row="true" Spacing="2" Class="mb-4" Wrap="Wrap.Wrap">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       OnClick="NewReleaseAsync">Neue Fassung</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlaylistAdd"
-                       OnClick="NewEntryAsync" Disabled="@(_releases.Count == 0)">Neuer Eintrag</MudButton>
-        </MudStack>
-    </AuthorizeView>
-
-    @if (_releases.Count == 0)
+<SettingsFrame Of="this" Slug="neuerungen" Heading="Was gibt es Neues?" Scene="@SettingsScenes.Slips(Lines.Count)" Help="About"
+               Lead="@(Current is null ? "Noch keine Fassung. Lege eine an, dann kannst du ihr Einträge zuordnen." : ReleaseLine(Current))">
+    @if (_releases.Count > 0)
     {
-        <EmptyState Icon="@Icons.Material.Filled.NewReleases"
-                    Title="Noch keine Fassung"
-                    Text="Lege eine Fassung an, dann kannst du ihr Einträge zuordnen." />
-    }
-    else
-    {
-        foreach (var release in _releases)
-        {
-            var lines = _entries.TryGetValue(release.Id, out var l) ? l : [];
-            <MudPaper Elevation="1" Class="pa-3 mb-3">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary"
-                             Variant="@(release.IsVisible ? Variant.Filled : Variant.Outlined)">
-                        @release.Version
-                    </MudChip>
-                    <MudText Typo="Typo.subtitle2">@release.Title</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @release.Date.ToString("dd.MM.yyyy")
-                        @if (release.BuildNumber is not null)
-                        {
-                            <text> · Build @release.BuildNumber</text>
-                        }
-                        <text> · @lines.Count @(lines.Count == 1 ? "Eintrag" : "Einträge")</text>
-                    </MudText>
-                    @if (!release.IsVisible)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Text">ausgeblendet</MudChip>
-                    }
-                    <MudSpacer />
-                    <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fassungBearbeiten">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                       aria-label="Fassung bearbeiten"
-                                       OnClick="@(() => EditReleaseAsync(release))" />
-                    </AuthorizeView>
-                </MudStack>
-
-                @if (lines.Count > 0)
+        <SettingsField Label="Fassung" For="n-fassung">
+            <select class="feld" id="n-fassung" value="@Current?.Id" @onchange="e => _picked = e.Value as string">
+                @foreach (var release in _releases)
                 {
-                    <MudDivider Class="my-2" />
-                    <MudTable Items="lines" Dense="true" Hover="true" Elevation="0" T="ChangelogEntry"
-                              Breakpoint="Breakpoint.None">
-                        <HeaderContent>
-                            <MudTh Style="width:130px;" Class="noose-mobil-aus">Art</MudTh>
-                            <MudTh>Eintrag</MudTh>
-                            <MudTh Style="width:140px;" Class="noose-mobil-aus">Bereich</MudTh>
-                            <MudTh Style="width:120px;" Class="noose-mobil-aus">Herkunft</MudTh>
-                            <MudTh Style="text-align:right;width:110px;">Aktion</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="Art" Class="noose-mobil-aus">
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                         Color="@ChangelogKindDisplay.Colour(context.Kind)"
-                                         Icon="@ChangelogKindDisplay.Icon(context.Kind)">
-                                    @ChangelogKindDisplay.Name(context.Kind)
-                                </MudChip>
-                            </MudTd>
-                            <MudTd DataLabel="Eintrag">
-                                <MudText Typo="Typo.body2"
-                                         Class="@(context.IsVisible ? "" : "mud-text-secondary")">@context.Title</MudText>
-                                @if (!context.IsVisible)
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">ausgeblendet</MudText>
-                                }
-                            </MudTd>
-                            <MudTd DataLabel="Bereich" Class="noose-mobil-aus">
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.Area</MudText>
-                            </MudTd>
-                            <MudTd DataLabel="Herkunft" Class="noose-mobil-aus">
-                                <MudTooltip Text="@OriginHint(context)">
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@OriginText(context)</MudText>
-                                </MudTooltip>
-                            </MudTd>
-                            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                                <AuthorizeView Policy="@Policies.LeadershipWrite" Context="eintragAktionen">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                                   aria-label="Eintrag bearbeiten"
-                                                   OnClick="@(() => EditEntryAsync(context))" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                                   aria-label="Eintrag löschen"
-                                                   OnClick="@(() => DeleteEntryAsync(context))" />
-                                </AuthorizeView>
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
+                    <option value="@release.Id">@($"{release.Version}, {release.Date:dd.MM.yyyy}")</option>
                 }
-            </MudPaper>
-        }
+            </select>
+        </SettingsField>
+        <SettingsRows TItem="ChangelogEntry" Items="Lines" Key="l => l.Id" OnPick="@(_mayWrite ? EventCallback.Factory.Create<ChangelogEntry>(this, EditEntryAsync) : default)"
+                      Tools="@(_mayWrite ? EntryTools : null)" Empty="In dieser Fassung steht noch nichts."
+                      Row="l => new EntryView(l.Title, ChangelogKindDisplay.Name(l.Kind), Note(l))" />
     }
-}
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            @if (Current is not null)
+            {
+                <button type="button" class="knopf" @onclick="NewEntryAsync">Eintrag hinzufügen</button>
+                <button type="button" class="leise" @onclick="() => ReleaseAsync(Current)">Fassung bearbeiten</button>
+            }
+            <button type="button" class="@(Current is null ? "knopf" : "leise")" @onclick="() => ReleaseAsync(null)">Neue Fassung</button>
+        </div>
+    }
+    <p class="weiter"><a href="/neuerungen">Seite ansehen</a></p>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Ein Teil der Einträge kommt mit der Anwendung. Sobald du einen davon bearbeitest, gehört er dir und wird bei keinem Deploy mehr überschrieben.",
+        "Neue Fassungen bekommen ihre Build-Nummer beim nächsten Start von selbst.",
+    ];
 
-    private bool _load = true;
     private bool _mayWrite;
-    private ClaimsPrincipal _user = new();
     private List<ChangelogRelease> _releases = [];
     private Dictionary<string, List<ChangelogEntry>> _entries = [];
+    private string? _picked;
 
-    protected override async Task OnInitializedAsync()
+    private ChangelogRelease? Current => _releases.FirstOrDefault(r => r.Id == _picked) ?? _releases.FirstOrDefault();
+
+    private IReadOnlyList<ChangelogEntry> Lines => Current is { } release && _entries.TryGetValue(release.Id, out var lines) ? lines : [];
+
+    protected override Task PrepareAsync()
     {
-        if (AuthState is not null)
-        {
-            _user = (await AuthState).User;
-        }
         // mirrors Permission.RequireChangelogWrite exactly: the page policy also admits the read-only
         // supervision and the demo principal, whom the service refuses after they filled in a dialog
-        _mayWrite = _user.MayWrite() && _user.IsLeadership();
-        await LoadAsync();
+        _mayWrite = User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _load = true;
-        try
-        {
-            _releases = await ChangelogService.GetReleasesAsync();
-            var entries = await ChangelogService.GetEntriesAsync(_releases.Select(r => r.Id).ToList());
-            _entries = entries.ToDictionary(g => g.Key, g => g.Value.ToList());
-        }
-        finally
-        {
-            _load = false;
-        }
+        _releases = await ChangelogService.GetReleasesAsync();
+        var entries = await ChangelogService.GetEntriesAsync(_releases.Select(r => r.Id).ToList());
+        _entries = entries.ToDictionary(g => g.Key, g => g.Value.ToList());
     }
 
-    private static string OriginText(ChangelogEntry entry)
-        => entry.SeedKey is null ? "selbst angelegt"
-            : entry.IsCustomised ? "bearbeitet"
-            : "ausgeliefert";
+    private static string ReleaseLine(ChangelogRelease release)
+        => string.Join(", ", new[]
+        {
+            string.IsNullOrWhiteSpace(release.Title) ? $"Fassung {release.Version}" : release.Title, $"{release.Date:dd.MM.yyyy}",
+            release.BuildNumber is null ? null : $"Build {release.BuildNumber}", release.IsVisible ? null : "ausgeblendet",
+        }.Where(t => t is not null)) + ".";
 
-    private static string OriginHint(ChangelogEntry entry)
-        => entry.SeedKey is null
-            ? "Von Hand eingetragen; die ausgelieferte Liste fasst diese Zeile nie an."
-            : entry.IsCustomised
-                ? "Ausgeliefert, danach bearbeitet — wird bei keinem Deploy mehr überschrieben."
-                : "Kommt mit der Anwendung und bleibt aktuell, solange du sie nicht bearbeitest.";
+    private static string Note(ChangelogEntry entry)
+        => string.Join(", ", new[]
+        {
+            entry.Area,
+            entry.SeedKey is null ? "selbst angelegt" : entry.IsCustomised ? "bearbeitet" : "ausgeliefert",
+            entry.IsVisible ? null : "ausgeblendet",
+        }.Where(t => !string.IsNullOrWhiteSpace(t)));
 
-    private async Task NewReleaseAsync()
+    private RenderFragment<ChangelogEntry> EntryTools => entry => __builder =>
     {
-        if (!_mayWrite)
-        {
-            return;
-        }
-        var input = await ChangelogReleaseDialog.ShowAsync(DialogService, "Neue Fassung");
-        if (input is null)
-        {
-            return;
-        }
-        await GuardAsync(async () =>
-        {
-            await ChangelogService.CreateReleaseAsync(input, _user);
-            Snackbar.Add("Fassung angelegt.", Severity.Success);
-        });
-    }
+        <MoreMenu Down="true" Label="Mehr zu diesem Eintrag">
+            <button type="button" @onclick="() => EditEntryAsync(entry)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteEntryAsync(entry)">Löschen</button>
+        </MoreMenu>
+    };
 
-    private async Task EditReleaseAsync(ChangelogRelease release)
-    {
-        if (!_mayWrite)
-        {
-            return;
-        }
-        var preset = new ChangelogReleaseInput(release.Version, release.Date, release.Title,
-            release.SortOrder, release.IsVisible);
-        var input = await ChangelogReleaseDialog.ShowAsync(DialogService, "Fassung bearbeiten", preset);
-        if (input is null)
-        {
-            return;
-        }
-        await GuardAsync(async () =>
-        {
-            await ChangelogService.RefreshReleaseAsync(release.Id, input, _user);
-            Snackbar.Add("Fassung gespeichert.", Severity.Success);
-        });
-    }
+    private Task ReleaseAsync(ChangelogRelease? release)
+        => ChangelogReleaseDialog.ShowAsync(DialogService, release is null ? "Neue Fassung" : "Fassung bearbeiten",
+            input => RunAsync(() => release is null ? ChangelogService.CreateReleaseAsync(input, User) : ChangelogService.RefreshReleaseAsync(release.Id, input, User),
+                release is null ? "Fassung angelegt." : "Fassung gespeichert."),
+            release is null ? null : new ChangelogReleaseInput(release.Version, release.Date, release.Title, release.SortOrder, release.IsVisible));
 
-    private async Task NewEntryAsync()
-    {
-        if (!_mayWrite)
-        {
-            return;
-        }
-        var next = _entries.ToDictionary(g => g.Key, g => g.Value.Count == 0 ? 0 : g.Value.Max(e => e.SortOrder) + 10);
-        var input = await ChangelogEntryDialog.ShowAsync(DialogService, "Neuer Eintrag", _releases, null, next);
-        if (input is null)
-        {
-            return;
-        }
-        await GuardAsync(async () =>
-        {
-            await ChangelogService.CreateEntryAsync(input, _user);
-            Snackbar.Add("Eintrag angelegt.", Severity.Success);
-        });
-    }
+    private Task NewEntryAsync()
+        => ChangelogEntryDialog.ShowAsync(DialogService, "Neuer Eintrag", _releases,
+            input => RunAsync(() => ChangelogService.CreateEntryAsync(input, User), "Eintrag angelegt."), start: Current?.Id,
+            nextSortOrders: _entries.ToDictionary(g => g.Key, g => g.Value.Count == 0 ? 0 : g.Value.Max(e => e.SortOrder) + 10));
 
-    private async Task EditEntryAsync(ChangelogEntry entry)
-    {
-        if (!_mayWrite)
-        {
-            return;
-        }
-        var preset = new ChangelogEntryInput(entry.ReleaseId, entry.Kind, entry.Title, entry.Area,
-            entry.SortOrder, entry.IsVisible);
-        var input = await ChangelogEntryDialog.ShowAsync(DialogService, "Eintrag bearbeiten", _releases, preset);
-        if (input is null)
-        {
-            return;
-        }
-        await GuardAsync(async () =>
-        {
-            await ChangelogService.RefreshEntryAsync(entry.Id, input, _user);
-            Snackbar.Add("Eintrag gespeichert.", Severity.Success);
-        });
-    }
+    private Task EditEntryAsync(ChangelogEntry entry)
+        => ChangelogEntryDialog.ShowAsync(DialogService, "Eintrag bearbeiten", _releases,
+            input => RunAsync(() => ChangelogService.RefreshEntryAsync(entry.Id, input, User), "Eintrag gespeichert."),
+            new ChangelogEntryInput(entry.ReleaseId, entry.Kind, entry.Title, entry.Area, entry.SortOrder, entry.IsVisible));
 
     private async Task DeleteEntryAsync(ChangelogEntry entry)
     {
-        if (!_mayWrite)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Eintrag löschen?", $"„{entry.Title}“ in den Papierkorb legen?"))
         {
-            return;
-        }
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Eintrag löschen",
-            $"„{entry.Title}\" in den Papierkorb legen?", "Löschen", Color.Error);
-        if (!ok)
-        {
-            return;
-        }
-        await GuardAsync(async () =>
-        {
-            await ChangelogService.DeleteEntryAsync(entry.Id, _user);
-            Snackbar.Add("Eintrag in den Papierkorb gelegt.", Severity.Success);
-        });
-    }
-
-    private async Task GuardAsync(Func<Task> action)
-    {
-        try
-        {
-            await action();
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => ChangelogService.DeleteEntryAsync(entry.Id, User), "Eintrag in den Papierkorb gelegt.");
         }
     }
 }

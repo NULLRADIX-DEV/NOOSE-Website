@@ -1,0 +1,56 @@
+@* The Discord roles of one entry; taken over into the page, which saves them all. *@
+
+<FormSheet Title="@Title" Hint="@Hint" Verb="Übernehmen" Save="SaveAsync" Dirty="@(!Typed.SequenceEqual(Current))">
+    @if (Choices is not null)
+    {
+        <PickMany Label="Rollen" Id="r-rollen" Choices="Choices" Picked="_ids" None="Rolle wählen" />
+        <p class="muted">Rollen, die der Bot nicht vergeben darf, fehlen in der Liste.</p>
+    }
+    else
+    {
+        <label class="zeig" for="r-ids">Ids der Rollen</label>
+        <textarea class="feld" id="r-ids" @bind="_text" @bind:event="oninput"></textarea>
+        <p class="muted">Mehrere mit Komma oder in neuen Zeilen.</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>Null when Discord did not answer: the ids are typed then.</summary>
+    [Parameter] public IReadOnlyList<(string Key, string Label)>? Choices { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Current { get; set; } = [];
+
+    [Parameter, EditorRequired] public Action<IReadOnlyList<string>> Apply { get; set; } = default!;
+
+    private List<string> _ids = [];
+    private string _text = string.Empty;
+
+    private IReadOnlyList<string> Typed => Choices is not null ? _ids
+        : _text.Split([',', ';', ' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    protected override void OnInitialized()
+    {
+        _ids = Current.ToList();
+        _text = string.Join(", ", Current);
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Apply(Typed);
+        return Task.FromResult(true);
+    }
+
+    public static Task ShowAsync(IDialogService dialog, string title, string? hint, IReadOnlyList<(string Key, string Label)>? choices, IReadOnlyList<string> current, Action<IReadOnlyList<string>> apply)
+        => dialog.ShowAsync<DiscordRoleSheet>(null, new DialogParameters<DiscordRoleSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Hint, hint },
+            { x => x.Choices, choices },
+            { x => x.Current, current },
+            { x => x.Apply, apply },
+        }, FormSheet.Options);
+}
