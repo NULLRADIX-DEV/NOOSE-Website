@@ -76,7 +76,7 @@ public sealed class OrgListInsightServiceTests
         var rows = await service.GetExtrasAsync(nameof(Faction), Ids, Leader());
         Assert.Equal("Alte Bande.", rows["f1"].Summary);
         Assert.Equal("Carlos", rows["f1"].Lead);
-        Assert.Equal("Wiedervorlage seit gestern fällig", rows["f1"].Urgent);
+        Assert.Equal("Reminder seit gestern fällig", rows["f1"].Urgent);
 
         Assert.DoesNotContain("f2", (await service.GetExtrasAsync(nameof(Faction), Ids, Junior())).Keys);
         Assert.Equal(1, (await service.GetPresetCountsAsync(nameof(Faction), Junior()))["alle"]);
@@ -169,7 +169,7 @@ public sealed class OrgListInsightServiceTests
         var party = (await service.GetExtrasAsync(nameof(Party), ["t1"], Leader()))["t1"];
         Assert.Equal("Mehr Parkplätze.", party.Summary);
         Assert.Equal("Carlos", party.Lead);
-        Assert.Equal("Wiedervorlage seit gestern fällig", party.Urgent);
+        Assert.Equal("Reminder seit gestern fällig", party.Urgent);
     }
 
     [Theory]

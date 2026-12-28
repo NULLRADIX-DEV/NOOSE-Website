@@ -151,7 +151,7 @@ public sealed class OperationListInsightServiceTests
         Assert.Equal("lead", Assert.Single(all["o1"].Leads).Id);
         Assert.Equal(2, all["o1"].Agents);
         Assert.Equal(UrgencyRules.LegitimationMissing, all["o1"].Urgent);
-        Assert.Equal("Wiedervorlage seit gestern fällig", all["o2"].Urgent);
+        Assert.Equal("Reminder seit gestern fällig", all["o2"].Urgent);
         Assert.Equal(UrgencyRules.StartsSoon, all["o5"].Urgent);
 
         var junior = await service.GetPresetCountsAsync(Junior());

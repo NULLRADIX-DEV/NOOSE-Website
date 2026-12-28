@@ -121,7 +121,7 @@ public sealed class RecordUrgencyServiceTests
         var lines = await service.GetAsync(nameof(Person), "p1", Leader());
 
         Assert.Equal(
-            new[] { "Wiedervorlage seit drei Tagen fällig", "Wiedervorlage seit gestern fällig", "Anordnung läuft morgen ab",
+            new[] { "Reminder seit drei Tagen fällig", "Reminder seit gestern fällig", "Anordnung läuft morgen ab",
                 "Drei neue Einträge seit deinem letzten Besuch", "Öffentliche Ausschreibung ist beantragt" },
             lines.Select(l => l.Title));
         Assert.Equal(new[] { "Älter", "Jünger", "Festnahmeanordnung noch nicht vollstreckt", "Zuletzt: Notiz", "Wartet auf eine Entscheidung" },
@@ -203,7 +203,7 @@ public sealed class RecordUrgencyServiceTests
         var lines = await Build(ctx, Now.AddDays(-2), [Entry("Notiz")]).GetAsync(nameof(Operation), "o1", Leader());
 
         Assert.Equal(
-            new[] { "Wiedervorlage seit gestern fällig", UrgencyRules.LegitimationMissing, UrgencyRules.StartsSoon,
+            new[] { "Reminder seit gestern fällig", UrgencyRules.LegitimationMissing, UrgencyRules.StartsSoon,
                 "Ein neuer Eintrag seit deinem letzten Besuch" },
             lines.Select(l => l.Title));
         Assert.Equal(

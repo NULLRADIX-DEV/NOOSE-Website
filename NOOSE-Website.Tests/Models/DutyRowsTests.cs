@@ -215,10 +215,26 @@ public sealed class DutyRowsTests
 
         Assert.Equal(["1", "2", "3"], lines.Select(l => l.Item.Id));
         Assert.Equal(["Eins", "Zwei", "Drei"], lines.Select(l => l.Note));
-        Assert.Equal("Eine Wiedervorlage ist überfällig, heute ist eine fällig.", FollowupRows.Sentence(plan));
+        Assert.Equal("Ein Reminder ist überfällig, heute ist einer fällig.", FollowupRows.Sentence(plan));
         var views = lines.Select(l => FollowupRows.View(l, path, Now)).ToList();
         Assert.Equal(["Überfällig", "Heute"], views.Take(2).Select(v => v.Group));
         Assert.Equal("2", Assert.Single(lines, l => FollowupRows.Matches(l, new(FollowupBucket.Today), null)).Item.Id);
+    }
+
+    [Fact]
+    public void A_time_stands_in_line_preview_and_words()
+    {
+        // 13:00 in Berlin
+        FollowupPlanItem At(string id, DateTime due, FollowupBucket bucket) => Due(id, 0, bucket) with { DueAt = due, HasTime = true, Lead = ReminderLead.TenMinutes };
+        var plan = new FollowupPlan([At("1", Now.AddHours(-2), FollowupBucket.Today), At("2", Now.AddHours(5.5), FollowupBucket.Today), At("3", Now.AddDays(1), FollowupBucket.ThisWeek)], 0, false);
+
+        var (path, lines) = FollowupRows.Of(plan, [null, null, null], Now);
+        var views = lines.Select(l => FollowupRows.View(l, path, Now)).ToList();
+
+        Assert.Equal(["Heute seit 11 Uhr fällig", "Heute um 18:30 Uhr", "Fällig morgen um 13 Uhr"], views.Select(v => v.Status));
+        Assert.Equal("Dienstag, 15.12.2026, 18:30 Uhr", views[1].Preview.Facts.Single(f => f.Label == "Fällig").Value);
+        Assert.Equal("10 Minuten vorher", views[1].Preview.Facts.Single(f => f.Label == "Meldung").Value);
+        Assert.Equal(["Heute, 11 Uhr", "Heute, 18:30 Uhr", "16.12., 13 Uhr"], lines.Select(l => l.Thing.Mark));
     }
 
     [Fact]

@@ -86,7 +86,7 @@ public sealed class OverviewTopicsTests
         [
             new("inhalt", "Inhalt", "Was?", Picture, [new EntryView("Akte")], "Leer", [Link("inhalt", "Alle 9 Akten")]),
             new("stand", "Stand", "Wie?", Picture, [new EntryView("Bemerkungen", More: "Text")], "Leer", [Link("stammdaten", "Stammdaten")]),
-            new("verlauf", "Verlauf", "Was?", Picture, null, "Nichts", [Link("historie", "Zeitstrahl"), Link("wiedervorlagen", "Wiedervorlagen")]),
+            new("verlauf", "Verlauf", "Was?", Picture, null, "Nichts", [Link("historie", "Zeitstrahl"), Link("wiedervorlagen", "Reminder")]),
         ];
 
         var topics = FileTopics.For(view, chapters, [], true);
@@ -94,7 +94,7 @@ public sealed class OverviewTopicsTests
         Assert.Equal(["Zuletzt passiert", "Zu tun", "Inhalt", "Eckdaten"], topics.Select(t => t.Name));
         Assert.Null(topics[0].Entries);
         Assert.Equal("Ganzer Zeitstrahl", OverviewTopics.WayWords(topics[0].Way!));
-        Assert.Equal("Alle Wiedervorlagen", OverviewTopics.WayWords(topics[1].Way!));
+        Assert.Equal("Alle Reminder", OverviewTopics.WayWords(topics[1].Way!));
         Assert.Equal("Alle 9 Akten", OverviewTopics.WayWords(topics[2].Way!));
         Assert.Equal("Stammdaten öffnen", OverviewTopics.WayWords(topics[3].Way!));
         // the fourth fact, the file and the description

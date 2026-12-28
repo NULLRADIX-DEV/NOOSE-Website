@@ -164,6 +164,7 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
     [InlineData("/tests?tab=katalog", "Was prüfen wir?", "Funk im Einsatz", "tests-katalog")]
     [InlineData("/funk", "Auf welchem Kanal sind wir?", "411.7", "funk")]
     [InlineData("/wiedervorlagen", "Woran musst du denken?", "Pablo", "wiedervorlagen")]
+    [InlineData("/wiedervorlagen/rueckstand", "Was bleibt liegen?", "Merryweather", "reminder-rueckstand")]
     [InlineData("/watchlist", "Wem folgst du?", "Ricardo", "watchlist")]
     public async Task A_list_answers_its_question(string route, string question, string row, string picture)
     {
@@ -196,6 +197,51 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await page.Locator(Rows).First.HoverAsync();
             await Assertions.Expect(page.Locator("#labels .lab").Filter(new LocatorFilterOptions { HasText = "446.5" })).ToHaveCountAsync(1, Counted);
             await KeepAsync(page, "funk-gefunden");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task A_reminder_shows_its_time_and_its_lead()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/wiedervorlagen");
+            await Assertions.Expect(Row(page, "The Lost MC")).ToContainTextAsync("um 18:30 Uhr", Holds);
+            await Row(page, "The Lost MC").HoverAsync();
+            await Assertions.Expect(page.Locator("#vorschau")).ToContainTextAsync("10 Minuten vorher", Holds);
+            Assert.DoesNotContain("wiedervorlage", await page.InnerTextAsync("body"), StringComparison.OrdinalIgnoreCase);
+            await KeepAsync(page, "reminder-zeit");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task The_backlog_shows_every_open_one_and_lights_the_span_of_a_row()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/wiedervorlagen/rueckstand");
+            await Assertions.Expect(page.Locator(Rows).First).ToContainTextAsync("Merryweather", Holds);
+            await page.Locator(Rows).First.HoverAsync();
+            await Assertions.Expect(page.Locator("#labels .lab").Filter(new LocatorFilterOptions { HasText = "Länger" })).ToHaveCountAsync(1, Counted);
+            var late = await page.Locator(Rows).CountAsync();
+            // demo only reads
+            await Assertions.Expect(page.Locator("#inhalt .handgriffe")).ToHaveCountAsync(0, Counted);
+
+            await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Alle offenen" }).ClickAsync();
+            await RecordLinks.AddressAsync(page, u => u.Contains("zeigen=alle", StringComparison.Ordinal));
+            await Assertions.Expect(Row(page, "Kenji Tanaka")).ToHaveCountAsync(1, Counted);
+            Assert.True(await page.Locator(Rows).CountAsync() > late);
+            await KeepAsync(page, "reminder-rueckstand-alle");
         }
         finally
         {
@@ -275,6 +321,7 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
     [InlineData("/tests?tab=katalog", Rows, "tests-katalog")]
     [InlineData("/funk", Rows, "funk")]
     [InlineData("/wiedervorlagen", Rows, "wiedervorlagen")]
+    [InlineData("/wiedervorlagen/rueckstand", Rows, "reminder-rueckstand")]
     [InlineData("/watchlist", Rows, "watchlist")]
     public async Task On_a_phone_nothing_runs_off_the_side(string route, string there, string picture)
     {

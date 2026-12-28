@@ -49,7 +49,7 @@ public sealed class DashboardLoaderTests
             Dashboard.GetInventoryAsync(default, default).ReturnsForAnyArgs(Array.Empty<InventoryCell>());
             Dashboard.GetPulseAsync(default, default).ReturnsForAnyArgs(new DashboardPulse(true, []));
             Chronik.GetRecentAsync(default, default!, default).ReturnsForAnyArgs(Array.Empty<ChronikEvent>());
-            Followups.GetMyDueAsync(default!, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
+            Followups.GetMineUntilAsync(default!, default, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
             Trends.GetSparklinesAsync(default!, default!, default, default).ReturnsForAnyArgs(
                 new Dictionary<string, IReadOnlyList<int>>());
             Authorization.AuthorizeAsync(default!, default, default(string)!).ReturnsForAnyArgs(AuthorizationResult.Success());
@@ -176,7 +176,7 @@ public sealed class DashboardLoaderTests
         rig.Dashboard.GetInventoryAsync(default, default).ReturnsForAnyArgs(_ => Gated<IReadOnlyList<InventoryCell>>([]));
         rig.Dashboard.GetPulseAsync(default, default).ReturnsForAnyArgs(_ => Gated(new DashboardPulse(true, [])));
         rig.Chronik.GetRecentAsync(default, default!, default).ReturnsForAnyArgs(_ => Gated<IReadOnlyList<ChronikEvent>>([]));
-        rig.Followups.GetMyDueAsync(default!, default).ReturnsForAnyArgs(_ => Gated(new List<FollowupDashboardItem>()));
+        rig.Followups.GetMineUntilAsync(default!, default, default).ReturnsForAnyArgs(_ => Gated(new List<FollowupDashboardItem>()));
         var loader = rig.Build();
 
         var load = loader.LoadAsync(Internal(), CancellationToken.None);
@@ -217,7 +217,7 @@ public sealed class DashboardLoaderTests
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetInventoryAsync(default, default);
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetPulseAsync(default, default);
         await rig.Chronik.DidNotReceiveWithAnyArgs().GetRecentAsync(default, default!, default);
-        await rig.Followups.DidNotReceiveWithAnyArgs().GetMyDueAsync(default!, default);
+        await rig.Followups.DidNotReceiveWithAnyArgs().GetMineUntilAsync(default!, default, default);
         await rig.Trends.DidNotReceiveWithAnyArgs().GetSparklinesAsync(default!, default!, default, default);
         await rig.Authorization.DidNotReceiveWithAnyArgs().AuthorizeAsync(default!, default, default(string)!);
     }

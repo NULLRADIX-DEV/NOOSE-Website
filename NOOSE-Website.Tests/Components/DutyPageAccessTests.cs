@@ -353,6 +353,40 @@ public sealed class DutyPageAccessTests
         Rows(page, 0);
     }
 
+    [Fact]
+    public async Task The_backlog_starts_with_what_is_late_and_only_a_leader_hands_on()
+    {
+        FollowupBacklogItem Item(string id, int late, bool visible = true) => new(id, visible, visible ? $"Akte {id} (FIB-P-1)" : null,
+            visible ? $"/personen/{id}" : null, visible ? "Person" : null, null, Now.AddDays(-late), late, "a", "Falke", true, null);
+        var backlog = new FollowupBacklog([Item("alt", 9), Item("fremd", 2, visible: false), Item("neu", -3)], false);
+        var leader = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
+        foreach (var (user, actions) in new[] { (leader, 1), (Supervision, 0) })
+        {
+            await using var stage = new Stage();
+            stage.Followups.GetBacklogAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(backlog);
+
+            var page = stage.Open<FollowupBacklogPage>(user, "/wiedervorlagen/rueckstand");
+
+            Rows(page, 2);
+            Assert.Equal(["Akte alt", "Akte nicht einsehbar"], page.FindAll(".zeile .name").Select(n => n.TextContent.Trim()));
+            Assert.Equal(actions, page.FindAll(".handgriffe button").Count);
+            Assert.Equal(["/wiedervorlagen", "/wiedervorlagen/rueckstand"], stage.SideLinks());
+        }
+    }
+
+    [Fact]
+    public async Task A_refused_backlog_shows_the_reason_and_no_row()
+    {
+        await using var stage = new Stage();
+        stage.Followups.GetBacklogAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<FollowupBacklog>(new UnauthorizedAccessException("Nur für die Führung.")));
+
+        var page = stage.Open<FollowupBacklogPage>(Agent, "/wiedervorlagen/rueckstand");
+
+        page.WaitForAssertion(() => Assert.Equal("Nur für die Führung.", page.Find("[role=alert]").TextContent.Trim()));
+        Assert.Empty(page.FindAll(".zeile"));
+    }
+
     // ---------- followed records ----------
 
     private static List<FollowedRecord> Followed() =>

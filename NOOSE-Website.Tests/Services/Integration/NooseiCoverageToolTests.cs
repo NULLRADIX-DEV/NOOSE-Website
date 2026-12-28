@@ -106,7 +106,7 @@ public sealed class NooseiCoverageToolTests
     {
         // a followup on a classified parent arrives without type and id; it must not turn into a chip
         var tool = new ReadCalendarTool(Calendar(
-            Entry("wv:1", "Wiedervorlage fällig", CalendarSource.Followup),
+            Entry("wv:1", "Reminder fällig", CalendarSource.Followup),
             Entry("op:1", "Zugriff", CalendarSource.Operation, type: "Operation", entityId: "o1")));
 
         var result = await tool.InvokeAsync(Args("{}"), NooseiToolContext.From(Leader()));

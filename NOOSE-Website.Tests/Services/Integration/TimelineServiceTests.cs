@@ -322,8 +322,8 @@ public sealed class TimelineServiceTests
 
         var followups = result.Where(e => e.Category == TimelineCategory.Followup).ToList();
         Assert.Equal(2, followups.Count);
-        Assert.Contains(followups, e => e.Title == "Wiedervorlage angelegt");
-        Assert.Contains(followups, e => e.Title == "Wiedervorlage erledigt");
+        Assert.Contains(followups, e => e.Title == "Reminder angelegt");
+        Assert.Contains(followups, e => e.Title == "Reminder erledigt");
     }
 
     [Fact]
@@ -346,7 +346,7 @@ public sealed class TimelineServiceTests
 
         var entry = Assert.Single(result);
         Assert.Equal(TimelineCategory.Followup, entry.Category);
-        Assert.Equal("Wiedervorlage angelegt", entry.Title);
+        Assert.Equal("Reminder angelegt", entry.Title);
     }
 
     // ---------- ordering ----------

@@ -167,9 +167,17 @@ public sealed class CalendarServiceTests
 
         var wv = Assert.Single(entries, e => e.Source == CalendarSource.Followup);
         Assert.Equal("wv:w1", wv.Id);
-        Assert.StartsWith("Wiedervorlage: Max Mustermann", wv.Title);
+        Assert.StartsWith("Reminder: Max Mustermann", wv.Title);
         Assert.Contains("Rückruf", wv.Title);
         Assert.NotNull(wv.Href);
+        Assert.True(wv.WholeDay);
+
+        using (var db = ctx.NewContext())
+        {
+            db.Followups.Single().HasTime = true;
+            db.SaveChanges();
+        }
+        Assert.False(Assert.Single(await svc.GetEntriesAsync(WindowStart, WindowEnd, PrivilegedViewer(), CalendarMode.My), e => e.Source == CalendarSource.Followup).WholeDay);
     }
 
     [Fact]
@@ -195,7 +203,7 @@ public sealed class CalendarServiceTests
         var entries = await svc.GetEntriesAsync(WindowStart, WindowEnd, PrivilegedViewer(), CalendarMode.My);
 
         var wv = Assert.Single(entries, e => e.Source == CalendarSource.Followup);
-        Assert.Equal("Wiedervorlage fällig", wv.Title);
+        Assert.Equal("Reminder fällig", wv.Title);
         Assert.Null(wv.Href);
     }
 

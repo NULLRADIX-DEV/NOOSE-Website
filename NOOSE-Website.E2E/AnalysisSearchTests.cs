@@ -180,7 +180,7 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
             await page.Locator("#inhalt .beitrag .eintrag").Nth(1).HoverAsync();
             await Assertions.Expect(page.Locator("#inhalt .beitrag .eintrag.aktiv")).ToHaveCountAsync(1, Counted);
 
-            await page.Locator(Talks).Filter(new LocatorFilterOptions { HasText = "Wiedervorlagen" }).ClickAsync(Patient);
+            await page.Locator(Talks).Filter(new LocatorFilterOptions { HasText = "Reminder" }).ClickAsync(Patient);
             await Assertions.Expect(page.Locator("#inhalt .vorhaben")).ToHaveCountAsync(3, Counted);
             // reading is allowed, deciding is not
             await Assertions.Expect(page.Locator("#inhalt .vorhaben button")).ToHaveCountAsync(0, Counted);

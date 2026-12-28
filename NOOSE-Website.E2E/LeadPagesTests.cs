@@ -167,7 +167,7 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             await StillAsync(page);
             await KeepAsync(page, "ticket-intern");
 
-            await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Erinnerungen" }).ClickAsync();
+            await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Reminder" }).ClickAsync();
             await RecordLinks.AddressAsync(page, u => u.Contains("tab=wiedervorlagen", StringComparison.Ordinal));
             await Assertions.Expect(page.Locator("#inhalt")).ToContainTextAsync("Woran willst du erinnert werden?", Holds);
             await KeepAsync(page, "ticket-erinnerungen");

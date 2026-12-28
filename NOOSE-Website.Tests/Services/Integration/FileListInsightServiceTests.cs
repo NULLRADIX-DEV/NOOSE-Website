@@ -69,7 +69,7 @@ public sealed class FileListInsightServiceTests
 
         var cases = await service.GetExtrasAsync(nameof(Case), ["c1", "c2"], Leader());
         Assert.Equal("Waffen im Hafen.", cases["c1"].Summary);
-        Assert.Equal("Wiedervorlage seit gestern fällig", cases["c1"].Urgent);
+        Assert.Equal("Reminder seit gestern fällig", cases["c1"].Urgent);
         Assert.DoesNotContain("c2", (await service.GetExtrasAsync(nameof(Case), ["c1", "c2"], Junior())).Keys);
 
         var route = (await service.GetExtrasAsync(nameof(DrugRoute), ["r1"], Leader()))["r1"];

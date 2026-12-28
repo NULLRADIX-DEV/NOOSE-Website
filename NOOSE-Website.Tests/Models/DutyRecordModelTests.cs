@@ -108,7 +108,7 @@ public sealed class DutyRecordModelTests
         Assert.Equal("Operation Nachtfalke", CalendarPlan.Line(Entry("2", CalendarSource.Operation, Now, title: "Nachtfalke")));
         Assert.Equal("Operation Nachtfalke", CalendarPlan.Line(Entry("3", CalendarSource.Operation, Now, title: "Operation Nachtfalke")));
         Assert.Equal("Besprechung: Lagerunde", CalendarPlan.Line(Entry("4", CalendarSource.Meeting, Now, title: "Lagerunde")));
-        Assert.Equal("Wiedervorlage: Max Muster, anrufen", CalendarPlan.Line(Entry("6", CalendarSource.Followup, Now, title: "Wiedervorlage: Max Muster (FIB-P-2026-0041) · anrufen")));
+        Assert.Equal("Reminder: Max Muster, anrufen", CalendarPlan.Line(Entry("6", CalendarSource.Followup, Now, title: "Reminder: Max Muster (FIB-P-2026-0041) · anrufen")));
         Assert.Equal("Wochenbesprechung", CalendarPlan.Line(Entry("5", CalendarSource.Meeting, Now, title: "Wochenbesprechung")));
         Assert.All(CalendarDisplay.All, s => Assert.NotEqual("Eintrag", CalendarPlan.Word(s)));
     }

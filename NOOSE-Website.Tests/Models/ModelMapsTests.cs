@@ -206,7 +206,7 @@ public class ModelMapsTests
     [InlineData(CalendarSource.Operation, "Operationen")]
     [InlineData(CalendarSource.Observation, "Observationen")]
     [InlineData(CalendarSource.Job, "Aufgaben (fällig)")]
-    [InlineData(CalendarSource.Followup, "Wiedervorlagen")]
+    [InlineData(CalendarSource.Followup, "Reminder")]
     [InlineData(CalendarSource.FactionActivity, "Fraktions-Aktivitäten")]
     [InlineData(CalendarSource.PersonDoc, "Personen-Doks")]
     [InlineData(CalendarSource.Meeting, "Besprechungen")]

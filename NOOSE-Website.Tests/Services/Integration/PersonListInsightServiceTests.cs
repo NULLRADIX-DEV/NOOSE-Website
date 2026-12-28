@@ -141,7 +141,7 @@ public sealed class PersonListInsightServiceTests
         Assert.Equal("Geheimbund", all["p3"].Group);
         Assert.Equal("Codename-lead", all["p1"].Keeper);
         Assert.Equal("lead", all["p1"].KeeperId);
-        Assert.Equal("Wiedervorlage seit gestern fällig", all["p1"].Urgent);
+        Assert.Equal("Reminder seit gestern fällig", all["p1"].Urgent);
 
         var junior = await service.GetPresetCountsAsync(Junior());
         Assert.Equal(2, junior["alle"]);

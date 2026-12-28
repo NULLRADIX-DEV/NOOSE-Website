@@ -139,7 +139,7 @@ public sealed class ShiftPlanTests
         var plan = Plan([Job("a", -1)], [Test("t", startedAt: Now.AddMinutes(-5), deadlineAt: Now.AddMinutes(5))],
             [Followup("f", -1)], ["x"], [Notice("n", Now.AddHours(-1)), Notice("p", Now.AddHours(-1), regulation: true)]);
 
-        Assert.Equal("Ein Test läuft und eine Aufgabe, eine Wiedervorlage und zwei Bestätigungen sind überfällig, sonst ist alles ruhig.",
+        Assert.Equal("Ein Test läuft und eine Aufgabe, ein Reminder und zwei Bestätigungen sind überfällig, sonst ist alles ruhig.",
             ShiftWording.Sentence(plan.Things, 0));
     }
 

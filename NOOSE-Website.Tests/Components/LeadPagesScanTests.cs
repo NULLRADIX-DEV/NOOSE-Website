@@ -19,7 +19,7 @@ public sealed class LeadPagesScanTests
     {
         string[] old = ["<MudTabs", "<MudPaper", "<MudTable", "<MudSimpleTable", "<MudDataGrid", "<MudAlert", "<StatTile", "<PageHeader", "<RecordHead", "<RecordSection", "<MudIcon", "<MudText ", "<MudButton"];
         var files = Directory.GetFiles(Path.Combine(Web(), Desk), "*.razor")
-            .Concat(new[] { "Admin/Shares", "Admin/Agents", "Admin/Trash", "Tickets/TicketsInbox", "Tickets/TicketsDetail" }
+            .Concat(new[] { "Admin/Shares", "Admin/Agents", "Admin/Trash", "Followups/FollowupBacklogPage", "Tickets/TicketsInbox", "Tickets/TicketsDetail" }
                 .Select(p => Path.Combine(Web(), $"Components/Pages/{p}.razor")))
             .ToList();
 
@@ -31,6 +31,7 @@ public sealed class LeadPagesScanTests
     [InlineData("Components/Pages/Admin/Shares.razor", "@attribute [Authorize(Policy = Policies.HighestClassificationPage)]")]
     [InlineData("Components/Pages/Admin/Agents.razor", "@attribute [Authorize(Policy = Policies.LeadershipPage)]")]
     [InlineData("Components/Pages/Admin/Trash.razor", "@attribute [Authorize(Policy = Policies.LeadershipPage)]")]
+    [InlineData("Components/Pages/Followups/FollowupBacklogPage.razor", "@attribute [Authorize(Policy = Policies.LeadershipPage)]")]
     [InlineData("Components/Pages/Tickets/TicketsInbox.razor", "@attribute [Authorize(Policy = Policies.InternalAgent)]")]
     [InlineData("Components/Pages/Tickets/TicketsDetail.razor", "@attribute [Authorize(Policy = Policies.InternalAgent)]")]
     public void A_page_keeps_its_policy(string page, string policy)
@@ -91,7 +92,7 @@ public sealed class LeadPagesScanTests
         var drawings = Read("wwwroot/nr/leitung-bilder.js");
 
         Assert.Contains("...LEITUNG,", Read("wwwroot/nr/buehne.js"), StringComparison.Ordinal);
-        Assert.All(new[] { LeadScenes.Glass(TimeSpan.FromHours(3)), LeadScenes.Bin(4, 1), LeadScenes.Rest }, scene =>
+        Assert.All(new[] { LeadScenes.Glass(TimeSpan.FromHours(3)), LeadScenes.Bin(4, 1), LeadScenes.Backlog([("Heute", 2)]), LeadScenes.Rest }, scene =>
             Assert.Contains($"export function {Regex.Match(scene.ToAttribute(), "\"bild\":\"([a-z]+)\"").Groups[1].Value}(", drawings, StringComparison.Ordinal));
     }
 

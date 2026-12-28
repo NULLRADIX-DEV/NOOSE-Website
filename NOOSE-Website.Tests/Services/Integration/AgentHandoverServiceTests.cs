@@ -402,7 +402,7 @@ public sealed class AgentHandoverServiceTests
         await svc.ApplyAsync(Gone, choices, Leader());
 
         await notifications.Received(1).NotifyAsync("succ", NotificationType.HandoverReceived,
-            "Du hast 3 Einträge von Codename-gone übernommen: 1 Wiedervorlage, 1 Aufgabe, 1 Vorgang.", "/meine-schicht",
+            "Du hast 3 Einträge von Codename-gone übernommen: 1 Reminder, 1 Aufgabe, 1 Vorgang.", "/meine-schicht",
             Arg.Any<CancellationToken>());
         await notifications.Received(1).NotifyAsync("other", NotificationType.HandoverReceived,
             "Du hast 1 Eintrag von Codename-gone übernommen: 1 V-Person.", "/meine-schicht", Arg.Any<CancellationToken>());

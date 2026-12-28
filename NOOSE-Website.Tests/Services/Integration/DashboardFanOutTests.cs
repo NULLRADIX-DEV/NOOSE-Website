@@ -56,7 +56,7 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
         var chronik = new GlobalChronikService(ctx.Factory, gate);
 
         var followups = Substitute.For<IFollowupService>();
-        followups.GetMyDueAsync(default!, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
+        followups.GetMineUntilAsync(default!, default, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
         var trends = Substitute.For<IThreatTrendService>();
         trends.GetSparklinesAsync(default!, default!, default, default).ReturnsForAnyArgs(
             new Dictionary<string, IReadOnlyList<int>>());

@@ -79,7 +79,7 @@ public sealed class PersonSectionPagesScanTests
     [Theory]
     [InlineData("Common/Shared/CommentPanel", "_mayWrite", "Notiz schreiben")]
     [InlineData("Common/Shared/SourcesPanel", "_mayWrite", "Quelle hinzufügen")]
-    [InlineData("Common/Shared/FollowupPanel", "MayPlan", "Erinnerung anlegen")]
+    [InlineData("Common/Shared/FollowupPanel", "MayPlan", "Reminder setzen")]
     [InlineData("Common/Shared/TimelinePanel", "User.MayWrite()", "Eintrag schreiben")]
     [InlineData("Common/Shared/KiBriefPanel", "_canGenerate", "Kurzbrief erstellen")]
     public void A_shared_panel_offers_writing_only_behind_its_check(string panel, string check, string action)

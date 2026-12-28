@@ -132,8 +132,8 @@ public class DashboardScenesTests
 
     [Theory]
     [InlineData(0, 0, "Gerade ist nichts fällig, kein Antrag wartet auf eine Entscheidung.")]
-    [InlineData(1, 1, "Eine Wiedervorlage ist fällig, ein Antrag wartet auf eine Entscheidung.")]
-    [InlineData(4, 17, "4 Wiedervorlagen sind fällig, 17 Anträge warten auf eine Entscheidung.")]
+    [InlineData(1, 1, "Ein Reminder steht an, ein Antrag wartet auf eine Entscheidung.")]
+    [InlineData(4, 17, "4 Reminder stehen an, 17 Anträge warten auf eine Entscheidung.")]
     [InlineData(0, null, "Gerade ist nichts fällig.")]
     [InlineData(null, 1, "Ein Antrag wartet auf eine Entscheidung.")]
     public void The_sentence_follows_the_numbers(int? due, int? requests, string expected)
@@ -152,6 +152,8 @@ public class DashboardScenesTests
         Assert.Equal("Prüfen, seit 21.12. überfällig", lines[0].Sub);
         Assert.All(lines, l => Assert.True(l.Pressing));
         Assert.Equal("Heute fällig", Assert.Single(DashboardWording.Followups(due.Take(1), Now)).Sub);
+        var clock = ReminderTimes.Clock(Now.AddMinutes(1));
+        Assert.Equal($"Heute um {clock}", Assert.Single(DashboardWording.Followups([due[0] with { DueAt = Now.AddMinutes(1), HasTime = true }], Now)).Sub);
     }
 
     [Fact]
