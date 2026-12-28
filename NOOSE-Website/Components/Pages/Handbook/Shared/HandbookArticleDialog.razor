@@ -2,88 +2,83 @@
 @using NOOSE_Website.Navigation
 
 @* a long form with two editors: the whole screen on phones *@
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudStack Spacing="3">
-            <MudStack Row="true" Spacing="2">
-                <MudSelect T="string" @bind-Value="_chapterId" Label="Kapitel" Variant="Variant.Outlined" Required="true">
-                    @* the hidden ones are offered on purpose - an article may be prepared in a chapter that is
-                       not live yet - but saying so keeps the article from vanishing without a word *@
-                    @foreach (var c in Chapters)
-                    {
-                        <MudSelectItem T="string" Value="@c.Id">
-                            @(c.IsVisible ? c.Title : $"{c.Title} (ausgeblendet)")
-                        </MudSelectItem>
-                    }
-                </MudSelect>
-                <MudNumericField T="int" @bind-Value="_sortOrder" Label="Reihenfolge" Variant="Variant.Outlined"
-                                 Style="max-width:150px;" />
-            </MudStack>
-
-            <MudTextField @bind-Value="_title" Label="Titel" Variant="Variant.Outlined"
-                          Required="true" RequiredError="Der Artikel braucht einen Titel." MaxLength="200" />
-
-            <MudTextField @bind-Value="_slug" Label="Adresse (Slug)" Variant="Variant.Outlined"
-                          Required="true" RequiredError="Der Artikel braucht eine Adresse." MaxLength="@HandbookService.MaxSlugLength"
-                          HelperText="Teil der Adresse: /handbuch/…. Kleinbuchstaben und Bindestriche; wird beim Speichern bereinigt." />
-
-            <MudTextField @bind-Value="_summary" Label="Kurzbeschreibung" Variant="Variant.Outlined"
-                          MaxLength="400" Lines="2"
-                          HelperText="Eine Zeile für die Kapitelübersicht — was der Artikel beantwortet." />
-
-            <MudText Typo="Typo.subtitle2" Class="mt-2">Anleitung</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Direkte Anrede, kurze Sätze. Ein Fachwort beim ersten Auftreten erklären.
-            </MudText>
+        <div class="nr">
+            <h2 id="@_headingId">@Title</h2>
+            <div class="paar">
+                <div>
+                    <label class="zeig" for="a-kapitel">Kapitel</label>
+                    <select class="feld" id="a-kapitel" @bind="_chapterId">
+                        @* the hidden ones are offered on purpose - an article may be prepared in a chapter that is
+                           not live yet - but saying so keeps the article from vanishing without a word *@
+                        @foreach (var c in Chapters)
+                        {
+                            <option value="@c.Id">@(c.IsVisible ? c.Title : $"{c.Title} (ausgeblendet)")</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="zeig" for="a-folge">Reihenfolge</label>
+                    <NumberInput Id="a-folge" @bind-Value="_sortOrder" />
+                </div>
+            </div>
+            <label class="zeig" for="a-titel">Titel</label>
+            <input class="feld" id="a-titel" autocomplete="off" maxlength="200" @bind="_title" @bind:event="oninput" />
+            <label class="zeig" for="a-adresse">Adresse (Slug)</label>
+            <input class="feld" id="a-adresse" autocomplete="off" maxlength="@HandbookService.MaxSlugLength" @bind="_slug" @bind:event="oninput" />
+            <p class="muted small">Teil der Adresse: /handbuch/…. Kleinbuchstaben und Bindestriche; wird beim Speichern bereinigt.</p>
+            <label class="zeig" for="a-kurz">Kurzbeschreibung</label>
+            <textarea class="feld" id="a-kurz" maxlength="400" @bind="_summary" @bind:event="oninput"></textarea>
+            <p class="muted small">Eine Zeile für die Kapitelübersicht: was der Artikel beantwortet.</p>
+            <p class="zeig">Anleitung</p>
+            <p class="muted small">Direkte Anrede, kurze Sätze. Ein Fachwort beim ersten Auftreten erklären.</p>
             <RichTextEditor @ref="_contentEditor" @bind-Value="_contentHtml" MinHeight="260px"
                             DraftKey='@($"handbuch:{(string.IsNullOrEmpty(EntityId) ? "neu" : EntityId)}:anleitung")' />
-
-            <MudText Typo="Typo.subtitle2" Class="mt-2">Im Rollenspiel bedeutet das … (optional)</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Was dieselbe Sache im Spiel bedeutet. Steht später in einem abgesetzten Kasten, damit man
-                Anleitung und Spielregel auseinanderhalten kann.
-            </MudText>
+            <p class="zeig">Im Rollenspiel bedeutet das … (optional)</p>
+            <p class="muted small">Was dieselbe Sache im Spiel bedeutet. Steht später abgesetzt, damit man Anleitung und Spielregel auseinanderhalten kann.</p>
             <RichTextEditor @ref="_roleplayEditor" @bind-Value="_roleplayHtml" MinHeight="140px"
                             DraftKey='@($"handbuch:{(string.IsNullOrEmpty(EntityId) ? "neu" : EntityId)}:rollenspiel")' />
-
-            @* side by side from 600px up, one under the other on phones *@
-            <MudStack Row="true" Spacing="2" Class="noose-eintrag">
-                <MudSelect T="string" @bind-Value="_diagramKey" Label="Diagramm (optional)" Class="noose-breite-frei"
-                           Variant="Variant.Outlined" Clearable="true"
-                           HelperText="Gezeichnete Schaubilder liegen im Code und veralten nicht.">
-                    <MudSelectItem T="string" Value="@(null as string)">— keines —</MudSelectItem>
-                    @foreach (var (key, label) in HandbookDiagram.Known)
-                    {
-                        <MudSelectItem T="string" Value="@key">@label</MudSelectItem>
-                    }
-                </MudSelect>
-
-                <MudSelect T="string" @bind-Value="_navKey" Label="Erklärt welche Seite? (optional)" Class="noose-breite-frei"
-                           Variant="Variant.Outlined" Clearable="true"
-                           HelperText="Setzt den „?“-Knopf in der Kopfzeile dieser Seite auf diesen Artikel.">
-                    <MudSelectItem T="string" Value="@(null as string)">— keine —</MudSelectItem>
-                    @foreach (var entry in NavCatalog.Internal.OrderBy(e => e.Label))
-                    {
-                        <MudSelectItem T="string" Value="@entry.Key">@entry.Label</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudStack>
-
-            <MudSwitch T="bool" @bind-Value="_isVisible" Color="Color.Primary" Label="Sichtbar" />
-        </MudStack>
+            <div class="paar">
+                <div>
+                    <label class="zeig" for="a-bild">Diagramm (optional)</label>
+                    <select class="feld" id="a-bild" @bind="_diagramKey">
+                        <option value="">Keines</option>
+                        @foreach (var (key, label) in HandbookDiagram.Known)
+                        {
+                            <option value="@key">@label</option>
+                        }
+                    </select>
+                    <p class="muted small">Gezeichnete Schaubilder liegen im Code und veralten nicht.</p>
+                </div>
+                <div>
+                    <label class="zeig" for="a-seite">Erklärt welche Seite? (optional)</label>
+                    <select class="feld" id="a-seite" @bind="_navKey">
+                        <option value="">Keine</option>
+                        @foreach (var entry in NavCatalog.Internal.OrderBy(e => e.Label))
+                        {
+                            <option value="@entry.Key">@entry.Label</option>
+                        }
+                    </select>
+                    <p class="muted small">Setzt die Hilfe dieser Seite auf diesen Artikel.</p>
+                </div>
+            </div>
+            <SwitchRow Label="Sichtbar" @bind-Value="_isVisible" />
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_slug) || string.IsNullOrWhiteSpace(_chapterId))" @onclick="Save">Speichern</button>
+                <button class="leise" type="button" @onclick="Cancel">Abbrechen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_slug)
-                               || string.IsNullOrWhiteSpace(_chapterId))">
-            Speichern
-        </MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string Title { get; set; } = string.Empty;
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
 
     [Parameter] public IReadOnlyList<HandbookChapter> Chapters { get; set; } = [];
     [Parameter] public HandbookArticleInput? Preset { get; set; }
@@ -142,7 +137,7 @@
         }
         MudDialog.Close(DialogResult.Ok(new HandbookArticleInput(
             _chapterId, _slug, _title, _summary, _contentHtml, _roleplayHtml,
-            _diagramKey, _navKey, _sortOrder, _isVisible)));
+            _diagramKey.TrimToNull(), _navKey.TrimToNull(), _sortOrder, _isVisible)));
     }
 
     /// <summary>Shows the dialog; returns the input or null if cancelled.</summary>
@@ -155,12 +150,13 @@
     {
         var parameters = new DialogParameters<HandbookArticleDialog>
         {
+            { x => x.Title, title },
             { x => x.Chapters, chapters },
             { x => x.Preset, preset },
             { x => x.EntityId, entityId },
         };
         var reference = await dialog.ShowAsync<HandbookArticleDialog>(title, parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true, NoHeader = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: HandbookArticleInput e } ? e : null;
     }

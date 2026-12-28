@@ -104,7 +104,6 @@ public static class MergedPageSections
             ["/einstellungen"] = Settings,
             ["/bewerbungen"] = Recruiting,
             ["/feedback"] = Feedback,
-            ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
             ["/profil"] = Profile,
         };
@@ -113,6 +112,7 @@ public static class MergedPageSections
     public static readonly IReadOnlyDictionary<string, string[]> BySiblings =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
+            ["/handbuch"] = Handbook,
             ["/fahndung"] = Wanted,
             ["/personal"] = Personnel,
             ["/tests"] = Tests,

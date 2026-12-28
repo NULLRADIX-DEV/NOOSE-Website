@@ -10,7 +10,6 @@ public sealed class MergedPageSectionsTests
     /// <summary>Rail pages with data-built sections, each with the reason.</summary>
     private static readonly Dictionary<string, DataSections> DataDriven = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["/handbuch"] = new("one section per chapter, read from the database", ListsDataSlugs: false),
     };
 
     private static readonly Regex PageRoute = new(@"^@page\s+""([^""]+)""", RegexOptions.Compiled | RegexOptions.Multiline);

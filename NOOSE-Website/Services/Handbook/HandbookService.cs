@@ -29,7 +29,19 @@ public sealed class HandbookService(IDbContextFactory<AppDbContext> dbFactory, I
     /// <summary>Boxed so a "there is no article" answer is cacheable too; null alone is indistinguishable from a miss.</summary>
     private sealed record CachedCard(HandbookArticleCard? Card);
 
+    // every page of the handbook lists the chapters beside it
     public async Task<List<HandbookChapterView>> GetChaptersAsync(CancellationToken cancellationToken = default)
+    {
+        var key = $"handbuch:kapitel:{Generation}";
+        if (!cache.TryGetValue(key, out List<HandbookChapterView>? chapters) || chapters is null)
+        {
+            chapters = await LoadChaptersAsync(cancellationToken);
+            cache.Set(key, chapters, CacheDuration);
+        }
+        return [.. chapters];
+    }
+
+    private async Task<List<HandbookChapterView>> LoadChaptersAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 

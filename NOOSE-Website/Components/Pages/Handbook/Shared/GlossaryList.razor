@@ -1,0 +1,38 @@
+@* Terms with their meaning, in the glossary and among the hits of the search. *@
+
+<dl class="begriffe">
+    @foreach (var term in Terms)
+    {
+        <div @key="term.Id">
+            @* only the editor list carries withdrawn ones; a reader never receives them *@
+            <dt>@HandbookPages.Name(term.Term, term.IsVisible)</dt>
+            <dd>
+                @term.ShortDefinition
+                @if (!string.IsNullOrWhiteSpace(term.ExplanationHtml))
+                {
+                    @* no bubbles here: this IS the glossary, and a term explaining itself is a loop *@
+                    <RichHtml Html="@term.ExplanationHtml" Glossary="false" />
+                }
+                <span class="weiter">
+                    @if (term.ArticleSlug is { } slug)
+                    {
+                        <a href="@HandbookPages.Article(slug)">mehr dazu: @term.ArticleTitle</a>
+                    }
+                    @if (OnEdit.HasDelegate)
+                    {
+                        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="begriffAktion">
+                            <button class="leise" type="button" aria-label="@($"{term.Term} bearbeiten")" @onclick="@(() => OnEdit.InvokeAsync(term))">Bearbeiten</button>
+                        </AuthorizeView>
+                    }
+                </span>
+            </dd>
+        </div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GlossaryTermView> Terms { get; set; } = [];
+
+    /// <summary>Set to offer an edit button per term; the button still checks the policy itself.</summary>
+    [Parameter] public EventCallback<GlossaryTermView> OnEdit { get; set; }
+}

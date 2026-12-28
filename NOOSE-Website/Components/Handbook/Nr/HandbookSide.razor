@@ -1,0 +1,70 @@
+@* Chapters and articles of the handbook in the side list, on every page of it; the chapter one is in stands open. *@
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<HandbookChapterView> Chapters { get; set; } = [];
+
+    /// <summary>The chapter on show, or the one of the open article; the glossary has its own word.</summary>
+    [Parameter] public string? Chapter { get; set; }
+
+    /// <summary>The open article.</summary>
+    [Parameter] public string? Article { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the layout, so only on a change
+        var state = $"{Chapter}|{Article}|{string.Join('|', Chapters.Select(c => $"{c.Slug}:{c.Title}:{c.IsVisible}:{string.Join(',', c.Articles.Select(a => $"{a.Slug}:{a.Title}:{a.IsVisible}"))}"))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private static string? Page(bool here) => here ? "page" : null;
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="seiten">
+            <ul>
+                <li><a href="@HandbookPages.Route" aria-current="@Page(Chapter is null && Article is null)"><span>Überblick</span></a></li>
+                <li><a href="@HandbookPages.Chapter(HandbookPages.Glossary)" aria-current="@Page(Chapter == HandbookPages.Glossary)"><span>Glossar</span></a></li>
+            </ul>
+        </section>
+        <section class="seiten handbuch-liste">
+            <h2>Kapitel</h2>
+            @foreach (var chapter in Chapters)
+            {
+                <details @key="@($"{chapter.Slug}:{chapter.Slug == Chapter}")" open="@(chapter.Slug == Chapter)">
+                    <summary>@HandbookPages.Name(chapter.Title, chapter.IsVisible)</summary>
+                    <ul>
+                        @foreach (var article in chapter.Articles)
+                        {
+                            <li><a href="@HandbookPages.Article(article.Slug)" aria-current="@Page(article.Slug == Article)"><span>@HandbookPages.Name(article.Title, article.IsVisible)</span></a></li>
+                        }
+                        @if (chapter.Articles.Count == 0)
+                        {
+                            <li><a href="@HandbookPages.Chapter(chapter.Slug)"><span>Wird noch geschrieben</span></a></li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+    };
+
+    public void Dispose() => _side?.Dispose();
+}

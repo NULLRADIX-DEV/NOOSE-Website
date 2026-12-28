@@ -1,58 +1,16 @@
-@* The glossary tab: every term with its one sentence, grouped by first letter. *@
+@* The glossary: every term with its one sentence, under its first letter. *@
 
 @if (Terms.Count == 0)
 {
-    <EmptyState Icon="@Icons.Material.Filled.Abc"
-                Title="Noch keine Begriffe"
-                Text="Sobald Begriffe erfasst sind, stehen sie hier alphabetisch." />
+    <p class="lead muted">Noch keine Begriffe. Sobald welche erfasst sind, stehen sie hier alphabetisch.</p>
 }
 else
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-        @Terms.Count @(Terms.Count == 1 ? "Begriff" : "Begriffe") aus der Sprache der Behörde und dieser Seite.
-    </MudText>
-
+    <p class="lead">@Terms.Count @(Terms.Count == 1 ? "Begriff" : "Begriffe") aus der Sprache der Behörde und dieser Seite.</p>
     @foreach (var group in Grouped)
     {
-        <MudText Typo="Typo.h6" Color="Color.Primary" Class="mt-5 mb-2">@group.Key</MudText>
-        <MudStack Spacing="2">
-            @foreach (var term in group)
-            {
-                <MudPaper Elevation="1" Class="pa-3">
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-1">
-                        <MudText Typo="Typo.subtitle2">@term.Term</MudText>
-                        @if (!term.IsVisible)
-                        {
-                            @* only the editor list carries these; a reader never receives a withdrawn term *@
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                                ausgeblendet
-                            </MudChip>
-                        }
-                        <MudSpacer />
-                        @if (term.ArticleSlug is { } slug)
-                        {
-                            <MudLink Href="@($"/handbuch/{slug}")" Typo="Typo.caption">
-                                mehr dazu: @term.ArticleTitle
-                            </MudLink>
-                        }
-                        @if (OnEdit.HasDelegate)
-                        {
-                            <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="begriffAktion">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                               aria-label="Begriff bearbeiten"
-                                               OnClick="@(() => OnEdit.InvokeAsync(term))" />
-                            </AuthorizeView>
-                        }
-                    </MudStack>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@term.ShortDefinition</MudText>
-                    @if (!string.IsNullOrWhiteSpace(term.ExplanationHtml))
-                    {
-                        @* no bubbles here: this IS the glossary, and a term explaining itself is a loop *@
-                        <div class="mt-2"><RichHtml Html="@term.ExplanationHtml" Glossary="false" /></div>
-                    }
-                </MudPaper>
-            }
-        </MudStack>
+        <h2 class="klein">@group.Key</h2>
+        <GlossaryList Terms="@(group.ToList())" OnEdit="OnEdit" />
     }
 }
 
