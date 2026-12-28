@@ -23,7 +23,7 @@ public sealed class FieldworkPagesTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1440, 900);
         try
         {
-            await RecordLinks.OpenAsync(page, "/asservatenkammer");
+            await RecordLinks.OpenAsync(page, "/asservatenkammer?ansicht=liste");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was liegt in der Kammer?", Said);
             await Assertions.Expect(page.Locator("#register .seiten a span"))
                 .ToHaveTextAsync(new[] { "Bestand", "Ein- und Auslagerungen" });
@@ -49,7 +49,7 @@ public sealed class FieldworkPagesTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1440, 900);
         try
         {
-            var path = await FirstAsync(page, $"/asservatenkammer?q={Uri.EscapeDataString(Item)}");
+            var path = await FirstAsync(page, $"/asservatenkammer?ansicht=liste&q={Uri.EscapeDataString(Item)}");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(Item, Said);
             await Assertions.Expect(page.Locator("#inhalt .fakten dt").First).ToHaveTextAsync("Bestand", Said);
             await FitsAsync(page, "#inhalt #kapitel-ueberblick .fakten");

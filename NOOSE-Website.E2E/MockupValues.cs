@@ -171,12 +171,12 @@ public static class MockupValues
         new("/taskforces/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/taskforces/{id}", ".fakten dd", Inter, 16, "560", Near),
 
-        new("/asservatenkammer", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
-        new("/asservatenkammer", ".zeile .name", Flex, 33.44, Left: 296),
-        new("/asservatenkammer", ".zeile .stufe", Inter, 15, "400"),
-        new("/asservatenkammer", ".zeile .wo", Inter, 15, "400"),
+        new("/asservatenkammer?ansicht=liste", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/asservatenkammer?ansicht=liste", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/asservatenkammer?ansicht=liste", ".zeile .stufe", Inter, 15, "400"),
+        new("/asservatenkammer?ansicht=liste", ".zeile .wo", Inter, 15, "400"),
         // the question may take two lines
-        new("/asservatenkammer", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+        new("/asservatenkammer?ansicht=liste", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
         new("/anordnungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
         new("/anordnungen", ".zeile .name", Flex, 33.44, Left: 296),

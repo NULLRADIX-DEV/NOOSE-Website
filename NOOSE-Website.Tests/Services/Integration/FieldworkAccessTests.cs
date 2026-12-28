@@ -118,4 +118,36 @@ public sealed class FieldworkAccessTests : IDisposable
         Assert.Null(EvidenceRecords.Facts(entry).Single(f => f.Label == "Besitzer").Href);
         Assert.Contains(EvidenceRoomSections.ForEntry("e1"), l => l.Slug == OrgSections.Overview);
     }
+
+    [Fact]
+    public async Task The_room_names_no_hidden_owner_and_draws_only_what_the_list_shows()
+    {
+        using (var db = _ctx.NewContext())
+        {
+            db.EvidenceItems.Add(new EvidenceItem { Id = "leer", Name = "Leere Kiste" });
+            db.EvidenceItems.Add(new EvidenceItem { Id = "weg", Name = "Gelöschte Kiste", IsDeleted = true });
+            db.EvidenceEntries.Add(new EvidenceEntry
+            {
+                Id = "e2", CaseNumber = "FIB-ASS-2026-0002", Type = EvidenceEntryType.Deposit, OwnerType = "Person", OwnerId = "p-vs",
+                HandlerAgentId = "lead", Timestamp = DateTime.UtcNow.AddDays(-1),
+            });
+            db.EvidenceEntryLines.Add(new EvidenceEntryLine { EntryId = "e2", ItemId = "i1", Quantity = 5 });
+            db.SaveChanges();
+        }
+        var rows = await _evidence.GetItemsAsync();
+        var shelves = EvidenceVault.Arrange(rows, showZero: false);
+        var drawing = EvidenceVault.Drawing(shelves);
+
+        Assert.Equal(rows.Where(r => EvidenceStock.Matches(r, new(), null)).Select(r => r.Item.Id), shelves.SelectMany(s => s.Items).Select(i => i.Item.Id));
+        Assert.DoesNotContain("Kiste", drawing, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vera", drawing, StringComparison.Ordinal);
+        Assert.DoesNotContain("weg", EvidenceVault.Drawing(EvidenceVault.Arrange(rows, showZero: true)), StringComparison.Ordinal);
+
+        // the leadership reads the name, a trainee neither name nor link
+        var seen = EvidenceRecords.Origin(await _evidence.GetEntriesForItemAsync("i1", ViewerScope.From(Reader())))!;
+        var hidden = EvidenceRecords.Origin(await _evidence.GetEntriesForItemAsync("i1", ViewerScope.From(Junior())))!;
+        Assert.Contains("Vera", seen.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vera", hidden.Value, StringComparison.Ordinal);
+        Assert.Null(hidden.Href);
+    }
 }

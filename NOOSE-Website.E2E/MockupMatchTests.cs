@@ -18,7 +18,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         "/personengruppen", "/personengruppen/{id}", "/parteien", "/parteien/{id}",
         "/drogenrouten", "/drogenrouten/{id}", "/vorgaenge", "/vorgaenge/{id}",
         "/ermittlungen", "/ermittlungen/{id}", "/taskforces", "/taskforces/{id}",
-        "/asservatenkammer", "/anordnungen", "/anordnungen/{id}",
+        "/asservatenkammer?ansicht=liste", "/anordnungen", "/anordnungen/{id}",
         "/fahndung", "/hinweise", "/informanten", "/informanten/{id}", "/entfuehrungen", "/entfuehrungen/{id}", "/schusswaffengebrauch",
         "/meine-schicht", "/aufgaben", "/aufgaben/{id}", "/brett", "/brett/{id}", "/aktivitaeten", "/aktivitaeten/{id}",
         "/statistik", "/nachweis", "/ermittlungshinweise", "/graph", "/suche", "/ki-assistent",
@@ -127,7 +127,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
 
             var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "mockup");
             Directory.CreateDirectory(folder);
-            var name = page.Trim('/').Replace('/', '_').Replace("{", "").Replace("}", "");
+            var name = page.Trim('/').Replace('/', '_').Replace("{", "").Replace("}", "").Replace('?', '_').Replace('=', '_');
             await browser.ScreenshotAsync(new PageScreenshotOptions
             {
                 Path = Path.Combine(folder, $"{name}-{width}x{height}.png"),

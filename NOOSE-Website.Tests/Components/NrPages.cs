@@ -208,6 +208,8 @@ public static class NrPages
         "Components/Pages/Evidence/Shared/EvidenceClearingDialog.razor",
         "Components/Pages/Evidence/Shared/EvidenceOwnerPanel.razor",
         "Components/Evidence/Nr/EvidenceStockList.razor",
+        "Components/Evidence/Nr/EvidenceStockTools.razor",
+        "Components/Evidence/Nr/EvidenceRoom.razor",
         "Components/Evidence/Nr/EvidenceLedgerList.razor",
         "Components/Evidence/Nr/EvidenceFilterDialog.razor",
         "Components/Common/Shared/InventoryScanPanel.razor",
