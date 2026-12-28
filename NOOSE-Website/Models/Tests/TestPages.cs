@@ -18,7 +18,7 @@ public static class TestPages
         // who takes none and corrects none still gets a page that says so
         (Mine, "Meine Tests", u => Takes(u) || !u.MayStaffing()),
         // the services answer the Administration and the supervision only
-        (Grading, "Korrektur", u => u.MayStaffing()),
+        (Grading, "Zuweisungen & Korrektur", u => u.MayStaffing()),
         (Catalog, "Katalog", u => u.MayStaffing()),
     ];
 
@@ -43,6 +43,17 @@ public static class TestPages
 
     public static IReadOnlyList<SideLink> Pages(string current, ClaimsPrincipal user, IReadOnlyDictionary<string, int>? counts = null)
         => All.Where(p => Offered(p.Tab, user))
-            .Select(p => new SideLink(p.Label, Of(p.Tab), counts is not null && counts.TryGetValue(p.Tab, out var n) ? n : null, p.Tab == current, p.Tab))
+            .Select(p => new SideLink(p.Label, Of(p.Tab), // the open part shows its numbers itself
+                p.Tab != current && counts is not null && counts.TryGetValue(p.Tab, out var n) ? n : null, p.Tab == current, p.Tab))
+            .ToList();
+
+    /// <summary>The same parts, those of the Administration under their heading.</summary>
+    public static IReadOnlyList<SideBlock> Blocks(IReadOnlyList<SideLink> pages)
+        => new SideBlock[]
+            {
+                new(null, pages.Where(p => p.Slug == Mine).ToList()),
+                new("Administration Division und Führung", pages.Where(p => p.Slug != Mine).ToList()),
+            }
+            .Where(b => b.Links.Count > 0)
             .ToList();
 }

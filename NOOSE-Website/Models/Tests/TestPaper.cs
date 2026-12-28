@@ -6,7 +6,7 @@ namespace NOOSE_Website.Models.Tests;
 /// <summary>One possible answer as the page offers it.</summary>
 public sealed record TestChoice(string Key, string Label, bool Picked);
 
-/// <summary>The answers of a running attempt and the way through its questions; it knows nothing but what the taker typed.</summary>
+/// <summary>The answers of a running attempt; it knows nothing but what the taker typed.</summary>
 public sealed class TestPaper
 {
     private const string Yes = "Ja";
@@ -14,9 +14,8 @@ public sealed class TestPaper
 
     private readonly Dictionary<string, HashSet<string>> _picked = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _written = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _marked = new(StringComparer.Ordinal);
 
-    /// <summary>Starts from the saved draft at the first question without an answer.</summary>
+    /// <summary>Starts from the saved draft.</summary>
     public TestPaper(IReadOnlyList<TestQuestionView> questions)
     {
         Questions = questions;
@@ -36,20 +35,11 @@ public sealed class TestPaper
                 _picked[q.QuestionId] = set;
             }
         }
-        var first = Enumerable.Range(0, Count).FirstOrDefault(i => !IsAnswered(i), Count);
-        At = first;
     }
 
     public IReadOnlyList<TestQuestionView> Questions { get; }
 
     public int Count => Questions.Count;
-
-    /// <summary>The open question; <see cref="Count"/> is the page for handing in.</summary>
-    public int At { get; private set; }
-
-    public bool Closing => At >= Count;
-
-    public TestQuestionView? Current => Closing ? null : Questions[At];
 
     /// <summary>Whether input changed since the last save.</summary>
     public bool Dirty { get; private set; }
@@ -57,8 +47,6 @@ public sealed class TestPaper
     public void MarkClean() => Dirty = false;
 
     public void MarkDirty() => Dirty = true;
-
-    public void GoTo(int at) => At = Math.Clamp(at, 0, Count);
 
     public bool IsAnswered(int index)
     {
@@ -68,25 +56,10 @@ public sealed class TestPaper
             : !string.IsNullOrWhiteSpace(_written.GetValueOrDefault(q.QuestionId));
     }
 
-    /// <summary>A question the taker wants to look at again; a note of this page, never stored.</summary>
-    public bool IsMarked(int index) => _marked.Contains(Questions[index].QuestionId);
-
-    public void ToggleMark(int index)
-    {
-        var id = Questions[index].QuestionId;
-        if (!_marked.Remove(id))
-        {
-            _marked.Add(id);
-        }
-    }
-
     public int Answered => Enumerable.Range(0, Count).Count(IsAnswered);
 
     /// <summary>Places of the required questions without an answer.</summary>
     public IReadOnlyList<int> OpenRequired => Enumerable.Range(0, Count).Where(i => Questions[i].Required && !IsAnswered(i)).ToList();
-
-    /// <summary>Places of the questions marked for later.</summary>
-    public IReadOnlyList<int> Marked => Enumerable.Range(0, Count).Where(IsMarked).ToList();
 
     /// <summary>What can be picked; nothing for a question answered in words.</summary>
     public IReadOnlyList<TestChoice> Choices(TestQuestionView q) => q.Type switch

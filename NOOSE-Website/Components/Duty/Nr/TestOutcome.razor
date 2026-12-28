@@ -1,17 +1,21 @@
 @* An agent's own graded result: points, percent and verdict. Never which question was wrong, never the key. *@
 
-<SectionPage Key="ergebnis" Name="Ergebnis" Heading="@TestWords.Verdict(Result.Passed)" Scene="Picture">
-    <p class="alias">@Result.Title</p>
-    <p class="kern">@TestWords.Result(Result)</p>
-    <p class="lead">Korrigiert am @MonthWords.Local(Result.GradedAt).ToString("dd.MM.yyyy") um @TestWords.Time(Result.GradedAt) Uhr. Fragen dazu beantwortet die Administration Division oder die Führung.</p>
-    <div class="taten">
-        <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
+<section class="testfeld">
+    <div class="kopf-zeile">
+        <h2>Ergebnis</h2>
+        <TestVerdict Passed="Result.Passed" />
     </div>
-</SectionPage>
+    <p class="grosszahl">@($"{Result.Percent}\u00a0%")</p>
+    <p class="muted">@($"{Result.Points} von {(Result.MaxPoints == 1 ? "einem Punkt" : $"{Result.MaxPoints} Punkten")}")</p>
+    <DotBar Percent="Result.Percent" Limit="Result.PassPercent"
+            Label="@($"{Result.Percent} Prozent{(Result.PassPercent is { } needed ? $", Grenze {needed} Prozent" : null)}")" />
+    @if (Result.PassPercent is { } limit)
+    {
+        <p class="muted">@($"Bestehensgrenze: {limit}\u00a0%")</p>
+    }
+    <p class="muted small">@($"Korrigiert am {TestWords.Day(Result.GradedAt)} um {TestWords.Time(Result.GradedAt)} Uhr. Fragen dazu beantwortet die Administration Division oder die Führung.")</p>
+</section>
 
 @code {
     [Parameter, EditorRequired] public AgentTestResult Result { get; set; } = default!;
-
-    // the ring holds the points, its mark the limit
-    private Scene Picture => Scenes.Ring(Result.Percent, [Result.PassPercent ?? 100], -1, $"{Result.Percent} %");
 }

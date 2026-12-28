@@ -1,0 +1,38 @@
+@* The parts of the internal tests in the side list, those of the Administration under their own heading. *@
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the layout, so only on a change
+        var state = string.Join('|', Pages);
+        if (state == _shown || Pages.Count < 2)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <SidePages Blocks="TestPages.Blocks(Pages)" />
+    };
+
+    public void Dispose() => _side?.Dispose();
+}

@@ -1,115 +1,139 @@
-@* The tests agents can get; one test is built on its own page. For the Administration and the supervision only. *@
-@using NOOSE_Website.Components.Recruiting.Nr
+@* The tests agents can get: a new one above, the table below; one test is built on its own page. For the Administration and the
+   supervision only. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
 @inject IBewerbungTestService TestService
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<RecordListPage TRow="TestCatalogRow" TFilter="TestCatalogFilter" TExtras="TestCatalogRow" Kind="_kind" Title="Was prüfen wir?"
-                Placeholder="Titel oder Beschreibung" FirstText="@(_mayWrite ? "Lege den ersten Test an." : "Hier stehen Tests, sobald jemand einen anlegt.")"
-                Pages="Pages" Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
-    <Actions Context="list">
-        @if (_mayWrite)
-        {
-            <button class="knopf" type="button" @onclick="CreateAsync">Test anlegen</button>
-        }
-    </Actions>
-</RecordListPage>
+<TestSide Pages="Pages" />
+
+<div class="testseite">
+    <h1 class="mittel">Was prüfen wir?</h1>
+    @if (_mayWrite)
+    {
+        <p class="lead muted">Lege Fragen an, verknüpfe auf Wunsch ein Ausbildungsmodul und weise den Test einzelnen Agenten oder einer Gruppe zu.</p>
+        <form class="testwahl" @onsubmit="CreateAsync">
+            <input class="feld" id="neuer-test" type="text" autocomplete="off" maxlength="200" aria-label="Titel des neuen Tests" placeholder="Titel des neuen Tests"
+                   @bind="_title" @bind:event="oninput" />
+            <button class="knopf" type="submit" disabled="@(_creating || string.IsNullOrWhiteSpace(_title))">Test anlegen</button>
+        </form>
+    }
+    <div class="testtafel">
+        <DataTable @ref="_table" TRow="TestCatalogRow" Label="Tests" Load="PageAsync" Columns="_columns" Href="@(r => TestCatalogRows.Address(r))"
+                   EmptyTitle="Noch keine Tests" EmptyText="@(_mayWrite ? "Lege oben den ersten Test an." : "Hier stehen Tests, sobald jemand einen anlegt.")" />
+    </div>
+</div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    private MemoryListKind<TestCatalogRow, TestCatalogFilter> _kind = default!;
+    private DataTable<TestCatalogRow>? _table;
+    private IReadOnlyList<TableColumn<TestCatalogRow>> _columns = [];
     private Task<List<TestCatalogRow>>? _tests;
+    private string? _title;
     private bool _mayWrite;
-    private int _version;
+    private bool _creating;
 
     protected override void OnInitialized()
     {
         // mirrors RequireStaffingWrite
         _mayWrite = User.MayStaffingWrite();
-        _kind = new MemoryListKind<TestCatalogRow, TestCatalogFilter>
+        List<TableColumn<TestCatalogRow>> columns =
+        [
+            new("Titel", TitleCell, TestCatalogRows.ByName),
+            new("Fragen", QuestionCell),
+            new("Zeit", TimeCell, TestCatalogRows.ByTime),
+            new("Verwendung", UsageCell),
+            new("Status", StateCell, TestCatalogRows.ByState),
+        ];
+        if (_mayWrite)
         {
-            EntityType = nameof(BewerbungTest),
-            Plural = "Tests",
-            NoneFound = "Dazu gibt es keinen Test",
-            Orders = TestCatalogRows.Orders,
-            Everything = new(),
-            Presets = TestCatalogRows.Presets,
-            Pairs = filter => [("zeigen", TestCatalogRows.KeyOf(filter))],
-            Read = query => TestCatalogRows.Read(QueryState.Read(query, "zeigen")),
-            Source = async (filter, search, order, _) => TestCatalogRows.Ordered(
-                (await RowsAsync()).Where(r => TestCatalogRows.Matches(r, filter, search)), order),
-            Counts = async () =>
-            {
-                var rows = await RowsAsync();
-                return TestCatalogRows.Presets.ToDictionary(p => p.Key, p => rows.Count(r => TestCatalogRows.Matches(r, p.Filter, null)), StringComparer.Ordinal);
-            },
-            Id = row => row.Test.Id,
-            View = (row, _) => TestCatalogRows.View(row),
-        };
+            columns.Add(new("Aktion", ToolCell));
+        }
+        _columns = columns;
     }
 
-    // rows and numbers share one read
-    private Task<List<TestCatalogRow>> RowsAsync()
+    private async Task<ListPage<TestCatalogRow>> PageAsync(ListRequest request, CancellationToken cancellationToken)
     {
+        // sorting reads nothing again
         if (_tests is null || _tests.IsFaulted || _tests.IsCanceled)
         {
             _tests = ReadAsync();
         }
-        return _tests;
+        var rows = TestCatalogRows.Ordered(await _tests, request.Sorts.FirstOrDefault());
+        return new ListPage<TestCatalogRow>(rows.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(), rows.Count);
     }
 
     private async Task<List<TestCatalogRow>> ReadAsync()
         => (await TestService.GetCatalogAsync(User)).Where(r => TestUsageDisplay.ForAgents(r.Test.Usage)).ToList();
 
-    private void Reload()
+    private static RenderFragment TitleCell(TestCatalogRow row) => __builder =>
     {
-        _tests = null;
-        _version++;
-    }
+        <span>@row.Test.Title</span>
+        @if (ListWording.Summary(row.Test.Description) is { } about)
+        {
+            <small>@about</small>
+        }
+    };
 
-    private RenderFragment<TestCatalogRow> Tools => row => __builder =>
+    private static RenderFragment QuestionCell(TestCatalogRow row) => __builder =>
     {
-        <MoreMenu Down="true" Label="@($"Mehr zu {row.Test.Title}")">
+        <span class="t kurz">@TestCatalogRows.Questions(row)</span>
+        <small>@TestCatalogRows.Points(row)</small>
+    };
+
+    private static RenderFragment TimeCell(TestCatalogRow row) => __builder =>
+    {
+        <span class="kurz">@(row.Test.TimeLimitMinutes is { } minutes ? $"{minutes} Min" : "Ohne Limit")</span>
+    };
+
+    private static RenderFragment UsageCell(TestCatalogRow row) => __builder =>
+    {
+        @TestUsageDisplay.Name(row.Test.Usage)
+    };
+
+    private static RenderFragment StateCell(TestCatalogRow row) => __builder =>
+    {
+        <span class="standwort @(row.Test.IsActive ? null : "leiser")"><DotSign Kind="@(row.Test.IsActive ? DotSign.Sign.Check : DotSign.Sign.Rest)" /> @(row.Test.IsActive ? "Aktiv" : "Inaktiv")</span>
+    };
+
+    private RenderFragment ToolCell(TestCatalogRow row) => __builder =>
+    {
+        <span class="handgriff">
             @if (row.Test.IsActive)
             {
-                <button type="button" @onclick="() => AssignAsync(row.Test.Id)">Zuweisen</button>
+                <button type="button" class="leise" @onclick="() => AssignAsync(row.Test.Id)">Zuweisen</button>
             }
-            <a href="@($"/bewerbungs-tests/{row.Test.Id}")">Bearbeiten</a>
-            <hr />
-            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
-        </MoreMenu>
+            <a class="leise" href="@TestCatalogRows.Address(row)">Bearbeiten</a>
+            <button type="button" class="leise" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </span>
     };
 
     private async Task CreateAsync()
     {
-        string? created = null;
-        var parameters = new DialogParameters<ApplicationNewTestSheet>
+        if (_creating || string.IsNullOrWhiteSpace(_title))
         {
-            {
-                x => x.Save, async (title, minutes, description) =>
-                {
-                    var test = await TestService.CreateTestAsync(title, description, User);
-                    created = test.Id;
-                    await TestService.UpdateUsageAsync(test.Id, TestUsage.Intern, null, null, User);
-                    if (minutes is not null)
-                    {
-                        await TestService.UpdateTestAsync(test.Id, test.Title, test.Description, test.IsActive, test.PassPercent, minutes, User);
-                    }
-                }
-            },
-        };
-        var dialog = await DialogService.ShowAsync<ApplicationNewTestSheet>(null, parameters, FormSheet.Options);
-        await dialog.Result;
-        // created even when the time could not be set
-        if (created is not null)
+            return;
+        }
+        _creating = true;
+        try
         {
-            Nav.NavigateTo($"/bewerbungs-tests/{created}");
+            var test = await TestService.CreateTestAsync(_title, null, User);
+            await TestService.UpdateUsageAsync(test.Id, TestUsage.Intern, null, null, User);
+            Nav.NavigateTo($"/bewerbungs-tests/{test.Id}");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _creating = false;
         }
     }
 
@@ -132,7 +156,11 @@
         {
             await TestService.DeleteTestAsync(row.Test.Id, User);
             Snackbar.Add("Test gelöscht.", Severity.Success);
-            Reload();
+            _tests = null;
+            if (_table is not null)
+            {
+                await _table.ReloadAsync();
+            }
         }
         catch (Exception ex)
         {

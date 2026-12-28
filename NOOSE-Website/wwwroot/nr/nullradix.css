@@ -1186,25 +1186,71 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .tageswert.klein b { font-size: 2.25rem; }
 }
 
-/* internal tests: what is next in large, one question at a time, the points beside the answer */
-:where(.nr) .eigene-tests .naechstes { margin-top: 1.5rem; }
-:where(.nr) .eigene-tests .naechstes .was { margin-block: 0.5rem 0.35rem; font-size: 2.5rem; line-height: 1.05; letter-spacing: -0.03em; }
-:where(.nr) .eigene-tests .naechstes .taten { margin-top: 1.25rem; }
-:where(.nr) .eigene-tests .sichten { margin-top: 1.5rem; }
-:where(.nr) .eigene-tests .weiter { margin-top: 0.25rem; }
-:where(.nr) main:has(.eigene-tests, .pruefung, .testbogen) .kapitel { padding-bottom: 0; }
-:where(.nr) main:has(.eigene-tests, .pruefung, .testbogen) { padding-bottom: 3.75rem; }
-:where(.nr) .eigene-tests .wartet { margin-top: 1.25rem; }
-:where(.nr) .eigene-tests:has(.wartet) .naechstes { margin-top: 1rem; }
-:where(.nr) .eigene-tests:has(.wartet) .naechstes .was { margin-block: 0.25rem; font-size: 2rem; }
-:where(.nr) .eigene-tests .wartet ~ .sichten { margin-top: 1rem; }
-:where(.nr) .eigene-tests .wartet h2.klein { margin: 0 0 0.25rem; }
-/* the clock keeps its place while a long question scrolls below it */
-:where(.nr) .pruefuhr { position: sticky; z-index: 5; top: var(--head); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.25rem; min-height: 2.25rem; padding-block: 0.25rem; background: var(--void); font-variant-numeric: tabular-nums; }
-:where(.nr) .pruefuhr > :first-child { font: 560 1.0625rem/1.4 var(--display); }
-:where(.nr) .pruefuhr .bald { color: var(--near); font-weight: 740; }
-:where(.nr) .pruefuhr .muted:not(:first-child) { font-size: 0.875rem; }
-:where(.nr) .pruefung { position: relative; overflow: hidden; margin-top: 1.25rem; padding: 0 0.375rem 0.375rem; margin-inline: -0.375rem; user-select: none; -webkit-user-select: none; }
+/* internal tests: a quiet field per test and per question, nothing beside them */
+:where(.nr) .testfeld { min-width: 0; padding: 1.125rem 1.375rem 1.25rem; border-radius: 0.875rem; background: color-mix(in oklab, var(--near) 6%, var(--void)); }
+:where(.nr) :is(.testteil, .testfeld h2, .testfeld h3) { font: 640 1.1875rem/1.3 var(--display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+:where(.nr) .testteil { display: flex; align-items: center; gap: 0.75rem; margin: 1.375rem 0 0.75rem; font-size: 1.375rem; }
+:where(.nr) .testteil > button { order: 1; min-height: 2.75rem; letter-spacing: 0; }
+:where(.nr) .testteil b { color: var(--mid); font-weight: 500; font-variant-numeric: tabular-nums; }
+:where(.nr) h1 + .testteil { margin-top: 0; }
+/* the heading runs out in a line of dots */
+:where(.nr) .testteil::after { content: ""; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--far) 0 0.0625rem, transparent 0.09rem) 0 50% / 0.5rem 100%; }
+:where(.nr) .testgitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+:where(.nr) .testkarte { display: flex; flex-direction: column; gap: 0.5rem; }
+:where(.nr) .testkarte header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+:where(.nr) .testkarte h3 { min-width: 0; }
+:where(.nr) .testkarte footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: auto; padding-top: 0.375rem; }
+:where(.nr) .testkarte footer > a { margin-left: auto; }
+:where(.nr) .testkarte footer > .rest { flex: 1; min-width: 8rem; }
+:where(.nr) .testkarte .rest .punktbalken, :where(.nr) .testkarte .rest .punktbalken::before { background-size: 4% 100%; }
+:where(.nr) .testkarte .knopf { min-height: 2.5rem; padding: 0 1.25rem; }
+:where(.nr) .testkarte .punktbalken + small, :where(.nr) .testtafel td > small { display: block; }
+:where(.nr) .testkarte .prozent { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+:where(.nr) .testkarte .prozent > b { font: 640 1.75rem/1.1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* a state is a sign out of dots and its word */
+:where(.nr) .standwort { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--near); font-size: 0.9375rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+:where(.nr) .standwort.alarm { color: var(--void); }
+:where(.nr) .standwort.leiser { color: var(--muted); font-weight: 500; }
+:where(.nr) .angaben { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .angaben b { color: var(--near); font-weight: 560; }
+/* a hundred dots, white up to the value, a taller stroke of dots where a test is passed */
+:where(.nr) .punktbalken { --punkte: radial-gradient(circle, currentColor 0 0.15625rem, transparent 0.19rem) 0 50% / 1% 100%; position: relative; display: block; height: 0.75rem; color: var(--far); background: var(--punkte); }
+:where(.nr) .punktbalken::before { content: ""; position: absolute; inset: 0; color: var(--near); background: var(--punkte); clip-path: inset(0 calc(100% - var(--voll)) 0 0); transition: clip-path var(--dur) var(--ease); }
+:where(.nr) .punktbalken.schmal { --punkte: radial-gradient(circle, currentColor 0 0.09375rem, transparent 0.125rem) 0 50% / 2% 100%; height: 0.375rem; }
+:where(.nr) .punktbalken i { position: absolute; top: -0.5rem; bottom: -0.5rem; left: var(--grenze); width: 0.25rem; margin-left: -0.125rem; background: radial-gradient(circle, var(--near) 0 0.1rem, transparent 0.125rem) 50% 0 / 100% 0.35rem; }
+
+/* filters above, action at the end, table below */
+:where(.nr) .testwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1.5rem; }
+:where(.nr) .testwahl .feld { flex: 1 1 11rem; margin: 0; width: auto; min-width: 0; min-height: 2.75rem; }
+:where(.nr) .testwahl .knopf { min-height: 2.75rem; margin-left: auto; }
+:where(.nr) .testwahl .arten { margin: 0; }
+:where(.nr) .testwahl .arten legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:where(.nr) .testtafel .tafel td { vertical-align: middle; }
+:where(.nr) .testtafel:has(.handgriff) .tafel th:last-child { font-size: 0; }
+:where(.nr) .testtafel .kurz { white-space: nowrap; }
+:where(.nr) .testtafel td small { display: block; color: var(--muted); font: 400 0.875rem/1.45 var(--body); letter-spacing: 0; }
+:where(.nr) .testtafel td .t { color: var(--near); font: 560 1.0625rem/1.35 var(--display); }
+:where(.nr) .testtafel td:first-child { font-size: 1.1875rem; }
+:where(.nr) .testtafel td > span > a { position: relative; z-index: 1; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) .testtafel .handgriff { display: flex; justify-content: flex-end; gap: 0 1.25rem; white-space: nowrap; }
+:where(.nr) .testtafel .handgriff :is(a, button) { min-height: 2.5rem; }
+:where(.nr) .testtafel .handgriff .weg { color: var(--near); font-weight: 600; }
+/* the way to the correction covers its row */
+:where(.nr) .testtafel td:not(:first-child) a.weg { position: static; }
+:where(.nr) .testtafel a.weg::after { content: ""; position: absolute; inset: 0; }
+
+/* taking a test: the bar stays, the questions follow, the end says what is open */
+:where(.nr) .pruefleiste { position: sticky; z-index: 6; top: var(--head); display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 0.5rem 1.75rem; padding: 0.625rem 0 0.75rem; background: var(--void); font-variant-numeric: tabular-nums; }
+:where(.nr) .pruefleiste > * { margin: 0; }
+:where(.nr) .pruefleiste :is(.zahl, .uhr) { font: 640 1.1875rem/1.4 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .pruefleiste .gesichert { justify-self: end; color: var(--muted); font-size: 0.875rem; }
+:where(.nr) .pruefleiste .punktbalken { grid-column: 1 / -1; }
+:where(.nr) .fragennavi { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.5rem 0 1.25rem; }
+:where(.nr) .fragennavi button, :where(.nr) .fragennr { display: inline-grid; place-items: center; min-width: 2.25rem; height: 2.25rem; padding: 0 0.4rem; border: 1px solid var(--far); border-radius: 40px; background: none; color: var(--muted); font: 600 0.9375rem/1 var(--display); font-variant-numeric: tabular-nums; transition: border-color var(--fast) var(--ease); }
+:where(.nr) .fragennavi button:hover { border-color: var(--near); color: var(--near); }
+:where(.nr) :is(.fragennavi .da, .da .fragennr) { border-color: var(--near); background: var(--near); color: var(--void); }
+/* clip, not hidden: the layer with the name keeps its place in the window */
+:where(.nr) .pruefung { position: relative; overflow: clip; user-select: none; -webkit-user-select: none; }
 :where(.nr) .pruefung :is(input, textarea) { user-select: text; -webkit-user-select: text; }
 /* larger than the page, so the turned layer covers every corner */
 :where(.nr) .pruefung .wasser { position: absolute; z-index: 3; top: -50%; left: -50%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 48px 64px; width: 200%; height: 200%; color: var(--near); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.08; pointer-events: none; transform: rotate(-30deg); white-space: nowrap; }
@@ -1228,15 +1274,99 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .pruefung .kern + .knapp { margin-top: 1.25rem; }
 :where(.nr) .pruefung .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) auto; }
 :where(.nr) .pruefung .taten + .muted { margin-top: 1rem; font-size: 0.9375rem; }
+
+:where(.nr) .pruefung .wasser { position: sticky; z-index: 3; top: 0; height: 100vh; margin-bottom: -100vh; overflow: clip; pointer-events: none; }
+:where(.nr) .pruefung .wasser > div { position: absolute; top: -50%; left: -50%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 48px 64px; width: 200%; height: 200%; color: var(--near); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.08; transform: rotate(-30deg); white-space: nowrap; }
+:where(.nr) .fragenliste { display: grid; gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+:where(.nr) .fragenliste > .testfeld { scroll-margin-top: 5.5rem; }
+:where(.nr) .fragekopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 0.875rem; margin-bottom: 1rem; }
+:where(.nr) .testfeld .fragekopf h2 { padding-top: 0.3rem; font-size: 1.25rem; line-height: 1.35; white-space: pre-wrap; }
+:where(.nr) .fragekopf .rechts { padding-top: 0.4rem; color: var(--muted); font-size: 0.9375rem; white-space: nowrap; }
+:where(.nr) .testfeld .antworten { display: grid; gap: 0.5rem; }
+:where(.nr) .testfeld .antworten.zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:where(.nr) .testfeld .antworten legend { padding: 0 0 0.5rem; }
+/* an answer is a large row; the chosen one is lit, bolder and has a full mark */
+:where(.nr) .testfeld .antworten label.gruppe { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.875rem; min-height: 3.25rem; margin: 0; padding: 0.6rem 1rem; border: 1px solid var(--line); border-radius: 0.625rem; background: var(--void); cursor: pointer; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+:where(.nr) .testfeld .antworten label.gruppe input { width: 1.5rem; height: 1.5rem; margin: 0; }
+:where(.nr) .testfeld .antworten label.gruppe .t { font-size: 1.125rem; line-height: 1.35; overflow-wrap: anywhere; color: var(--near); }
+:where(.nr) .testfeld .antworten label.gruppe:is(:hover, :has(:checked)) { border-color: var(--near); }
+:where(.nr) .testfeld .antworten label.gruppe:has(:checked) { background: color-mix(in oklab, var(--near) 16%, var(--void)); }
+:where(.nr) .testfeld .antworten label.gruppe:has(:checked) .t { font-variation-settings: "wght" 720, "wdth" 100; }
+:where(.nr) .testfeld .antworten label.gruppe:has(:focus-visible) { outline: 2px solid var(--near); outline-offset: 2px; }
+:where(.nr) .testfeld textarea.feld { min-height: 7rem; background: var(--void); font-size: 1.125rem; line-height: 1.55; }
+/* the end of the page stays at the bottom of the window */
+:where(.nr) .testschluss { position: sticky; z-index: 5; bottom: var(--fuss); display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 0.875rem; padding: 0.75rem 0 0.875rem; background: var(--void); }
+/* nothing shows between it and the tool bar */
+:where(.nr) .testschluss::after { content: ""; position: absolute; top: 100%; right: 0; left: 0; height: var(--fuss); background: var(--void); }
+:where(.nr) .testschluss > .fort { flex: 1; min-width: 12rem; }
+:where(.nr) .testschluss .knopf { min-height: 2.75rem; }
+:where(.nr) .testschluss .knopf:disabled { opacity: 1; color: var(--muted); }
+:where(.nr) .testschluss > [role="alert"] { flex-basis: 100%; margin: 0; font-weight: 600; }
 :where(.nr) .nur-druck { display: none; }
-/* the way in the side list: knots, full once answered, a dot on what one wants to see again */
-:where(.nr) #register .fragen { display: grid; grid-template-columns: repeat(auto-fill, 1.875rem); gap: 0.375rem; margin: 0.5rem 0 0.75rem; }
-:where(.nr) #register .fragen button { position: relative; display: grid; place-items: center; width: 1.875rem; min-width: 0; height: 1.875rem; min-height: 0; padding: 0; border: 1px solid var(--far); border-radius: 50%; color: var(--muted); font: 500 0.8125rem/1 var(--display); text-align: center; transition: border-color var(--fast) var(--ease); }
-:where(.nr) #register .fragen button:hover { border-color: var(--near); color: var(--near); }
-:where(.nr) #register .fragen button.da { border-color: transparent; background: color-mix(in oklab, var(--near) 24%, var(--void)); color: var(--near); }
-:where(.nr) #register .fragen button[aria-current] { border-color: var(--near); background: var(--near); color: var(--void); font-weight: 740; }
-:where(.nr) #register .fragen button[aria-current]::before { content: none; }
-:where(.nr) #register .fragen button.gemerkt::after { content: ""; position: absolute; top: -0.1rem; right: -0.1rem; width: 0.5rem; height: 0.5rem; border: 2px solid var(--void); border-radius: 50%; background: var(--near); box-sizing: content-box; }
+
+/* head of a result and of a correction */
+:where(.nr) .testfeld > .kopf-zeile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.25rem; margin-bottom: 0.75rem; }
+:where(.nr) .grosszahl { font: 640 4.5rem/1 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+:where(.nr) .erreicht { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.25rem; }
+:where(.nr) .erreicht b { font: 640 2.75rem/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+:where(.nr) .erreicht > :nth-child(2) { font: 640 1.5rem/1 var(--display); font-variant-numeric: tabular-nums; }
+:where(.nr) .testfeld > .punktbalken { margin: 1.125rem 0 0.875rem; }
+:where(.nr) .testfeld > .fakten { margin: 1.25rem 0; }
+:where(.nr) .testfeld > .taten { margin-top: 1.5rem; }
+:where(.nr) .testseite > .taten { margin-top: 1.25rem; }
+/* above the ground that hides the questions under the closing line */
+:where(.nr) .testschluss + .taten { position: relative; z-index: 6; }
+:where(.nr) .testseite > h1 { margin-bottom: 0.75rem; }
+:where(.nr) .testseite > .lead { max-width: none; margin-bottom: 0.5rem; }
+:where(.nr) .testseite > .kern { margin: 0 0 1.25rem; }
+:where(.nr) .testseite > .kern a { text-decoration-color: var(--far); text-underline-offset: 0.25em; }
+:where(.nr) .testfilter { margin: 1.25rem 0 0.875rem; }
+/* one question of a correction or of the pool */
+:where(.nr) .bogenkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; min-height: 2.25rem; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .bogenkopf .wert { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+:where(.nr) .bogenkopf .wert b { color: var(--near); font: 640 1.1875rem/1.4 var(--display); }
+:where(.nr) .testfeld.frage h2 { margin: 0.375rem 0 0.75rem; white-space: pre-wrap; }
+:where(.nr) .testfeld .antwortbild li { min-height: 2.5rem; }
+:where(.nr) .testfeld .freitext { margin: 0; padding: 0.75rem 1rem; border-radius: 0.625rem; background: var(--void); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+:where(.nr) .schlagworte { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.75rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .schlagworte li { display: inline-flex; align-items: center; gap: 0.4rem; }
+:where(.nr) .schlagworte .da { color: var(--near); font-weight: 600; }
+:where(.nr) .testfeld .noten { display: flex; margin-top: 1rem; padding-top: 1rem; background: radial-gradient(circle, var(--far) 0 0.0625rem, transparent 0.09rem) 0 0 / 0.5rem 0.25rem repeat-x; }
+:where(.nr) .testfeld .noten button { height: 2.5rem; }
+:where(.nr) .testfeld .noten button.wort { width: auto; padding: 0 1rem; border-radius: 40px; font: 600 0.9375rem/1 var(--body); }
+:where(.nr) .testfeld .noten .leise { height: auto; border: 0; font: 400 0.9375rem/1.4 var(--body); }
+/* questions on the left, settings on the right */
+:where(.nr) .zweispaltig { display: grid; gap: 1.75rem 2rem; align-items: start; }
+:where(.nr) .zweispaltig > div > .testteil { margin-top: 0; }
+:where(.nr) .zweispaltig .seitlich { display: grid; gap: 0.875rem; }
+:where(.nr) .zweispaltig .fakten { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875rem 1.25rem; margin: 1rem 0 0; }
+:where(.nr) .bogenkopf :is(.menu summary, .leise) { min-height: 2.25rem; }
+@media (min-width: 75rem) { :where(.nr) .zweispaltig { grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); } }
+@media (max-width: 56rem) {
+    :where(.nr) .testfeld { padding: 1rem 1.125rem 1.125rem; }
+    :where(.nr) .testkarte .knopf { min-height: 2.75rem; }
+    :where(.nr) .punktbalken, :where(.nr) .punktbalken::before { background-size: 2% 100%; }
+    :where(.nr) .pruefleiste { grid-template-columns: auto 1fr; gap: 0.25rem 1rem; padding-top: 0.5rem; }
+    :where(.nr) .pruefleiste .uhr { justify-self: end; }
+    :where(.nr) .pruefleiste :is(.zahl, .uhr) { font-size: 1.0625rem; }
+    :where(.nr) .pruefleiste .gesichert { grid-column: 1 / -1; justify-self: start; }
+    :where(.nr) .fragennavi button { min-width: 2.75rem; height: 2.75rem; }
+    :where(.nr) .fragekopf .rechts { grid-row: 2; grid-column: 2; padding-top: 0; }
+    :where(.nr) .testschluss { gap: 0.25rem 1rem; }
+    :where(.nr) .testschluss > .fort { flex-basis: 100%; }
+    :where(.nr) .testschluss > .fort:empty { display: none; }
+    :where(.nr) .testschluss .standwort { flex-basis: 100%; white-space: normal; }
+    :where(.nr) .testschluss .knopf { margin-left: auto; }
+    :where(.nr) .testwahl .feld { flex-basis: 100%; }
+    :where(.nr) .testwahl .knopf { width: 100%; }
+    :where(.nr) .testtafel .handgriff { flex-wrap: wrap; justify-content: flex-start; }
+    :where(.nr) .testtafel td:has(.nichts) { display: none; }
+    :where(.nr) .testtafel td:has(.handgriff) { grid-column: 1 / -1; }
+    :where(.nr) .testtafel .tafel td:has(.handgriff)::before { content: none; }
+    :where(.nr) .testfeld .noten button { height: 2.75rem; }
+    :where(.nr) .bogenkopf :is(.menu summary, .leise) { min-height: 2.75rem; }
+    :where(.nr) .grosszahl { font-size: 3.5rem; }
+}
 :where(.nr) #register .wahl p { color: var(--muted); font-size: 0.875rem; line-height: 1.45; }
 /* a sign drawn out of dots beside its word */
 :where(.nr) .punktzeichen { flex: none; width: 1.25em; height: 1.25em; vertical-align: -0.2em; fill: currentColor; }
@@ -1261,37 +1391,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .antwortzeile .schluessel:has(:focus-visible) { outline: 2px solid var(--near); outline-offset: 3px; border-radius: 3px; }
 :where(.nr) .antwortzeile.gilt .schluessel { color: var(--near); font-weight: 740; }
 :where(.nr) .antwortzeile.gilt > .feld { border-color: var(--near); background: var(--near); color: var(--void); font-weight: 600; }
-/* a handed-in test: a line per question with its state and points, answer and solution open in place */
-:where(.nr) .bogenzeilen { margin: 0; padding: 0; list-style: none; }
-:where(.nr) .testbogen .fakten { gap: 1rem 1.5rem; margin: 1.25rem 0; }
-:where(.nr) .testbogen .taten { margin-top: 1.25rem; }
-:where(.nr) .testbogen h2.klein { margin: 1.75rem 0 0.25rem; }
-:where(.nr) .bogenzeilen .eintrag { grid-template-columns: 1.5rem minmax(0, 1fr) 7rem 4.25rem; align-items: baseline; gap: 0 0.75rem; min-height: 2.875rem; padding: 0.6rem 0; }
-:where(.nr) .bogenzeilen .nr-frage { color: var(--mid); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-:where(.nr) .bogenzeilen .eintrag:not([aria-expanded="true"]) .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(.nr) .bogenzeilen .urteil { display: inline-flex; align-items: center; justify-self: start; gap: 0.4rem; font-size: 0.9375rem; font-weight: 700; white-space: nowrap; }
-:where(.nr) .bogenzeilen .urteil:is(.richtig, .neutral) { color: var(--muted); font-weight: 400; }
-:where(.nr) .bogenzeilen .wertung { font-size: 0.9375rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-:where(.nr) .bogenzeilen li:has(> .unter) { padding-bottom: 1.25rem; border-color: var(--near); }
-:where(.nr) .summe { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-top: 1.25rem; color: var(--muted); }
-:where(.nr) .summe > :first-child { margin-right: auto; }
-:where(.nr) .summe b { order: 1; color: var(--near); font: 640 1.75rem/1.2 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-:where(.nr) .lab.summe-wort { max-width: none; font-size: 0.9375rem; white-space: nowrap; }
-:where(.nr) .stelle { scroll-margin-top: 4.5rem; }
-:where(.nr) .loesung { margin-top: 0.5rem; }
-:where(.nr) .loesung h3.klein { margin: 0 0 0.35rem; font: 640 1rem/1.3 var(--display); }
 :where(.nr) .urteilssatz { margin-bottom: 0.5rem; font: 640 1.0625rem/1.4 var(--display); }
-:where(.nr) .loesung .brief { max-height: none; line-height: 1.55; }
-:where(.nr) .gegenueber { display: grid; gap: 1.25rem 2rem; }
-:where(.nr) .stichworte { margin: 0; padding: 0; list-style: none; }
-:where(.nr) .stichworte li { display: flex; align-items: center; gap: 0.6rem; min-height: 2rem; color: var(--muted); }
-:where(.nr) .stichworte .da { color: var(--near); font-weight: 640; }
-:where(.nr) .stichworte .w { margin-left: auto; font-size: 0.875rem; font-weight: 400; }
-:where(.nr) .vergabe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 1rem; }
-:where(.nr) .loesung .vergabe h3.klein { margin: 0; }
-:where(.nr) .loesung .noten { flex-wrap: wrap; }
-:where(.nr) .loesung .noten .leise { height: auto; border: 0; font: 400 1rem/1.4 var(--body); }
-:where(.nr) .loesung > .small { margin-top: 0.75rem; }
 
 /* a row of the list with something to do: a menu beside it, or a line of actions below */
 :where(.nr) .zeilen li:has(> .menu) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1.25rem; }
@@ -1302,23 +1402,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .handgriffe button { min-height: 2.25rem; font-size: 0.9375rem; }
 :where(.nr) .handgriffe .fertig { padding: 0; border: 0; background: none; color: var(--near); font-weight: 600; text-decoration: underline; text-decoration-color: var(--mid); text-underline-offset: 0.3em; }
 :where(.nr) .handgriffe button:hover { text-decoration-color: var(--near); }
-@media (min-width: 56.0625rem) { :where(.nr) .testbogen .fakten { grid-template-columns: repeat(4, minmax(0, auto)); } }
-@media (min-width: 56.0625rem) { :where(.nr) .gegenueber { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-height: 53rem) {
-    :where(.nr) .eigene-tests .naechstes { margin-top: 1.25rem; }
-    :where(.nr) .eigene-tests .sichten { margin-top: 1.25rem; }
-}
 @media (max-width: 56rem) {
-    /* the question needs the room more than the picture */
-    html:has(.nr):has(.pruefung) { --bild: min(180px, 22vh); }
-    :where(.nr) .pruefuhr { top: calc(var(--head) + var(--bild)); }
-    :where(.nr) .pruefung .antworten kbd, :where(.nr) #register .tasten { display: none; }
-    :where(.nr) .eigene-tests .naechstes .was { font-size: 2rem; }
-    :where(.nr) #register .fragen { grid-template-columns: repeat(auto-fill, 2.75rem); gap: 0.625rem; }
-    :where(.nr) #register .fragen button { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
-    :where(.nr) .bogenzeilen .eintrag { grid-template-columns: 1.5rem minmax(0, 1fr) auto; row-gap: 0.15rem; }
-    :where(.nr) .bogenzeilen .t { grid-column: 2 / -1; }
-    :where(.nr) .bogenzeilen .urteil { grid-column: 2; }
     :where(.nr) .antwortbild:not(.flach) li { flex-wrap: wrap; gap: 0.15rem 0.75rem; }
     :where(.nr) .antwortbild:not(.flach) .a { flex-basis: calc(100% - 2rem); }
     :where(.nr) .antwortbild:not(.flach) :is(.a, .a + .visually-hidden) + .w { margin-left: 1.875rem; }
@@ -1665,7 +1749,7 @@ html:has(.nr) .mud-input-number-control .mud-input input { padding-right: 5rem; 
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
     html:has(.nr), html:has(.nr) body { background: white; color: black; }
     /* a questionnaire stays off paper */
-    :where(.nr) .pruefung, :where(.nr) .pruefuhr { display: none !important; }
+    :where(.nr) .pruefung, :where(.nr) .pruefleiste, :where(.nr) .testschluss { display: none !important; }
     :where(.nr) .nur-druck { display: block; }
 }
 

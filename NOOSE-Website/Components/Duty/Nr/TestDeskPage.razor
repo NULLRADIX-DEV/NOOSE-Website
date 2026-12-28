@@ -1,76 +1,80 @@
-@* Assignments of internal tests: what waits for points first. For the Administration and the supervision only. *@
-@using NOOSE_Website.Models.Lists
+@* Assignments of internal tests as one table with its filters above. For the Administration and the supervision only. *@
 @using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
 @implements IDisposable
 @inject IAgentTestService AgentTests
 @inject AgentTestBroadcaster Broadcaster
 @inject IDialogService DialogService
+@inject IJSRuntime JS
+@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-@if (_kind is null)
-{
-    <ListLoading />
-}
-else
-{
-    <RecordListPage TRow="AgentTestRow" TFilter="AssignmentFilter" TExtras="AgentTestRow" Kind="_kind" Title="Was wartet auf Punkte?"
-                    Placeholder="Agent oder Test" FirstText="Sobald jemand einen Test abgibt, steht er hier." Pages="Pages"
-                    Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
-        <Lead>@AssignmentRows.Sentence(_waiting.Count, _open.Count, _open.Count(r => r.IsOverdue(_now)))</Lead>
-        <Actions Context="list">
+<TestSide Pages="Pages" />
+
+<div class="testseite">
+    <h1 class="mittel">Was wartet auf Punkte?</h1>
+    @if (_rows is null)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        <div class="testwahl">
+            <ChoiceChips Label="Zeigen" Choices="Choices" Value="@AssignmentRows.KeyOf(_slice)" ValueChanged="PickAsync" />
+            <input class="feld" id="q" type="search" autocomplete="off" aria-label="Suche" placeholder="Agent oder Test" @bind="_search" @bind:event="oninput" />
             @if (_mayWrite)
             {
                 <button class="knopf" type="button" @onclick="() => AssignAsync(null, null)">Test zuweisen</button>
             }
-        </Actions>
-    </RecordListPage>
-}
+        </div>
+        <div class="testtafel">
+            <DataTable @ref="_table" TRow="AgentTestRow" Label="Zuweisungen" Load="PageAsync" Columns="_columns" Key="@(r => r.AssignmentId)"
+                       Search="@_search" QueryKey="@($"{_slice}")" EmptyTitle="Nichts in dieser Ansicht"
+                       EmptyText="@(string.IsNullOrWhiteSpace(_search) ? "Sobald es hier etwas gibt, erscheint es von allein." : "Kein Agent und kein Test passt zu deiner Suche.")" />
+        </div>
+    }
+</div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    /// <summary>How many hand-ins wait, for the side list.</summary>
+    /// <summary>How many hand-ins wait, for the side list of the other parts.</summary>
     [Parameter] public EventCallback<int> WaitingChanged { get; set; }
 
-    private MemoryListKind<AgentTestRow, AssignmentFilter>? _kind;
+    private DataTable<AgentTestRow>? _table;
+    private IReadOnlyList<TableColumn<AgentTestRow>> _columns = [];
+    private AgentTestFilter _slice = AssignmentRows.First;
+    private IReadOnlyList<AgentTestRow>? _rows;
     private List<AgentTestRow> _waiting = [];
     private List<AgentTestRow> _open = [];
+    private string? _search;
     private bool _mayWrite;
     private string? _me;
-    private int _version;
     private DateTime _now = DateTime.UtcNow;
     private LiveReload? _live;
     private bool _disposed;
+
+    private IReadOnlyList<(string Key, string Label)> Choices
+        => AssignmentRows.Labels(_open.Count, _waiting.Count, _open.Count(r => r.IsOverdue(_now)));
 
     protected override async Task OnInitializedAsync()
     {
         // mirrors RequireStaffingWrite; the page itself only checks access
         _mayWrite = User.MayStaffingWrite();
         _me = User.GetAgentId();
+        _slice = AssignmentRows.Read(QueryState.Read(Nav, AssignmentRows.Address));
+        _columns =
+        [
+            new("Agent", AgentCell, AssignmentRows.ByAgent),
+            new("Test", TestCell, AssignmentRows.ByTest),
+            new("Fällig", DueCell, AssignmentRows.ByDay),
+            new("Stand", StateCell),
+            new("Ergebnis", ResultCell),
+            new("Aktion", ToolCell),
+        ];
         await LoadAsync();
-        _kind = new MemoryListKind<AgentTestRow, AssignmentFilter>
-        {
-            EntityType = nameof(AgentTestAssignment),
-            Plural = "Zuweisungen",
-            NoneFound = "Dazu gibt es keine Zuweisung",
-            Orders = AssignmentRows.Orders,
-            Everything = new(),
-            Presets = AssignmentRows.Presets,
-            Pairs = filter => [("stand", AssignmentRows.KeyOf(filter))],
-            Read = query => AssignmentRows.Read(QueryState.Read(query, "stand")),
-            Source = async (filter, search, order, token) => AssignmentRows.Ordered(
-                (await RowsAsync(filter.Slice, token)).Where(r => AssignmentRows.Found(r, search)), order),
-            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                [AssignmentRows.Presets[0].Key] = _waiting.Count,
-                [AssignmentRows.Presets[1].Key] = _open.Count,
-                [AssignmentRows.Presets[2].Key] = _open.Count(r => r.IsOverdue(_now)),
-            }),
-            Id = row => row.AssignmentId,
-            View = (row, order) => AssignmentRows.View(row, order, _now),
-        };
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -83,19 +87,34 @@ else
         }
     }
 
-    private async Task<IReadOnlyList<AgentTestRow>> RowsAsync(AgentTestFilter slice, CancellationToken cancellationToken) => slice switch
-    {
-        AgentTestFilter.ZuKorrigieren => _waiting,
-        AgentTestFilter.Offen => _open,
-        _ => await AgentTests.GetOverviewAsync(slice, User, cancellationToken),
-    };
-
     private async Task LoadAsync()
     {
         _now = DateTime.UtcNow;
         _waiting = await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, User);
         _open = await AgentTests.GetOverviewAsync(AgentTestFilter.Offen, User);
+        _rows = await SliceAsync();
         await WaitingChanged.InvokeAsync(_waiting.Count);
+    }
+
+    private async Task<IReadOnlyList<AgentTestRow>> SliceAsync() => _slice switch
+    {
+        AgentTestFilter.ZuKorrigieren => _waiting,
+        AgentTestFilter.Offen => _open,
+        _ => await AgentTests.GetOverviewAsync(_slice, User),
+    };
+
+    private async Task PickAsync(string key)
+    {
+        _slice = AssignmentRows.Read(key);
+        _rows = await SliceAsync();
+        await QueryState.WriteAsync(JS, Nav, (AssignmentRows.Address, _slice == AssignmentRows.First ? null : key));
+    }
+
+    // everything is read already, the table takes it in steps
+    private Task<ListPage<AgentTestRow>> PageAsync(ListRequest request, CancellationToken cancellationToken)
+    {
+        var rows = AssignmentRows.Ordered((_rows ?? []).Where(r => AssignmentRows.Found(r, request.Search)), request.Sorts.FirstOrDefault());
+        return Task.FromResult(new ListPage<AgentTestRow>(rows.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(), rows.Count));
     }
 
     private async Task ReloadAsync()
@@ -105,31 +124,74 @@ else
             return;
         }
         await LoadAsync();
-        _version++;
         StateHasChanged();
+        if (_table is not null)
+        {
+            await _table.ReloadAsync();
+        }
     }
 
     private void OnModified(string assignmentId, string agentId) => _live?.Request();
 
-    // nobody handles an own attempt, the service refuses it
-    private RenderFragment<AgentTestRow> Tools => row => __builder =>
+    private RenderFragment AgentCell(AgentTestRow row) => __builder =>
     {
-        if (row.AgentId == _me)
-        {
-            return;
-        }
-        <MoreMenu Down="true" Label="@($"Mehr zu {row.AgentCodename}")">
-            @if (row.State == AgentTestState.Korrigiert)
-            {
-                <button type="button" @onclick="() => AssignAsync(row.TestId, row.AgentId)">Erneut zuweisen</button>
-            }
-            else
-            {
-                <hr />
-                <button type="button" @onclick="() => WithdrawAsync(row)">Zuweisung zurückziehen</button>
-            }
-        </MoreMenu>
+        <span><AgentLink Id="@row.AgentId" Name="@row.AgentCodename" User="User" /></span>
     };
+
+    private static RenderFragment TestCell(AgentTestRow row) => __builder =>
+    {
+        <span class="t">@row.TestTitle</span>
+        <small>@TestWords.Day(row.AssignedAt)@(string.IsNullOrWhiteSpace(row.AssignedByName) ? null : $", {row.AssignedByName}")</small>
+    };
+
+    private static RenderFragment DueCell(AgentTestRow row) => __builder =>
+    {
+        <span class="kurz">@(row.DueAt is { } due ? TestWords.Day(due) : "Ohne Frist")</span>
+    };
+
+    private RenderFragment StateCell(AgentTestRow row) => __builder =>
+    {
+        <TestState Row="row" Now="_now" />
+        @if (row.HasClock)
+        {
+            <TestCountdown DeadlineAt="row.DeadlineAt!.Value" />
+        }
+    };
+
+    private static RenderFragment ResultCell(AgentTestRow row) => __builder =>
+    {
+        @if (row.State == AgentTestState.Korrigiert)
+        {
+            <span class="t kurz">@($"{row.Points} von {row.MaxPoints}{(row.Percent is { } percent ? $", {percent}\u00a0%" : null)}")</span>
+            <small>@(row.Passed switch { true => "Bestanden", false => "Nicht bestanden", _ => null })</small>
+        }
+        else
+        {
+            <span class="nichts"></span>
+        }
+    };
+
+    // nobody handles an own attempt, the service refuses it
+    private RenderFragment ToolCell(AgentTestRow row) => __builder =>
+    {
+        <span class="handgriff">
+            @if (_mayWrite && row.AgentId != _me)
+            {
+                @if (row.State == AgentTestState.Korrigiert)
+                {
+                    <button type="button" class="leise" @onclick="() => AssignAsync(row.TestId, row.AgentId)">Erneut zuweisen</button>
+                }
+                else
+                {
+                    <button type="button" class="leise" @onclick="() => WithdrawAsync(row)">Zurückziehen</button>
+                }
+            }
+            <a class="leise weg" href="@TestPages.Grade(row.AssignmentId)" aria-label="@($"{Verb(row)}: {row.TestTitle}, {row.AgentCodename}")">@Verb(row)</a>
+        </span>
+    };
+
+    private string Verb(AgentTestRow row)
+        => _mayWrite && row.AgentId != _me && row.State == AgentTestState.ZuKorrigieren ? "Korrigieren" : "Ansehen";
 
     private async Task AssignAsync(string? testId, string? agentId)
     {

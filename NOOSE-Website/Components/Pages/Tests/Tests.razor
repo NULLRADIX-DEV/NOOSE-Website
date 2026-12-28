@@ -23,7 +23,7 @@ else
             <TestCatalogPage Pages="pages" User="_user" />
             break;
         default:
-            <OwnTestsPage Pages="pages" User="_user" Waiting="_waiting" />
+            <OwnTestsPage Pages="pages" User="_user" />
             break;
     }
 }
@@ -35,7 +35,6 @@ else
 
     private ClaimsPrincipal? _user;
     private IReadOnlyDictionary<string, int>? _counts;
-    private IReadOnlyList<AgentTestRow> _waiting = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -43,8 +42,7 @@ else
         // the desk brings its own number, and nobody else gets one
         if (TestPages.Offered(TestPages.Grading, user) && TestPages.Known(Tab, user) != TestPages.Grading)
         {
-            _waiting = await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, user);
-            Count(_waiting.Count);
+            Count((await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, user)).Count);
         }
         _user = user;
     }

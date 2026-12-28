@@ -1,9 +1,8 @@
 using System.Globalization;
-using NOOSE_Website.Models.Tests;
 
 namespace NOOSE_Website.Models.Scenes;
 
-/// <summary>Pictures of the tests and of the radio plan: the way through the questions and the dial.</summary>
+/// <summary>Pictures of the radio plan: the dial.</summary>
 public static class ExamScenes
 {
     /// <summary>Marks the dial draws besides the pointed one.</summary>
@@ -18,15 +17,6 @@ public static class ExamScenes
         }
         return new Scene("statistik", data);
     }
-
-    /// <summary>One knot per question; it says only what the taker did, never what a question is or is worth.</summary>
-    public static Scene Way(TestPaper paper)
-        => Drawing("fragenweg", ("stand", Enumerable.Range(0, paper.Count).Select(i => (paper.IsAnswered(i) ? 1 : 0) + (paper.IsMarked(i) ? 2 : 0)).ToArray()),
-            ("current", paper.Closing ? -1 : paper.At), ("fertig", paper.Answered), ("ruhe", true));
-
-    /// <summary>The way before a test began: nothing on it yet.</summary>
-    public static Scene Gate(int? minutes)
-        => minutes is { } limit ? Drawing("sanduhr", ("minuten", limit)) : Scenes.Figure("stift");
 
     /// <summary>The dial with a mark per frequency, turned to one of them.</summary>
     /// <param name="marks">Places of all frequencies from 0 to 1000, null where a text is no number.</param>

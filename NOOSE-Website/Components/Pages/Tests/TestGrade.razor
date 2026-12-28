@@ -1,158 +1,170 @@
 @page "/tests/korrektur/{AssignmentId}"
 @attribute [Authorize(Policy = Policies.Staffing)]
 @using NOOSE_Website.Components.Duty.Nr
-@implements IAsyncDisposable
+@implements IDisposable
 @inject IAgentTestService AgentTests
 @inject AgentTestBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject IJSRuntime JS
 
 <PageTitle>Test-Korrektur · FIB</PageTitle>
 
-<TestGradeSide Evaluation="_eval" Filter="@_filter" FilterChanged="PickFilter" />
+<RecordSide Links="Links" />
+<WideClaim />
 
 @if (_load)
 {
-    <section class="kapitel seite" aria-busy="true">
-        <h1 class="anker mittel">&nbsp;</h1>
+    <div aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
         <BlankLines Count="4" />
-    </section>
+    </div>
 }
 else if (_assignment is not { } assignment)
 {
-    <SectionPage Key="korrektur" Name="Korrektur" Heading="Diese Zuweisung gibt es nicht" Lead="Sie wurde zurückgezogen, oder die Adresse stimmt nicht." Scene="@Scenes.Figure("frage")">
+    <div class="testseite">
+        <h1 class="mittel">Diese Zuweisung gibt es nicht</h1>
+        <p class="lead">Sie wurde zurückgezogen, oder die Adresse stimmt nicht.</p>
         <div class="taten">
             <a class="knopf zwei" href="@TestPages.Of(TestPages.Grading)">Alle Zuweisungen</a>
         </div>
-    </SectionPage>
+    </div>
 }
 else
 {
-    <SectionPage Key="korrektur" Name="Korrektur" Heading="@(_row?.AgentCodename ?? "Zuweisung")" Scene="Picture">
-        <div class="testbogen" data-geladen="true">
-            @if (_row is { } row)
+    <div class="testseite" data-geladen="true">
+        <h1 class="mittel">@(_row?.TestTitle ?? "Zuweisung")</h1>
+        @if (_row is { } row)
+        {
+            <p class="kern">@("Zugewiesen an ")<AgentLink Id="@row.AgentId" Name="@row.AgentCodename" /></p>
+        }
+        @if (Own)
+        {
+            <p class="lead">Deinen eigenen Test korrigiert jemand anders.</p>
+        }
+        @if (_eval is not { } eval)
+        {
+            <section class="testfeld" role="status">
+                <h2>@TestGradingWords.Sentence(assignment, null, assignment.DueAt, _canWrite, DateTime.UtcNow)</h2>
+            </section>
+        }
+        else
+        {
+            <section class="testfeld">
+                <p class="erreicht">
+                    <span><b>@eval.TotalPoints</b>@($" von {(eval.MaxPoints == 1 ? "einem Punkt" : $"{eval.MaxPoints} Punkten")}")</span>
+                    <span>@($"{eval.Percent}\u00a0%")</span>
+                    <TestVerdict Passed="eval.Passed" />
+                    @if (assignment.TimedOut)
+                    {
+                        <span class="standwort alarm"><DotSign Kind="DotSign.Sign.Late" /> Zeit abgelaufen</span>
+                    }
+                </p>
+                <DotBar Percent="eval.Percent" Limit="eval.PassPercent" />
+                <ul class="angaben">
+                    @foreach (var (label, value) in TestGradingWords.Notes(eval, assignment))
+                    {
+                        <li>@($"{label} ")<b>@value</b></li>
+                    }
+                </ul>
+            </section>
+            @if (assignment.TimedOut)
             {
-                <p class="alias">@row.TestTitle, zugewiesen an <AgentLink Id="@row.AgentId" Name="@row.AgentCodename" /></p>
+                <p class="lead muted">Abgegeben wurde automatisch, was bis dahin eingetragen war. Leere Antworten sind hier nicht zwingend Wissenslücken.</p>
             }
-            <p class="kern" role="status">@TestGradingWords.Sentence(assignment, _eval, assignment.DueAt, _canWrite, DateTime.UtcNow)</p>
-            @if (_eval is { } eval)
+            @if (eval.GradedAt is { } graded)
             {
-                <FactGrid Facts="TestGradingWords.Facts(eval, assignment)" />
-                @if (assignment.TimedOut)
+                <p class="lead" role="status">@($"Korrektur abgeschlossen am {MonthWords.Moment(graded)}{(string.IsNullOrWhiteSpace(eval.GradedByName) ? null : $" von {eval.GradedByName}")}. Das Ergebnis steht in der Personalakte.")</p>
+                <div class="taten">
+                    <button type="button" class="knopf zwei" aria-expanded="@(_answers ? "true" : "false")" @onclick="() => _answers = !_answers">@(_answers ? "Antworten ausblenden" : "Antworten ansehen")</button>
+                    @if (_canWrite)
+                    {
+                        <button type="button" class="leise" disabled="@_busy" @onclick="ReopenAsync">Korrektur wieder öffnen</button>
+                    }
+                </div>
+            }
+            else if (!_canWrite)
+            {
+                <p class="lead muted" role="status">@TestGradingWords.Sentence(assignment, eval, assignment.DueAt, false, DateTime.UtcNow)</p>
+            }
+
+            @if (eval.GradedAt is null || _answers)
+            {
+                @if (eval.Items.Count > 1)
                 {
-                    <p class="lead">Die Bearbeitungszeit war abgelaufen. Leere Antworten sind hier nicht zwingend Wissenslücken.</p>
+                    <div class="testwahl testfilter">
+                        <ChoiceChips Label="Zeigen" Choices="Filters(eval)" Value="@_filter" ValueChanged="PickFilter" />
+                    </div>
                 }
-                @if (eval.GradedAt is not null)
-                {
-                    <p class="muted">Das Ergebnis steht in der Personalakte. Ein verknüpftes Ausbildungsmodul wurde bei Bestehen abgehakt.</p>
-                }
+                <div class="fragenliste">
+                    @foreach (var place in TestGradingWords.Places(eval, _filter, _kept))
+                    {
+                        <TestGradeCard @key="eval.Items[place].QuestionId" Item="eval.Items[place]" Number="place + 1" Editable="Grades" Busy="_busy" OnSetPoints="SetPointsAsync" />
+                    }
+                </div>
             }
-            @if (Own)
+            @if (Grades)
             {
-                <p class="lead">Deinen eigenen Test korrigiert jemand anders.</p>
+                <div class="testschluss">
+                    <span role="status">@TestGradingWords.Left(eval)</span>
+                    <span class="fort"><DotBar Percent="TestGradingWords.Graded(eval)" Slim="true" /></span>
+                    @if (eval.OpenCount > 0 && _filter != TestGradingWords.Open)
+                    {
+                        <button type="button" class="leise" @onclick="() => PickFilter(TestGradingWords.Open)">Offene zeigen</button>
+                    }
+                    <button type="button" class="knopf" disabled="@(_busy || eval.OpenCount > 0)" @onclick="CompleteAsync">Korrektur abschließen</button>
+                </div>
             }
+        }
+        @if (_canWrite && assignment.GradedAt is null)
+        {
             <div class="taten">
-                @if (Grades && _eval!.Items.Count > 0)
+                @if (MayExtend)
                 {
-                    @if (_eval.OpenCount == 0)
-                    {
-                        <button type="button" class="knopf" disabled="@_busy" @onclick="CompleteAsync">Korrektur abschließen</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="knopf" @onclick="() => OpenAt(TestGradingWords.NextOpen(_eval, -1))">Punkte vergeben</button>
-                    }
-                }
-                @if (_eval is { Items.Count: > 1 })
-                {
-                    <button type="button" class="@(Grades ? "leise" : "knopf zwei")" aria-pressed="@(_every ? "true" : "false")" @onclick="ShowEvery">@(_every ? "Alle zuklappen" : "Alle aufklappen")</button>
-                }
-                @if (_canWrite)
-                {
-                    <MoreMenu>
-                        @if (assignment.GradedAt is not null)
+                    <MoreMenu Title="Zeit verlängern">
+                        @foreach (var minutes in ExtraMinutes)
                         {
-                            <button type="button" disabled="@_busy" @onclick="ReopenAsync">Korrektur wieder öffnen</button>
-                        }
-                        else
-                        {
-                            @if (MayExtend)
-                            {
-                                @foreach (var minutes in ExtraMinutes)
-                                {
-                                    <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(minutes)">@($"{minutes} Minuten mehr Zeit")</button>
-                                }
-                            }
-                            <button type="button" disabled="@_busy" @onclick="ResetAsync">Test neu freigeben</button>
+                            <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(minutes)">@($"{minutes} Minuten mehr")</button>
                         }
                     </MoreMenu>
                 }
+                <button type="button" class="leise" disabled="@_busy" @onclick="ResetAsync">Test neu freigeben</button>
             </div>
-
-            @if (_eval is { Items.Count: > 0 } sheet)
-            {
-                var (first, then) = TestGradingWords.Split(sheet, _filter, _waiting, Single);
-                @if (first.Count > 0)
-                {
-                    <h2 class="klein">@(sheet.Items.Any(i => !i.IsGraded) ? _canWrite ? "Braucht deine Punkte" : "Noch ohne Punkte" : "Eben bewertet")</h2>
-                    <ul class="eintraege bogenzeilen">
-                        @foreach (var place in first)
-                        {
-                            @Question(sheet, place)
-                        }
-                    </ul>
-                }
-                @if (then.Count > 0)
-                {
-                    <h2 class="klein">@(first.Count > 0 ? "Schon bewertet" : "Alle Antworten")</h2>
-                    <ul class="eintraege bogenzeilen">
-                        @foreach (var place in then)
-                        {
-                            @Question(sheet, place)
-                        }
-                    </ul>
-                }
-                <p class="summe"><span>Summe</span> <b>@sheet.TotalPoints von @sheet.MaxPoints</b> <span>@($"{sheet.Percent}\u00a0%")@(sheet.PassPercent is { } limit ? $", nötig sind {limit}\u00a0%" : null)</span></p>
-            }
-        </div>
-    </SectionPage>
+        }
+    </div>
 }
 
 @code {
-    // beyond this the picture stays while one points at the lines
-    private const int PointLimit = 120;
-
     private static readonly int[] ExtraMinutes = [5, 10, 15, 30];
+
+    private static readonly IReadOnlyList<SectionLink> Links = [new("alle", "Alle Zuweisungen", string.Empty, string.Empty, TestPages.Of(TestPages.Grading))];
 
     [Parameter] public string AssignmentId { get; set; } = string.Empty;
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
-    private HashSet<string> _waiting = new(StringComparer.Ordinal);
+    // shown when the filter was picked, so none vanishes while it gets its points
+    private IReadOnlySet<string> _kept = new HashSet<string>(StringComparer.Ordinal);
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
     private bool _load = true;
     private bool _busy;
     private bool _canWrite;
-    private bool _every;
-    private bool _closed;
+    private bool _answers;
     private AgentTestAssignment? _assignment;
     private TestEvaluation? _eval;
     private AgentTestRow? _row;
     private string _filter = TestGradingWords.Everything;
-    private IJSObjectReference? _module;
-    private ElementReference _panel;
-    private bool _goThere;
 
     private bool Own => _assignment is not null && _assignment.AgentId == _user.GetAgentId();
 
     // points may still be given here
     private bool Grades => _canWrite && _eval is { GradedAt: null };
 
-    /// <summary>The one open question; null while none or all are.</summary>
-    private string? Single => _every || _open.Count != 1 ? null : _open.First();
+    private static IReadOnlyList<(string Key, string Label)> Filters(TestEvaluation evaluation) => TestGradingWords.Filters
+        .Select(f => (f.Key, f.Label, Count: TestGradingWords.CountOf(evaluation, f.Key)))
+        .Where(f => f.Count > 0 || f.Key == TestGradingWords.Everything)
+        .Select(f => (f.Key, $"{f.Label} ({f.Count})"))
+        .ToList();
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;
 
@@ -164,12 +176,9 @@ else
         }
         _loadedId = AssignmentId;
         _load = true;
-        _every = false;
-        _closed = false;
-        _open.Clear();
-        _waiting.Clear();
+        _answers = false;
         _eval = null;
-        _filter = TestGradingWords.Everything;
+        PickFilter(TestGradingWords.Everything);
         _user = (await AuthStateTask).User;
         await LoadAsync();
     }
@@ -185,145 +194,19 @@ else
         {
             return;
         }
-        var again = _eval is not null && !_closed;
         (_assignment, _row, _eval) = (assignment, row, evaluation);
         // mirrors RequireStaffingWrite, the page policy only checks access; the service also refuses an own attempt
         _canWrite = _user.MayStaffingWrite() && !Own;
-        _closed = evaluation?.GradedAt is not null;
-        // what waited when the page opened keeps its place while it gets points
-        if (!again || _closed)
-        {
-            _waiting = evaluation is null || _closed ? new HashSet<string>(StringComparer.Ordinal)
-                : evaluation.Items.Where(i => !i.IsGraded).Select(i => i.QuestionId).ToHashSet(StringComparer.Ordinal);
-        }
         _load = false;
-    }
-
-    private RenderFragment Question(TestEvaluation sheet, int place) => __builder =>
-    {
-        var item = sheet.Items[place];
-        var open = _open.Contains(item.QuestionId);
-        <TestSheetRow @key="item.QuestionId" Item="item" Number="place + 1" Open="open" OnToggle="() => Toggle(item.QuestionId)"
-                      Scene="@(sheet.Items.Count <= PointLimit ? GradeScenes.Sheet(sheet, place) : null)">
-            @if (item.QuestionId == Single)
-            {
-                <div class="stelle" @ref="_panel"></div>
-            }
-            <TestAnswerPanel Item="item" Number="place + 1" Editable="Grades" Busy="_busy" OnSetPoints="SetPointsAsync" />
-            @if (!_every)
-            {
-                @Ways(sheet, place)
-            }
-        </TestSheetRow>
-    };
-
-    // on to what still waits, else simply to the next line
-    private RenderFragment Ways(TestEvaluation sheet, int place) => __builder =>
-    {
-        var open = TestGradingWords.NextOpen(sheet, place);
-        var (before, after) = Beside(sheet, place);
-        <p class="weiter">
-            @if (Grades && sheet.OpenCount == 0)
-            {
-                <button type="button" class="knopf" disabled="@_busy" @onclick="CompleteAsync">Korrektur abschließen</button>
-            }
-            else if (Grades && open >= 0)
-            {
-                <button type="button" class="knopf" @onclick="() => OpenAt(open)">Nächste ohne Punkte</button>
-            }
-            @if (after is { } next)
-            {
-                <button type="button" class="leise" @onclick="() => OpenAt(next)">Nächste Frage</button>
-            }
-            @if (before is { } last)
-            {
-                <button type="button" class="leise" @onclick="() => OpenAt(last)">Vorige Frage</button>
-            }
-        </p>
-    };
-
-    private (int? Before, int? After) Beside(TestEvaluation sheet, int place)
-    {
-        var (first, then) = TestGradingWords.Split(sheet, _filter, _waiting, Single);
-        var order = first.Concat(then).ToList();
-        var at = order.IndexOf(place);
-        return (at > 0 ? order[at - 1] : null, at >= 0 && at + 1 < order.Count ? order[at + 1] : null);
-    }
-
-    private void Toggle(string questionId)
-    {
-        if (_open.Remove(questionId))
-        {
-            return;
-        }
-        if (!_every)
-        {
-            _open.Clear();
-        }
-        _open.Add(questionId);
-    }
-
-    private void OpenAt(int place)
-    {
-        if (_eval is null || place < 0 || place >= _eval.Items.Count)
-        {
-            return;
-        }
-        _every = false;
-        _open.Clear();
-        _open.Add(_eval.Items[place].QuestionId);
-        _goThere = true;
-    }
-
-    private void ShowEvery()
-    {
-        _every = !_every;
-        _open.Clear();
-        if (_every && _eval is { } sheet)
-        {
-            _open.UnionWith(sheet.Items.Select(i => i.QuestionId));
-        }
     }
 
     private void PickFilter(string filter)
     {
         _filter = filter;
-        if (!_every)
-        {
-            _open.Clear();
-        }
+        _kept = _eval is null || filter == TestGradingWords.Everything
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : TestGradingWords.Places(_eval, filter).Select(i => _eval.Items[i].QuestionId).ToHashSet(StringComparer.Ordinal);
     }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_goThere)
-        {
-            return;
-        }
-        _goThere = false;
-        try
-        {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
-            if (_module is not null)
-            {
-                await _module.InvokeVoidAsync("scrollToElement", _panel);
-            }
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
-        {
-            /* the line is open anyway */
-        }
-    }
-
-    private Scene Picture => _eval switch
-    {
-        { Items.Count: > 0 } sheet => GradeScenes.Sheet(sheet, Single is { } id ? Place(sheet, id) : -1),
-        _ when _assignment?.CompletedAt is null && _row?.TimeLimitMinutes is { } minutes => ExamScenes.Gate(minutes),
-        _ => Scenes.Figure("stift"),
-    };
-
-    private static int Place(TestEvaluation sheet, string questionId)
-        => Enumerable.Range(0, sheet.Items.Count).FirstOrDefault(i => sheet.Items[i].QuestionId == questionId, -1);
 
     private bool MayExtend => _assignment is not null
         && _row?.TimeLimitMinutes is not null
@@ -335,8 +218,7 @@ else
     private Task CompleteAsync() => RunAsync(async () =>
     {
         await AgentTests.CompleteGradingAsync(AssignmentId, _user);
-        _open.Clear();
-        _every = false;
+        PickFilter(TestGradingWords.Everything);
     });
 
     private Task ReopenAsync() => RunAsync(() => AgentTests.ReopenGradingAsync(AssignmentId, _user));
@@ -384,20 +266,5 @@ else
         _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        Broadcaster.Modified -= OnModified;
-        if (_module is null)
-        {
-            return;
-        }
-        try
-        {
-            await _module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            /* the circuit is gone */
-        }
-    }
+    public void Dispose() => Broadcaster.Modified -= OnModified;
 }

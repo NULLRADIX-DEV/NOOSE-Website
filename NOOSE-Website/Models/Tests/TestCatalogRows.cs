@@ -1,57 +1,38 @@
-using NOOSE_Website.Models.Enums;
-using NOOSE_Website.Models.Lists;
-using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Recruiting;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Models.Tests;
 
-/// <summary>Which tests of the catalogue are shown.</summary>
-public sealed record TestCatalogFilter(bool? Active = null);
-
-/// <summary>Rows and orders of the tests agents can get.</summary>
+/// <summary>Cells and orders of the tests agents can get.</summary>
 public static class TestCatalogRows
 {
-    private const string ByName = "name";
+    public const string ByName = "titel";
+    public const string ByTime = "zeit";
+    public const string ByState = "status";
 
-    public static IReadOnlyList<FilterPreset<TestCatalogFilter>> Presets { get; } =
-    [
-        new("alle", "Alle Tests", new()),
-        new("aktiv", "Aktive", new(true)),
-        new("inaktiv", "Inaktive", new(false)),
-    ];
+    public static string Address(TestCatalogRow row) => $"/bewerbungs-tests/{Uri.EscapeDataString(row.Test.Id)}";
 
-    public static IReadOnlyList<ListPreset> Orders { get; } = [new("katalog", "Wie im Katalog"), new(ByName, "Von A bis Z")];
+    public static string Questions(TestCatalogRow row)
+        => row.DrawCount is { } drawn ? $"{drawn} zufällig aus {row.QuestionCount}" : $"{row.QuestionCount}";
 
-    public static string? KeyOf(TestCatalogFilter filter)
-        => filter == Presets[0].Filter ? null : Presets.FirstOrDefault(p => p.Filter == filter)?.Key;
+    /// <summary>What one attempt can bring and from where it is passed.</summary>
+    public static string Points(TestCatalogRow row)
+        => (row.LeastPoints == row.MaxPoints ? ApplicationProcess.Count(row.MaxPoints, "Punkt", "Punkte") : $"{row.LeastPoints} bis {row.MaxPoints} Punkte je nach Ziehung")
+            + (row.Test.PassPercent is { } pass ? $", ab {pass}\u00a0%" : string.Empty);
 
-    public static TestCatalogFilter Read(string? key) => Presets.FirstOrDefault(p => p.Key == key)?.Filter ?? Presets[0].Filter;
-
-    public static bool Matches(TestCatalogRow row, TestCatalogFilter filter, string? search)
-        => (filter.Active is not { } active || row.Test.IsActive == active)
-            && (string.IsNullOrWhiteSpace(search)
-                || new[] { row.Test.Title, row.Test.Description }.Any(t => t?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) == true));
-
-    public static IReadOnlyList<TestCatalogRow> Ordered(IEnumerable<TestCatalogRow> rows, string order)
-        => order == ByName ? rows.OrderBy(r => r.Test.Title, StringComparer.CurrentCultureIgnoreCase).ToList() : rows.ToList();
-
-    public static RowView View(TestCatalogRow row)
+    public static IReadOnlyList<TestCatalogRow> Ordered(IEnumerable<TestCatalogRow> rows, ListSort? sort)
     {
-        var test = row.Test;
-        var questions = row.DrawCount is { } drawn
-            ? $"{drawn} zufällig aus {row.QuestionCount}"
-            : ApplicationProcess.Count(row.QuestionCount, "Frage", "Fragen");
-        var limit = test.TimeLimitMinutes is { } minutes ? TestWords.Minutes(minutes) : "ohne Zeitlimit";
-        return new RowView(test.Id, $"/bewerbungs-tests/{Uri.EscapeDataString(test.Id)}", test.Title, questions, limit, null,
-            test.IsActive ? test.Usage == TestUsage.Beide ? "Auch für Bewerber" : null : "Inaktiv", false, null, ApplicationProcess.Test(row),
-            new PreviewView(ListWording.Summary(test.Description) ?? test.Title, null,
-            [
-                ("Punkte je Versuch", TestWords.Attainable(row.LeastPoints, row.MaxPoints)),
-                ("Bestanden ab", test.PassPercent is { } pass ? $"{pass} %" : string.Empty),
-                ("Verwendung", TestUsageDisplay.Name(test.Usage)),
-            ]))
+        var ordered = sort?.Key switch
         {
-            Short = string.Empty,
+            ByName => rows.OrderBy(r => r.Test.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            ByTime => rows.OrderBy(r => r.Test.TimeLimitMinutes ?? int.MaxValue).ToList(),
+            ByState => rows.OrderByDescending(r => r.Test.IsActive).ToList(),
+            _ => rows.ToList(),
         };
+        if (sort is { Descending: true })
+        {
+            ordered.Reverse();
+        }
+        return ordered;
     }
 }

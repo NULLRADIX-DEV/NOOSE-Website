@@ -10,97 +10,109 @@
 <PageTitle>@(string.IsNullOrEmpty(Title) ? "Interner Test" : Title) · FIB</PageTitle>
 
 <RecordSide Links="Links" />
+<WideClaim />
 
 @if (!_ready)
 {
-    <section class="kapitel seite" aria-busy="true">
-        <h1 class="anker mittel">&nbsp;</h1>
+    <div aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
         <BlankLines Count="4" />
-    </section>
+    </div>
 }
 else if (_status is null)
 {
-    <SectionPage Key="test" Name="Test" Heading="Diesen Test gibt es nicht" Lead="Die Zuweisung wurde zurückgezogen oder gehört nicht dir." Scene="@Scenes.Figure("frage")">
-        <div class="taten">
-            <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
-        </div>
-    </SectionPage>
+    <div class="testseite">
+        <h1 class="mittel">Diesen Test gibt es nicht</h1>
+        <p class="lead">Die Zuweisung wurde zurückgezogen oder gehört nicht dir.</p>
+        @Home
+    </div>
 }
 else if (Completed)
 {
-    @if (_result is not null)
-    {
-        <TestOutcome Result="_result" />
-    }
-    else
-    {
-        <SectionPage Key="abgegeben" Name="Abgegeben" Heading="Abgegeben" Scene="@Scenes.Figure("haken")">
-            <p class="alias">@Title</p>
-            <p class="kern" role="status">
-                @(TimedOut
-                    ? "Deine Bearbeitungszeit ist abgelaufen. Was du bis dahin eingetragen hattest, wurde automatisch abgegeben."
-                    : "Du hast diesen Test abgegeben.")
-            </p>
-            <p class="lead">Die Korrektur steht noch aus. Du bekommst eine Nachricht, sobald sie abgeschlossen ist.</p>
-            <div class="taten">
-                <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
-            </div>
-        </SectionPage>
-    }
+    <div class="testseite">
+        <h1 class="mittel">@Title</h1>
+        @if (_result is not null)
+        {
+            <TestOutcome Result="_result" />
+        }
+        else
+        {
+            <section class="testfeld" role="status">
+                <h2>Abgegeben</h2>
+                <p class="kern">
+                    @(TimedOut
+                        ? "Deine Bearbeitungszeit ist abgelaufen. Was du bis dahin eingetragen hattest, wurde automatisch abgegeben."
+                        : "Du hast diesen Test abgegeben.")
+                </p>
+                <p class="muted">Die Korrektur steht noch aus. Du bekommst eine Nachricht, sobald sie abgeschlossen ist.</p>
+            </section>
+        }
+        @Home
+    </div>
 }
 else if (_test is null && _status is { StartedAt: null, TimeLimitMinutes: int limit })
 {
     @* the start gate: the clock starts with the click, not with a curious look at the page *@
-    <SectionPage Key="start" Name="Start" Heading="Bist du bereit?" Scene="ExamScenes.Gate(limit)">
-        <p class="alias">@Title</p>
-        @if (!string.IsNullOrWhiteSpace(Description))
-        {
-            <p class="kern">@Description</p>
-        }
-        <FactGrid Facts="Facts(limit)" />
-        <p class="lead">Die Uhr läuft, sobald du beginnst, auch wenn du das Fenster schließt. Ist die Zeit um, wird abgegeben, was du bis dahin eingetragen hast.</p>
-        @if (_status.LockedPages is { Count: > 0 } locked)
-        {
-            <p class="lead muted">Bis zur Abgabe gesperrt, auch in der Suche, für FIBI und den Discord-Bot: @string.Join(", ", locked).</p>
-        }
-        @if (_problem is not null)
-        {
-            <p class="lead" role="alert">@_problem</p>
-        }
-        <div class="taten">
-            <button type="button" class="knopf" disabled="@_busy" @onclick="StartAsync">Test beginnen</button>
-            <a class="leise" href="@TestPages.Address">Später</a>
-        </div>
-    </SectionPage>
+    <div class="testseite">
+        @Head
+        <section class="testfeld">
+            <h2>Bereit zum Start</h2>
+            <FactGrid Facts="Facts(limit)" />
+            <p class="lead">Die Uhr startet, sobald du auf „Test jetzt starten“ klickst, und läuft weiter, auch wenn du das Fenster schließt. Ist die Zeit um, wird abgegeben, was du bis dahin eingetragen hast.</p>
+            @LockHint
+            @if (_problem is not null)
+            {
+                <p class="lead" role="alert">@_problem</p>
+            }
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@_busy" @onclick="StartAsync">Test jetzt starten</button>
+                <a class="leise" href="@TestPages.Address">Zurück</a>
+            </div>
+        </section>
+    </div>
 }
 else if (_test is null || _paper is null)
 {
-    <SectionPage Key="test" Name="Test" Heading="Gerade geht es nicht" Lead="Dieser Test steht gerade nicht zur Bearbeitung offen. Lade die Seite neu." Scene="@Scenes.Figure("schloss")">
-        <div class="taten">
-            <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
-        </div>
-    </SectionPage>
+    <div class="testseite">
+        <h1 class="mittel">Gerade geht es nicht</h1>
+        <p class="lead">Dieser Test steht gerade nicht zur Bearbeitung offen. Lade die Seite neu.</p>
+        @Home
+    </div>
 }
 else
 {
     @* every way off the page keeps what was typed: the back arrow, the sidebar, a link in the bell *@
     <NavigationLock OnBeforeInternalNavigation="FlushBeforeLeaveAsync" />
-    <TestWaySide Paper="_paper" Disabled="_expiring" LockedPages="_status?.LockedPages ?? []" OnStep="GoTo" />
-    <SectionScroll Shown="@($"{_paper.At}")" />
-    <p class="nur-druck">Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.</p>
+    <div class="testseite" id="@PageId">
+        @Head
+        <p class="nur-druck">Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.</p>
+        @LockHint
+        <div class="pruefleiste">
+            <span class="zahl">@($"{_paper.Answered} von {_paper.Count} beantwortet")</span>
+            @* the bar owns the autosave *@
+            <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync" OnExpired="OnExpiredAsync">
+                <Face Context="clock"><TestClock View="clock" /></Face>
+            </PruefungStatusBar>
+            <DotBar Percent="@(_paper.Count == 0 ? 0 : 100 * _paper.Answered / _paper.Count)" />
+        </div>
 
-    <section class="kapitel seite" id="kapitel-frage" data-k="0" data-szene="@ExamScenes.Way(_paper).ToAttribute()">
-        @* the bar owns the autosave *@
-        <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync" OnExpired="OnExpiredAsync">
-            <Face Context="clock"><TestClock View="clock" /></Face>
-        </PruefungStatusBar>
-        @if (_expiring)
-        {
-            <p class="lead" role="status">Die Zeit ist abgelaufen. Deine Antworten werden abgegeben.</p>
-        }
-        <TestQuestionPage Paper="_paper" Watermark="@Watermark" Disabled="_expiring" Busy="_busy" Problem="@_problem" ContainerId="@ContainerId"
-                          Changed="StateHasChanged" OnStep="GoTo" OnSubmit="() => SubmitAsync(false)" />
-    </section>
+        <TestQuestionList Paper="_paper" Watermark="@Watermark" Disabled="_expiring" ContainerId="@ContainerId" Changed="Answered" />
+
+        <div class="testschluss">
+            <span class="standwort" role="status"><DotSign Kind="@(_paper.OpenRequired.Count == 0 ? DotSign.Sign.Check : DotSign.Sign.Open)" /> @(_expiring ? "Die Zeit ist abgelaufen. Deine Antworten werden abgegeben." : TestWords.Closing(_paper))</span>
+            @if (_paper.OpenRequired is { Count: > 0 } open)
+            {
+                <button type="button" class="leise" data-zu="@TestQuestionList.Anchor(ContainerId, open[0])">@($"Zu Frage {open[0] + 1}")</button>
+            }
+            <span class="fort"></span>
+            <a class="leise" href="@TestPages.Address">Zurück</a>
+            <button type="button" class="knopf" disabled="@(_busy || _expiring)" @onclick="() => SubmitAsync(false)">Test abgeben</button>
+            @if (_problem is not null)
+            {
+                <p role="alert">@_problem</p>
+            }
+        </div>
+    </div>
 }
 
 @code {
@@ -109,6 +121,9 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private const string ContainerId = "noose-pruefung-bogen";
+
+    // holds the numbers above and the line below the questions as well
+    private const string PageId = "test-ablegen";
 
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
@@ -138,15 +153,36 @@ else
 
     private IReadOnlyList<FactView> Facts(int minutes) =>
     [
-        new("Zeit", $"{minutes} Minuten"),
-        new("Offen bis", _status?.DueAt is { } due ? MonthWords.Moment(due) : null),
+        new("Bearbeitungszeit", $"{minutes} {(minutes == 1 ? "Minute" : "Minuten")}"),
+        new("Fällig bis", _status?.DueAt is { } due ? MonthWords.Moment(due) : null),
+        new("Bis zur Abgabe gesperrt", _status?.LockedPages is { Count: > 0 } pages ? $"{pages.Count} {(pages.Count == 1 ? "Seite" : "Seiten")}" : null),
     ];
 
-    private void GoTo(int at)
+    private RenderFragment Head => __builder =>
     {
-        _problem = null;
-        _paper?.GoTo(at);
-    }
+        <h1 class="mittel">@Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Description))
+        {
+            <p class="lead">@Description</p>
+        }
+    };
+
+    private RenderFragment LockHint => __builder =>
+    {
+        @if (_status?.LockedPages is { Count: > 0 } pages)
+        {
+            <p class="lead muted">@($"Bis zur Abgabe gesperrt, auch in der Suche, für FIBI und den Discord-Bot: {string.Join(", ", pages)}.")</p>
+        }
+    };
+
+    private static RenderFragment Home => __builder =>
+    {
+        <div class="taten">
+            <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
+        </div>
+    };
+
+    private void Answered() => _problem = null;
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;
 
@@ -378,9 +414,10 @@ else
             {
                 // forgets the element of the previous attempt, which is gone from the page
                 await _module.InvokeVoidAsync("freigeben", ContainerId);
+                await _module.InvokeVoidAsync("freigeben", PageId);
             }
             await _module.InvokeVoidAsync("schuetzen", ContainerId);
-            await _module.InvokeVoidAsync("tasten", ContainerId);
+            await _module.InvokeVoidAsync("wege", PageId);
             _guarded = true;
         }
         catch (JSDisconnectedException) { /* ignore */ }
@@ -395,6 +432,7 @@ else
             if (_module is not null && _guarded)
             {
                 await _module.InvokeVoidAsync("freigeben", ContainerId);
+                await _module.InvokeVoidAsync("freigeben", PageId);
             }
             if (_module is not null)
             {

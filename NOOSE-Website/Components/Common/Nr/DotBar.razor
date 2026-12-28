@@ -1,0 +1,25 @@
+@* A share as a row of round dots, with a mark where a limit lies. *@
+
+<span class="punktbalken @(Slim ? "schmal" : null)" role="@(Label is null ? null : "img")" aria-label="@Label" aria-hidden="@(Label is null ? "true" : null)" style="@Places">
+    @if (Limit is not null)
+    {
+        <i></i>
+    }
+</span>
+
+@code {
+    // whole dots at every width
+    private const int Step = 2;
+
+    [Parameter, EditorRequired] public int Percent { get; set; }
+
+    /// <summary>Where the mark stands; null for none.</summary>
+    [Parameter] public int? Limit { get; set; }
+
+    /// <summary>Read out in place of the dots; without one they are only a picture of a number beside them.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    [Parameter] public bool Slim { get; set; }
+
+    private string Places => $"--voll:{Math.Clamp(Percent, 0, 100) / Step * Step}%;--grenze:{Math.Clamp(Limit ?? 0, 0, 100)}%";
+}

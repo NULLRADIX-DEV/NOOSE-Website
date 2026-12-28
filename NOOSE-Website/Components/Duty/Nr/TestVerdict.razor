@@ -1,0 +1,10 @@
+@* Passed or not as a sign and a word; nothing where the test has no limit. *@
+
+@if (Passed is { } passed)
+{
+    <span class="standwort"><DotSign Kind="@(passed ? DotSign.Sign.Check : DotSign.Sign.Cross)" /> @(passed ? "Bestanden" : "Nicht bestanden")</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public bool? Passed { get; set; }
+}

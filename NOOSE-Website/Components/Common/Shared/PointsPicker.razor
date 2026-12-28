@@ -6,12 +6,21 @@
         @for (var i = 0; i <= Item.Points; i++)
         {
             var points = i;
-            <button type="button" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
-                    @onclick="() => SetAsync(points)">@points</button>
+            var word = Word(points);
+            <button type="button" class="@(word is null ? null : "wort")" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
+                    @onclick="() => SetAsync(points)">@(word ?? $"{points}")</button>
         }
     }
     else
     {
+        @if (Worded)
+        {
+            @foreach (var points in new[] { 0, Item.Points })
+            {
+                <button type="button" class="wort" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
+                        @onclick="() => SetAsync(points)">@Word(points)</button>
+            }
+        }
         <NumberInput Class="menge" Min="0" Max="@Item.Points" Disabled="@Busy" Label="@($"Punkte für Frage {Number}")"
                      Value="@Item.ManualPoints" ValueChanged="@((int? points) => SetAsync(points))" />
     }
@@ -29,7 +38,12 @@
     [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
     [Parameter] public int Number { get; set; }
     [Parameter] public bool Busy { get; set; }
+    /// <summary>None and all of the points read "Falsch" and "Richtig".</summary>
+    [Parameter] public bool Worded { get; set; }
+
     [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    private string? Word(int points) => !Worded ? null : points == 0 ? "Falsch" : points == Item.Points ? "Richtig" : null;
 
     private Task SetAsync(int? points) => OnSetPoints.InvokeAsync((Item.QuestionId, points));
 }

@@ -45,31 +45,20 @@ public static class TestGradingWords
     public static IReadOnlyList<int> Places(TestEvaluation evaluation, string filter)
         => Enumerable.Range(0, evaluation.Items.Count).Where(i => filter == Everything || StateOf(evaluation.Items[i]) == filter).ToList();
 
-    /// <summary>The same places with those of <paramref name="first"/> before the others.</summary>
-    /// <param name="first">Questions that waited for points when the page opened, so none jumps away while it gets them.</param>
-    /// <param name="kept">A question that stays although the filter no longer lets it through.</param>
-    public static (IReadOnlyList<int> First, IReadOnlyList<int> Then) Split(TestEvaluation evaluation, string filter, IReadOnlySet<string> first, string? kept = null)
-    {
-        var shown = Enumerable.Range(0, evaluation.Items.Count)
-            .Where(i => filter == Everything || StateOf(evaluation.Items[i]) == filter || evaluation.Items[i].QuestionId == kept)
-            .ToLookup(i => first.Contains(evaluation.Items[i].QuestionId));
-        return (shown[true].ToList(), shown[false].ToList());
-    }
+    /// <summary>The same places with those of <paramref name="kept"/>, although the filter no longer lets them through.</summary>
+    /// <param name="kept">Questions the filter showed when it was picked, so none vanishes while it gets its points.</param>
+    public static IReadOnlyList<int> Places(TestEvaluation evaluation, string filter, IReadOnlySet<string> kept)
+        => Enumerable.Range(0, evaluation.Items.Count)
+            .Where(i => filter == Everything || StateOf(evaluation.Items[i]) == filter || kept.Contains(evaluation.Items[i].QuestionId))
+            .ToList();
 
-    /// <summary>The points at the end of a line.</summary>
+    /// <summary>The points at the end of a question's head.</summary>
     public static string PointsWord(TestEvaluationItem item) => item switch
     {
         { Points: 0 } => "zählt nicht",
         { IsGraded: false } => $"bis {item.Points}",
         _ => $"{item.AwardedPoints} von {item.Points}",
     };
-
-    /// <summary>The next answer without points behind this one, from the start again at the end; -1 without any.</summary>
-    public static int NextOpen(TestEvaluation evaluation, int at)
-    {
-        var open = Places(evaluation, Open).Where(i => i != at).ToList();
-        return open.Count == 0 ? -1 : open.FirstOrDefault(i => i > at, open[0]);
-    }
 
     /// <summary>What is left, in one sentence.</summary>
     public static string Left(TestEvaluation evaluation) => evaluation.OpenCount switch
@@ -115,17 +104,22 @@ public static class TestGradingWords
         return $"Läuft seit {MonthWords.Moment(started)}, {left}.";
     }
 
-    /// <summary>Numbers of a hand-in; an attempt from before the clock existed has no duration.</summary>
-    public static IReadOnlyList<FactView> Facts(TestEvaluation evaluation, ITestAttempt attempt) =>
-    [
-        new("Punkte", $"{evaluation.TotalPoints} von {evaluation.MaxPoints}"),
-        new("Bestanden ab", evaluation.PassPercent is { } pass ? $"{pass} %" : null),
-        new("Abgegeben", attempt.CompletedAt is { } handedIn ? MonthWords.Moment(handedIn) : null),
-        new("Dauer", Duration(attempt)),
-        new("Versuch", attempt.AttemptCount > 1 ? attempt.AttemptCount.ToString(CultureInfo.InvariantCulture) : null),
-        new("Korrigiert von", evaluation.GradedAt is null ? null : evaluation.GradedByName),
-        new("Korrigiert am", evaluation.GradedAt is { } graded ? MonthWords.Moment(graded) : null),
-    ];
+    /// <summary>What to know about a hand-in, as a word and its value; an attempt from before the clock existed has no duration.</summary>
+    public static IReadOnlyList<(string Label, string Value)> Notes(TestEvaluation evaluation, ITestAttempt attempt)
+        => new (string Label, string? Value)[]
+            {
+                ("Abgegeben", attempt.CompletedAt is { } handedIn ? MonthWords.Moment(handedIn) : null),
+                ("Bestanden ab", evaluation.PassPercent is { } pass ? $"{pass}\u00a0%" : null),
+                ("Dauer", Duration(attempt)),
+                ("Versuch", attempt.AttemptCount > 1 ? attempt.AttemptCount.ToString(CultureInfo.InvariantCulture) : null),
+            }
+            .Where(n => n.Value is not null)
+            .Select(n => (n.Label, n.Value!))
+            .ToList();
+
+    /// <summary>How much of a hand-in has its points, in percent.</summary>
+    public static int Graded(TestEvaluation evaluation)
+        => evaluation.Items.Count == 0 ? 100 : (int)Math.Round(100.0 * (evaluation.Items.Count - evaluation.OpenCount) / evaluation.Items.Count);
 
     // once time was granted the span also covers the hours the attempt sat expired, so nothing to compare with
     private static string? Duration(ITestAttempt attempt)

@@ -1,79 +1,49 @@
-@* The agent's own tests: the next one large, the finished ones as lines with their result. Never a key, never a question. *@
-@using NOOSE_Website.Components.Staff.Nr
+@* The agent's own tests: one field each, what is open above what was handed in. Never a key, never a question. *@
+@using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 @inject IAgentTestService AgentTests
 @inject AgentTestBroadcaster Broadcaster
 
-@if (Pages.Count > 1)
-{
-    <StaffSide Pages="Pages" />
-}
+<TestSide Pages="Pages" />
 
-<div class="eigene-tests" data-geladen="@(_tests is null ? "false" : "true")">
-    <Chapter View="@(new ChapterView("tests", "Meine Tests", Scene: Picture))" Number="0" Single="true" Preview="@Told">
-        <h1 class="anker mittel">Was steht an?</h1>
-        @if (_tests is not { } tests)
+<div class="testseite" data-geladen="@(_tests is null ? "false" : "true")">
+    <h1 class="mittel">Was steht an?</h1>
+    @if (_tests is not { } tests)
+    {
+        <BlankLines Count="5" />
+    }
+    else if (tests.Open.Count + tests.Done.Count == 0)
+    {
+        <p class="kern">@(_takes ? "Dir wurde noch kein Test zugewiesen." : "Dieses Konto liest nur mit und legt keine Tests ab.")</p>
+    }
+    else
+    {
+        <h2 class="testteil"><span>Zu erledigen</span> <b>@tests.Open.Count</b></h2>
+        @if (tests.Open.Count == 0)
         {
-            <BlankLines Count="5" />
+            <p class="muted">Nichts offen. Neue Tests erscheinen hier.</p>
         }
         else
         {
-            <p class="kern">@(!_takes ? "Dieses Konto liest nur mit und legt keine Tests ab." : _desk.Count > 0 ? $"{tests.Sentence(_now)} {AssignmentRows.Desk(_desk.Count)}" : tests.Sentence(_now))</p>
-            @if (tests.Next is { } next)
-            {
-                <section class="naechstes" aria-labelledby="naechstes-wort">
-                    <h2 id="naechstes-wort">Als Nächstes <span class="@(next.HasClock || next.IsOverdue(_now) ? "alarm" : null)">@TestWords.When(next, _now)</span></h2>
-                    <p class="was">@next.TestTitle</p>
-                    <p class="muted">@OwnTests.About(next)</p>
-                    <div class="taten">
-                        <a class="knopf" href="@TestPages.Take(next.AssignmentId)">@OwnTests.Verb(next)</a>
-                    </div>
-                </section>
-            }
-
-            @if (_desk.Count > 0)
-            {
-                <section class="wartet" aria-labelledby="wartet-wort">
-                    <h2 class="klein" id="wartet-wort">Wartet auf deine Punkte</h2>
-                    <ShortLines Items="AssignmentRows.DeskLines(_desk.Take(DeskStep).ToList())" />
-                    @if (_desk.Count > DeskStep)
-                    {
-                        <p class="weiter"><a href="@TestPages.Of(TestPages.Grading)">Alle @_desk.Count Abgaben ansehen</a></p>
-                    }
-                </section>
-            }
-
-            @if (tests.Others.Count > 0 && tests.Done.Count > 0)
-            {
-                <div class="sichten" role="group" aria-label="Weitere Tests">
-                    <button type="button" aria-pressed="@(_finished ? "false" : "true")" @onclick="() => Choose(false)"><span data-name="Danach">Danach</span> <b>@tests.Others.Count</b></button>
-                    <button type="button" aria-pressed="@(_finished ? "true" : "false")" @onclick="() => Choose(true)"><span data-name="Abgegeben">Abgegeben</span> <b>@tests.Done.Count</b></button>
-                </div>
-            }
-            else if (_lines.Count > 0)
-            {
-                <h2 class="klein">@(tests.Others.Count > 0 ? "Danach" : "Abgegeben")</h2>
-            }
-            @if (_lines.Count > 0)
-            {
-                <ShortLines @key="@($"{_finished}:{_from}")" Items="_lines.Skip(_from).Take(Step).ToList()" />
-            }
-            @if (_lines.Count > Step)
-            {
-                <p class="weiter">
-                    @if (_from > 0)
-                    {
-                        <button type="button" class="leise" @onclick="() => _from -= Step">Vorige zeigen</button>
-                    }
-                    @if (_from + Step < _lines.Count)
-                    {
-                        <button type="button" class="leise" @onclick="() => _from += Step">@(_lines.Count - _from - Step) weitere zeigen</button>
-                    }
-                </p>
-            }
+            <ul class="testgitter">
+                @foreach (var row in tests.Open)
+                {
+                    @Field(row)
+                }
+            </ul>
         }
-    </Chapter>
+        @if (tests.Done.Count > 0)
+        {
+            <h2 class="testteil"><span>Abgegeben</span> <b>@tests.Done.Count</b></h2>
+            <ul class="testgitter">
+                @foreach (var row in tests.Done)
+                {
+                    @Field(row)
+                }
+            </ul>
+        }
+    }
 </div>
 
 @code {
@@ -81,60 +51,74 @@
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    /// <summary>Hand-ins without points; empty for who corrects none.</summary>
-    [Parameter] public IReadOnlyList<AgentTestRow> Waiting { get; set; } = [];
-
-    [CascadingParameter] private ShellPageState? Shell { get; set; }
-
-    // hand-ins shown beside the own tests
-    private const int DeskStep = 3;
-    // lines of the own list below them
-    private const int BesideStep = 2;
-
-    private IDisposable? _column;
-    private IReadOnlyList<AgentTestRow> _desk = [];
     private OwnTests? _tests;
-    private IReadOnlyList<EntryView> _lines = [];
     private bool _takes;
-    private bool _finished;
-    private int _from;
     private string? _me;
     private DateTime _now = DateTime.UtcNow;
 
-    // both lists fit one screen
-    private int Step => _desk.Count > 0 ? BesideStep : OwnTests.Step;
-
-    private Scene Picture => _tests?.Next is { } next ? OwnTests.Picture(next) : Scenes.Figure("haken");
-
-    private PreviewView? Told => _tests?.Next is { } next ? new PreviewView(next.TestTitle, null, [], $"{TestWords.When(next, _now)}.") : null;
+    private RenderFragment Field(AgentTestRow row) => __builder =>
+    {
+        <li class="testfeld testkarte" @key="row.AssignmentId">
+            <header>
+                <h3>@row.TestTitle</h3>
+                <TestState Row="row" Now="_now" />
+            </header>
+            <p class="muted small">@NumberWords.Start(TestWords.Assigned(row))</p>
+            <ul class="angaben">
+                @if (row.CompletedAt is { } completed)
+                {
+                    <li>@("Abgegeben ")<b>@TestWords.Day(completed)</b></li>
+                    @if (row.TimedOut)
+                    {
+                        <li>Zeit abgelaufen</li>
+                    }
+                }
+                else
+                {
+                    @if (row.DueAt is { } due)
+                    {
+                        <li>@("Fällig ")<b>@TestWords.Day(due)</b></li>
+                    }
+                    @if (row.TimeLimitMinutes is { } minutes)
+                    {
+                        <li><b>@minutes</b>@(minutes == 1 ? " Minute Zeit" : " Minuten Zeit")</li>
+                    }
+                    else
+                    {
+                        <li>Ohne Zeitlimit</li>
+                    }
+                }
+            </ul>
+            <footer>
+                @if (row.HasClock)
+                {
+                    <div class="rest"><TestCountdown DeadlineAt="row.DeadlineAt!.Value" StartedAt="row.StartedAt" /></div>
+                }
+                @if (row is { State: AgentTestState.Korrigiert, Percent: { } percent })
+                {
+                    <span class="prozent"><b>@($"{percent}\u00a0%")</b> <span class="muted small">@($"{row.Points} von {row.MaxPoints}")</span> <TestVerdict Passed="row.Passed" /></span>
+                }
+                else if (row.State == AgentTestState.ZuKorrigieren)
+                {
+                    <span class="muted small">Wird korrigiert</span>
+                }
+                <a class="@(row.CompletedAt is null ? "knopf" : "leise")" href="@TestPages.Take(row.AssignmentId)" aria-label="@($"{OwnTests.Verb(row)}: {row.TestTitle}")">@OwnTests.Verb(row)</a>
+            </footer>
+        </li>
+    };
 
     protected override async Task OnInitializedAsync()
     {
-        _column = Shell?.UseColumn(ShellPageState.RecordView);
         _me = User.GetAgentId();
         _takes = TestPages.Takes(User);
         Broadcaster.Modified += OnModified;
         await LoadAsync();
     }
 
-    // nobody corrects the own attempt
-    protected override void OnParametersSet()
-        => _desk = User.MayStaffingWrite() ? Waiting.Where(r => r.AgentId != _me).ToList() : [];
-
     private async Task LoadAsync()
     {
         _now = DateTime.UtcNow;
-        _tests = _takes ? OwnTests.Of(await AgentTests.GetMineAsync(User)) : OwnTests.Empty;
-        Choose(_finished);
-    }
-
-    // the finished ones stand there alone once nothing else is open
-    private void Choose(bool finished)
-    {
-        var tests = _tests ?? OwnTests.Empty;
-        _finished = finished;
-        _from = 0;
-        _lines = finished || tests.Others.Count == 0 ? OwnTests.DoneLines(tests.Done) : OwnTests.OpenLines(tests.Others, _now);
+        _tests = OwnTests.Of(_takes ? await AgentTests.GetMineAsync(User) : []);
     }
 
     private void OnModified(string assignmentId, string agentId)
@@ -157,9 +141,5 @@
         });
     }
 
-    public void Dispose()
-    {
-        Broadcaster.Modified -= OnModified;
-        _column?.Dispose();
-    }
+    public void Dispose() => Broadcaster.Modified -= OnModified;
 }

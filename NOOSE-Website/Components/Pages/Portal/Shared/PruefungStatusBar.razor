@@ -96,7 +96,7 @@
         ? "Zwischenstand nicht gespeichert"
         : _saving
             ? "Speichere Zwischenstand …"
-            : _savedAt is { } t ? $"Zwischenstand gespeichert · {t:HH:mm}" : string.Empty;
+            : _savedAt is { } t ? $"Zwischenstand gespeichert, {t:HH:mm} Uhr" : string.Empty;
 
     /// <summary>Only the bucket changes, so the live region speaks at the milestones and stays quiet between them.</summary>
     private string Ansage
