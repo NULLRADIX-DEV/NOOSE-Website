@@ -1,214 +1,112 @@
 @page "/wiedervorlagen/rueckstand"
-@using NOOSE_Website.Models.Navigation
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.Shift
+@using NOOSE_Website.Navigation.Shell
 @inject IFollowupService Followups
-@inject IMentionService MentionService
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Wiedervorlagen-Rückstand · FIB</PageTitle>
+<PageTitle>Reminder-Rückstand · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.PendingActions" Title="Wiedervorlagen-Rückstand"
-            Subtitle="@($"Offene Wiedervorlagen zu allen Akten, die du sehen darfst. Ab {FollowupPlanRules.EscalateAfterDays} Tagen Überfälligkeit meldet sich die Seite einmal bei der Führung.")" />
-
-@if (_load)
+@if (_error is not null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel seite">
+        <h1 class="anker mittel">Was bleibt liegen?</h1>
+        <p class="lead" role="alert">@_error</p>
+    </section>
 }
-else if (_error is not null)
+else if (_kind is null)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_error</MudAlert>
+    <ListLoading />
 }
 else
 {
-    <MudGrid Class="mb-2">
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.EventRepeat" Label="Offen" Value="@_all.Count.ToString()"
-                      Hint="Offene Wiedervorlagen zu Akten, die du sehen darfst" />
-        </MudItem>
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.EventBusy" Colour="Color.Error" Label="Überfällig"
-                      Value="@_all.Count(i => i.DaysOverdue > 0).ToString()" Hint="Fällig vor heute und noch offen" />
-        </MudItem>
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.PendingActions" Colour="Color.Warning" Label="An die Führung gemeldet"
-                      Value="@_all.Count(i => i.EscalatedAt is not null).ToString()"
-                      Hint="@($"Seit mindestens {FollowupPlanRules.EscalateAfterDays} Tagen überfällig")" />
-        </MudItem>
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.PersonOff" Colour="Color.Info" Label="Ohne Zuständigen"
-                      Value="@_all.Count(i => !i.ResponsibleSelectable).ToString()"
-                      Hint="Niemand zuständig, oder der Zuständige ist nicht mehr zuteilbar" />
-        </MudItem>
-    </MudGrid>
-
-    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2 noose-filterleiste">
-        <MudSwitch T="bool" @bind-Value="_onlyOverdue" @bind-Value:after="ApplyFilter" Color="Color.Primary" Label="Nur überfällige" />
-        <MobileColumnPicker ListKey="wiedervorlagen-rueckstand" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                            VisibleChanged="@(v => _phoneColumns = v)" />
-    </MudStack>
-
-    @if (_rows.Count == 0)
-    {
-        <MudPaper Elevation="2">
-            <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Kein Rückstand"
-                        Text="@(_onlyOverdue ? "Zu den Akten, die du sehen darfst, ist keine Wiedervorlage überfällig." : "Zu den Akten, die du sehen darfst, gibt es keine offene Wiedervorlage.")" />
-        </MudPaper>
-    }
-    else
-    {
-        @* a table on phones too: fewer columns (the agent's choice) instead of stacked cards; the action column is
-           not part of the choice, so "Umhängen" never leaves the phone *@
-        <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true" T="FollowupBacklogItem"
-                  RowsPerPage="50">
-            <HeaderContent>
-                <MudTh Class="@Col("zustaendig")"><MudTableSortLabel T="FollowupBacklogItem" SortBy="@(x => x.ResponsibleCodename ?? string.Empty)">Zuständig</MudTableSortLabel></MudTh>
-                <MudTh Class="@Col("alter")"><MudTableSortLabel T="FollowupBacklogItem" SortBy="@(x => x.DaysOverdue)" InitialDirection="SortDirection.Descending">Alter</MudTableSortLabel></MudTh>
-                <MudTh Class="@Col("akte")"><MudTableSortLabel T="FollowupBacklogItem" SortBy="@(x => x.Display ?? "￿")">Akte</MudTableSortLabel></MudTh>
-                <MudTh Class="@Col("notiz")">Notiz</MudTh>
-                <MudTh Class="@Col("stand")">Stand</MudTh>
-                @if (_mayWrite)
-                {
-                    <MudTh Style="text-align:right;">Aktion</MudTh>
-                }
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Zuständig" Class="@Col("zustaendig")">
-                    <AgentLink Id="@context.ResponsibleAgentId" Name="@(context.ResponsibleCodename ?? "—")" />
-                    @if (!context.ResponsibleSelectable)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">nicht zuteilbar</MudChip>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Alter" Class="@Col("alter")">
-                    <b>@MeetingTime.Local(context.DueAt).ToString("dd.MM.yyyy")</b>
-                    <MudText Typo="Typo.caption" Class="@(context.DaysOverdue > 0 ? "mud-error-text d-block" : "mud-text-secondary d-block")">
-                        @AgeText(context.DaysOverdue)
-                    </MudText>
-                </MudTd>
-                <MudTd DataLabel="Akte" Class="@Col("akte")">
-                    @if (!context.RecordVisible)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><i>Akte nicht einsehbar</i></MudText>
-                    }
-                    else
-                    {
-                        @if (context.Href is not null)
-                        {
-                            <MudLink Href="@context.Href" Typo="Typo.body2">@context.Display</MudLink>
-                        }
-                        else
-                        {
-                            @context.Display
-                        }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@context.RecordLabel</MudText>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Notiz" Class="@Col("notiz")">
-                    @if (!string.IsNullOrWhiteSpace(context.Note))
-                    {
-                        <MudText Typo="Typo.body2"><MentionText Segments="Segments(context)" /></MudText>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Stand" Class="@Col("stand")">
-                    @if (context.EscalatedAt is { } escalated)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                            gemeldet am @MeetingTime.Local(escalated).ToString("dd.MM.yyyy")
-                        </MudChip>
-                    }
-                </MudTd>
-                @if (_mayWrite)
-                {
-                    <MudTd DataLabel="Aktion" Style="text-align:right;">
-                        @if (context.RecordVisible)
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy"
-                                       StartIcon="@Icons.Material.Filled.SwapHoriz" OnClick="@(() => ReassignAsync(context))">Umhängen</MudButton>
-                        }
-                    </MudTd>
-                }
-            </RowTemplate>
-            <PagerContent>
-                <TablePager />
-            </PagerContent>
-        </MudTable>
-    }
-
-    @if (_backlog.Capped)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-            Die Liste zeigt die @FollowupPlanRules.MaxRows Wiedervorlagen, die am längsten fällig sind.
-        </MudText>
-    }
+    <RecordListPage TRow="BacklogLine" TFilter="BacklogFilter" TExtras="BacklogLine" Kind="_kind" Title="Was bleibt liegen?"
+                    Placeholder="Akte, Agent oder Notiz" FirstText="Zu den Akten, die du sehen darfst, ist kein Reminder überfällig."
+                    Pages="BacklogRows.Pages(null, _backlog.Items.Count, backlog: true)" Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
+        <Lead>
+            @BacklogRows.Sentence(_backlog)
+            <span class="muted">@($" Nach {FollowupPlanRules.EscalateAfterDays} Tagen erfährt es die Führung.")</span>
+            @if (_backlog.Capped)
+            {
+                <span class="muted">@($" Gezeigt werden die {FollowupPlanRules.MaxRows}, die am längsten warten.")</span>
+            }
+        </Lead>
+        <Actions Context="list" />
+    </RecordListPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
-    private bool _busy;
+    private MemoryListKind<BacklogLine, BacklogFilter>? _kind;
+    private ClaimsPrincipal _user = new();
     private bool _mayWrite;
-
-    /// <summary>The table's columns for the phone column picker, in table order; the action column always shows.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("zustaendig", "Zuständig"), ("alter", "Alter"), ("akte", "Akte"), ("notiz", "Notiz"), ("stand", "Stand"),
-    ];
-
-    /// <summary>What a phone shows until the agent chooses: the record and how long it is overdue.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["akte", "alter"];
-
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-    private bool _onlyOverdue = true;
+    private bool _busy;
     private string? _error;
+    private int _version;
     private FollowupBacklog _backlog = new([], false);
-    private IReadOnlyList<FollowupBacklogItem> _all = [];
-    private Dictionary<string, IReadOnlyList<MentionSegment>> _segments = new();
-
-    private List<FollowupBacklogItem> _rows = [];
-
-    private void ApplyFilter()
-        => _rows = _onlyOverdue ? _all.Where(i => i.DaysOverdue > 0).ToList() : _all.ToList();
+    private IReadOnlyList<BacklogLine> _lines = [];
+    private DateTime _now = DateTime.UtcNow;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         // supervision only reads
         _mayWrite = _user.MayWrite() && _user.IsLeadership();
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
         try
         {
-            _backlog = await Followups.GetBacklogAsync(_user);
-            _all = _backlog.Items;
-            ApplyFilter();
-            var resolved = await MentionService.ResolveManyAsync(_all.Select(w => w.Note).ToList(),
-                ViewerScope.From(_user));
-            _segments = _all.Select((w, i) => (w.Id, resolved[i])).ToDictionary(x => x.Id, x => x.Item2);
-            _error = null;
+            await LoadAsync();
         }
         catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
+            return;
         }
-        _load = false;
+        _kind = new MemoryListKind<BacklogLine, BacklogFilter>
+        {
+            EntityType = nameof(Followup),
+            Plural = "überfälligen Reminder",
+            NoneFound = "Dazu gibt es keinen Reminder",
+            Nothing = () => _lines.Count > 0 ? null : ("Kein Rückstand", "Zu den Akten, die du sehen darfst, gibt es keinen offenen Reminder."),
+            Orders = BacklogRows.Orders,
+            Everything = new(),
+            Presets = BacklogRows.Presets,
+            Pairs = filter => [("zeigen", BacklogRows.KeyOf(filter))],
+            Read = query => BacklogRows.Read(QueryState.Read(query, "zeigen")),
+            Source = (filter, search, order, _) => Task.FromResult(BacklogRows.Ordered(_lines.Where(l => BacklogRows.Matches(l, filter, search)), order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(BacklogRows.Presets.ToDictionary(p => p.Key,
+                p => _lines.Count(l => BacklogRows.Matches(l, p.Filter, null)), StringComparer.Ordinal)),
+            Id = line => line.Item.Id,
+            View = (line, order) => BacklogRows.View(line, order, _backlog.Items, _now),
+        };
     }
 
-    private IReadOnlyList<MentionSegment> Segments(FollowupBacklogItem w)
-        => _segments.TryGetValue(w.Id, out var s) ? s : [new MentionSegment(false, w.Note ?? string.Empty)];
-
-    private async Task ReassignAsync(FollowupBacklogItem w)
+    private async Task LoadAsync()
     {
-        var agentId = await FollowupReassignDialog.ShowAsync(DialogService, w.ResponsibleAgentId, RealNameScope.For(_user));
+        _now = DateTime.UtcNow;
+        _backlog = await Followups.GetBacklogAsync(_user);
+        var notes = await MentionWords.ReadAsync(Mentions, _backlog.Items.Select(i => i.Note).ToList(), ViewerScope.From(_user));
+        _lines = _backlog.Items.Select((item, i) => new BacklogLine(item, notes[i])).ToList();
+    }
+
+    private RenderFragment<BacklogLine> Tools => line => __builder =>
+    {
+        // hidden records stay put
+        if (line.Item.RecordVisible)
+        {
+            var name = RecordNames.Short(line.Item.Display ?? string.Empty);
+            <div class="handgriffe" role="group" aria-label="@name">
+                <button type="button" class="leise" disabled="@_busy" @onclick="() => ReassignAsync(line)">Umhängen</button>
+            </div>
+        }
+    };
+
+    private async Task ReassignAsync(BacklogLine line)
+    {
+        var agentId = await FollowupReassignDialog.ShowAsync(DialogService, line.Item.ResponsibleAgentId, RealNameScope.For(_user));
         if (agentId is null || _busy)
         {
             return;
@@ -216,8 +114,8 @@ else
         _busy = true;
         try
         {
-            await Followups.ReassignAsync(w.Id, agentId, _user);
-            Snackbar.Add("Wiedervorlage umgehängt.", Severity.Success);
+            await Followups.ReassignAsync(line.Item.Id, agentId, _user);
+            Snackbar.Add("Reminder umgehängt.", Severity.Success);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
         {
@@ -226,16 +124,8 @@ else
         finally
         {
             await LoadAsync();
+            _version++;
             _busy = false;
         }
     }
-
-    private static string AgeText(int daysOverdue) => daysOverdue switch
-    {
-        > 1 => $"seit {daysOverdue} Tagen überfällig",
-        1 => "seit gestern überfällig",
-        0 => "heute fällig",
-        -1 => "morgen fällig",
-        _ => $"in {-daysOverdue} Tagen fällig",
-    };
 }

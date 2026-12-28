@@ -8,7 +8,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Meine Wiedervorlagen · FIB</PageTitle>
+<PageTitle>Meine Reminder · FIB</PageTitle>
 
 @if (_error is not null)
 {
@@ -24,7 +24,7 @@ else if (_kind is null)
 else
 {
     <RecordListPage TRow="FollowupLine" TFilter="FollowupFilter" TExtras="FollowupLine" Kind="_kind" Title="Woran musst du denken?"
-                    Placeholder="Akte oder Notiz" FirstText="Für keine Akte, die du sehen darfst, ist gerade eine Wiedervorlage auf dich gestellt."
+                    Placeholder="Akte oder Notiz" FirstText="Für keine Akte, die du sehen darfst, ist gerade ein Reminder auf dich gestellt."
                     Pages="Pages" Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
         <Lead>
             @FollowupRows.Sentence(_plan)
@@ -57,7 +57,7 @@ else
 
     // the backlog of the house is a page of its own, for the leadership
     private IReadOnlyList<SideLink> Pages => _user.MayClassifiedRead()
-        ? [new("Meine", FollowupPlanRules.Route, _plan.Items.Count, true), new("Rückstand der Behörde", FollowupPlanRules.BacklogRoute, null, false)]
+        ? BacklogRows.Pages(_plan.Items.Count, null, backlog: false)
         : [];
 
     protected override async Task OnInitializedAsync()
@@ -76,8 +76,8 @@ else
         _kind = new MemoryListKind<FollowupLine, FollowupFilter>
         {
             EntityType = nameof(Followup),
-            Plural = "Wiedervorlagen",
-            NoneFound = "Dazu gibt es keine Wiedervorlage",
+            Plural = "Reminder",
+            NoneFound = "Dazu gibt es keinen Reminder",
             Orders = FollowupRows.Orders,
             Everything = new(),
             Presets = FollowupRows.Presets,
@@ -108,7 +108,7 @@ else
             {
                 <button type="button" class="leise" disabled="@_busy" @onclick="() => PostponeAsync(line, days)">@FollowupRows.MoveWord(days)</button>
             }
-            <button type="button" class="leise" disabled="@_busy" @onclick="() => NewAsync(line)">Neue dazu</button>
+            <button type="button" class="leise" disabled="@_busy" @onclick="() => NewAsync(line)">Neuer dazu</button>
         </div>
     };
 
@@ -123,7 +123,7 @@ else
         var input = await FollowupDialog.ShowAsync(DialogService, RealNameScope.For(_user), $"Was steht bei {RecordNames.Short(line.Item.Display)} noch an?");
         if (input is not null)
         {
-            await RunAsync(() => Followups.CreateAsync(line.Item.EntityType, line.Item.EntityId, input, _user), "Wiedervorlage geplant.");
+            await RunAsync(() => Followups.CreateAsync(line.Item.EntityType, line.Item.EntityId, input, _user), "Reminder gesetzt.");
         }
     }
 

@@ -1,4 +1,4 @@
-// The pictures of the leadership pages: a glass that runs out, a bin with its sheets, an evening without work. A point is [x, y, brightness, size].
+// The pictures of the leadership pages: a glass that runs out, a bin with its sheets, balls that pile up, an evening without work. A point is [x, y, brightness, size].
 import { clamp, mix } from './linien.js';
 
 const TAU = Math.PI * 2;
@@ -118,6 +118,60 @@ export function blattkorb({ blaetter, current = -1 }) {
     }, 'blattkorb', []];
 }
 
+/* ---------- what waits: a ball per reminder, piled up by the time it is late ---------- */
+// baender: name and number per span, the longest wait last
+export function rueckstand({ baender, current = -1 }) {
+    const FULL = 72;
+    const most = Math.max(1, ...baender.map(b => b[1]));
+    const per = Math.max(1, Math.ceil(most / FULL));
+    const balls = baender.map(b => Math.ceil(b[1] / per));
+    const each = clamp(Math.floor(6200 / Math.max(1, balls.reduce((a, b) => a + b, 0))), 16, 460);
+    const plan = (w, h) => {
+        const box = room(w, h);
+        const wide = (box.r - box.l) / baender.length;
+        const ground = box.b - (box.low ? 62 : 20);
+        const high = ground - box.t;
+        // the largest balls that still fit
+        const across = clamp(Math.ceil(Math.sqrt(Math.max(...balls, 1) * wide * 0.84 / high)), 1, 12);
+        const r = wide * 0.84 / across / 2;
+        return { wide, ground, across, r, x: k => box.l + wide * (k + 0.5) };
+    };
+    // rows shift by half a ball, each lies in the gap below
+    const place = (p, k, i) => {
+        const [row, left] = [Math.floor(i / p.across), i % p.across];
+        const last = row === Math.floor((balls[k] - 1) / p.across) ? (balls[k] - 1) % p.across + 1 : p.across;
+        const shift = p.across < 2 ? 0 : (row % 2 ? 0.25 : -0.25) * p.r;
+        return [p.x(k) + (left - (last - 1) / 2) * 2 * p.r + shift, p.ground - p.r - row * p.r * (p.across < 2 ? 1.96 : 1.8)];
+    };
+    return [{
+        kind: 'statistik', current, lebendig: false,
+        punkte(w, h) {
+            const p = plan(w, h);
+            const out = [];
+            baender.forEach((_, k) => {
+                // the longer it waits, the brighter
+                const light = current < 0 ? mix(0.34, 1, k / Math.max(1, baender.length - 1)) : k === current ? 1 : 0.24;
+                out.push(...line([p.x(k) - p.wide * 0.42, p.ground + 4], [p.x(k) + p.wide * 0.42, p.ground + 4], Math.round(p.wide * 0.9), light * 0.6, 0, 1.4));
+                for (let i = 0; i < balls[k]; i++) {
+                    const [x, y] = place(p, k, i);
+                    for (let n = 0; n < each; n++) {
+                        const angle = TAU * noise(n * 3 + i + k * 17);
+                        const far = n % 3 ? 0.93 : 0.9 * Math.sqrt(noise(n * 5 + i));
+                        const [dx, dy] = [Math.cos(angle) * far, Math.sin(angle) * far];
+                        out.push([x + dx * p.r * 0.92, y + dy * p.r * 0.92, light * clamp(0.6 - 0.24 * dx - 0.42 * dy, 0.16, 1), 1.6]);
+                    }
+                }
+            });
+            return out;
+        },
+        orte(w, h) {
+            const p = plan(w, h);
+            const below = h < 420 ? 28 : 38;
+            return [...baender.map((_, k) => [p.x(k), p.ground + 10]), ...baender.map((_, k) => [p.x(k), p.ground + below]), [(p.x(2) + p.x(baender.length - 1)) / 2, p.ground + 56]];
+        },
+    }, 'rueckstand', [...baender.map(([, count]) => ({ side: 'u wert', value: String(count), text: '' })), ...baender.map(([text]) => ({ side: 'u grau', text })), { side: 'u', text: 'überfällig' }]];
+}
+
 /* ---------- nothing to decide: the sun over the sea, a palm, slow waves ---------- */
 export function feierabend() {
     const form = (w, h) => {
@@ -180,4 +234,4 @@ export function feierabend() {
     }, 'feierabend', []];
 }
 
-export const LEITUNG = { sanduhr, blattkorb, feierabend };
+export const LEITUNG = { sanduhr, blattkorb, rueckstand, feierabend };
