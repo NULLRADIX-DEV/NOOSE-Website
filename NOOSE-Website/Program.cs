@@ -509,6 +509,7 @@ builder.Services.AddScoped<NOOSE_Website.Services.Errors.IErrorOverviewService, 
 builder.Services.AddSingleton<ILoggerProvider, NOOSE_Website.Infrastructure.Errors.ErrorLogProvider>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Errors.ErrorFlushWorker>();
 builder.Services.AddScoped<ISituationReportService, SituationReportService>();
+builder.Services.AddScoped<IStatisticsInsights, StatisticsInsights>();
 builder.Services.AddHostedService<SituationReportWorker>();
 // webhook path is the secret
 builder.Services.AddHttpClient("discord", client => client.Timeout = TimeSpan.FromSeconds(5)).RemoveAllLoggers();
