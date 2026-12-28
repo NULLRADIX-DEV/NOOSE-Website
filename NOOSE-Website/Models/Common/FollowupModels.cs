@@ -40,7 +40,9 @@ public sealed record FollowupPlanItem(
     string RecordLabel,
     DateTime DueAt,
     string? Note,
-    FollowupBucket Bucket);
+    FollowupBucket Bucket,
+    string EntityType = "",
+    string EntityId = "");
 
 /// <summary>The caller's plan; follow-ups on records they may not see are only counted.</summary>
 public sealed record FollowupPlan(IReadOnlyList<FollowupPlanItem> Items, int Hidden, bool Capped);

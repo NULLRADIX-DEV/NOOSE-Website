@@ -1,343 +1,136 @@
 @* Radio plan: own channels, partner channels and the faction frequencies read live from their records. *@
 @page "/funk"
-@using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Models.Lists
 @inject IRadioService RadioService
 @inject ITaskforceService TaskforceService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 
 <PageTitle>Funkplan · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.SettingsInputAntenna" Title="Funkplan"
-            Subtitle="Wer auf welchem Kanal funkt – und zu wem eine aufgeschnappte Frequenz gehört.">
-    <Actions>
-        @if (_mayWrite)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       OnClick="NewAsync">Neuer Kanal</MudButton>
-        }
-    </Actions>
-</PageHeader>
-
-@if (_load)
+@if (_kind is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <ListLoading />
 }
 else
 {
-    <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Immediate="true"
-                  Placeholder="Frequenz oder Bezeichnung suchen – „411,7“ findet auch „411.7“…"
-                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                  Variant="Variant.Outlined" Clearable="true" Class="mb-4" />
-
-    @* phones only: which channel columns stay visible; the action column always does *@
-    <MobileColumnPicker ListKey="funk" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                        VisibleChanged="@(v => _phoneColumns = v)" />
-
-    @* filtered once per render: every block below and the empty state must agree on what the filter left *@
-    var blocks = RadioScopeDisplay.All.Select(s => (Scope: s, Rows: ChannelsOf(s))).ToList();
-    var factions = FilteredFactions();
-    var anything = blocks.Any(b => b.Rows.Count > 0) || factions.Count > 0;
-
-    @if (!anything)
-    {
-        <EmptyState Icon="@Icons.Material.Filled.SettingsInputAntenna"
-                    Title="@(HasFilter ? "Keine Frequenz passt zu dieser Suche." : "Noch kein Funkplan.")"
-                    Text="@(HasFilter
-                              ? "Prüfe die Schreibweise – Komma und Punkt sind gleichwertig."
-                              : "Lege den ersten Kanal an; die Frequenzen der Fraktionen erscheinen hier von selbst.")" />
-    }
-    else
-    {
-        @foreach (var block in blocks)
-        {
-            var scope = block.Scope;
-            var rows = block.Rows;
-            if (rows.Count == 0)
+    <RecordListPage TRow="RadioLine" TFilter="RadioListFilter" TExtras="RadioLine" Kind="_kind" Title="Auf welchem Kanal sind wir?"
+                    Placeholder="Frequenz oder Name, 411,7 findet 411.7"
+                    FirstText="@(_mayWrite ? "Lege den ersten Kanal an. Die Frequenzen der Fraktionen kommen von selbst dazu." : "Kanäle erscheinen hier, sobald jemand sie einträgt.")"
+                    Version="@($"{_version}|{_pointed}")" Beside="@(_mayWrite ? Tools : null)">
+        <Lead>@RadioRows.Sentence(_lines)</Lead>
+        <Actions Context="list">
+            @if (_mayWrite)
             {
-                continue;
+                <button class="knopf zwei" type="button" @onclick="NewAsync">Neuer Kanal</button>
             }
-            <MudText Typo="Typo.h6" Class="mb-2">@RadioScopeDisplay.Heading(scope)</MudText>
-            <MudTable Items="rows" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Elevation="2"
-                      T="RadioChannelRow" Class="mb-6">
-                <HeaderContent>
-                    <MudTh Class="@Col("frequenz")">Frequenz</MudTh>
-                    <MudTh Class="@Col("bezeichnung")">Bezeichnung</MudTh>
-                    <MudTh Class="@Col("zuordnung")">Zuordnung</MudTh>
-                    <MudTh Class="@Col("bemerkung")">Bemerkung</MudTh>
-                    @if (_mayWrite)
-                    {
-                        <MudTh Style="text-align:right;">Aktion</MudTh>
-                    }
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="Frequenz" Style="@RowStyle(context.Id)" Class="@Col("frequenz")">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudText Typo="Typo.body1" Style="font-family:var(--mud-typography-monospace,monospace);">
-                                <b>@context.Frequency</b>
-                            </MudText>
-                            @if (context.IsClassified)
-                            {
-                                <MudTooltip Text="Verschlusssache – nur die Führung sieht diesen Kanal">
-                                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" />
-                                </MudTooltip>
-                            }
-                        </MudStack>
-                    </MudTd>
-                    <MudTd DataLabel="Bezeichnung" Style="@RowStyle(context.Id)" Class="@Col("bezeichnung")">@context.Label</MudTd>
-                    <MudTd DataLabel="Zuordnung" Style="@RowStyle(context.Id)" Class="@Col("zuordnung")">
-                        @if (context.TaskforceId is not null)
-                        {
-                            <MudLink Href="@($"/taskforces/{context.TaskforceId}")">@(context.TaskforceName ?? "Taskforce")</MudLink>
-                        }
-                        else if (context.Agency is { } agency)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">
-                                @PartnerAgencyDisplay.Name(agency)
-                            </MudChip>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
-                        }
-                    </MudTd>
-                    <MudTd DataLabel="Bemerkung" Style="@RowStyle(context.Id)" Class="@Col("bemerkung")">
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.Note ?? "—")</MudText>
-                    </MudTd>
-                    @if (_mayWrite)
-                    {
-                        <MudTd DataLabel="Aktion" Style="@($"text-align:right;{RowStyle(context.Id)}")">
-                            @if (RadioVisibility.MayEdit(_user, context.IsClassified))
-                            {
-                                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                                   aria-label="Kanal bearbeiten" OnClick="@(() => EditAsync(context))" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                                   aria-label="Kanal löschen" OnClick="@(() => DeleteAsync(context))" />
-                                </MudStack>
-                            }
-                        </MudTd>
-                    }
-                </RowTemplate>
-            </MudTable>
-        }
-
-        @if (factions.Count > 0)
-        {
-            <MudText Typo="Typo.h6" Class="mb-2">Fraktionen</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-                Direkt aus den Fraktionsakten gelesen. Geändert wird die Frequenz dort, nicht hier.
-            </MudText>
-            <MudTable Items="factions" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Elevation="2"
-                      T="RadioFactionRow" Class="mb-6">
-                <HeaderContent>
-                    <MudTh>Frequenz</MudTh>
-                    <MudTh>Fraktion</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="Frequenz">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudText Typo="Typo.body1" Style="font-family:var(--mud-typography-monospace,monospace);">
-                                <b>@context.Frequency</b>
-                            </MudText>
-                            @if (DocumentClassificationRules.IsRestricted(context.SecrecyLevel))
-                            {
-                                <MudTooltip Text="@DocumentClassificationDisplay.Label(context.SecrecyLevel)">
-                                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="@ClearanceChip.Tone(context.SecrecyLevel)" Size="Size.Small" />
-                                </MudTooltip>
-                            }
-                        </MudStack>
-                    </MudTd>
-                    <MudTd DataLabel="Fraktion">
-                        @if (context.Linkable)
-                        {
-                            <MudLink Href="@($"/fraktionen/{context.FactionId}")">@context.Name</MudLink>
-                        }
-                        else
-                        {
-                            @context.Name
-                        }
-                    </MudTd>
-                </RowTemplate>
-            </MudTable>
-        }
-    }
+        </Actions>
+    </RecordListPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _load = true;
-    private bool _busy;
-    private ClaimsPrincipal _user = default!;
-    private bool _mayWrite;
-
-    private IReadOnlyList<RadioChannelRow> _channels = [];
-    private IReadOnlyList<RadioFactionRow> _factions = [];
+    private MemoryListKind<RadioLine, RadioListFilter>? _kind;
+    private IReadOnlyList<RadioLine> _lines = [];
     private List<Taskforce> _taskforces = [];
-    private string? _search;
+    private ClaimsPrincipal _user = new();
+    private bool _mayWrite;
+    private int _version;
 
-    /// <summary>Row a search hit or an audit line pointed at; it is marked, never filtered to.</summary>
-    private string? _highlight;
-
-    private bool _filterRead;
+    /// <summary>Channel a search hit or an audit line pointed at; it stands first, never alone.</summary>
+    private string? _pointed;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayWrite = _user.MayWrite();
         await LoadAsync();
-    }
-
-    /// <remarks>
-    /// The highlight is read here rather than in <c>OnInitializedAsync</c>. A search hit and an audit line both
-    /// land on this one route, and Blazor recycles the component instance across such a navigation - read once
-    /// and the second hit would leave the first row marked. The plan itself does not depend on the query and is
-    /// loaded once. The filter is read once on purpose: it is written back with <c>replaceState</c>, which never
-    /// reaches <c>NavigationManager.Uri</c>, so re-reading it would overwrite what the agent just typed.
-    /// </remarks>
-    protected override void OnParametersSet()
-    {
-        _highlight = QueryState.Read(Nav, "kanal");
-        if (_filterRead)
+        if (_mayWrite)
         {
-            return;
+            // the picker must offer only taskforces this editor may see, the same set the gate reads
+            _taskforces = await TaskforceService.GetListAsync(_user.MayAllTaskforcesSee(), _user.GetAgentId());
         }
-        _filterRead = true;
-        _search = QueryState.Read(Nav, "q");
-    }
-
-    private async Task LoadAsync()
-    {
-        _load = true;
-        try
+        _kind = new MemoryListKind<RadioLine, RadioListFilter>
         {
-            var plan = await RadioService.GetPlanAsync(_user);
-            _channels = plan.Channels;
-            _factions = plan.Factions;
-            if (_mayWrite)
-            {
-                // the picker must offer only taskforces this editor may see, the same set the gate reads
-                _taskforces = await TaskforceService.GetListAsync(_user.MayAllTaskforcesSee(), _user.GetAgentId());
-            }
-        }
-        finally
-        {
-            // without this a failed reload leaves the page on the progress bar for good
-            _load = false;
-        }
-    }
-
-    private async Task SearchChangedAsync(string? value)
-    {
-        _search = value;
-        await QueryState.WriteAsync(JS, Nav, ("q", value));
-    }
-
-    private bool HasFilter => !string.IsNullOrWhiteSpace(_search);
-
-    /// <summary>The channel tables' columns for the phone column picker, in table order.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("frequenz", "Frequenz"), ("bezeichnung", "Bezeichnung"), ("zuordnung", "Zuordnung"), ("bemerkung", "Bemerkung"),
-    ];
-
-    /// <summary>What a phone shows until the agent chooses: the frequency and what it is called.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["frequenz", "bezeichnung"];
-
-    // the defaults until the picker reports the stored choice, so the first paint is already narrow
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    private string RowStyle(string id)
-        => id == _highlight ? "background:var(--mud-palette-action-default-hover);" : string.Empty;
-
-    // one predicate for both lists: blocks and empty state can never disagree
-    private List<RadioChannelRow> ChannelsOf(RadioScope scope)
-        => _channels.Where(c => c.Scope == scope && RadioFilter.Matches(c, _search)).ToList();
-
-    private List<RadioFactionRow> FilteredFactions()
-        => _factions.Where(f => RadioFilter.Matches(f, _search)).ToList();
-
-    private async Task NewAsync()
-    {
-        var input = await RadioChannelDialog.ShowAsync(
-            DialogService, "Neuer Funkkanal", _taskforces, RadioVisibility.MayEdit(_user, true));
-        if (input is null)
-        {
-            return;
-        }
-        await GuardedAsync(async () =>
-        {
-            await RadioService.CreateAsync(input, _user);
-            Snackbar.Add("Funkkanal angelegt.", Severity.Success);
-        });
-    }
-
-    private async Task EditAsync(RadioChannelRow row)
-    {
-        var preset = new RadioChannelInput
-        {
-            Frequency = row.Frequency,
-            Label = row.Label,
-            Scope = row.Scope,
-            Agency = row.Agency,
-            TaskforceId = row.TaskforceId,
-            Note = row.Note,
-            IsClassified = row.IsClassified,
+            EntityType = "RadioChannel",
+            Plural = "Kanäle",
+            NoneFound = "Keine Frequenz passt dazu",
+            Orders = RadioRows.Orders,
+            Everything = new(),
+            Presets = RadioRows.Presets,
+            Pairs = filter => [("bereich", RadioRows.KeyOf(filter))],
+            Read = query => RadioRows.Read(QueryState.Read(query, "bereich")),
+            Source = (filter, search, order, _) => Task.FromResult(
+                RadioRows.Ordered(_lines.Where(l => RadioRows.Matches(l, filter, search)), order, _pointed)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(RadioRows.Presets.ToDictionary(p => p.Key,
+                p => _lines.Count(l => RadioRows.Matches(l, p.Filter, null)), StringComparer.Ordinal)),
+            Id = line => line.Id,
+            View = (line, order) => RadioRows.View(line, order, _pointed, _lines),
         };
-        var input = await RadioChannelDialog.ShowAsync(
-            DialogService, "Funkkanal bearbeiten", _taskforces, RadioVisibility.MayEdit(_user, true), preset);
-        if (input is null)
+    }
+
+    // a search hit and an audit line both land on this route, and the instance is kept between them
+    protected override void OnParametersSet() => _pointed = QueryState.Read(Nav, "kanal");
+
+    private async Task LoadAsync() => _lines = RadioRows.Lines(await RadioService.GetPlanAsync(_user));
+
+    private RenderFragment<RadioLine> Tools => line => __builder =>
+    {
+        if (line.Channel is not { } channel || !RadioVisibility.MayEdit(_user, channel.IsClassified))
         {
             return;
         }
-        await GuardedAsync(async () =>
+        <MoreMenu Down="true" Label="@($"Mehr zu {channel.Label}")">
+            <button type="button" @onclick="() => EditAsync(channel)">Bearbeiten</button>
+            <button type="button" @onclick="() => DeleteAsync(channel)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private Task NewAsync() => ShowAsync(null, input => RadioService.CreateAsync(input, _user), "Kanal angelegt.");
+
+    private Task EditAsync(RadioChannelRow row) => ShowAsync(row, input => RadioService.RefreshAsync(row.Id, input, _user), "Kanal gespeichert.");
+
+    private async Task ShowAsync(RadioChannelRow? preset, Func<RadioChannelInput, Task> store, string done)
+    {
+        var parameters = new DialogParameters<RadioChannelSheet>
         {
-            await RadioService.RefreshAsync(row.Id, input, _user);
-            Snackbar.Add("Funkkanal gespeichert.", Severity.Success);
-        });
+            { x => x.Preset, preset },
+            { x => x.Taskforces, _taskforces },
+            { x => x.MayClassify, RadioVisibility.MayEdit(_user, true) },
+            { x => x.Store, store },
+        };
+        var dialog = await DialogService.ShowAsync<RadioChannelSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is { Canceled: false })
+        {
+            Snackbar.Add(done, Severity.Success);
+            await RefreshAsync();
+        }
     }
 
     private async Task DeleteAsync(RadioChannelRow row)
     {
-        var confirmed = await ConfirmDialog.ShowAsync(DialogService, "Funkkanal löschen?",
-            $"„{row.Frequency} · {row.Label}“ wandert in den Papierkorb.");
-        if (!confirmed)
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Kanal löschen?", $"„{row.Frequency}, {row.Label}“ wandert in den Papierkorb."))
         {
             return;
         }
-        await GuardedAsync(async () =>
-        {
-            await RadioService.DeleteAsync(row.Id, _user);
-            Snackbar.Add("Funkkanal gelöscht.", Severity.Info);
-        });
-    }
-
-    /// <summary>Runs a write and reloads; a refused write must reach the user, not the circuit.</summary>
-    private async Task GuardedAsync(Func<Task> write)
-    {
-        if (_busy)
-        {
-            return;
-        }
-        _busy = true;
         try
         {
-            await write();
-            await LoadAsync();
+            await RadioService.DeleteAsync(row.Id, _user);
+            Snackbar.Add("Kanal gelöscht.", Severity.Info);
+            await RefreshAsync();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
-        finally
-        {
-            _busy = false;
-        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        await LoadAsync();
+        _version++;
     }
 }

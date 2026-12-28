@@ -2,9 +2,9 @@ using System.Runtime.CompilerServices;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>Structural guard that the score sparkline is actually rendered somewhere.</summary>
+/// <summary>Structural guard that the way of a score is actually shown somewhere.</summary>
 /// <remarks>
-/// The defect this pins is not a crash but a silence: <c>ThreatSparkline</c> and
+/// The defect this pins is not a crash but a silence: the curve and
 /// <c>IThreatTrendService.GetSparklinesAsync</c> were both built, tested and then referenced by no view at all -
 /// for months, with nothing red. A component nobody renders is indistinguishable from a component that works.
 /// <para>
@@ -25,7 +25,7 @@ public class ScoreTrendWiringTests
     {
         var missing = Wired
             .Select(parts => Path.Combine([Root(), .. parts]))
-            .Where(path => !File.ReadAllText(path).Contains("<ThreatSparkline", StringComparison.Ordinal))
+            .Where(path => !File.ReadAllText(path).Contains("GetSparklinesAsync(", StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .ToList();
 
@@ -34,19 +34,14 @@ public class ScoreTrendWiringTests
             + string.Join(", ", missing.Order(StringComparer.Ordinal)));
     }
 
+    // the stage draws the curve, the preview says it in words
     [Fact]
-    public void EveryDrawnTrendCarriesItsCaption()
+    public void Every_drawn_curve_is_also_told_in_words()
     {
-        // the curve has no numbers on it; without the tooltip the reader sees a shape and no scale
-        var mute = Wired
-            .Select(parts => Path.Combine([Root(), .. parts]))
-            .Where(path => !File.ReadAllText(path).Contains("ThreatTrendText.Hint", StringComparison.Ordinal))
-            .Select(Path.GetFileName)
-            .ToList();
+        var rows = File.ReadAllText(Path.Combine(Root(), "..", "Models", "Shift", "WatchRows.cs"));
 
-        Assert.True(mute.Count == 0,
-            "Diese Ansichten zeichnen den Verlauf ohne erklärenden Hinweis: "
-            + string.Join(", ", mute.Order(StringComparer.Ordinal)));
+        Assert.Contains("Scenes.Scenes.Curve(line.Trend)", rows, StringComparison.Ordinal);
+        Assert.Contains("Trend(line.Trend)", rows, StringComparison.Ordinal);
     }
 
     // the rebuilt faction list draws no curve: its preview says the score before in words

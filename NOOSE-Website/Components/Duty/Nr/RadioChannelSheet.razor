@@ -1,0 +1,122 @@
+@* One radio channel. The switch for the leadership only shows where the guard would also allow it. *@
+
+<FormSheet Title="@(Preset is null ? "Welcher Kanal kommt dazu?" : "Was ändert sich am Kanal?")" Verb="Speichern" Save="SaveAsync" Dirty="_dirty">
+    <div class="paar">
+        <div>
+            <label class="zeig" for="k-frequenz">Frequenz</label>
+            <input class="feld" id="k-frequenz" autocomplete="off" inputmode="decimal" placeholder="411.7" @bind="_input.Frequency" @bind:event="oninput" @bind:after="Touch" />
+        </div>
+        <div>
+            <label class="zeig" for="k-name">Wofür</label>
+            <input class="feld" id="k-name" autocomplete="off" placeholder="HRT Einsatzkanal" @bind="_input.Label" @bind:event="oninput" @bind:after="Touch" />
+        </div>
+    </div>
+    <label class="zeig" for="k-bereich">Bereich</label>
+    <select class="feld" id="k-bereich" @bind="_input.Scope" @bind:after="Touch">
+        @foreach (var scope in RadioScopeDisplay.All)
+        {
+            <option value="@scope">@RadioScopeDisplay.Name(scope)</option>
+        }
+    </select>
+    @if (_input.Scope == RadioScope.Partner)
+    {
+        <label class="zeig" for="k-behoerde">Partnerbehörde</label>
+        <select class="feld" id="k-behoerde" @onchange="PickAgency">
+            <option value="" selected="@(_input.Agency is null)">Keine bestimmte</option>
+            @foreach (var agency in PartnerAgencyDisplay.All)
+            {
+                <option value="@agency" selected="@(_input.Agency == agency)">@PartnerAgencyDisplay.LongName(agency)</option>
+            }
+        </select>
+    }
+    else if (_input.Scope == RadioScope.Noose)
+    {
+        <label class="zeig" for="k-taskforce">Taskforce, freiwillig</label>
+        <select class="feld" id="k-taskforce" value="@_input.TaskforceId" @onchange="PickTaskforce">
+            <option value="">Keine, alle sehen den Kanal</option>
+            @foreach (var taskforce in Taskforces)
+            {
+                <option value="@taskforce.Id">@taskforce.Name</option>
+            }
+        </select>
+        <p class="muted small">Einen gebundenen Kanal sehen nur die Zugeteilten.</p>
+    }
+    <label class="zeig" for="k-notiz">Bemerkung, freiwillig</label>
+    <input class="feld" id="k-notiz" autocomplete="off" placeholder="Nur im Einsatz, sonst Ausweichkanal" @bind="_input.Note" @bind:event="oninput" @bind:after="Touch" />
+    @if (MayClassify)
+    {
+        <SwitchRow Label="Nur für die Führung" Hint="Niemand sonst sieht diesen Kanal." @bind-Value="_input.IsClassified" />
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>The channel to change; null makes a new one.</summary>
+    [Parameter] public RadioChannelRow? Preset { get; set; }
+
+    /// <summary>Taskforces the editor may see; the picker must not name one they could not open.</summary>
+    [Parameter] public IReadOnlyList<Taskforce> Taskforces { get; set; } = [];
+
+    /// <summary>Mirrors the service guard, so the switch never offers what saving would refuse.</summary>
+    [Parameter] public bool MayClassify { get; set; }
+
+    /// <summary>Stores the input; a refusal is shown on the sheet.</summary>
+    [Parameter, EditorRequired] public Func<RadioChannelInput, Task> Store { get; set; } = default!;
+
+    private readonly RadioChannelInput _input = new();
+    private bool _dirty;
+    private string? _problem;
+
+    protected override void OnInitialized()
+    {
+        if (Preset is not { } row)
+        {
+            return;
+        }
+        _input.Frequency = row.Frequency;
+        _input.Label = row.Label;
+        _input.Scope = row.Scope;
+        _input.Agency = row.Agency;
+        _input.TaskforceId = row.TaskforceId;
+        _input.Note = row.Note;
+        _input.IsClassified = row.IsClassified;
+    }
+
+    private void Touch() => _dirty = true;
+
+    private void PickAgency(ChangeEventArgs e)
+    {
+        _input.Agency = Enum.TryParse<PartnerAgency>(e.Value as string, out var picked) ? picked : null;
+        _dirty = true;
+    }
+
+    private void PickTaskforce(ChangeEventArgs e)
+    {
+        _input.TaskforceId = e.Value is string { Length: > 0 } id ? id : null;
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = string.IsNullOrWhiteSpace(_input.Frequency) ? "Es fehlt die Frequenz."
+            : string.IsNullOrWhiteSpace(_input.Label) ? "Es fehlt, wofür der Kanal da ist."
+            : null;
+        if (_problem is null)
+        {
+            try
+            {
+                await Store(_input);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _problem = ex.Message;
+            }
+        }
+        StateHasChanged();
+        return false;
+    }
+}

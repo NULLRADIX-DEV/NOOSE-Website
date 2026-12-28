@@ -1,181 +1,131 @@
 @page "/wiedervorlagen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.Shift
+@using NOOSE_Website.Navigation.Shell
 @inject IFollowupService Followups
-@inject IMentionService MentionService
+@inject IMentionService Mentions
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Meine Wiedervorlagen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.EventRepeat" Title="Meine Wiedervorlagen"
-            Subtitle="Alles, wofür du zuständig bist, nach Fälligkeit – verschieben und erledigen direkt aus der Liste.">
-    <Actions>
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="lead">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PendingActions"
-                       Href="@FollowupPlanRules.BacklogRoute">Rückstand der Behörde</MudButton>
-        </AuthorizeView>
-    </Actions>
-</PageHeader>
-
-@if (_load)
+@if (_error is not null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel seite">
+        <h1 class="anker mittel">Woran musst du denken?</h1>
+        <p class="lead" role="alert">@_error</p>
+    </section>
 }
-else if (_error is not null)
+else if (_kind is null)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_error</MudAlert>
+    <ListLoading />
 }
 else
 {
-    <MudGrid Class="mb-2">
-        @foreach (var bucket in Buckets)
-        {
-            <MudItem xs="6" md="3">
-                <StatTile Icon="@BucketIcon(bucket)" Colour="@BucketColour(bucket)" Label="@BucketName(bucket)"
-                          Value="@Count(bucket).ToString()" Hint="@BucketHint(bucket)" />
-            </MudItem>
-        }
-    </MudGrid>
-
-    @if (_plan.Hidden > 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Text" Dense="true" Class="mb-3">
-            Dazu @(_plan.Hidden == 1 ? "kommt 1 Wiedervorlage" : $"kommen {_plan.Hidden} Wiedervorlagen") an Akten, die du
-            nicht sehen darfst. Die Führung kann sie auf jemand anderen umhängen.
-        </MudAlert>
-    }
-
-    @if (_plan.Items.Count == 0)
-    {
-        <MudPaper Elevation="2">
-            <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Keine offene Wiedervorlage"
-                        Text="Für keine Akte, die du sehen darfst, ist gerade eine Wiedervorlage auf dich gestellt." />
-        </MudPaper>
-    }
-    else
-    {
-        <MudStack Spacing="4">
-            @foreach (var bucket in Buckets)
+    <RecordListPage TRow="FollowupLine" TFilter="FollowupFilter" TExtras="FollowupLine" Kind="_kind" Title="Woran musst du denken?"
+                    Placeholder="Akte oder Notiz" FirstText="Für keine Akte, die du sehen darfst, ist gerade eine Wiedervorlage auf dich gestellt."
+                    Pages="Pages" Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
+        <Lead>
+            @FollowupRows.Sentence(_plan)
+            @if (FollowupRows.Hidden(_plan.Hidden) is { } hidden)
             {
-                var rows = _plan.Items.Where(i => i.Bucket == bucket).ToList();
-                <MudPaper Class="pa-4" Elevation="2">
-                    <SectionHeader Title="@BucketName(bucket)" Icon="@BucketIcon(bucket)" IconColour="@BucketColour(bucket)" Class="mb-2">
-                        <TitleContent>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@rows.Count</MudChip>
-                        </TitleContent>
-                    </SectionHeader>
-                    @if (rows.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@BucketEmpty(bucket)</MudText>
-                    }
-                    else
-                    {
-                        <MudStack Spacing="2">
-                            @foreach (var w in rows)
-                            {
-                                <MudPaper Class="pa-3" Elevation="1">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
-                                        <MudStack Spacing="0" Class="noose-eintrag-titel">
-                                            <MudText Typo="Typo.body2">
-                                                <b>@MeetingTime.Local(w.DueAt).ToString("dddd, dd.MM.yyyy")</b>
-                                                @if (w.Bucket == FollowupBucket.Overdue)
-                                                {
-                                                    <span class="mud-error-text"> · @OverdueText(w.DueAt)</span>
-                                                }
-                                            </MudText>
-                                            <MudText Typo="Typo.body2">
-                                                @if (w.Href is not null)
-                                                {
-                                                    <MudLink Href="@w.Href" Typo="Typo.body2">@w.Display</MudLink>
-                                                }
-                                                else
-                                                {
-                                                    @w.Display
-                                                }
-                                                <span class="mud-text-secondary"> · @w.RecordLabel</span>
-                                            </MudText>
-                                        </MudStack>
-                                        @if (_mayWrite)
-                                        {
-                                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="noose-kopf-umbruch">
-                                                @foreach (var days in FollowupPlanRules.PostponeDays)
-                                                {
-                                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Disabled="_busy"
-                                                               OnClick="@(() => PostponeAsync(w, days))">@PostponeLabel(days)</MudButton>
-                                                }
-                                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" Disabled="_busy"
-                                                           StartIcon="@Icons.Material.Filled.Check" OnClick="@(() => CompleteAsync(w))">Erledigt</MudButton>
-                                            </MudStack>
-                                        }
-                                    </MudStack>
-                                    @if (!string.IsNullOrWhiteSpace(w.Note))
-                                    {
-                                        <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary"><MentionText Segments="Segments(w)" /></MudText>
-                                    }
-                                </MudPaper>
-                            }
-                        </MudStack>
-                    }
-                </MudPaper>
+                <span class="muted">@($" {hidden}")</span>
             }
-        </MudStack>
-    }
-
-    @if (_plan.Capped)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-            Die Liste zeigt die @FollowupPlanRules.MaxRows Wiedervorlagen, die am frühesten fällig sind.
-        </MudText>
-    }
+            @if (_plan.Capped)
+            {
+                <span class="muted">@($" Gezeigt werden die {FollowupPlanRules.MaxRows}, die am frühesten fällig sind.")</span>
+            }
+        </Lead>
+        <Actions Context="list" />
+    </RecordListPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private static readonly FollowupBucket[] Buckets =
-        [FollowupBucket.Overdue, FollowupBucket.Today, FollowupBucket.ThisWeek, FollowupBucket.Later];
-
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
-    private bool _busy;
+    private MemoryListKind<FollowupLine, FollowupFilter>? _kind;
+    private ClaimsPrincipal _user = new();
     private bool _mayWrite;
+    private bool _busy;
     private string? _error;
+    private int _version;
     private FollowupPlan _plan = new([], 0, false);
-    private Dictionary<string, IReadOnlyList<MentionSegment>> _segments = new();
+    private ShiftPlan _path = ShiftPlan.Empty;
+    private IReadOnlyList<FollowupLine> _lines = [];
+    private DateTime _now = DateTime.UtcNow;
+
+    // the backlog of the house is a page of its own, for the leadership
+    private IReadOnlyList<SideLink> Pages => _user.MayClassifiedRead()
+        ? [new("Meine", FollowupPlanRules.Route, _plan.Items.Count, true), new("Rückstand der Behörde", FollowupPlanRules.BacklogRoute, null, false)]
+        : [];
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayWrite = _user.MayWrite();
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
         try
         {
-            _plan = await Followups.GetMyPlanAsync(_user);
-            var resolved = await MentionService.ResolveManyAsync(_plan.Items.Select(w => w.Note).ToList(),
-                ViewerScope.From(_user));
-            _segments = _plan.Items.Select((w, i) => (w.Id, resolved[i])).ToDictionary(x => x.Id, x => x.Item2);
-            _error = null;
+            await LoadAsync();
         }
         catch (UnauthorizedAccessException ex)
         {
             _error = ex.Message;
+            return;
         }
-        _load = false;
+        _kind = new MemoryListKind<FollowupLine, FollowupFilter>
+        {
+            EntityType = nameof(Followup),
+            Plural = "Wiedervorlagen",
+            NoneFound = "Dazu gibt es keine Wiedervorlage",
+            Orders = FollowupRows.Orders,
+            Everything = new(),
+            Presets = FollowupRows.Presets,
+            Pairs = filter => [("wann", FollowupRows.KeyOf(filter))],
+            Read = query => FollowupRows.Read(QueryState.Read(query, "wann")),
+            Source = (filter, search, _, _) => Task.FromResult<IReadOnlyList<FollowupLine>>(_lines.Where(l => FollowupRows.Matches(l, filter, search)).ToList()),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(FollowupRows.Presets.ToDictionary(p => p.Key,
+                p => _lines.Count(l => FollowupRows.Matches(l, p.Filter, null)), StringComparer.Ordinal)),
+            Id = line => line.Item.Id,
+            View = (line, _) => FollowupRows.View(line, _path, _now),
+        };
     }
 
-    private int Count(FollowupBucket bucket) => _plan.Items.Count(i => i.Bucket == bucket);
+    private async Task LoadAsync()
+    {
+        _now = DateTime.UtcNow;
+        _plan = await Followups.GetMyPlanAsync(_user);
+        var notes = await MentionWords.ReadAsync(Mentions, _plan.Items.Select(i => i.Note).ToList(), ViewerScope.From(_user));
+        (_path, _lines) = FollowupRows.Of(_plan, notes, _now);
+    }
 
-    private IReadOnlyList<MentionSegment> Segments(FollowupPlanItem w)
-        => _segments.TryGetValue(w.Id, out var s) ? s : [new MentionSegment(false, w.Note ?? string.Empty)];
+    private RenderFragment<FollowupLine> Tools => line => __builder =>
+    {
+        var name = RecordNames.Short(line.Item.Display);
+        <div class="handgriffe" role="group" aria-label="@name">
+            <button type="button" class="fertig" disabled="@_busy" @onclick="() => CompleteAsync(line)">Erledigt</button>
+            @foreach (var days in FollowupPlanRules.PostponeDays)
+            {
+                <button type="button" class="leise" disabled="@_busy" @onclick="() => PostponeAsync(line, days)">@FollowupRows.MoveWord(days)</button>
+            }
+            <button type="button" class="leise" disabled="@_busy" @onclick="() => NewAsync(line)">Neue dazu</button>
+        </div>
+    };
 
-    private Task PostponeAsync(FollowupPlanItem w, int days)
-        => RunAsync(() => Followups.PostponeAsync(w.Id, days, _user), $"Verschoben: {PostponeLabel(days)}.");
+    private Task PostponeAsync(FollowupLine line, int days)
+        => RunAsync(() => Followups.PostponeAsync(line.Item.Id, days, _user), $"Verschoben: {FollowupRows.MoveWord(days).ToLowerInvariant()}.");
 
-    private Task CompleteAsync(FollowupPlanItem w)
-        => RunAsync(() => Followups.CompleteAsync(w.Id, _user), "Als erledigt markiert.");
+    private Task CompleteAsync(FollowupLine line)
+        => RunAsync(() => Followups.CompleteAsync(line.Item.Id, _user), "Als erledigt markiert.");
+
+    private async Task NewAsync(FollowupLine line)
+    {
+        var input = await FollowupDialog.ShowAsync(DialogService, RealNameScope.For(_user), $"Was steht bei {RecordNames.Short(line.Item.Display)} noch an?");
+        if (input is not null)
+        {
+            await RunAsync(() => Followups.CreateAsync(line.Item.EntityType, line.Item.EntityId, input, _user), "Wiedervorlage geplant.");
+        }
+    }
 
     private async Task RunAsync(Func<Task> action, string success)
     {
@@ -195,56 +145,10 @@ else
         }
         finally
         {
+            // another tab may have changed it
             await LoadAsync();
+            _version++;
             _busy = false;
         }
     }
-
-    private static string PostponeLabel(int days) => days == 7 ? "+1 Woche" : days == 1 ? "+1 Tag" : $"+{days} Tage";
-
-    private static string OverdueText(DateTime dueUtc)
-    {
-        var days = FollowupPlanRules.DaysOverdue(dueUtc, DateTime.UtcNow);
-        return days == 1 ? "seit gestern überfällig" : $"seit {days} Tagen überfällig";
-    }
-
-    private static string BucketName(FollowupBucket bucket) => bucket switch
-    {
-        FollowupBucket.Overdue => "Überfällig",
-        FollowupBucket.Today => "Heute",
-        FollowupBucket.ThisWeek => "Diese Woche",
-        _ => "Später",
-    };
-
-    private static string BucketHint(FollowupBucket bucket) => bucket switch
-    {
-        FollowupBucket.Overdue => "Fällig vor heute und noch offen",
-        FollowupBucket.Today => "Heute fällig",
-        FollowupBucket.ThisWeek => "Fällig bis einschließlich Sonntag",
-        _ => "Fällig nach dieser Woche",
-    };
-
-    private static string BucketEmpty(FollowupBucket bucket) => bucket switch
-    {
-        FollowupBucket.Overdue => "Nichts überfällig.",
-        FollowupBucket.Today => "Heute ist nichts fällig.",
-        FollowupBucket.ThisWeek => "Für den Rest der Woche steht nichts an.",
-        _ => "Danach ist nichts geplant.",
-    };
-
-    private static string BucketIcon(FollowupBucket bucket) => bucket switch
-    {
-        FollowupBucket.Overdue => Icons.Material.Filled.EventBusy,
-        FollowupBucket.Today => Icons.Material.Filled.Today,
-        FollowupBucket.ThisWeek => Icons.Material.Filled.DateRange,
-        _ => Icons.Material.Filled.Event,
-    };
-
-    private static Color BucketColour(FollowupBucket bucket) => bucket switch
-    {
-        FollowupBucket.Overdue => Color.Error,
-        FollowupBucket.Today => Color.Warning,
-        FollowupBucket.ThisWeek => Color.Info,
-        _ => Color.Default,
-    };
 }

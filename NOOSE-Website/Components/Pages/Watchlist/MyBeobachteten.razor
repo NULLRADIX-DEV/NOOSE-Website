@@ -1,82 +1,81 @@
 @page "/watchlist"
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.Notifications
+@using NOOSE_Website.Models.Shift
 @inject IWatchlistService WatchlistService
 @inject IThreatTrendService Trends
+@inject INotificationService Notifications
 @inject ISnackbar Snackbar
 
 <PageTitle>Beobachtete Akten · FIB</PageTitle>
 
-<PageHeader Compact="true" Icon="@Icons.Material.Filled.Star" IconColour="Color.Warning" Title="Beobachtete Akten" ShowHelp="false" />
-
-@if (_load)
+@if (_kind is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_records.Count == 0)
-{
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-        Du folgst noch keiner Akte. Öffne eine Akte und klicke auf „Folgen", um bei Änderungen benachrichtigt zu werden.
-    </MudAlert>
+    <ListLoading />
 }
 else
 {
-    <MudStack Spacing="2">
-        @foreach (var a in _records)
-        {
-            <MudPaper Class="pa-3" Elevation="1">
-                <div class="d-flex align-center noose-eintrag" style="gap:.75rem">
-                    <MudIcon Icon="@TypeIcon(a.Type)" Color="Color.Primary" />
-                    <div class="flex-grow-1 noose-eintrag-titel">
-                        @if (a.Accessible && !string.IsNullOrEmpty(a.Href))
-                        {
-                            <MudLink Href="@a.Href" Typo="Typo.body1">@a.Display</MudLink>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body1" Class="mud-text-secondary">@a.Display</MudText>
-                        }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                            @TypeName(a.Type) · folgt seit @a.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")
-                        </MudText>
-                    </div>
-                    @if (TrendOf(a) is { Count: >= 2 } trend)
-                    {
-                        <MudTooltip Text="@ThreatTrendText.Hint(trend)">
-                            <ThreatSparkline Values="trend" Width="56" />
-                        </MudTooltip>
-                    }
-                    <MudTooltip Text="Nicht mehr folgen">
-                        <MudIconButton Icon="@Icons.Material.Filled.Star" Color="Color.Warning"
-                                       aria-label="Nicht mehr folgen" Disabled="_busy"
-                                       OnClick="@(() => UnfollowAsync(a))" />
-                    </MudTooltip>
-                </div>
-            </MudPaper>
-        }
-    </MudStack>
+    <RecordListPage TRow="WatchLine" TFilter="WatchFilter" TExtras="WatchLine" Kind="_kind" Title="@(_partner ? "Welchen Akten folgen Sie?" : "Wem folgst du?")"
+                    Placeholder="Name der Akte" FirstText="Öffne eine Akte und wähle „Folgen“, dann steht sie hier und meldet sich, wenn sie sich ändert."
+                    Version="@($"{_version}")" Beside="Tools">
+        <Lead>@WatchRows.Sentence(_lines, _partner)</Lead>
+        <Actions Context="list" />
+    </RecordListPage>
 }
 
 @code {
+    private const int NoticePage = 100;
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _load = true;
+    private MemoryListKind<WatchLine, WatchFilter>? _kind;
+    private IReadOnlyList<WatchLine> _lines = [];
+    private ClaimsPrincipal _user = new();
+    private bool _partner;
     private bool _busy;
-    private List<FollowedRecord> _records = new();
-    private IReadOnlyDictionary<string, IReadOnlyList<int>> _trends = new Dictionary<string, IReadOnlyList<int>>();
-    private ClaimsPrincipal _user = default!;
+    private int _version;
+    private DateTime _now = DateTime.UtcNow;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        _partner = _user.IsPartner();
         await LoadAsync();
+        _kind = new MemoryListKind<WatchLine, WatchFilter>
+        {
+            EntityType = "WatchlistEntry",
+            Plural = "Akten",
+            NoneFound = "Dazu folgst du keiner Akte",
+            Nothing = () => _lines.Count > 0 ? null
+                : _partner ? ("Noch keine Akte", "Öffnen Sie eine Akte und wählen Sie „Folgen“, dann steht sie hier.")
+                : ("Noch keine Akte", "Öffne eine Akte und wähle „Folgen“, dann steht sie hier und meldet sich, wenn sie sich ändert."),
+            Orders = WatchRows.Orders,
+            Everything = new(),
+            Presets = WatchRows.Presets(_lines),
+            Pairs = filter => [("zeigen", WatchRows.KeyOf(filter))],
+            Read = query => WatchRows.Read(QueryState.Read(query, "zeigen"), _lines),
+            Source = (filter, search, order, _) => Task.FromResult(WatchRows.Ordered(_lines.Where(l => WatchRows.Matches(l, filter, search)), order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(WatchRows.Presets(_lines).ToDictionary(p => p.Key,
+                p => _lines.Count(l => WatchRows.Matches(l, p.Filter, null)), StringComparer.Ordinal)),
+            Id = line => $"{line.Record.Type}:{line.Record.Id}",
+            View = (line, order) => WatchRows.View(line, order, _now, _lines.Any(l => l.Change is not null)),
+        };
     }
 
     private async Task LoadAsync()
     {
-        _load = true;
-        _records = await WatchlistService.GetFollowedResolvedAsync(_user);
-        _trends = await LoadTrendsAsync();
-        _load = false;
+        _now = DateTime.UtcNow;
+        var followed = await WatchlistService.GetFollowedResolvedAsync(_user);
+        var trends = await LoadTrendsAsync(followed);
+        _lines = WatchRows.Of(followed, await ChangesAsync(followed.Count),
+            r => trends.TryGetValue(Key(r.Type, r.Id), out var trend) ? trend : []);
     }
+
+    // the inbox belongs to the house, and a list without records needs no news
+    private async Task<IReadOnlyList<Notification>> ChangesAsync(int records)
+        => records == 0 || !_user.IsInternalAgent() ? []
+            : (await Notifications.GetInboxAsync(_user, new NotificationInboxQuery([NotificationType.RecordModified], null, null, OnlyUnread: true,
+                Page: 1, PageSize: NoticePage))).Items;
 
     /// <remarks>
     /// Scored records only, and only those the viewer may open: a curve on an entry that renders as plain text
@@ -87,20 +86,16 @@ else
     /// have no such gap, because their rows come out of a partner-scoped query in the first place.
     /// </para>
     /// </remarks>
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> LoadTrendsAsync()
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> LoadTrendsAsync(IReadOnlyList<FollowedRecord> followed)
     {
         var map = new Dictionary<string, IReadOnlyList<int>>(StringComparer.Ordinal);
-        if (_user.IsPartner())
+        if (_partner)
         {
             return map;
         }
-
         foreach (var type in new[] { nameof(Person), nameof(Faction) })
         {
-            var ids = _records
-                .Where(r => r.Accessible && r.Type == type)
-                .Select(r => r.Id)
-                .ToList();
+            var ids = followed.Where(r => r.Accessible && r.Type == type).Select(r => r.Id).ToList();
             if (ids.Count == 0)
             {
                 continue;
@@ -116,10 +111,31 @@ else
     // type and id together: the watchlist mixes record types in one list
     private static string Key(string type, string id) => $"{type}:{id}";
 
-    private IReadOnlyList<int> TrendOf(FollowedRecord record)
-        => _trends.TryGetValue(Key(record.Type, record.Id), out var trend) ? trend : [];
+    private RenderFragment<WatchLine> Tools => line => __builder =>
+    {
+        <div class="handgriffe" role="group" aria-label="@(line.Record.Accessible ? RecordNames.Short(line.Record.Display) : "Akte ohne Zugang")">
+            @if (line.Change is { } change)
+            {
+                <button type="button" class="fertig" disabled="@_busy" @onclick="() => SeenAsync(change)">Gesehen</button>
+            }
+            <button type="button" class="leise" disabled="@_busy" @onclick="() => UnfollowAsync(line)">Nicht mehr folgen</button>
+        </div>
+    };
 
-    private async Task UnfollowAsync(FollowedRecord a)
+    private Task SeenAsync(Notification change) => RunAsync(async () =>
+    {
+        await Notifications.AsReadMarkAsync(change.Id, _user);
+        _lines = _lines.Select(l => l.Change?.Id == change.Id ? l with { Change = null } : l).ToList();
+    });
+
+    private Task UnfollowAsync(WatchLine line) => RunAsync(async () =>
+    {
+        await WatchlistService.UnfollowAsync(line.Record.Type, line.Record.Id, _user);
+        _lines = _lines.Where(l => l != line).ToList();
+        Snackbar.Add(_partner ? "Sie folgen dieser Akte nicht mehr." : "Du folgst dieser Akte nicht mehr.", Severity.Info);
+    });
+
+    private async Task RunAsync(Func<Task> action)
     {
         if (_busy)
         {
@@ -128,9 +144,8 @@ else
         _busy = true;
         try
         {
-            await WatchlistService.UnfollowAsync(a.Type, a.Id, _user);
-            _records.Remove(a);
-            Snackbar.Add("Du folgst dieser Akte nicht mehr.", Severity.Info);
+            await action();
+            _version++;
         }
         catch (Exception ex)
         {
@@ -141,32 +156,4 @@ else
             _busy = false;
         }
     }
-
-    private static string TypeIcon(string type) => type switch
-    {
-        nameof(Person) => Icons.Material.Filled.Badge,
-        nameof(Faction) => Icons.Material.Filled.Groups,
-        nameof(PersonGroup) => Icons.Material.Filled.Diversity3,
-        nameof(Party) => Icons.Material.Filled.AccountBalance,
-        nameof(DrugRoute) => Icons.Material.Filled.Route,
-        nameof(Operation) => Icons.Material.Filled.Radar,
-        nameof(Case) => Icons.Material.Filled.FolderSpecial,
-        nameof(Taskforce) => Icons.Material.Filled.Groups2,
-        nameof(Agent) => Icons.Material.Filled.People,
-        _ => Icons.Material.Filled.Article,
-    };
-
-    private static string TypeName(string type) => type switch
-    {
-        nameof(Person) => "Person",
-        nameof(Faction) => "Fraktion",
-        nameof(PersonGroup) => "Personengruppe",
-        nameof(Party) => "Partei",
-        nameof(DrugRoute) => "Route",
-        nameof(Operation) => "Operation",
-        nameof(Case) => "Vorgang",
-        nameof(Taskforce) => "Taskforce",
-        nameof(Agent) => "Personalakte",
-        _ => type,
-    };
 }

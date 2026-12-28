@@ -270,7 +270,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             }
             items.Add(new FollowupPlanItem(r.Id, parent.Record.Display, parent.Record.Href,
                 RecordTypeDisplay.Name(r.EntityType), r.DueAt, r.Note,
-                FollowupPlanRules.Bucket(MeetingTime.Day(r.DueAt), today)));
+                FollowupPlanRules.Bucket(MeetingTime.Day(r.DueAt), today), r.EntityType, r.EntityId));
         }
         return new FollowupPlan(items, hidden, capped);
     }
