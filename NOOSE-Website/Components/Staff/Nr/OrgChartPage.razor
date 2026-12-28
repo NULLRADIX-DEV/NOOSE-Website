@@ -1,4 +1,4 @@
-@* Who leads whom, drawn on the large stage: pointing at a name lights the line up to the top. *@
+@* Who leads whom, a tree over the whole stage: pointing at a name lights the line up to the top, a click on a part opens it. *@
 @using NOOSE_Website.Models.OrgChart
 @using NOOSE_Website.Navigation.Shell
 @inject IOrgChartService OrgChartService
@@ -21,7 +21,6 @@ else
     <section class="kapitel seite hausplan" data-k="0" data-szene="@look.Scene.ToAttribute()">
         <span hidden data-bestand="@_stock"></span>
         <h1 class="mittel">Wer führt wen?</h1>
-        <p class="lead">@OrgLooks.Sentence(_data)</p>
         <label class="visually-hidden" for="hausteil">Teil des Hauses</label>
         <select class="feld nur-handy" id="hausteil" value="@look.Key" @onchange="e => PickAsync(e.Value as string)">
             @foreach (var choice in _looks)
@@ -29,14 +28,16 @@ else
                 <option value="@choice.Key">@choice.Name</option>
             }
         </select>
-        <p class="stand">@look.Sentence</p>
-        <div class="namen">
-            @if (look.Lines.Count == 0)
+        <p class="stand">
+            @look.Sentence
+            @if (look.Key != OrgLooks.Whole)
             {
-                <p class="muted">@look.Empty</p>
+                <button class="leise" type="button" @onclick="() => PickAsync(OrgLooks.Whole)">Ganzes Haus zeigen</button>
             }
-            else
-            {
+        </p>
+        @if (look.Across && look.Lines.Count > 0)
+        {
+            <div class="hausliste">
                 <ul class="eintraege" @key="look.Key">
                     @foreach (var line in look.Lines)
                     {
@@ -44,6 +45,32 @@ else
                                Below="@(look.Members.TryGetValue(line.Place, out var members) && members.Count > 0 ? Names(members) : null)" />
                     }
                 </ul>
+            </div>
+        }
+        @* the same tree as text: the stage draws it, phones unfold it, keys and screen readers walk it *@
+        <div class="hausbaum">
+            @foreach (var part in _looks.Where(l => l.Unit >= 0))
+            {
+                var open = part.Unit == look.Unit;
+                <section style="@($"--tiefe: {_depths[part.Unit]}")" data-auf="@(open ? "" : null)" @key="part.Key">
+                    <h2>
+                        <button type="button" aria-expanded="@(open ? "true" : "false")" data-i="@(OrgTree.PartMark + part.Unit)" data-vorschau="@(new PreviewView(part.Sentence, null, []).ToAttribute())"
+                                data-szene="@StaffScenes.Tree(-1, part.Lines.Select(l => l.Place).ToList(), look.Unit).ToAttribute()" @onclick="() => PickAsync(open ? OrgLooks.Whole : part.Key)">
+                            <span>@part.Name</span>
+                            <b>@_seats[part.Unit]</b>
+                            @if (part.Led is not null)
+                            {
+                                <small>@part.Led</small>
+                            }
+                        </button>
+                    </h2>
+                    <ul class="eintraege">
+                        @foreach (var line in part.Lines)
+                        {
+                            <Entry @key="line.Place" Item="@(line.Entry with { Scene = StaffScenes.Tree(line.Place, open: look.Unit) })" Index="line.Place" Preview="line.Preview" />
+                        }
+                    </ul>
+                </section>
             }
         </div>
     </section>
@@ -62,6 +89,9 @@ else
     private OrgChartData? _data;
     private IReadOnlyList<OrgLook> _looks = [];
     private string _stock = string.Empty;
+    // by place of the part
+    private IReadOnlyList<int> _depths = [];
+    private IReadOnlyList<string> _seats = [];
     private string? _part;
 
     private OrgLook? Shown => _looks.Count == 0 ? null : OrgLooks.Find(_looks, _part);
@@ -89,6 +119,8 @@ else
         }
         var tree = OrgTree.Of(data);
         _stock = StaffScenes.Stock(tree);
+        _depths = tree.Units.Select(u => u.Over < 0 ? 0 : tree.Units[u.Over].Over < 0 ? 1 : 2).ToList();
+        _seats = tree.Units.Select(u => u.Seats).ToList();
         _looks = OrgLooks.Of(data, tree, RealNameScope.For(User), plaques, User.IsLeadership());
         _data = data;
     }

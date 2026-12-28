@@ -218,12 +218,14 @@ function stageFor(root) {
         const { width, height, left: start } = stage.getBoundingClientRect();
         // the network names its records itself
         if (shape.net) return;
-        const texts = shape.bild?.failed ? drawn.texts.filter(t => !t.action) : drawn.texts;
+        // a drawing whose words depend on the room it has
+        const [texts, where] = shape.worte && width ? shape.worte(width, height)
+            : [shape.bild?.failed ? drawn.texts.filter(t => !t.action) : drawn.texts, null];
         if (!width || !texts.length) return void labels.replaceChildren();
-        const where = shape.orte ? shape.orte(width, height) : spots(shape, width, height);
+        const places = where ?? (shape.orte ? shape.orte(width, height) : spots(shape, width, height));
         const narrow = shape.kind === 'netz' && phone.matches;
         labels.replaceChildren(...texts.map((text, i) => {
-            const at = where[i] ?? [width / 2, height / 2];
+            const at = places[i] ?? [width / 2, height / 2];
             // no room left and right on phones
             const side = narrow ? text.side.replace(/ [lr]$/, at[1] < height / 2 ? ' o' : ' u') : text.side;
             return label({ ...text, side }, at, i === shape.current);
@@ -565,7 +567,7 @@ function stageFor(root) {
         if (event.target.matches(':focus-visible, input, textarea, select')) touched(event.target);
     });
     on(root, 'pointerout', event => {
-        const inside = event.target.closest?.('.eintraege, .stufen, .faecher');
+        const inside = event.target.closest?.('.eintraege, .stufen, .faecher, .hausbaum');
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
         // photos, sheets and names in the web stay, else the pointer never reaches them
         if (asked === 'vorschau' || asked === 'netz') return;

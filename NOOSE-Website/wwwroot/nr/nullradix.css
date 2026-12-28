@@ -918,21 +918,67 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .aufsicht .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; min-height: 3rem; padding: 0.35rem 0; }
 :where(.nr) .aufsicht .d.alarm { justify-self: start; padding: 0.1rem 0.5rem; color: var(--void); font-size: 1rem; }
 :where(.nr) .aufsicht.aufsicht { margin-top: 0.5rem; }
-:where(.nr) .hausplan h1 { font-size: 2.125rem; }
-:where(.nr) .hausplan .stand { margin: 0.75rem 0 0.5rem; }
+:where(.nr) .hausplan .stand { margin: 0.35rem 0 0; }
+:where(.nr) .hausplan .stand button { margin-left: 0.75rem; }
+/* the tree writes its own names: heads, ranks, parts */
+:where(.nr) .lab.haus { padding: 0; background: none; transform: translateY(-50%); white-space: nowrap; pointer-events: none; }
+:where(.nr) .lab.haus.name { font: 500 0.9375rem/1.2 var(--display); }
+:where(.nr) .lab.haus.fuehrt { transform: translateY(-0.6rem); font: 680 1.0625rem/1.15 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .lab.haus.fuehrt b { display: block; width: max-content; max-width: 7.4rem; color: var(--muted); font: 400 0.75rem/1.15 var(--body); letter-spacing: 0; white-space: normal; }
+:where(.nr) .lab.haus.grad { color: var(--mid); font-size: 0.75rem; }
+:where(.nr) .lab.haus.teil { color: var(--near); font: 600 0.75rem/1.3 var(--label); letter-spacing: 0.16em; text-transform: uppercase; }
+:where(.nr) .lab.haus.teil b { margin-left: 0.6rem; color: var(--mid); font: 500 0.8125rem/1.3 var(--body); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+:where(.nr) .lab.haus.teil.eng { font-size: 0.625rem; letter-spacing: 0.06em; }
+:where(.nr) .lab.haus.mehr { color: var(--near); font-size: 0.8125rem; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) .lab.haus.an { color: var(--near); font-weight: 760; }
+:where(.nr) .lab.haus.matt, :where(.nr) .lab.haus.matt b { color: var(--mid); }
+:where(.nr) .lab.haus.name.matt, :where(.nr) .lab.haus.fuehrt.matt { font-weight: 420; }
+:where(.nr) .lab.haus.neu { animation: haus-neu var(--slow) var(--ease) backwards; }
+@keyframes haus-neu { 0%, 35% { opacity: 0; } }
 @media (min-width: 56.0625rem) {
     :where(.nr) .brettseite .brett.breit section { min-width: 0; }
     :where(.nr) .aufsicht .eintrag { min-height: 2.5rem; padding: 0.15rem 0; }
-    :where(.nr) .hausplan { display: flex; flex-direction: column; max-height: calc(100dvh - var(--head) - var(--fuss) - 5rem); }
-    :where(.nr) .hausplan .namen { flex: 0 1 auto; min-height: 8rem; overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+    /* the question on top, the tree over the whole width below it */
+    :where(.nr)[data-gross] main:has(.hausplan) { width: auto; margin-right: var(--edge); padding-top: var(--head); padding-bottom: 0; }
+    :where(.nr)[data-gross]:has(.hausplan) :is(#buehne, .vorn) { top: calc(var(--head) + 5.25rem); left: calc(var(--edge) + var(--rail) + 1.5rem); }
+    :where(.nr) .hausplan { padding: 0; }
+    :where(.nr) .hausplan > :is(h1, .stand) { max-width: 40rem; }
+    :where(.nr)[data-gross]:has(.hausplan) #vorschau { top: var(--head); right: var(--edge); bottom: auto; left: auto; width: min(28rem, 34vw); }
+    :where(.nr)[data-gross]:has(.hausplan) #vorschau p { font-size: 1rem; }
+    :where(.nr)[data-gross]:has(.hausplan) #vorschau dl { margin-top: 0.35rem; }
+    /* read out and reached by keys, drawn on the stage */
+    :where(.nr) .hausbaum { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    :where(.nr)[data-gross]:has(.hausliste) :is(#buehne, .vorn) { left: calc(var(--edge) + var(--rail) + 3rem + 17rem); }
+    :where(.nr) .hausliste { width: 16rem; max-height: calc(100dvh - var(--head) - var(--fuss) - 6.5rem); margin-top: 1rem; overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
 }
 @media (max-width: 56rem) {
     :where(.nr) .brettseite .brett.breit { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
     :where(.nr) .brettseite .brett.breit section:not([data-auf]) { display: none; }
     :where(.nr) .aufsicht .eintrag { grid-template-columns: 4.5rem minmax(0, 1fr); }
+    /* the tree from top to bottom, one part unfolds */
+    :where(.nr) .hausplan .stand button { margin-left: 0; }
+    :where(.nr) .hausbaum { margin-top: 1rem; }
+    :where(.nr) .hausliste ~ .hausbaum { display: none; }
+    :where(.nr) .hausbaum section { margin-left: calc(var(--tiefe) * 0.9rem); padding: 0 0 0 0.9rem; border-left: 2px dotted var(--far); }
+    :where(.nr) .hausbaum h2 { font: inherit; letter-spacing: 0; }
+    :where(.nr) .hausbaum h2 button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; width: 100%; min-height: 3.25rem; align-content: center; padding: 0.35rem 0; border: 0; background: none; color: var(--near); font: 620 1.125rem/1.3 var(--display); text-align: left; }
+    :where(.nr) .hausbaum h2 b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+    :where(.nr) .hausbaum h2 small { grid-column: 1 / -1; color: var(--muted); font: 400 0.9375rem/1.4 var(--body); }
+    :where(.nr) .hausbaum section:not([data-auf]) .eintraege { display: none; }
     :where(.nr) .aufsicht .m { grid-column: 2; text-align: left; }
     :where(.nr) .abtippen { font-size: clamp(1.25rem, 8vw, 2rem); letter-spacing: 0.1rem; }
 }
+
+/* requests: what for, over the whole width; what the cash or the shelf holds now and afterwards */
+:where(.nr) .wofuer { margin-top: 1rem; }
+:where(.nr) .wofuer + .wofuer { margin-top: 0.5rem; }
+:where(.nr) .wofuer p { max-width: none; color: var(--near); font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; }
+:where(.nr) .wofuer + .wofuer p { font-size: 1rem; }
+:where(.nr) .wofuer .gefaltet { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+:where(.nr) .wofuer .leise { min-height: 2.25rem; }
+:where(.nr) form .wofuer { margin: 0.75rem 0 1rem; }
+:where(.nr) .vorrat { color: var(--near); font: 500 1rem/1.4 var(--display); font-variant-numeric: tabular-nums; text-wrap: balance; }
+:where(.nr) .taten .vorrat { flex: 1 1 14rem; min-width: 0; }
 
 /* the search: one field, then the hits as rows; what matched stands out by its weight */
 :where(.nr) .suchseite { padding-bottom: 0; }

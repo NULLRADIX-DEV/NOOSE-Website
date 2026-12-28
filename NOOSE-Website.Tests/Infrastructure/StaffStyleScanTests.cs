@@ -30,6 +30,10 @@ public sealed class StaffStyleScanTests
         => Assert.Contains("display: none;", Rule(":where(.nr) .brettseite .brett.breit section:not([data-auf]) {"));
 
     [Fact]
-    public void The_names_of_the_house_scroll_beside_the_drawing()
-        => Assert.Contains("overflow-y: auto;", Rule(":where(.nr) .hausplan .namen {"));
+    public void What_runs_across_the_house_scrolls_beside_the_tree()
+        => Assert.Contains("overflow-y: auto;", Rule(":where(.nr) .hausliste {"));
+
+    [Fact]
+    public void A_phone_unfolds_one_part_of_the_house()
+        => Assert.Contains("display: none;", Rule(":where(.nr) .hausbaum section:not([data-auf]) .eintraege {"));
 }

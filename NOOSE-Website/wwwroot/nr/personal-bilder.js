@@ -240,101 +240,313 @@ export function vergleich({ reihen, current = -1 }) {
     }, 'vergleich', [reihen[Math.max(0, current)]?.[1] == null ? { side: 'still o', text: '' } : { side: 'o', text: 'So viel macht das Team' }]];
 }
 
-/* ---------- the house: the Board in the middle, every unit a fan around it ---------- */
+/* ---------- the house as a tree: the Board on top, below it the units, below their leads the people by rank ---------- */
 const NONE = { teile: [], leute: [] };
-export function baum({ current = -1, hell = null }, at) {
+// what a pointed unit answers with, far above any place of an agent
+const UNIT = 1000;
+const letters = (text, size) => text.length * size;
+// widest rank below a name before it takes a second line
+const RANK = 112;
+const byRank = (list, leute) => list.reduce((groups, i) => {
+    const last = groups.at(-1);
+    if (last && leute[last[0]][1] === leute[i][1]) last.push(i);
+    else groups.push([i]);
+    return groups;
+}, []);
+
+// where everybody stands; open: the part that gets the room, the largest others fold up when it gets tight
+function house(stock, w, h, open) {
+    // a small house takes the height it is given
+    for (const airy of h < 420 ? [] : [1.7, 1.5, 1.3, 1.15]) {
+        const plan = stand(stock, w, h, open, airy);
+        if (plan.units.every(u => !u.folded && u.columns.length < 2) && plan.foot < h - 24) return plan;
+    }
+    return stand(stock, w, h, open, 1);
+}
+function stand({ teile, leute }, w, h, open, airy) {
+    const low = h < 420;
+    const size = low ? { top: 34, tier: 20, tall: 20, gap: 14, head: 12, line: 8, rank: 0, foot: 8, edge: 14, min: 34, part: 10 }
+        : { top: 30, tier: 38 * airy, tall: 51 * airy, gap: 22 * airy, head: 21 + 4 * (airy - 1), line: 21 * Math.min(airy, 1.35), rank: 20 * airy, foot: 8, edge: 14, min: 104, part: 24 };
+    const kids = u => teile.flatMap((t, i) => t[1] === u ? [i] : []);
+    const own = u => leute.flatMap((p, i) => p[2] === u ? [i] : []);
+    const spots = leute.map(() => ({ x: 0, y: 0, named: !low }));
+    const units = teile.map((_, u) => {
+        const people = own(u);
+        const deep = kids(u).length > 0;
+        const leads = byRank(people.filter(i => leute[i][3]), leute);
+        return { u, leads, others: people.filter(i => !leute[i][3]), kids: deep ? kids(u) : [], folded: low, terse: false, x: 0, columns: [] };
+    });
+    if (!units.length) return { units, spots, size, low, foot: 0 };
+    const wide = i => low ? 16 : Math.max(letters(leute[i][0], 8.8), units[leute[i][2]].terse ? 0 : Math.min(RANK, letters(leute[i][1], 5.9))) + 28;
+    // a long rank takes two lines
+    const high = row => row.some(i => letters(leute[i][1], 5.9) > RANK) ? size.tall : size.tier;
+    // heights first
+    const tiers = (unit, y) => {
+        unit.end = y - size.head * 0.6;
+        for (const row of unit.leads) {
+            row.forEach(i => { spots[i].y = y; });
+            unit.end = y;
+            y += high(row);
+        }
+        // below the words of the last lead
+        unit.bus = unit.leads.length ? y - size.tier + size.gap + (low ? 6 : 8) : unit.end + size.gap;
+        unit.kids.forEach(k => {
+            const kid = units[k];
+            kid.head = unit.bus + size.head * 0.75;
+            tiers(kid, kid.head + size.head);
+        });
+    };
+    units[0].head = size.top - size.head;
+    tiers(units[0], size.top);
+    const leaves = units.filter(p => p.u > 0 && !p.kids.length);
+    const called = unit => low || unit.terse ? teile[unit.u][0].split(' ')[0] : teile[unit.u][0];
+    // names flow into as many columns as the height needs
+    const flow = unit => {
+        unit.list = unit.leads.length ? unit.bus + (low ? 0 : 4) : unit.head + size.head * 0.7;
+        const room = h - size.foot - unit.list;
+        unit.columns = [];
+        if (unit.folded) {
+            const each = low ? 4 : 9;
+            unit.wide = Math.max(unit.terse ? 64 : size.min, ...unit.leads.map(row => row.reduce((n, i) => n + wide(i), 0)), letters(called(unit), 9) + 34);
+            unit.grid = Math.min(each, Math.max(3, Math.floor((unit.wide - 24) / (low ? 7 : 13))));
+            return;
+        }
+        let [column, y] = [null, Infinity];
+        const step = Math.max(low ? 0 : 104, ...unit.others.map(i => letters(leute[i][0], 7.9) + 34), ...unit.others.map(i => letters(leute[i][1], 5.7) + 20));
+        for (const group of byRank(unit.others, leute)) {
+            // a rank never stands alone at the foot
+            if (y + size.rank + size.line > room) unit.columns.push(column = { ranks: [], people: [], end: 0 }), y = 0;
+            column.ranks.push([leute[group[0]][1], y + size.rank / 2]);
+            y += size.rank;
+            for (const i of group) {
+                if (y + size.line > room) unit.columns.push(column = { ranks: [], people: [], end: 0 }), y = 0;
+                column.people.push([i, y + size.line / 2]);
+                column.end = y + size.line / 2;
+                y += size.line;
+            }
+            y += low ? 0 : 5;
+        }
+        unit.step = step;
+        unit.wide = Math.max(size.min, unit.columns.length * step, ...unit.leads.map(row => row.reduce((n, i) => n + wide(i), 0)), letters(called(unit), 9) + 34);
+    };
+    let part = size.part;
+    const need = () => leaves.reduce((n, l) => n + l.wide, 0) + part * Math.max(0, leaves.length - 1) + size.edge * 2;
+    leaves.forEach(flow);
+    // the gaps give way before a name does
+    if (need() > w) part *= 0.4;
+    while (need() > w) {
+        const next = leaves.filter(l => !l.folded && l.u !== open && l.others.length > 3).sort((a, b) => b.wide - a.wide)[0];
+        if (!next) break;
+        next.folded = true;
+        flow(next);
+    }
+    // still too wide: whoever steps back keeps the name only
+    for (const far of leaves.filter(l => l.u !== open && !low)) {
+        if (need() <= w) break;
+        far.terse = true;
+        flow(far);
+    }
+    // what is left goes to the open part, else between all
+    const spare = Math.max(0, w - need());
+    const chosen = leaves.some(l => l.u === open);
+    const pad = l => chosen ? (l.u === open ? spare * 0.6 : spare * 0.4 / Math.max(1, leaves.length - 1)) : spare / leaves.length;
+    let x = size.edge;
+    for (const leaf of leaves) {
+        const extra = Math.min(pad(leaf), low ? 40 : 190);
+        leaf.x = x + extra * 0.35;
+        x += leaf.wide + extra + part;
+    }
+    // a tree narrower than the stage stands in its middle
+    const shift = Math.max(0, (w - size.edge - (x - part)) / 2);
+    leaves.forEach(l => { l.x += shift; });
+    const row = (unit, center) => unit.leads.forEach(people => {
+        let at = center ? unit.x - people.slice(0, -1).reduce((n, i) => n + wide(i), 0) / 2 : unit.x;
+        for (const i of people) {
+            spots[i].x = at;
+            at += wide(i);
+        }
+    });
+    const settle = unit => {
+        if (unit.kids.length) {
+            unit.kids.forEach(k => settle(units[k]));
+            const [first, last] = [units[unit.kids[0]], units[unit.kids.at(-1)]];
+            unit.x = (first.x + last.x) / 2;
+            row(unit, true);
+            return;
+        }
+        row(unit, false);
+        if (unit.folded) {
+            unit.others.forEach((i, k) => {
+                const cell = low ? 7 : 13;
+                Object.assign(spots[i], { x: unit.x + (low ? 0 : 14) + (k % unit.grid) * cell, y: unit.list + (low ? 2 : 8) + Math.floor(k / unit.grid) * cell, named: false });
+            });
+            unit.foot = unit.list + (low ? 2 : 8) + Math.ceil(unit.others.length / unit.grid) * (low ? 7 : 13);
+            return;
+        }
+        const slot = unit.columns.length ? Math.max(unit.step, 0) : 0;
+        unit.columns.forEach((column, k) => {
+            column.x = unit.x + k * slot;
+            for (const [i, y] of column.people) Object.assign(spots[i], { x: column.x + 14, y: unit.list + y, spine: column.x });
+        });
+    };
+    settle(units[0]);
+    return { units, spots, size, low, wide, called, foot: Math.max(...spots.map(s => s.y)) };
+}
+
+// the thread from one agent to one above, along the lines of the tree
+function thread({ units, spots, low }, leute, i, up) {
+    const [here, there] = [spots[i], spots[up]];
+    let unit = units[leute[i][2]];
+    const goal = units[leute[up][2]];
+    const way = [[here.x, here.y]];
+    let x = here.x;
+    if (!leute[i][3]) {
+        const junction = unit.list - (unit.leads.length ? 6 : 2);
+        if (here.spine !== undefined) {
+            way.push([here.spine, here.y], [here.spine, junction]);
+            x = here.spine;
+        } else way.push([x, junction]);
+        if (unit === goal) return [...way, [there.x, junction], [there.x, there.y]];
+        way.push([unit.x, junction]);
+        x = unit.x;
+    } else if (unit === goal) {
+        const y = here.y - (low ? 8 : 11);
+        return [...way, [x, y], [there.x, y], [there.x, there.y]];
+    }
+    while (unit !== goal) {
+        const over = units.find(p => p.kids.includes(unit.u));
+        if (!over) break;
+        way.push([x, over.bus]);
+        x = over === goal ? there.x : over.x;
+        way.push([x, over.bus]);
+        unit = over;
+    }
+    return [...way, [there.x, there.y]];
+}
+
+// lines that lie on each other are drawn once
+function threads(plan, leute) {
+    const lanes = new Map();
+    // a part without people still hangs in the tree
+    const stubs = plan.units.flatMap(over => over.kids.map(k => plan.units[k]).filter(u => !u.leads.length && !u.others.length && !u.kids.length)
+        .map(u => [[over.x, over.bus], [u.x, over.bus], [u.x, u.head]]));
+    const ways = [...leute.flatMap((p, i) => p[4].map(up => thread(plan, leute, i, up))), ...stubs];
+    ways.forEach(way => way.reduce((a, b) => {
+        const flat = Math.abs(a[1] - b[1]) < 0.5;
+        const [key, from, to] = flat ? [`w${Math.round(a[1])}`, a[0], b[0]] : [`s${Math.round(a[0])}`, a[1], b[1]];
+        if (Math.abs(from - to) > 0.5) lanes.set(key, [...lanes.get(key) ?? [], [Math.min(from, to), Math.max(from, to)]]);
+        return b;
+    }));
+    const out = [];
+    for (const [key, parts] of lanes) {
+        const at = +key.slice(1);
+        let end = -Infinity;
+        for (const [from, to] of parts.sort((a, b) => a[0] - b[0])) {
+            for (let v = Math.max(from, end); v < to; v += 5.5) out.push(key[0] === 'w' ? [v, at] : [at, v]);
+            end = Math.max(end, to);
+        }
+    }
+    return out;
+}
+
+let stood = '';
+export function baum({ current = -1, hell = null, offen = null }, at) {
     const read = JSON.parse(at.cube || '[]');
     const { teile, leute } = Array.isArray(read) ? NONE : read;
-    const children = u => teile.flatMap((t, i) => t[1] === u ? [i] : []);
-    const own = u => leute.flatMap((p, i) => p[2] === u ? [i] : []);
-    const depth = u => teile[u][1] < 0 ? 0 : depth(teile[u][1]) + 1;
-    // a fan needs room for its people and for those below it
-    const need = u => Math.max(2.5, own(u).filter(i => !leute[i][3]).length + children(u).reduce((n, c) => n + need(c), 0));
-    const seats = leute.map(() => null);
-    const names = [];
-    const place = (u, from, to) => {
-        const people = own(u);
-        const [leads, others] = [people.filter(i => leute[i][3]), people.filter(i => !leute[i][3])];
-        const ring = depth(u);
-        if (ring === 0) {
-            leads.forEach((i, k) => { seats[i] = [leads.length === 1 ? 0 : 0.13, TAU * k / leads.length - TAU / 4]; });
-        } else {
-            leads.forEach((i, k) => {
-                // the highest rank sits closest to the middle
-                const rank = leads.filter(j => leute[i][4].includes(j)).length;
-                seats[i] = [0.3 + (ring - 1) * 0.2 + (rank ? 0.09 : 0), mix(from, to, (k + 1) / (leads.length + 1))];
-            });
-        }
-        const kids = children(u);
-        const total = kids.reduce((n, c) => n + need(c), 0) + (ring && others.length ? Math.max(2.5, others.length) : 0);
-        let angle = from;
-        for (const c of kids) {
-            const width = (to - from) * need(c) / Math.max(1, total);
-            place(c, angle, angle + width);
-            angle += width;
-        }
-        // people without a lead of their own around the outside, in two rows when it gets tight
-        const rows = others.length > 9 ? 2 : 1;
-        others.forEach((i, k) => { seats[i] = [0.86 + (rows > 1 ? (k % 2 ? 0.07 : -0.05) : 0), mix(angle, to, (k + 0.5) / others.length)]; });
-        // a unit that only leads others is named beside its leads
-        if (ring) names.push(kids.length ? [u, mix(from, to, 0.5), 0.2] : [u, mix(angle, to, 0.5), 1.05]);
+    const open = offen ?? -1;
+    let known = ['', null];
+    const plan = (w, h) => {
+        const key = `${w}|${h}`;
+        if (known[0] !== key) known = [key, house({ teile, leute }, w, h, open)];
+        return known[1];
     };
-    if (teile.length) place(0, -TAU / 4, TAU * 3 / 4);
-    const form = (w, h) => ({ cx: w / 2, cy: h * (h < 420 ? 0.5 : 0.47), r: Math.min(w * 0.45, h * (h < 420 ? 0.46 : 0.41)) });
-    const spot = (i, f) => { const [far, angle] = seats[i] ?? [0, 0]; return [f.cx + Math.cos(angle) * far * f.r, f.cy + Math.sin(angle) * far * f.r]; };
-    // everyone on the way up from the chosen one
-    const way = new Set();
-    for (let next = current >= 0 && leute[current] ? [current] : []; next.length;) {
-        next.forEach(i => way.add(i));
-        next = [...new Set(next.flatMap(i => leute[i][4]))].filter(i => !way.has(i));
-    }
-    const glow = new Set(way.size ? way : hell ?? []);
-    const size = (i, f) => (leute[i][3] ? 9 : 6) * clamp(f.r / 300, 0.55, 1.15) * (i === current ? 1.5 : 1);
-    const light = i => !glow.size ? (leute[i][3] ? 0.95 : 0.7) : glow.has(i) ? 1 : 0.45;
-    const near = (x, y, w, h) => {
-        const f = form(w, h);
-        let [best, hit] = [15, -1];
-        leute.forEach((_, i) => { const [px, py] = spot(i, f); const d = Math.hypot(px - x, py - y); if (d < best) [best, hit] = [d, i]; });
-        return hit;
-    };
-    const steps = [...way];
-    // a small house names everyone, a large one who is lit
-    const named = way.size ? [] : leute.map((_, i) => i).filter(i => glow.has(i) ? glow.size <= 16 : leute.length <= 24);
-    // where the lead is named, its unit needs no name beside it
-    const units = leute.length <= 24 ? names.filter(([, , far]) => far > 1) : names;
-    const labels = way.size ? steps.map(i => ({ side: `neben ${i === current ? 'o aktiv' : 'o'}`, text: leute[i][0] }))
-        : [...units.map(([u]) => ({ side: 'mittig', text: teile[u][0] })), ...named.map(i => ({ side: glow.has(i) ? 'neben o' : 'neben o matt', text: leute[i][0] }))];
+    const steps = (() => {
+        const way = new Set();
+        for (let next = current >= 0 && leute[current] ? [current] : []; next.length;) {
+            next.forEach(i => way.add(i));
+            next = [...new Set(next.flatMap(i => leute[i][4]))].filter(i => !way.has(i));
+        }
+        return way;
+    })();
+    // the open part with everyone who leads it
+    const inside = u => { for (let p = u; p >= 0; p = teile[p][1]) if (p === open) return true; return false; };
+    const above = new Set();
+    if (open > 0) for (let p = teile[open]?.[1] ?? -1; p >= 0; p = teile[p][1]) above.add(p);
+    const near = u => open < 0 || inside(u) || above.has(u);
+    const glow = steps.size ? steps : hell ? new Set(hell) : null;
+    const lit = u => leute.some((p, i) => p[2] === u && glow.has(i));
+    const light = i => glow ? glow.has(i) ? 1 : near(leute[i][2]) ? 0.4 : 0.26 : near(leute[i][2]) ? leute[i][3] ? 1 : 0.8 : 0.3;
+    // a head is one round dot, a few grains deep so it still gathers out of the swarm
+    const GRAINS = 5;
+    const box = (p, i, wide) => leute[i][3] ? [p.x - 12, p.y - 15, p.x + wide(i) - 6, p.y + 28] : [p.x - 10, p.y - 10.5, p.x + Math.max(90, letters(leute[i][0], 8.2) + 20), p.y + 10.5];
+    const hit = (x, y, [l, t, r, b]) => x > l && x < r && y > t && y < b;
+    const quiet = u => glow || !near(u) ? ' matt' : '';
     return [{
-        kind: 'statistik', current: -1,
-        punkte(w, h) {
-            const f = form(w, h);
+        kind: 'statistik', current: -1, lebendig: steps.size > 1, eile: 1.15, reichweite: 14,
+        punkte(w, h, t = 0) {
+            const p = plan(w, h);
             const out = [];
-            const lines = leute.reduce((n, p) => n + p[4].length, 0);
-            const each = clamp(Math.floor(2400 / Math.max(1, lines)), 6, 110);
-            leute.forEach((p, i) => {
-                const here = spot(i, f);
-                for (const up of p[4]) {
-                    const on = way.has(i) && way.has(up);
-                    out.push(...line(here, spot(up, f), on ? 90 : each, on ? 1 : glow.size ? 0.32 : 0.45, on ? 1.2 : 0, on ? 1.8 : 1.3));
-                }
+            // the same agents in the same order, so an opening part glides
+            leute.forEach((_, i) => {
+                const at = p.spots[i];
+                const across = (p.low ? leute[i][3] ? 8 : 4.5 : leute[i][3] ? 14 : at.named ? 7.5 : 7) * (i === current ? 1.35 : 1);
+                for (let k = 0; k < GRAINS; k++) out.push([at.x, at.y, light(i), across]);
             });
-            const grains = clamp(Math.floor(2600 / Math.max(1, leute.length)), 14, 90);
-            leute.forEach((p, i) => out.push(...disc(...spot(i, f), size(i, f), i === current ? 160 : p[3] ? Math.floor(grains * 1.4) : grains, light(i), 1.6)));
-            return out.length ? out : circle(f.cx, f.cy, f.r * 0.5, 300, 0.3);
+            const dim = glow ? 0.26 : 0.42;
+            for (const [x, y] of threads(p, leute)) out.push([x, y, dim, 1.4]);
+            // the way up lights and runs
+            for (const i of steps) for (const up of leute[i][4]) {
+                const way = thread(p, leute, i, up);
+                const parts = way.slice(1).map((b, k) => Math.abs(b[0] - way[k][0]) + Math.abs(b[1] - way[k][1]));
+                const all = parts.reduce((a, b) => a + b, 0);
+                for (let v = 0, k = 0, done = 0; v < all; v += 3.2) {
+                    while (k < parts.length - 1 && v - done > parts[k]) done += parts[k++];
+                    const f = parts[k] ? (v - done) / parts[k] : 0;
+                    const run = ((v / 90 - t * 1.4) % 1 + 1) % 1;
+                    out.push([mix(way[k][0], way[k + 1][0], f), mix(way[k][1], way[k + 1][1], f), 1, 1.7 + (run > 0.8 ? 1.5 : 0)]);
+                }
+            }
+            return out.length ? out : circle(w / 2, h / 2, Math.min(w, h) * 0.2, 300, 0.3);
         },
-        orte(w, h) {
-            const f = form(w, h);
-            if (way.size) return steps.map(i => { const [x, y] = spot(i, f); return [x, y]; });
-            return [...units.map(([, angle, far]) => [f.cx + Math.cos(angle) * f.r * far, f.cy + Math.sin(angle) * f.r * far]), ...named.map(i => spot(i, f))];
+        worte(w, h) {
+            const p = plan(w, h);
+            // names fade in where the part opened, not at every move of the pointer
+            const key = `${w}|${h}|${open}|${leute.length}`;
+            const fresh = key === stood ? '' : ' neu';
+            stood = key;
+            const [texts, places] = [[], []];
+            const add = (side, text, x, y, value) => { texts.push({ side: `haus ${side}${fresh}`, text, value }); places.push([x, y]); };
+            for (const unit of p.units) {
+                const seats = teile[unit.u][2];
+                const mark = `teil${glow ? lit(unit.u) ? '' : ' matt' : unit.u === open ? ' an' : near(unit.u) ? '' : ' matt'}`;
+                if (p.low) {
+                    if (unit.u && !unit.kids.length) add(`${mark} eng`, p.called(unit), unit.x - 4, unit.head);
+                    continue;
+                }
+                add(mark, p.called(unit), unit.x + 12, unit.head, seats);
+                if (unit.folded && unit.others.length) add(`mehr${quiet(unit.u)}`, 'Namen zeigen', unit.x + 9, unit.foot + 10);
+                unit.columns.forEach(c => c.ranks.forEach(([rank, y]) => add(`grad${quiet(unit.u)}`, rank, c.x + 10, unit.list + y)));
+            }
+            if (!p.low) leute.forEach(([name, rank, unit, lead], i) => {
+                const at = p.spots[i];
+                if (!at.named && i !== current) return;
+                const tone = glow ? glow.has(i) ? ' an' : ' matt' : near(unit) ? '' : ' matt';
+                if (!at.named) add('name an', name, at.x + 8, at.y);
+                else if (lead) add(`fuehrt${tone}`, name, at.x + 14, at.y, p.units[unit].terse ? undefined : rank);
+                else add(`name${tone}`, name, at.x + 11, at.y);
+            });
+            else for (const i of steps) add('name an', leute[i][0], p.spots[i].x + 6, p.spots[i].y);
+            return [texts, places];
         },
-        treffer: near,
-        zeiger(x, y, w, h) {
-            const i = near(x, y, w, h);
-            if (i < 0) return null;
-            const [px, py] = spot(i, form(w, h));
-            return [px, py - 6, leute[i][0], leute[i][1]];
+        treffer(x, y, w, h) {
+            const p = plan(w, h);
+            const agent = leute.findIndex((_, i) => p.spots[i].named && hit(x, y, box(p.spots[i], i, p.wide)));
+            if (agent >= 0) return agent;
+            const unit = p.units.find(part => hit(x, y, [part.x - 6, part.head - 13, part.x + 200, part.head + 13])
+                || (part.folded && hit(x, y, [part.x - 6, part.head - 13, part.x + part.wide, (part.foot ?? part.head) + 24])));
+            return unit ? UNIT + unit.u : -1;
         },
-    }, 'baum', labels];
+    }, 'baum', []];
 }
 
 /* ---------- the podium: the first three on their steps ---------- */

@@ -53,8 +53,9 @@ public static class StaffScenes
 
     /// <summary>The house; the tree itself stands once on the page.</summary>
     /// <param name="lit">Agents that light up together.</param>
-    public static Scene Tree(int current, IReadOnlyList<int>? lit = null)
-        => Drawing("baum", ("current", current), ("hell", lit is { Count: > 0 } ? lit : null));
+    /// <param name="open">The part that gets the room while the rest steps back; -1 for the whole house.</param>
+    public static Scene Tree(int current, IReadOnlyList<int>? lit = null, int open = -1)
+        => Drawing("baum", ("current", current), ("hell", lit is { Count: > 0 } ? lit : null), ("offen", open < 0 ? null : open));
 
     /// <summary>The first three on their steps.</summary>
     public static Scene Podium(IReadOnlyList<(string Name, int Points)> best)

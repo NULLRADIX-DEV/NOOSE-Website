@@ -290,6 +290,8 @@ public sealed class StaffPageModelTests
 
         Assert.Contains("Falke", stock, StringComparison.Ordinal);
         Assert.DoesNotContain("Muster", stock, StringComparison.Ordinal);
+        // places taken and free
+        Assert.Contains("[\"Board\",-1,\"1 von 4\"]", stock, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -299,12 +301,19 @@ public sealed class StaffPageModelTests
         var plaques = new Dictionary<string, IReadOnlyList<NOOSE_Website.Models.Decorations.DecorationPlaqueView>>();
         var looks = OrgLooks.Of(data, OrgTree.Of(data), default, plaques, leadership: false);
 
-        Assert.Equal(["Board", "ID", DepartmentDisplay.Short(Department.Giu), "Ohne Department", "HRT", "Administration", "Taskforces"], looks.Select(l => l.Name));
-        Assert.Equal(["Habicht", "Eule"], looks[2].Lines.Select(l => l.Entry.Title));
-        Assert.Equal("Darüber: Habicht.", looks[2].Lines[1].Preview!.Summary);
-        Assert.Contains("1 von 4 Plätzen", looks[0].Sentence, StringComparison.Ordinal);
+        Assert.Equal(["Ganzes Haus", "Board", "ID", DepartmentDisplay.Short(Department.Giu), "Ohne Department", "HRT", "Administration", "Taskforces"], looks.Select(l => l.Name));
+        Assert.Equal(["Habicht", "Eule"], looks[3].Lines.Select(l => l.Entry.Title));
+        Assert.Equal("Darüber: Habicht.", looks[3].Lines[1].Preview!.Summary);
+        Assert.Contains("1 von 4 Plätzen", looks[1].Sentence, StringComparison.Ordinal);
+        // every agent links to the file, in the part where they stand
+        Assert.All(looks.Where(l => l.Unit >= 0).SelectMany(l => l.Lines), l => Assert.StartsWith("/personal/", l.Entry.Href, StringComparison.Ordinal));
+        Assert.Equal(7, looks.Where(l => l.Unit >= 0).Sum(l => l.Lines.Count));
+        Assert.Equal(["Administration", "Taskforces"], looks.Where(l => l.Across).Select(l => l.Name));
         Assert.Equal("Dir sind keine genehmigten Taskforces zugeteilt.", looks[^1].Sentence);
-        Assert.Equal(looks[0], OrgLooks.Find(looks, "gibt-es-nicht"));
+        Assert.Equal(OrgLooks.Whole, OrgLooks.Find(looks, "gibt-es-nicht").Key);
+        // an old link still opens its part
+        Assert.Equal("geführt von Habicht", OrgLooks.Find(looks, "giu").Led);
+        Assert.Contains("\"offen\":2", OrgLooks.Find(looks, "giu").Scene.ToAttribute(), StringComparison.Ordinal);
         Assert.DoesNotContain(looks.SelectMany(l => l.Lines), l => l.Preview?.Facts.Any(f => f.Label == "Klarname") == true);
     }
 

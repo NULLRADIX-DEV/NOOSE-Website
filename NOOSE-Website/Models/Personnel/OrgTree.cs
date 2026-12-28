@@ -20,6 +20,9 @@ public sealed record OrgSpot(Agent Agent, int Unit, bool Lead, IReadOnlyList<int
 public sealed record OrgPart(string Key, string Name, string Short, int Over, int Count, int? Limit)
 {
     public bool OverLimit => Limit is { } limit && Count > limit;
+
+    /// <summary>"31 von 40", or only the number where nothing limits it.</summary>
+    public string Seats => Limit is { } limit ? $"{Count} von {limit}" : Count == 0 ? "leer" : $"{Count}";
 }
 
 /// <summary>Who leads whom: the house as the chart service returned it, turned into lines up to the top.</summary>
@@ -32,6 +35,9 @@ public sealed class OrgTree
     public const string Pending = "ohne";
     public const string Administration = "administration";
     public const string Taskforces = "taskforces";
+
+    /// <summary>Added to the place of a part, so the drawing tells parts from agents.</summary>
+    public const int PartMark = 1000;
 
     private OrgTree(IReadOnlyList<OrgPart> units, IReadOnlyList<OrgSpot> spots) => (Units, Spots) = (units, spots);
 
@@ -109,7 +115,7 @@ public sealed class OrgTree
     /// <summary>For the drawing: codenames, ranks and lines, never a real name.</summary>
     public object ToData() => new
     {
-        teile = Units.Select(u => new object[] { u.Short, u.Over }).ToArray(),
+        teile = Units.Select(u => new object[] { u.Short, u.Over, u.Seats }).ToArray(),
         leute = Spots.Select(s => new object[] { StaffWords.Name(s.Agent), RankWord(s.Agent), s.Unit, s.Lead ? 1 : 0, s.Above }).ToArray(),
     };
 
@@ -118,9 +124,18 @@ public sealed class OrgTree
 
 /// <summary>One look at the chart: a part of the house with its lines.</summary>
 /// <param name="Lines">Line and the place it lights, -1 for none.</param>
-/// <param name="Members">Linked names below a line, where it has some.</param>
 public sealed record OrgLook(string Key, string Name, string Sentence, IReadOnlyList<(int Place, EntryView Entry, PreviewView? Preview)> Lines, string Empty, Scene Scene)
 {
+    /// <summary>Place of the part in the tree; -1 for the whole house and for what runs across it.</summary>
+    public int Unit { get; init; } = -1;
+
+    /// <summary>"geführt von Luchs und Habicht"; null where nobody leads.</summary>
+    public string? Led { get; init; }
+
+    /// <summary>Runs across all parts and stands beside the tree as a list.</summary>
+    public bool Across => Unit < 0 && Key != OrgLooks.Whole;
+
+    /// <summary>Linked names below a line, where it has some.</summary>
     public IReadOnlyDictionary<int, IReadOnlyList<(string Name, string Href, string? Role)>> Members { get; init; }
         = new Dictionary<int, IReadOnlyList<(string, string, string?)>>();
 }
@@ -128,6 +143,8 @@ public sealed record OrgLook(string Key, string Name, string Sentence, IReadOnly
 /// <summary>The chart as looks: each part of the house, the Administration across all of them, and the taskforces.</summary>
 public static class OrgLooks
 {
+    public const string Whole = "haus";
+
     public static IReadOnlyList<OrgLook> Of(OrgChartData data, OrgTree tree, RealNameScope realNames,
         IReadOnlyDictionary<string, IReadOnlyList<DecorationPlaqueView>> plaques, bool leadership)
     {
@@ -157,9 +174,12 @@ public static class OrgLooks
                 : NumberWords.Start(NumberWords.Count(unit.Count, "ein Agent", "Agenten"));
             // the Board leads itself
             var led = u == 0 || leads.Count == 0 ? null : $"geführt von {NumberWords.Join(leads)}";
+            // the Board stands on top of everything, so it lights up instead of opening
             return new OrgLook(unit.Key, unit.Short, $"{unit.Name}: {seats}{(led is null ? string.Empty : $", {led}")}.",
-                places.Select(p => Line(p.Place)).ToList(), "Hier ist noch niemand.", StaffScenes.Tree(-1, places.Select(p => p.Place).ToList()));
+                places.Select(p => Line(p.Place)).ToList(), "Hier ist noch niemand.", StaffScenes.Tree(-1, u == 0 ? places.Select(p => p.Place).ToList() : null, u))
+            { Unit = u, Led = led };
         }).ToList();
+        looks.Insert(0, new OrgLook(Whole, "Ganzes Haus", Sentence(data), [], string.Empty, StaffScenes.Tree(-1)));
 
         var cross = data.Administration.Select(a => tree.At(a.Id)).Where(p => p >= 0).ToList();
         if (data.Administration.Count > 0)

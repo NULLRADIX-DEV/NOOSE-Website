@@ -115,22 +115,82 @@ public sealed class StaffPagesTests(E2EFixture fixture)
         {
             await RecordLinks.OpenAsync(page, "/personal?tab=organigramm");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Wer führt wen?", Said);
-            await Assertions.Expect(page.Locator("#inhalt .hausplan .eintrag").First).ToBeVisibleAsync(Seen);
+            // names stand on the stage without pointing
+            await Assertions.Expect(page.Locator("#labels .lab.name").First).ToBeVisibleAsync(Seen);
+            await Assertions.Expect(page.Locator("#labels .lab.fuehrt").First).ToBeVisibleAsync(Seen);
             await StillAsync(page);
-            await FitsAsync(page, "#inhalt .hausplan .namen");
+            await ReadableAsync(page);
             await KeepAsync(page, "organigramm");
 
             await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "HRT" }).ClickAsync();
             await RecordLinks.AddressAsync(page, u => u.Contains("teil=hrt", StringComparison.Ordinal));
-            await page.Locator("#inhalt .hausplan .eintrag").Filter(new LocatorFilterOptions { HasText = "Dachs" }).HoverAsync();
-            await Assertions.Expect(page.Locator("#labels .lab").Filter(new LocatorFilterOptions { HasText = "Wolf" })).ToHaveCountAsync(1, Counted);
+            await KeepAsync(page, "organigramm-teil");
+            var name = await page.Locator("#labels .lab.name").Filter(new LocatorFilterOptions { HasText = "Dachs" }).BoundingBoxAsync();
+            await page.Mouse.MoveAsync(name!.X + 8, name.Y + name.Height / 2);
+            await Assertions.Expect(page.Locator("#labels .lab.an").Filter(new LocatorFilterOptions { HasText = "Wolf" })).ToHaveCountAsync(1, Counted);
             await KeepAsync(page, "organigramm-linie");
+
+            // a click on the name opens the file
+            await page.Mouse.ClickAsync(name.X + 8, name.Y + name.Height / 2);
+            await RecordLinks.AddressAsync(page, u => u.Contains("/personal/demo-agent-dachs", StringComparison.Ordinal));
         }
         finally
         {
             await page.Context.CloseAsync();
         }
     }
+
+    /// <summary>The same drawing with a small and a large house of invented names.</summary>
+    [E2ETheory]
+    [InlineData(14)]
+    [InlineData(60)]
+    public async Task A_house_of_any_size_stays_readable(int agents)
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personal?tab=organigramm");
+            await Assertions.Expect(page.Locator("#labels .lab.name").First).ToBeVisibleAsync(Seen);
+            await page.EvaluateAsync("""
+                count => {
+                    const people = [];
+                    const add = (n, rank, unit, lead, above) => { const out = []; for (let i = 0; i < n; i++) { out.push(people.length); people.push([`Agent${people.length + 1}`, rank, unit, lead, above]); } return out; };
+                    const top = add(1, 'Director', 0, 1, []);
+                    const chief = add(1, 'Section Chief', 1, 1, top);
+                    const heads = [2, 3, 4].map(u => add(1, 'Special Agent in Charge', u, 1, chief));
+                    const leader = add(1, 'Commanding Operator', 5, 1, top);
+                    const left = count - people.length;
+                    const hrt = Math.min(7, Math.floor(left / 4));
+                    [0, 1, 2].forEach(k => add(Math.floor((left - hrt + k) / 3), 'Special Agent', 2 + k, 0, heads[k]));
+                    add(hrt, 'Operator', 5, 0, leader);
+                    const seats = u => String(people.filter(p => p[2] === u).length);
+                    const teile = [['Board', -1], ['ID', 0], ['DOA', 1], ['GIU', 1], ['CIU', 1], ['HRT', 0]].map(([n, o], u) => [n, o, seats(u)]);
+                    document.querySelector('[data-bestand]').setAttribute('data-bestand', JSON.stringify({ teile, leute: people }));
+                }
+                """, agents);
+            await Assertions.Expect(page.Locator("#labels .lab.name, #labels .lab.fuehrt")).ToHaveCountAsync(agents, Counted);
+            await ReadableAsync(page);
+            await KeepAsync(page, $"organigramm-{agents}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    // no name covers another, all of them stand on one screen
+    private static async Task ReadableAsync(IPage page)
+        => Assert.Equal(string.Empty, await page.EvaluateAsync<string>("""
+            () => {
+                const boxes = [...document.querySelectorAll('#labels .lab.haus')].map(e => [e.innerText, e.getBoundingClientRect()]);
+                const wrong = boxes.filter(([, b]) => b.right > innerWidth || b.bottom > innerHeight || b.left < 0).map(([t]) => `außerhalb: ${t}`);
+                boxes.forEach(([t, a], i) => boxes.slice(i + 1).forEach(([o, b]) => {
+                    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2) wrong.push(`${t} über ${o}`);
+                }));
+                if (document.documentElement.scrollHeight > innerHeight) wrong.push('die Seite rollt');
+                return wrong.join('; ');
+            }
+            """));
 
     [E2EFact]
     public async Task The_ranking_shows_every_place_of_its_page()
