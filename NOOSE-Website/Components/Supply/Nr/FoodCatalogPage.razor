@@ -1,0 +1,54 @@
+@* What there is to eat and drink: everyone reads it, the leadership keeps it. *@
+@using NOOSE_Website.Navigation.Shell
+@inject IFoodCatalogService Catalog
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<CatalogPage Pages="Pages" Heading="Was gibt es zu essen?" Shelves="@(_items is null ? null : FoodRows.Shelves(_items, User.IsInternalAgent()))"
+             Empty="Der Katalog ist leer. Solange kann niemand etwas anfordern." MayManage="_mayManage"
+             OnAdd="() => EditAsync(null)" OnEdit="EditAsync" OnDelete="DeleteAsync" />
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<FoodItemDisplay>? _items;
+    // the page is open to every agent, so the gate must carry BOTH conditions the service enforces
+    private bool _mayManage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        _items = await Catalog.GetAllAsync();
+    }
+
+    private async Task EditAsync(string? id)
+    {
+        var items = _items ?? [];
+        if (await FoodItemSheet.ShowAsync(DialogService, items.FirstOrDefault(i => i.Item.Id == id),
+                items.Where(i => i.Item.Id != id).Select(i => i.Item.EvidenceItemId).ToHashSet(StringComparer.Ordinal), User))
+        {
+            _items = await Catalog.GetAllAsync();
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (_items?.FirstOrDefault(i => i.Item.Id == id) is not { } row || !await ConfirmDialog.ShowAsync(DialogService, "Position löschen?",
+                $"„{row.Name}“ kann danach nicht mehr angefordert werden. Bereits gestellte Anforderungen behalten ihre Angaben."))
+        {
+            return;
+        }
+        try
+        {
+            await Catalog.DeleteAsync(id, User);
+            Snackbar.Add("Position gelöscht.", Severity.Success);
+            _items = await Catalog.GetAllAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

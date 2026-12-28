@@ -1,71 +1,69 @@
-@* Sets or clears an agent's individual weekly food and drink limits. *@
+@* Gives one agent weekly limits of their own, or those of the rank again. *@
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2">
-                @Status.Codename · @RankDisplay.Name(Status.Rank) · Rang-Standard gilt, solange kein eigener Wert gesetzt ist.
-            </MudText>
-            <MudSwitch T="bool" @bind-Value="_useFood" Color="Color.Primary" Label="Individuelles Essenslimit verwenden" />
-            @if (_useFood)
-            {
-                <MudNumericField T="int" @bind-Value="_food" Min="0" Label="Essen pro Woche" Variant="Variant.Outlined" />
-            }
-            <MudSwitch T="bool" @bind-Value="_useDrink" Color="Color.Primary" Label="Individuelles Trinklimit verwenden" />
-            @if (_useDrink)
-            {
-                <MudNumericField T="int" @bind-Value="_drink" Min="0" Label="Trinken pro Woche" Variant="Variant.Outlined" />
-            }
-            @if (!_useFood && !_useDrink)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Der Agent erhält wieder die Limits seines Dienstgrades.
-                </MudAlert>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="Confirm">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@($"Wie viel steht {Status.Codename} in der Woche zu?")" Verb="Speichern" Save="Confirm" Dirty="Changed">
+    <SwitchRow Label="Eigenes Limit für Essen" Hint="@Otherwise" Value="_ownFood" ValueChanged="v => (_ownFood, _problem) = (v, null)" />
+    @if (_ownFood)
+    {
+        <label class="zeig" for="limit-essen">Essen pro Woche</label>
+        <input class="feld" id="limit-essen" type="number" min="0" @bind="_food" @bind:event="oninput" />
+    }
+    <SwitchRow Label="Eigenes Limit für Trinken" Hint="@Otherwise" Value="_ownDrink" ValueChanged="v => (_ownDrink, _problem) = (v, null)" />
+    @if (_ownDrink)
+    {
+        <label class="zeig" for="limit-trinken">Trinken pro Woche</label>
+        <input class="feld" id="limit-trinken" type="number" min="0" @bind="_drink" @bind:event="oninput" />
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter, EditorRequired] public FoodLimitStatus Status { get; set; } = FoodLimitStatus.Empty;
+
+    [Parameter, EditorRequired] public Action<Choice> Chosen { get; set; } = default!;
 
     /// <summary>A null limit means "back to the rank default".</summary>
     public record Choice(int? Food, int? Drink);
 
-    private bool _useFood;
-    private bool _useDrink;
-    private int _food;
-    private int _drink;
+    private bool _ownFood;
+    private bool _ownDrink;
+    private int? _food;
+    private int? _drink;
+    private string? _problem;
+
+    private string Otherwise => $"Sonst gilt das Limit für {RankDisplay.Name(Status.Rank)}.";
+
+    private bool Changed => _ownFood != Status.FoodIsOverride || _ownDrink != Status.DrinkIsOverride
+        || (_ownFood && _food != Status.FoodLimit) || (_ownDrink && _drink != Status.DrinkLimit);
 
     protected override void OnInitialized()
     {
-        _useFood = Status.FoodIsOverride;
-        _useDrink = Status.DrinkIsOverride;
-        _food = Status.FoodLimit;
-        _drink = Status.DrinkLimit;
+        (_ownFood, _ownDrink) = (Status.FoodIsOverride, Status.DrinkIsOverride);
+        (_food, _drink) = (Status.FoodLimit, Status.DrinkLimit);
     }
 
-    private void Confirm()
-        => MudDialog.Close(DialogResult.Ok(new Choice(
-            _useFood ? Math.Max(0, _food) : null,
-            _useDrink ? Math.Max(0, _drink) : null)));
+    private Task<bool> Confirm()
+    {
+        _problem = (_ownFood && _food is null) || (_ownDrink && _drink is null) ? "Trag eine Zahl ein, auch wenn es null ist." : null;
+        if (_problem is null)
+        {
+            Chosen(new Choice(_ownFood ? Math.Max(0, _food!.Value) : null, _ownDrink ? Math.Max(0, _drink!.Value) : null));
+        }
+        return Task.FromResult(_problem is null);
+    }
 
     /// <summary>Asks for the individual limits; returns null when cancelled.</summary>
     public static async Task<Choice?> ShowAsync(IDialogService dialog, FoodLimitStatus status)
     {
+        Choice? chosen = null;
         var parameters = new DialogParameters<FoodLimitOverrideDialog>
         {
             { x => x.Status, status },
+            { x => x.Chosen, choice => chosen = choice },
         };
-        var reference = await dialog.ShowAsync<FoodLimitOverrideDialog>($"Wochenlimits von {status.Codename}", parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: Choice choice } ? choice : null;
+        var reference = await dialog.ShowAsync<FoodLimitOverrideDialog>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? chosen : null;
     }
 }

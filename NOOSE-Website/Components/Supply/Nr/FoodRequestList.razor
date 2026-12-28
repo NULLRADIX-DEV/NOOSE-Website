@@ -1,0 +1,61 @@
+@* Every food request, what waits first. Leadership and read-only supervision only. *@
+@using NOOSE_Website.Navigation.Shell
+@inject IFoodService FoodRequests
+@inject IMentionService Mentions
+
+@if (_rows is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="FoodRequestDisplay" TFilter="FoodFilter" TExtras="FoodRequestDisplay" Kind="_kind" Title="Wer braucht etwas zu essen?"
+                    Placeholder="Agent, Position oder Aktenzeichen" FirstText="Noch hat niemand etwas angefordert." Pages="Pages">
+        <Lead>@FoodRows.Sentence(_rows)</Lead>
+        <Actions Context="list" />
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private MemoryListKind<FoodRequestDisplay, FoodFilter> _kind = default!;
+    private IReadOnlyList<FoodRequestDisplay>? _rows;
+    // justifications with their names, by request
+    private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
+
+    private IReadOnlyList<FoodRequestDisplay> Rows => _rows ?? [];
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<FoodRequestDisplay, FoodFilter>
+    {
+        EntityType = nameof(FoodRequest),
+        Plural = "Anforderungen",
+        NoneFound = "Dazu gibt es keine Anforderung",
+        Nothing = () => Rows.Count > 0 ? null : ("Noch keine Anforderung", "Hier steht, was angefordert wird."),
+        Orders = FoodRows.Orders,
+        Everything = new(),
+        Presets = FoodRows.Presets,
+        Pairs = filter => [("status", filter.Status?.ToString())],
+        Read = query => new(QueryState.ReadEnum<FoodRequestStatus>(query, "status")),
+        Source = (filter, search, order, _) => Task.FromResult(FoodRows.Ordered(Rows.Where(r => FoodRows.Matches(r, filter, search)), order)),
+        Prepare = ReadReasonsAsync,
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(FoodRows.Presets.ToDictionary(p => p.Key,
+            p => Rows.Count(r => FoodRows.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+        Id = row => row.Request.Id,
+        View = (row, order) => FoodRows.View(row, order, _reasons.GetValueOrDefault(row.Request.Id), DateTime.UtcNow),
+    };
+
+    protected override async Task OnInitializedAsync() => _rows = await FoodRequests.GetVisibleAsync(null, User);
+
+    private async Task ReadReasonsAsync(IReadOnlyList<FoodRequestDisplay> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var fresh = page.Where(r => !_reasons.ContainsKey(r.Request.Id)).ToList();
+        var texts = await MentionWords.ReadAsync(Mentions, fresh.Select(r => r.Request.Justification).ToList(), scope, cancellationToken);
+        for (var i = 0; i < fresh.Count; i++)
+        {
+            _reasons[fresh[i].Request.Id] = texts[i];
+        }
+    }
+}
