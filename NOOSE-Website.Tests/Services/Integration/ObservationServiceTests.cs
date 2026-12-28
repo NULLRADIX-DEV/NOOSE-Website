@@ -294,6 +294,26 @@ public sealed class ObservationServiceTests
         await threat.Received(1).NewCalculatePersonScoreAsync("p1");
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, null)]
+    public async Task CreateAsync_RemembersWhetherTheEndHasATime(bool ended, bool hasTime, bool? stored)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1"));
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        var obs = await svc.CreateAsync("p1", new ObservationInput { Start = T0, End = ended ? T0.AddHours(1) : null, EndHasTime = hasTime }, Leader());
+
+        using var check = ctx.NewContext();
+        Assert.Equal(stored, (await check.Observations.SingleAsync(o => o.Id == obs.Id)).EndHasTime);
+    }
+
     [Fact]
     public async Task CreateAsync_NullsOrgType_WhenOrgIdMissing()
     {

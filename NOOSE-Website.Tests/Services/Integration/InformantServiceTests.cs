@@ -449,6 +449,27 @@ public sealed class InformantServiceTests
     }
 
     [Fact]
+    public async Task AMeetingKeepsItsTime_AndAnOldOneOnlyItsDay()
+    {
+        using var ctx = new SqliteTestContext();
+        var id = await SeedAsync(ctx, "handler1");
+        var svc = Svc(ctx);
+        var at = new DateTime(2026, 3, 1, 17, 20, 0, DateTimeKind.Utc);
+        await svc.AddMeetingAsync(id, new InformantMeetingInput(at, "Hafen", null), Junior());
+        await svc.AddMeetingAsync(id, new InformantMeetingInput(at.AddDays(1), "Kino", null, HasTime: false), Junior());
+        using (var db = ctx.NewContext())
+        {
+            db.InformantMeetings.Add(new InformantMeeting { InformantId = id, MeetingDate = at.Date.AddDays(-9), Location = "Park" });
+            db.SaveChanges();
+        }
+
+        var meetings = await svc.GetMeetingsAsync(id, Junior());
+
+        Assert.Equal(["Hafen"], meetings.Where(m => m.HasTime).Select(m => m.Location));
+        Assert.Equal(3, meetings.Count);
+    }
+
+    [Fact]
     public async Task Update_IsAllowedForANonHandlerAgent()
     {
         using var ctx = new SqliteTestContext();

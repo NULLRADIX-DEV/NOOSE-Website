@@ -19,7 +19,7 @@ public static class NrPages
         "Components/People/Nr/PersonOverview.razor", "Components/People/Nr/PersonSectionView.razor",
         "Components/Common/Nr/RecordSearchView.razor", "Components/Common/Nr/CompromisedNotice.razor", "Components/Common/Nr/NoteSheet.razor",
         "Components/Common/Nr/FieldSheet.razor", "Components/Common/Nr/RecordOverview.razor",
-        "Components/Common/Nr/SectionPage.razor",
+        "Components/Common/Nr/SectionPage.razor", "Components/Common/Nr/MarkedThumb.razor", "Components/Common/Nr/MarkedPrint.razor",
         "Components/People/Nr/PersonDetailsSection.razor",
         "Components/People/Nr/PersonThingSheet.razor",
         "Components/People/Nr/PersonLookSection.razor",
