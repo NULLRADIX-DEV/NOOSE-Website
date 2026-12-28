@@ -179,14 +179,16 @@ else
     // never read for the search, or not read this time
     private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
         => links.Where(l => Kind.NeverSearched.Contains(l.Slug)
+                || (l.Slug == Kind.LinkSection && _data.Failed.Contains("links"))
                 || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
             .Select(l => l.Name)
             .ToList();
 
-    // the load behind each shared section's entries
+    // the load behind each section's entries
     private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
     {
         ["historie"] = "timeline", ["kommentare"] = "notes", ["wiedervorlagen"] = "followups", ["quellen"] = "sources",
+        ["agents"] = "agents", ["aktivitaet"] = "sightings",
     };
 
     private RenderFragment Notices(OrgHead head) => __builder =>
