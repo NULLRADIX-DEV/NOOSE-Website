@@ -10,6 +10,7 @@ import { PERSONAL } from './personal-bilder.js';
 import { PRUEFUNG } from './pruef-bilder.js';
 import { SUCHE } from './such-bilder.js';
 import { GELD } from './geld-bilder.js';
+import { LEITUNG } from './leitung-bilder.js';
 import { network } from './netz.js';
 
 const KNOT = '{"kind":"knoten"}';
@@ -64,6 +65,7 @@ const STATISTICS = {
     ...PRUEFUNG,
     ...SUCHE,
     ...GELD,
+    ...LEITUNG,
 };
 
 function read(json) {
