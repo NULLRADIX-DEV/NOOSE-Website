@@ -27,7 +27,13 @@
     /// <summary>"Genauer filtern"; the button is left out without a handler.</summary>
     [Parameter] public EventCallback OpenDetailed { get; set; }
 
+    /// <summary>The filters as they stand in the address; those of a choice of one's own are counted.</summary>
+    [Parameter] public IEnumerable<(string Name, string? Value)> Details { get; set; } = [];
+
     [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    // a named choice says itself what it filters
+    private int DetailCount => Preset == CustomKey ? Details.Count(d => !string.IsNullOrEmpty(d.Value) && d.Name is not ("q" or "ordnung")) : 0;
 
     // a single page is no choice
     private IReadOnlyList<SideBlock> Siblings
@@ -48,7 +54,7 @@
     protected override void OnParametersSet()
     {
         // publishing redraws the layout, so only on a change
-        var state = $"{string.Join('|', Pages.Concat(Blocks.SelectMany(b => b.Links)))}\n{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}";
+        var state = $"{string.Join('|', Pages.Concat(Blocks.SelectMany(b => b.Links)))}\n{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}\n{DetailCount}";
         if (state == _shown)
         {
             return;
@@ -87,10 +93,6 @@
                 {
                     <li><button type="button" aria-pressed="true" @onclick="OpenDetailed"><span>Eigene Auswahl</span></button></li>
                 }
-                @if (OpenDetailed.HasDelegate)
-                {
-                    <li><button type="button" @onclick="OpenDetailed"><span>Genauer filtern</span></button></li>
-                }
             </ul>
         </section>
         @if (Orders.Count > 1)
@@ -108,6 +110,18 @@
                         </li>
                     }
                 </ul>
+            </section>
+        }
+        @if (OpenDetailed.HasDelegate)
+        {
+            <section class="wahl genauer">
+                <button type="button" @onclick="OpenDetailed">
+                    Genauer filtern
+                    @if (DetailCount > 0)
+                    {
+                        <b>@DetailCount<span class="visually-hidden"> gesetzt</span></b>
+                    }
+                </button>
             </section>
         }
     };

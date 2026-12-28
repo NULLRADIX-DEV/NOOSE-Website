@@ -94,7 +94,7 @@
                     {
                         <li @key="kind.Category">
                             <button type="button" aria-pressed="@Pressed(Facet == kind.Category)" @onclick="() => FacetChanged.InvokeAsync(kind.Category)">
-                                <span>@kind.Display</span>
+                                <span>@SearchLines.SideName(kind.Display)</span>
                                 <b>@($"{kind.Hit.Count}{(kind.Capped ? "+" : null)}")</b>
                             </button>
                         </li>

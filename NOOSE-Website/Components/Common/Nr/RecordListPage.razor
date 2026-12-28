@@ -23,7 +23,7 @@
 }
 
 <ListFilters Pages="Pages" Blocks="Blocks" Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
-             OrderChanged="OrderAsync" OpenDetailed="Detailed" />
+             OrderChanged="OrderAsync" OpenDetailed="Detailed" Details="Kind.FilterPairs(_filter).Except(Kind.FilterPairs(Kind.Everything))" />
 
 <RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
             QueryKey="@($"{_filter}|{Version}")" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" Beside="Beside" />

@@ -29,7 +29,7 @@
 </ListHead>
 
 <ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="OperationListOrders.All" Order="@_order"
-             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
+             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" Details="FilterState" />
 
 <RecordRows TRow="OperationListRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="OperationListOrders.Sorts(_order)"
             QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />

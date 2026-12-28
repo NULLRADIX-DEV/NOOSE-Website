@@ -29,9 +29,9 @@ public static class OperationListPresets
     private static readonly IReadOnlyList<FilterPreset<OperationListFilter>> Everything =
     [
         new(All, "Alle Operationen", new()),
-        new("laeuft", "Alles, was geplant ist oder läuft", new(Phase: OperationPhase.Open)),
+        new("laeuft", "Geplant oder läuft", new(Phase: OperationPhase.Open)),
         new("meine", "Nur meine Operationen", new(Mine: true), InternalOnly: true),
-        new("fertig", "Alles Abgeschlossene", new(Phase: OperationPhase.Closed)),
+        new("fertig", "Abgeschlossen", new(Phase: OperationPhase.Closed)),
     ];
 
     /// <summary>The presets a viewer is offered.</summary>

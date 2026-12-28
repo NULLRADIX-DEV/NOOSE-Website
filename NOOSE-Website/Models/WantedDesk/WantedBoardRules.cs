@@ -28,7 +28,7 @@ public static class WantedBoardRules
         .. ClassificationDisplay.All.Where(c => c != Classification.Unknown)
             .Select(c => new FilterPreset<WantedFilter>(c.ToString(), ClassificationDisplay.Name(c), new(c.ToString()))),
         new(Fugitive, "Nur Flüchtige", new(Fugitive)),
-        new(Manual, "Von Hand ausgeschrieben", new(Manual)),
+        new(Manual, "Von Hand", new(Manual)),
     ];
 
     public static IReadOnlyList<ListPreset> Orders { get; } =

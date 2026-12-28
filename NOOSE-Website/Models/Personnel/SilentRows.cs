@@ -25,7 +25,7 @@ public static class SilentRows
     public static IReadOnlyList<ListPreset> Orders { get; } =
     [
         new(ByDays, "Die stillsten zuerst"), new(StaffRows.ByName, "Nach Codename"), new(StaffRows.ByRank, "Nach Dienstgrad"),
-        new("zeichen", "Nach letztem Lebenszeichen"),
+        new("zeichen", "Letztes Lebenszeichen"),
     ];
 
     public static bool Matches(InactivityRow row, SilentFilter filter, string? search)

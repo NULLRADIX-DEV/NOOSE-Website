@@ -27,7 +27,7 @@
 </ListHead>
 
 <ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="PersonListOrders.All" Order="@_order"
-             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
+             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" Details="FilterState" />
 
 <RecordRows TRow="PersonListRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="PersonListOrders.Sorts(_order)"
             QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />

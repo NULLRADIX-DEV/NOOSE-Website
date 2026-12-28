@@ -37,7 +37,7 @@ public static class AbductionRules
         new("alle", "Alle", new()),
         new("gefangen", "In Gefangenschaft", new(Held: true)),
         new("abfluss", "Mit Abfluss", new(Leaked: true)),
-        new("offen", "Akten noch kompromittiert", new(Open: true)),
+        new("offen", "Noch kompromittiert", new(Open: true)),
     ];
 
     public static IReadOnlyList<ListPreset> Orders { get; } =

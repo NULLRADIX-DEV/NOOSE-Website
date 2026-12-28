@@ -50,6 +50,19 @@ public static class SearchLines
     /// <summary>Characters kept on each side of the match in a row.</summary>
     public const int Around = 38;
 
+    /// <summary>A kind of hits as the narrow side list says it.</summary>
+    public static string SideName(string plural) => plural switch
+    {
+        "Öffentliche Ausschreibungen" => "Ausschreibungen",
+        "Öffentliche Fraktionsprofile" => "Fraktionsprofile",
+        "Öffentliche Lageberichte" => "Öffentl. Lageberichte",
+        "Öffentliche Warnungen" => "Öffentl. Warnungen",
+        "Verpflegungsanforderungen" => "Verpflegung",
+        "Gegenaufklärungs-Regeln" => "Gegenaufklärung",
+        "Bewerbungs-Nachrichten" => "Bewerbungspost",
+        _ => plural,
+    };
+
     /// <summary>Every shown hit, the best first; one kind keeps the order of its own search.</summary>
     /// <param name="fresh">Keys a watched search reported.</param>
     public static IReadOnlyList<SearchLine> Of(SearchResults results, string? facet, string? query, IReadOnlySet<string> fresh)

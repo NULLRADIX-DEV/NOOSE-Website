@@ -20,7 +20,7 @@
 </ListHead>
 
 <ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="ApplicationListRules.Orders" Order="@_order"
-             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
+             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" Details="FilterState" />
 
 <RecordRows @ref="_rows" TRow="Bewerbung" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Sorts"
             QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />

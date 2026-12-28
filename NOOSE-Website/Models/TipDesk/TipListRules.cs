@@ -21,7 +21,7 @@ public static class TipListRules
         new("alle", "Alle", new()),
         new("meine", "Nur meine", new(Mine: true)),
         new("ergreifung", "Nur Ergreifungen", new(Captures: true)),
-        new("zusammen", "Dubletten zusammengefasst", new(Collapsed: true)),
+        new("zusammen", "Ohne Dubletten", new(Collapsed: true)),
     ];
 
     public static IReadOnlyList<ListPreset> Orders { get; } = [new(DefaultOrder, "Dringendste zuerst"), new("neu", "Die neuesten zuerst")];
