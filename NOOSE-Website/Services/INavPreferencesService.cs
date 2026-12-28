@@ -89,6 +89,9 @@ public interface INavPreferencesService
     /// <summary>Remembers table or board on the personnel page and how the board groups its columns.</summary>
     Task SetPersonnelViewAsync(string agentId, bool asList, PersonnelBoardGrouping grouping, CancellationToken cancellationToken = default);
 
+    /// <summary>Remembers list or room of the evidence store.</summary>
+    Task SetEvidenceViewAsync(string agentId, bool asList, CancellationToken cancellationToken = default);
+
     /// <summary>Records a look at "Meine Schicht" and returns where its "since your last visit" block starts.</summary>
     Task<ShiftWindow> StampShiftVisitAsync(string agentId, DateTime nowUtc, CancellationToken cancellationToken = default);
 

@@ -1,0 +1,276 @@
+@* The evidence store as a room one walks through: the drawing takes the stage, the names of shelves and items stand beside
+   it as links. The drawing only presses these links, so it shows and does nothing the names do not. *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.Records
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+@inject IEvidenceService Evidence
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (_rows is null)
+{
+    <section class="kapitel seite netzseite kammerseite" aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else
+{
+    <ListFilters Pages="EvidenceRoomSections.Pages(false)" Presets="_presets" Preset="@(_zero ? "alle" : "vorraetig")" PresetChanged="PickPreset" />
+
+    <section class="kapitel seite netzseite kammerseite" data-k="0" data-kammer="@_drawing" data-stand="@_state"
+             data-ersatz="@EvidenceVault.ListAddress(Here)">
+        @if (_item is { } item)
+        {
+            <a class="leise zurueck" data-kammer-zurueck="true" href="@EvidenceVault.Address(new(_shelf!.Key, ShowZero: _zero))">Zurück zu @_shelf.Name</a>
+            <h1 class="mittel lang">@item.Item.Name</h1>
+            <p class="kern">@EvidenceRecords.Sentence(item, _moves)</p>
+            <div class="ding" aria-busy="@(_moves is null ? "true" : null)">
+                @if (RecordEntries.Plain(item.Item.Description, DescriptionShown) is { } description)
+                {
+                    <p class="muted">@description</p>
+                }
+                <FactGrid Facts="Facts(item)" />
+                @if (item.HasImage)
+                {
+                    <button type="button" class="bild" data-gross="true" data-szene="@EvidenceRecords.Picture(item).ToAttribute()" aria-label="Bild groß zeigen">
+                        <img src="@EvidenceRoomSections.ImageAddress(item.Item.Id)" alt="@item.Item.Name" data-ding-bild="true" @key="item.Item.Id" />
+                    </button>
+                }
+                <div class="taten">
+                    @if (_mayWrite)
+                    {
+                        <a class="knopf" href="@($"/asservatenkammer/eintrag/neu?{EvidenceVault.ItemKey}={Uri.EscapeDataString(item.Item.Id)}")">@(_mayWithdraw ? "Ein- oder auslagern" : "Einlagern")</a>
+                    }
+                    <a class="@(_mayWrite ? "leise" : "knopf")" href="@EvidenceRoomSections.ItemAddress(item.Item.Id)">Akte öffnen</a>
+                    <MoreMenu>
+                        <a href="@($"{EvidenceRoomSections.ItemAddress(item.Item.Id)}?tab={EvidenceRoomSections.Moves}")">Bewegungen</a>
+                        <a href="@($"{EvidenceRoomSections.ItemAddress(item.Item.Id)}?tab={EvidenceRoomSections.Notes}")">Notizen</a>
+                        <a href="@($"{EvidenceRoomSections.ItemAddress(item.Item.Id)}?tab={EvidenceRoomSections.History}")">Zeitstrahl</a>
+                        @if (_mayWrite)
+                        {
+                            <AuthorizeView Policy="@Policies.Leadership" Context="aendern">
+                                <a href="@($"{EvidenceRoomSections.ItemAddress(item.Item.Id)}/bearbeiten")">Bearbeiten</a>
+                            </AuthorizeView>
+                        }
+                    </MoreMenu>
+                </div>
+                @if (_moves is { Count: > 0 } moves)
+                {
+                    <h2 class="klein">Zuletzt bewegt</h2>
+                    <EntryList Items="EvidenceRecords.Moves(moves, item.Item.Id, MovesShown)" />
+                }
+            </div>
+        }
+        else if (_shelf is { } shelf)
+        {
+            <a class="leise zurueck" data-kammer-zurueck="true" href="@EvidenceVault.Address(new(ShowZero: _zero))">Zurück in den Raum</a>
+            <h1 class="mittel lang">@shelf.Name</h1>
+            <p class="kern">@EvidenceVault.Sentence(shelf)</p>
+            <ul class="eintraege" aria-label="Gegenstände im Regal">@Things(shelf.Items)</ul>
+        }
+        else
+        {
+            <h1 class="mittel">Was liegt in der Kammer?</h1>
+            <p class="kern">@(_hits is null ? EvidenceStock.Sentence(_rows) : EvidenceVault.Found(_hits.Count))</p>
+            <div class="suche">
+                <label class="visually-hidden" for="q">Suche</label>
+                <input class="feld" id="q" type="search" autocomplete="off" placeholder="Gegenstand suchen"
+                       @bind="_search" @bind:event="oninput" @bind:after="SearchAsync" />
+            </div>
+            @if (_hits is not null)
+            {
+                <ul class="eintraege" aria-label="Treffer">@Things(_hits)</ul>
+            }
+            else if (_shelves.Count > 0)
+            {
+                <ul class="eintraege" aria-label="Regale">
+                    @foreach (var row in _shelves)
+                    {
+                        <li @key="row.Key">
+                            <a class="eintrag" data-regal="@row.Key" href="@EvidenceVault.Address(new(row.Key, ShowZero: _zero))">
+                                <span class="t">@row.Name</span>
+                                <span class="m">@row.Items.Count<span class="visually-hidden"> @(row.Items.Count == 1 ? "Gegenstand" : "Gegenstände")</span></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (_rows.Count == 0)
+            {
+                <p class="muted">Erfasse den ersten Eintrag. Neue Gegenstände legt er selbst an.</p>
+            }
+            <p class="muted kasse">Schwarzgeld und Grüngeld bucht die <a href="/kasse">Kasse</a>.</p>
+        }
+    </section>
+
+    <div class="netz-fuss">
+        <div class="netz-griffe">
+            @if (ToList.HasDelegate)
+            {
+                <button type="button" class="leise" @onclick="() => ToList.InvokeAsync(Here)">Als Liste</button>
+            }
+            <EvidenceStockTools Quiet="true" Category="@EvidenceStock.CategoryOf(_shelf?.Key)" Empty="@(_rows.Count == 0)" Changed="ReloadAsync" />
+        </div>
+    </div>
+}
+
+@code {
+    private const int DescriptionShown = 200;
+    private const int MovesShown = 3;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    /// <summary>Shelf, item and search of the address.</summary>
+    [Parameter, EditorRequired] public VaultSpot At { get; set; } = new();
+
+    /// <summary>Opens the list in place of the room.</summary>
+    [Parameter] public EventCallback<VaultSpot> ToList { get; set; }
+
+    private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(250));
+    private IDisposable? _stage;
+    private ClaimsPrincipal _user = new();
+    private bool _mayWrite;
+    private bool _mayWithdraw;
+
+    private List<EvidenceItemDisplay>? _rows;
+    private IReadOnlyList<ListPreset> _presets = [];
+    private IReadOnlyList<VaultShelf> _shelves = [];
+    private string _drawing = string.Empty;
+    private string _state = string.Empty;
+
+    private VaultSpot? _taken;
+    private string? _address;
+    private bool _zero;
+    private string _search = string.Empty;
+    private VaultShelf? _shelf;
+    private EvidenceItemDisplay? _item;
+    private IReadOnlyList<EvidenceItemDisplay>? _hits;
+
+    // the moves of the item on show
+    private string? _movesOf;
+    private List<EvidenceEntryDisplay>? _moves;
+
+    private VaultSpot Here => new(_shelf?.Key, _item?.Item.Id, _search.TrimToNull(), _zero);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _stage = Shell?.UseLargeStage();
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayWrite();
+        _mayWithdraw = _user.MayEvidenceWithdraw();
+        await ReloadAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // typing rewrites the address without telling, so only a real step counts
+        if (_taken == At && _address == Nav.Uri)
+        {
+            return;
+        }
+        (_taken, _address) = (At, Nav.Uri);
+        (_zero, _search) = (At.ShowZero, At.Search ?? string.Empty);
+        if (_rows is not null)
+        {
+            Arrange();
+            await LoadMovesAsync();
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        var rows = await Evidence.GetItemsAsync();
+        _rows = rows;
+        _presets = EvidenceStock.Presets
+            .Select(p => new ListPreset(p.Key, p.Label, rows.Count(r => EvidenceStock.Matches(r, p.Filter, null)))).ToList();
+        _movesOf = null;
+        Arrange();
+        await LoadMovesAsync();
+    }
+
+    private void Arrange()
+    {
+        var rows = _rows!;
+        // a link to an item that ran out opens its shelf with the empty ones
+        _zero |= rows.Any(r => r.Item.Id == At.Item && r.OnHand == 0);
+        _shelves = EvidenceVault.Arrange(rows, _zero);
+        _item = _shelves.SelectMany(s => s.Items).FirstOrDefault(r => r.Item.Id == At.Item);
+        _shelf = _item is { } item ? EvidenceVault.ShelfOf(_shelves, item.Item.Id) : EvidenceVault.Find(_shelves, At.Shelf);
+        _drawing = EvidenceVault.Drawing(_shelves);
+        Look();
+    }
+
+    private void Look()
+    {
+        _hits = _shelf is null && !string.IsNullOrWhiteSpace(_search) ? EvidenceVault.Hits(_shelves, _search) : null;
+        _state = EvidenceVault.State(_shelf, _item, _hits);
+    }
+
+    // the same read as the page of the item, once per item
+    private async Task LoadMovesAsync()
+    {
+        if (_item?.Item.Id is not { } id)
+        {
+            (_movesOf, _moves) = (null, null);
+            return;
+        }
+        if (_movesOf == id)
+        {
+            return;
+        }
+        (_movesOf, _moves) = (id, null);
+        // circuit only
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+        var moves = await Evidence.GetEntriesForItemAsync(id, ViewerScope.From(_user));
+        if (_movesOf == id)
+        {
+            _moves = moves;
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        var token = _debounce.Begin();
+        if (!await _debounce.WaitAsync(token))
+        {
+            return;
+        }
+        Look();
+        await QueryState.WriteAsync(JS, Nav, (EvidenceVault.ViewKey, EvidenceVault.RoomView), ("q", _search));
+    }
+
+    private void PickPreset(string key)
+        => Nav.NavigateTo(EvidenceVault.Address(new(_shelf?.Key, ShowZero: key == "alle")));
+
+    private IReadOnlyList<FactView> Facts(EvidenceItemDisplay item)
+        => EvidenceRecords.Origin(_moves) is { } origin
+            ? [.. EvidenceRecords.Facts(item, _moves), origin]
+            : EvidenceRecords.Facts(item, _moves);
+
+    private RenderFragment Things(IReadOnlyList<EvidenceItemDisplay> items) => __builder =>
+    {
+        foreach (var row in items)
+        {
+            var shelf = EvidenceStock.CategoryKey(row.Item.Category.TrimToNull() ?? EvidenceCategories.None);
+            <li @key="row.Item.Id">
+                <a class="eintrag @(row.OnHand == 0 ? "leer" : null)" data-ding="@row.Item.Id" href="@EvidenceVault.Address(new(shelf, row.Item.Id, ShowZero: _zero))">
+                    <span class="t">@row.Item.Name</span>
+                    <span class="m @(row.OnHand < 0 ? "alarm" : null)">@EvidenceVault.Amount(row)<span class="visually-hidden"> @(row.OnHand == 0 ? null : "Stück")</span></span>
+                </a>
+            </li>
+        }
+    };
+
+    public void Dispose()
+    {
+        _debounce.Dispose();
+        _stage?.Dispose();
+    }
+}

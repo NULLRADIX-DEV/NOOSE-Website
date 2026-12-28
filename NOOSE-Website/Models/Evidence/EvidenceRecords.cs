@@ -55,6 +55,7 @@ public static class EvidenceRecords
     {
         var stock = item.OnHand switch
         {
+            1 => "Ein Stück liegt in der Kammer.",
             > 0 => $"{item.OnHand} Stück liegen in der Kammer.",
             0 => "Gerade liegt nichts davon in der Kammer.",
             _ => $"Der Bestand steht bei {item.OnHand}, es wurde mehr entnommen als eingelagert.",
@@ -73,6 +74,12 @@ public static class EvidenceRecords
             new("Zuletzt bewegt", last is null ? null : Moment(last.Entry.Timestamp)),
         ];
     }
+
+    /// <summary>Who brought it in last, as the service names them to this viewer.</summary>
+    public static FactView? Origin(IReadOnlyList<EvidenceEntryDisplay>? moves)
+        => moves?.Where(m => m.Entry.Type == EvidenceEntryType.Deposit).OrderByDescending(m => m.Entry.Timestamp).FirstOrDefault() is { } last
+            ? new FactView("Zuletzt von", last.OwnerDisplay, Href: last.OwnerHref)
+            : null;
 
     /// <summary>Newest first, on the path while it is short.</summary>
     public static List<EntryView> Moves(IReadOnlyList<EvidenceEntryDisplay> moves, string itemId, int take = int.MaxValue)

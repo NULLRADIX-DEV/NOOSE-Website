@@ -89,6 +89,12 @@ public sealed class NavPreferences
     /// <summary>Column choice of the personnel board, by grouping name; null groups by rank.</summary>
     public string? PersonnelGrouping { get; set; }
 
+    /// <summary>Evidence store: <see cref="EvidenceListView"/> for the list, null for the room.</summary>
+    public string? EvidenceView { get; set; }
+
+    /// <summary>Value of <see cref="EvidenceView"/> for the list.</summary>
+    public const string EvidenceListView = "liste";
+
     /// <summary>Notification categories that arrive already read, by <see cref="Enums.NotificationType"/> name.</summary>
     /// <remarks>
     /// Names rather than numbers, so a renumbered enum cannot silently mute a different category. Only what

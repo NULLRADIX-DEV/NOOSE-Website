@@ -1,7 +1,10 @@
 @page "/asservatenkammer"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Components.Evidence.Nr
+@using NOOSE_Website.Models.Navigation
 @inject NavigationManager Nav
+@inject INavPreferencesService NavPrefs
+@inject IBrowserViewportService Viewport
 
 <PageTitle>Asservatenkammer · FIB</PageTitle>
 
@@ -9,13 +12,68 @@
 {
     <EvidenceLedgerList />
 }
+else if (Room is null)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else if (Room == true)
+{
+    <EvidenceRoom At="Place" ToList="ToListAsync" />
+}
 else
 {
-    <EvidenceStockList />
+    <EvidenceStockList ToRoom="ToRoomAsync" />
 }
 
 @code {
+    // 56rem, where the style sheet turns to the phone
+    private const int PhoneWidth = 896;
+
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = EvidenceVault.ViewKey)] public string? View { get; set; }
+    [SupplyParameterFromQuery(Name = EvidenceVault.ShelfKey)] public string? Shelf { get; set; }
+    [SupplyParameterFromQuery(Name = EvidenceVault.ItemKey)] public string? Item { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "leere")] public string? Zero { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private string? _agentId;
+    private bool _keepsList;
+    private bool _known;
+    private bool? _phone;
+
+    private bool? Room => _known ? EvidenceVault.ShowsRoom(View, Shelf is not null || Item is not null, _keepsList, _phone) : null;
+
+    private VaultSpot Place => new(Shelf, Item, Search, Zero == "1");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _agentId = (await AuthStateTask).User.GetAgentId();
+        try
+        {
+            _keepsList = !string.IsNullOrEmpty(_agentId)
+                && (await NavPrefs.GetAsync(_agentId)).EvidenceView == NavPreferences.EvidenceListView;
+        }
+        catch
+        {
+            /* best effort */
+        }
+        _known = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        _phone = await IsPhoneAsync();
+        StateHasChanged();
+    }
 
     protected override void OnParametersSet()
     {
@@ -23,6 +81,48 @@ else
         if (Tab == EvidenceRoomSections.TrashTab)
         {
             Nav.NavigateTo("/papierkorb?tab=asservate-items", replace: true);
+        }
+    }
+
+    private async Task<bool> IsPhoneAsync()
+    {
+        try
+        {
+            return (await Viewport.GetCurrentBrowserWindowSizeAsync()).Width is > 0 and <= PhoneWidth;
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    private async Task ToListAsync(VaultSpot at)
+    {
+        await KeepAsync(asList: true);
+        Nav.NavigateTo(EvidenceVault.ListAddress(at), replace: true);
+    }
+
+    private async Task ToRoomAsync()
+    {
+        await KeepAsync(asList: false);
+        Nav.NavigateTo(EvidenceVault.Address(new()), replace: true);
+    }
+
+    // a phone starts with the list whatever was chosen, so a tap there changes nothing for the desk
+    private async Task KeepAsync(bool asList)
+    {
+        if (string.IsNullOrEmpty(_agentId) || _phone == true)
+        {
+            return;
+        }
+        _keepsList = asList;
+        try
+        {
+            await NavPrefs.SetEvidenceViewAsync(_agentId, asList);
+        }
+        catch
+        {
+            /* best effort */
         }
     }
 }

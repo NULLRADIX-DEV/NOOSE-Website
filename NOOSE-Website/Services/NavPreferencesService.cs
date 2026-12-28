@@ -434,6 +434,9 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             p.PersonnelGrouping = grouping.ToString();
         }, cancellationToken, notify: false);
 
+    public Task SetEvidenceViewAsync(string agentId, bool asList, CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p => p.EvidenceView = asList ? NavPreferences.EvidenceListView : null, cancellationToken, notify: false);
+
     // inside the writer lock: the stamp reads and moves the visit in one step
     public async Task<ShiftWindow> StampShiftVisitAsync(string agentId, DateTime nowUtc,
         CancellationToken cancellationToken = default)
