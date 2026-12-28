@@ -1,0 +1,40 @@
+@* The points of one answer: a button each while they are few, else a number. *@
+
+<span class="noten" role="group" aria-label="Punkte für Frage @Number">
+    @if (Item.Points <= ButtonLimit)
+    {
+        @for (var i = 0; i <= Item.Points; i++)
+        {
+            var points = i;
+            <button type="button" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
+                    @onclick="() => SetAsync(points)">@points</button>
+        }
+    }
+    else
+    {
+        <input class="feld" type="number" min="0" max="@Item.Points" value="@Item.ManualPoints" disabled="@Busy"
+               aria-label="Punkte für Frage @Number" @onchange="TypedAsync" />
+    }
+    <span class="muted small">@($"von {Item.Points} {(Item.Points == 1 ? "Punkt" : "Punkten")}")</span>
+    @if (Item.ManualPoints is not null)
+    {
+        <button type="button" class="leise" style="width:auto" disabled="@Busy" @onclick="() => SetAsync(null)">Zurücknehmen</button>
+    }
+</span>
+
+@code {
+    // more points than this and buttons stop being quicker than typing
+    private const int ButtonLimit = 10;
+
+    [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    private Task TypedAsync(ChangeEventArgs e)
+        => int.TryParse(e.Value as string, out var points)
+            ? SetAsync(Math.Clamp(points, 0, Item.Points))
+            : SetAsync(null);
+
+    private Task SetAsync(int? points) => OnSetPoints.InvokeAsync((Item.QuestionId, points));
+}

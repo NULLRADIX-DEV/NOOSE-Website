@@ -2285,42 +2285,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     }
 
 /* test editor and grading */
-.noose-tq-liste {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.noose-tq-karte,
-.noose-tg-frage {
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: 6px;
-    padding: 10px 14px 12px;
-    background: var(--mud-palette-surface);
-}
-
-.noose-tq-karte {
-    cursor: pointer;
-    transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
-}
-
-    .noose-tq-karte:hover {
-        border-color: var(--mud-palette-primary);
-        background: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface));
-    }
-
-.noose-tq-warnung {
-    border-color: var(--mud-palette-warning);
-}
-
-.noose-tq-kopf {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 32px;
-    margin-bottom: 4px;
-}
-
 .noose-tq-nummer {
     display: inline-flex;
     align-items: center;
@@ -2332,211 +2296,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     background: var(--mud-palette-action-default-hover);
     font-weight: 600;
     font-size: .8rem;
-}
-
-.noose-tq-punkte {
-    white-space: nowrap;
-}
-
-.noose-tq-frage {
-    white-space: pre-wrap;
-    font-weight: 500;
-    margin-bottom: 8px;
-}
-
-.noose-tq-optionen {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-    .noose-tq-optionen li {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        padding: 3px 8px;
-        border-radius: 4px;
-    }
-
-    .noose-tq-optionen .mud-icon-root {
-        flex: none;
-        margin-top: 2px;
-    }
-
-    .noose-tq-optionen li.noose-tq-richtig {
-        background: color-mix(in srgb, var(--mud-palette-success) 12%, transparent);
-    }
-
-.noose-tq-hinweis {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    margin-top: 8px;
-    color: var(--mud-palette-warning);
-}
-
-.noose-tq-filter {
-    display: grid;
-    grid-template-columns: minmax(200px, 1fr) minmax(160px, 220px) auto;
-    gap: 8px;
-    align-items: center;
-    margin: 12px 0;
-}
-
-.noose-tq-einstellungen {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 12px;
-}
-
-.noose-tq-paar,
-.noose-tq-raster {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.noose-tq-raster {
-    grid-template-columns: 120px 1fr 1fr auto;
-}
-
-.noose-tq-zeile {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 4px;
-    border-radius: 6px;
-    margin-bottom: 4px;
-}
-
-    .noose-tq-zeile.noose-tq-richtig {
-        background: color-mix(in srgb, var(--mud-palette-success) 12%, transparent);
-    }
-
-.noose-tq-schalter {
-    display: flex;
-    flex-direction: column;
-}
-
-.noose-tq-regel {
-    display: grid;
-    grid-template-columns: 1fr 90px auto auto;
-    gap: 8px;
-    align-items: center;
-    margin-bottom: 8px;
-}
-
-.noose-tq-einzeilig {
-    display: block;
-    max-width: 420px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.noose-tg-kopf {
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: 8px;
-    padding: 14px 16px;
-    margin-bottom: 12px;
-}
-
-.noose-tg-ergebnis {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
-.noose-tg-zahlwert {
-    font-size: 2rem;
-    font-weight: 700;
-    line-height: 1;
-}
-
-.noose-tg-balken {
-    position: relative;
-    margin: 12px 0 8px;
-}
-
-.noose-tg-grenze {
-    position: absolute;
-    top: -4px;
-    bottom: -4px;
-    width: 2px;
-    background: var(--mud-palette-text-primary);
-    opacity: .7;
-}
-
-.noose-tg-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.noose-tg-filter {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 10px;
-}
-
-.noose-tg-richtig {
-    border-color: var(--mud-palette-success);
-}
-
-.noose-tg-teilweise,
-.noose-tg-offen {
-    border-color: var(--mud-palette-warning);
-}
-
-.noose-tg-falsch {
-    border-color: var(--mud-palette-error);
-}
-
-.noose-tg-optionen li.noose-tg-treffer {
-    background: color-mix(in srgb, var(--mud-palette-success) 14%, transparent);
-}
-
-.noose-tg-optionen li.noose-tg-fehler {
-    background: color-mix(in srgb, var(--mud-palette-error) 14%, transparent);
-}
-
-.noose-tg-optionen li.noose-tg-fehlt {
-    outline: 1px dashed var(--mud-palette-success);
-    outline-offset: -1px;
-}
-
-.noose-tg-marke {
-    flex: none;
-    font-size: .75rem;
-    opacity: .8;
-}
-
-.noose-tg-antwort {
-    white-space: pre-wrap;
-    padding: 8px 12px;
-    background: var(--mud-palette-action-default-hover);
-    border-radius: 4px;
-}
-
-.noose-tg-wertung {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--mud-palette-lines-default);
-}
-
-.noose-tg-zahl {
-    max-width: 110px;
 }
 
 .noose-tg-abschluss {
@@ -3362,18 +3121,6 @@ details.noose-erklaerung > summary:focus-visible {
     }
 
 /* own test cards */
-.noose-testkarten {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-    gap: 12px;
-}
-
-    .noose-testkarten > .noose-karte {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    }
-
 .noose-testkarte-titel {
     font-weight: 600;
     font-size: 1rem;
@@ -3385,43 +3132,6 @@ details.noose-erklaerung > summary:focus-visible {
     flex-wrap: wrap;
     gap: 6px;
 }
-
-.noose-testkarte-fuss {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin-top: auto;
-}
-
-.noose-ergebnis-zahl {
-    font-size: 2.5rem;
-    font-weight: 700;
-    line-height: 1;
-}
-
-.noose-ergebnis-balken {
-    position: relative;
-    height: 8px;
-    border-radius: 4px;
-    background: var(--mud-palette-action-default-hover);
-    overflow: visible;
-}
-
-    .noose-ergebnis-balken > span {
-        position: absolute;
-        inset: 0 auto 0 0;
-        border-radius: 4px;
-        background: var(--mud-palette-primary-lighten);
-    }
-
-    .noose-ergebnis-balken > i {
-        position: absolute;
-        top: -4px;
-        bottom: -4px;
-        width: 2px;
-        background: var(--mud-palette-text-primary);
-    }
 
 /* running questionnaire */
 .noose-pruefung-navi {
@@ -4693,26 +4403,6 @@ details.noose-erklaerung > summary:focus-visible {
     .dokument-html .glossar:focus::after,
     .dokument-html .glossar:focus-visible::after {
         display: block;
-    }
-}
-
-@media screen and (max-width: 599.98px) {
-    .noose-tq-filter,
-    .noose-tq-paar,
-    .noose-tq-raster {
-        grid-template-columns: 1fr;
-    }
-
-    .noose-tq-regel {
-        grid-template-columns: 1fr 80px auto;
-    }
-
-        .noose-tq-regel > .mud-typography {
-            display: none;
-        }
-
-    .noose-tq-einzeilig {
-        max-width: 180px;
     }
 }
 

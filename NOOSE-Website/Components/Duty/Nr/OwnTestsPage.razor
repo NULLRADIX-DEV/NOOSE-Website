@@ -1,0 +1,144 @@
+@* The agent's own tests: the next one large, the finished ones as lines with their result. Never a key, never a question. *@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+@inject IAgentTestService AgentTests
+@inject AgentTestBroadcaster Broadcaster
+
+@if (Pages.Count > 1)
+{
+    <StaffSide Pages="Pages" />
+}
+
+<div class="eigene-tests" data-geladen="@(_tests is null ? "false" : "true")">
+    <Chapter View="@(new ChapterView("tests", "Meine Tests", Scene: Picture))" Number="0" Single="true" Preview="@Told">
+        <h1 class="anker mittel">Was steht an?</h1>
+        @if (_tests is not { } tests)
+        {
+            <BlankLines Count="5" />
+        }
+        else
+        {
+            <p class="kern">@(_takes ? tests.Sentence(_now) : "Dieses Konto liest nur mit und legt keine Tests ab.")</p>
+            @if (tests.Next is { } next)
+            {
+                <section class="naechstes" aria-labelledby="naechstes-wort">
+                    <h2 id="naechstes-wort">Als Nächstes <span class="@(next.HasClock || next.IsOverdue(_now) ? "alarm" : null)">@TestWords.When(next, _now)</span></h2>
+                    <p class="was">@next.TestTitle</p>
+                    <p class="muted">@OwnTests.About(next)</p>
+                    <div class="taten">
+                        <a class="knopf" href="@TestPages.Take(next.AssignmentId)">@OwnTests.Verb(next)</a>
+                    </div>
+                </section>
+            }
+            else if (TestPages.Offered(TestPages.Grading, User))
+            {
+                <div class="taten">
+                    <a class="knopf zwei" href="@TestPages.Of(TestPages.Grading)">Zur Korrektur</a>
+                </div>
+            }
+
+            @if (tests.Others.Count > 0 && tests.Done.Count > 0)
+            {
+                <div class="sichten" role="group" aria-label="Weitere Tests">
+                    <button type="button" aria-pressed="@(_finished ? "false" : "true")" @onclick="() => Choose(false)"><span data-name="Danach">Danach</span> <b>@tests.Others.Count</b></button>
+                    <button type="button" aria-pressed="@(_finished ? "true" : "false")" @onclick="() => Choose(true)"><span data-name="Abgegeben">Abgegeben</span> <b>@tests.Done.Count</b></button>
+                </div>
+            }
+            else if (_lines.Count > 0)
+            {
+                <h2 class="klein">@(tests.Others.Count > 0 ? "Danach" : "Abgegeben")</h2>
+            }
+            @if (_lines.Count > 0)
+            {
+                <ShortLines @key="@($"{_finished}:{_from}")" Items="_lines.Skip(_from).Take(OwnTests.Step).ToList()" />
+            }
+            @if (_lines.Count > OwnTests.Step)
+            {
+                <p class="weiter">
+                    @if (_from > 0)
+                    {
+                        <button type="button" class="leise" @onclick="() => _from -= OwnTests.Step">Vorige zeigen</button>
+                    }
+                    @if (_from + OwnTests.Step < _lines.Count)
+                    {
+                        <button type="button" class="leise" @onclick="() => _from += OwnTests.Step">@(_lines.Count - _from - OwnTests.Step) weitere zeigen</button>
+                    }
+                </p>
+            }
+        }
+    </Chapter>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private OwnTests? _tests;
+    private IReadOnlyList<EntryView> _lines = [];
+    private bool _takes;
+    private bool _finished;
+    private int _from;
+    private string? _me;
+    private DateTime _now = DateTime.UtcNow;
+
+    private Scene Picture => _tests?.Next is { } next ? OwnTests.Picture(next) : Scenes.Figure("haken");
+
+    private PreviewView? Told => _tests?.Next is { } next ? new PreviewView(next.TestTitle, null, [], $"{TestWords.When(next, _now)}.") : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _column = Shell?.UseColumn(ShellPageState.RecordView);
+        _me = User.GetAgentId();
+        // read-only supervision, partners and demo take no tests; the guard would refuse them
+        _takes = User.MayWrite() && User.IsInternalAgent();
+        Broadcaster.Modified += OnModified;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _now = DateTime.UtcNow;
+        _tests = _takes ? OwnTests.Of(await AgentTests.GetMineAsync(User)) : OwnTests.Empty;
+        Choose(_finished);
+    }
+
+    // the finished ones stand there alone once nothing else is open
+    private void Choose(bool finished)
+    {
+        var tests = _tests ?? OwnTests.Empty;
+        _finished = finished;
+        _from = 0;
+        _lines = finished || tests.Others.Count == 0 ? OwnTests.DoneLines(tests.Done) : OwnTests.OpenLines(tests.Others, _now);
+    }
+
+    private void OnModified(string assignmentId, string agentId)
+    {
+        if (agentId != _me)
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+            catch (Exception)
+            {
+                /* the next event or a reload shows it */
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        Broadcaster.Modified -= OnModified;
+        _column?.Dispose();
+    }
+}

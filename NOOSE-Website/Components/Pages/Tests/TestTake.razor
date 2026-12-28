@@ -1,7 +1,7 @@
 @page "/tests/{AssignmentId}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Duty.Nr
 @inject IAgentTestService AgentTests
-@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject NOOSE_Website.Infrastructure.Chat.AgentTestBroadcaster Broadcaster
@@ -9,120 +9,98 @@
 
 <PageTitle>@(string.IsNullOrEmpty(Title) ? "Interner Test" : Title) · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Quiz" Title="@(string.IsNullOrEmpty(Title) ? "Interner Test" : Title)"
-            Subtitle="@Description" BackHref="/tests" />
+<RecordSide Links="Links" />
 
 @if (!_ready)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel seite" aria-busy="true">
+        <h1 class="anker mittel">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_status is null)
 {
-    <EmptyState Icon="@Icons.Material.Filled.Quiz" Title="Test nicht gefunden"
-                Text="Diese Zuweisung gibt es nicht oder sie gehört nicht dir." />
+    <SectionPage Key="test" Name="Test" Heading="Diesen Test gibt es nicht" Lead="Die Zuweisung wurde zurückgezogen oder gehört nicht dir." Scene="@Scenes.Figure("frage")">
+        <div class="taten">
+            <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
+        </div>
+    </SectionPage>
 }
 else if (Completed)
 {
     @if (_result is not null)
     {
-        <AgentTestResultCard Result="_result" />
+        <TestOutcome Result="_result" />
     }
     else
     {
-        <section class="noose-karte noose-karte-akzent" role="status">
-            <SectionHeader Title="Abgegeben" Icon="@Icons.Material.Filled.TaskAlt" />
-            <MudText Typo="Typo.body1">
+        <SectionPage Key="abgegeben" Name="Abgegeben" Heading="Abgegeben" Scene="@Scenes.Figure("haken")">
+            <p class="alias">@Title</p>
+            <p class="kern" role="status">
                 @(TimedOut
                     ? "Deine Bearbeitungszeit ist abgelaufen. Was du bis dahin eingetragen hattest, wurde automatisch abgegeben."
                     : "Du hast diesen Test abgegeben.")
-            </MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
-                Die Korrektur steht noch aus. Du bekommst eine Benachrichtigung, sobald sie abgeschlossen ist.
-            </MudText>
-        </section>
+            </p>
+            <p class="lead">Die Korrektur steht noch aus. Du bekommst eine Nachricht, sobald sie abgeschlossen ist.</p>
+            <div class="taten">
+                <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
+            </div>
+        </SectionPage>
     }
-    <MudButton Variant="Variant.Outlined" Href="/tests" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">Zu meinen Tests</MudButton>
 }
 else if (_test is null && _status is { StartedAt: null, TimeLimitMinutes: int limit })
 {
     @* the start gate: the clock starts with the click, not with a curious look at the page *@
-    <section class="noose-karte noose-karte-akzent">
-        <SectionHeader Title="Bereit zum Start" Icon="@Icons.Material.Filled.PlayCircle" />
-        <dl class="noose-kennzahlen mb-4">
-            <div><dt>Bearbeitungszeit</dt><dd>@limit Minuten</dd></div>
-            @if (_status.DueAt is { } due)
-            {
-                <div><dt>Fällig bis</dt><dd>@due.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr</dd></div>
-            }
-            @if (_status.LockedPages is { Count: > 0 } locked)
-            {
-                <div><dt>Gesperrt während des Tests</dt><dd>@locked.Count @(locked.Count == 1 ? "Seite" : "Seiten")</dd></div>
-            }
-        </dl>
-        <MudText Typo="Typo.body2" Class="mb-3">
-            Die Uhr startet, sobald du auf <b>Test jetzt starten</b> klickst, und läuft dann durchgehend weiter, auch wenn
-            du das Fenster schließt. Bei Ablauf wird automatisch abgegeben, was du bis dahin eingetragen hast.
-        </MudText>
-        @LockHint
-        <div class="d-flex flex-wrap align-center gap-2">
-            <MudButton Variant="Variant.Text" Href="/tests" StartIcon="@Icons.Material.Filled.ArrowBack">Zurück</MudButton>
-            <MudSpacer />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
-                       OnClick="StartAsync" Disabled="_busy">Test jetzt starten</MudButton>
+    <SectionPage Key="start" Name="Start" Heading="Bist du bereit?" Scene="ExamScenes.Gate(limit)">
+        <p class="alias">@Title</p>
+        @if (!string.IsNullOrWhiteSpace(Description))
+        {
+            <p class="kern">@Description</p>
+        }
+        <FactGrid Facts="Facts(limit)" />
+        <p class="lead">Die Uhr läuft, sobald du beginnst, auch wenn du das Fenster schließt. Ist die Zeit um, wird abgegeben, was du bis dahin eingetragen hast.</p>
+        @if (_status.LockedPages is { Count: > 0 } locked)
+        {
+            <p class="lead muted">Bis zur Abgabe gesperrt, auch in der Suche, für FIBI und den Discord-Bot: @string.Join(", ", locked).</p>
+        }
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            <button type="button" class="knopf" disabled="@_busy" @onclick="StartAsync">Test beginnen</button>
+            <a class="leise" href="@TestPages.Address">Später</a>
         </div>
-    </section>
+    </SectionPage>
 }
-else if (_test is null)
+else if (_test is null || _paper is null)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" role="status">
-        Dieser Test steht gerade nicht zur Bearbeitung offen. Bitte lade die Seite neu.
-    </MudAlert>
+    <SectionPage Key="test" Name="Test" Heading="Gerade geht es nicht" Lead="Dieser Test steht gerade nicht zur Bearbeitung offen. Lade die Seite neu." Scene="@Scenes.Figure("schloss")">
+        <div class="taten">
+            <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
+        </div>
+    </SectionPage>
 }
 else
 {
     @* every way off the page keeps what was typed: the back arrow, the sidebar, a link in the bell *@
     <NavigationLock OnBeforeInternalNavigation="FlushBeforeLeaveAsync" />
-    <MudText Typo="Typo.body2" Class="noose-pruefung-druckhinweis">
-        Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.
-    </MudText>
-    @LockHint
+    <TestWaySide Paper="_paper" Disabled="_expiring" LockedPages="_status?.LockedPages ?? []" OnStep="GoTo" />
+    <SectionScroll Shown="@($"{_paper.At}")" />
+    <p class="nur-druck">Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.</p>
 
-    @* bar owns autosave *@
-    <div class="noose-pruefung-leiste mb-4">
-        <span class="noose-pille">@Answered von @_test.Questions.Count beantwortet</span>
-        <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
-                           OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
-        <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:100%;{ProgressStyle.ScaleX(ProgressPercent)}")"></span></div>
-    </div>
-
-    <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
-                       Disabled="_expiring" ContainerId="@ContainerId" Changed="StateHasChanged" />
-
-    @if (_expiring)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Dense="true" role="status" Class="mt-3">
-            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-            Die Zeit ist abgelaufen. Deine Antworten werden abgegeben …
-        </MudAlert>
-    }
-
-    <div class="noose-tg-abschluss">
-        @if (OpenRequired > 0)
+    <section class="kapitel seite" id="kapitel-frage" data-k="0" data-szene="@ExamScenes.Way(_paper).ToAttribute()">
+        @* the bar owns the autosave *@
+        <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync" OnExpired="OnExpiredAsync">
+            <Look Context="clock"><TestClock View="clock" /></Look>
+        </PruefungStatusBar>
+        @if (_expiring)
         {
-            <MudIcon Icon="@Icons.Material.Filled.PendingActions" Color="Color.Warning" />
-            <MudText Typo="Typo.body2">@OpenRequired @(OpenRequired == 1 ? "Pflichtfrage ist" : "Pflichtfragen sind") noch offen.</MudText>
+            <p class="lead" role="status">Die Zeit ist abgelaufen. Deine Antworten werden abgegeben.</p>
         }
-        else
-        {
-            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
-            <MudText Typo="Typo.body2">Alle Pflichtfragen sind beantwortet.</MudText>
-        }
-        <MudSpacer />
-        <MudButton Variant="Variant.Text" OnClick="LeaveAsync" StartIcon="@Icons.Material.Filled.ArrowBack"
-                   Disabled="_expiring">Zurück</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                   OnClick="@(() => SubmitAsync(false))" Disabled="@(_busy || _expiring)">Test abgeben</MudButton>
-    </div>
+        <TestQuestionPage Paper="_paper" Watermark="@Watermark" Disabled="_expiring" Busy="_busy" Problem="@_problem" ContainerId="@ContainerId"
+                          Changed="StateHasChanged" OnStep="GoTo" OnSubmit="() => SubmitAsync(false)" />
+    </section>
 }
 
 @code {
@@ -140,7 +118,8 @@ else
     private AgentTestStatusView? _status;
     private AgentTestView? _test;
     private AgentTestResult? _result;
-    private TestQuestionnaire? _questionnaire;
+    private TestPaper? _paper;
+    private string? _problem;
     private IJSObjectReference? _module;
     private bool _guarded;
     private bool _protectionTried;
@@ -153,23 +132,21 @@ else
     /// <summary>Traceability, not prevention: a leaked screenshot points back at one agent.</summary>
     private string Watermark => $"{_user.GetCodename()} · {DateTime.Now:dd.MM.yyyy HH:mm}";
 
-    private bool IsDirty() => _questionnaire?.IsDirty() ?? false;
+    private static readonly IReadOnlyList<SectionLink> Links = [new("alle", "Meine Tests", string.Empty, string.Empty, TestPages.Address)];
 
-    // draft before ref
-    private int Answered => _questionnaire?.AnsweredCount
-        ?? _test?.Questions.Count(q => q.SavedOptionIds.Count > 0 || !string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
+    private bool IsDirty() => _paper?.Dirty ?? false;
 
-    private int OpenRequired => _questionnaire?.OpenRequiredCount
-        ?? _test?.Questions.Count(q => q.Required && q.SavedOptionIds.Count == 0 && string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
+    private IReadOnlyList<FactView> Facts(int minutes) =>
+    [
+        new("Zeit", $"{minutes} Minuten"),
+        new("Offen bis", _status?.DueAt is { } due ? MonthWords.Moment(due) : null),
+    ];
 
-    private int ProgressPercent => _test is { Questions.Count: > 0 } t ? (int)Math.Round(100.0 * Answered / t.Questions.Count) : 0;
-
-    private RenderFragment? LockHint => _status?.LockedPages is { Count: > 0 } pages
-        ? @<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3" Icon="@Icons.Material.Filled.Lock">
-              Solange der Test läuft, sind gesperrt: <b>@string.Join(", ", pages)</b>. Das gilt in jedem Tab, in der Suche,
-              für FIBI und für den Discord-Bot. Nach der Abgabe ist alles wieder offen.
-          </MudAlert>
-        : null;
+    private void GoTo(int at)
+    {
+        _problem = null;
+        _paper?.GoTo(at);
+    }
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;
 
@@ -182,7 +159,9 @@ else
         _loadedId = AssignmentId;
         _ready = false;
         _test = null;
+        _paper = null;
         _result = null;
+        _problem = null;
         _user = (await AuthStateTask).User;
         await LoadStatusAsync();
         _ready = true;
@@ -236,7 +215,13 @@ else
 
     private async Task LoadTestAsync()
     {
+        var known = _paper is null ? null : _test?.AttemptNumber;
         _test = await AgentTests.OpenAsync(AssignmentId, _user);
+        // starting reports back to this page too, and a second look at the same attempt must not drop what was typed
+        if (_test is null || _paper is null || _test.AttemptNumber != (known ?? _test.AttemptNumber))
+        {
+            _paper = _test is null ? null : new TestPaper(_test.Questions);
+        }
         _protectionTried = false;
         if (_test is { Completed: true })
         {
@@ -247,16 +232,17 @@ else
     private async Task StartAsync()
     {
         _busy = true;
+        _problem = null;
         try
         {
             await LoadTestAsync();
         }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+        catch (Exception ex)
+        {
+            _problem = ex.Message;
+        }
         _busy = false;
     }
-
-    private void OnFiveMinutes()
-        => Snackbar.Add("Noch 5 Minuten. Danach wird automatisch abgegeben.", Severity.Warning);
 
     private async Task<TestDraftResult> SaveDraftAsync()
     {
@@ -271,7 +257,7 @@ else
             }
             return result;
         }
-        _questionnaire?.MarkClean();
+        _paper?.MarkClean();
         try
         {
             result = await AgentTests.SaveDraftAsync(_test!.AssignmentId, _test.AttemptNumber, Collect(), _user);
@@ -279,7 +265,7 @@ else
         catch
         {
             // still unsaved, so the next flush must carry these edits again
-            _questionnaire?.MarkDirty();
+            _paper?.MarkDirty();
             throw;
         }
         if (result.Outcome == TestDraftOutcome.Closed)
@@ -313,8 +299,6 @@ else
     }
 
     // the navigation lock saves on the way out
-    private void LeaveAsync() => Nav.NavigateTo("/tests");
-
     private async Task FlushBeforeLeaveAsync(LocationChangingContext context)
     {
         if (_test is not null && !_expiring && IsDirty())
@@ -323,7 +307,7 @@ else
         }
     }
 
-    private List<TestAnswerInput> Collect() => _questionnaire?.Collect() ?? [];
+    private List<TestAnswerInput> Collect() => _paper?.Collect() ?? [];
 
     private async Task SubmitAsync(bool auto)
     {
@@ -331,9 +315,10 @@ else
         {
             return;
         }
-        if (!auto && _questionnaire is not null && !_questionnaire.AllRequiredAnswered())
+        _problem = null;
+        if (!auto && _paper is not null && TestWords.Missing(_paper) is { } missing)
         {
-            Snackbar.Add("Bitte beantworte alle Pflichtfragen.", Severity.Warning);
+            _problem = missing;
             return;
         }
 
@@ -357,7 +342,7 @@ else
         {
             if (!auto)
             {
-                Snackbar.Add(ex.Message, Severity.Error);
+                _problem = ex.Message;
             }
         }
         _busy = false;
@@ -370,6 +355,7 @@ else
         {
             _status = await AgentTests.GetMyStatusAsync(AssignmentId, _user) ?? _status;
             _test = null;
+            _paper = null;
         }
         catch { /* best effort */ }
         _expiring = false;
@@ -394,6 +380,7 @@ else
                 await _module.InvokeVoidAsync("freigeben", ContainerId);
             }
             await _module.InvokeVoidAsync("schuetzen", ContainerId);
+            await _module.InvokeVoidAsync("tasten", ContainerId);
             _guarded = true;
         }
         catch (JSDisconnectedException) { /* ignore */ }

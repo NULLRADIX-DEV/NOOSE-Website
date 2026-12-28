@@ -16,13 +16,14 @@ public static class DutyScenes
 
     /// <summary>The day of a local start, its hour on the ring around it.</summary>
     /// <param name="clock">False for a whole day.</param>
-    public static Scene Day(DateTime start, bool clock) => new("statistik", new Dictionary<string, object?>(StringComparer.Ordinal)
+    /// <param name="whole">What a day without an hour is called.</param>
+    public static Scene Day(DateTime start, bool clock, string whole = "Ganztägig") => new("statistik", new Dictionary<string, object?>(StringComparer.Ordinal)
     {
         ["bild"] = "tagblatt",
         ["tag"] = start.Day,
         ["minute"] = clock ? (int)start.TimeOfDay.TotalMinutes : -1,
         ["monat"] = start.ToString("MMMM", German),
-        ["zeit"] = clock ? start.ToString("HH:mm", CultureInfo.InvariantCulture) : "Ganztägig",
+        ["zeit"] = clock ? start.ToString("HH:mm", CultureInfo.InvariantCulture) : whole,
     });
 
     /// <summary>One seat per agent; numbers only, no names.</summary>

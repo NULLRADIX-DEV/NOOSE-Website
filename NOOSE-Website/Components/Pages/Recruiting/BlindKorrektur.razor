@@ -48,7 +48,7 @@ else
     <SectionPage Key="abgabe" Name="Korrektur" Heading="Wie viele Punkte gibt es dafür?" Lead="@SubmissionLead"
                  Scene="ApplicationProcess.Correction(_eval.Items.Count - _eval.OpenCount, _eval.Items.Count, closed)">
         <div data-geladen="true">
-            <TestGradingView @key="_assignment.Id" AsNr="true" Evaluation="_eval" Attempt="_assignment" CanWrite="_canWrite" Busy="_busy"
+            <TestGradingView @key="_assignment.Id" Evaluation="_eval" Attempt="_assignment" CanWrite="_canWrite" Busy="_busy"
                              OnSetPoints="@(p => RunAsync(() => TestService.SetAwardedPointsAsync(_assignment.Id, p.QuestionId, p.Points, _user)))"
                              OnComplete="@(() => RunAsync(() => TestService.CompleteGradingAsync(_assignment.Id, _user)))"
                              OnReopen="@(() => RunAsync(() => TestService.ReopenGradingAsync(_assignment.Id, _user)))" />

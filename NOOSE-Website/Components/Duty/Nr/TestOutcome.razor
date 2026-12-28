@@ -1,0 +1,17 @@
+@* An agent's own graded result: points, percent and verdict. Never which question was wrong, never the key. *@
+
+<SectionPage Key="ergebnis" Name="Ergebnis" Heading="@TestWords.Verdict(Result.Passed)" Scene="Picture">
+    <p class="alias">@Result.Title</p>
+    <p class="kern">@TestWords.Result(Result)</p>
+    <p class="lead">Korrigiert am @MonthWords.Local(Result.GradedAt).ToString("dd.MM.yyyy") um @TestWords.Time(Result.GradedAt) Uhr. Fragen dazu beantwortet die Administration Division oder die Führung.</p>
+    <div class="taten">
+        <a class="knopf zwei" href="@TestPages.Address">Zu meinen Tests</a>
+    </div>
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public AgentTestResult Result { get; set; } = default!;
+
+    // the ring holds the points, its mark the limit
+    private Scene Picture => Scenes.Ring(Result.Percent, [Result.PassPercent ?? 100], -1, $"{Result.Percent} %");
+}

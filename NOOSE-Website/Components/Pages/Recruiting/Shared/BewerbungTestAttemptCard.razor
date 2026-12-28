@@ -22,7 +22,7 @@
 }
 else if (_eval is not null)
 {
-    <TestGradingView AsNr="true" Evaluation="_eval" Attempt="Assignment" CanWrite="CanWrite" Busy="_busy"
+    <TestGradingView Evaluation="_eval" Attempt="Assignment" CanWrite="CanWrite" Busy="_busy"
                      OnSetPoints="@(p => SetPointsAsync(p.QuestionId, p.Points))"
                      OnComplete="CompleteAsync" OnReopen="ReopenAsync" />
 }

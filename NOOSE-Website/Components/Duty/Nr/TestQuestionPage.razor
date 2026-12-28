@@ -1,0 +1,171 @@
+@* One question of a running attempt at a time, and the page for handing in behind the last one. It shows what the
+   service sends to the taker and nothing about how a question is counted. The page owns saving, clock and hand-in. *@
+
+<div id="@ContainerId" class="pruefung" @oncopy:preventDefault="true" @oncut:preventDefault="true"
+     @oncontextmenu:preventDefault="true" @ondragstart:preventDefault="true">
+    <div class="wasser" aria-hidden="true">
+        @for (var i = 0; i < 40; i++)
+        {
+            <span>@Watermark</span>
+        }
+    </div>
+    @if (Paper.Current is { } q)
+    {
+        var at = Paper.At;
+        var choices = Paper.Choices(q);
+        <div @key="q.QuestionId">
+            <p class="stand">Frage @(at + 1) von @Paper.Count</p>
+            <h1 class="anker mittel frage-titel @(q.Prompt.Length > LongPrompt ? "lang" : null)" tabindex="-1" @ref="_title">@q.Prompt</h1>
+            @if (choices.Count > 0)
+            {
+                <fieldset class="antworten" disabled="@Disabled">
+                    <legend class="muted">@($"{(q.AllowMultiple ? "Mehrere Antworten möglich." : "Wähle eine Antwort.")}{(q.Required ? "" : " Freiwillig.")}")</legend>
+                    @for (var i = 0; i < choices.Count; i++)
+                    {
+                        var choice = choices[i];
+                        var number = i + 1;
+                        <label class="gruppe" @key="choice.Key">
+                            <input type="@(q.AllowMultiple ? "checkbox" : "radio")" name="antwort" data-wahl="@number" checked="@choice.Picked"
+                                   @onchange="e => PickAsync(q, choice.Key, e)" />
+                            <span class="t">@choice.Label</span>
+                            @if (number < 10)
+                            {
+                                <kbd aria-hidden="true">@number</kbd>
+                            }
+                        </label>
+                    }
+                </fieldset>
+            }
+            else
+            {
+                <label class="zeig" for="t-frei">@($"Deine Antwort{(q.Required ? "" : ", freiwillig")}")</label>
+                <textarea class="feld" id="t-frei" disabled="@Disabled" @bind="Text" @bind:event="oninput"></textarea>
+            }
+            <div class="taten">
+                <button type="button" class="knopf" data-schritt="vor" disabled="@Disabled" @onclick="() => OnStep.InvokeAsync(at + 1)">Weiter</button>
+                @if (at > 0)
+                {
+                    <button type="button" class="leise" data-schritt="zurueck" disabled="@Disabled" @onclick="() => OnStep.InvokeAsync(at - 1)">Zurück</button>
+                }
+                <button type="button" class="leise" data-merken="" disabled="@Disabled" aria-pressed="@(Paper.IsMarked(at) ? "true" : "false")" @onclick="() => MarkAsync(at)">@(Paper.IsMarked(at) ? "Gemerkt" : "Für später merken")</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div @key="@("abgabe")">
+            <p class="stand">@Paper.Answered von @Paper.Count beantwortet</p>
+            <h1 class="anker mittel" tabindex="-1" @ref="_title">Fertig?</h1>
+            <p class="kern">@TestWords.Closing(Paper)</p>
+            @if (_again.Count > 0)
+            {
+                <ShortLines Items="_again.Take(AgainLimit).Select(Again).ToList()" OnPick="i => OnStep.InvokeAsync(_again[i])" />
+                @if (_again.Count > AgainLimit)
+                {
+                    <p class="muted">@(_again.Count - AgainLimit) weitere zeigt der Weg durch die Fragen.</p>
+                }
+            }
+            @if (Problem is not null)
+            {
+                <p class="lead" role="alert">@Problem</p>
+            }
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@(Disabled || Busy)" @onclick="OnSubmit">Abgeben</button>
+                <button type="button" class="leise" data-schritt="zurueck" disabled="@Disabled" @onclick="() => OnStep.InvokeAsync(Paper.Count - 1)">Zurück</button>
+                <a class="leise ganz" href="@TestPages.Address">Später weitermachen</a>
+            </div>
+            <p class="muted">Nach der Abgabe kannst du nichts mehr ändern.</p>
+        </div>
+    }
+</div>
+
+@code {
+    // a longer question is set smaller
+    private const int LongPrompt = 110;
+    private const int AgainLimit = 5;
+
+    [Parameter, EditorRequired] public TestPaper Paper { get; set; } = default!;
+
+    /// <summary>Traceability, not prevention: a leaked screenshot points back at one person.</summary>
+    [Parameter] public string Watermark { get; set; } = string.Empty;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Why it cannot be handed in yet.</summary>
+    [Parameter] public string? Problem { get; set; }
+
+    /// <summary>Element id the script for keys and copying attaches to.</summary>
+    [Parameter, EditorRequired] public string ContainerId { get; set; } = string.Empty;
+
+    /// <summary>Raised after an answer or a mark, for the way beside the question.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Another question is wanted; the number behind the last one is the hand-in page.</summary>
+    [Parameter] public EventCallback<int> OnStep { get; set; }
+
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    private ElementReference _title;
+    private int? _shown;
+    private bool _stepped;
+    private IReadOnlyList<int> _again = [];
+
+    private string? Text
+    {
+        get => Paper.Current is { } q ? Paper.Written(q) : null;
+        set
+        {
+            if (Paper.Current is { } q)
+            {
+                Paper.Write(q, value);
+                _ = Changed.InvokeAsync();
+            }
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        _stepped |= _shown is { } shown && shown != Paper.At;
+        _shown = Paper.At;
+        _again = Paper.Closing ? Paper.OpenRequired.Union(Paper.Marked).Order().ToList() : [];
+    }
+
+    // a new question is read out; opening the page takes no focus
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_stepped)
+        {
+            return;
+        }
+        _stepped = false;
+        try
+        {
+            await _title.FocusAsync(preventScroll: true);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            /* the page still works */
+        }
+    }
+
+    private Task PickAsync(TestQuestionView q, string key, ChangeEventArgs e)
+    {
+        // a radio button reports its value, a box whether it is ticked
+        Paper.Pick(q, key, !q.AllowMultiple || e.Value is true);
+        return Changed.InvokeAsync();
+    }
+
+    private Task MarkAsync(int at)
+    {
+        Paper.ToggleMark(at);
+        return Changed.InvokeAsync();
+    }
+
+    private EntryView Again(int at)
+    {
+        var open = Paper.Questions[at].Required && !Paper.IsAnswered(at);
+        return new EntryView(Paper.Questions[at].Prompt, $"Frage {at + 1}", open ? "Offen" : "Gemerkt", Urgent: false);
+    }
+}

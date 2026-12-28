@@ -1,0 +1,141 @@
+@* The tests agents can get; one test is built on its own page. For the Administration and the supervision only. *@
+@using NOOSE_Website.Components.Recruiting.Nr
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@inject IBewerbungTestService TestService
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<RecordListPage TRow="TestCatalogRow" TFilter="TestCatalogFilter" TExtras="TestCatalogRow" Kind="_kind" Title="Was prüfen wir?"
+                Placeholder="Titel oder Beschreibung" FirstText="@(_mayWrite ? "Lege den ersten Test an." : "Hier stehen Tests, sobald jemand einen anlegt.")"
+                Pages="Pages" Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
+    <Actions Context="list">
+        @if (_mayWrite)
+        {
+            <button class="knopf" type="button" @onclick="CreateAsync">Test anlegen</button>
+        }
+    </Actions>
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private MemoryListKind<TestCatalogRow, TestCatalogFilter> _kind = default!;
+    private Task<List<TestCatalogRow>>? _tests;
+    private bool _mayWrite;
+    private int _version;
+
+    protected override void OnInitialized()
+    {
+        // mirrors RequireStaffingWrite
+        _mayWrite = User.MayStaffingWrite();
+        _kind = new MemoryListKind<TestCatalogRow, TestCatalogFilter>
+        {
+            EntityType = nameof(BewerbungTest),
+            Plural = "Tests",
+            NoneFound = "Dazu gibt es keinen Test",
+            Orders = TestCatalogRows.Orders,
+            Everything = new(),
+            Presets = TestCatalogRows.Presets,
+            Pairs = filter => [("zeigen", TestCatalogRows.KeyOf(filter))],
+            Read = query => TestCatalogRows.Read(QueryState.Read(query, "zeigen")),
+            Source = async (filter, search, order, _) => TestCatalogRows.Ordered(
+                (await RowsAsync()).Where(r => TestCatalogRows.Matches(r, filter, search)), order),
+            Counts = async () =>
+            {
+                var rows = await RowsAsync();
+                return TestCatalogRows.Presets.ToDictionary(p => p.Key, p => rows.Count(r => TestCatalogRows.Matches(r, p.Filter, null)), StringComparer.Ordinal);
+            },
+            Id = row => row.Test.Id,
+            View = (row, _) => TestCatalogRows.View(row),
+        };
+    }
+
+    // rows and numbers share one read
+    private Task<List<TestCatalogRow>> RowsAsync()
+    {
+        if (_tests is null || _tests.IsFaulted || _tests.IsCanceled)
+        {
+            _tests = ReadAsync();
+        }
+        return _tests;
+    }
+
+    private async Task<List<TestCatalogRow>> ReadAsync()
+        => (await TestService.GetCatalogAsync(User)).Where(r => TestUsageDisplay.ForAgents(r.Test.Usage)).ToList();
+
+    private void Reload()
+    {
+        _tests = null;
+        _version++;
+    }
+
+    private RenderFragment<TestCatalogRow> Tools => row => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.Test.Title}")">
+            @if (row.Test.IsActive)
+            {
+                <button type="button" @onclick="() => AssignAsync(row.Test.Id)">Zuweisen</button>
+            }
+            <a href="@($"/bewerbungs-tests/{row.Test.Id}")">Bearbeiten</a>
+            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task CreateAsync()
+    {
+        string? created = null;
+        var parameters = new DialogParameters<ApplicationNewTestSheet>
+        {
+            {
+                x => x.Save, async (title, minutes, description) =>
+                {
+                    var test = await TestService.CreateTestAsync(title, description, User);
+                    created = test.Id;
+                    await TestService.UpdateUsageAsync(test.Id, TestUsage.Intern, null, null, User);
+                    if (minutes is not null)
+                    {
+                        await TestService.UpdateTestAsync(test.Id, test.Title, test.Description, test.IsActive, test.PassPercent, minutes, User);
+                    }
+                }
+            },
+        };
+        var dialog = await DialogService.ShowAsync<ApplicationNewTestSheet>(null, parameters, FormSheet.Options);
+        await dialog.Result;
+        // created even when the time could not be set
+        if (created is not null)
+        {
+            Nav.NavigateTo($"/bewerbungs-tests/{created}");
+        }
+    }
+
+    private async Task AssignAsync(string testId)
+    {
+        if (await TestAssignSheet.ShowAsync(DialogService, User, testId) is { } result)
+        {
+            Snackbar.Add(TestAssignSheet.Said(result), result.Created > 0 ? Severity.Success : Severity.Info);
+        }
+    }
+
+    private async Task DeleteAsync(TestCatalogRow row)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Test löschen?",
+                $"„{row.Test.Title}“ mit {ApplicationProcess.Count(row.QuestionCount, "Frage", "Fragen")} wird gelöscht. Abgeschlossene Versuche behalten ihr Ergebnis."))
+        {
+            return;
+        }
+        try
+        {
+            await TestService.DeleteTestAsync(row.Test.Id, User);
+            Snackbar.Add("Test gelöscht.", Severity.Success);
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

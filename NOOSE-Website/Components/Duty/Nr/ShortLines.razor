@@ -1,0 +1,28 @@
+@* Entries as one line each: a mark in front, the name, a short word at the end; the stage tells the rest. *@
+
+<ul class="eintraege knapp">
+    @for (var i = 0; i < Items.Count; i++)
+    {
+        var item = Items[i];
+        var index = i;
+        var row = OverviewTopics.Row(item);
+        <Entry @key="index" Item="item" Index="index" Preview="row.Preview" Body="@Words(row, item.Urgent)" OnPick="() => OnPick.InvokeAsync(index)" />
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<EntryView> Items { get; set; } = [];
+
+    /// <summary>Click on a line that leads nowhere, by its place.</summary>
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    private static RenderFragment Words(OverviewRow row, bool urgent) => __builder =>
+    {
+        <span class="d @(urgent ? "alarm" : null)">@row.Side</span>
+        <span class="t">@row.Title</span>
+        @if (!string.IsNullOrWhiteSpace(row.End))
+        {
+            <span class="m @(row.Wordy ? "satz" : null)">@row.End</span>
+        }
+    };
+}

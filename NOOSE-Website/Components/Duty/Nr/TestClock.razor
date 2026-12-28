@@ -1,0 +1,25 @@
+@* Time left and what became of the draft; quiet until the last minutes, nothing moves. *@
+
+<p class="pruefuhr">
+    <span class="@Tone">@TestWords.Clock(View.Left)</span>
+    @if (TestWords.Tone(View.Left) != TestClockTone.Calm)
+    {
+        <span>Danach wird automatisch abgegeben.</span>
+    }
+    @if (View.Saved.Length > 0)
+    {
+        <span class="@(View.Failed ? "alarm" : "muted")">@View.Saved</span>
+    }
+</p>
+<span class="visually-hidden" aria-live="polite" aria-atomic="true">@View.Spoken</span>
+
+@code {
+    [Parameter, EditorRequired] public TestClockView View { get; set; } = default!;
+
+    private string Tone => TestWords.Tone(View.Left) switch
+    {
+        TestClockTone.Last => "alarm",
+        TestClockTone.Soon => "bald",
+        _ => "muted",
+    };
+}

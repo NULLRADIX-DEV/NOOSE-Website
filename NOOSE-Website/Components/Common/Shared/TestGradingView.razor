@@ -1,202 +1,67 @@
 @using NOOSE_Website.Models.Abstractions
 
-@* The grading block of a completed attempt, shared by applicant and agent tests. Stateless: the owner
+@* The grading block of a completed attempt, for applicant tests; agent tests are graded one answer at a time. Stateless: the owner
    loads, writes and reloads on its broadcast. *@
 
-@if (AsNr)
+<p class="lead">
+    @Evaluation.TotalPoints von @Evaluation.MaxPoints Punkten, @Evaluation.Percent %.
+    @if (Evaluation.Passed is true)
+    {
+        <span>Bestanden.</span>
+    }
+    else if (Evaluation.Passed is false)
+    {
+        <span class="alarm">Nicht bestanden</span>
+    }
+</p>
+<p class="muted">@Meta</p>
+@if (Attempt.TimedOut)
 {
-    <p class="lead">
-        @Evaluation.TotalPoints von @Evaluation.MaxPoints Punkten, @Evaluation.Percent %.
-        @if (Evaluation.Passed is true)
+    <p class="lead">Die Bearbeitungszeit war abgelaufen. Abgegeben wurde automatisch, was der Bewerber bis dahin eingetragen hatte; leere Antworten sind hier nicht zwingend Wissenslücken.</p>
+}
+@if (Evaluation.GradedAt is not null)
+{
+    <p class="lead">Korrektur abgeschlossen am @Evaluation.GradedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(string.IsNullOrWhiteSpace(Evaluation.GradedByName) ? "" : " von " + Evaluation.GradedByName).</p>
+    <div class="taten">
+        <button type="button" class="leise" aria-expanded="@(_showAnswers ? "true" : "false")" @onclick="() => _showAnswers = !_showAnswers">
+            @(_showAnswers ? "Antworten ausblenden" : "Antworten ansehen")
+        </button>
+        @if (CanWrite)
         {
-            <span>Bestanden.</span>
+            <button type="button" class="leise" disabled="@Busy" @onclick="() => OnReopen.InvokeAsync()">Korrektur wieder öffnen</button>
         }
-        else if (Evaluation.Passed is false)
-        {
-            <span class="alarm">Nicht bestanden</span>
-        }
-    </p>
-    <p class="muted">@NrMeta</p>
-    @if (Attempt.TimedOut)
+    </div>
+}
+@if (Evaluation.GradedAt is null || _showAnswers)
+{
+    @if (Evaluation.Items.Count > 1)
     {
-        <p class="lead">Die Bearbeitungszeit war abgelaufen. Abgegeben wurde automatisch, was @Subject bis dahin eingetragen hatte; leere Antworten sind hier nicht zwingend Wissenslücken.</p>
+        <ChoiceChips Label="Zeigen" Choices="Filters" @bind-Value="_filter" />
     }
-    @if (Evaluation.GradedAt is not null)
-    {
-        <p class="lead">Korrektur abgeschlossen am @Evaluation.GradedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(string.IsNullOrWhiteSpace(Evaluation.GradedByName) ? "" : " von " + Evaluation.GradedByName).</p>
-        <div class="taten">
-            <button type="button" class="leise" aria-expanded="@(_showAnswers ? "true" : "false")" @onclick="() => _showAnswers = !_showAnswers">
-                @(_showAnswers ? "Antworten ausblenden" : "Antworten ansehen")
-            </button>
-            @if (CanWrite)
-            {
-                <button type="button" class="leise" disabled="@Busy" @onclick="() => OnReopen.InvokeAsync()">Korrektur wieder öffnen</button>
-            }
-        </div>
-    }
-    @if (Evaluation.GradedAt is null || _showAnswers)
-    {
-        @if (Evaluation.Items.Count > 1)
+    <div class="stufen">
+        @foreach (var (item, number) in Visible)
         {
-            <ChoiceChips Label="Zeigen" Choices="NrFilters" @bind-Value="_filter" />
+            <TestGradingItem @key="item.QuestionId" Item="item" Number="number" Busy="Busy"
+                             Editable="@(CanWrite && Evaluation.GradedAt is null)" OnSetPoints="OnSetPoints" />
         }
-        <div class="stufen">
-            @foreach (var (item, number) in Visible)
-            {
-                <TestGradingItem @key="item.QuestionId" AsNr="true" Item="item" Number="number" Busy="Busy"
-                                 Editable="@(CanWrite && Evaluation.GradedAt is null)" OnSetPoints="OnSetPoints" />
-            }
-        </div>
-        @if (!Visible.Any())
-        {
-            <p class="lead muted">Keine Frage in diesem Filter.</p>
-        }
-    }
-    @if (CanWrite && Evaluation.GradedAt is null)
+    </div>
+    @if (!Visible.Any())
     {
-        <div class="taten">
-            <button type="button" class="knopf" disabled="@(Busy || Evaluation.OpenCount > 0)" @onclick="() => OnComplete.InvokeAsync()">
-                Korrektur abschließen
-            </button>
-            <span class="muted">
-                @(Evaluation.OpenCount > 0
-                    ? $"Noch {Evaluation.OpenCount} von {Evaluation.Items.Count} Fragen offen."
-                    : $"Alle Fragen bewertet: {Evaluation.TotalPoints} von {Evaluation.MaxPoints} Punkten.")
-            </span>
-        </div>
+        <p class="lead muted">Keine Frage in diesem Filter.</p>
     }
 }
-else
+@if (CanWrite && Evaluation.GradedAt is null)
 {
-<div class="noose-tg">
-    <div class="noose-tg-kopf">
-        <div class="noose-tg-ergebnis">
-            <div>
-                <span class="noose-tg-zahlwert">@Evaluation.TotalPoints</span>
-                <span class="mud-text-secondary"> / @Evaluation.MaxPoints Punkte</span>
-            </div>
-            <MudText Typo="Typo.h6" Class="@VerdictClass">@Evaluation.Percent %</MudText>
-            @if (Evaluation.Passed is true)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle">Bestanden</MudChip>
-            }
-            else if (Evaluation.Passed is false)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.Cancel">Nicht bestanden</MudChip>
-            }
-        </div>
-        <div class="noose-tg-balken">
-            <MudProgressLinear Value="@Evaluation.Percent" Color="@BarColour" Rounded="true" Size="Size.Medium" />
-            @if (Evaluation.PassPercent is int pass)
-            {
-                <div class="noose-tg-grenze" style="left:@(Math.Clamp(pass, 0, 100))%;" title="Bestehensgrenze @pass %"></div>
-            }
-        </div>
-        <div class="noose-tg-meta">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                @Evaluation.Title · abgegeben @Attempt.CompletedAt!.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(Evaluation.PassPercent is int p ? $" · bestanden ab {p} %" : "")
-            </MudText>
-            @if (Bearbeitungsdauer is { Length: > 0 } dauer)
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Timer" Class="ma-0">@dauer</MudChip>
-            }
-            @if (Attempt.AttemptCount > 1)
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@Attempt.AttemptCount. Versuch</MudChip>
-            }
-            @if (Attempt.TimedOut)
-            {
-                @* Warning, never Error: Error is the failed-verdict colour *@
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled"
-                         Icon="@Icons.Material.Filled.TimerOff" Class="ma-0">Zeit abgelaufen</MudChip>
-            }
-        </div>
+    <div class="taten">
+        <button type="button" class="knopf" disabled="@(Busy || Evaluation.OpenCount > 0)" @onclick="() => OnComplete.InvokeAsync()">
+            Korrektur abschließen
+        </button>
+        <span class="muted">
+            @(Evaluation.OpenCount > 0
+                ? $"Noch {Evaluation.OpenCount} von {Evaluation.Items.Count} Fragen offen."
+                : $"Alle Fragen bewertet: {Evaluation.TotalPoints} von {Evaluation.MaxPoints} Punkten.")
+        </span>
     </div>
-
-    @if (Attempt.TimedOut)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Die Bearbeitungszeit war abgelaufen. Abgegeben wurde automatisch, was @Subject bis dahin eingetragen hatte;
-            leere Antworten sind hier nicht zwingend Wissenslücken.
-        </MudAlert>
-    }
-
-    @if (Evaluation.GradedAt is not null)
-    {
-        <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Korrektur abgeschlossen am @Evaluation.GradedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(string.IsNullOrWhiteSpace(Evaluation.GradedByName) ? "" : " von " + Evaluation.GradedByName).
-        </MudAlert>
-        <div class="d-flex gap-2 flex-wrap mb-3">
-            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _showAnswers = !_showAnswers)"
-                       StartIcon="@(_showAnswers ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)">
-                @(_showAnswers ? "Antworten ausblenden" : "Antworten ansehen")
-            </MudButton>
-            @if (CanWrite)
-            {
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.LockOpen" OnClick="OnReopen" Disabled="Busy">
-                    Korrektur wieder öffnen
-                </MudButton>
-            }
-        </div>
-    }
-
-    @if (Evaluation.GradedAt is null || _showAnswers)
-    {
-        @if (Evaluation.Items.Count > 1)
-        {
-            <div class="noose-tg-filter">
-                @foreach (var (key, label) in Filters)
-                {
-                    var count = CountOf(key);
-                    @if (key == "alle" || count > 0)
-                    {
-                        <MudButton Size="Size.Small" Variant="@(_filter == key ? Variant.Filled : Variant.Text)"
-                                   Color="@(_filter == key ? Color.Primary : Color.Default)" OnClick="@(() => _filter = key)">
-                            @label (@count)
-                        </MudButton>
-                    }
-                }
-            </div>
-        }
-
-        <div class="noose-tq-liste">
-            @foreach (var (item, number) in Visible)
-            {
-                <TestGradingItem @key="item.QuestionId" Item="item" Number="number" Busy="Busy"
-                                 Editable="@(CanWrite && Evaluation.GradedAt is null)" OnSetPoints="OnSetPoints" />
-            }
-            @if (!Visible.Any())
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Keine Frage in diesem Filter.</MudText>
-            }
-        </div>
-    }
-
-    @if (CanWrite && Evaluation.GradedAt is null)
-    {
-        <div class="noose-tg-abschluss">
-            <div class="flex-grow-1">
-                <MudText Typo="Typo.body2">
-                    @if (Evaluation.OpenCount > 0)
-                    {
-                        <span>Noch <b>@Evaluation.OpenCount</b> von @Evaluation.Items.Count Fragen offen.</span>
-                    }
-                    else
-                    {
-                        <span>Alle Fragen bewertet: <b>@Evaluation.TotalPoints / @Evaluation.MaxPoints Punkte</b>.</span>
-                    }
-                </MudText>
-                <MudProgressLinear Value="@GradedPercent" Color="@(Evaluation.OpenCount > 0 ? Color.Warning : Color.Success)" Rounded="true" Class="mt-1" />
-            </div>
-            @if (Evaluation.OpenCount > 0 && _filter != "offen")
-            {
-                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _filter = "offen")">Offene zeigen</MudButton>
-            }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TaskAlt" OnClick="OnComplete"
-                       Disabled="@(Busy || Evaluation.OpenCount > 0)">Korrektur abschließen</MudButton>
-        </div>
-    }
-</div>
 }
 
 @code {
@@ -205,30 +70,19 @@ else
     [Parameter] public bool CanWrite { get; set; }
     [Parameter] public bool Busy { get; set; }
 
-    /// <summary>The look of the rebuilt pages.</summary>
-    [Parameter] public bool AsNr { get; set; }
-
-    /// <summary>Who filled the test in, for the timed-out notice.</summary>
-    [Parameter] public string Subject { get; set; } = "der Bewerber";
-
     [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
     [Parameter] public EventCallback OnComplete { get; set; }
     [Parameter] public EventCallback OnReopen { get; set; }
 
-    private static readonly (string Key, string Label)[] Filters =
-    [
-        ("alle", "Alle"), ("offen", "Offen"), ("falsch", "Falsch"), ("teilweise", "Teilweise"), ("richtig", "Richtig"),
-    ];
-
-    private string _filter = "alle";
+    private string _filter = TestGradingWords.Everything;
     private bool _showAnswers;
 
-    private IReadOnlyList<(string Key, string Label)> NrFilters => Filters
-        .Where(f => f.Key == "alle" || CountOf(f.Key) > 0)
+    private IReadOnlyList<(string Key, string Label)> Filters => TestGradingWords.Filters
+        .Where(f => f.Key == TestGradingWords.Everything || CountOf(f.Key) > 0)
         .Select(f => (f.Key, $"{f.Label} ({CountOf(f.Key)})"))
         .ToList();
 
-    private string NrMeta => string.Join(", ", new[]
+    private string Meta => string.Join(", ", new[]
     {
         Evaluation.Title,
         $"abgegeben {Attempt.CompletedAt!.Value.ToLocalTime():dd.MM.yyyy HH:mm}",
@@ -238,33 +92,12 @@ else
         Attempt.TimedOut ? "Zeit abgelaufen" : null,
     }.Where(x => x is not null));
 
-    private int CountOf(string key) => key == "alle"
-        ? Evaluation.Items.Count
-        : Evaluation.Items.Count(i => TestGradingItem.StateOf(i) == key);
+    private int CountOf(string key) => TestGradingWords.CountOf(Evaluation, key);
 
-    private IEnumerable<(TestEvaluationItem Item, int Number)> Visible => Evaluation.Items
-        .Select((item, i) => (item, i + 1))
-        .Where(x => _filter == "alle" || TestGradingItem.StateOf(x.item) == _filter);
+    private IEnumerable<(TestEvaluationItem Item, int Number)> Visible
+        => TestGradingWords.Places(Evaluation, _filter).Select(i => (Evaluation.Items[i], i + 1));
 
-    private int GradedPercent => Evaluation.Items.Count == 0
-        ? 100
-        : (int)Math.Round(100.0 * (Evaluation.Items.Count - Evaluation.OpenCount) / Evaluation.Items.Count);
-
-    private Color BarColour => Evaluation.Passed switch
-    {
-        true => Color.Success,
-        false => Color.Error,
-        _ => Color.Primary,
-    };
-
-    private string VerdictClass => Evaluation.Passed switch
-    {
-        true => "mud-success-text",
-        false => "mud-error-text",
-        _ => string.Empty,
-    };
-
-    /// <summary>No data, no chip: an attempt assigned before the clock existed has no start.</summary>
+    /// <summary>No data, no words: an attempt assigned before the clock existed has no start.</summary>
     /// <remarks>The denominator is dropped once time was granted: after a rescue extension the span from the
     /// start to the hand-in also covers the hours the attempt sat expired, so the two are not comparable.</remarks>
     private string Bearbeitungsdauer

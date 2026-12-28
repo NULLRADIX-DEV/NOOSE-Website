@@ -1,0 +1,156 @@
+@* Hands a test to agents and groups: which one, who, until when. The service leaves out who still has it. *@
+@inject IAgentTestService AgentTests
+@inject IAgentManagementService Agents
+@inject ITaskforceService TaskforceService
+
+<FormSheet Title="Wer legt welchen Test ab?" Verb="Zuweisen" Save="SaveAsync" Dirty="@(_agents.Count > 0 || _audience is not null)" Class="noose-dialog-lang">
+    <label class="zeig" for="z-test">Test</label>
+    <select class="feld" id="z-test" @bind="_testId">
+        <option value="">Wähle einen</option>
+        @foreach (var t in _tests)
+        {
+            <option value="@t.Id">@($"{t.Title}, {TestWords.Limit(t.TimeLimitMinutes)}")</option>
+        }
+    </select>
+    @if (_loaded && _tests.Count == 0)
+    {
+        <p class="muted">Noch gibt es keinen aktiven Test für Agenten. Lege im Katalog einen an oder stelle bei einem die Verwendung auf „Intern“.</p>
+    }
+
+    <PickMany Label="Agenten" Id="z-agenten" None="Wähle Agenten" Choices="_choices" Picked="_agents" Changed="StateHasChanged" />
+
+    <label class="zeig" for="z-gruppe">Und eine Gruppe</label>
+    <select class="feld" id="z-gruppe" @onchange="PickAudience">
+        <option value="" selected="@(_audience is null)">Keine</option>
+        @foreach (var audience in AnnouncementAudienceDisplay.All)
+        {
+            <option value="@audience" selected="@(_audience == audience)">@AnnouncementAudienceDisplay.Name(audience)</option>
+        }
+    </select>
+    @if (_audience == AnnouncementAudience.Taskforce)
+    {
+        <label class="zeig" for="z-taskforce">Taskforce</label>
+        <select class="feld" id="z-taskforce" @bind="_targetId">
+            <option value="">Wähle eine</option>
+            @foreach (var t in _taskforces)
+            {
+                <option value="@t.Id">@t.Name</option>
+            }
+        </select>
+    }
+    else if (_audience == AnnouncementAudience.FromRank)
+    {
+        <label class="zeig" for="z-rang">Ab Dienstgrad</label>
+        <select class="feld" id="z-rang" @onchange="PickRank">
+            <option value="" selected="@(_minRank is null)">Wähle einen</option>
+            @foreach (var rank in RankDisplay.All)
+            {
+                <option value="@rank" selected="@(_minRank == rank)">@RankDisplay.Name(rank)</option>
+            }
+        </select>
+    }
+
+    <div class="gruppe hoch">
+        <MudDatePicker @bind-Date="_due" Label="Fällig bis, freiwillig" Variant="Variant.Outlined" Clearable="true" MinDate="DateTime.Today" DateFormat="dd.MM.yyyy" />
+        <p class="muted small">Bis zum Ende des Tages, am Tag davor und bei Überschreitung wird erinnert. Wer denselben Test noch offen oder unkorrigiert hat, wird übersprungen.</p>
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public string? TestId { get; set; }
+    [Parameter] public string? AgentId { get; set; }
+
+    /// <summary>Receives the outcome before the sheet closes.</summary>
+    [Parameter] public Action<AgentTestAssignResult> Done { get; set; } = default!;
+
+    private bool _loaded;
+    private string? _testId;
+    private readonly List<string> _agents = [];
+    private AnnouncementAudience? _audience;
+    private string? _targetId;
+    private Rank? _minRank;
+    private DateTime? _due;
+    private string? _problem;
+    private List<BewerbungTest> _tests = [];
+    private IReadOnlyList<(string Key, string Label)> _choices = [];
+    private List<Taskforce> _taskforces = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _testId = TestId;
+        if (AgentId is not null)
+        {
+            _agents.Add(AgentId);
+        }
+        _tests = await AgentTests.GetAssignableTestsAsync(User);
+        _choices = (await Agents.GetSelectableAsync()).Select(a => (a.Id, $"{a.Codename} ({DivisionRules.RankName(a)})")).ToList();
+        _taskforces = await TaskforceService.GetListAsync(User.MayAllTaskforcesSee(), User.GetAgentId());
+        _loaded = true;
+    }
+
+    private void PickAudience(ChangeEventArgs e)
+        => _audience = Enum.TryParse<AnnouncementAudience>(e.Value as string, out var picked) ? picked : null;
+
+    private void PickRank(ChangeEventArgs e) => _minRank = Enum.TryParse<Rank>(e.Value as string, out var picked) ? picked : null;
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = string.IsNullOrEmpty(_testId) ? "Wähle zuerst einen Test."
+            : _agents.Count == 0 && _audience is null ? "Es fehlt, wer den Test ablegen soll."
+            : null;
+        if (_problem is not null)
+        {
+            StateHasChanged();
+            return false;
+        }
+        // the end of the chosen local day, stored in UTC like every other instant
+        DateTime? dueAt = _due is { } d
+            ? new DateTime(d.Year, d.Month, d.Day, 23, 59, 0, DateTimeKind.Local).ToUniversalTime()
+            : null;
+        try
+        {
+            Done(await AgentTests.AssignAsync(_testId!, new AgentTestTargets
+            {
+                AgentIds = _agents.ToList(),
+                Audience = _audience,
+                TargetId = _targetId,
+                MinRank = _minRank,
+            }, dueAt, User));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // stays open and says why
+            _problem = ex.Message;
+            StateHasChanged();
+            return false;
+        }
+    }
+
+    /// <summary>What became of it, in one sentence.</summary>
+    public static string Said(AgentTestAssignResult result)
+        => result.Skipped > 0
+            ? $"{result.Created} zugewiesen, {result.Skipped} übersprungen, weil der Test noch offen ist."
+            : $"{result.Created} zugewiesen.";
+
+    /// <summary>Shows the sheet; the outcome, or null on cancel.</summary>
+    public static async Task<AgentTestAssignResult?> ShowAsync(IDialogService dialog, ClaimsPrincipal user, string? testId = null, string? agentId = null)
+    {
+        AgentTestAssignResult? outcome = null;
+        Action<AgentTestAssignResult> take = result => outcome = result;
+        var parameters = new DialogParameters<TestAssignSheet>
+        {
+            { x => x.User, user },
+            { x => x.TestId, testId },
+            { x => x.AgentId, agentId },
+            { x => x.Done, take },
+        };
+        var reference = await dialog.ShowAsync<TestAssignSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? outcome : null;
+    }
+}

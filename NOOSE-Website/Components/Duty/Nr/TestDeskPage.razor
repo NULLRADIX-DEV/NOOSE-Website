@@ -1,0 +1,167 @@
+@* Assignments of internal tests: what waits for points first. For the Administration and the supervision only. *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+@inject IAgentTestService AgentTests
+@inject AgentTestBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="AgentTestRow" TFilter="AssignmentFilter" TExtras="AgentTestRow" Kind="_kind" Title="Was wartet auf Punkte?"
+                    Placeholder="Agent oder Test" FirstText="Sobald jemand einen Test abgibt, steht er hier." Pages="Pages"
+                    Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
+        <Lead>@AssignmentRows.Sentence(_waiting.Count, _open.Count, _open.Count(r => r.IsOverdue(_now)))</Lead>
+        <Actions Context="list">
+            @if (_mayWrite)
+            {
+                <button class="knopf" type="button" @onclick="() => AssignAsync(null, null)">Test zuweisen</button>
+            }
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>How many hand-ins wait, for the side list.</summary>
+    [Parameter] public EventCallback<int> WaitingChanged { get; set; }
+
+    private MemoryListKind<AgentTestRow, AssignmentFilter>? _kind;
+    private List<AgentTestRow> _waiting = [];
+    private List<AgentTestRow> _open = [];
+    private bool _mayWrite;
+    private string? _me;
+    private int _version;
+    private DateTime _now = DateTime.UtcNow;
+    private LiveReload? _live;
+    private bool _disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // mirrors RequireStaffingWrite; the page itself only checks access
+        _mayWrite = User.MayStaffingWrite();
+        _me = User.GetAgentId();
+        await LoadAsync();
+        _kind = new MemoryListKind<AgentTestRow, AssignmentFilter>
+        {
+            EntityType = nameof(AgentTestAssignment),
+            Plural = "Zuweisungen",
+            NoneFound = "Dazu gibt es keine Zuweisung",
+            Orders = AssignmentRows.Orders,
+            Everything = new(),
+            Presets = AssignmentRows.Presets,
+            Pairs = filter => [("stand", AssignmentRows.KeyOf(filter))],
+            Read = query => AssignmentRows.Read(QueryState.Read(query, "stand")),
+            Source = async (filter, search, order, token) => AssignmentRows.Ordered(
+                (await RowsAsync(filter.Slice, token)).Where(r => AssignmentRows.Found(r, search)), order),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                [AssignmentRows.Presets[0].Key] = _waiting.Count,
+                [AssignmentRows.Presets[1].Key] = _open.Count,
+                [AssignmentRows.Presets[2].Key] = _open.Count(r => r.IsOverdue(_now)),
+            }),
+            Id = row => row.AssignmentId,
+            View = (row, order) => AssignmentRows.View(row, order, _now),
+        };
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // a handler of the prerender would never be taken off
+        if (firstRender && RendererInfo.IsInteractive && !_disposed)
+        {
+            _live = new LiveReload(TimeSpan.FromSeconds(1), () => InvokeAsync(ReloadAsync));
+            Broadcaster.Modified += OnModified;
+        }
+    }
+
+    private async Task<IReadOnlyList<AgentTestRow>> RowsAsync(AgentTestFilter slice, CancellationToken cancellationToken) => slice switch
+    {
+        AgentTestFilter.ZuKorrigieren => _waiting,
+        AgentTestFilter.Offen => _open,
+        _ => await AgentTests.GetOverviewAsync(slice, User, cancellationToken),
+    };
+
+    private async Task LoadAsync()
+    {
+        _now = DateTime.UtcNow;
+        _waiting = await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, User);
+        _open = await AgentTests.GetOverviewAsync(AgentTestFilter.Offen, User);
+        await WaitingChanged.InvokeAsync(_waiting.Count);
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        await LoadAsync();
+        _version++;
+        StateHasChanged();
+    }
+
+    private void OnModified(string assignmentId, string agentId) => _live?.Request();
+
+    // nobody handles an own attempt, the service refuses it
+    private RenderFragment<AgentTestRow> Tools => row => __builder =>
+    {
+        if (row.AgentId == _me)
+        {
+            return;
+        }
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.AgentCodename}")">
+            @if (row.State == AgentTestState.Korrigiert)
+            {
+                <button type="button" @onclick="() => AssignAsync(row.TestId, row.AgentId)">Erneut zuweisen</button>
+            }
+            else
+            {
+                <button type="button" @onclick="() => WithdrawAsync(row)">Zuweisung zurückziehen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AssignAsync(string? testId, string? agentId)
+    {
+        if (await TestAssignSheet.ShowAsync(DialogService, User, testId, agentId) is { } result)
+        {
+            Snackbar.Add(TestAssignSheet.Said(result), result.Created > 0 ? Severity.Success : Severity.Info);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task WithdrawAsync(AgentTestRow row)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Zuweisung zurückziehen?",
+                $"„{row.TestTitle}“ wird {row.AgentCodename} entzogen. Bisherige Antworten bleiben nachvollziehbar.", confirmText: "Zurückziehen"))
+        {
+            return;
+        }
+        try
+        {
+            await AgentTests.WithdrawAsync(row.AssignmentId, User);
+            Snackbar.Add("Zuweisung zurückgezogen.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.Modified -= OnModified;
+        _live?.Dispose();
+    }
+}

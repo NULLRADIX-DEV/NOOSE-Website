@@ -1,0 +1,43 @@
+using System.Security.Claims;
+using NOOSE_Website.Authorization;
+using NOOSE_Website.Navigation.Shell;
+
+namespace NOOSE_Website.Models.Tests;
+
+/// <summary>The sibling pages of the internal tests: their addresses and who gets them.</summary>
+public static class TestPages
+{
+    public const string Address = "/tests";
+
+    public const string Mine = "meine";
+    public const string Grading = "korrektur";
+    public const string Catalog = "katalog";
+
+    private static readonly (string Tab, string Label, Func<ClaimsPrincipal, bool> Open)[] All =
+    [
+        (Mine, "Meine Tests", _ => true),
+        // the services answer the Administration and the supervision only
+        (Grading, "Korrektur", u => u.MayStaffing()),
+        (Catalog, "Katalog", u => u.MayStaffing()),
+    ];
+
+    public static IReadOnlyList<string> Tabs { get; } = All.Select(p => p.Tab).ToList();
+
+    public static string Of(string tab) => tab == Mine ? Address : $"{Address}?tab={tab}";
+
+    /// <summary>The questionnaire of an own assignment, or its result.</summary>
+    public static string Take(string assignmentId) => $"{Address}/{Uri.EscapeDataString(assignmentId)}";
+
+    public static string Grade(string assignmentId) => $"{Address}/korrektur/{Uri.EscapeDataString(assignmentId)}";
+
+    public static bool Offered(string tab, ClaimsPrincipal user)
+        => !user.IsPartner() && All.Any(p => p.Tab == tab && p.Open(user));
+
+    /// <summary>The page of a <c>?tab=</c> value; unknown or forbidden ones give the own tests.</summary>
+    public static string Known(string? tab, ClaimsPrincipal user) => tab is not null && Offered(tab, user) ? tab : Mine;
+
+    public static IReadOnlyList<SideLink> Pages(string current, ClaimsPrincipal user, IReadOnlyDictionary<string, int>? counts = null)
+        => All.Where(p => Offered(p.Tab, user))
+            .Select(p => new SideLink(p.Label, Of(p.Tab), counts is not null && counts.TryGetValue(p.Tab, out var n) ? n : null, p.Tab == current, p.Tab))
+            .ToList();
+}

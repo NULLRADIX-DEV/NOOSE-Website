@@ -1,0 +1,96 @@
+@* One answer of a hand-in: what was asked, what came back, what would have been right and the points. Only for who may grade. *@
+
+<div @key="Item.QuestionId">
+    <p class="stand">@($"Frage {Number} von {Total}, {TestGradingWords.StateWord(Item).ToLowerInvariant()}{(string.IsNullOrWhiteSpace(Item.Category) ? "" : $", {Item.Category}")}")</p>
+    <h1 class="anker mittel frage-titel @(Item.Prompt.Length > LongPrompt ? "lang" : null)">@Item.Prompt</h1>
+    <div class="loesung">
+        <section>
+            <h2 class="klein">Antwort</h2>
+            @if (Item is { Type: TestQuestionType.MultipleChoice, Options: { Count: > 0 } options })
+            {
+                <ul class="angekreuzt">
+                    @foreach (var o in options)
+                    {
+                        <li class="@(o.Ticked ? "an" : null)"><span>@o.Label</span> <b>@OptionWord(o)</b></li>
+                    }
+                </ul>
+                @if (!options.Any(o => o.Ticked))
+                {
+                    <p class="muted">Nichts angekreuzt.</p>
+                }
+            }
+            else
+            {
+                <p class="lead brief">@(string.IsNullOrWhiteSpace(Item.AnswerText) ? "Keine Antwort." : Item.AnswerText)</p>
+            }
+        </section>
+        <section>
+            @if (Solution.Count > 0)
+            {
+                <h2 class="klein">Lösung</h2>
+                @foreach (var line in Solution)
+                {
+                    <p class="lead">@line</p>
+                }
+            }
+            <h2 class="klein">Punkte</h2>
+            @if (Editable && Item.Points > 0)
+            {
+                <PointsPicker Item="Item" Number="Number" Busy="Busy" OnSetPoints="OnSetPoints" />
+            }
+            else
+            {
+                <p class="lead">@(Item.Points == 0 ? "Diese Frage zählt nicht." : Item.IsGraded ? $"{Item.AwardedPoints} von {Item.Points}" : $"Noch keine, höchstens {Item.Points}")</p>
+            }
+            @if (Item.ManualPoints is not null)
+            {
+                <p class="muted">Von Hand bewertet.</p>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private const int LongPrompt = 110;
+
+    [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public int Total { get; set; }
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    // a choice shows its solution in the list of options
+    private IReadOnlyList<string> Solution
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (Item.CorrectAnswer is { Length: > 0 } right && !(Item.Type == TestQuestionType.MultipleChoice && Item.Options is { Count: > 0 }))
+            {
+                lines.Add(right);
+            }
+            if (Item.MatchedKeywords.Count > 0)
+            {
+                lines.Add($"Gefunden: {string.Join(", ", Item.MatchedKeywords)}");
+            }
+            if (Item.MissedKeywords.Count > 0)
+            {
+                lines.Add($"Fehlt: {string.Join(", ", Item.MissedKeywords)}");
+            }
+            if (lines.Count == 0 && Item is { Type: TestQuestionType.FreeText, Points: > 0 })
+            {
+                lines.Add("Keine Schlagwörter hinterlegt, du entscheidest.");
+            }
+            return lines;
+        }
+    }
+
+    private static string OptionWord(TestEvaluationOption o) => (o.Ticked, o.IsCorrect) switch
+    {
+        (true, true) => "Angekreuzt, richtig",
+        (true, false) => "Angekreuzt, falsch",
+        (false, true) => "Fehlt",
+        _ => string.Empty,
+    };
+}

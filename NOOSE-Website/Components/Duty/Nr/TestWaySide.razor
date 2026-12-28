@@ -1,0 +1,82 @@
+@* The way through the questions in the side list: a knot each, answered, open or marked. *@
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public TestPaper Paper { get; set; } = default!;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Pages nobody opens while the attempt runs.</summary>
+    [Parameter] public IReadOnlyList<string> LockedPages { get; set; } = [];
+
+    [Parameter] public EventCallback<int> OnStep { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the layout, so only on a change
+        var state = $"{Paper.At}|{Disabled}|{string.Concat(Enumerable.Range(0, Paper.Count).Select(i => (Paper.IsAnswered(i), Paper.IsMarked(i)) switch
+        {
+            (true, true) => '3',
+            (false, true) => '2',
+            (true, false) => '1',
+            _ => '0',
+        }))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side, alone: true);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="seiten">
+            <ul>
+                <li><a href="@TestPages.Address"><span>Meine Tests</span></a></li>
+            </ul>
+        </section>
+        <section class="wahl">
+            <h2>Fragen</h2>
+            <div class="fragen">
+                @for (var i = 0; i < Paper.Count; i++)
+                {
+                    var at = i;
+                    <button type="button" class="@($"{(Paper.IsAnswered(at) ? "da" : null)} {(Paper.IsMarked(at) ? "gemerkt" : null)}")" disabled="@Disabled"
+                            aria-current="@(at == Paper.At ? "step" : null)" aria-label="@Spoken(at)" @onclick="() => OnStep.InvokeAsync(at)">@(at + 1)</button>
+                }
+            </div>
+            <ul>
+                <li><button type="button" disabled="@Disabled" aria-pressed="@(Paper.Closing ? "true" : "false")" @onclick="() => OnStep.InvokeAsync(Paper.Count)"><span>Abgeben</span></button></li>
+            </ul>
+        </section>
+        <section class="wahl tasten">
+            <h2>Tasten</h2>
+            <p>1 bis 9 wählt, Enter geht weiter, Pfeile blättern, M merkt.</p>
+        </section>
+        @if (LockedPages.Count > 0)
+        {
+            <section class="wahl">
+                <h2>Bis zur Abgabe zu</h2>
+                <p>@string.Join(", ", LockedPages)</p>
+            </section>
+        }
+    };
+
+    private string Spoken(int at)
+        => $"Frage {at + 1}, {(Paper.IsAnswered(at) ? "beantwortet" : "offen")}{(Paper.IsMarked(at) ? ", gemerkt" : string.Empty)}";
+
+    public void Dispose() => _side?.Dispose();
+}

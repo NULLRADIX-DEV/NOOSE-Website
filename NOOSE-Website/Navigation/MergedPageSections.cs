@@ -102,7 +102,6 @@ public static class MergedPageSections
             ["/einstellungen"] = Settings,
             ["/papierkorb"] = Trash,
             ["/bewerbungen"] = Recruiting,
-            ["/tests"] = Tests,
             ["/tickets"] = Tickets,
             ["/feedback"] = Feedback,
             ["/handbuch"] = Handbook,
@@ -116,6 +115,7 @@ public static class MergedPageSections
         {
             ["/fahndung"] = Wanted,
             ["/personal"] = Personnel,
+            ["/tests"] = Tests,
             ["/entfuehrungen"] = Abductions,
             ["/hinweise"] = Tips,
             ["/statistik"] = Statistics,
