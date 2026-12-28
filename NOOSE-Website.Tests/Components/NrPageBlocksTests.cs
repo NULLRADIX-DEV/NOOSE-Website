@@ -176,6 +176,35 @@ public sealed class NrPageBlocksTests
     }
 
     [Fact]
+    public async Task A_card_goes_only_where_the_page_allows_it()
+    {
+        await using var context = Context();
+        var moves = new List<BoardMove<string>>();
+        Func<string, BoardCardView> view = card => new(card, card, []);
+        Func<string, string, bool> takes = (card, _) => card == "a";
+        Func<BoardColumn<string>, BoardCount> count = column => new($"{column.Cards.Count} von 1", column.Cards.Count > 1);
+
+        var board = context.Render<Board<string>>(p => p
+            .Add(b => b.Columns, Cards(["a", "b"], []))
+            .Add(b => b.View, view)
+            .Add(b => b.Takes, takes)
+            .Add(b => b.Count, count)
+            .Add(b => b.Wide, true)
+            .Add(b => b.Open, "arbeit")
+            .Add(b => b.OnMove, (BoardMove<string> move) => moves.Add(move)));
+
+        // only the first card has somewhere to go
+        Assert.Single(board.FindAll("details.menu"));
+        Assert.Equal("2 von 1", board.Find("h2 b.alarm").TextContent);
+        Assert.Equal("In Arbeit", board.Find("section[data-auf]").GetAttribute("aria-label"));
+        Assert.NotNull(board.Find(".brett.breit"));
+
+        board.FindAll("li")[1].DragStart();
+        board.FindAll("ul")[1].Drop();
+        Assert.Empty(moves);
+    }
+
+    [Fact]
     public async Task Month_grid_starts_on_monday_and_fills_weeks()
     {
         await using var context = Context();

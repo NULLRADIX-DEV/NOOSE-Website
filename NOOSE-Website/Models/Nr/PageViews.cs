@@ -21,6 +21,10 @@ public sealed record BoardCardView(string Id, string Title, IReadOnlyList<string
 /// <summary>A card someone wants in another column.</summary>
 public sealed record BoardMove<TCard>(TCard Card, string From, string To);
 
+/// <summary>Words in place of the plain number behind a column head.</summary>
+/// <param name="Alarm">More than the column has room for.</param>
+public sealed record BoardCount(string Text, bool Alarm = false);
+
 /// <summary>How much an entry of the calendar stands out.</summary>
 public enum CalendarTone
 {
