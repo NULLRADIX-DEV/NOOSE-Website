@@ -149,6 +149,17 @@ public static class MockupValues
         new("/vorgaenge/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/vorgaenge/{id}", ".fakten dd", Inter, 16, "560", Near),
 
+        new("/ermittlungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/ermittlungen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/ermittlungen", ".zeile .stufe", Inter, 15, "400"),
+        new("/ermittlungen", ".zeile .wo", Inter, 15, "400"),
+        new("/ermittlungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/ermittlungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/ermittlungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/ermittlungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/ermittlungen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
