@@ -1,0 +1,23 @@
+@* Reports about the site, one's own or all of them. *@
+@using NOOSE_Website.Components.Workspace.Nr
+@inject IFeedbackService FeedbackService
+
+<WorkspaceList TRow="FeedbackRow" Title="@(Own ? "Was wurde aus deinen Meldungen?" : "Was fällt den anderen auf?")" Placeholder="@(Own ? "Text oder Seite" : "Text, Seite oder Agent")"
+               Plural="Meldungen" Nothing="@(Own ? "Du hast noch nichts gemeldet." : "Noch hat niemand etwas gemeldet.")" Blocks="@([new SideBlock(null, ReportRows.Pages(Tab))])"
+               Load="@(() => Own ? FeedbackService.GetMyAsync(User) : FeedbackService.GetInboxAsync(User))" Views="ReportRows.Views" Id="@(r => r.Id)"
+               View="@(r => ReportRows.View(r, Tab, Own))" Sentence="@(rows => ReportRows.Sentence(rows, Own))" Found="ReportRows.Found">
+    <Actions>
+        @if (User.MayWrite())
+        {
+            <a class="knopf zwei" href="@ReportRows.Address">Melden</a>
+        }
+    </Actions>
+</WorkspaceList>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Tab { get; set; } = ReportRows.Mine;
+
+    private bool Own => Tab == ReportRows.Mine;
+}

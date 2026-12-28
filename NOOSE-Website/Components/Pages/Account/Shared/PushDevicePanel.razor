@@ -4,7 +4,58 @@
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 
-@if (_panel is { Available: true })
+@if (_panel is { Available: true } && AsNr)
+{
+    <div @ref="_host" class="geraete">
+        <h2 class="klein">Meldungen auf dem Handy</h2>
+        <p class="muted">@(Formal ? "Sie kommen, wann immer Discord Sie anpingen würde. Auf dem Sperrbildschirm steht nur der kurze Titel." : "Sie kommen, wann immer Discord dich anpingen würde. Auf dem Sperrbildschirm steht nur der kurze Titel.")</p>
+        @if (_device is null)
+        {
+            <p class="lead muted">Dieses Gerät wird geprüft.</p>
+        }
+        else if (_device.NeedsInstall)
+        {
+            <p class="lead">Erst die App zum Home-Bildschirm hinzufügen, dann geht es hier weiter.</p>
+        }
+        else if (!_device.Supported)
+        {
+            <p class="lead">Dieser Browser kann keine Meldungen empfangen.</p>
+        }
+        else if (ThisDevice is { } mine)
+        {
+            <p class="lead">Auf diesem Gerät sind sie an.</p>
+            <div class="taten"><button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SwitchOffHereAsync(mine)">Hier ausschalten</button></div>
+        }
+        else
+        {
+            @if (_device.Permission == "denied")
+            {
+                <p class="lead">Der Browser blockiert sie. Erlauben lässt sich das in den Einstellungen der Website.</p>
+            }
+            <div class="taten"><button class="knopf" type="button" disabled="@_busy" data-push-enable="true">Auf diesem Gerät einschalten</button></div>
+        }
+        @if (_panel.Devices.Count > 0)
+        {
+            <ul class="eintraege">
+                @foreach (var device in _panel.Devices)
+                {
+                    <li @key="device.Id" class="mit-mehr">
+                        <div class="eintrag">
+                            <span class="t">@device.Name</span>
+                            <span class="m">@(device.EndpointHash == _device?.EndpointHash ? "Dieses Gerät" : null)</span>
+                            <span class="s">@(device.LastDeliveredAt is { } at ? $"zuletzt zugestellt am {MeetingTime.Local(at):dd.MM. HH:mm}" : "noch nichts zugestellt")</span>
+                        </div>
+                        <span class="handgriff">
+                            <button class="leise" type="button" disabled="@_busy" aria-label="@($"Testnachricht an {device.Name}")" @onclick="() => TestAsync(device)">Testen</button>
+                            <button class="leise" type="button" disabled="@_busy" aria-label="@($"{device.Name} entfernen")" @onclick="() => RemoveAsync(device)">Entfernen</button>
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+else if (_panel is { Available: true })
 {
     <span @ref="_host" class="d-block">
         <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Benachrichtigungen auf dem Handy</MudText>
@@ -87,6 +138,11 @@
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    /// <summary>The look of the internal area; the portal keeps its own.</summary>
+    [Parameter] public bool AsNr { get; set; }
+
+    [Parameter] public bool Formal { get; set; }
 
     private ElementReference _host;
     private IJSObjectReference? _module;

@@ -1,0 +1,62 @@
+@* The agent's own choice whether their feature uses go into the anonymous usage statistics. *@
+@inject INavPreferencesService NavPrefs
+@inject ISnackbar Snackbar
+@inject ILogger<OwnUsageSection> Log
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure(_optOut ? "maske" : "lupe")">
+    @if (_load)
+    {
+        <BlankLines Count="2" />
+    }
+    else
+    {
+        <p class="kern">@(_optOut ? "Du wirst nicht mitgezählt." : "Du wirst mitgezählt, ohne Namen.")</p>
+        <SwitchRow Label="Meine Nutzung anonym mitzählen" Value="@(!_optOut)" ValueChanged="ChangeAsync" Disabled="@_busy"
+                   Hint="Damit sehen die Admins, welche Funktionen niemand findet und welche Seiten langsam laden." />
+        <ul class="folgen">
+            <li>Gespeichert werden nur die Funktion, der Tag und wie viele verschiedene Agenten sie benutzt haben.</li>
+            <li>Nie gespeichert werden dein Name, deine Akten, deine Suchtexte, deine Fragen an FIBI und die Uhrzeit.</li>
+        </ul>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private bool _optOut;
+    private bool _load = true;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _optOut = (await NavPrefs.GetAsync(User.GetAgentId() ?? string.Empty)).UsageStatsOptOut;
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Usage statistics choice failed to load");
+        }
+        _load = false;
+    }
+
+    private async Task ChangeAsync(bool counted)
+    {
+        _busy = true;
+        try
+        {
+            await NavPrefs.SetUsageStatsOptOutAsync(User.GetAgentId() ?? string.Empty, !counted);
+            _optOut = !counted;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

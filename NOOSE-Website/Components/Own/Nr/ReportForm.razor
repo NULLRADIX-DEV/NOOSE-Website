@@ -1,0 +1,154 @@
+@* Files a report: what kind, the words, and optionally the page it is about. *@
+@inject IFeedbackService FeedbackService
+@inject ITrashService TrashService
+@inject IAuthorizationService Authorization
+@inject ISnackbar Snackbar
+
+@if (_sent)
+{
+    <p class="kern" role="status">Danke, deine Meldung ist angekommen.</p>
+    <p class="weiter"><a href="@ReportRows.Of(ReportRows.Mine)">Deine Meldungen</a></p>
+}
+else
+{
+    <p class="lead">Fehler, Ideen und Wünsche. Jeder Agent liest mit, die Führung entscheidet.</p>
+}
+<form class="meldeformular" novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <ChoiceChips Label="Was ist es?" Choices="AllKinds" Value="@_input.Kind.ToString()" ValueChanged="key => _input.Kind = Enum.Parse<FeedbackKind>(key)" />
+    <p class="muted">@ReportRows.Hint(_input.Kind)</p>
+    <MentionInput @ref="_textInput" @bind-Text="_input.Text" Label="Deine Meldung" Lines="4" Counter="2000" MaxLength="2000"
+                  HelperText="@MentionInput.Hint" DraftKey="rueckmeldung:neu" />
+    <div class="reihe">
+        <div>
+            <label class="zeig" for="fb-seite">Welche Seite? (optional)</label>
+            <select class="feld" id="fb-seite" value="@(_input.PageRoute ?? string.Empty)" @onchange="RouteChanged">
+                <option value="">Keine</option>
+                @foreach (var area in _areas)
+                {
+                    <optgroup @key="area" label="@NavAreaCatalog.Name(area)">
+                        @foreach (var e in Permitted(area))
+                        {
+                            <option value="@e.Route">@e.Label</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
+        @if (_tabs.Count > 0)
+        {
+            <div>
+                <label class="zeig" for="fb-teil">Welcher Teil? (optional)</label>
+                <select class="feld" id="fb-teil" value="@(_input.PageTab ?? string.Empty)" @onchange="e => _input.PageTab = e.Value is string { Length: > 0 } tab ? tab : null">
+                    <option value="">Keiner</option>
+                    @foreach (var tab in _tabs)
+                    {
+                        <option @key="tab.Slug" value="@tab.Slug">@tab.Label</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+    @* read-only supervision files nothing *@
+    @if (User.MayWrite())
+    {
+        <div class="taten"><button class="knopf" type="submit" disabled="@_sending">Absenden</button></div>
+    }
+    else
+    {
+        <p class="muted">In deiner Rolle lässt sich nichts melden.</p>
+    }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> AllKinds = FeedbackKindDisplay.All.Select(k => (k.ToString(), ReportRows.Kind(k))).ToList();
+
+    private readonly FeedbackInput _input = new();
+    private readonly Dictionary<string, bool> _policyOk = new(StringComparer.Ordinal);
+    private List<NavArea> _areas = [];
+    private List<FeedbackTab> _tabs = [];
+    private MentionInput? _textInput;
+    private string? _problem;
+    private bool _sending;
+    private bool _sent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // same per-policy snapshot the nav customizer takes, so the picker never offers a hidden page
+        foreach (var policy in NavAreaCatalog.DistinctPolicies)
+        {
+            _policyOk[policy] = (await Authorization.AuthorizeAsync(User, policy)).Succeeded;
+        }
+        _areas = new List<NavArea> { NavArea.Primary }
+            .Concat(NavAreaCatalog.Areas)
+            .Concat(NavAreaCatalog.MenuAreas)
+            .Where(a => Permitted(a).Any())
+            .ToList();
+    }
+
+    private IEnumerable<NavEntry> Permitted(NavArea area)
+        => NavAreaCatalog.Entries(area).Where(e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)));
+
+    private void RouteChanged(ChangeEventArgs e)
+    {
+        _input.PageRoute = e.Value is string { Length: > 0 } route ? route : null;
+        // a tab belongs to its page
+        _input.PageTab = null;
+        _tabs = TabsFor(_input.PageRoute);
+    }
+
+    private List<FeedbackTab> TabsFor(string? route)
+    {
+        // trash tabs come from the runtime catalog
+        if (string.Equals(route, "/papierkorb", StringComparison.OrdinalIgnoreCase))
+        {
+            return TrashService.Kinds.Select(k => new FeedbackTab(k.Key, k.Label)).ToList();
+        }
+        return FeedbackPageTabs.TabsFor(route).ToList();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_sending)
+        {
+            return;
+        }
+        _problem = string.IsNullOrWhiteSpace(_input.Text) ? "Schreib noch, was dir aufgefallen ist." : null;
+        if (_problem is not null)
+        {
+            return;
+        }
+        _sending = true;
+        try
+        {
+            await FeedbackService.CreateAsync(_input, User);
+            if (_textInput is not null)
+            {
+                await _textInput.MarkSavedAsync();
+            }
+            _input.Kind = FeedbackKind.Improvement;
+            _input.PageRoute = null;
+            _input.PageTab = null;
+            _input.Text = string.Empty;
+            _tabs = [];
+            _sent = true;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}

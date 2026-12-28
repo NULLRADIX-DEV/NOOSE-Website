@@ -1,24 +1,41 @@
+@* Reports about the site: file one, follow one's own, read all of them. *@
 @page "/feedback"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Own.Nr
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Own
 
 <PageTitle>Feedback · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Feedback"
-            Title="Feedback"
-            Subtitle="Fehler, Ideen und Wünsche zur Website melden; jeder Agent sieht alle Meldungen, die Führung entscheidet." />
+@if (_user is { } user)
+{
+    var tab = ReportRows.Known(Tab);
+    if (tab == ReportRows.Write)
+    {
+        <StaffSide Pages="ReportRows.Pages(tab)" Column="true" />
+        <SectionPage Key="melden" Name="Melden" Heading="Was fällt dir auf?" Scene="@Scenes.Figure("umschlag")">
+            <ReportForm User="user" />
+        </SectionPage>
+    }
+    else if (!string.IsNullOrWhiteSpace(Report))
+    {
+        <ReportCase @key="Report" Id="@Report" Tab="@tab" User="user" />
+    }
+    else
+    {
+        <ReportList @key="tab" Tab="@tab" User="user" />
+    }
+}
 
-<RecordSectionRail>
-    <RecordSection Slug="melden" Label="Melden" Icon="@Icons.Material.Filled.Feedback">
-        <FeedbackForm />
-    </RecordSection>
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    @* the panel loads itself, so a freshly filed report shows up without a page reload *@
-    <RecordSection Slug="meine" Label="Meine Meldungen" Icon="@Icons.Material.Filled.Person">
-        <FeedbackListPanel Inbox="false" />
-    </RecordSection>
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
-    @* open to every internal agent; the page policy already keeps partners out *@
-    <RecordSection Slug="eingang" Label="Alle Meldungen" Icon="@Icons.Material.Filled.Inbox">
-        <FeedbackListPanel Inbox="true" />
-    </RecordSection>
-</RecordSectionRail>
+    /// <summary>One report in full.</summary>
+    [SupplyParameterFromQuery(Name = "meldung")] public string? Report { get; set; }
+
+    private ClaimsPrincipal? _user;
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+}

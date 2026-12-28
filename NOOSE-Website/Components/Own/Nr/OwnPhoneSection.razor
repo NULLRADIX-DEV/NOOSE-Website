@@ -1,44 +1,41 @@
-@* Phone install: button on Android, share-menu steps on iPhone. *@
+@* The app on the phone: a button on Android, the way through the share menu on an iPhone; below it the devices for messages. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<MudText Typo="Typo.h6" Class="mb-1">Handy-App</MudText>
-<MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-    Hol dir FIB als App auf dein Handy: ein eigenes Symbol auf dem Startbildschirm, Vollbild ohne Browserleiste. Es ist
-    dieselbe Seite wie hier, du bleibst angemeldet und landest beim Öffnen direkt auf deiner Startseite.
-</MudText>
-
-@if (_state.Installed)
-{
-    <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-        Du nutzt FIB gerade als App.
-    </MudAlert>
-}
-else
-{
-    <span @ref="_host">
-        @if (_state.CanPrompt)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mb-3"
-                       StartIcon="@Icons.Material.Filled.InstallMobile">App installieren</MudButton>
-        }
-    </span>
-
-    <MudText Typo="Typo.body2" Class="mb-1">
-        iPhone: Öffne die Seite in Safari, tippe auf <em>Teilen</em> und dann auf <em>Zum Home-Bildschirm</em>.
-    </MudText>
-    <MudText Typo="Typo.body2" Class="mb-1">
-        Android: Öffne die Seite in Chrome, tippe oben rechts auf das Menü und dann auf <em>App installieren</em>
-        oder <em>Zum Startbildschirm hinzufügen</em>.
-    </MudText>
-}
-
-<PushDevicePanel />
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("telefon")">
+    @if (_state.Installed)
+    {
+        <p class="kern">@(Formal ? "Sie nutzen das FIB gerade als App." : "Du nutzt das FIB gerade als App.")</p>
+    }
+    else
+    {
+        <p class="kern">Ein eigenes Symbol auf dem Startbildschirm, ohne Leiste vom Browser.</p>
+        <span @ref="_host">
+            @if (_state.CanPrompt)
+            {
+                <button class="knopf" type="button">App installieren</button>
+            }
+        </span>
+        <FactGrid Facts="Ways" />
+    }
+    <PushDevicePanel AsNr="true" Formal="@Formal" />
+</SectionPage>
 
 @code {
+    private static readonly IReadOnlyList<FactView> Ways =
+    [
+        new("iPhone", "In Safari auf Teilen, dann auf Zum Home-Bildschirm"),
+        new("Android", "In Chrome auf das Menü, dann auf App installieren oder Zum Startbildschirm hinzufügen"),
+    ];
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    /// <summary>Partners are addressed formally.</summary>
+    [Parameter] public bool Formal { get; set; }
+
     private ElementReference _host;
     private IJSObjectReference? _module;
-    private DotNetObjectReference<HandyAppPanel>? _self;
+    private DotNetObjectReference<OwnPhoneSection>? _self;
     private HandyState _state = new(false, false);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

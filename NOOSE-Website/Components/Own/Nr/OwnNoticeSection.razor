@@ -1,0 +1,232 @@
+@* What rings in the app and what Discord and the phone say: general switches first, then one group of kinds at a time. *@
+@using NOOSE_Website.Models.Navigation
+@inject INavPreferencesService NavPrefs
+@inject IDiscordWebhookService Discord
+@inject IDiscordDmService DirectMessages
+@inject IWebPushService Pushes
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("glocke")">
+    @if (_load)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        @if (_isDemo)
+        {
+            <p class="lead">In der Demo teilen sich alle ein Konto, deshalb lässt sich hier nichts einstellen.</p>
+        }
+        <div class="sichten" role="group" aria-label="Themen">
+            <button type="button" aria-pressed="@(_topic is null ? "true" : "false")" @onclick="() => _topic = null"><span data-name="Allgemein">Allgemein</span></button>
+            @foreach (var topic in NoticeChoices.Topics)
+            {
+                <button type="button" aria-pressed="@(topic == _topic ? "true" : "false")" title="@topic.Name" @key="topic.Name" @onclick="() => _topic = topic"><span data-name="@topic.Short">@topic.Short</span></button>
+            }
+        </div>
+        @if (_topic is { } shown)
+        {
+            <div class="meldewahl" @key="shown.Name" role="group" aria-label="@shown.Name">
+                <p class="spalten" aria-hidden="true"><span></span><span>App</span><span>@Outside</span></p>
+                <ul>
+                    @foreach (var choice in shown.Choices)
+                    {
+                        var name = NotificationTypeDisplay.Name(choice.Type);
+                        <li @key="choice.Type">
+                            <span class="t">@name</span>
+                            @if (choice.Bell)
+                            {
+                                <input class="schalter" type="checkbox" role="switch" aria-label="@($"{name} in der App")" checked="@(!NotificationMutes.IsMuted(_prefs, choice.Type))"
+                                       disabled="@(_isDemo || _busy)" @onchange="e => MuteAsync(choice.Type, e.Value is not true)" />
+                            }
+                            else
+                            {
+                                <span class="immer">Immer</span>
+                            }
+                            @if (choice.Ping)
+                            {
+                                var mode = DiscordPings.ModeFor(_prefs, choice.Type);
+                                <select class="feld" aria-label="@($"{name} auf {Outside}")" value="@mode" disabled="@(_isDemo || _busy)" @onchange="e => PingAsync(choice.Type, e.Value)">
+                                    @* a stored choice stays selectable *@
+                                    <option value="@DiscordPingMode.Instant" disabled="@(!Reachable(choice.Type) && mode != DiscordPingMode.Instant)">Sofort</option>
+                                    <option value="@DiscordPingMode.Digest" disabled="@(!DigestReachable(choice.Type) && mode != DiscordPingMode.Digest)">Gesammelt</option>
+                                    <option value="@DiscordPingMode.Off">Nie</option>
+                                </select>
+                            }
+                            else
+                            {
+                                <span class="immer">Nie</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+            <p class="muted">@($"Der Schalter gilt für die App, die Auswahl für {(_push ? "Discord und das Handy" : "Discord")}. Gesammelt heißt: einmal am Tag um {DiscordPings.DigestHour} Uhr, nur mit der Zahl.")</p>
+        }
+        else
+        {
+            <SwitchRow Label="@(Formal ? "Ruhe während meiner Abwesenheit" : "Ruhe während meiner Abmeldung")" Value="_prefs.QuietDuringAbsence" ValueChanged="QuietAsync" Disabled="@(_isDemo || _busy)"
+                       Hint="An diesen Tagen klingelt nur, was immer ankommt." />
+            @if (_direct)
+            {
+                <SwitchRow Label="Alles als Direktnachricht vom Bot" Value="@(!_prefs.ChannelPings)" ValueChanged="DirectAsync" Disabled="@(_isDemo || _busy)"
+                           Hint="Ausgeschaltet kommt in den Kanal, was einen eigenen Kanal hat, etwa Erwähnungen, Aufgaben und Reminder." />
+            }
+            @foreach (var state in States)
+            {
+                <p class="lead">@state</p>
+            }
+            <h2 class="klein">Gut zu wissen</h2>
+            <ul class="folgen">
+                <li>
+                    @("Was ausgeschaltet ist, geht nicht verloren. Es liegt gelesen in den ")
+                    @if (Formal)
+                    {
+                        @("Meldungen.")
+                    }
+                    else
+                    {
+                        <a class="agent" href="/benachrichtigungen">Meldungen</a>@(".")
+                    }
+                </li>
+                <li>@($"Immer kommen: {string.Join(", ", NoticeChoices.Always.Select(NotificationTypeDisplay.Name))}.")</li>
+                <li>@($"{Outside}: Dort steht nur die Art der Meldung und ein Link, {(_push ? "auf dem Handy auch der kurze Titel" : "nie der Inhalt")}.")</li>
+                <li>Pings an eine ganze Rolle lassen sich nur in Discord abschalten, in den Einstellungen des Servers unter „Alle Rollen-@@Erwähnungen unterdrücken“.</li>
+            </ul>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>When Discord last refused a direct message to this agent, null when none was refused.</summary>
+    [Parameter] public DateTime? DirectMessagesBlockedAt { get; set; }
+
+    /// <summary>Partners are addressed formally.</summary>
+    [Parameter] public bool Formal { get; set; }
+
+    private bool _load = true;
+    private bool _busy;
+    private bool _isDemo;
+    private string _agentId = string.Empty;
+    private NoticeTopic? _topic;
+    private NavPreferences _prefs = new();
+    // unknown counts as live: a failed read must not lock the choices
+    private bool _discordLive = true;
+    private bool _digestLive = true;
+    // unknown counts as off, so a failed read shows the channel wording
+    private bool _direct;
+    // phone push on
+    private bool _push;
+
+    private string Outside => _push ? "Discord, Handy" : "Discord";
+
+    // what stands in the way of a choice right now
+    private IEnumerable<string> States
+    {
+        get
+        {
+            if (_direct)
+            {
+                if (DirectMessagesBlockedAt is not null)
+                {
+                    yield return Formal
+                        ? "Discord lässt gerade keine Direktnachrichten zu. Erlauben Sie sie in den Privatsphäre-Einstellungen des Servers."
+                        : "Discord lässt gerade keine Direktnachrichten an dich zu. Erlaube sie in den Privatsphäre-Einstellungen des Servers, sonst kommt nur, was einen eigenen Kanal hat.";
+                }
+                yield break;
+            }
+            yield return "Direktnachrichten vom Bot sind gerade ausgeschaltet. Bis dahin pingt nur, was einen eigenen Kanal hat.";
+            if (!_discordLive)
+            {
+                yield return "Die Weiterleitung an Discord ist gerade ausgeschaltet. Die Wahl gilt, sobald sie wieder läuft.";
+            }
+            else if (!_digestLive)
+            {
+                yield return "Für den Tagesüberblick ist noch kein Kanal eingerichtet. Bis dahin lässt sich „Gesammelt“ nicht wählen.";
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isDemo = User.IsDemo();
+        _agentId = User.GetAgentId() ?? string.Empty;
+        try
+        {
+            _prefs = await NavPrefs.GetAsync(_agentId);
+            await LoadDiscordStateAsync();
+        }
+        finally
+        {
+            // a failed load must not leave blank lines
+            _load = false;
+        }
+    }
+
+    private Task QuietAsync(bool quiet) => SaveAsync(() => NavPrefs.SetQuietDuringAbsenceAsync(_agentId, quiet));
+
+    private Task DirectAsync(bool direct) => SaveAsync(() => NavPrefs.SetChannelPingsAsync(_agentId, inChannel: !direct));
+
+    private Task MuteAsync(NotificationType type, bool muted) => SaveAsync(() => NavPrefs.SetNotificationMutedAsync(_agentId, type, muted));
+
+    private Task PingAsync(NotificationType type, object? value)
+        => Enum.TryParse<DiscordPingMode>(value as string, out var mode) ? SaveAsync(() => NavPrefs.SetDiscordPingAsync(_agentId, type, mode)) : Task.CompletedTask;
+
+    private bool Reachable(NotificationType type) => _direct || _push || DiscordPings.HasChannel(type);
+
+    private bool DigestReachable(NotificationType type) => _direct || _push || (_digestLive && DiscordPings.HasChannel(type));
+
+    private async Task LoadDiscordStateAsync()
+    {
+        try
+        {
+            var config = await Discord.GetConfigAsync();
+            _discordLive = config.Enabled;
+            _digestLive = config.Enabled && !string.IsNullOrWhiteSpace(config.Webhooks.GetValueOrDefault(NotificationType.PingDigest));
+        }
+        catch
+        {
+            /* best effort */
+        }
+        try
+        {
+            // the demo account is never messaged privately
+            _direct = !_isDemo && await DirectMessages.PersonalActiveAsync();
+        }
+        catch
+        {
+            /* best effort */
+        }
+        try
+        {
+            _push = !_isDemo && await Pushes.ActiveAsync();
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        _busy = true;
+        try
+        {
+            await save();
+            // read back: the switch shows what is stored, not what was clicked
+            _prefs = await NavPrefs.GetAsync(_agentId);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Nicht gespeichert: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

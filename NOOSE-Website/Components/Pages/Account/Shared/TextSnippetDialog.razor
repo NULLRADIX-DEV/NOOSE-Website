@@ -1,34 +1,29 @@
-@* Create or edit one personal text snippet; hands the input back to the panel. *@
+@* Create or edit one personal text snippet; hands the input back to the section. *@
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" Immediate="true"
-                          AutoFocus="true" MaxLength="80"
-                          HelperText="Danach suchst du ihn: Schrägstrich und die ersten Buchstaben." />
-            <MudTextField @bind-Value="_text" Label="Text" Variant="Variant.Outlined" Lines="8"
-                          Immediate="true" MaxLength="4000"
-                          HelperText="Platzhalter wie {{Name}} oder {{Datum}} bleiben hier stehen und werden erst beim Einfügen ersetzt." />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_text))">
-            Speichern
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@(Name is null ? "Welcher Satz kommt oft vor?" : "Was soll anders werden?")" Verb="Speichern" Save="SaveAsync"
+           Dirty="@(_name != (Name ?? string.Empty) || _text != (Text ?? string.Empty))">
+    <label class="zeig" for="tb-name">Name</label>
+    <input class="feld" id="tb-name" autocomplete="off" maxlength="80" @bind="_name" @bind:event="oninput" />
+    <p class="muted">Damit wird er gefunden: Schrägstrich und die ersten Buchstaben.</p>
+    <MudTextField @bind-Value="_text" Label="Text" Variant="Variant.Outlined" Lines="7" Immediate="true" MaxLength="4000" />
+    <p class="muted">Platzhalter wie {{Name}} oder {{Datum}} werden erst beim Einfügen ersetzt.</p>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public string? Name { get; set; }
     [Parameter] public string? Text { get; set; }
     [Parameter] public int Sorting { get; set; }
 
+    /// <summary>Receives what was typed before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<TextSnippetInput> Given { get; set; } = default!;
+
     private string _name = string.Empty;
     private string _text = string.Empty;
+    private string? _problem;
 
     protected override void OnInitialized()
     {
@@ -36,29 +31,31 @@
         _text = Text ?? string.Empty;
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    private void Save()
-        => MudDialog.Close(DialogResult.Ok(new TextSnippetInput
+    private Task<bool> SaveAsync()
+    {
+        _problem = string.IsNullOrWhiteSpace(_name) ? "Es fehlt der Name." : string.IsNullOrWhiteSpace(_text) ? "Es fehlt der Text." : null;
+        if (_problem is not null)
         {
-            Name = _name,
-            Text = _text,
-            Sorting = Sorting,
-        }));
+            StateHasChanged();
+            return Task.FromResult(false);
+        }
+        Given(new TextSnippetInput { Name = _name, Text = _text, Sorting = Sorting });
+        return Task.FromResult(true);
+    }
 
-    /// <summary>Opens the dialog and returns what was entered, or null when it was cancelled.</summary>
+    /// <summary>Opens the sheet and returns what was entered, or null when it was cancelled.</summary>
     public static async Task<TextSnippetInput?> ShowAsync(IDialogService dialog, TextSnippet? existing)
     {
+        TextSnippetInput? given = null;
+        Action<TextSnippetInput> take = input => given = input;
         var parameters = new DialogParameters<TextSnippetDialog>
         {
             { x => x.Name, existing?.Name },
             { x => x.Text, existing?.Text },
             { x => x.Sorting, existing?.Sorting ?? 0 },
+            { x => x.Given, take },
         };
-        var reference = await dialog.ShowAsync<TextSnippetDialog>(
-            existing is null ? "Neuer Textbaustein" : "Textbaustein bearbeiten", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: TextSnippetInput input } ? input : null;
+        var reference = await dialog.ShowAsync<TextSnippetDialog>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? given : null;
     }
 }

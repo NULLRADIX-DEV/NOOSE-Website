@@ -1,0 +1,69 @@
+@* Codename, real name and badge number of one's own account. *@
+
+<FormSheet Title="@(Formal ? "Wie heißen Sie?" : "Wie heißt du?")" Hint="@Hint" Verb="@(AtOnce ? "Speichern" : "Zur Freigabe einreichen")" Save="SaveAsync"
+           Dirty="@(_codename != Codename || _realName != (RealName ?? string.Empty) || _badge != (Badge ?? string.Empty))">
+    <label class="zeig" for="sd-codename">Codename</label>
+    <input class="feld" id="sd-codename" autocomplete="off" @bind="_codename" @bind:event="oninput" />
+    <p class="muted">Den sehen alle.</p>
+    <label class="zeig" for="sd-klarname">Klarname</label>
+    <input class="feld" id="sd-klarname" autocomplete="off" @bind="_realName" @bind:event="oninput" />
+    <p class="muted">Den sehen im FIB nur Agents ab Special Agent, und öffentlich nur, wer auf der Mitarbeiterliste stehen will.</p>
+    <label class="zeig" for="sd-nummer">Dienstnummer</label>
+    <select class="feld" id="sd-nummer" @bind="_badge">
+        <option value="">Keine</option>
+        @foreach (var number in Numbers)
+        {
+            <option value="@number">@number</option>
+        }
+    </select>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>What was typed.</summary>
+    public sealed record Input(string Codename, string? RealName, string? Badge);
+
+    [Parameter, EditorRequired] public string Codename { get; set; } = string.Empty;
+
+    [Parameter] public string? RealName { get; set; }
+
+    [Parameter] public string? Badge { get; set; }
+
+    /// <summary>Badge numbers that are free, one's own included.</summary>
+    [Parameter] public IReadOnlyList<string> Numbers { get; set; } = [];
+
+    /// <summary>Leadership changes itself at once, everybody else asks.</summary>
+    [Parameter] public bool AtOnce { get; set; }
+
+    [Parameter] public bool Formal { get; set; }
+
+    /// <summary>Saves; a refusal comes back in words.</summary>
+    [Parameter, EditorRequired] public Func<Input, Task<string?>> Write { get; set; } = default!;
+
+    private string _codename = string.Empty;
+    private string _realName = string.Empty;
+    private string _badge = string.Empty;
+    private string? _problem;
+
+    private string Hint => AtOnce ? "Gilt sofort. Danach meldest du dich einmal neu an." : "Die Änderung gilt, sobald die Führung sie freigibt.";
+
+    protected override void OnInitialized() => (_codename, _realName, _badge) = (Codename, RealName ?? string.Empty, Badge ?? string.Empty);
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = string.IsNullOrWhiteSpace(_codename) ? "Der Codename darf nicht leer sein."
+            : await Write(new Input(_codename.Trim(), _realName.Length == 0 ? null : _realName, _badge.Length == 0 ? null : _badge));
+        StateHasChanged();
+        return _problem is null;
+    }
+
+    /// <summary>Shows the sheet; true once it is saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<MasterDataSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<MasterDataSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

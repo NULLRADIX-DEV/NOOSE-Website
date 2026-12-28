@@ -1,0 +1,149 @@
+@* One report in full with the answer; leadership sets the status and answers here. *@
+@inject IFeedbackService FeedbackService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<StaffSide Pages="ReportRows.Pages(Tab)" Column="true" />
+
+@if (!_read)
+{
+    <ListLoading />
+}
+else if (_row is not { } row)
+{
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diese Meldung gibt es nicht mehr.</p>
+        <p class="weiter"><a href="@ReportRows.Of(Tab)">Alle ansehen</a></p>
+    </section>
+}
+else
+{
+    <SectionPage Key="meldung" Name="Meldung" Heading="@($"{ReportRows.Kind(row.Kind)}: {FeedbackStatusDisplay.Name(row.Status)}")" Scene="@ReportRows.Picture(row.Status)">
+        <p class="lead brief"><MentionDisplay Text="@row.Text" User="User" /></p>
+        <FactGrid Facts="Facts(row)" />
+        @if (!MayDecide && row.DecidedAt is { } answered)
+        {
+            <h2 class="klein">Antwort der Führung</h2>
+            <p class="lead brief"><MentionDisplay Text="@(string.IsNullOrWhiteSpace(row.Response) ? "Ohne Worte, nur ein neuer Status." : row.Response)" User="User" /></p>
+            <p class="muted">@($"{(row.DeciderName is { } by ? $"{by}, " : null)}{MonthWords.Moment(answered)}")</p>
+        }
+        @if (MayDecide)
+        {
+            @* any status may follow any other, so a wrong pick stays correctable *@
+            <ChoiceChips Label="Status" Choices="States" Value="@_status.ToString()" ValueChanged="key => _status = Enum.Parse<FeedbackStatus>(key)" />
+            <MentionInput @ref="_answerField" @bind-Text="_answer" Label="Antwort an den Melder (optional)" Lines="3" Counter="2000" MaxLength="2000"
+                          HelperText="@MentionInput.Hint" DraftKey="@($"rueckmeldung:{row.Id}:antwort")" />
+            @if (row.DecidedAt is { } decided)
+            {
+                <p class="muted">@($"Zuletzt bearbeitet {(row.DeciderName is { } by ? $"von {by} " : null)}am {MonthWords.Moment(decided)}")</p>
+            }
+        }
+        <div class="taten">
+            @if (MayDecide)
+            {
+                <button class="knopf" type="button" disabled="@_saving" @onclick="SaveAsync">Speichern</button>
+            }
+            <a class="leise" href="@ReportRows.Of(Tab)">Alle ansehen</a>
+            @if (MayDelete)
+            {
+                <MoreMenu>
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </MoreMenu>
+            }
+        </div>
+    </SectionPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>The list it was opened from; that list alone is read.</summary>
+    [Parameter, EditorRequired] public string Tab { get; set; } = ReportRows.Mine;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> States = FeedbackStatusDisplay.All.Select(s => (s.ToString(), FeedbackStatusDisplay.Name(s))).ToList();
+
+    private FeedbackRow? _row;
+    private bool _read;
+    private bool _saving;
+    private FeedbackStatus _status;
+    private string _answer = string.Empty;
+    private MentionInput? _answerField;
+
+    // read-only supervision reads the inbox but decides nothing
+    private bool MayDecide => User.IsLeadership() && User.MayWrite();
+
+    // everyone reads every report, so mirror the service rule: own report, or leadership
+    private bool MayDelete => User.MayWrite() && (User.IsLeadership() || _row?.AgentId == User.GetAgentId());
+
+    protected override Task OnInitializedAsync() => ReadAsync();
+
+    private async Task ReadAsync()
+    {
+        _row = (Tab == ReportRows.Mine ? await FeedbackService.GetMyAsync(User) : await FeedbackService.GetInboxAsync(User)).FirstOrDefault(r => r.Id == Id);
+        if (_row is not null)
+        {
+            (_status, _answer) = (_row.Status, _row.Response ?? string.Empty);
+        }
+        _read = true;
+    }
+
+    private static IReadOnlyList<FactView> Facts(FeedbackRow row) =>
+    [
+        new("Seite", ReportRows.Page(row), Href: ReportRows.PageAddress(row)),
+        FactView.Agent("Von", row.AgentId, row.AgentCodename),
+        new("Gemeldet", MonthWords.Moment(row.CreatedAt)),
+    ];
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await FeedbackService.SetStatusAsync(Id, _status, _answer, User);
+            // the field is still there to be marked
+            if (_answerField is not null)
+            {
+                await _answerField.MarkSavedAsync();
+            }
+            Snackbar.Add("Gespeichert.", Severity.Success);
+            await ReadAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Meldung löschen?", "Sie kommt in den Papierkorb."))
+        {
+            return;
+        }
+        try
+        {
+            await FeedbackService.DeleteAsync(Id, User);
+            Snackbar.Add("Meldung gelöscht.", Severity.Success);
+            Nav.NavigateTo(ReportRows.Of(Tab));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+    }
+}

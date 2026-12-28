@@ -1,0 +1,118 @@
+@* What one has done: points and what they come from, honours with their certificates, badges. One topic at a time. *@
+@using NOOSE_Website.Models.Gamification
+@inject IGamificationService Gamification
+@inject IDecorationService Decorations
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Picture">
+    @if (_stats is null)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        <p class="kern">@Sentence(_stats)</p>
+        <div class="sichten" role="group" aria-label="Themen">
+            @foreach (var (key, name, count) in Views)
+            {
+                <button type="button" aria-pressed="@(key == _view ? "true" : "false")" @key="key" @onclick="() => ShowAsync(key)">
+                    <span data-name="@name">@name</span>
+                    @if (count > 0)
+                    {
+                        <b>@count</b>
+                    }
+                </button>
+            }
+        </div>
+        @if (_view == Points)
+        {
+            <ul class="eintraege knapp zahlen lange-liste">
+                @for (var i = 0; i < _figures.Count; i++)
+                {
+                    var (name, figure) = _figures[i];
+                    <Entry @key="name" Item="@(new EntryView(name, Scene: OwnScenes.Word(NumberWords.Digits(figure), name)))" Index="i" Still="true">
+                        <Body>
+                            <span class="d">@NumberWords.Digits(figure)</span>
+                            <span class="t">@name</span>
+                        </Body>
+                    </Entry>
+                }
+            </ul>
+        }
+        else if (_view == Honours)
+        {
+            <EntryList Items="_honours" Empty="Noch keine Ehrung." Tools="Certificate" />
+        }
+        else
+        {
+            <EntryList Items="StaffEntries.Badges(_badges)" Empty="Noch kein Abzeichen." />
+        }
+    }
+</SectionPage>
+
+@code {
+    private const string Address = "thema";
+    private const string Points = "punkte";
+    private const string Honours = "ehrungen";
+    private const string Badges = "abzeichen";
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private AgentStats? _stats;
+    private IReadOnlyList<(string Name, int Figure)> _figures = [];
+    private IReadOnlyList<DecorationAwardView> _awards = [];
+    private IReadOnlyList<EntryView> _honours = [];
+    private IReadOnlyList<BadgeView> _badges = [];
+    private string _view = Points;
+
+    private (string Key, string Name, int Count)[] Views => [(Points, "Punkte", 0), (Honours, "Ehrungen", _awards.Count), (Badges, "Abzeichen", _badges.Count)];
+
+    private Scene Picture => _view switch
+    {
+        Honours => Scenes.Figure("schild"),
+        Badges => StaffScenes.Medals(_badges.Count),
+        _ => OwnScenes.Word(NumberWords.Digits(_stats?.Points ?? 0), "Punkte"),
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = QueryState.Read(Nav, Address) is Honours or Badges ? QueryState.Read(Nav, Address)! : Points;
+        var id = User.GetAgentId() ?? string.Empty;
+        try
+        {
+            // revoked ones only show in the personnel file
+            _awards = (await Decorations.GetForAgentAsync(id, User)).Where(a => !a.IsRevoked).ToList();
+            _honours = StaffEntries.Awards(_awards);
+        }
+        catch
+        {
+            /* best effort */
+        }
+        _badges = (await Gamification.GetBadgesAsync(id)).OrderByDescending(b => b.AwardedAt).ToList();
+        var stats = await Gamification.GetStatsAsync(id);
+        _figures =
+        [
+            ("Akten", stats.Records), ("Berichte", stats.Reports), ("Einsätze", stats.Operations), ("Doks", stats.Docs), ("Verknüpfungen", stats.Links),
+            ("Einstufungen", stats.Classifications), ("Observationen", stats.Observations), ("Gelöste Vorgänge", stats.SolvedCases), ("Fotos", stats.Photos),
+        ];
+        _stats = stats;
+    }
+
+    private static string Sentence(AgentStats stats)
+        => stats.Points == 0 ? "Noch keine Punkte. Mit der ersten Akte geht es los."
+            : $"{NumberWords.Digits(stats.Points)} {(stats.Points == 1 ? "Punkt" : "Punkte")}{(stats.TextPoints > 0 ? $", davon {NumberWords.Digits(stats.TextPoints)} für deine Texte" : null)}.";
+
+    private Task ShowAsync(string view)
+    {
+        _view = view;
+        return QueryState.WriteAsync(JS, Nav, ("tab", ProfileSections.Work), (Address, view == Points ? null : view));
+    }
+
+    private RenderFragment<int> Certificate => index => __builder =>
+    {
+        <a class="leise" href="@($"/urkunden/ehrung/{_awards[index].Id}")" target="_blank" rel="noopener" aria-label="@($"Urkunde {_awards[index].DecorationName}")">Urkunde</a>
+    };
+}

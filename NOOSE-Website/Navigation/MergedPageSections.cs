@@ -105,8 +105,6 @@ public static class MergedPageSections
         {
             ["/einstellungen"] = Settings,
             ["/bewerbungen"] = Recruiting,
-            ["/feedback"] = Feedback,
-            ["/profil"] = Profile,
         };
 
     /// <summary>Pages whose <c>?tab=</c> values are sibling pages of the side list rather than a section rail.</summary>
@@ -131,6 +129,8 @@ public static class MergedPageSections
             ["/admin/agenten"] = Accounts,
             ["/tickets"] = Tickets,
             ["/papierkorb"] = Trash,
+            ["/feedback"] = Feedback,
+            ["/profil"] = Profile,
         };
 
     /// <summary>Every page a <c>?tab=</c> value may point into.</summary>

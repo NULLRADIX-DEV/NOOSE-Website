@@ -1,0 +1,129 @@
+@* One's own phrases; they belong to nobody else. *@
+@inject ITextSnippetService Snippets
+@inject IPlaceholderService Placeholders
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Lines(Math.Max(3, _list.Count), -1)">
+    <p class="kern">Ein Schrägstrich und die ersten Buchstaben des Namens holen den Satz in jedes Textfeld.</p>
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <FoldingEntries Items="_entries" Empty="Noch kein Textbaustein." Text="Words" Tools="@(_mayWrite ? Tools : null)" />
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@Full" @onclick="() => EditAsync(null)">Textbaustein anlegen</button>
+                @if (Full)
+                {
+                    <span class="muted">@($"Mehr als {TextSnippetService.MaxPerAgent} sind nicht vorgesehen.")</span>
+                }
+            </div>
+        }
+        <details class="aufklapp">
+            <summary>Welche Platzhalter gibt es?</summary>
+            <ul class="folgen">
+                @foreach (var (token, description) in Placeholders.AvailablePlaceholder)
+                {
+                    <li @key="token"><b>@token</b> @description</li>
+                }
+            </ul>
+            <p class="muted">Sie werden beim Einfügen ersetzt. Ohne Akte im Feld bleibt der Platzhalter stehen.</p>
+        </details>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private List<TextSnippet> _list = [];
+    private IReadOnlyList<EntryView> _entries = [];
+
+    private bool Full => _list.Count >= TextSnippetService.MaxPerAgent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _list = await Snippets.GetMineAsync(User);
+            _entries = _list.Select((s, i) => new EntryView(s.Name, Scene: Scenes.Lines(Math.Max(3, _list.Count), i))).ToList();
+        }
+        finally
+        {
+            // a failed load must not leave blank lines
+            _load = false;
+        }
+    }
+
+    private RenderFragment<int> Words => index => __builder =>
+    {
+        <p class="lead brief">@_list[index].Text</p>
+    };
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var snippet = _list[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {snippet.Name}")">
+            <button type="button" @onclick="() => EditAsync(snippet)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(snippet)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task EditAsync(TextSnippet? existing)
+    {
+        if (await TextSnippetDialog.ShowAsync(DialogService, existing) is not { } input)
+        {
+            return;
+        }
+        try
+        {
+            if (existing is null)
+            {
+                await Snippets.CreateAsync(input, User);
+            }
+            else
+            {
+                await Snippets.RefreshAsync(existing.Id, input, User);
+            }
+            Snackbar.Add("Textbaustein gespeichert.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(TextSnippet snippet)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Textbaustein löschen?",
+                $"„{snippet.Name}“ wird endgültig entfernt. Textbausteine haben keinen Papierkorb."))
+        {
+            return;
+        }
+        try
+        {
+            await Snippets.DeleteAsync(snippet.Id, User);
+            Snackbar.Add("Textbaustein gelöscht.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}
