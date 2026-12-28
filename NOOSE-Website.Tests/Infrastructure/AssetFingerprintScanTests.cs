@@ -75,7 +75,6 @@ public sealed class AssetFingerprintScanTests
     [InlineData("graph.js")]
     [InlineData("kalender.js")]
     [InlineData("richtext.js")]
-    [InlineData("statistik-charts.js")]
     public void Script_loaders_resolve_libraries_through_the_asset_map(string file)
     {
         var text = File.ReadAllText(Path.Combine(SourceRoot(), "wwwroot", "js", file));

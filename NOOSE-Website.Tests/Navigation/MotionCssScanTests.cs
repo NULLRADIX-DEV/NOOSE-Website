@@ -48,7 +48,6 @@ public sealed class MotionCssScanTests
     private static readonly Waiver[] DurationWaivers =
     [
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeInOpacity 0.5s", "Reconnect dialog"),
-        new("BarChartRace.razor", "", "transform .8s ease", "Chart race"),
         new("TestQuestionnaire.razor", "", "noose-restzeit-puls 1s ease-in-out infinite", "Restzeit pulse"),
     ];
 

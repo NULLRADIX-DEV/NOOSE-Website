@@ -228,7 +228,6 @@ public class ThemeColourTests
     [InlineData("wwwroot/app.css")]
     [InlineData("wwwroot/js/kalender.js")]
     [InlineData("wwwroot/js/graph.js")]
-    [InlineData("wwwroot/js/statistik-charts.js")]
     [InlineData("Components/Layout/ReconnectModal.razor.css")]
     [InlineData("Components/Pages/Presentations/Shared/SlideView.razor.css")]
     [InlineData("Components/Layout/PublicLayout.razor")]
@@ -238,8 +237,6 @@ public class ThemeColourTests
     [InlineData("Components/Layout/ApplicantPortalLayout.razor")]
     [InlineData("Components/Account/Shared/AccountLayout.razor")]
     [InlineData("Components/Pages/Home.razor")]
-    [InlineData("Components/Pages/Monitoring/Shared/AccessHeatmap.razor")]
-    [InlineData("Components/Common/Shared/Charts/EChartsCanvas.razor")]
     public void Colour_sources_hold_no_literal_of_the_old_blue_scheme(string path)
     {
         var text = Read(path.Split('/'));
