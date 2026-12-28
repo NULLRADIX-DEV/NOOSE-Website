@@ -197,6 +197,7 @@ public class PersonService(
         {
             person.ThreatDetailJson = ThreatDetailRedaction.WithoutContent(
                 person.ThreatDetailJson, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken));
+            await HideMarksAsync(db, person, agency, scope.MeId, cancellationToken);
         }
         return person;
     }
@@ -208,7 +209,24 @@ public class PersonService(
         {
             return null;
         }
-        return await HeadProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+        var head = await HeadProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+        if (head is not null && scope.PartnerAgency is { } agency)
+        {
+            await HideMarksAsync(db, head, agency, scope.MeId, cancellationToken);
+        }
+        return head;
+    }
+
+    // released photos only
+    private static async Task HideMarksAsync(AppDbContext db, Person person, PartnerAgency agency, string? meId, CancellationToken cancellationToken)
+    {
+        var marked = person.Photos.Where(p => p.PhotoMarks is not null).ToList();
+        var released = await PartnerVisibility.FilterChildrenAsync(db, nameof(Person), person.Id, nameof(PersonPhoto), marked, p => p.Id,
+            agency, meId, cancellationToken);
+        foreach (var photo in marked.Except(released))
+        {
+            photo.PhotoMarks = null;
+        }
     }
 
     /// <summary>Head columns and light child lists of a person; no long text, no threat JSON.</summary>
@@ -249,7 +267,7 @@ public class PersonService(
                 Id = f.Id, PersonId = f.PersonId, FileNameSaved = f.FileNameSaved, OriginalName = f.OriginalName,
                 ContentType = f.ContentType, SizeBytes = f.SizeBytes, CreatedAt = f.CreatedAt, CreatedById = f.CreatedById,
                 ModifiedAt = f.ModifiedAt, ModifiedById = f.ModifiedById, IsDeleted = f.IsDeleted, DeletedAt = f.DeletedAt,
-                DeletedById = f.DeletedById, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY,
+                DeletedById = f.DeletedById, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY, PhotoMarks = f.PhotoMarks,
             }).ToList(),
         }).AsSplitQuery();
 

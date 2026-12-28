@@ -10,9 +10,15 @@ public sealed record EntryView(string Title, string? Meta = null, string? Sub = 
     /// <summary>Agents named in the words of the entry; their names lead to the personnel files.</summary>
     public IReadOnlyList<NamedAgent> Agents { get; init; } = [];
 
+    /// <summary>A small picture before the words.</summary>
+    public ThumbView? Thumb { get; init; }
+
     /// <summary>The agent the entry is about as a whole; the line itself leads to the file then.</summary>
     public NamedAgent? Self => Agents.Count == 1 && Agents[0].Name == Title ? Agents[0] : null;
 }
+
+/// <summary>A whole photo, small, with its marks.</summary>
+public sealed record ThumbView(string Url, PhotoMarkSet? Marks = null);
 
 /// <summary>One line of "Jetzt wichtig"; <paramref name="Href"/> is a local address, without one the line is text.</summary>
 /// <param name="Chapter">Position of the chapter the line scrolls to.</param>

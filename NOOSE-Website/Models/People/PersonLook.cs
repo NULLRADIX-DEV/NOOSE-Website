@@ -108,10 +108,10 @@ public sealed record PersonLook
         new("ohrring", "Ohrring"), new("tattoo", "Tattoo am Hals"),
     ];
 
-    // stored, but asked and said no more
+    // stored, never shown
     private const string Kept = "farbe";
 
-    // every stored part, in the order of Values
+    // order of Values
     private static readonly (string Part, IReadOnlyList<Choice> Choices)[] Parts =
     [
         ("haar", HairChoices), ("farbe", ColourChoices), ("bart", BeardChoices), ("kopf", ShapeChoices),

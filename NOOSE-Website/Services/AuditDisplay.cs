@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Radio;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
@@ -33,6 +34,8 @@ public static class AuditDisplay
         "MeetingId", "AttendanceClosedAt", "ReminderSentAt", "NotifiedAt",
         // leadership's escalation stamp
         "EscalatedAt",
+        // reading aid
+        "EndHasTime", "ReleaseHasTime",
         "PreviousMeetingId", "CarriedFromItemId", "AcknowledgedById", "DoneById", "MarkedById",
         // the follow-up worker's own stamp, exactly like NotifiedAt above: it says a reminder went out, which
         // the bell already did, and every waiting ticket would otherwise write a row into the protocol hourly
@@ -115,7 +118,8 @@ public static class AuditDisplay
         ["SidCaseNumber"] = "Az. SID", ["FiveNetCaseNumber"] = "Az. 5Net", ["OpenedAt"] = "Eröffnet", ["Indictment"] = "Anklage",
         ["Paragraph"] = "Paragraf", ["LawBook"] = "Gesetzbuch", ["Check"] = "Prüfung", ["Phone"] = "Telefon",
         ["Number"] = "Nr.", ["Owner"] = "Besitzer", ["Officer"] = "Sichernder Beamter", ["SecuredAt"] = "Datum",
-        ["Summons"] = "Vorladung", ["HeldAt"] = "Zeitpunkt", ["Officers"] = "Beamte", ["ProsecutorPresent"] = "Staatsanwalt anwesend",
+        ["Summons"] = "Vorladung", ["HeldAt"] = "Zeitpunkt", ["MeetingDate"] = "Zeitpunkt", ["SeenAt"] = "Gesehen am",
+        ["ReleasedAt"] = "Freigelassen am", ["ActivityDate"] = "Zeitpunkt", ["Officers"] = "Beamte", ["ProsecutorPresent"] = "Staatsanwalt anwesend",
         ["ProtocolReference"] = "Protokoll-Verweis", ["Usable"] = "Verwertbar",
         // evidence protocols
         ["Origin"] = "Herkunft", ["LicensePlate"] = "Kennzeichen", ["VehicleName"] = "Fahrzeug", ["PersonName"] = "Person",
@@ -142,7 +146,8 @@ public static class AuditDisplay
         ["ValidFrom"] = "Gültig ab", ["ValidUntil"] = "Gültig bis", ["DecisionNote"] = "Entscheidungsnotiz",
         ["CancelledAt"] = "Aufgehoben am", ["CancelledByName"] = "Aufgehoben von",
         ["CancellationReason"] = "Grund der Aufhebung",
-        ["Look"] = "Aussehen",
+        ["Look"] = "Aussehen", ["PhotoMarks"] = "Markierungen",
+        ["FocalPointX"] = "Ausschnitt von links (%)", ["FocalPointY"] = "Ausschnitt von oben (%)",
     };
 
     // whole-day values carry no instant, so they must never be shifted into a time zone
@@ -156,8 +161,11 @@ public static class AuditDisplay
         "Zeitpunkt", "TotBis", "Beginn", "Ende",
         "Timestamp", "DeadUntil", "Start", "End", "Expiry",
         "DueDate", "DueAt", "DoneAt", "CompletedAt", "ScoreCalculatedAt", "AcknowledgedAt", "DecidedAt",
-        "RevokedAt",
+        "RevokedAt", "SeenAt", "ActivityDate", "TriggeredAt", "PaidAt", "IssuedAt", "ClosedAt", "ArchivedAt",
     };
+
+    // midnight: time unknown
+    private static readonly HashSet<string> MaybeDayFields = new(StringComparer.Ordinal) { "HeldAt", "SecuredAt", "MeetingDate", "ReleasedAt" };
 
     // qualified: a public warning's ValidUntil is a calendar day and must not be shifted
     private static readonly HashSet<string> WarrantInstantFields = new(StringComparer.Ordinal)
@@ -223,6 +231,8 @@ public static class AuditDisplay
     // a warrant's case is an id like its person; the page links both
     private static bool IsHiddenFor(string field, string? entityType)
         => (entityType == nameof(Warrant) && field == "CaseId")
+           // reading aid
+           || (field == "HasTime" && entityType is "InvestigationEvidence" or "InvestigationInterrogation" or "InformantMeeting")
            // the name stands in a row of its own
            || (entityType == "DrugRoute" && field == "CategoryId")
            // names stand beside ids
@@ -270,7 +280,7 @@ public static class AuditDisplay
             }
             var alt = Clip(Neutral(values.Length > 0 ? Format(field, values[0], entityType) : "—"), maxValueLength);
             var @new = Clip(Neutral(values.Length > 1 ? Format(field, values[1], entityType) : "—"), maxValueLength);
-            // only a kept part differs
+            // kept part only
             if (field == "Look" && alt == @new)
             {
                 continue;
@@ -309,6 +319,10 @@ public static class AuditDisplay
                 {
                     return PersonLook.Parse(s)?.Describe() is { Length: > 0 } words ? words : "—";
                 }
+                if (field == "PhotoMarks")
+                {
+                    return PhotoMarkSet.Parse(s).Describe() is { Length: > 0 } marks ? marks : "—";
+                }
                 if (IsDay(field, entityType)
                     && DateOnly.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
                 {
@@ -319,6 +333,13 @@ public static class AuditDisplay
                     && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dayTime))
                 {
                     return dayTime.ToString("dd.MM.yyyy");
+                }
+                if ((MaybeDayFields.Contains(field) || (field == "End" && entityType == "Observation"))
+                    && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var maybe))
+                {
+                    return KnownTime.Text(maybe, entityType == nameof(OperationEvidenceProtocol)
+                        // old meetings: UTC midnight
+                        || (KnownTime.Of(maybe, null) && !(field == "MeetingDate" && maybe.TimeOfDay == TimeSpan.Zero)));
                 }
                 if (IsInstant(field, entityType)
                     && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt))

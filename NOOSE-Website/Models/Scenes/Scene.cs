@@ -65,6 +65,18 @@ public static class Scenes
             Data(("url", Scene.LocalAddress(imageUrl)), ("title", Cut(title, TitleLimit)), ("note", Cut(note, TitleLimit))),
             [new SceneLabel("u", "Ganz ansehen", Action: "gross")]);
 
+    /// <summary>A photo of a record with its marks over it; for pages of the agency only.</summary>
+    /// <param name="key">Names the photo to the tools; without it the marks are only shown.</param>
+    /// <param name="stamp">State of the marks the tools start from.</param>
+    public static Scene Marked(Scene photo, Nr.PhotoMarkSet marks, string? key = null, string? stamp = null)
+        => photo.Kind != "vorschau" || (key is null && marks.Marks.Count == 0) ? photo : photo with
+        {
+            Data = new Dictionary<string, object?>(photo.Data!, StringComparer.Ordinal)
+            {
+                ["marken"] = marks.Marks.Count == 0 ? null : marks.ForBrowser(), ["foto"] = key, ["stand"] = stamp,
+            },
+        };
+
     /// <summary>A photo that is a slide: the line keeps its ratio.</summary>
     public static Scene Slide(string imageUrl, string? title = null, string? note = null)
     {
@@ -121,13 +133,17 @@ public static class Scenes
                 Data(("nodes", contacts.Count), ("current", current)),
                 contacts.Select((c, i) => new SceneLabel(WebSide(i, contacts.Count), c.Name, Href: c.Href)).ToList());
 
-    /// <summary>The path with one knot per entry, newest first.</summary>
+    /// <summary>The path with one knot per entry, newest first; the chosen knot also says its time.</summary>
     public static Scene Timeline(IReadOnlyList<string> dates, int current, bool still = true)
         => dates.Count == 0
             ? Figure("frage")
             : new("weg",
                 Data(("steps", dates.Count), ("current", current)),
-                dates.Select((d, i) => new SceneLabel($"neben {(still ? "still " : "")}{(i % 2 == 1 ? "u" : "o")}", d)).ToList());
+                dates.Select((d, i) => new SceneLabel($"neben {(still ? "still " : "")}{(i % 2 == 1 ? "u" : "o")}", i == current ? d : Day(d))).ToList());
+
+    // room for all
+    private static string Day(string moment)
+        => moment.Length > 6 && moment[^3] == ':' && moment.LastIndexOf(' ') is var at and > 0 ? moment[..at] : moment;
 
     /// <summary>One entry of a long path; the dates stand once on the page in <c>data-pfad</c>.</summary>
     public static Scene Trail(int at) => new("pfad", Data(("at", at)));

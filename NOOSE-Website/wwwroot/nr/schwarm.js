@@ -1,6 +1,7 @@
 // The particle swarm of the brand. It takes the shapes of the records: face, map, ring, object.
 // Springs and pointer pressure come from swarm-sim.js of nullradix.de.
 import { sceneFor } from './faden.js';
+import { malen } from './marken.js';
 
 const N = 7200;
 const TAU = Math.PI * 2;
@@ -140,11 +141,12 @@ export function schwarm(canvas, stage, isCalm) {
         scene.rand.forEach(([px, py], i) => { [ex[i], ey[i]] = [box.left + px, box.top + py]; });
         tilt = scene.tilt;
         if (!same) picture = { bild: scene.bild, tilt, light: 0 };
+        picture.marken = scene.marken;
     }
     const edge = () => Array.from({ length: EDGE }, (_, i) => [ex[i] + eox[i], ey[i] + eoy[i]]);
 
     // the picture always fills exactly the area inside the line: it grows when the line gives way and is cut when pressed in
-    function paint({ bild, light, tilt: turn }, points) {
+    function paint({ bild, light, tilt: turn, marken }, points) {
         if (light < 0.01) return;
         const [cos, sin] = [Math.cos(-turn), Math.sin(-turn)];
         let [l, t, r, d] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -164,6 +166,7 @@ export function schwarm(canvas, stage, isCalm) {
         g.globalAlpha = light;
         g.imageSmoothingQuality = 'high';
         g.drawImage(bild, (l + r - w) / 2, (t + d - h) / 2, w, h);
+        malen(g, marken, (l + r - w) / 2, (t + d - h) / 2, w, h, light);
         g.restore();
     }
 

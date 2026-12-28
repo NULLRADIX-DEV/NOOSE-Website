@@ -15,6 +15,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Services;
@@ -182,6 +183,13 @@ public static partial class DossierContextBuilder
         if (photoCount > 0)
         {
             Line(sb, "Fotos", photoCount.ToString());
+            // marks in words
+            var marked = await db.PersonPhotos.AsNoTracking().Where(x => x.PersonId == id && x.PhotoMarks != null)
+                .OrderByDescending(x => x.CreatedAt).Select(x => new { x.OriginalName, x.PhotoMarks }).ToListAsync(ct);
+            foreach (var x in marked)
+            {
+                sb.Append("• Markiert auf ").Append(x.OriginalName).Append(": ").AppendLine(PhotoMarkSet.Parse(x.PhotoMarks).Describe());
+            }
         }
 
         var (docs, docsTotal) = await TakeAsync(
@@ -217,7 +225,7 @@ public static partial class DossierContextBuilder
         var (obs, obsTotal) = await TakeAsync(
             db.Observations.AsNoTracking().Where(x => x.PersonId == id)
                 .OrderByDescending(x => x.Start)
-                .Select(x => new { x.Start, x.End, x.Location, x.Sighting, x.Result, x.ObservingAgentId }), ct);
+                .Select(x => new { x.Start, x.End, x.EndHasTime, x.Location, x.Sighting, x.Result, x.ObservingAgentId }), ct);
         if (obsTotal > 0)
         {
             // codename-safe: never resolve the observing agent to a real name
@@ -226,9 +234,9 @@ public static partial class DossierContextBuilder
             foreach (var o in obs)
             {
                 sb.Append("• ").Append(Fmt(o.Start));
-                if (o.End.HasValue)
+                if (o.End is { } end)
                 {
-                    sb.Append('–').Append(Fmt(o.End));
+                    sb.Append('–').Append(KnownTime.Of(end, o.EndHasTime) ? Fmt(end) : KnownTime.Text(end, false));
                 }
                 if (!string.IsNullOrWhiteSpace(o.Location))
                 {

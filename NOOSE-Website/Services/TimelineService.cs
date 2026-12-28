@@ -24,6 +24,7 @@ using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services.Public;
@@ -36,7 +37,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     private sealed record Raw(
         DateTime Timestamp, TimelineCategory Category, string Title, string? Detail,
         string? ActorName, string? ActorId, string? Href,
-        IReadOnlyList<AuditDisplay.FieldChange>? Changes, DateTime? RecordedAt = null, string? ImageUrl = null);
+        IReadOnlyList<AuditDisplay.FieldChange>? Changes, DateTime? RecordedAt = null, string? ImageUrl = null,
+        PhotoMarkSet? ImageMarks = null, bool HasTime = true);
 
     private sealed record TimelineWindow(DateTime SinceUtc);
 
@@ -132,7 +134,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         var auditRows = await Newest(auditQuery, a => a.Timestamp, newest)
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
-        var (members, photos) = await AuditSubjectsAsync(
+        var (members, photos, marks) = await AuditSubjectsAsync(
             db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), scope,
             window is null, cancellationToken);
         foreach (var log in auditRows)
@@ -159,7 +161,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                         // shown elsewhere
                         .Where(c => log.EntityType != nameof(SapGrant) || c.Field != SapGrantService.RecordTypeField).ToList()
                     : null,
-                ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
+                ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId)),
+                ImageMarks: marks.GetValueOrDefault((log.EntityType, log.EntityId))));
         }
 
         // ---- 2) classification history ----
@@ -388,7 +391,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 Remember(actorIds, a.CreatedById);
                 var title = string.IsNullOrWhiteSpace(a.Kind) ? $"Aktivität: {a.Title}" : $"Aktivität ({a.Kind}): {a.Title}";
-                raw.Add(new Raw(a.ActivityDate, TimelineCategory.Activity, title, PlainSnippet(a.ContentHtml), null, a.CreatedById, null, null, a.CreatedAt));
+                raw.Add(new Raw(a.ActivityDate, TimelineCategory.Activity, title, PlainSnippet(a.ContentHtml), null, a.CreatedById, null, null, a.CreatedAt,
+                    HasTime: KnownTime.Of(a.ActivityDate, null)));
             }
         }
     }
@@ -437,7 +441,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
 
         return raw
             .Select(r => new TimelineEntry(r.Timestamp, r.Category, r.Title, r.Detail,
-                ActorName(r, names), r.Href, r.Changes, r.ActorId, r.RecordedAt, r.ImageUrl))
+                ActorName(r, names), r.Href, r.Changes, r.ActorId, r.RecordedAt, r.ImageUrl, r.ImageMarks, r.HasTime))
             .OrderByDescending(e => e.Timestamp)
             .ToList();
     }
@@ -576,12 +580,13 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     }
 
     // the person behind a membership row and the photo behind a photo row; the audit row only carries ids
-    private static async Task<(Dictionary<(string, string), (string Name, string? Href, bool Hidden)> Members, Dictionary<(string, string), string> Photos)>
+    private static async Task<(Dictionary<(string, string), (string Name, string? Href, bool Hidden)> Members, Dictionary<(string, string), string> Photos, Dictionary<(string, string), PhotoMarkSet> Marks)>
         AuditSubjectsAsync(AppDbContext db, string recordType, IReadOnlyList<(string Type, string Id)> rows,
             ViewerScope scope, bool withPhotos, CancellationToken ct)
     {
         var members = new Dictionary<(string, string), (string Name, string? Href, bool Hidden)>();
         var photos = new Dictionary<(string, string), string>();
+        var marks = new Dictionary<(string, string), PhotoMarkSet>();
         var byType = rows.GroupBy(r => r.Type).ToDictionary(g => g.Key, g => g.Select(r => r.Id).Distinct().ToList());
         List<string> Ids(string type) => byType.TryGetValue(type, out var list) ? list : [];
 
@@ -633,15 +638,23 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
         if (!withPhotos)
         {
-            return (members, photos);
+            return (members, photos, marks);
         }
-        await AddPhotos(nameof(PersonPhoto), ids => db.PersonPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
+        await AddPhotos(nameof(PersonPhoto), async ids =>
+        {
+            var found = await db.PersonPhotos.Where(p => ids.Contains(p.Id)).Select(p => new { p.Id, p.PhotoMarks }).ToListAsync(ct);
+            foreach (var photo in found.Where(p => p.PhotoMarks != null))
+            {
+                marks[(nameof(PersonPhoto), photo.Id)] = PhotoMarkSet.Parse(photo.PhotoMarks);
+            }
+            return found.Select(p => p.Id).ToList();
+        });
         await AddPhotos(nameof(FactionPhoto), ids => db.FactionPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(PersonGroupPhoto), ids => db.PersonGroupPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(PartyPhoto), ids => db.PartyPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(DrugRoutePhoto), ids => db.DrugRoutePhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
 
-        return (members, photos);
+        return (members, photos, marks);
     }
 
     // hidden or gone

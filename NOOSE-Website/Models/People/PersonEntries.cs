@@ -82,10 +82,14 @@ public static class PersonEntries
     /// <summary>Day and month, the year only when it differs.</summary>
     public static string Date(DateTime utc) => RecordEntries.Date(utc);
 
+    /// <summary>Day and time; the day alone when nobody knows the time.</summary>
+    public static string Moment(DateTime utc, bool hasTime = true) => RecordEntries.Moment(utc, hasTime);
+
     public static string PhotoUrl(PersonPhoto photo) => $"/dateien/personen/foto/{photo.Id}";
 
     public static Scene PhotoScene(PersonPhoto photo)
-        => Scenes.Scenes.Photo(PhotoUrl(photo), photo.OriginalName, Date(photo.CreatedAt));
+        => Scenes.Scenes.Marked(Scenes.Scenes.Photo(PhotoUrl(photo), photo.OriginalName, Moment(photo.CreatedAt)),
+            PhotoMarkSet.Parse(photo.PhotoMarks), PhotoMarkKeys.Of(photo), PhotoMarkSet.Stamp(photo.PhotoMarks));
 
     /// <summary>The web around the record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
     public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
@@ -129,7 +133,14 @@ public static class PersonEntries
         => tags.Count == 0 ? null : new EntryView(string.Join(", ", tags.Select(t => t.Name)), "Tags");
 
     public static List<EntryView> Photos(IReadOnlyList<PersonPhoto> photos)
-        => photos.Select(p => new EntryView(p.OriginalName, Date(p.CreatedAt), Scene: PhotoScene(p), Large: true)).ToList();
+        => photos.Select(p =>
+        {
+            var marks = PhotoMarkSet.Parse(p.PhotoMarks);
+            return new EntryView(p.OriginalName, Moment(p.CreatedAt), marks.Count(), Scene: PhotoScene(p), Large: true)
+            {
+                Thumb = new ThumbView(PhotoUrl(p), marks),
+            };
+        }).ToList();
 
     /// <summary>One entry per part of the score, each lighting its share of the ring.</summary>
     public static List<EntryView> Reasons(ThreatScoreDetail? detail, int? score)
@@ -269,7 +280,7 @@ public static class PersonEntries
         {
             var address = PersonDocPage.Address(personId, d.Doc.Id);
             var title = Plain(d.Doc.Reason, 120) ?? "Dok";
-            var date = Date(d.Doc.Timestamp);
+            var date = Moment(d.Doc.Timestamp);
             var about = string.Join(", ", new[]
             {
                 $"Ausgang: {MeasureOutcomeDisplay.Name(d.Doc.Outcome)}", d.OrgName ?? d.Doc.Faction,
@@ -291,7 +302,7 @@ public static class PersonEntries
             var state = WarrantStateDisplay.Name(w.State);
             var address = $"/anordnungen/{w.Warrant.Id}";
             return new EntryView(title, state, w.Warrant.Subject, Href: address,
-                Scene: Scenes.Scenes.Paper("Anordnung", title, $"{Date(w.Warrant.CreatedAt)}, {state}",
+                Scene: Scenes.Scenes.Paper("Anordnung", title, $"{Moment(w.Warrant.CreatedAt)}, {state}",
                     Plain(w.Warrant.Justification), i % 2 == 1, address));
         }).ToList();
 
@@ -311,18 +322,18 @@ public static class PersonEntries
     public static List<EntryView> Evidence(IReadOnlyList<EvidenceEntryDisplay> entries)
         => entries.Select((e, i) => new EntryView(
                 e.Lines.Count == 0 ? e.Entry.CaseNumber : string.Join(", ", e.Lines.Select(l => $"{l.Quantity} x {l.ItemName}")),
-                EvidenceEntryTypeDisplay.Name(e.Entry.Type), $"{e.Entry.CaseNumber}, {Date(e.Entry.Timestamp)}",
+                EvidenceEntryTypeDisplay.Name(e.Entry.Type), $"{e.Entry.CaseNumber}, {Moment(e.Entry.Timestamp)}",
                 Href: $"/asservatenkammer/eintrag/{e.Entry.Id}",
                 Scene: e.Lines.FirstOrDefault(l => l.HasImage) is { } pictured
                     // the first item with a picture stands for the entry
-                    ? Scenes.Scenes.Photo($"/dateien/asservate/{pictured.ItemId}", pictured.ItemName, Date(e.Entry.Timestamp))
+                    ? Scenes.Scenes.Photo($"/dateien/asservate/{pictured.ItemId}", pictured.ItemName, Moment(e.Entry.Timestamp))
                     : Scenes.Scenes.Sheet("Asservat", e.Entry.CaseNumber, i % 2 == 1)))
             .ToList();
 
     public static List<EntryView> Comments(IReadOnlyList<Comment> comments) => RecordEntries.Comments(comments);
 
     public static List<EntryView> Observations(IReadOnlyList<ObservationDisplay> observations)
-        => observations.Select(o => new EntryView(Plain(o.Obs.Location, 120) ?? "Ohne Ort", Date(o.Obs.Start),
+        => observations.Select(o => new EntryView(Plain(o.Obs.Location, 120) ?? "Ohne Ort", Moment(o.Obs.Start),
                 Plain(o.Obs.Sighting), Plain(o.Obs.Result), Scene: Scenes.Scenes.Figure("auge")))
             .ToList();
 
@@ -335,7 +346,7 @@ public static class PersonEntries
                 string.Join(", ", new[]
                 {
                     r.Abduction.CaseNumber,
-                    Date(r.Abduction.Timestamp),
+                    Moment(r.Abduction.Timestamp),
                     r.Abduction.InformationLeaked ? $"Abfluss: {LeakSeverityDisplay.Name(r.Abduction.LeakSeverity)}" : "kein Abfluss",
                     r.CompromisedActiveCount > 0 ? $"{r.CompromisedActiveCount} kompromittierte Akte(n)" : null,
                 }.Where(x => !string.IsNullOrWhiteSpace(x))),
@@ -345,7 +356,7 @@ public static class PersonEntries
     /// <summary>Tips of linked citizens; the service already leaves promised anonymity out.</summary>
     public static List<EntryView> Tips(IReadOnlyList<TipHistoryRow> rows)
         => rows.Select(r => new EntryView(Plain(r.Excerpt, 120) ?? r.CaseNumber, TipStatusDisplay.Name(r.Status),
-                string.Join(", ", new[] { r.CaseNumber, r.CitizenName, TipTrust.Label(r.TrustTier), Date(r.CreatedAt) }
+                string.Join(", ", new[] { r.CaseNumber, r.CitizenName, TipTrust.Label(r.TrustTier), Moment(r.CreatedAt) }
                     .Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: $"/hinweise/{r.Id}", Scene: Scenes.Scenes.Figure("umschlag")))
             .ToList();
@@ -366,7 +377,7 @@ public static class PersonEntries
         var newestWarrants = warrants.OrderByDescending(w => w.Warrant.CreatedAt).Take(take).ToList();
 
         var all = new List<(DateTime At, EntryView Entry)>();
-        all.AddRange(Photos(newestPhotos).Select((e, i) => (newestPhotos[i].CreatedAt, e with { Meta = "Foto", Sub = e.Meta })));
+        all.AddRange(Photos(newestPhotos).Select((e, i) => (newestPhotos[i].CreatedAt, e with { Meta = "Foto", Sub = e.Meta, Thumb = null })));
         all.AddRange(Docs(personId, newestDocs).Select((e, i) => (newestDocs[i].Doc.Timestamp, e with { Meta = "Dok", Sub = e.Meta, More = null })));
         all.AddRange(Evidence(newestEvidence).Select((e, i) => (newestEvidence[i].Entry.Timestamp, e)));
         all.AddRange(Warrants(newestWarrants).Select((e, i) => (newestWarrants[i].Warrant.CreatedAt, e)));
@@ -430,7 +441,7 @@ public static class PersonEntries
         }
         if (history is not null)
         {
-            sections["einstufung"] = history.Select(h => new EntryView(ClassificationDisplay.Name(h.Value), Date(h.Timestamp),
+            sections["einstufung"] = history.Select(h => new EntryView(ClassificationDisplay.Name(h.Value), Moment(h.Timestamp),
                 Plain(h.Justification))).ToList();
         }
         if (profileLoaded)

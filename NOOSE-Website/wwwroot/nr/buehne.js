@@ -14,6 +14,7 @@ import { GELD } from './geld-bilder.js';
 import { LEITUNG } from './leitung-bilder.js';
 import { network } from './netz.js';
 import { chamber } from './kammer.js';
+import { kennzeichne, markierer } from './marken.js';
 
 const KNOT = '{"kind":"knoten"}';
 // room between a label and the edge of the screen
@@ -84,7 +85,7 @@ function trail(chosen, dates) {
     if (!shown.length) return { shape: { kind: 'frage' }, texts: [] };
     return {
         shape: { kind: 'weg', steps: shown.length, current: chosen - from, color: 'sage' },
-        texts: shown.map((date, i) => ({ side: `neben still ${i % 2 ? 'u' : 'o'}`, text: String(date) })),
+        texts: shown.map((date, i) => ({ side: `neben still ${i % 2 ? 'u' : 'o'}`, text: i === chosen - from ? String(date) : String(date).replace(/ \d\d:\d\d$/, '') })),
     };
 }
 
@@ -206,7 +207,7 @@ function summary(json) {
     return [box];
 }
 
-function stageFor(root) {
+function stageFor(root, { modus, sichern } = {}) {
     const $ = id => root.querySelector(`#${id}`);
     const [stage, labels, number, main, gross] = ['buehne', 'labels', 'zahl-gross', 'inhalt', 'gross'].map($);
     const end = new AbortController();
@@ -225,6 +226,8 @@ function stageFor(root) {
     let [series, spot] = [[], 0];
     const net = network({ root, stage, labels, main, swarm, calm, phone });
     const room = chamber({ stage, labels, main, calm, phone });
+    const marks = markierer(gross, { modus, sichern, geaendert: swarm.wake });
+    kennzeichne();
     let told = '';
     // Enter pressed before its rows were there
     let waiting = null;
@@ -574,6 +577,7 @@ function stageFor(root) {
         image.onerror = () => { $('gross-zeile').textContent = 'Bild nicht verfügbar'; };
         image.src = url;
         $('gross-bild').replaceChildren(image);
+        marks.zeige(series[spot], image);
         [$('gross-titel').textContent, $('gross-zeile').textContent] = [name ?? 'Foto', note ?? ''];
         $('gross-vor').hidden = $('gross-nach').hidden = series.length < 2;
         [$('gross-vor').disabled, $('gross-nach').disabled] = [spot === 0, spot === series.length - 1];
@@ -588,15 +592,15 @@ function stageFor(root) {
         $('gross-zu').focus();
     }
     const step = by => {
-        if (!series[spot + by]) return;
+        if (marks.zeichnet() || !series[spot + by]) return;
         spot += by;
         showLarge();
     };
     on($('gross-vor'), 'click', () => step(-1));
     on($('gross-nach'), 'click', () => step(1));
     on($('gross-zu'), 'click', () => gross.close());
-    on($('gross-bild'), 'click', () => gross.close());
-    on(gross, 'keydown', event => step({ ArrowLeft: -1, ArrowRight: 1 }[event.key] ?? 0));
+    on($('gross-bild'), 'click', () => { if (!marks.zeichnet()) gross.close(); });
+    on(gross, 'keydown', event => { if (!marks.taste(event)) step({ ArrowLeft: -1, ArrowRight: 1 }[event.key] ?? 0); });
 
     /* ---------- events of the page ---------- */
     on(root, 'pointerover', event => { if (event.pointerType !== 'touch') touched(event.target); });
@@ -815,6 +819,7 @@ function stageFor(root) {
             cancelAnimationFrame(scrolled);
             net.end();
             room.end();
+            marks.ende();
             uncover();
             if (gross.open) gross.close();
             stopClock();
@@ -827,10 +832,10 @@ function stageFor(root) {
 
 let running = null;
 /** Exactly one stage, swarm and clock per tab. */
-export function start() {
+export function start(helper, modus) {
     running?.dispose();
     // dialogs carry the scope class too
     const root = document.getElementById('buehne')?.closest('.nr');
-    running = root ? stageFor(root) : { dispose() { } };
+    running = root ? stageFor(root, { modus, sichern: (photo, marks, ratio) => helper.invokeMethodAsync('SaveMarksAsync', photo.foto, photo.stand ?? null, ratio, marks) }) : { dispose() { } };
     return running;
 }

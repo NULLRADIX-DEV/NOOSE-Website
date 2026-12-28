@@ -41,6 +41,14 @@ public static class RecordEntries
         return local.ToString(local.Year == DateTime.Now.Year ? "dd.MM." : "dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>"28.12. 14:30" in German time; without a known time only the day.</summary>
+    public static string Moment(DateTime utc, bool hasTime = true)
+    {
+        var (local, now) = (MeetingTime.Local(utc), MeetingTime.Local(DateTime.UtcNow));
+        var day = local.ToString(local.Year == now.Year ? "dd.MM." : "dd.MM.yyyy", CultureInfo.InvariantCulture);
+        return hasTime ? $"{day} {local.ToString("HH:mm", CultureInfo.InvariantCulture)}" : day;
+    }
+
     /// <summary>The web around a record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
     public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
     {
@@ -73,7 +81,7 @@ public static class RecordEntries
     public static List<EntryView> Timeline(IReadOnlyList<TimelineEntry> entries, int take = int.MaxValue)
     {
         var shown = entries.Take(take).ToList();
-        var dates = shown.Select(e => Date(e.Timestamp)).ToList();
+        var dates = shown.Select(e => Moment(e.Timestamp, e.HasTime)).ToList();
         return shown.Select((e, i) => new EntryView(e.Title, dates[i],
                 string.Join(", ", new[] { TimelineCategoryDisplay.Name(e.Category), e.ActorName }
                     .Where(x => !string.IsNullOrWhiteSpace(x))),
@@ -100,7 +108,7 @@ public static class RecordEntries
         => comments.Select(c =>
         {
             var (title, rest) = NoteText.Plain(c.Text);
-            return new EntryView(title.Length == 0 && rest is null ? "Notiz" : title, Date(c.CreatedAt), c.AuthorName,
+            return new EntryView(title.Length == 0 && rest is null ? "Notiz" : title, Moment(c.CreatedAt), c.AuthorName,
                 Plain(rest), Scene: Scenes.Scenes.Figure("schrift")) { Agents = NamedAgent.Of(c.CreatedById, c.AuthorName) };
         }).ToList();
 
@@ -115,7 +123,7 @@ public static class RecordEntries
         }).ToList();
 
     public static List<EntryView> Sources(IReadOnlyList<Source> sources)
-        => sources.Select(q => new EntryView(q.Title, SourceTypeDisplay.Name(q.Type), Date(q.CreatedAt), Plain(q.Description),
+        => sources.Select(q => new EntryView(q.Title, SourceTypeDisplay.Name(q.Type), Moment(q.CreatedAt), Plain(q.Description),
                 Scene: Scenes.Scenes.Figure("klammer")))
             .ToList();
 

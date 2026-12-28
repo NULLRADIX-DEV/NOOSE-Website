@@ -295,6 +295,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(128)")
                         .HasColumnName("TaeterTyp");
 
+                    b.Property<bool?>("ReleaseHasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("FreilassungMitUhrzeit");
+
                     b.Property<DateTime?>("ReleasedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("FreigelassenAm");
@@ -7349,6 +7353,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
 
+                    b.Property<bool?>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
+
                     b.Property<string>("InformantId")
                         .IsRequired()
                         .HasColumnType("varchar(255)");
@@ -7575,6 +7583,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(2000)")
                         .HasColumnName("Beschreibung");
 
+                    b.Property<bool?>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
+
                     b.Property<string>("InvestigationId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -7721,6 +7733,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("DeletedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
+
+                    b.Property<bool?>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
 
                     b.Property<DateTime?>("HeldAt")
                         .HasColumnType("datetime(6)")
@@ -10567,6 +10583,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Ende");
 
+                    b.Property<bool?>("EndHasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("EndeMitUhrzeit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
@@ -11008,6 +11028,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("PersonId")
                         .IsRequired()
                         .HasColumnType("varchar(255)");
+
+                    b.Property<string>("PhotoMarks")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Markierungen");
 
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint")

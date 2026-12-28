@@ -97,6 +97,10 @@
 
     private RenderFragment Inner => __builder =>
     {
+        @if (Item.Thumb is { } thumb)
+        {
+            <MarkedThumb Photo="thumb" />
+        }
         <span class="t"><AgentText Text="@Item.Title" Agents="Named" /></span>
         <span class="m @(Item.Urgent ? "alarm" : null)"><AgentText Text="@Item.Meta" Agents="Named" /></span>
         @if (!string.IsNullOrWhiteSpace(Item.Sub))

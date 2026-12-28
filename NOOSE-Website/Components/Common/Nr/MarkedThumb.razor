@@ -1,0 +1,21 @@
+@* A photo in a list row, whole and small; its marks lie over it as larger dots. *@
+@using System.Globalization
+
+<span class="bildchen">
+    <img src="@ImageVariants.Url(Photo.Url, ImageVariants.Thumb)" alt="" loading="lazy" decoding="async" />
+    @if (Photo.Marks is { Marks.Count: > 0 } marks)
+    {
+        var (width, height) = PhotoMarkGeometry.Fit(marks.Ratio, Side);
+        var path = PhotoMarkGeometry.Path(marks, width, height, 5.6);
+        <svg class="marken" viewBox="@(string.Create(CultureInfo.InvariantCulture, $"0 0 {width:0.##} {height:0.##}"))" preserveAspectRatio="none" aria-hidden="true">
+            <path class="rand" stroke-width="4" d="@path" />
+            <path class="licht" stroke-width="2.6" d="@path" />
+        </svg>
+    }
+</span>
+
+@code {
+    private const double Side = 72;
+
+    [Parameter, EditorRequired] public ThumbView Photo { get; set; } = default!;
+}

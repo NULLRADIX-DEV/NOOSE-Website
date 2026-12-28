@@ -11,6 +11,7 @@
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
 @inject NOOSE_Website.Infrastructure.Threat.PersonScoreBroadcaster ScoreBroadcaster
+@inject PhotoMarkNews MarkNews
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -385,6 +386,7 @@ else
         if (RendererInfo.IsInteractive)
         {
             ScoreBroadcaster.Changed += OnScoreChanged;
+            MarkNews.Saved += OnMarksSaved;
         }
     }
 
@@ -511,6 +513,16 @@ else
         }
         return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
     }
+
+    // marks changed
+    private void OnMarksSaved()
+        => _ = InvokeAsync(async () =>
+        {
+            if (!_disposed)
+            {
+                await NewLoadAsync();
+            }
+        });
 
     // head stays on screen meanwhile
     private async Task NewLoadAsync()
@@ -1044,6 +1056,7 @@ else
     {
         _disposed = true;
         ScoreBroadcaster.Changed -= OnScoreChanged;
+        MarkNews.Saved -= OnMarksSaved;
         _phases?.Dispose();
         return ValueTask.CompletedTask;
     }

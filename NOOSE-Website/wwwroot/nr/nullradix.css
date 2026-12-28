@@ -1735,3 +1735,49 @@ html:has(.nr) .mud-input-number-control .mud-input input { padding-right: 5rem; 
 @media (min-width: 56.0625rem) and (min-height: 53.01rem) { :where(.nr) .start:has(.werdegang) h1.lang { font-size: 2.75rem; line-height: 1; } }
 /* low windows */
 @media (max-height: 53rem) { :where(.nr) ol.werdegang { margin-top: 1rem; } }
+
+/* marks on a photo: white dots with a dark rim, readable on light and dark pictures */
+:where(.nr) #gross-bild > :is(img, .marken) { grid-area: 1 / 1; }
+:where(.nr) .marken { max-width: none; max-height: none; overflow: visible; pointer-events: none; touch-action: none; user-select: none; }
+:where(.nr) .marken[hidden] { display: none; }
+:where(.nr) .marken path { fill: none; stroke-linecap: round; }
+:where(.nr) .marken .rand { stroke: rgba(12, 12, 13, 0.85); }
+:where(.nr) .marken .licht { stroke: var(--near); }
+:where(.nr) .marken .fang { fill: none; stroke: transparent; stroke-width: 30; }
+:where(.nr) .marken text { fill: var(--near); stroke: rgba(12, 12, 13, 0.9); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; font: 600 0.875rem var(--body); text-anchor: middle; }
+:where(.nr) .marken[data-werkzeug] { cursor: default; pointer-events: auto; }
+:where(.nr) .marken[data-form] { cursor: crosshair; }
+:where(.nr) .marken[data-werkzeug] g { cursor: move; outline: none; }
+:where(.nr) .marken[data-werkzeug] g > .fang { pointer-events: stroke; }
+:where(.nr) .marken[data-werkzeug]:not([data-form]) g > .fang { pointer-events: all; }
+:where(.nr) .marken .griff { cursor: grab; }
+:where(.nr) .marken .griff circle:last-child { fill: var(--near); stroke: var(--void); stroke-width: 2; }
+:where(.nr) .marken .griff .fang { pointer-events: all; stroke-width: 0; }
+:where(.nr) #gross:has(.marken[data-werkzeug]) #gross-bild { cursor: default; }
+:where(.nr) #gross[data-markiert] { grid-template-rows: minmax(0, 1fr) auto; }
+:where(.nr) #gross[data-markiert] .gross-fuss { display: none; }
+:where(.nr) #marken-werkzeug { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; }
+:where(.nr) #marken-werkzeug[hidden] { display: none; }
+:where(.nr) .formen { display: flex; gap: 0 1.5rem; }
+:where(.nr) .formen button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font: 400 1.0625rem/1.6 var(--body); cursor: pointer; }
+:where(.nr) .formen button:hover { color: var(--near); }
+:where(.nr) .formen button[aria-pressed="true"] { color: var(--near); font-weight: 700; }
+:where(.nr) :is(.formen button, #marken-werkzeug .leise):disabled { color: var(--far); cursor: default; }
+:where(.nr) #marke-text { flex: 0 1 18rem; min-width: 0; }
+:where(.nr) #marke-text:disabled { opacity: 0.45; }
+:where(.nr) #marke-abbruch { margin-left: auto; }
+:where(.nr) #marken-hinweis { flex: 0 0 100%; min-height: 1.5rem; margin: 0; color: var(--muted); font-size: 0.9375rem; }
+/* a photo in a list row, whole and small, with its marks */
+:where(.nr) .eintrag:has(> .bildchen) { grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: start; min-height: 5.25rem; }
+:where(.nr) .eintrag > .bildchen { position: relative; grid-row: 1 / span 3; justify-self: start; display: block; line-height: 0; }
+:where(.nr) .eintrag > .bildchen ~ :is(.s, .mehr) { grid-column: 2 / -1; }
+:where(.nr) .bildchen img { display: block; max-width: 4.5rem; max-height: 3.5rem; border-radius: 3px; }
+:where(.nr) .bildchen .marken { position: absolute; inset: 0; width: 100%; height: 100%; }
+html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
+@media (max-width: 56rem) {
+    :where(.nr) #marken-werkzeug { gap: 0 1.25rem; }
+    :where(.nr) .formen { flex: 1 0 100%; gap: 0 1.75rem; }
+    :where(.nr) #marke-text { flex: 1 0 100%; }
+    :where(.nr) #marke-abbruch { flex: 1 0 55%; margin-left: 0; }
+    :where(.nr) #marke-sichern { padding: 0 1.25rem; }
+}

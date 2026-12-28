@@ -199,7 +199,7 @@ const scenes = {
     },
 
     // preview: the line frames the picture, upright or wide after it
-    vorschau({ bild, papier, turned }, w, h) {
+    vorschau({ bild, papier, turned, marken }, w, h) {
         // slides keep their own ratio
         const ratio = papier ? 0.75 : bild.folie ? bild.width / bild.height : bild.width >= bild.height ? 1.36 : 0.8;
         const wide = Math.min(w * (bild.folie ? 0.94 : 0.84), h * 0.8 * ratio) / 2;
@@ -210,7 +210,7 @@ const scenes = {
             arc(sx * (wide - corner), sy * (high - corner), corner, corner, Math.PI / 2 * (1 + i), Math.PI / 2 * (2 + i), 8));
         const turn = point => { const [x, y] = spin(point, tilt); return [cx + x, cy + y]; };
         const rand = even([...edge, edge[0]].map(turn), 361).slice(0, -1);
-        return { line: even([...edge, edge[0]].map(turn)), rand, tilt, bild, unten: [cx, cy + high + wide * Math.abs(Math.sin(tilt))], innen: (x, y) => { const [px, py] = spin([x - cx, y - cy], -tilt); return Math.abs(px) < wide + 4 && Math.abs(py) < high + 4; } };
+        return { line: even([...edge, edge[0]].map(turn)), rand, tilt, bild, marken, unten: [cx, cy + high + wide * Math.abs(Math.sin(tilt))], innen: (x, y) => { const [px, py] = spin([x - cx, y - cy], -tilt); return Math.abs(px) < wide + 4 && Math.abs(py) < high + 4; } };
     },
 
     /* ---------- section shapes ---------- */
