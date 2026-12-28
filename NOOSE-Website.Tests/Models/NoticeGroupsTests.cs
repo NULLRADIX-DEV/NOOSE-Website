@@ -5,8 +5,11 @@ namespace NOOSE_Website.Tests.Models;
 
 public sealed class NoticeGroupsTests
 {
-    // 13:00 in Berlin
-    private static readonly DateTime Now = new(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
+    // 13:00 on the server's clock
+    private static readonly DateTime Now = At(2026, 12, 28, 13, 0);
+
+    private static DateTime At(int year, int month, int day, int hour, int minute)
+        => new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Local).ToUniversalTime();
 
     private static Notification Row(string title, DateTime at, bool read = true)
         => new() { Title = title, CreatedAt = at, ReadAt = read ? at : null };
@@ -29,11 +32,11 @@ public sealed class NoticeGroupsTests
     }
 
     [Fact]
-    public void The_day_is_the_german_one_and_another_year_is_named()
+    public void The_day_is_the_local_one_and_another_year_is_named()
     {
-        // 23:30 UTC is half past midnight in Berlin
-        Assert.Equal("Heute", NoticeGroups.Of([Row("nachts", new(2026, 12, 27, 23, 30, 0, DateTimeKind.Utc))], Now).Single().Name);
-        Assert.Equal("30.12.2025", NoticeGroups.Of([Row("Vorjahr", new(2025, 12, 30, 12, 0, 0, DateTimeKind.Utc))], Now).Single().Lines[0].When);
+        Assert.Equal("Heute", NoticeGroups.Of([Row("nachts", At(2026, 12, 28, 0, 30))], Now).Single().Name);
+        Assert.Equal("Gestern", NoticeGroups.Of([Row("spät", At(2026, 12, 27, 23, 30))], Now).Single().Name);
+        Assert.Equal("30.12.2025", NoticeGroups.Of([Row("Vorjahr", At(2025, 12, 30, 12, 0))], Now).Single().Lines[0].When);
         Assert.Empty(NoticeGroups.Of([], Now));
     }
 }

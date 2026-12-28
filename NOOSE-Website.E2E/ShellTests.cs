@@ -106,7 +106,8 @@ public sealed class ShellTests(E2EFixture fixture)
                 var top = await page.EvaluateAsync<double>("""
                     () => {
                       const side = document.querySelector('#register');
-                      return side ? side.getBoundingClientRect().top + parseFloat(getComputedStyle(side).paddingTop) : -1;
+                      // a page without topics hides it
+                      return side?.getClientRects().length ? side.getBoundingClientRect().top + parseFloat(getComputedStyle(side).paddingTop) : -1;
                     }
                     """);
                 // redirects may leave the shell

@@ -93,7 +93,7 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
             await ShowsAsync(page, "Was müssen Bewerber wissen?", "Eignungstest Agent");
             await page.GotoAsync(await FirstAddressAsync(page, "Eignungstest Agent"));
 
-            await ShowsAsync(page, "Welche Fragen stellen wir?", "Geisellage");
+            await ShowsAsync(page, "Eignungstest Agent", "Geisellage");
             await Assertions.Expect(page.Locator(Entries)).ToHaveCountAsync(5, Counted);
             await NothingToWriteAsync(page);
             await KeepAsync(page, "testbau");
@@ -182,7 +182,7 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
                 if (tab == "tests")
                 {
                     await RecordLinks.OpenAsync(page, await FirstAddressAsync(page, shows));
-                    await ShowsAsync(page, "Welche Fragen stellen wir?", "Geisellage");
+                    await ShowsAsync(page, "Eignungstest Agent", "Geisellage");
                     await AssertFitsAsync(page, "handy-testbau");
                 }
             }

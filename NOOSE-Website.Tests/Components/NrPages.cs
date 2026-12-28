@@ -481,7 +481,6 @@ public static class NrPages
         "Components/Recruiting/Nr/PoolQuestionCard.razor",
         "Components/Common/Nr/DotBar.razor",
         "Components/Duty/Nr/TestResetSheet.razor",
-        "Components/Duty/Nr/TestWaySide.razor",
         "Components/Pages/Laws/LawsList.razor",
         "Components/Pages/Laws/LawBookView.razor",
         "Components/Pages/Laws/Shared/LawBookDialog.razor",

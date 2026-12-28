@@ -65,7 +65,7 @@ public sealed class PersonHeadTests : IDisposable
             p.Vehicles.Add(new PersonVehicle { Id = id + "-v", PersonId = id, Designation = "Sultan", LicensePlate = "AB 12" });
             p.Weapons.Add(new PersonWeapon { Id = id + "-w", PersonId = id, Text = "Pistole" });
             p.Locations.Add(new PersonLocation { Id = id + "-l", PersonId = id, Text = "Vinewood", Note = "nachts" });
-            p.Photos.Add(new PersonPhoto { Id = id + "-f1", PersonId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), FocalPointX = 40, CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
+            p.Photos.Add(new PersonPhoto { Id = id + "-f1", PersonId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), FocalPointX = 40, PhotoMarks = "{}", CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
             p.Photos.Add(new PersonPhoto { Id = id + "-f2", PersonId = id, FileNameSaved = "b.png", OriginalName = "b.png", ContentType = "image/png", SizeBytes = 20, CreatedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc) });
             p.Photos.Add(new PersonPhoto { Id = id + "-f3", PersonId = id, FileNameSaved = "c.png", OriginalName = "c.png", ContentType = "image/png", SizeBytes = 30, IsDeleted = true });
             configure?.Invoke(p);

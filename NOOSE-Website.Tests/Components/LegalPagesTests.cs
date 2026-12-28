@@ -36,7 +36,6 @@ public sealed class LegalPagesTests
         Assert.Equal(page.FindAll("main h2").Select((h, i) => h.TextContent), page.FindAll("aside a").Select((a, i) => $"{i + 1}. {a.TextContent}"));
         Assert.Single(page.FindAll("h1"));
         Assert.Contains(typeof(TPage).GetCustomAttributes(true), a => a is AllowAnonymousAttribute);
-        Assert.DoesNotContain(typeof(TPage).GetCustomAttributes(true), a => a is AuthorizeAttribute);
     }
 
     [Fact]

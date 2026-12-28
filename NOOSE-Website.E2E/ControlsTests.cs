@@ -43,14 +43,14 @@ public sealed class ControlsTests(E2EFixture fixture)
         return (page, path!);
     }
 
-    // entries that wrap or, on a rebuilt page, are cut; counts are taken as three digits
+    // entries that wrap (titles of the handbook may) or, on a rebuilt page, are cut; counts are taken as three digits
     private const string Crowded = """
         () => {
           for (const b of document.querySelectorAll('#register li b')) if (/^\d+$/.test(b.textContent.trim())) b.textContent = '888';
           const old = !!document.querySelector('[data-breit]');
           const wrong = [];
           for (const entry of document.querySelectorAll('#register li :is(a, button)')) {
-            if (!entry.getClientRects().length || entry.closest('.fragen')) continue;
+            if (!entry.getClientRects().length || entry.closest('.fragen, .handbuch-liste')) continue;
             const name = entry.querySelector('span');
             const text = entry.textContent.trim().replace(/\s+/g, ' ');
             const range = document.createRange();

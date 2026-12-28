@@ -71,10 +71,8 @@ public static class Scenes
     public static Scene Marked(Scene photo, Nr.PhotoMarkSet marks, string? key = null, string? stamp = null)
         => photo.Kind != "vorschau" || (key is null && marks.Marks.Count == 0) ? photo : photo with
         {
-            Data = new Dictionary<string, object?>(photo.Data!, StringComparer.Ordinal)
-            {
-                ["marken"] = marks.Marks.Count == 0 ? null : marks.ForBrowser(), ["foto"] = key, ["stand"] = stamp,
-            },
+            Data = photo.Data!.Concat(Data(("marken", marks.Marks.Count == 0 ? null : marks.ForBrowser()), ("foto", key), ("stand", stamp)))
+                .ToDictionary(StringComparer.Ordinal),
         };
 
     /// <summary>A photo that is a slide: the line keeps its ratio.</summary>

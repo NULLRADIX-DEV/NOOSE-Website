@@ -148,7 +148,9 @@ public sealed class BookPagesTests(E2EFixture fixture)
         var page = await NewAsync(phone: false);
         try
         {
+            await page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.NoPreference });
             await OpenAsync(page, $"/gesetze/buch/{Book}");
+            await page.WaitForFunctionAsync("() => document.querySelector('.buch').matches('[data-da]:not([data-flug])')", null, Soon);
             await page.Keyboard.PressAsync("ArrowRight");
             await page.WaitForFunctionAsync("() => document.querySelector('.zahl-l').textContent === '3' && !document.querySelector('.umblatt')", null, Soon);
             // the page that stays, as text and as its copy under the leaf
@@ -184,7 +186,9 @@ public sealed class BookPagesTests(E2EFixture fixture)
         var page = await NewAsync(phone: false);
         try
         {
+            await page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.NoPreference });
             await OpenAsync(page, $"/gesetze/buch/{Book}");
+            await page.WaitForFunctionAsync("() => document.querySelector('.buch').matches('[data-da]:not([data-flug])')", null, Soon);
             // counted in the same breath, the leaves are gone after a second
             var leaves = await page.EvaluateAsync<int>("""
                 () => {
