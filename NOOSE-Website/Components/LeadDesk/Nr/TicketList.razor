@@ -1,0 +1,122 @@
+@* One page of the ticket desk, or the tickets someone is attached to; follows changes on its own. *@
+@implements IDisposable
+@inject ITicketService Tickets
+@inject TicketBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+
+<RecordListPage TRow="TicketLine" TFilter="TicketFilter" TExtras="TicketLine" Kind="_kind" Title="@TicketRows.Question(Tab)"
+                Placeholder="@(Attached ? "Betreff oder Aktenzeichen" : "Betreff, Name oder Aktenzeichen")" FirstText="@Nothing" Pages="Pages" Version="@_round.ToString()">
+    <Lead>@(_rows is null ? "\u00a0" : TicketRows.Sentence(Tab, _rows, DateTime.UtcNow))</Lead>
+    <Actions Context="list">
+        @if (User.MayWrite())
+        {
+            <button class="knopf zwei" type="button" @onclick="OpenAsync">Eigenes Anliegen</button>
+        }
+    </Actions>
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public string Tab { get; set; } = TicketTabs.Waiting;
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private MemoryListKind<TicketLine, TicketFilter> _kind = default!;
+    // what the last read gave, for the sentence
+    private IReadOnlyList<TicketLine>? _rows;
+    private LiveReload? _live;
+    private int _round;
+    private bool _gone;
+
+    private bool Attached => Tab == TicketTabs.Attached;
+
+    private string Nothing => Attached ? "Die Führung kann dich an einem Ticket beteiligen." : "Hier liegt gerade nichts.";
+
+    protected override void OnInitialized()
+    {
+        _kind = new MemoryListKind<TicketLine, TicketFilter>
+        {
+            EntityType = nameof(Ticket),
+            Plural = "Tickets",
+            NoneFound = "Dazu gibt es kein Ticket",
+            Orders = TicketRows.Orders(Tab),
+            Everything = new(),
+            Presets = TicketRows.Presets,
+            Pairs = filter =>
+            [
+                ("art", TicketRows.Art(filter.Kind)), ("kategorie", filter.Category?.ToString()), ("meine", filter.Mine ? "1" : null),
+            ],
+            Read = query => new(TicketRows.Kind(QueryState.Read(query, "art")), QueryState.ReadEnum<TicketKategorie>(query, "kategorie"),
+                QueryState.ReadFlag(query, "meine")),
+            Pick = Attached ? null : current => TicketFilterSheet.ShowAsync(DialogService, current),
+            Source = SourceAsync,
+            Id = line => line.Id,
+            View = (line, order) => TicketRows.View(line, order, DateTime.UtcNow),
+        };
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(() =>
+        {
+            if (!_gone)
+            {
+                _round++;
+                StateHasChanged();
+            }
+        }));
+        if (Attached)
+        {
+            // an internal note changes no desk row, but it is news here
+            Broadcaster.Modified += OnModified;
+        }
+        else
+        {
+            Broadcaster.ListModified += OnListModified;
+        }
+    }
+
+    private async Task<IReadOnlyList<TicketLine>> SourceAsync(TicketFilter filter, string? search, string order, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<TicketLine> found;
+        if (Attached)
+        {
+            var text = search?.Trim() ?? string.Empty;
+            found = (await Tickets.GetMyParticipationsAsync(User, cancellationToken)).Select(TicketLine.Of)
+                .Where(t => (filter.Kind is null || t.Kind == filter.Kind)
+                    && (text.Length == 0 || t.Subject.Contains(text, StringComparison.OrdinalIgnoreCase) || t.CaseNumber.Contains(text, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+        else
+        {
+            var lines = new List<TicketLine>();
+            foreach (var scope in TicketRows.Scopes(Tab))
+            {
+                lines.AddRange((await Tickets.GetInboxAsync(scope, search, filter.Mine, User, filter.Category, order == TicketRows.ByPriority, filter.Kind, cancellationToken))
+                    .Select(TicketLine.Of));
+            }
+            found = lines;
+        }
+        _rows = found;
+        StateHasChanged();
+        return TicketRows.Ordered(found, order);
+    }
+
+    private async Task OpenAsync()
+    {
+        if (await TicketOpenSheet.ShowAsync(DialogService, User))
+        {
+            Nav.NavigateTo(AreaPages.Tickets.Of(TicketTabs.Attached));
+        }
+    }
+
+    private void OnListModified(string rowId) => _live?.Request();
+
+    private void OnModified(string ticketId, string caseNumber, TicketMessageAudience? audience) => _live?.Request();
+
+    public void Dispose()
+    {
+        _gone = true;
+        Broadcaster.ListModified -= OnListModified;
+        Broadcaster.Modified -= OnModified;
+        _live?.Dispose();
+    }
+}

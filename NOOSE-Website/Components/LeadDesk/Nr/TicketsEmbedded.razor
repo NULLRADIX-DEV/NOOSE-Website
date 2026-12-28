@@ -1,0 +1,119 @@
+@* The ticket desk inside the Administration workspace, which brings its own head and side list. *@
+@implements IDisposable
+@inject ITicketService Tickets
+@inject TicketBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<div class="sichten" role="group" aria-label="Tickets">
+    @foreach (var link in _pages)
+    {
+        <button type="button" aria-pressed="@(link.Slug == _tab ? "true" : "false")" @onclick="() => OpenAsync(link.Slug!)"><span data-name="@link.Label">@link.Label</span></button>
+    }
+</div>
+<div class="taten">
+    @if (_tab != TicketTabs.Attached)
+    {
+        <button class="knopf zwei" type="button" @onclick="PickAsync">Filtern</button>
+        @if (_filter != new TicketFilter())
+        {
+            <button class="leise" type="button" @onclick="ResetAsync">Zurücksetzen</button>
+        }
+    }
+</div>
+@if (_rows is null)
+{
+    <BlankLines Count="4" />
+}
+else
+{
+    <p class="lead">@TicketRows.Sentence(_tab, _rows, DateTime.UtcNow)</p>
+    <EntryList Items="_entries" Empty="Hier liegt gerade nichts." />
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<SideLink> _pages = [];
+    private string _tab = TicketTabs.Waiting;
+    private TicketFilter _filter = new();
+    private IReadOnlyList<TicketLine>? _rows;
+    private IReadOnlyList<EntryView> _entries = [];
+    private LiveReload? _live;
+    private bool _gone;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tab = AreaPages.Tickets.Known(QueryState.Read(Nav, "tab"), User);
+        _pages = AreaPages.Tickets.Links(_tab, User);
+        _filter = new(TicketRows.Kind(QueryState.Read(Nav, "art")));
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
+        {
+            if (!_gone)
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }));
+        Broadcaster.ListModified += OnListModified;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var found = new List<TicketLine>();
+            if (_tab == TicketTabs.Attached)
+            {
+                found.AddRange((await Tickets.GetMyParticipationsAsync(User)).Select(TicketLine.Of));
+            }
+            foreach (var scope in TicketRows.Scopes(_tab))
+            {
+                found.AddRange((await Tickets.GetInboxAsync(scope, null, _filter.Mine, User, _filter.Category, false, _filter.Kind)).Select(TicketLine.Of));
+            }
+            _rows = TicketRows.Ordered(found, TicketRows.ByWaiting);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            _rows = [];
+        }
+        var now = DateTime.UtcNow;
+        _entries = _rows.Select(r => TicketRows.View(r, TicketRows.ByWaiting, now))
+            .Select(v => new EntryView(v.Name, v.Status, $"{v.Place}. {v.Preview.Summary}", v.Preview.Hint, v.Href, v.StatusUrgent)).ToList();
+    }
+
+    private async Task OpenAsync(string tab)
+    {
+        (_tab, _rows) = (tab, null);
+        await QueryState.WriteAsync(JS, Nav, ("tab", tab), ("art", TicketRows.Art(_filter.Kind)));
+        await LoadAsync();
+    }
+
+    private async Task PickAsync()
+    {
+        if (await TicketFilterSheet.ShowAsync(DialogService, _filter) is { } picked)
+        {
+            _filter = picked;
+            await LoadAsync();
+        }
+    }
+
+    private Task ResetAsync()
+    {
+        _filter = new();
+        return LoadAsync();
+    }
+
+    private void OnListModified(string rowId) => _live?.Request();
+
+    public void Dispose()
+    {
+        _gone = true;
+        Broadcaster.ListModified -= OnListModified;
+        _live?.Dispose();
+    }
+}
