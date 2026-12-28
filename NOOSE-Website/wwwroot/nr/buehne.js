@@ -6,6 +6,7 @@ import { uhr } from './uhr.js';
 import * as lage from './lage-bilder.js';
 import { BILDER } from './analyse-bilder.js';
 import { DIENST } from './dienst-bilder.js';
+import { PERSONAL } from './personal-bilder.js';
 import { network } from './netz.js';
 
 const KNOT = '{"kind":"knoten"}';
@@ -56,6 +57,7 @@ const STATISTICS = {
     netz: (s, at) => [at.shape ?? { kind: 'knoten' }, 'netz', []],
     ...BILDER,
     ...DIENST,
+    ...PERSONAL,
 };
 
 function read(json) {
