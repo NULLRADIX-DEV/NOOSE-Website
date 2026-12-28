@@ -111,7 +111,6 @@ public static class MergedPageSections
             ["/feedback"] = Feedback,
             ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
-            ["/ki-assistent"] = KiAssistant,
             ["/profil"] = Profile,
         };
 
@@ -125,6 +124,7 @@ public static class MergedPageSections
             ["/hinweise"] = Tips,
             ["/statistik"] = Statistics,
             ["/nachweis"] = Monitoring,
+            ["/ki-assistent"] = KiAssistant,
         };
 
     /// <summary>Every page a <c>?tab=</c> value may point into.</summary>

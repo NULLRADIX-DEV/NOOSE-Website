@@ -71,11 +71,15 @@ public static class Permission
     /// <remarks>Whether the partner's agency has NOOSEI switched on is the caller's check; this stays DB-free so the transport can use it.</remarks>
     public static void RequireLlmUse(ClaimsPrincipal actor, LlmFeature feature)
     {
-        if (actor.IsDemo() || actor.IsOnlyReader() || actor.IsPartner() != (feature == LlmFeature.LegalChat))
+        if (!MayUseLlm(actor, feature))
         {
             throw new UnauthorizedAccessException("FIBI steht in dieser Rolle nicht zur Verfügung.");
         }
     }
+
+    /// <summary>The same rule as an answer, for a page that says so instead of offering a field.</summary>
+    public static bool MayUseLlm(ClaimsPrincipal actor, LlmFeature feature)
+        => !actor.IsDemo() && !actor.IsOnlyReader() && actor.IsPartner() == (feature == LlmFeature.LegalChat);
 
     /// <summary>Require the actor owns this NOOSEI conversation. Chats are working notes, not an agency record —
     /// the only other reader is the AI owner, for a concrete misuse suspicion.</summary>

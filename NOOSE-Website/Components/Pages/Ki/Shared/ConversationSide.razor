@@ -1,0 +1,83 @@
+@* The side list of FIBI: its two pages and the viewer's own conversations. *@
+@implements IDisposable
+@using NOOSE_Website.Models.Analysis
+
+@code {
+    /// <summary>Newest first; only the viewer's own.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<NooseiConversationRow> Conversations { get; set; } = [];
+
+    /// <summary>The open one; null for a new conversation.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    /// <summary>An answer is on its way.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnNew { get; set; }
+
+    [Parameter] public EventCallback<string> OnOpen { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private const int First = 12;
+
+    private IDisposable? _side;
+    private string? _shown;
+    private bool _all;
+
+    protected override void OnParametersSet() => Publish();
+
+    private void Publish()
+    {
+        // publishing redraws the shell, so only on a change
+        var state = $"{string.Join('|', Conversations.Select(c => $"{c.Id}:{c.Title}:{c.LastMessageAt:O}"))}\n{Current}\n{Busy}\n{_all}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private void Unfold()
+    {
+        _all = true;
+        Publish();
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <SidePages Blocks="FibiWords.Pages(quota: false)" />
+        <section class="wahl unterhaltungen">
+            <h2>Unterhaltungen</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@(Current is null ? "true" : "false")" disabled="@Busy" @onclick="OnNew"><span>Neue Unterhaltung</span></button></li>
+                @foreach (var row in _all ? Conversations : Conversations.Take(First))
+                {
+                    <li @key="row.Id">
+                        <button type="button" title="@row.Title" aria-pressed="@(row.Id == Current ? "true" : "false")" disabled="@(Busy && row.Id != Current)" @onclick="() => OnOpen.InvokeAsync(row.Id)">
+                            <span>@row.Title</span>
+                            <b>@MonthWords.Day(row.LastMessageAt)</b>
+                        </button>
+                    </li>
+                }
+                @if (!_all && Conversations.Count > First)
+                {
+                    <li><button type="button" data-bleibt @onclick="Unfold"><span>@($"{Conversations.Count - First} weitere")</span></button></li>
+                }
+            </ul>
+            @if (Conversations.Count == 0)
+            {
+                <p class="muted">Was du hier fragst, siehst nur du.</p>
+            }
+        </section>
+    };
+
+    public void Dispose() => _side?.Dispose();
+}

@@ -1,125 +1,67 @@
-@using System.Security.Claims
-@using NOOSE_Website.Authorization
-@using NOOSE_Website.Models.Llm
-@using MudBlazor.Charts
+@* The agent's own quota: a sentence and a glass, the weeks before and the last requests. Tokens only. *@
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Models.Analysis
 @inject ILlmQuotaService Quota
 @inject ILlmRequestLogService Log
-@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
-@if (_status is null)
+<AnalysisSide Blocks="FibiWords.Pages(quota: true)" />
+
+@if (_failed is not null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel seite auswertung" data-szene="@AnalysisScenes.Quiet.ToAttribute()">
+        <h1 class="anker mittel">Wie viel darfst du noch fragen?</h1>
+        <p class="kern" role="alert">@_failed</p>
+        <div class="taten"><button class="knopf" type="button" @onclick="LoadAsync">Noch einmal versuchen</button></div>
+    </section>
+}
+else if (_view is null)
+{
+    <ListLoading />
 }
 else
 {
-    <MudText Typo="Typo.h6">@_status.Remaining.ToString("N0") von @_status.Available.ToString("N0") Token übrig</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-        @_status.PeriodLabel@(_status.NextResetLocal is { } reset ? $", neues Kontingent ab {reset:dddd, dd.MM.yyyy HH:mm} Uhr" : string.Empty)
-    </MudText>
-    <MudProgressLinear Value="@(_status.UsedShare * 100)" Color="@(_status.IsBlocked ? Color.Error : Color.Primary)" Size="Size.Medium"
-                       Class="my-3" Style="max-width:34rem;" aria-label="Verbrauchter Anteil" />
-
-    <MudSimpleTable Dense="true" Elevation="0" Style="max-width:34rem;">
-        <tbody>
-            <tr>
-                <td>Grundkontingent @(_status.IsOverride ? "(individuell gesetzt)" : _status.Rank is null ? "(nach Behörde)" : "(nach Dienstgrad)")</td>
-                <td style="text-align:right;">@_status.BaseWeekly.ToString("N0")</td>
-            </tr>
-            <tr>
-                <td>Übertrag aus der Vorwoche (@_status.CarryPercent&nbsp;% des Restes, höchstens @_status.CarryCap.ToString("N0"))</td>
-                <td style="text-align:right;">@_status.CarryIn.ToString("N0")</td>
-            </tr>
-            <tr>
-                <td>Verbraucht</td>
-                <td style="text-align:right;">@_status.Consumed.ToString("N0")</td>
-            </tr>
-        </tbody>
-    </MudSimpleTable>
-
-    @* no money named *@
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3" Style="max-width:46rem;">
-        Lange Antworten mit vielen Aktenzugriffen kosten mehr als eine kurze Rückfrage. Reicht dein Kontingent für einen
-        bestimmten Einsatz nicht aus, frag im Einzelfall bei <b>Atze</b> nach mehr.
-    </MudText>
-
-    @if (_trend.Count > 1)
-    {
-        <div class="mt-5">
-            <MudText Typo="Typo.subtitle2" Class="mb-1">Verbrauch der letzten Wochen</MudText>
-            <MudChart ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_labels" ChartOptions="_chartOptions" Height="220px" />
-        </div>
-    }
-
-    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Meine letzten Anfragen</MudText>
-    @* a table on phones too, with fixed phone columns: the error mark rides along in the time column there *@
-    <MudTable Items="_recent" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None">
-        <HeaderContent>
-            <MudTh>Zeitpunkt</MudTh>
-            <MudTh>Funktion</MudTh>
-            <MudTh Style="text-align:right">Kontingent</MudTh>
-            <MudTh Class="noose-mobil-aus">Status</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Zeitpunkt">
-                @context.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                @if (!context.Success)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Error" Class="noose-nur-handy">Fehler</MudText>
-                }
-            </MudTd>
-            <MudTd DataLabel="Funktion">@LlmFeatureDisplay.Name(context.Feature)</MudTd>
-            <MudTd DataLabel="Kontingent" Style="text-align:right">@context.QuotaTokens.ToString("N0")</MudTd>
-            <MudTd DataLabel="Status" Class="noose-mobil-aus">
-                @if (!context.Success)
-                {
-                    <MudText Typo="Typo.body2" Color="Color.Error">Fehler</MudText>
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <EmptyState Icon="@Icons.Material.Filled.Token" Text="Du hast FIBI noch nicht genutzt." />
-        </NoRecordsContent>
-    </MudTable>
+    <InsightPage View="_view" Topic="@_topic" TopicChanged="PickTopicAsync" />
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = new();
-    private LlmQuotaStatus? _status;
-    private IReadOnlyList<LlmRequestRow> _recent = [];
-    private IReadOnlyList<LlmWeekPoint> _trend = [];
-    // two series: consumed and available, not MudBlazor's built-in palette
-    private readonly ChartOptions _chartOptions = new() { ChartPalette = ChartPalette.Series(2) };
-    private List<ChartSeries<double>> _series = [];
-    private string[] _labels = [];
+    private InsightView? _view;
+    private string? _topic;
+    private string? _failed;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        _user = (await AuthStateTask).User;
-        var agentId = _user.GetAgentId();
+        _topic = QueryState.Read(Nav, "thema");
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _failed = null;
+        var user = (await AuthStateTask).User;
+        var agentId = user.GetAgentId();
         if (string.IsNullOrEmpty(agentId))
         {
+            _failed = "Zu diesem Zugang gehört kein Kontingent.";
             return;
         }
         try
         {
-            _status = await Quota.GetStatusAsync(agentId, _user);
-            _recent = await Log.GetOwnAsync(_user);
-            _trend = await Log.GetWeeklyTrendAsync(agentId, _user);
-            if (_trend.Count > 1)
-            {
-                _labels = _trend.Select(p => IsoWeekPeriod.Label(p.Year, p.Week)).ToArray();
-                _series =
-                [
-                    new ChartSeries<double> { Name = "Verbraucht", Data = _trend.Select(p => (double)p.Consumed).ToArray() },
-                    new ChartSeries<double> { Name = "Verfügbar", Data = _trend.Select(p => (double)p.Available).ToArray() },
-                ];
-            }
+            var status = await Quota.GetStatusAsync(agentId, user);
+            _view = FibiInsights.Of(status, await Log.GetWeeklyTrendAsync(agentId, user), await Log.GetOwnAsync(user));
         }
         catch (Exception ex)
         {
-            Snackbar.Add(NooseiErrors.Describe(ex), Severity.Error);
+            _failed = NooseiErrors.Describe(ex);
         }
+    }
+
+    private Task PickTopicAsync(string key)
+    {
+        _topic = _view?.Topics[0].Key == key ? null : key;
+        return QueryState.WriteAsync(JS, Nav, ("thema", _topic));
     }
 }

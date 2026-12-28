@@ -41,6 +41,8 @@ export function attach(list) {
 
     return {
         toEnd,
+        // back to the field after a question was put there
+        schreiben(id) { document.getElementById(id)?.focus({ preventScroll: true }); },
         dispose() {
             end.abort();
             observer.disconnect();
