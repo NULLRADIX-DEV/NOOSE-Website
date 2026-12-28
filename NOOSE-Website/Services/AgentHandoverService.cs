@@ -50,7 +50,7 @@ public sealed class AgentHandoverService(
     /// <summary>Decision note on an approved request the departure rejects.</summary>
     public const string DepartureNote = "Antragsteller ausgeschieden";
 
-    private const string CaseLead = "Fallführer";
+    private const string CaseLead = "Vorgangsleitung";
     private const string InvestigationLead = "Ermittlungsleiter";
 
     /// <summary>A row before the visibility check, with the record that decides it.</summary>

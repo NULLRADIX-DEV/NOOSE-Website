@@ -112,7 +112,7 @@ public static class CaseFacts
         // partners never learn who leads or how much is in it
         if (!partner)
         {
-            yield return FactView.Of("Fallführer", data.Leads ?? []);
+            yield return FactView.Of("Vorgangsleitung", data.Leads ?? []);
             yield return new FactView("Akten", picture.Content is { } content ? $"{content.Count}" : null);
         }
         yield return new FactView("Eröffnet", RecordEntries.Date(record.CreatedAt));

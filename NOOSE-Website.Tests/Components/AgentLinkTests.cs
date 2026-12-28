@@ -172,7 +172,7 @@ public sealed class AgentLinkTests
 
     // labels whose value is an agent; a level carries a number instead
     private static readonly Regex Named = new(
-        "new(?: FactView)?\\(\"(?:Leitung|Ermittlungsleitung|Fallf\u00fchrer|Aktenf\u00fchrung|F\u00fchrung|Bearbeiter|Bearbeitung|Beantragt von|Angefordert von|Gebucht von|Beobachtet von|Geschrieben von|Pate|Agent)\",(?! ?\\d)(?<rest>.*)$",
+        "new(?: FactView)?\\(\"(?:Leitung|Ermittlungsleitung|Vorgangsleitung|Aktenf\u00fchrung|F\u00fchrung|Bearbeiter|Bearbeitung|Beantragt von|Angefordert von|Gebucht von|Beobachtet von|Geschrieben von|Pate|Agent)\",(?! ?\\d)(?<rest>.*)$",
         RegexOptions.Compiled | RegexOptions.Multiline);
 
     [Fact]

@@ -9,7 +9,7 @@ public sealed class AgentLinkTests(E2EFixture fixture)
     // labels whose value is an agent
     private static readonly string[] Labels =
     [
-        "Leitung", "Ermittlungsleitung", "Fallf\u00fchrer", "Aktenf\u00fchrung", "F\u00fchrung", "Bearbeiter", "Bearbeitung", "Beantragt von",
+        "Leitung", "Ermittlungsleitung", "Vorgangsleitung", "Aktenf\u00fchrung", "F\u00fchrung", "Bearbeiter", "Bearbeitung", "Beantragt von",
         "Angefordert von", "Gebucht von", "Agent", "Von",
     ];
 

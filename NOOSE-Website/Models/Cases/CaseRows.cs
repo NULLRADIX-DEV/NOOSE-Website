@@ -17,7 +17,7 @@ public static class CaseRows
         var classification = row.Classification == Classification.Unknown ? string.Empty : ClassificationDisplay.Name(row.Classification);
         var preview = new PreviewView(extras?.Summary, extras?.Urgent,
         [
-            ("Fallführer", partner ? string.Empty : string.IsNullOrWhiteSpace(extras?.Lead) ? "Niemand" : extras.Lead),
+            ("Vorgangsleitung", partner ? string.Empty : string.IsNullOrWhiteSpace(extras?.Lead) ? "Niemand" : extras.Lead),
             ("Einstufung", ClassificationDisplay.Name(row.Classification)),
             ("Zuletzt", row.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
         ]) { Agents = extras?.Leads ?? [] };

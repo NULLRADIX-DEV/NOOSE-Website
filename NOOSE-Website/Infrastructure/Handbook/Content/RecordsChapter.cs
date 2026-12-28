@@ -279,8 +279,12 @@ internal static class RecordsChapter
                 <p>Jede Route gibt es nur einmal. Groß- und Kleinschreibung zählen dabei nicht, „Kokain Nord“
                 und „kokain nord“ sind dieselbe Route. Eine archivierte Route gibt ihren Namen frei; holst du
                 sie zurück, während eine andere Akte den Namen trägt, lehnt die Seite das ab.</p>
-                <p>Die Liste fasst die Routen nach ihrer <strong>Ware</strong> zusammen: Unter „Bufo“ stehen
-                alle Bufo-Routen, Routen ohne Ware unter „Ohne Ware“. Auch hier zählt die Schreibweise
+                <p>Jede Route hat <strong>eine Kategorie</strong>, zum Beispiel Drogen, Schwarzgeld oder Waffen,
+                oder noch keine. Du wählst sie beim Anlegen oder in den <em>Stammdaten</em>. Die Liste steht nach
+                Kategorien gegliedert, links zeigst du nur eine davon an. Welche Kategorien es gibt, pflegt die
+                Führung in den <em>Einstellungen</em> unter <em>Routen-Kategorien</em>.</p>
+                <p>Mit <em>Nach Ware</em> ordnest du die Liste stattdessen nach dem, was über die Route läuft: Unter
+                „Bufo“ stehen alle Bufo-Routen, Routen ohne Ware unter „Ohne Ware“. Die Schreibweise zählt dabei
                 nicht, die Überschrift nimmt die, die die meisten Routen tragen.</p>
                 """,
                 NavKey: "drogenrouten"),
@@ -500,7 +504,7 @@ internal static class RecordsChapter
                 nach. Wer Aktenführer und Vertretung ändert, entscheidet die Führung oder der Aktenführer selbst
                 über <em>Ändern</em>. Wer neu eingetragen wird, bekommt eine Benachrichtigung.</p>
                 <p>Bei Fraktionen, Personengruppen und Parteien übernimmt der <strong>Ermittlungsleiter</strong>
-                diese Rolle, bei Vorgängen der <strong>Fallführer</strong>. Alle Akten, die du so führst, stehen
+                diese Rolle, bei Vorgängen die <strong>Vorgangsleitung</strong>. Alle Akten, die du so führst, stehen
                 in <em>Meine Schicht</em> unter <em>Meine Akten</em>, sobald ihre Ampel gelb oder rot wird. In der
                 Personenliste zeigt der Filter <em>Aktenführer</em> deine Akten oder alle, die noch niemand
                 führt.</p>

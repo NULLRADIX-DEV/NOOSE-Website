@@ -114,7 +114,7 @@
         {
             chapters.Add(new FileChapter("agenten", "Agenten", "Wer arbeitet daran?", Scenes.Figure("gruppe"),
                 FileRecordEntries.Settled(
-                    data.Agents is { } agents ? OrgEntries.Agents(agents, FileRecordEntries.ChapterLimit, "Fallführer") : null,
+                    data.Agents is { } agents ? OrgEntries.Agents(agents, FileRecordEntries.ChapterLimit, "Vorgangsleitung") : null,
                     data.Failed.Contains("agents")),
                 data.Failed.Contains("agents") ? "Die Agenten ließen sich nicht laden." : "Noch niemand zugeteilt.",
                 Only(links, "Struktur", CaseSections.Agents, data.Agents?.Count ?? 0, "Agenten")));
@@ -169,7 +169,7 @@
         }
         if (data.Agents is { } agents)
         {
-            own[CaseSections.Agents] = OrgEntries.Agents(agents, lead: "Fallführer");
+            own[CaseSections.Agents] = OrgEntries.Agents(agents, lead: "Vorgangsleitung");
         }
         return own;
     }
@@ -239,7 +239,7 @@
     private RenderFragment Agents(FileSectionArgs<Case, CaseRecordData> args) => __builder =>
     {
         var id = args.Record.Id;
-        <RecordAgentsSection Link="args.Link" User="args.User" Owner="dem Vorgang" LeadWord="Fallführer" LeadMeta="Fallführer"
+        <RecordAgentsSection Link="args.Link" User="args.User" Owner="dem Vorgang" LeadWord="Vorgangsleitung" LeadMeta="Vorgangsleitung"
                              AddWord="Agent zuteilen" Load="() => AgentsAsync(id, CancellationToken.None)"
                              Allocate="(agentId, asLead) => CaseService.AgentAllocateAsync(id, agentId, asLead, args.User)"
                              SetLead="(allocation, lead) => CaseService.CaseLeadSetAsync(allocation, lead, args.User)"

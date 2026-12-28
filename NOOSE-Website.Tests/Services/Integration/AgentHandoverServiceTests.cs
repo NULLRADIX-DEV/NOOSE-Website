@@ -209,7 +209,7 @@ public sealed class AgentHandoverServiceTests
         var @case = rows.Single(r => r.Kind == HandoverKind.Case);
         Assert.Equal("Hafenschmuggel", @case.Title);
         Assert.Equal("/vorgaenge/c-open", @case.Href);
-        Assert.Equal("Fallführer", @case.Role);
+        Assert.Equal("Vorgangsleitung", @case.Role);
         Assert.Equal("ID-Lead", rows.Single(r => r.Kind == HandoverKind.Taskforce).Role);
         Assert.Equal("Ermittlungsleiter", rows.Single(r => r.Kind == HandoverKind.PersonGroup).Role);
         Assert.Null(rows.Single(r => r.Kind == HandoverKind.Party).Role);
