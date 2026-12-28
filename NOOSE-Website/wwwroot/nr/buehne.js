@@ -13,6 +13,7 @@ import { FIBI } from './fibi-bilder.js';
 import { GELD } from './geld-bilder.js';
 import { LEITUNG } from './leitung-bilder.js';
 import { network } from './netz.js';
+import { chamber } from './kammer.js';
 
 const KNOT = '{"kind":"knoten"}';
 // room between a label and the edge of the screen
@@ -223,6 +224,7 @@ function stageFor(root) {
     let [title, titleText, decoding, cover] = [null, '', 0, null];
     let [series, spot] = [[], 0];
     const net = network({ root, stage, labels, main, swarm, calm, phone });
+    const room = chamber({ stage, labels, main, calm, phone });
     let told = '';
     // Enter pressed before its rows were there
     let waiting = null;
@@ -289,6 +291,7 @@ function stageFor(root) {
     }
 
     function show(element) {
+        if (room.there) return;
         const json = element?.getAttribute('data-szene') ?? KNOT;
         const at = net.there ? { net: net.read(), shape: net.shape } : json.includes('"statistik"') ? context()
             : json.includes('"pfad"') ? { path: main.querySelector('[data-pfad]')?.getAttribute('data-pfad') ?? '[]' } : undefined;
@@ -542,7 +545,12 @@ function stageFor(root) {
         steady();
         mark(atChapter());
         net.read();
-        if (stage.offsetWidth) {
+        // the evidence room draws itself
+        const inRoom = room.read();
+        if (stage.offsetWidth && inRoom) {
+            rest();
+            heading();
+        } else if (stage.offsetWidth) {
             show(source());
             heading();
         } else rest();
@@ -767,7 +775,7 @@ function stageFor(root) {
     on(stage, 'click', event => {
         const [x, y, w, h] = inStage(event);
         const shape = drawn?.shape;
-        if (shape?.net) return;
+        if (shape?.net || room.there) return;
         if (shape?.kind === 'vorschau' && drawn.scene?.innen(x, y)) {
             if (!shape.papier) return openLarge(shape);
             if (shape.href) return window.Blazor ? window.Blazor.navigateTo(shape.href) : location.assign(shape.href);
@@ -781,7 +789,7 @@ function stageFor(root) {
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand', 'data-netz', 'data-stand'] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand', 'data-netz', 'data-kammer', 'data-stand'] });
     // chapter names may arrive later
     const side = $('register');
     if (side) observer.observe(side, { childList: true, subtree: true });
@@ -806,6 +814,7 @@ function stageFor(root) {
             cancelAnimationFrame(queued);
             cancelAnimationFrame(scrolled);
             net.end();
+            room.end();
             uncover();
             if (gross.open) gross.close();
             stopClock();

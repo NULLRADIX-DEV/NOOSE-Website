@@ -889,6 +889,36 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr)[data-voll] .netz-tafel { position: static; background: none; }
 }
 
+/* the evidence room: the picture is a room, the names of its shelves and things stand beside it */
+:where(.nr) #kammer { position: absolute; inset: 0 0 2.5rem; display: block; width: 100%; height: calc(100% - 2.5rem); animation: raum-auf var(--slow) var(--ease); }
+@keyframes raum-auf { from { opacity: 0; } }
+:where(.nr):has(.kammerseite) .geist { display: none; }
+:where(.nr) .kammerseite .suche { margin: 1.25rem 0 0.5rem; }
+:where(.nr) .kammerseite .suche .feld { width: 100%; }
+:where(.nr) .kammerseite .zurueck { align-self: flex-start; margin-bottom: 0.5rem; }
+:where(.nr) .kammerseite .eintrag.leer .t, :where(.nr) .kammerseite .eintrag.leer .m { color: var(--mid); }
+:where(.nr) .kammerseite h1.lang { font-size: 2.125rem; hyphens: auto; }
+:where(.nr) .kammerseite .kern + .eintraege { margin-top: 1rem; }
+:where(.nr) .kammerseite .kasse { margin-top: 1rem; font-size: 0.875rem; }
+:where(.nr) .kammerseite .ding > .muted { margin-top: 0.75rem; }
+:where(.nr) .kammerseite .fakten { display: grid; grid-template-columns: none; gap: 0.35rem; margin: 1.25rem 0 0; }
+:where(.nr) .kammerseite .fakten > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: baseline; }
+:where(.nr) .kammerseite .ding { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .kammerseite .ding .bild { display: block; margin: 1rem 0 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
+:where(.nr) .kammerseite .ding .bild img { display: block; max-width: 100%; height: 6rem; border-radius: 6px; object-fit: contain; }
+:where(.nr) .kammerseite .ding .eintraege { overflow: visible; }
+:where(.nr) .lab.fach { display: flex; justify-content: center; padding: 0; background: none; color: var(--muted); font-size: 0.75rem; line-height: 1.25; pointer-events: none; transform: translate(-50%, -100%); text-shadow: 0 0 4px var(--void), 0 0 8px var(--void); }
+:where(.nr) .lab.fach span { overflow: hidden; text-overflow: ellipsis; }
+:where(.nr) .lab.fach b { flex: none; margin-left: 0.35rem; color: var(--near); font-weight: 600; font-variant-numeric: tabular-nums; }
+:where(.nr) .lab.fach.matt { opacity: 0.3; }
+:where(.nr) .lab.fach.mehr { color: var(--near); font-size: 0.875rem; }
+:where(.nr) .lab.fach.tipp { padding: 0.3rem 0.75rem; border-radius: 1.25rem; background: var(--near); color: var(--void); font-size: 0.9375rem; font-weight: 600; text-shadow: none; }
+:where(.nr) .lab.fach.tipp b { color: var(--void); font-weight: 400; }
+@media (max-width: 56rem) {
+    :where(.nr) #kammer { inset: 0; height: 100%; }
+    :where(.nr) .kammerseite .ding, :where(.nr) .kammerseite .eintraege { overflow: visible; }
+}
+
 /* personnel: a board with many columns, sheets that ask twice, the house beside its names */
 :where(.nr) .brettseite .brett.breit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(12.25rem, 1fr); gap: 0 1.75rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
 :where(.nr) .brett.breit h2 { align-items: flex-end; gap: 0.75rem; min-height: 3.6rem; }
