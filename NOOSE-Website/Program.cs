@@ -273,6 +273,7 @@ builder.Services.AddScoped<IPresentationService, PresentationService>();
 builder.Services.AddScoped<IPresentationLiveService, PresentationLiveService>();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Presentations.PresentationLiveRegistry>();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Presentations.PresentationBroadcaster>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Meetings.MeetingBroadcaster>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Presentations.PresentationLiveSweeper>();
 builder.Services.AddScoped<IPresentationFileStorageService, PresentationFileStorageService>();
 // one import of the slide renderer per circuit, shared by every slide on the page

@@ -16,6 +16,10 @@
     @* files live apart from the link engine and are filtered by participation *@
     <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User"
                               MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
+    @if (Suggest)
+    {
+        <LinkSuggestionPanel AsNr="true" EntityType="@EntityType" EntityId="@EntityId" User="User" Linked="ReloadAsync" />
+    }
     @if (_mayWrite)
     {
         <div class="taten">
@@ -47,6 +51,9 @@
 
     /// <summary>Set for a file whose links are its content: the label of a link can be changed.</summary>
     [Parameter] public bool Content { get; set; }
+
+    /// <summary>Offers records that probably belong here.</summary>
+    [Parameter] public bool Suggest { get; set; }
 
     /// <summary>Runs after a change.</summary>
     [Parameter] public EventCallback Changed { get; set; }

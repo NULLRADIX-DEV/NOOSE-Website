@@ -1,54 +1,102 @@
 @page "/besprechungen/neu"
 @page "/besprechungen/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.HighestClassificationPage)]
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Infrastructure.Meetings
+@using NOOSE_Website.Models.Organisations
 @inject IMeetingService MeetingService
+@inject MeetingBroadcaster Broadcaster
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<PageTitle>@(IsEdit ? "Besprechung bearbeiten" : "Neue Besprechung") – FIB</PageTitle>
+<PageTitle>@(IsEdit ? "Besprechung bearbeiten" : "Neue Besprechung") · FIB</PageTitle>
+
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_input is null)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">Besprechung nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Besprechung nicht gefunden.</p>
+        <p class="weiter"><a href="@MeetingRules.Address">Alle Besprechungen</a></p>
+    </section>
 }
 else
 {
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="@BackHref" aria-label="Zurück" />
-        <MudText Typo="Typo.h5">@(IsEdit ? "Besprechung bearbeiten" : "Neue Besprechung")</MudText>
-    </MudStack>
-
-    <MudPaper Class="pa-4" Elevation="1" Style="max-width:820px;">
-        <MeetingForm @key="_loadedId" Input="_input" ShowStatus="@IsEdit" />
-
-        <FormActions Busy="@_saving" Class="mt-4">
-            <MudButton Href="@BackHref">Abbrechen</MudButton>
-            <AuthorizeView Policy="@Policies.WriteAccess">
-                <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                           Disabled="_saving">
-                    @(IsEdit ? "Speichern" : "Anlegen")
-                </MudButton>
+    var input = _input;
+    <SectionPage Key="bearbeiten" Name="@(IsEdit ? "Bearbeiten" : "Neue Besprechung")" Heading="@(IsEdit ? "Was hat sich geändert?" : "Wann treffen wir uns?")" Scene="Picture">
+        <FieldRow Index="0" Label="Titel" For="b-titel" Error="@_titleProblem">
+            <input class="feld" id="b-titel" autocomplete="off" maxlength="200" @bind="input.Title" @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="1" Error="@_startProblem">
+            <WhenFields @key="_loadedId" @bind-Start="input.Start" @bind-End="input.End" />
+        </FieldRow>
+        <FieldRow Index="2" Label="Ort (optional)" For="b-ort">
+            <input class="feld" id="b-ort" autocomplete="off" maxlength="200" @bind="input.Location" @bind:event="oninput" />
+        </FieldRow>
+        @if (IsEdit)
+        {
+            <FieldRow Index="3">
+                <ChoiceChips Label="Status" Choices="States" Value="@input.Status.ToString()" ValueChanged="v => input.Status = Enum.Parse<MeetingStatus>(v)" />
+            </FieldRow>
+        }
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <button class="knopf" type="button" disabled="@_saving" @onclick="SaveAsync">@(IsEdit ? "Speichern" : "Besprechung ansetzen")</button>
             </AuthorizeView>
-        </FormActions>
-    </MudPaper>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+        @if (!IsEdit)
+        {
+            <p class="muted">Danach schreibst du die Tagesordnung.</p>
+        }
+    </SectionPage>
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
-    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> States =
+        MeetingStatusDisplay.All.Select(s => (s.ToString(), MeetingStatusDisplay.Name(s))).ToList();
 
     // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
     private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/besprechungen/{Id}" : "/besprechungen";
+
+    private string BackHref => IsEdit ? MeetingRules.AddressOf(Id!) : MeetingRules.Address;
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, IsEdit ? "Zur Besprechung" : "Alle Besprechungen", string.Empty, string.Empty, BackHref)];
+
+    // the day follows the field
+    private Scene Picture => _input?.Start is { } start ? DutyScenes.Day(start, true) : Scenes.Figure("stift");
 
     private MeetingInput? _input;
     private bool _load = true;
     private bool _saving;
+    private string? _titleProblem;
+    private string? _startProblem;
+    private string? _problem;
     private string? _loadedId;
+    private UnsavedGuard? _guard;
+    // state at load
+    private string _start = string.Empty;
+
+    private string Snapshot => _input is { } i ? string.Join('\u001f', i.Title, i.Start, i.End, i.Location, i.Status) : string.Empty;
+
+    private bool Dirty() => !_load && _input is not null && Snapshot != _start;
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
     protected override async Task OnParametersSetAsync()
@@ -63,62 +111,64 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        (_titleProblem, _startProblem, _problem) = (null, null, null);
+        _guard?.Arm();
 
-        if (!IsEdit)
+        if (IsEdit)
+        {
+            _input = await MeetingService.GetDetailAsync(Id!) is not { } meeting ? null : new MeetingInput
+            {
+                Title = meeting.Title,
+                // stored UTC, edited in local wall-clock
+                Start = MeetingTime.Local(meeting.Start),
+                End = meeting.End is { } e ? MeetingTime.Local(e) : null,
+                Location = meeting.Location,
+                Status = meeting.Status,
+            };
+        }
+        else
         {
             _input = new MeetingInput { Start = DateTime.Now.Date.AddDays(1).AddHours(20) };
-            _load = false;
-            return;
         }
-
-        var meeting = await MeetingService.GetDetailAsync(Id!);
-        _input = meeting is null ? null : new MeetingInput
-        {
-            Title = meeting.Title,
-            // stored UTC, edited in local wall-clock
-            Start = MeetingTime.Local(meeting.Start),
-            End = meeting.End is { } e ? MeetingTime.Local(e) : null,
-            Location = meeting.Location,
-            Status = meeting.Status,
-        };
+        _start = Snapshot;
         _load = false;
     }
 
     private async Task SaveAsync()
     {
-        if (_input is null)
+        if (_input is null || _saving)
         {
             return;
         }
-        if (string.IsNullOrWhiteSpace(_input.Title) || _input.Start is null)
+        _problem = null;
+        _titleProblem = string.IsNullOrWhiteSpace(_input.Title) ? "Ohne Titel geht es nicht." : null;
+        _startProblem = _input.Start is null ? "Wann fängt sie an?"
+            : _input.End is { } end && end < _input.Start ? "Das Ende liegt vor dem Beginn." : null;
+        if (_titleProblem is not null || _startProblem is not null)
         {
-            Snackbar.Add("Titel und Beginn sind erforderlich.", Severity.Warning);
             return;
         }
         _saving = true;
         try
         {
-            var user = (await AuthStateTask!).User;
+            var user = (await AuthStateTask).User;
             if (IsEdit)
             {
                 await MeetingService.RefreshAsync(Id!, _input, user);
+                Broadcaster.Report(Id!, this);
                 Snackbar.Add("Besprechung gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/besprechungen/{Id}");
+                _guard?.Release();
+                Nav.NavigateTo(MeetingRules.AddressOf(Id!));
+                return;
             }
-            else
-            {
-                var meeting = await MeetingService.CreateAsync(_input, user);
-                Snackbar.Add($"Besprechung {meeting.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/besprechungen/{meeting.Id}");
-            }
+            var meeting = await MeetingService.CreateAsync(_input, user);
+            Snackbar.Add($"Besprechung {meeting.CaseNumber} angelegt.", Severity.Success);
+            _guard?.Release();
+            Nav.NavigateTo(MeetingRules.AddressOf(meeting.Id));
         }
-        catch (UnauthorizedAccessException ex)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        catch (InvalidOperationException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Warning);
+            _problem = ex.Message;
         }
         finally
         {

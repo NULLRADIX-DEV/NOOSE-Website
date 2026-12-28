@@ -1,0 +1,151 @@
+@* "Anwesenheit" of a meeting: the viewer's own state first, then the roster one state at a time. *@
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@MeetingRecord.Table(Rows)">
+    @if (Own is { } own)
+    {
+        <p class="lead">
+            Du: <strong>@MeetingRecord.Own(own, Ahead)</strong>@(MeetingRecord.Why(own, Reason(own)) is { } why ? $". {why}" : null)
+            @if (MaySignOff)
+            {
+                <button type="button" class="leise" @onclick="OnSignOff">Für diese Besprechung abmelden</button>
+            }
+            @if (MayComeBack)
+            {
+                <button type="button" class="leise" @onclick="OnComeBack">Abmeldung zurückziehen</button>
+            }
+        </p>
+    }
+    @if (Closed)
+    {
+        <p class="muted">Die Anwesenheit ist abgeschlossen. Spätere Abmeldungen ändern diese Liste nicht mehr.</p>
+    }
+
+    @if (Rows.Count == 0)
+    {
+        <p class="lead muted">Niemand steht auf der Liste.</p>
+    }
+    else
+    {
+        var shown = MeetingRecord.Of(Rows, _shown);
+        <div class="sichten" role="group" aria-label="Stand">
+            @foreach (var status in States)
+            {
+                <button type="button" aria-pressed="@(_shown == status ? "true" : "false")" @onclick="() => _shown = status">
+                    <span data-name="@MeetingAttendanceStatusDisplay.Name(status)">@MeetingAttendanceStatusDisplay.Name(status)</span>
+                    <b>@Rows.Count(r => r.Status == status)</b>
+                </button>
+            }
+        </div>
+        <ul class="eintraege knapp lange-liste liste-rollt">
+            @for (var i = 0; i < shown.Count; i++)
+            {
+                var row = shown[i];
+                var note = MeetingRecord.Why(row, Reason(row));
+                <Entry @key="row.AgentId" Index="i" Still="true"
+                       Item="@(new EntryView(row.Codename, Scene: MeetingRecord.Table(Rows, Rows.ToList().FindIndex(r => r.AgentId == row.AgentId))))"
+                       Preview="@(note is null ? null : new PreviewView(row.Codename, null, [], note))"
+                       Body="@Line(row, note)" Tools="@(CanManage && !Closed ? Marks(row) : null)" />
+            }
+        </ul>
+        @if (shown.Count == 0)
+        {
+            <p class="lead muted">Niemand.</p>
+        }
+    }
+
+    @if (CanManage)
+    {
+        <div class="taten">
+            @if (Closed)
+            {
+                <button type="button" class="knopf zwei" @onclick="OnReopen">Anwesenheit wieder öffnen</button>
+            }
+            else
+            {
+                <button type="button" class="knopf" @onclick="OnClose">Anwesenheit abschließen</button>
+                @if (Rows.Any(r => r.Status == MeetingAttendanceStatus.Open))
+                {
+                    <button type="button" class="knopf zwei" @onclick="OnAllThere">Alle Übrigen sind da</button>
+                }
+            }
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<MeetingAttendanceRow> Rows { get; set; } = [];
+
+    /// <summary>The reasons this viewer may read, mentions as names, by agent.</summary>
+    [Parameter] public IReadOnlyDictionary<string, string>? Reasons { get; set; }
+
+    /// <summary>The viewer's own line; null when not on the roster.</summary>
+    [Parameter] public MeetingAttendanceRow? Own { get; set; }
+
+    /// <summary>The meeting has not ended yet.</summary>
+    [Parameter] public bool Ahead { get; set; }
+
+    /// <summary>Leadership marks, closes and reopens.</summary>
+    [Parameter] public bool CanManage { get; set; }
+
+    /// <summary>The list is history now.</summary>
+    [Parameter] public bool Closed { get; set; }
+
+    [Parameter] public bool MaySignOff { get; set; }
+
+    [Parameter] public bool MayComeBack { get; set; }
+
+    [Parameter] public EventCallback OnSignOff { get; set; }
+
+    [Parameter] public EventCallback OnComeBack { get; set; }
+
+    [Parameter] public EventCallback<(string AgentId, MeetingAttendanceStatus Status)> OnMark { get; set; }
+
+    [Parameter] public EventCallback OnAllThere { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter] public EventCallback OnReopen { get; set; }
+
+    private static readonly MeetingAttendanceStatus[] States =
+        [MeetingAttendanceStatus.Present, MeetingAttendanceStatus.Open, MeetingAttendanceStatus.SignedOff, MeetingAttendanceStatus.Missing];
+
+    private MeetingAttendanceStatus _shown;
+
+    // the state with something in it, the open ones first
+    protected override void OnInitialized()
+        => _shown = new[] { MeetingAttendanceStatus.Open, MeetingAttendanceStatus.Present, MeetingAttendanceStatus.SignedOff }
+            .FirstOrDefault(s => Rows.Any(r => r.Status == s), MeetingAttendanceStatus.Missing);
+
+    private string? Reason(MeetingAttendanceRow row) => Reasons?.GetValueOrDefault(row.AgentId);
+
+    private static RenderFragment Line(MeetingAttendanceRow row, string? note) => __builder =>
+    {
+        <span class="d">@(row.MarkedAt is { } at ? WhenWords.Time(MeetingTime.Local(at)) : null)</span>
+        <span class="t">@row.Codename</span>
+        <span class="m">@(note ?? (row.Rank is { } rank ? RankDisplay.Name(rank) : null))</span>
+    };
+
+    private RenderFragment Marks(MeetingAttendanceRow row) => __builder =>
+    {
+        <MoreMenu Down="true" Title="Ändern" Label="@($"Anwesenheit von {row.Codename} ändern")">
+            @if (row.Status != MeetingAttendanceStatus.Present)
+            {
+                <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Present))">Ist da</button>
+            }
+            @if (row.Status != MeetingAttendanceStatus.SignedOff)
+            {
+                <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.SignedOff))">Hat sich abgemeldet</button>
+            }
+            @if (row.Status != MeetingAttendanceStatus.Missing)
+            {
+                <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Missing))">Fehlt</button>
+            }
+            @if (row.MarkedAt is not null)
+            {
+                <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Open))">Markierung zurücknehmen</button>
+            }
+        </MoreMenu>
+    };
+}

@@ -1,73 +1,44 @@
+@* What was decided under one agenda item: a task or a follow-up, who does it and until when. *@
 @inject IAgentManagementService AgentService
 @inject IAbsenceService AbsenceService
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:380px;" Class="noose-min-breite-frei">
-            <MudRadioGroup T="MeetingMeasureKind" @bind-Value="_kind">
-                @foreach (var kind in MeetingMeasureKindDisplay.All)
-                {
-                    <MudRadio T="MeetingMeasureKind" Value="kind" Color="Color.Primary">
-                        @MeetingMeasureKindDisplay.Name(kind)
-                    </MudRadio>
-                }
-            </MudRadioGroup>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                @(_kind == MeetingMeasureKind.Aufgabe
-                    ? "Eine Aufgabe mit Zuständigem, die im Aufgaben-Board landet."
-                    : "Eine Wiedervorlage an der Besprechung, die zum Termin erinnert.")
-            </MudText>
-
-            @if (_kind == MeetingMeasureKind.Aufgabe)
-            {
-                <MudTextField @bind-Value="_title" Label="Titel der Aufgabe" Variant="Variant.Outlined"
-                              MaxLength="@MeetingMeasureService.MaxTitleLength" Immediate="true" />
-            }
-
-            @* the sign-offs are read for the due date, so moving it has to move them too *@
-            <MudDatePicker @bind-Date="_due" @bind-Date:after="ReloadAbsencesAsync"
-                           Label="@(_kind == MeetingMeasureKind.Aufgabe ? "Fällig am (optional)" : "Fällig am")"
-                           Editable="true" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" Clearable="true"
-                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Event" />
-
-            <MudAutocomplete T="Agent" Label="Zuständig (optional)" @bind-Value="_agent"
-                             SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
-                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts"
-                             HelperText="Leer = du selbst.">
-                <ItemTemplate Context="a">
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.body2">@a.Codename</MudText>
-                        @if (RealNames.Of(a) is { } shownRealName)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">(@shownRealName)</MudText>
-                        }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@DivisionRules.RankName(a)</MudText>
-                        @if (AbsenceHint.For(_absent, a.Id, _reference) is { Length: > 0 } hint)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @hint</MudText>
-                        }
-                    </MudStack>
-                </ItemTemplate>
-            </MudAutocomplete>
-            @* a hint you lose by picking the entry is a hint nobody acted on *@
-            @if (SelectedAbsenceNote() is { Length: > 0 } note)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@note</MudAlert>
-            }
-
-            <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="3"
-                          MaxLength="@MeetingMeasureService.MaxNoteLength"
-                          HelperText="@($"Was genau beschlossen wurde. {MentionInput.Hint}")" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(!CanSave)">Anlegen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Was ist beschlossen?" Verb="Festhalten" Save="SaveAsync" Dirty="@(_note.Length > 0 || _title != _start || _agent is not null)" Class="noose-dialog-lang">
+    <ChoiceChips Label="Daraus wird" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<MeetingMeasureKind>(v)" />
+    <p class="muted">
+        @(_kind == MeetingMeasureKind.Aufgabe ? "Sie steht danach auf dem Aufgaben-Board." : "Sie hängt an der Besprechung und erinnert zum Termin.")
+    </p>
+    @if (_kind == MeetingMeasureKind.Aufgabe)
+    {
+        <label class="zeig" for="m-titel">Titel der Aufgabe</label>
+        <input class="feld" id="m-titel" autocomplete="off" maxlength="@MeetingMeasureService.MaxTitleLength" @bind="_title" @bind:event="oninput" />
+    }
+    <div class="paar">
+        @* the sign-offs are read for the due date, so moving it has to move them too *@
+        <MudDatePicker @bind-Date="_due" @bind-Date:after="ReloadAbsencesAsync" Label="@(_kind == MeetingMeasureKind.Aufgabe ? "Fällig am (optional)" : "Fällig am")"
+                       Editable="true" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" Clearable="true" />
+        <MudAutocomplete T="Agent" Label="Wer macht es? (leer: du)" @bind-Value="_agent" SearchFunc="@SearchAgents"
+                         ToStringFunc="@(a => a is null ? string.Empty : a.Codename)" Variant="Variant.Outlined" Clearable="true" CoerceText="false"
+                         CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+            <ItemTemplate Context="a">
+                <span>
+                    @a.Codename
+                    <small class="muted">@Extra(a)</small>
+                </span>
+            </ItemTemplate>
+        </MudAutocomplete>
+    </div>
+    @* a hint you lose by picking the entry is a hint nobody acted on *@
+    @if (SelectedAbsenceNote() is { Length: > 0 } note)
+    {
+        <p role="status">@note</p>
+    }
+    <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="3" MaxLength="@MeetingMeasureService.MaxNoteLength"
+                  HelperText="@($"Was genau beschlossen wurde. {MentionInput.Hint}")" />
+    @if (_problem is not null)
+    {
+        <p role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -80,23 +51,23 @@
     /// <summary>Whether the viewer may see real names.</summary>
     [Parameter] public RealNameScope RealNames { get; set; }
 
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        MeetingMeasureKindDisplay.All.Select(k => (k.ToString(), MeetingMeasureKindDisplay.Name(k))).ToList();
+
     private MeetingMeasureKind _kind = MeetingMeasureKind.Aufgabe;
     private string _title = string.Empty;
+    private string _start = string.Empty;
     private DateTime? _due;
     private string _note = string.Empty;
+    private string? _problem;
     private Agent? _agent;
     private List<Agent> _all = new();
     private IReadOnlyDictionary<string, DateOnly> _absent = new Dictionary<string, DateOnly>();
     private DateOnly _reference = DateOnly.FromDateTime(DateTime.Now);
 
-    // the same two rules the service enforces, so the button says it before the round trip
-    private bool CanSave => _kind == MeetingMeasureKind.Aufgabe
-        ? !string.IsNullOrWhiteSpace(_title)
-        : _due is not null;
-
     protected override async Task OnInitializedAsync()
     {
-        _title = ItemTitle.Length > MeetingMeasureService.MaxTitleLength
+        _start = _title = ItemTitle.Length > MeetingMeasureService.MaxTitleLength
             ? ItemTitle[..MeetingMeasureService.MaxTitleLength]
             : ItemTitle;
         await ReloadAbsencesAsync();
@@ -122,6 +93,11 @@
         }
     }
 
+    // real name, rank and sign-off, as far as they are there
+    private string Extra(Agent agent)
+        => string.Join(", ", new[] { RealNames.Of(agent), DivisionRules.RankName(agent), AbsenceHint.For(_absent, agent.Id, _reference) }
+            .Where(p => !string.IsNullOrWhiteSpace(p)));
+
     private string SelectedAbsenceNote()
         => _agent is null
             ? string.Empty
@@ -129,33 +105,39 @@
 
     private Task<IEnumerable<Agent>> SearchAgents(string value, CancellationToken token)
     {
-        var search = value.Trim();
-        IEnumerable<Agent> hit = string.IsNullOrWhiteSpace(value)
+        var search = (value ?? string.Empty).Trim();
+        IEnumerable<Agent> hit = search.Length == 0
             ? _all
             : _all.Where(a => a.Codename.Contains(search, StringComparison.OrdinalIgnoreCase)
                             || ((RealNames.Of(a) ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)));
         return Task.FromResult(hit);
     }
 
-    private void Save()
+    // the same two rules the service enforces
+    private Task<bool> SaveAsync()
     {
-        if (!CanSave)
+        _problem = _kind switch
         {
-            return;
+            MeetingMeasureKind.Aufgabe when string.IsNullOrWhiteSpace(_title) => "Die Aufgabe braucht einen Titel.",
+            MeetingMeasureKind.Wiedervorlage when _due is null => "Eine Wiedervorlage braucht einen Tag.",
+            _ => null,
+        };
+        if (_problem is null)
+        {
+            // the caller stores it, so the sheet hands over its input
+            MudDialog.Close(DialogResult.Ok(new MeetingMeasureInput
+            {
+                Kind = _kind,
+                Title = _kind == MeetingMeasureKind.Aufgabe ? _title : string.Empty,
+                Note = _note,
+                ResponsibleAgentId = _agent?.Id,
+                DueAt = _due,
+            }));
         }
-        MudDialog.Close(DialogResult.Ok(new MeetingMeasureInput
-        {
-            Kind = _kind,
-            Title = _kind == MeetingMeasureKind.Aufgabe ? _title : string.Empty,
-            Note = _note,
-            ResponsibleAgentId = _agent?.Id,
-            DueAt = _due,
-        }));
+        return Task.FromResult(false);
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
+    /// <summary>Shows the sheet; returns the input or null on cancel.</summary>
     public static async Task<MeetingMeasureInput?> ShowAsync(IDialogService dialog, string itemTitle, RealNameScope realNames)
     {
         var parameters = new DialogParameters<MeetingMeasureDialog>
@@ -163,7 +145,7 @@
             { x => x.ItemTitle, itemTitle },
             { x => x.RealNames, realNames },
         };
-        var reference = await dialog.ShowAsync<MeetingMeasureDialog>("Maßnahme festhalten", parameters);
+        var reference = await dialog.ShowAsync<MeetingMeasureDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: MeetingMeasureInput input } ? input : null;
     }
