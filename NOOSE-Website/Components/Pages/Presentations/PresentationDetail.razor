@@ -92,7 +92,7 @@ else
             else
             {
                 <div class="praesentation-buehne" @ref="_stage">
-                    <SlideView Slide="slide" Number="@(_index + 1)" />
+                    <SlideView Slide="slide" Number="@(_index + 1)" Total="_view.Slides.Count" Chapter="SlideLook.Chapter(_view.Slides, _index)" Living="true" />
                 </div>
                 <div class="blaettern">
                     <button type="button" class="leise" disabled="@(_index == 0)" @onclick="() => Go(_index - 1)">Zurück</button>

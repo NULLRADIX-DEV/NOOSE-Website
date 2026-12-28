@@ -9,7 +9,7 @@
         <li @key="slide.Id" class="@(place == Current ? "an" : null) @(place == _over && _dragged is not null ? "ziel" : null) @(place == _dragged ? "zieht" : null)" draggable="@(Sorts ? "true" : null)"
             @onclick="() => PickAsync(place)" @ondragstart="() => Drag(place)" @ondragend="Drop" @ondragenter="() => _over = place" @ondragover:preventDefault="Sorts"
             @ondrop="() => DropAsync(place)" @ondrop:preventDefault="Sorts">
-            <div inert aria-hidden="true"><SlideView Slide="slide" /></div>
+            <div inert aria-hidden="true"><SlideView Slide="slide" Chapter="SlideLook.Chapter(Slides, place)" /></div>
             <button type="button" @ref="_keys[slide.Id]" tabindex="@(place == Current ? "0" : "-1")" aria-current="@(place == Current ? "true" : null)"
                     aria-label="@($"Folie {place + 1}, {PresentationRules.Name(slide)}")" @onkeydown="args => KeyAsync(args, place)">@(place + 1)</button>
         </li>

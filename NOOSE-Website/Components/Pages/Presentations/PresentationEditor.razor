@@ -104,7 +104,7 @@ else
                 <SlideStrip Slides="_slides" Current="index" OnPick="i => SelectAsync(_slides[i])" OnMove="m => MoveAsync(_slides[m.From].Id, m.To)" />
 
                 <section class="vorn-folie" aria-label="Folie" data-einfuegen-zone="1">
-                    <div class="praesentation-buehne"><SlideView Slide="Preview" /></div>
+                    <div class="praesentation-buehne"><SlideView Slide="Preview" Number="@(index + 1)" Total="_slides.Count" Chapter="@PreviewChapter(index)" Living="true" /></div>
                     <div class="blaettern">
                         <span role="status">Folie @(index + 1) von @_slides.Count</span>
                         <button class="leise" type="button" title="Alt und Pfeil hoch" disabled="@(_busy || index <= 0)" @onclick="() => MoveAsync(_selected.Id, index - 1)">Nach vorne</button>
@@ -146,11 +146,11 @@ else
                                 <option value="@look">@PresentationDisplay.Name(look)</option>
                             }
                         </select>
-                        <label class="zeig" for="f-titel">@(_slideInput.Layout == SlideLayout.Image ? "Bildunterschrift" : "Titel")</label>
+                        <label class="zeig" for="f-titel">@PresentationDisplay.Fields(_slideInput.Layout).Title</label>
                         <input class="feld" id="f-titel" autocomplete="off" maxlength="300" @bind="_slideInput.Title" @bind:event="oninput" />
                         @if (PresentationDisplay.HasText(_slideInput.Layout))
                         {
-                            <p class="zeig">@(_slideInput.Layout is SlideLayout.Title or SlideLayout.Section ? "Untertitel" : "Text")</p>
+                            <p class="zeig">@PresentationDisplay.Fields(_slideInput.Layout).Text</p>
                             <RichTextEditor @key="@($"{_selected.Id}:{_editorRevision}")" @ref="_editor" Value="@_bodySeed" MinHeight="120px"
                                             DraftKey='@($"folie:{_selected.Id}:text")' />
                         }
@@ -215,6 +215,7 @@ else
         ? null
         : new PresentationSlide
         {
+            Id = _selected.Id,
             Layout = _selected.Layout == SlideLayout.PdfPage ? SlideLayout.PdfPage : _slideInput.Layout,
             Title = _slideInput.Title,
             BodyHtml = _bodySeed,
@@ -223,6 +224,11 @@ else
             PdfFile = _selected.PdfFile,
             PageNumber = _selected.PageNumber,
         };
+
+    // the layout may be a new one that is not saved yet
+    private int? PreviewChapter(int index) => _slideInput.Layout != SlideLayout.Section
+        ? null
+        : _slides.Take(index).Count(s => s.Layout == SlideLayout.Section) + 1;
 
     protected override async Task OnParametersSetAsync()
     {

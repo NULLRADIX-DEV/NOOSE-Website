@@ -93,13 +93,36 @@ function sheet(kind, title, meta, text) {
     return canvas;
 }
 
+// the grain of the large slides: a pattern of round dots
+function grain(step, radius) {
+    const dot = Object.assign(document.createElement('canvas'), { width: step * 2, height: step * 2 });
+    const g = dot.getContext('2d');
+    g.fillStyle = '#fafafb';
+    for (const [x, y] of [[0.5, 0.5], [1.5, 0.5], [0, 1.5], [1, 1.5], [2, 1.5]]) {
+        g.beginPath();
+        g.arc(x * step, y * step, radius, 0, Math.PI * 2);
+        g.fill();
+    }
+    return dot;
+}
+
 // a slide with its words, wide like the screen it is shown on
 function slide(foot, title, text) {
     const canvas = Object.assign(document.createElement('canvas'), { width: 1360, height: 765, folie: true });
     const g = canvas.getContext('2d');
     const [w, h, left] = [canvas.width, canvas.height, 96];
-    g.fillStyle = '#1b1b1e';
+    g.fillStyle = '#0c0c0d';
     g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fafafb';
+    // the sea at the foot, as on the slide itself
+    for (let row = 0; row < 11; row++) for (let x = 6 + row % 2 * 5; x < w; x += 11) {
+        const swell = Math.sin(x / 210 + row * 0.34) + 0.5 * Math.sin(x / 104 - row * 0.22);
+        g.globalAlpha = 0.08 + 0.05 * row * (swell + 1.6) / 3;
+        g.beginPath();
+        g.arc(x, h - 172 + row * 15 + swell * 14, 1.9, 0, Math.PI * 2);
+        g.fill();
+    }
+    g.globalAlpha = 1;
     const lines = (words, font, wide, limit) => {
         g.font = font;
         const rows = [''];
@@ -114,20 +137,30 @@ function slide(foot, title, text) {
         }
         return rows;
     };
-    g.fillStyle = '#fafafb';
-    const head = lines(title, '640 72px "Roboto Flex", sans-serif', w - left * 2, 3);
     const points = text.split('\n').filter(Boolean);
-    // only a title stands in the middle
-    let y = points.length ? 170 : h / 2 - (head.length - 1) * 40;
+    // a title with a line below it is made of dots, over a longer text it stays plain
+    const large = points.length < 2;
+    const [size, step] = large ? [title.length > 22 ? 104 : 136, title.length > 22 ? 112 : 142] : [72, 82];
+    const head = lines(title, `800 ${size}px "Roboto Flex", sans-serif`, w - left * 2, 3);
+    let y = large ? h * 0.42 - (head.length - 1.4) * step / 2 : 170;
+    const words = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const written = words.getContext('2d');
+    written.font = `800 ${size}px "Roboto Flex", sans-serif`;
+    written.fillStyle = '#fafafb';
     for (const row of head) {
-        g.fillText(row, left, y);
-        y += 80;
+        written.fillText(row, left, y);
+        y += step;
     }
-    g.fillRect(left, y - 40, 120, 4);
-    y += 40;
+    if (large) {
+        written.globalCompositeOperation = 'source-in';
+        written.fillStyle = written.createPattern(grain(8, 3.8), 'repeat');
+        written.fillRect(0, 0, w, h);
+    }
+    g.drawImage(words, 0, 0);
+    y -= large ? step * 0.45 : 10;
     g.fillStyle = '#c9c9cd';
     for (const point of points) for (const row of lines(point, '400 36px Inter, sans-serif', w - left * 2, 2)) {
-        if (y > h - 110) break;
+        if (y > h - 150) break;
         g.fillText(row, left, y);
         y += 54;
     }
@@ -137,7 +170,7 @@ function slide(foot, title, text) {
     return canvas;
 }
 
-const fonts = () => Promise.all(['800 34px "Roboto Flex"', '640 50px "Roboto Flex"', '500 20px Inter', '400 30px Inter']
+const fonts = () => Promise.all(['800 34px "Roboto Flex"', '800 136px "Roboto Flex"', '640 50px "Roboto Flex"', '500 20px Inter', '400 30px Inter']
     .map(font => document.fonts.load(font))).catch(() => { });
 
 // changed: called when the large photo arrived

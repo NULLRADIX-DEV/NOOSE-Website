@@ -68,7 +68,8 @@ public static partial class PresentationRules
             : live.ThenByDescending(r => r.Item.UpdatedAt)).ToList();
     }
 
-    public static string Slides(int count) => count == 1 ? "eine Folie" : $"{WhenWords.Number(count)} Folien";
+    /// <summary>"1 Folie", "12 Folien"; the presentations write every number as a figure.</summary>
+    public static string Slides(int count) => count == 1 ? "1 Folie" : $"{WhenWords.Number(count, figures: true)} Folien";
 
     /// <summary>"Öffentlich (alle Agenten)" and the like as the end of a sentence.</summary>
     public static string Audience(PresentationAccess access, string label)
@@ -80,37 +81,37 @@ public static partial class PresentationRules
         var own = rows.Count(r => r.Mine);
         var mine = own switch
         {
-            0 => "keine davon ist von dir",
-            1 => "eine davon ist von dir",
-            _ => $"{WhenWords.Number(own)} davon sind von dir",
+            0 => string.Empty,
+            1 => ", 1 davon ist von dir",
+            _ => $", {WhenWords.Number(own, figures: true)} davon sind von dir",
         };
         return rows.Count switch
         {
             0 => "Noch keine Präsentation, die du sehen kannst.",
-            1 => own == 1 ? "Eine Präsentation, sie ist von dir." : "Eine Präsentation.",
-            _ => $"{WhenWords.Upper(WhenWords.Number(rows.Count))} Präsentationen, {mine}.",
+            1 => own == 1 ? "1 Präsentation, sie ist von dir." : "1 Präsentation.",
+            _ => $"{WhenWords.Number(rows.Count, figures: true)} Präsentationen{mine}.",
         };
     }
 
     public static string Watching(int viewers) => viewers switch
     {
         0 => "noch sieht niemand zu",
-        1 => "eine Person sieht zu",
-        _ => $"{WhenWords.Number(viewers)} sehen zu",
+        1 => "1 Person sieht zu",
+        _ => $"{WhenWords.Number(viewers, figures: true)} sehen zu",
     };
 
     /// <param name="cover">Its first slide.</param>
     public static RowView View(PresentationRow row, string order, PresentationCover? cover)
     {
         var item = row.Item;
-        var foot = $"{WhenWords.Upper(Slides(item.SlideCount))} von {item.OwnerCodename}";
+        var foot = $"{Slides(item.SlideCount)} von {item.OwnerCodename}";
         var preview = new PreviewView(item.Title, row.Live is { } live ? $"{live.PresenterCodename} führt gerade vor, {Watching(live.ViewerCodenames.Count)}" : null,
         [
             ("Für", Audience(item.Access, item.AccessLabel)),
             ("Von", item.OwnerCodename),
             ("Geändert", MonthWords.Moment(item.UpdatedAt)),
         ], item.Description) { Agents = NamedAgent.Of(item.OwnerId, item.OwnerCodename) };
-        return new RowView(item.Id, AddressOf(item.Id), item.Title, MonthWords.Day(item.UpdatedAt), $"{WhenWords.Upper(Slides(item.SlideCount))}, {item.OwnerCodename}",
+        return new RowView(item.Id, AddressOf(item.Id), item.Title, MonthWords.Day(item.UpdatedAt), $"{Slides(item.SlideCount)}, {item.OwnerCodename}",
             null, row.Live is null ? (item.Access == PresentationAccess.Public ? null : Audience(item.Access, item.AccessLabel)) : "Läuft gerade",
             row.Live is not null, row.Live is not null ? "Läuft gerade" : order == ByName ? null : MonthWords.Month(item.UpdatedAt),
             DutyScenes.Cover(cover, item.Title, foot, AddressOf(item.Id)), preview)
@@ -160,7 +161,7 @@ public static partial class PresentationRules
     /// <summary>What the presentation is about, else what it holds.</summary>
     public static string Summary(PresentationView view)
         => ListWording.Summary(view.Presentation.Description)
-            ?? (view.Slides.Count == 0 ? "Noch ohne Folien." : $"{WhenWords.Upper(Slides(view.Slides.Count))} von {view.OwnerCodename}.");
+            ?? (view.Slides.Count == 0 ? "Noch ohne Folien." : $"{Slides(view.Slides.Count)} von {view.OwnerCodename}.");
 
     public static IReadOnlyList<FactView> Facts(PresentationView view) =>
     [
@@ -171,7 +172,7 @@ public static partial class PresentationRules
 
     /// <summary>One imported deck as an entry.</summary>
     public static EntryView Import(PresentationFileItem file) => new(file.Title, MonthWords.Moment(file.ImportedAt),
-        $"{file.PageCount} {(file.PageCount == 1 ? "Seite" : "Seiten")}, {WhenWords.Lower(Slides(file.SlideCount))} davon hier, von {file.ImportedByCodename}",
+        $"{file.PageCount} {(file.PageCount == 1 ? "Seite" : "Seiten")}, {Slides(file.SlideCount)} davon hier, von {file.ImportedByCodename}",
         file.SourceKind switch
         {
             ImportSourceKind.Link => "Über den Freigabe-Link geholt.",

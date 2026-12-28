@@ -26,8 +26,9 @@ public static class WhenWords
     private const int PlaceLimit = 60;
 
     /// <summary>"zwei" to "zwölf", digits for the rest.</summary>
-    public static string Number(int number)
-        => number is >= 2 and <= 12 ? Numbers[number - 2] : number.ToString(CultureInfo.InvariantCulture);
+    /// <param name="figures">Digits for all of them, for pages that write no number as a word.</param>
+    public static string Number(int number, bool figures = false)
+        => !figures && number is >= 2 and <= 12 ? Numbers[number - 2] : number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>"19 Uhr" or "19:30 Uhr".</summary>
     public static string Clock(DateTime local)
@@ -99,10 +100,10 @@ public static class WhenWords
     }
 
     /// <summary>The first names, the rest as a number.</summary>
-    public static string Names(IReadOnlyList<string> names, int shown = 4)
+    public static string Names(IReadOnlyList<string> names, int shown = 4, bool figures = false)
         => names.Count <= shown + 1
             ? string.Join(", ", names)
-            : $"{string.Join(", ", names.Take(shown))} und {Number(names.Count - shown)} weitere";
+            : $"{string.Join(", ", names.Take(shown))} und {Number(names.Count - shown, figures)} weitere";
 
     /// <summary>"24. Dezember", the year only when it differs.</summary>
     public static string Date(DateTime day, DateTime now)

@@ -18,6 +18,9 @@ public enum SlideLayout
     Image = 4,
     Section = 5,
     PdfPage = 6,
+    Number = 7,
+    Quote = 8,
+    End = 9,
 }
 
 /// <summary>Whether viewers stay on the presenter's slide or may page through on their own.</summary>
@@ -45,8 +48,11 @@ public static class PresentationDisplay
         SlideLayout.TextImageLeft => "Bild links, Text rechts",
         SlideLayout.TextImageRight => "Text links, Bild rechts",
         SlideLayout.Image => "Nur Bild",
-        SlideLayout.Section => "Abschnitt",
+        SlideLayout.Section => "Kapitel",
         SlideLayout.PdfPage => "Google-Folie",
+        SlideLayout.Number => "Große Zahl",
+        SlideLayout.Quote => "Zitat",
+        SlideLayout.End => "Schlussfolie",
         _ => "—",
     };
 
@@ -55,8 +61,8 @@ public static class PresentationDisplay
 
     /// <summary>Layouts an author picks by hand; PDF pages only come from an import.</summary>
     public static readonly IReadOnlyList<SlideLayout> EditableLayouts =
-        [SlideLayout.Title, SlideLayout.TitleText, SlideLayout.TextImageLeft, SlideLayout.TextImageRight,
-         SlideLayout.Image, SlideLayout.Section];
+        [SlideLayout.Title, SlideLayout.Section, SlideLayout.TitleText, SlideLayout.TextImageLeft, SlideLayout.TextImageRight,
+         SlideLayout.Image, SlideLayout.Number, SlideLayout.Quote, SlideLayout.End];
 
     /// <summary>Audiences a closed presentation may target; "all" is what public means.</summary>
     public static readonly IReadOnlyList<AnnouncementAudience> ClosedAudiences =
@@ -64,6 +70,16 @@ public static class PresentationDisplay
          AnnouncementAudience.FromRank];
 
     public static bool HasText(SlideLayout layout) => layout is not (SlideLayout.Image or SlideLayout.PdfPage);
+
+    /// <summary>What the two fields of the editor hold on this layout.</summary>
+    public static (string Title, string Text) Fields(SlideLayout layout) => layout switch
+    {
+        SlideLayout.Image => ("Bildunterschrift", string.Empty),
+        SlideLayout.Title or SlideLayout.Section or SlideLayout.End => ("Titel", "Untertitel"),
+        SlideLayout.Number => ("Zahl", "Was sie bedeutet"),
+        SlideLayout.Quote => ("Von wem", "Zitat"),
+        _ => ("Titel", "Text"),
+    };
 
     public static bool HasImage(SlideLayout layout)
         => layout is SlideLayout.TextImageLeft or SlideLayout.TextImageRight or SlideLayout.Image;

@@ -1,63 +1,87 @@
-@* One slide in a 16:9 frame. Sizes are container units, so the same slide reads alike as a thumbnail, in the
-   editor and full screen on a projector. The slide keeps its own dark look in both site themes: presenter and
-   audience see the same picture. A Google slide is a page of the imported PDF, drawn by pdf.js at the size shown. *@
+@* One slide in a 16:9 frame. Sizes are container units, so the same slide reads alike as a thumbnail, in the editor and full
+   screen on a projector. The large one is drawn with dots that fly from slide to slide; thumbnails and paper stand still.
+   A Google slide is a page of the imported PDF, drawn by pdf.js at the size shown. *@
 @inject PresentationScript Script
 
-<div class="slide-frame @Class">
-    @if (Slide is null)
+<div class="slide-frame @Class" @ref="_frame">
+    @if (Slide is not { } slide)
     {
-        <div class="slide slide--empty"><span>Keine Folie</span></div>
+        <div class="slide slide--leer"><span>Keine Folie</span></div>
     }
     else
     {
-        var layout = Slide.Layout;
-        <div class="slide @LayoutClass(layout)">
-            @switch (layout)
+        <div class="slide @($"slide--{Kind(slide.Layout)}") @(Dots ? "slide--lebt" : null) @(Paper ? "slide--papier" : null)" style="@Look.Style"
+             data-folie="@slide.Id" data-bild="@Kind(slide.Layout)" data-nummer="@Number" data-von="@Total">
+            @if (Dots)
             {
-                case SlideLayout.Title:
-                case SlideLayout.Section:
-                    <div class="slide-center">
-                        <h1 class="slide-title">@Slide.Title</h1>
-                        <div class="slide-accent"></div>
-                        @Body
-                    </div>
-                    break;
-                case SlideLayout.TextImageLeft:
-                case SlideLayout.TextImageRight:
-                    <h2 class="slide-heading">@Slide.Title</h2>
-                    <div class="slide-columns">
-                        <div class="slide-picture">@Picture</div>
-                        <div class="slide-text">@Body</div>
-                    </div>
-                    break;
-                case SlideLayout.Image:
-                    <div class="slide-picture slide-picture--full">@Picture</div>
-                    @if (!string.IsNullOrWhiteSpace(Slide.Title))
-                    {
-                        <div class="slide-caption">@Slide.Title</div>
-                    }
-                    break;
-                case SlideLayout.PdfPage:
-                    @if (PdfUrl is not null)
-                    {
-                        <div class="slide-pdf" @ref="_pdfHost"></div>
-                    }
-                    else
-                    {
-                        <div class="slide-center">
-                            <MudIcon Icon="@Icons.Material.Filled.Slideshow" Style="font-size:8cqw;" />
-                            <div class="slide-caption">Google-Folie nicht mehr vorhanden</div>
-                        </div>
-                    }
-                    break;
-                default:
-                    <h2 class="slide-heading">@Slide.Title</h2>
-                    <div class="slide-text">@Body</div>
-                    break;
+                <canvas class="slide-punkte" aria-hidden="true"></canvas>
             }
-            @if (Number is int n)
+            <div class="slide-inhalt" @key="@($"{slide.Id}:{slide.Layout}")">
+                @switch (slide.Layout)
+                {
+                    case SlideLayout.Title:
+                    case SlideLayout.End:
+                        <h1 class="slide-titel" data-punkte="wort">@slide.Title</h1>
+                        @Body
+                        break;
+                    case SlideLayout.Section:
+                        @if (Chapter is { } chapter)
+                        {
+                            <span class="slide-ziffer" data-punkte="wort" aria-hidden="true">@chapter</span>
+                        }
+                        <div>
+                            <h1 class="slide-titel">@slide.Title</h1>
+                            @Body
+                        </div>
+                        break;
+                    case SlideLayout.Number:
+                        <h1 class="slide-titel" data-punkte="wort">@slide.Title</h1>
+                        @Body
+                        break;
+                    case SlideLayout.Quote:
+                        <span class="slide-zeichen" data-punkte="wort" aria-hidden="true">„</span>
+                        <blockquote>@Body</blockquote>
+                        @if (!string.IsNullOrWhiteSpace(slide.Title))
+                        {
+                            <h2 class="slide-wer">@slide.Title</h2>
+                        }
+                        break;
+                    case SlideLayout.TextImageLeft:
+                    case SlideLayout.TextImageRight:
+                        <div class="slide-bild" data-punkte="bild">@Picture</div>
+                        <div class="slide-seite">
+                            <i class="slide-balken" data-punkte="balken" aria-hidden="true"></i>
+                            <h2 class="slide-kopf">@slide.Title</h2>
+                            @Body
+                        </div>
+                        break;
+                    case SlideLayout.Image:
+                        <div class="slide-bild" data-punkte="bild">@Picture</div>
+                        @if (!string.IsNullOrWhiteSpace(slide.Title))
+                        {
+                            <p class="slide-unterschrift">@slide.Title</p>
+                        }
+                        break;
+                    case SlideLayout.PdfPage:
+                        @if (PdfUrl is not null)
+                        {
+                            <div class="slide-pdf" data-punkte="rahmen" @ref="_pdfHost"></div>
+                        }
+                        else
+                        {
+                            <p class="slide-unterschrift">Google-Folie nicht mehr vorhanden</p>
+                        }
+                        break;
+                    default:
+                        <i class="slide-balken" data-punkte="balken" aria-hidden="true"></i>
+                        <h2 class="slide-kopf">@slide.Title</h2>
+                        @Body
+                        break;
+                }
+            </div>
+            @if (Number is { } number)
             {
-                <span class="slide-number">@n</span>
+                <span class="slide-nummer">@number</span>
             }
         </div>
     }
@@ -69,13 +93,30 @@
     /// <summary>Shown bottom right; null for none.</summary>
     [Parameter] public int? Number { get; set; }
 
+    /// <summary>Slides of the deck, for the way along the lower edge.</summary>
+    [Parameter] public int? Total { get; set; }
+
+    /// <summary>Which chapter the slide opens, see <see cref="SlideLook.Chapter"/>.</summary>
+    [Parameter] public int? Chapter { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Draw a Google slide at once instead of when it scrolls into view; for printing.</summary>
-    [Parameter] public bool Eager { get; set; }
+    /// <summary>The large slide of a page: drawn with dots. One per page, thumbnails stay plain.</summary>
+    [Parameter] public bool Living { get; set; }
 
+    /// <summary>Dark words on white, and Google slides drawn at once instead of on scrolling into view.</summary>
+    [Parameter] public bool Paper { get; set; }
+
+    private ElementReference _frame;
     private ElementReference _pdfHost;
     private string? _shown;
+    private string? _drawn;
+    // the script failed, so the slide shows itself
+    private bool _plain;
+
+    private bool Dots => Living && !_plain;
+
+    private SlideLook Look => Slide is null ? new(4, 3, 1) : SlideLook.Of(Slide);
 
     /// <summary>The imported PDF of a Google slide; the revision keeps a refreshed deck from showing old pages.</summary>
     private string? PdfUrl => Slide is { Layout: SlideLayout.PdfPage, PdfFileId: { } fileId, PageNumber: > 0 }
@@ -83,6 +124,45 @@
         : null;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            await ShowPageAsync();
+            await ShowDotsAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            /* the circuit is gone */
+        }
+    }
+
+    // everything the dots stand for; the same slide rendered again leaves them alone
+    private async Task ShowDotsAsync()
+    {
+        var state = Dots && Slide is { } slide
+            ? $"{slide.Id}|{slide.Layout}|{slide.Title}|{slide.BodyHtml}|{slide.ImageId}|{Number}|{Total}|{Chapter}"
+            : null;
+        if (state == _drawn)
+        {
+            return;
+        }
+        _drawn = state;
+        if (state is null)
+        {
+            return;
+        }
+        try
+        {
+            await Script.DrawDotsAsync(_frame);
+        }
+        catch (JSException)
+        {
+            _plain = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ShowPageAsync()
     {
         if (PdfUrl is not { } url)
         {
@@ -98,15 +178,11 @@
         _shown = key;
         try
         {
-            if (!await Script.ShowPageAsync(_pdfHost, url, Slide.PageNumber!.Value, Eager) && _shown == key)
+            if (!await Script.ShowPageAsync(_pdfHost, url, Slide.PageNumber!.Value, Paper) && _shown == key)
             {
                 // the element was gone when the call arrived; the next render tries again
                 _shown = null;
             }
-        }
-        catch (JSDisconnectedException)
-        {
-            /* the circuit is gone */
         }
         catch (JSException)
         {
@@ -120,7 +196,7 @@
         if (!string.IsNullOrWhiteSpace(Slide?.BodyHtml))
         {
             // cleaned by HtmlCleanup on save, so it is safe as markup
-            <div class="slide-body">@((MarkupString)Slide.BodyHtml)</div>
+            <div class="slide-body @(Look.Columns > 1 ? "slide-body--zwei" : null)">@((MarkupString)Slide.BodyHtml)</div>
         }
     };
 
@@ -128,22 +204,25 @@
     {
         if (Slide?.ImageId is { } imageId)
         {
-            <img src="@($"/dateien/textbilder/{imageId}")" alt="" loading="lazy" decoding="async" />
+            <img src="@($"/dateien/textbilder/{imageId}")" alt="" loading="@(Living || Paper ? "eager" : "lazy")" decoding="async" />
         }
         else
         {
-            <div class="slide-picture-empty"><MudIcon Icon="@Icons.Material.Filled.Image" /></div>
+            <span class="slide-ohne">Noch kein Bild</span>
         }
     };
 
-    private static string LayoutClass(SlideLayout layout) => layout switch
+    private static string Kind(SlideLayout layout) => layout switch
     {
-        SlideLayout.Title => "slide--title",
-        SlideLayout.Section => "slide--section",
-        SlideLayout.TextImageLeft => "slide--image-left",
-        SlideLayout.TextImageRight => "slide--image-right",
-        SlideLayout.Image => "slide--image",
-        SlideLayout.PdfPage => "slide--pdf",
-        _ => "slide--text",
+        SlideLayout.Title => "titel",
+        SlideLayout.Section => "kapitel",
+        SlideLayout.TextImageLeft => "links",
+        SlideLayout.TextImageRight => "rechts",
+        SlideLayout.Image => "bild",
+        SlideLayout.PdfPage => "pdf",
+        SlideLayout.Number => "zahl",
+        SlideLayout.Quote => "zitat",
+        SlideLayout.End => "schluss",
+        _ => "text",
     };
 }

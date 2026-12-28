@@ -71,7 +71,7 @@ else if (_role != LiveRole.None && _session is not null)
                 <p>@(next is null ? "Das war die letzte Folie." : PresentationRules.Name(next))</p>
                 @if (next is not null)
                 {
-                    <div class="danach" inert aria-hidden="true"><SlideView Slide="next" /></div>
+                    <div class="danach" inert aria-hidden="true"><SlideView Slide="next" Chapter="SlideLook.Chapter(_view.Slides, shown + 1)" /></div>
                 }
                 @* arrow keys change the answer here, not the slide *@
                 <div @onkeydown:stopPropagation="true">
@@ -79,11 +79,11 @@ else if (_role != LiveRole.None && _session is not null)
                 </div>
                 @if (_session.ViewerCodenames.Count > 0)
                 {
-                    <p class="muted">Dabei: @WhenWords.Names(_session.ViewerCodenames, 6)</p>
+                    <p class="muted">Dabei: @WhenWords.Names(_session.ViewerCodenames, 6, figures: true)</p>
                 }
                 @if (_session.InvitedIds.Count > 0)
                 {
-                    <p class="muted">Eingeladen: @WhenWords.Names(_session.InvitedIds.Select(AgentName).ToList(), 6)</p>
+                    <p class="muted">Eingeladen: @WhenWords.Names(_session.InvitedIds.Select(AgentName).ToList(), 6, figures: true)</p>
                 }
             }
             else
@@ -117,7 +117,7 @@ else if (_role != LiveRole.None && _session is not null)
         </section>
         <section class="vorn-folie" aria-label="Folie">
             <div class="praesentation-buehne" @ref="_stage">
-                <SlideView Slide="current" Number="@(shown + 1)" />
+                <SlideView Slide="current" Number="@(shown + 1)" Total="_view.Slides.Count" Chapter="SlideLook.Chapter(_view.Slides, shown)" Living="true" />
             </div>
         </section>
     </div>
@@ -130,7 +130,7 @@ else
             <p class="lead">Wer „@_view.Presentation.Title“ sehen darf, bekommt einen Hinweis und kann zuschauen. Du blätterst für alle.</p>
             @if (_toInvite.Count > 0)
             {
-                <p>Zusätzlich eingeladen: @WhenWords.Names(_toInvite.Select(AgentName).ToList(), 6)</p>
+                <p>Zusätzlich eingeladen: @WhenWords.Names(_toInvite.Select(AgentName).ToList(), 6, figures: true)</p>
             }
             <div class="taten">
                 <button class="knopf" type="button" disabled="@_busy" @onclick="StartAsync">@(_ended ? "Noch einmal vorführen" : "Vorführung starten")</button>
