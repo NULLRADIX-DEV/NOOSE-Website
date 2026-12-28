@@ -3,7 +3,9 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @using NOOSE_Website.Models.Public
+@using NOOSE_Website.Navigation.Shell
 @inject IPublicFactionProfileService Profiles
+@inject IPublicModuleService Modules
 
 <PageTitle>Organisationen · FIB</PageTitle>
 
@@ -11,86 +13,40 @@
              Description="Das Federal Investigation Bureau veröffentlicht hier, welche Organisationen es beobachtet und welche verboten sind." />
 
 <PublicModuleGate Module="@PublicModules.Organisations" Title="Organisationen">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <div>
-            <MudText Typo="Typo.h4">Beobachtete und verbotene Organisationen</MudText>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary">
-                Das Federal Investigation Bureau veröffentlicht hier, welche Organisationen es
-                beobachtet und welche verboten sind. Mitglieder werden nicht namentlich genannt.
-            </MudText>
-        </div>
-
-        @* static render, no circuit: the filters are links that rewrite the query, not interactive controls *@
-        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-            <MudChip T="string" Href="/organisationen" Variant="@ChipVariant(Standing is null)"
-                     Color="Color.Primary" Size="Size.Small">Alle</MudChip>
-            @foreach (var standing in PublicFactionStandingDisplay.All.Where(s => _cards.Any(c => c.Standing == s)))
+<SectionPage Key="organisationen" Name="Organisationen" Heading="Wen beobachten wir?" Scene="@Scenes.Figure("gruppe")"
+             Lead="Organisationen, die wir beobachten oder die verboten sind. Mitglieder nennen wir nicht namentlich.">
+    @* static render, no circuit: the filters are links that rewrite the query, not interactive controls *@
+    <Choice Label="Einordnung" Items="StandingChoices" />
+    @if (Filtered.Count == 0)
+    {
+        <p class="lead muted">@(_cards.Count == 0
+            ? "Derzeit sind keine Organisationen veröffentlicht."
+            : "Zu dieser Einordnung ist derzeit nichts veröffentlicht.")</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Filtered.Count; i++)
             {
-                <MudChip T="string" Href="@($"/organisationen?einordnung={standing}")" Size="Size.Small"
-                         Variant="@ChipVariant(Standing == standing)" Color="Color.Primary">
-                    @PublicFactionStandingDisplay.Name(standing)
-                </MudChip>
-            }
-        </MudStack>
-
-        <MudDivider />
-
-        @if (Filtered.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                @(_cards.Count == 0
-                    ? "Derzeit sind keine Organisationen veröffentlicht."
-                    : "Zu dieser Einordnung ist derzeit nichts veröffentlicht.")
-            </MudAlert>
-        }
-        else
-        {
-            <MudGrid Spacing="3">
-                @foreach (var card in Filtered)
+                var card = Filtered[i];
+                @if (string.IsNullOrWhiteSpace(card.DescriptionHtml))
                 {
-                    @* sm as well as md: without it the cards stay a single column all the way to 960px,
-                       where every other public grid already goes two-wide at 600px *@
-                    <MudItem xs="12" sm="6">
-                        <MudPaper Outlined="true" Class="pa-4" Style="height:100%;">
-                            <MudStack Spacing="2">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                             Color="@(card.Standing == PublicFactionStanding.Verboten ? Color.Error : Color.Warning)">
-                                        @PublicFactionStandingDisplay.Name(card.Standing)
-                                    </MudChip>
-                                    @if (card.HazardLevel != HazardLevel.No)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                                            Gefahr: @HazardLevelLogic.Name(card.HazardLevel)
-                                        </MudChip>
-                                    }
-                                </MudStack>
-                                <MudText Typo="Typo.h6">@card.DisplayName</MudText>
-                                @if (!string.IsNullOrWhiteSpace(card.DescriptionHtml))
-                                {
-                                    @* raw markup, never RichHtml: that resolves @{Typ:GUID} and would hand out internal record names *@
-                                    <div class="dokument-html">@((MarkupString)card.DescriptionHtml!)</div>
-                                }
-                                @if (card.PublishedAt is { } published)
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        Veröffentlicht am @published.ToLocalTime().ToString("dd.MM.yyyy")
-                                    </MudText>
-                                }
-                            </MudStack>
-                        </MudPaper>
-                    </MudItem>
+                    <Entry Item="@(new EntryView(card.DisplayName, PublicFactionStandingDisplay.Name(card.Standing), Told(card), Scene: Picture(card)))" Index="i" Still="true" />
                 }
-            </MudGrid>
-        }
-
-        <div>
-            <MudButton Href="/gefahr/fraktionen" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Warning">Gefährlichste Organisationen</MudButton>
-        </div>
-    </MudStack>
-</MudPaper>
+                else
+                {
+                    <Fold Title="@card.DisplayName" Meta="@PublicFactionStandingDisplay.Name(card.Standing)" Sub="@Told(card)" Index="i" Scene="@Picture(card)">
+                        <PublicText Html="@card.DescriptionHtml" />
+                    </Fold>
+                }
+            }
+        </ul>
+    }
+    @if (_hazards)
+    {
+        <p class="weiter"><a href="/gefahr/fraktionen">Welche sind besonders gefährlich?</a></p>
+    }
+</SectionPage>
 </PublicModuleGate>
 
 @code {
@@ -111,7 +67,32 @@
     private List<PublicFactionCard> Filtered =>
         _cards.Where(c => Standing is null || c.Standing == Standing).ToList();
 
-    private static Variant ChipVariant(bool active) => active ? Variant.Filled : Variant.Outlined;
+    private bool _hazards;
+
+    // only what is published
+    private IReadOnlyList<PublicLink> StandingChoices =>
+    [
+        new("Alle", "/organisationen", Standing is null),
+        .. PublicFactionStandingDisplay.All.Where(s => _cards.Any(c => c.Standing == s))
+            .Select(s => new PublicLink(PublicFactionStandingDisplay.Name(s), $"/organisationen?einordnung={s}", Standing == s)),
+    ];
+
+    private static string? Told(PublicFactionCard card)
+    {
+        var parts = new List<string>();
+        if (card.HazardLevel != HazardLevel.No)
+        {
+            parts.Add($"Gefahr {HazardLevelLogic.Name(card.HazardLevel).ToLowerInvariant()}");
+        }
+        if (card.PublishedAt is { } at)
+        {
+            parts.Add($"veröffentlicht am {PublicRows.Day(at)}");
+        }
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
+    private static Scene Picture(PublicFactionCard card)
+        => PublicScenes.Page("Organisation", card.DisplayName, PublicFactionStandingDisplay.Name(card.Standing), card.DescriptionHtml);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -123,6 +104,7 @@
         try
         {
             _cards = (await Profiles.GetBoardAsync()).Cards;
+            _hazards = (await Modules.GetAsync()).IsEnabled(PublicModules.HazardLists);
         }
         catch
         {

@@ -21,58 +21,22 @@
    whose first statement is Permission.RequireClassifiedRead. *@
 @if (_page is { IsDraft: true })
 {
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true">
-            Vorschau des Entwurfs — dieser Stand ist öffentlich nicht sichtbar.
-        </MudAlert>
-        <MudText Typo="Typo.h4">@_page.Title</MudText>
-        <MudDivider />
-        @* raw markup, not RichHtml: that component resolves @{Typ:GUID} mentions and would print internal record names outside *@
-        <div class="dokument-html">@((MarkupString)_page.Html)</div>
-        <div>
-            <MudButton Href="/info" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.ArrowBack">Zur Übersicht</MudButton>
-        </div>
-    </MudStack>
-</MudPaper>
+    @Reading(_page)
 }
 else
 {
 <PublicModuleGate Module="@PublicModules.InfoPages" Title="Information">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    @if (_page is null)
-    {
-        <MudStack Spacing="3" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" Color="Color.Default" />
-            <MudText Typo="Typo.h6">Seite nicht gefunden</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Diese Informationsseite ist nicht veröffentlicht oder wurde zurückgezogen.
-            </MudText>
-            <MudButton Href="/info" Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.MenuBook">Zur Übersicht</MudButton>
-        </MudStack>
-    }
-    else
-    {
-        <MudStack Spacing="4">
-            <MudText Typo="Typo.h4">@_page.Title</MudText>
-            <MudDivider />
-            @* raw markup, not RichHtml: that component resolves @@{Typ:GUID} mentions and would print internal record names outside *@
-            <div class="dokument-html">@((MarkupString)_page.Html)</div>
-            @if (_page.PublishedAt is { } published)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Stand: @published.ToLocalTime().ToString("dd.MM.yyyy")
-                </MudText>
-            }
-            <div>
-                <MudButton Href="/info" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.ArrowBack">Zur Übersicht</MudButton>
-            </div>
-        </MudStack>
-    }
-</MudPaper>
+@if (_page is null)
+{
+    <SectionPage Key="fehlt" Name="Information" Heading="Seite nicht gefunden" Scene="@Scenes.Figure("lupe")"
+                 Lead="Diese Informationsseite ist nicht veröffentlicht oder wurde zurückgezogen.">
+        <div class="taten"><a class="knopf" href="/info">Alle Informationen</a></div>
+    </SectionPage>
+}
+else
+{
+    @Reading(_page)
+}
 </PublicModuleGate>
 }
 
@@ -95,6 +59,25 @@ else
     /// </remarks>
     [SupplyParameterFromQuery(Name = PublicFaq.OpenParameter)]
     public string? OpenQuestion { get; set; }
+
+    private static RenderFragment Reading(PublicPageView view) => __builder =>
+    {
+        <SectionPage Key="seite" Name="@view.Title" Scene="@PublicScenes.Page("Information", view.Title, null, view.Html)">
+            @if (view.IsDraft)
+            {
+                <DraftNotice />
+            }
+            <article class="lesen">
+                <h1 class="mittel">@view.Title</h1>
+                <PublicText Html="@view.Html" />
+            </article>
+            @if (!view.IsDraft && view.PublishedAt is { } published)
+            {
+                <p class="fuss">Stand: @PublicRows.Day(published)</p>
+            }
+            <p class="weiter"><a href="/info">Alle Informationen</a></p>
+        </SectionPage>
+    };
 
     private bool Preview => PreviewFlag is "1" or "true" or "ja";
 

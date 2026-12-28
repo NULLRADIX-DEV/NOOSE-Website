@@ -14,67 +14,26 @@
    its own offline text, so switching either off says which one it was *@
 <PublicModuleGate Module="@PublicModules.HazardLists" Title="Gefahrenlisten">
 <PublicModuleGate Module="@PublicModules.Organisations" Title="Gefahrenlisten">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <div>
-            <MudText Typo="Typo.h4">Gefährlichste Organisationen</MudText>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary">
-                Die @HazardRanking.Limit am höchsten eingeschätzten veröffentlichten Organisationen. Grundlage ist
-                ausschließlich die beim Veröffentlichen festgehaltene Gefahrenstufe.
-            </MudText>
-        </div>
-
-        <MudStack Row="true" Spacing="1">
-            <MudChip T="string" Href="/gefahr/fraktionen" Variant="Variant.Filled" Color="Color.Primary"
-                     Size="Size.Small">Organisationen</MudChip>
-            <MudChip T="string" Href="/gefahr/personen" Variant="Variant.Outlined" Color="Color.Primary"
-                     Size="Size.Small">Personen</MudChip>
-        </MudStack>
-
-        <MudDivider />
-
-        @if (_rows.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Derzeit ist keine Organisation mit einer Gefahrenstufe veröffentlicht.
-            </MudAlert>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Hover="true" Striped="true">
-                <thead>
-                    <tr>
-                        <th style="width:4rem;">#</th>
-                        <th>Organisation</th>
-                        <th class="noose-mobil-aus">Einordnung</th>
-                        <th>Gefahrenstufe</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (var i = 0; i < _rows.Count; i++)
-                    {
-                        var card = _rows[i];
-                        <tr>
-                            <td>@(i + 1)</td>
-                            <td>@card.DisplayName</td>
-                            <td class="noose-mobil-aus">@PublicFactionStandingDisplay.Name(card.Standing)</td>
-                            <td>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                                    @HazardLevelLogic.Name(card.HazardLevel)
-                                </MudChip>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        }
-
-        <div>
-            <MudButton Href="/organisationen" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Groups">Alle Organisationen</MudButton>
-        </div>
-    </MudStack>
-</MudPaper>
+<SectionPage Key="gefahr-organisationen" Name="Gefährliche Organisationen" Heading="Welche Gruppen sind besonders gefährlich?"
+             Scene="@(_rows.Count > 0 ? PublicScenes.Hazard(_rows[0].HazardLevel, 1) : Scenes.Figure("gruppe"))"
+             Lead="@($"Die {HazardRanking.Limit} am höchsten eingeschätzten Organisationen, nach der Stufe bei ihrer Veröffentlichung.")">
+    @if (_rows.Count == 0)
+    {
+        <p class="lead muted">Derzeit ist keine Organisation mit einer Gefahrenstufe veröffentlicht.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var card = _rows[i];
+                <Entry Item="@(new EntryView($"{i + 1}. {card.DisplayName}", HazardLevelLogic.Name(card.HazardLevel), PublicFactionStandingDisplay.Name(card.Standing), Scene: PublicScenes.Hazard(card.HazardLevel, i + 1)))"
+                       Index="i" Still="true" />
+            }
+        </ul>
+    }
+    <p class="weiter"><a href="/organisationen">Alle Organisationen</a></p>
+</SectionPage>
 </PublicModuleGate>
 </PublicModuleGate>
 

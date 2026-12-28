@@ -11,78 +11,45 @@
              Description="Das Organigramm der Führung mit Rang und Telefonnummer und alle Mitarbeiterinnen und Mitarbeiter des FIB mit Namen." />
 
 <PublicModuleGate Module="@PublicModules.Leadership" Title="Mitarbeiter">
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="5">
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.h4">Mitarbeiter</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="max-width:680px;">
-                    Wer beim FIB Dienst tut, steht hier mit Namen. Die Führung erreichen Sie direkt unter der
-                    angegebenen Telefonnummer.
-                </MudText>
-            </MudStack>
-
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.h6">Führung</MudText>
-                @if (_roster.Leadership.Count == 0)
+<Chapter View="@(new ChapterView("fuehrung", "Führung", Scene: Scenes.Figure("schild")))" Number="0" Single="true">
+    <h1 class="anker mittel">Wer führt das FIB?</h1>
+    @if (_roster.Leadership.Count == 0)
+    {
+        <p class="lead muted">Zur Führung liegen derzeit keine Angaben vor.</p>
+    }
+    else
+    {
+        <p class="lead">Die Führung erreichen Sie direkt unter der angegebenen Telefonnummer.</p>
+        <ul class="eintraege">
+            @{
+                var place = 0;
+            }
+            @foreach (var tier in _roster.Leadership)
+            {
+                @foreach (var card in tier.Cards)
                 {
-                    <EmptyState Icon="@Icons.Material.Filled.AccountTree" Title="Keine Angaben"
-                                Text="Zur Führung liegen derzeit keine Angaben vor." />
+                    <Entry Item="@(new EntryView(card.Name, string.IsNullOrWhiteSpace(card.Phone) ? null : $"Tel. {card.Phone}", tier.Title, Scene: Picture(card)))" Index="@(place++)" Still="true" />
                 }
-                else
-                {
-                    <div class="org-scroll">
-                        <div class="org">
-                            <div class="org-node org-root">F.I.B.</div>
-                            @foreach (var tier in _roster.Leadership)
-                            {
-                                <div class="org-link"></div>
-                                <div class="org-tier">
-                                    <div class="org-node org-rank">@tier.Title</div>
-                                    <ul class="org-leaves">
-                                        @foreach (var card in tier.Cards)
-                                        {
-                                            <li>
-                                                <div class="org-card">
-                                                    @if (card.PhotoUrl is { } photo)
-                                                    {
-                                                        <img class="org-card-foto" src="@ImageVariants.Url(photo, ImageVariants.Medium)" alt="@card.Name" loading="lazy" decoding="async" />
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="org-card-avatar">@Initials(card.Name)</span>
-                                                    }
-                                                    <span class="org-card-name">@card.Name</span>
-                                                    <span class="org-card-tel">Tel.: @card.Phone</span>
-                                                </div>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                }
-            </MudStack>
-
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.h6">Mitarbeiterinnen und Mitarbeiter</MudText>
-                @if (_roster.Members.Count == 0)
-                {
-                    <EmptyState Icon="@Icons.Material.Filled.Groups" Title="Keine Angaben"
-                                Text="Derzeit sind keine weiteren Mitarbeiterinnen und Mitarbeiter eingetragen." />
-                }
-                else
-                {
-                    <ul class="mitarbeiterliste">
-                        @foreach (var member in _roster.Members)
-                        {
-                            <li>@member.Name</li>
-                        }
-                    </ul>
-                }
-            </MudStack>
-        </MudStack>
-    </MudPaper>
+            }
+        </ul>
+    }
+</Chapter>
+<Chapter View="@(new ChapterView("mitarbeiter", "Mitarbeiter", "Wer gehört noch dazu?", Scenes.Figure("gruppe")))" Number="1">
+    @if (_roster.Members.Count == 0)
+    {
+        <p class="lead muted">Derzeit sind keine weiteren Mitarbeiterinnen und Mitarbeiter eingetragen.</p>
+    }
+    else
+    {
+        <p class="lead">Wer beim FIB Dienst tut, steht hier mit Namen.</p>
+        <ul class="namen">
+            @foreach (var member in _roster.Members)
+            {
+                <li>@member.Name</li>
+            }
+        </ul>
+    }
+</Chapter>
 </PublicModuleGate>
 
 @code {
@@ -100,14 +67,7 @@
         }
     }
 
-    /// <summary>Up to two letters of the name, shown when a card has no photo.</summary>
-    private static string Initials(string name)
-    {
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length >= 2)
-        {
-            return string.Concat(char.ToUpperInvariant(parts[0][0]), char.ToUpperInvariant(parts[^1][0]));
-        }
-        return parts.Length == 1 ? parts[0][..1].ToUpperInvariant() : "?";
-    }
+    // the published photo, else the shield
+    private static Scene Picture(PublicLeadershipCard card)
+        => card.PhotoUrl is { } photo ? Scenes.Photo(photo, card.Name) : Scenes.Figure("schild");
 }
