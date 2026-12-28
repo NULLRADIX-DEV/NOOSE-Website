@@ -152,7 +152,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/tests?tab=korrektur&stand=korrigiert");
             await OpenRowAsync(page, "Eule");
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToContainTextAsync("Bestanden mit", Holds);
-            await StillAsync(page);
             await KeepAsync(page, "test-korrigiert");
         }
         finally
