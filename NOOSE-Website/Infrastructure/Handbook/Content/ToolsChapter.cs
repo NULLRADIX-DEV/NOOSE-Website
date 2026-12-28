@@ -207,10 +207,14 @@ internal static class ToolsChapter
             new Article("art-einstellungen", "einstellungen", "Einstellungen",
                 "Wo die Führung die Seite selbst einrichtet.",
                 """
-                <p>Unter <em>Einstellungen</em> liegt alles, was an dieser Seite eingestellt werden kann -
-                nach Abschnitten gegliedert: System und Aussehen, Stichworte, Zusatzfelder, Vorlagen,
-                Aktualitäts-Schwellen, Bedrohungs-Score, öffentliche Module, Partner, Einladungen, Ehrenzeichen,
-                Protokolle, FIBI.</p>
+                <p>Unter <em>Einstellungen</em> liegt alles, was an dieser Seite eingestellt werden kann. Am
+                schnellsten geht es über die Suche auf der ersten Seite: Schreib ein Stichwort wie „Wartung“, „Logo“ oder
+                „Webhook“ und drück Enter, dann öffnet sich der erste Treffer. Sonst wählst du links einen der acht Bereiche:
+                Website, Meldungen, Akten, Vorlagen, Dienststelle, FIBI, Öffentliche Seite und Bekanntmachungen. Darunter
+                stehen seine Abschnitte, und jeder hat eine eigene Adresse, die du weitergeben kannst. Du siehst nur, was du
+                öffnen darfst.</p>
+                <p>Solange <em>Noch nicht gespeichert</em> neben dem Knopf steht, gilt die Änderung nicht. Verlässt du die
+                Seite trotzdem, fragt sie nach.</p>
                 <p>Drei davon greifen weit: der <strong>Wartungsmodus</strong> (alle außer Admins sehen nur
                 einen Hinweis), der <strong>Not-Aus</strong> für den öffentlichen Bereich und die
                 <strong>Schwellen des Bedrohungs-Scores</strong>, die jede Zahl im ganzen Bestand
@@ -226,7 +230,7 @@ internal static class ToolsChapter
                 <p>Ein Agent bekommt alle Einträge, die auf ihn passen: die Grundrollen, die Rollen seines Dienstgrads
                 in allen Einheiten, die seiner Division, die seines Departments und die seines Dienstgrads in genau
                 dieser Division. Jedes Department (DOA, GIU, CIU) hat einen eigenen Eintrag, jede Division ebenfalls;
-                in der Liste heißt der Block der Divisions noch <em>Abteilungen</em>. Soll eine Rolle nur ein
+                in der Liste heißt der Block der Divisions <em>Abteilungen</em>. Soll eine Rolle nur ein
                 Dienstgrad einer Division tragen, etwa der Leading Operator im HRT, trag sie im Block dieser Division
                 ein und nicht bei den Dienstgraden aller Einheiten. Sonst bekommt sie jeder mit diesem Dienstgrad,
                 auch in der ID.</p>
@@ -235,16 +239,14 @@ internal static class ToolsChapter
                 Sonst lehnt Discord ab, und der Agent steht mit einem Fehler in der Liste. Schalte den Abgleich nie
                 gleich ein: Mach erst einen <em>Probelauf</em>. Er zeigt für jeden Agenten, bei dem sich etwas ändern
                 würde, welche Rollen dazukämen und welche wegfielen, und schreibt nichts nach Discord. Erst wenn die Liste stimmt, schaltest du
-                <em>Rollenabgleich aktiv</em> ein. Ab dann läuft alle fünf Minuten ein Abgleich über alle Agenten, und
+                <em>Rollenabgleich</em> ein. Ab dann läuft alle fünf Minuten ein Abgleich über alle Agenten, und
                 <em>Jetzt abgleichen</em> startet ihn von Hand. Die Zuordnung ändert nur ein Admin, die Führung sieht
                 Stand und Fehler.</p>
-                <p>Im Abschnitt <em>Discord-Direktnachrichten</em> stehen drei Schalter, alle anfangs aus.
-                <em>Agenten per Direktnachricht anpingen</em> lässt den Bot Agenten schreiben, im selben neutralen
+                <p>Im Abschnitt <em>Direktnachrichten</em> stehen drei Schalter, alle anfangs aus.
+                <em>Agenten</em> lässt den Bot Agenten schreiben, im selben neutralen
                 Wortlaut und ohne den Titel einer Akte. Wofür, legt jeder Agent in seinem Profil selbst fest; ohne
-                den Schalter pingen nur die Meldungen mit eigenem Kanal. <em>Bewerber per Direktnachricht
-                informieren</em> lässt den Bot Bewerbern kurz Bescheid sagen: Eingang, Test, Nachricht, neuer Stand,
-                immer als fester Satz mit Link, nie mit Namen oder Ergebnissen. <em>Bürger per Direktnachricht
-                informieren</em> tut dasselbe für Bürger bei einer Antwort im Ticket, einer Rückfrage zum Hinweis,
+                den Schalter pingen nur die Meldungen mit eigenem Kanal. <em>Bewerber</em> lässt den Bot Bewerbern kurz Bescheid sagen: Eingang, Test, Nachricht, neuer Stand,
+                immer als fester Satz mit Link, nie mit Namen oder Ergebnissen. <em>Bürger</em> tut dasselbe für Bürger bei einer Antwort im Ticket, einer Rückfrage zum Hinweis,
                 einer ausgezahlten Belohnung und der Entscheidung über einen Einspruch: ein fester Satz mit Aktenzeichen
                 und Link. Ob er das will, entscheidet der Bürger bei jedem Absenden selbst.</p>
                 <p>Die Schalter wirken nur, wenn auf dem Server ein Bot-Token hinterlegt ist; der Abschnitt zeigt, ob
@@ -252,7 +254,7 @@ internal static class ToolsChapter
                 demselben Discord-Server sein wie Agenten, Bewerber und Bürger. Wer Direktnachrichten gesperrt hat,
                 bekommt keine: Agenten erhalten Pings mit eigenem Kanal dann dort; Bewerber und Bürger behalten die
                 Glocke im Portal. Die Schalter ändert nur ein Admin, die Führung sieht den Stand.</p>
-                <p>Unter <em>Handy-Benachrichtigungen</em> schaltet ein Admin die Meldungen aufs Handy für alle an oder
+                <p>Unter <em>Handy</em> schaltet ein Admin die Meldungen aufs Handy für alle an oder
                 aus. Ohne die Schlüssel auf dem Server bleibt der Abschnitt ein Hinweis, und niemand sieht den Knopf
                 zum Einschalten.</p>
                 <p>Unter <em>Fehler</em> sehen Admins und die Aufsicht jeden unerwarteten Fehler der Seite mit Nummer, Seite und

@@ -118,7 +118,7 @@ internal static class PersonnelChapter
                 schon ausgefüllt. Danach öffnet sich <em>Arbeit übergeben</em> (siehe <em>Ausscheiden aus der
                 Behörde</em>).</li>
                 </ul>
-                <p>Die drei Schwellen stellt die Führung unter <em>Einstellungen → Inaktivitäts-Radar</em> ein.
+                <p>Die drei Schwellen stellt die Führung unter <em>Einstellungen → Inaktivität</em> ein.
                 Das Radar entscheidet nichts von selbst: es meldet sich nicht in der Glocke und kündigt niemanden.
                 Sobald der Agent wieder ein Lebenszeichen gibt, verschwindet er aus der Liste.</p>
                 <p>Die Seite sieht nur, was auf der Seite passiert. Wer im Spiel aktiv ist, aber nie hier
@@ -290,7 +290,7 @@ internal static class PersonnelChapter
                 <p>Die <strong>Liste der Module</strong> selbst ist etwas anderes: sie anzulegen, zu ändern oder
                 zu löschen bleibt der Führung vorbehalten. Ein gelöschtes Modul nimmt die Haken aller Agenten mit.</p>
                 <p>Die Führung kann an ein Modul <strong>Dokumente</strong> aus der Bibliothek hängen, etwa
-                Ausbildungsunterlagen oder Prüfbögen, über das Dokument-Symbol in der Modulliste der Einstellungen.
+                Ausbildungsunterlagen oder Prüfbögen, über <em>Mehr → Dokumente</em> neben dem Modul unter <em>Einstellungen → Ausbildungsmodule</em>.
                 In der Personalakte erscheinen sie beim Modul als Link, jeweils nur für Agenten, die das Dokument
                 lesen dürfen.</p>
                 <p>Die Liste wird <strong>leer ausgeliefert</strong>. Welche Module es gibt, entscheidet die
@@ -465,7 +465,7 @@ internal static class PersonnelChapter
                 Bewerbung abgeschlossen ist. Die Kategorien pflegst du unter <em>Bewertungskategorien</em>. Der Bewerber
                 sieht von alldem nichts.</p>
                 <p>Abschicken kann eine Bewerbung nur, wer auf dem Discord-Server des FIB ist; wer es nicht ist, sieht
-                im Formular den Einladungslink, den Admins unter <em>Einstellungen → Discord-Direktnachrichten</em>
+                im Formular den Einladungslink, den Admins unter <em>Einstellungen → Direktnachrichten</em>
                 pflegen. Antwortet Discord nicht, geht die Bewerbung trotzdem durch.</p>
                 <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und dem Board. Es gibt einen
                 Schriftwechsel mit dem Bewerber; er sieht dabei nie den Namen des Agenten, der ihm schreibt -
@@ -489,8 +489,7 @@ internal static class PersonnelChapter
                 <p>In den Angaben steht, ob der Bewerber einem <strong>Stream</strong> seiner Bewerbung
                 zugestimmt hat. Steht dort <em>Nicht streamen</em>, bleibt die Bearbeitung, auch das Gespräch, aus dem
                 Stream heraus. Ältere Bewerbungen zeigen <em>keine Angabe</em>; dann fragst du im Schriftwechsel nach.</p>
-                <p>Ist <em>Bewerber per Direktnachricht informieren</em> eingeschaltet (<em>Einstellungen →
-                Discord-Direktnachrichten</em>), schreibt der Bot dem Bewerber kurz in Discord: wenn seine Bewerbung
+                <p>Ist <em>Bewerber</em> unter <em>Einstellungen → Direktnachrichten</em> eingeschaltet, schreibt der Bot dem Bewerber kurz in Discord: wenn seine Bewerbung
                 eingegangen ist, ein Test freigegeben wurde oder abgelaufen ist, eine neue Nachricht da ist und wenn es
                 einen neuen Stand gibt. Jede Nachricht ist ein fester Satz mit Link ins Portal. Sie nennt nie einen Namen,
                 einen Dienstgrad, ein Ergebnis oder einen Grund, und der neue Stand sagt nicht, welcher es ist.

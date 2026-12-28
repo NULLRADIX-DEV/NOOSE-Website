@@ -405,7 +405,7 @@ internal static class RecordsChapter
                 <p>Teilen darf jeder interne Agent mit Schreibrecht, höchstens fünfmal in zehn Minuten. Jedes Teilen
                 steht im Zugriffsprotokoll. Fehlt das Symbol, hat die Führung noch keinen Kanal eingerichtet oder
                 Discord ist ausgeschaltet.</p>
-                <p>Die Kanäle legt die Führung unter <em>Einstellungen → Discord-Benachrichtigungen</em> an, mit
+                <p>Die Kanäle legt die Führung unter <em>Einstellungen → Discord-Kanäle → Teilen</em> an, mit
                 einem Namen und der Webhook-URL des Discord-Kanals. Eine gespeicherte URL zeigt die Seite danach
                 nicht mehr an; wer sie ersetzen will, trägt einfach eine neue ein.</p>
                 """,
