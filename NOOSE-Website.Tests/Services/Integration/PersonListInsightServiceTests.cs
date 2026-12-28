@@ -140,6 +140,7 @@ public sealed class PersonListInsightServiceTests
         Assert.Equal(4, all.Count);
         Assert.Equal("Geheimbund", all["p3"].Group);
         Assert.Equal("Codename-lead", all["p1"].Keeper);
+        Assert.Equal("lead", all["p1"].KeeperId);
         Assert.Equal("Wiedervorlage seit gestern fällig", all["p1"].Urgent);
 
         var junior = await service.GetPresetCountsAsync(Junior());
@@ -157,6 +158,7 @@ public sealed class PersonListInsightServiceTests
         var shared = Assert.Single(await service.GetExtrasAsync(Ids, Partner()));
         Assert.Equal("p1", shared.Key);
         Assert.Null(shared.Value.Keeper);
+        Assert.Null(shared.Value.KeeperId);
         Assert.Null(shared.Value.Urgent);
         // faction and sighting are not released
         Assert.Null(shared.Value.Group);

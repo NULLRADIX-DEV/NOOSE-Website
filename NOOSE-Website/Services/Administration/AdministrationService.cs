@@ -143,7 +143,7 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
             .ThenByDescending(b => b.SubmittedAt)
             .Take(200)
             .Select(b => new SecurityCheckRow(b.Id, b.CaseNumber, b.Name, b.Status, b.SecurityCheckPassed, b.SubmittedAt,
-                b.DecidedAt, b.AssignedAgentName))
+                b.DecidedAt, b.AssignedAgentName, b.AssignedAgentId))
             .ToListAsync(cancellationToken);
     }
 
@@ -222,7 +222,7 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
             {
                 var a = agents.GetValueOrDefault(r.AgentId);
                 return new PromotionOverviewRow(r.Id, r.AgentId, a?.Codename ?? "—", a?.Rank, r.TargetRank,
-                    r.RequesterName, r.CreatedAt, blocked.Contains(r.AgentId));
+                    r.RequesterName, r.CreatedAt, blocked.Contains(r.AgentId), r.CreatedById);
             })
             .ToList();
     }
@@ -334,7 +334,7 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
         return rows
             .Select(r => new DecorationProposalRow(r.Id, r.AgentId, names.GetValueOrDefault(r.AgentId, "—"), r.DecorationId,
                 decorationNames.GetValueOrDefault(r.DecorationId, "—"), r.Reason, r.Status, r.ProposerName, r.CreatedAt,
-                r.DecidedByName, r.DecidedAt))
+                r.DecidedByName, r.DecidedAt, r.CreatedById))
             .ToList();
     }
 

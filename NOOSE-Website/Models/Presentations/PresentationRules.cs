@@ -109,7 +109,7 @@ public static partial class PresentationRules
             ("Für", Audience(item.Access, item.AccessLabel)),
             ("Von", item.OwnerCodename),
             ("Geändert", MonthWords.Moment(item.UpdatedAt)),
-        ], item.Description);
+        ], item.Description) { Agents = NamedAgent.Of(item.OwnerId, item.OwnerCodename) };
         return new RowView(item.Id, AddressOf(item.Id), item.Title, MonthWords.Day(item.UpdatedAt), $"{WhenWords.Upper(Slides(item.SlideCount))}, {item.OwnerCodename}",
             null, row.Live is null ? (item.Access == PresentationAccess.Public ? null : Audience(item.Access, item.AccessLabel)) : "Läuft gerade",
             row.Live is not null, row.Live is not null ? "Läuft gerade" : order == ByName ? null : MonthWords.Month(item.UpdatedAt),
@@ -165,7 +165,7 @@ public static partial class PresentationRules
     public static IReadOnlyList<FactView> Facts(PresentationView view) =>
     [
         new("Für", Audience(view.Presentation.Access, view.AccessLabel)),
-        new("Von", view.OwnerCodename),
+        FactView.Agent("Von", view.Presentation.OwnerId, view.OwnerCodename),
         new("Geändert", MonthWords.Day(view.Presentation.ModifiedAt ?? view.Presentation.CreatedAt)),
     ];
 
@@ -177,7 +177,7 @@ public static partial class PresentationRules
             ImportSourceKind.Link => "Über den Freigabe-Link geholt.",
             ImportSourceKind.Drive => "Über die Google-Anmeldung geholt.",
             _ => "Als Datei hochgeladen.",
-        });
+        }) { Agents = NamedAgent.Of(file.ImportedById, file.ImportedByCodename) };
 
     /// <summary>A slide's name in the strip and for screen readers.</summary>
     public static string Name(PresentationSlide slide)

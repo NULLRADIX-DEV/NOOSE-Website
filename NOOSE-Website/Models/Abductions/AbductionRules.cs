@@ -211,7 +211,10 @@ public static class AbductionRules
                 new("Ausgang", AbductionOutcomeDisplay.Name(a.Outcome), Urgent: held),
                 new("Täter", row.PerpetratorName ?? "unbekannt", Href: row.PerpetratorRoute),
                 new("Dauer", Duration(a, nowUtc)),
-            ]);
+            ])
+        {
+            Agents = NamedAgent.Of(a.VictimAgentId, row.VictimCodename),
+        };
     }
 
     public static IReadOnlyList<UrgentView> Urgent(AbductionDisplay row)

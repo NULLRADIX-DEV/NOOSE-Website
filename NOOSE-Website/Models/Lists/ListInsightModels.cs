@@ -1,3 +1,4 @@
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
 
@@ -10,7 +11,11 @@ namespace NOOSE_Website.Models.Lists;
 /// <param name="Keeper">Codename of the record keeper; never set for partners.</param>
 /// <param name="Urgent">First urgent point; never set for partners.</param>
 public sealed record PersonRowExtras(string? Summary, string? Seen, string? Group, string? Keeper, bool Wanted,
-    string? Urgent, PersonLook? Look);
+    string? Urgent, PersonLook? Look)
+{
+    /// <summary>Set together with the keeper's name.</summary>
+    public string? KeeperId { get; init; }
+}
 
 /// <summary>What an operation row shows beyond its list columns; only what this viewer may open.</summary>
 /// <param name="Summary">First sentence of the course, else of the result.</param>
@@ -18,7 +23,11 @@ public sealed record PersonRowExtras(string? Summary, string? Seen, string? Grou
 /// <param name="Agents">Allocated agents; none for partners.</param>
 /// <param name="Urgent">First urgent point; never set for partners.</param>
 /// <param name="Place">Where it happens; a partner gets it only with the master data shown.</param>
-public sealed record OperationRowExtras(string? Summary, string? Lead, int Agents, string? Urgent, string? Place);
+public sealed record OperationRowExtras(string? Summary, string? Lead, int Agents, string? Urgent, string? Place)
+{
+    /// <summary>The leads with their ids; never set for partners.</summary>
+    public IReadOnlyList<NamedAgent> Leads { get; init; } = [];
+}
 
 /// <summary>What an application row shows beyond its own columns; nothing for someone outside recruiting.</summary>
 /// <param name="Summary">First sentence of the experience, else of the cover letter.</param>

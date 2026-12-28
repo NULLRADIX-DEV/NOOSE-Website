@@ -141,7 +141,7 @@ public static class ChronicleViews
             RecordEntries.Plain($"{e.Title}, {actor}", PlaceLimit) ?? e.Title, null, e.RecordDeleted ? "im Papierkorb" : $"{local:HH:mm}", false,
             fresh ? $"Neu, {DayName(local, today)}" : DayName(local, today),
             density.Total == 0 ? AnalysisScenes.Quiet : AnalysisScenes.Thread(Place(density, local), local.Date == today.Date ? $"{local:HH:mm}" : local.ToString("d. MMM", NumberWords.German)),
-            new PreviewView(string.IsNullOrWhiteSpace(e.Detail) ? e.Title : RecordEntries.Plain(e.Detail, 240), null, facts, Changes(e.Changes)));
+            new PreviewView(string.IsNullOrWhiteSpace(e.Detail) ? e.Title : RecordEntries.Plain(e.Detail, 240), null, facts, Changes(e.Changes)) { Agents = NamedAgent.Of(e.ActorId, e.ActorName) });
     }
 
     /// <summary>Up to four fields with their old and new value.</summary>

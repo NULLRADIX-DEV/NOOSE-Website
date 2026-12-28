@@ -27,7 +27,7 @@ public static class OrgEntries
 {
     public static List<EntryView> Agents(IReadOnlyList<OrgAgent> agents, int take = int.MaxValue, string lead = "Ermittlungsleitung")
         => agents.Take(take)
-            .Select(a => new EntryView(a.Name, a.IsLead ? lead : null, a.Rank, Scene: Scenes.Scenes.Figure("gruppe")))
+            .Select(a => new EntryView(a.Name, a.IsLead ? lead : null, a.Rank, Scene: Scenes.Scenes.Figure("gruppe")) { Agents = [new(a.AgentId, a.Name)] })
             .ToList();
 
     /// <summary>Rank of an allocated account, a partner's by its agency.</summary>
@@ -36,8 +36,8 @@ public static class OrgEntries
             ? PartnerUnitDisplay.OfAccount(agency, agent.PartnerUnitId)
             : RankDisplay.Name(agent?.Rank);
 
-    public static List<string> Leads(IReadOnlyList<OrgAgent>? agents)
-        => (agents ?? []).Where(a => a.IsLead).Select(a => a.Name).ToList();
+    public static List<NamedAgent> Leads(IReadOnlyList<OrgAgent>? agents)
+        => (agents ?? []).Where(a => a.IsLead).Select(a => new NamedAgent(a.AgentId, a.Name)).ToList();
 
     /// <summary>Conflicts first, then alliances; each lights its place in the web.</summary>
     public static List<EntryView> Relations(IReadOnlyList<LinkDisplay> conflicts, IReadOnlyList<LinkDisplay> alliances,
@@ -84,7 +84,7 @@ public static class OrgEntries
             .Select(a => new EntryView(a.Title, a.Kind,
                 // a dash stands for an unknown agent
                 string.Join(", ", new[] { a.OwnerName == "—" ? null : a.OwnerName, RecordEntries.Date(a.ActivityDate) }.Where(x => !string.IsNullOrWhiteSpace(x))),
-                Href: $"/aktivitaeten/{a.Id}", Scene: Scenes.Scenes.Figure("lupe")))
+                Href: $"/aktivitaeten/{a.Id}", Scene: Scenes.Scenes.Figure("lupe")) { Agents = NamedAgent.Of(a.OwnerId, a.OwnerName) })
             .ToList();
 
     public static List<EntryView> Informants(IReadOnlyList<InformantFactionEntry> informants)

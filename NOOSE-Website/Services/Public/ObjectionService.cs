@@ -264,7 +264,7 @@ public class ObjectionService(
                     e.CreatedAt,
                     e.DecidedAt,
                     e.LinkedCaseId,
-                    e.LinkedCase!.CaseNumber),
+                    e.LinkedCase!.CaseNumber) { DecidedById = e.DecidedById },
             })
             .FirstOrDefaultAsync(cancellationToken);
         if (found is null)

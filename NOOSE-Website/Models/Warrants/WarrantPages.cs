@@ -93,7 +93,7 @@ public static class WarrantListRules
             ("Beantragt von", w.RequesterName ?? string.Empty),
             ("Beantragt am", WarrantRecord.Moment(w.CreatedAt)),
             ("Gültig bis", w.ValidUntil is { } end ? WarrantRecord.Moment(end) : string.Empty),
-        ]);
+        ]) { Agents = NamedAgent.Of(w.CreatedById, w.RequesterName) };
         return new RowView(row.Warrant.Id, WarrantSections.Address(w.Id), row.PersonName, WarrantRecord.ShortType(w.Type), place,
             new LevelView(w.CaseNumber, 0, 0), status, row.State == WarrantState.Requested && row.MaySign,
             grouped ? GroupName(row.State) : null, WarrantRecord.Paper(row), preview)
@@ -227,7 +227,11 @@ public static class WarrantRecord
             steps.Add(("Abgelaufen", expired, null));
         }
         var dates = steps.Select(s => RecordEntries.Date(s.At)).ToList();
-        return steps.Select((s, i) => new EntryView(s.Title, Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i)))
+        // only the request itself carries an id
+        return steps.Select((s, i) => new EntryView(s.Title, Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i))
+            {
+                Agents = i == 0 ? NamedAgent.Of(w.CreatedById, w.RequesterName) : [],
+            })
             .ToList();
     }
 

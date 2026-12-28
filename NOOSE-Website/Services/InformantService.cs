@@ -252,7 +252,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         var authors = await HandlerDisplayAsync(db, meetings.Where(m => m.CreatedById != null).Select(m => m.CreatedById!), actor.MayRealNameSee(), cancellationToken);
         return meetings
             .Select(m => new InformantMeetingDisplay(m.Id, m.MeetingDate, m.Location, m.Content,
-                m.CreatedById is null ? null : authors.GetValueOrDefault(m.CreatedById)))
+                m.CreatedById is null ? null : authors.GetValueOrDefault(m.CreatedById), m.CreatedById))
             .ToList();
     }
 

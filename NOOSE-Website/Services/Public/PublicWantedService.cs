@@ -386,7 +386,7 @@ public class PublicWantedService(
             .Select(f => new PublicWantedEdit(
                 f.Id, f.CaseNumber, f.Kind, f.Status, f.DisplayName, f.Person!.CaseNumber, f.PublicHazardLevel,
                 f.PhotoFileName != null, f.PublishedAt, f.PublishedBy!.Codename, f.ExpiresAt,
-                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m))
+                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m) { PublishedById = f.PublishedById })
             .FirstOrDefaultAsync(cancellationToken);
         if (row is null)
         {
@@ -416,7 +416,7 @@ public class PublicWantedService(
             .Select(f => new PublicWantedEdit(
                 f.Id, f.CaseNumber, f.Kind, f.Status, f.DisplayName, f.Person!.CaseNumber, f.PublicHazardLevel,
                 f.PhotoFileName != null, f.PublishedAt, f.PublishedBy!.Codename, f.ExpiresAt,
-                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m))
+                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m) { PublishedById = f.PublishedById })
             .ToListAsync(cancellationToken);
 
         var bounties = await BountiesAsync(db, rows.Select(r => r.Id), cancellationToken);

@@ -51,7 +51,7 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
 
         var agents = (await db.OperationAgents.AsNoTracking()
                 .Where(a => found.Contains(a.OperationId))
-                .Select(a => new { a.OperationId, a.IsInvestigationLead, Codename = a.Agent != null ? a.Agent.Codename : null })
+                .Select(a => new { a.OperationId, a.AgentId, a.IsInvestigationLead, Codename = a.Agent != null ? a.Agent.Codename : null })
                 .ToListAsync(cancellationToken))
             .ToLookup(a => a.OperationId);
         var followups = (await db.Followups.AsNoTracking()
@@ -62,17 +62,19 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
 
         return rows.ToDictionary(r => r.Id, r =>
         {
-            var lead = string.Join(", ", agents[r.Id]
+            var leads = agents[r.Id]
                 .Where(a => a.IsInvestigationLead && !string.IsNullOrWhiteSpace(a.Codename))
-                .Select(a => a.Codename!.Trim())
-                .Order(StringComparer.OrdinalIgnoreCase));
+                .Select(a => new NamedAgent(a.AgentId, a.Codename!.Trim()))
+                .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             var due = followups[r.Id].ToList();
             var urgent = due.Count > 0 ? UrgencyRules.FollowupDue(due.Min(), now)
                 : r.Status != OperationStatus.Planned ? null
                 : string.IsNullOrWhiteSpace(r.Legitimation) ? UrgencyRules.LegitimationMissing
                 : r.Start is { } start && start > now && start <= now + UrgencyRules.OperationSoon ? UrgencyRules.StartsSoon
                 : null;
-            return new OperationRowExtras(SummaryOf(r), lead.Length == 0 ? null : lead, agents[r.Id].Count(), urgent, r.Location);
+            return new OperationRowExtras(SummaryOf(r), leads.Count == 0 ? null : string.Join(", ", leads.Select(a => a.Name)),
+                agents[r.Id].Count(), urgent, r.Location) { Leads = leads };
         });
     }
 

@@ -554,7 +554,8 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
 
     private static EmergencyAlarmSummary Summary(EmergencyAlarm alarm, bool isOpen, int coming, int notComing, int open)
         => new(alarm.Id, alarm.Situation, alarm.Target, alarm.TriggeredByName, alarm.TriggeredAt, isOpen,
-            coming, notComing, open, alarm.OperationId, alarm.IsEmergency, alarm.Kind, alarm.ScheduledAt, alarm.IsClassified);
+            coming, notComing, open, alarm.OperationId, alarm.IsEmergency, alarm.Kind, alarm.ScheduledAt, alarm.IsClassified,
+            alarm.TriggeredById);
 
     /// <summary>Drops classified call-outs the viewer neither receives nor may read.</summary>
     private static IQueryable<EmergencyAlarm> OnlyReadable(IQueryable<EmergencyAlarm> alarms, ClaimsPrincipal actor)

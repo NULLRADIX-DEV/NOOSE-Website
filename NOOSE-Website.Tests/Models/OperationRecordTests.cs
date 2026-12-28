@@ -139,7 +139,7 @@ public sealed class OperationRecordTests
     {
         var facts = OperationFacts.Choose(new OperationFactInput
         {
-            Status = OperationStatus.Running, Start = Now, Place = "Kai", Leads = ["Falke"],
+            Status = OperationStatus.Running, Start = Now, Place = "Kai", Leads = [new("a1", "Falke")],
             Classification = Classification.SuspicionCase, ChangedAt = Now,
         }, Now).Facts;
 
@@ -154,7 +154,7 @@ public sealed class OperationRecordTests
         var facts = OperationFacts.Choose(new OperationFactInput
         {
             Status = OperationStatus.Completed, Start = Now.AddDays(-2), End = Now.AddDays(-1), Place = "Kai",
-            Leads = ["Falke"], Secrecy = DocumentClassification.Leadership,
+            Leads = [new("a1", "Falke")], Secrecy = DocumentClassification.Leadership,
             Classification = Classification.SuspicionCase, ChangedAt = Now, Stale = true,
         }, Now).Facts;
 

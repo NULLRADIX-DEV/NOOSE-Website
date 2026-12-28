@@ -20,7 +20,7 @@ public static class CaseRows
             ("Fallführer", partner ? string.Empty : string.IsNullOrWhiteSpace(extras?.Lead) ? "Niemand" : extras.Lead),
             ("Einstufung", ClassificationDisplay.Name(row.Classification)),
             ("Zuletzt", row.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
-        ]);
+        ]) { Agents = extras?.Leads ?? [] };
         var type = string.IsNullOrWhiteSpace(row.Type) ? null : row.Type;
         var scene = Scenes.Scenes.Figure(row.Status == CaseStatus.Completed ? "haken" : "klammer");
         return new RowView(row.Id, $"/vorgaenge/{row.Id}", row.Title, type, classification,

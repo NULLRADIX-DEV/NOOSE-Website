@@ -190,7 +190,7 @@ public static class StaffRows
             string.IsNullOrWhiteSpace(reason) ? "Ohne Begründung" : Cut(reason, PlaceLimit), null,
             agent.TerminatedAt is { } day ? MonthWords.Day(day) : null, false,
             order == ByName || agent.TerminatedAt is not { } month ? null : MonthWords.Month(month), StaffWords.Picture(agent),
-            new PreviewView(string.IsNullOrWhiteSpace(reason) ? null : Cut(reason, 240), null, facts));
+            new PreviewView(string.IsNullOrWhiteSpace(reason) ? null : Cut(reason, 240), null, facts) { Agents = NamedAgent.Of(agent.TerminatedById, agent.TerminatedByName) });
     }
 
     // ---------- board ----------

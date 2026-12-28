@@ -41,7 +41,11 @@ public static class StaffEntries
             request.DecidedAt is { } decided && request.Status != PromotionStatus.Requested
                 ? Words($"am {Local(decided)}", request.DeciderName is null ? null : $"entschieden von {request.DeciderName}")
                 : Words($"am {Local(request.CreatedAt)}", request.RequesterName is null ? null : $"beantragt von {request.RequesterName}"),
-            Urgent: request.Status == PromotionStatus.Requested, Scene: ladder);
+            Urgent: request.Status == PromotionStatus.Requested, Scene: ladder)
+            {
+                // the decider is a frozen name without an id
+                Agents = request.DecidedAt is not null && request.Status != PromotionStatus.Requested ? [] : NamedAgent.Of(request.CreatedById, request.RequesterName),
+            };
 
     /// <summary>Where the training stands.</summary>
     public static string? Training(IReadOnlyList<AgentModuleStatus>? modules, ProbationView? probation)
@@ -68,7 +72,7 @@ public static class StaffEntries
 
     public static IReadOnlyList<FactView> Probation(ProbationView probation) =>
     [
-        new("Pate", probation.MentorCodename ?? "Noch keiner"),
+        FactView.Agent("Pate", probation.MentorAgentId, probation.MentorCodename, "Noch keiner"),
         probation.IsOpen ? new("Probezeit bis", Local(probation.EndsAt), Urgent: probation.EndsAt <= DateTime.UtcNow)
             : new("Probezeit", $"{Local(probation.StartedAt)} bis {Local(probation.EndsAt)}"),
         new("Pflichtmodule", $"{probation.MandatoryDone} von {probation.MandatoryTotal}"),
@@ -79,7 +83,7 @@ public static class StaffEntries
     public static EntryView Module(AgentModuleStatus status, Scene scene)
         => new(status.Module.Name, status.IsCompleted ? "Geschafft" : "Offen",
             Words(status.CompletedAt is { } at ? $"am {MonthWords.Moment(at)}" : null, status.IsCompleted ? status.CompleterName : null,
-                status.Module.IsMandatory ? "Pflicht" : null, status.Module.IsActive ? null : "nicht mehr aktiv"), Scene: scene);
+                status.Module.IsMandatory ? "Pflicht" : null, status.Module.IsActive ? null : "nicht mehr aktiv"), Scene: scene) { Agents = NamedAgent.Of(status.CompleterId, status.CompleterName) };
 
     public static IReadOnlyList<EntryView> Tests(IReadOnlyList<AgentTestRow> rows, DateTime nowUtc)
         => rows.Select(r => new EntryView(r.TestTitle, r.State switch
@@ -97,7 +101,7 @@ public static class StaffEntries
     public static IReadOnlyList<EntryView> Evaluations(IReadOnlyList<AgentEvaluation> rows)
         => rows.Select((e, i) => new EntryView(NumberWords.Start(EvaluationGradeDisplay.Word(e.Grade)), StaffRows.Date(e.EntryDate),
                 Words(e.Title == EvaluationRules.DefaultTitle(e.EntryDate) ? null : e.Title, string.IsNullOrWhiteSpace(e.AuthorName) ? null : $"von {e.AuthorName}"),
-                Urgent: EvaluationRules.IsNegative(e.Grade), Scene: StaffScenes.Grades(rows, i)))
+                Urgent: EvaluationRules.IsNegative(e.Grade), Scene: StaffScenes.Grades(rows, i)) { Agents = NamedAgent.Of(e.CreatedById, e.AuthorName) })
             .ToList();
 
     public static string EvaluationLead(IReadOnlyList<AgentEvaluation> rows, DateTime now)
@@ -109,13 +113,13 @@ public static class StaffEntries
 
     public static IReadOnlyList<EntryView> Notes(IReadOnlyList<AgentNote> notes)
         => notes.Select(n => new EntryView(n.ArtLabel, StaffRows.Date(n.EntryDate), string.IsNullOrWhiteSpace(n.AuthorName) ? null : $"von {n.AuthorName}",
-                Scene: Scenes.Scenes.Figure("schrift")))
+                Scene: Scenes.Scenes.Figure("schrift")) { Agents = NamedAgent.Of(n.CreatedById, n.AuthorName) })
             .ToList();
 
     public static IReadOnlyList<EntryView> Awards(IReadOnlyList<DecorationAwardView> awards)
         => awards.Select(a => new EntryView(a.DecorationName, a.IsRevoked ? "Aberkannt" : StaffRows.Date(a.AwardedOn),
                 Words(DecorationTierDisplay.Name(a.Tier), string.IsNullOrWhiteSpace(a.AwardedByName) ? null : $"von {a.AwardedByName}"), Urgent: a.IsRevoked,
-                Scene: Scenes.Scenes.Figure("schild")))
+                Scene: Scenes.Scenes.Figure("schild")) { Agents = NamedAgent.Of(a.AwardedById, a.AwardedByName) })
             .ToList();
 
     public static IReadOnlyList<EntryView> Badges(IReadOnlyList<BadgeView> badges)
@@ -124,12 +128,12 @@ public static class StaffEntries
     public static IReadOnlyList<EntryView> Clearances(IReadOnlyList<ClearanceHoldingView> holdings)
         => holdings.Select(h => new EntryView(h.Ended ? h.Program : DocumentClassificationDisplay.Label(h.Level), h.Ended ? "Abgelaufen" : null,
                 Words(h.Source, h.GrantedAt is { } at ? $"vergeben am {MeetingTime.Text(at)}{(h.GrantedBy is { } by ? $" von {by}" : string.Empty)}" : null),
-                h.Reason, Scene: Scenes.Scenes.Figure("schluessel")))
+                h.Reason, Scene: Scenes.Scenes.Figure("schluessel")) { Agents = NamedAgent.Of(h.GrantedById, h.GrantedBy) })
             .ToList();
 
     public static IReadOnlyList<EntryView> FirearmUses(IReadOnlyList<FirearmUseRow> rows)
         => rows.Select(r => new EntryView(MonthWords.Moment(r.Timestamp), null, r.CoAgents.Count == 0 ? null : FirearmUseViews.With(r), r.Reason,
-                Scene: Scenes.Scenes.Figure("waffe")))
+                Scene: Scenes.Scenes.Figure("waffe")) { Agents = r.With })
             .ToList();
 
     // ---------- administration ----------
@@ -143,7 +147,7 @@ public static class StaffEntries
     public static EntryView Transfer(TransferRow row)
         => new($"{(row.From is { } from ? $"Von {DivisionDisplay.Short(from)} n" : "N")}ach {DivisionDisplay.Short(row.To)}", AdministrationDisplay.Name(row.Status),
             Words($"am {Local(row.CreatedAt)}", row.RequesterName is null ? null : $"beantragt von {row.RequesterName}"),
-            Urgent: TransferRules.IsPending(row.Status), Scene: Scenes.Scenes.Figure("tuer"));
+            Urgent: TransferRules.IsPending(row.Status), Scene: Scenes.Scenes.Figure("tuer")) { Agents = NamedAgent.Of(row.RequesterId, row.RequesterName) };
 
     public static string Hearing(TransferRow row)
         => $"Anhörung{(row.HearingAt is { } at ? $" am {Local(at)}" : string.Empty)}{(row.HearingByName is { } by ? $" durch {by}" : string.Empty)}: {row.HearingNote}";
@@ -158,13 +162,13 @@ public static class StaffEntries
                     (null, { } to) => $"Neu in {DivisionDisplay.Short(to)}",
                     ({ } from, null) => $"Raus aus {DivisionDisplay.Short(from)}",
                     _ => "Wechsel",
-                }, Local(h.At), h.ByName is null ? null : $"durch {h.ByName}", Scene: Scenes.Scenes.Figure("tuer")))
+                }, Local(h.At), h.ByName is null ? null : $"durch {h.ByName}", Scene: Scenes.Scenes.Figure("tuer")) { Agents = NamedAgent.Of(h.ById, h.ByName) })
             .ToList();
 
     public static IReadOnlyList<EntryView> References(IReadOnlyList<ServiceReferenceRow> rows)
         => rows.Select(r => new EntryView(AdministrationDisplay.Name(r.Reason), StaffRows.Date(r.IssuedOn),
                 Words(r.Grade is { } grade ? $"Note {EvaluationGradeDisplay.Word(grade)}" : null, r.IssuedByName is null ? null : $"von {r.IssuedByName}"),
-                Scene: Scenes.Scenes.Figure("unterschrift")))
+                Scene: Scenes.Scenes.Figure("unterschrift")) { Agents = NamedAgent.Of(r.IssuedById, r.IssuedByName) })
             .ToList();
 
     // ---------- supply ----------
@@ -245,6 +249,6 @@ public static class StaffEntries
 
     public static IReadOnlyList<EntryView> Corrections(IReadOnlyList<LlmQuotaAdjustment> rows)
         => rows.Select(a => new EntryView($"{(a.Tokens > 0 ? "+" : "\u2212")}{NumberWords.Digits(Math.Abs(a.Tokens))} für {IsoWeekPeriod.Label(a.Year, a.Week)}", Local(a.CreatedAt),
-                a.CreatedByName is null ? null : $"von {a.CreatedByName}", a.Reason, Scene: Scenes.Scenes.Figure("stift")))
+                a.CreatedByName is null ? null : $"von {a.CreatedByName}", a.Reason, Scene: Scenes.Scenes.Figure("stift")) { Agents = NamedAgent.Of(a.CreatedById, a.CreatedByName) })
             .ToList();
 }

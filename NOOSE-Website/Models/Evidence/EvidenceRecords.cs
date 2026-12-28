@@ -27,7 +27,7 @@ public static class EvidenceRecords
     public static IReadOnlyList<FactView> Facts(EvidenceEntryDisplay entry) =>
     [
         new("Besitzer", entry.OwnerDisplay, Href: entry.OwnerHref),
-        new("Bearbeiter", entry.HandlerCodename),
+        FactView.Agent("Bearbeiter", entry.Entry.HandlerAgentId, entry.HandlerCodename),
         new("Datum", Moment(entry.Entry.Timestamp)),
     ];
 
@@ -85,7 +85,7 @@ public static class EvidenceRecords
             var word = m.Entry.Type == EvidenceEntryType.Withdrawal ? "herausgenommen" : "eingelagert";
             return new EntryView($"{quantity} {word}", dates[i],
                 $"{m.OwnerDisplay}, {m.HandlerCodename}, {m.Entry.CaseNumber}",
-                Href: EvidenceRoomSections.EntryAddress(m.Entry.Id), Scene: RecordEntries.Path(dates, i));
+                Href: EvidenceRoomSections.EntryAddress(m.Entry.Id), Scene: RecordEntries.Path(dates, i)) { Agents = NamedAgent.Of(m.Entry.HandlerAgentId, m.HandlerCodename) };
         }).ToList();
     }
 }

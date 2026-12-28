@@ -87,7 +87,7 @@ else
     private Taskforce? _taskforce;
     private TaskforceBody _body = EmptyBody;
     private bool _bodyLoaded;
-    private List<(string Codename, TaskforceRole Role)> _lead = [];
+    private List<(NamedAgent Agent, TaskforceRole Role)> _lead = [];
     private RecordHeaderState? _header;
     private TaskforceRecordData _data = new();
     private ClaimsPrincipal _user = default!;
@@ -662,7 +662,7 @@ else
         => RecordPart.Of(c => TaskforceService.GetLeadAsync(id, scope, c),
             lead =>
             {
-                _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList();
+                _lead = lead.Select(a => (NamedAgent.From(a.AgentId, a.Agent), a.Role)).ToList();
                 _leadLoaded = true;
             });
 

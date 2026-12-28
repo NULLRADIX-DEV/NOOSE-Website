@@ -198,7 +198,10 @@ public sealed record PublicWantedEdit(
     DateTime? ModifiedAt,
     int ViewCount,
     /// <summary>Advertised bounty; filled after the projection, so a zero means "none", never "not loaded".</summary>
-    decimal Bounty);
+    decimal Bounty)
+{
+    public string? PublishedById { get; init; }
+}
 
 /// <summary>The one notice an author is editing, HTML included.</summary>
 public sealed record PublicWantedDraft(

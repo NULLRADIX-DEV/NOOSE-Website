@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Models.Meetings;
 
@@ -74,4 +75,8 @@ public record MeetingMeasureRow(
     string Status,
     DateTime? DueAt,
     string? ResponsibleCodename,
-    string Href);
+    string Href)
+{
+    /// <summary>Who is responsible, with the ids for the personnel files.</summary>
+    public IReadOnlyList<NamedAgent> Responsible { get; init; } = [];
+}

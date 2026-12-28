@@ -78,7 +78,7 @@ public static class AssignmentRows
                 ("Fällig", row.DueAt is { } due ? RecordEntries.Date(due) : string.Empty),
                 ("Zeit", row.TimeLimitMinutes is { } minutes ? TestWords.Minutes(minutes) : string.Empty),
                 ("Punkte", row.State == AgentTestState.Korrigiert && row.MaxPoints is { } most ? $"{row.Points} von {most}" : string.Empty),
-            ]))
+            ]) { Agents = NamedAgent.Of(row.AgentId, row.AgentCodename) })
         {
             Short = string.Empty,
         };

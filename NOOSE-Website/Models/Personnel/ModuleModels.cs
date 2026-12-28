@@ -44,7 +44,8 @@ public record AgentModuleStatus(
     string? CompletionId,
     DateTime? CompletedAt,
     string? CompleterName,
-    string? Note)
+    string? Note,
+    string? CompleterId = null)
 {
     public bool IsCompleted => CompletionId is not null;
 }

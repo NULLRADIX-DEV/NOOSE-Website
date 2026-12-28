@@ -16,8 +16,10 @@ public static class TipRecord
 
     public static IReadOnlyList<FactView> Facts(TipDetail tip) =>
     [
-        new("Bearbeiter", string.IsNullOrWhiteSpace(tip.HandlerCodename) ? "noch niemand" : tip.HandlerCodename,
-            Urgent: tip.HandlerId is null && TipRules.IsOpen(tip.Status)),
+        FactView.Agent("Bearbeiter", tip.HandlerId, tip.HandlerCodename, "noch niemand") with
+        {
+            Urgent = tip.HandlerId is null && TipRules.IsOpen(tip.Status),
+        },
         new("Priorität", tip.PriorityOverride is null ? $"{tip.Priority}" : $"{tip.Priority}, von Hand"
             + (string.IsNullOrWhiteSpace(tip.PriorityOverrideReason) ? "" : $": {tip.PriorityOverrideReason}")),
         new("Melder", $"{Sender(tip)}, {TipTrust.Label(tip.TrustTier)}"),

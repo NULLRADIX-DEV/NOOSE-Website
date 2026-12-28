@@ -135,11 +135,11 @@ public static class OperationEntries
     public static List<EntryView> Agents(IReadOnlyList<OperationAgent> agents, int take = int.MaxValue)
         => agents.Take(take)
             .Select(a => new EntryView(a.Agent?.Codename ?? "?", a.IsInvestigationLead ? "Ermittlungsleitung" : null,
-                RankOf(a.Agent), Scene: Scenes.Scenes.Figure("gruppe")))
+                RankOf(a.Agent), Scene: Scenes.Scenes.Figure("gruppe")) { Agents = [NamedAgent.From(a.AgentId, a.Agent)] })
             .ToList();
 
-    public static List<string> Leads(IReadOnlyList<OperationAgent>? agents)
-        => (agents ?? []).Where(a => a.IsInvestigationLead).Select(a => a.Agent?.Codename ?? "?").ToList();
+    public static List<NamedAgent> Leads(IReadOnlyList<OperationAgent>? agents)
+        => (agents ?? []).Where(a => a.IsInvestigationLead).Select(a => NamedAgent.From(a.AgentId, a.Agent)).ToList();
 
     /// <summary>"Heute, 15:20" or "22.12., 09:15".</summary>
     public static string LogMoment(DateTime utc)
@@ -180,7 +180,7 @@ public static class OperationEntries
         return shown.Select((line, i) =>
         {
             var (title, more) = LogWords(line);
-            return new EntryView(title, dates[i], LogSub(line.Entry), more, Scene: RecordEntries.Path(dates, i));
+            return new EntryView(title, dates[i], LogSub(line.Entry), more, Scene: RecordEntries.Path(dates, i)) { Agents = NamedAgent.Of(line.Entry.CreatedById, line.Entry.AuthorName) };
         }).ToList();
     }
 

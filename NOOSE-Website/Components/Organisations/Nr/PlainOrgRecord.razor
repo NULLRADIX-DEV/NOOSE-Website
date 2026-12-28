@@ -55,7 +55,7 @@
     public OrgPicture Picture(TRecord record, IReadOnlyList<SectionLink> links, OrgRecordData data, bool partner)
         => Source.Picture(record, _texts, links, partner, data.Members?.Count);
 
-    public OrgHeadFacts Facts(TRecord record, OrgPicture picture, OrgRecordData data, IReadOnlyList<string> leads, bool partner)
+    public OrgHeadFacts Facts(TRecord record, OrgPicture picture, OrgRecordData data, IReadOnlyList<NamedAgent> leads, bool partner)
         => OrgFacts.For(Source.Head(record), picture, data.Recency, leads, partner, DateTime.UtcNow);
 
     public Dictionary<string, int> Counts(OrgPicture picture, OrgRecordData data, IReadOnlyList<ClassificationHistory>? history,
@@ -72,7 +72,7 @@
     public Task<List<OrgAgent>> GetAgentsAsync(string id, CancellationToken cancellationToken)
         => Source.GetAgentsAsync(id, cancellationToken);
 
-    public Task<List<string>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+    public Task<List<NamedAgent>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
         => Source.GetLeadsAsync(id, scope, cancellationToken);
 
     public Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope, CancellationToken cancellationToken)

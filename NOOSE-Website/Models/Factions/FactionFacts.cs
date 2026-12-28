@@ -19,8 +19,8 @@ public sealed record FactionFactInput
 
     public int? Estimated { get; init; }
 
-    /// <summary>Codenames of the investigation leads.</summary>
-    public IReadOnlyList<string> Leads { get; init; } = [];
+    /// <summary>The investigation leads.</summary>
+    public IReadOnlyList<NamedAgent> Leads { get; init; } = [];
 
     public DocumentClassification Secrecy { get; init; } = DocumentClassification.None;
     public Classification Classification { get; init; } = Classification.Unknown;
@@ -59,7 +59,7 @@ public static class FactionFacts
         {
             yield return OrgFacts.Members(members, input.Estimated);
         }
-        yield return new FactView("Ermittlungsleitung", input.Leads.Count == 0 ? null : string.Join(", ", input.Leads));
+        yield return FactView.Of("Ermittlungsleitung", input.Leads);
         yield return new FactView("Kennzeichen", input.State
             ? FactionFieldDisplay.Label(FactionStanding.State)
             : input.Bad ? FactionFieldDisplay.Label(FactionStanding.Bad) : null);

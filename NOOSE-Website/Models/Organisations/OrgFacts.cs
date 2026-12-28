@@ -31,8 +31,8 @@ public sealed record OrgFactInput
 
     public int? Estimated { get; init; }
 
-    /// <summary>Codenames of the investigation leads.</summary>
-    public IReadOnlyList<string> Leads { get; init; } = [];
+    /// <summary>The investigation leads.</summary>
+    public IReadOnlyList<NamedAgent> Leads { get; init; } = [];
 
     public DocumentClassification Secrecy { get; init; } = DocumentClassification.None;
     public bool IsPartner { get; init; }
@@ -49,7 +49,7 @@ public static class OrgFacts
 
     /// <summary>The head of a person group or a party; numbers and names come already gated.</summary>
     public static OrgHeadFacts For(OrgHead head, OrgPicture picture, RecencySettings? recency,
-        IReadOnlyList<string> leads, bool partner, DateTime nowUtc)
+        IReadOnlyList<NamedAgent> leads, bool partner, DateTime nowUtc)
         => Choose(new OrgFactInput
         {
             Classification = head.Classification,
@@ -98,7 +98,7 @@ public static class OrgFacts
         {
             yield return Members(members, input.Estimated);
         }
-        yield return new FactView("Ermittlungsleitung", input.Leads.Count == 0 ? null : string.Join(", ", input.Leads));
+        yield return FactView.Of("Ermittlungsleitung", input.Leads);
         if (input.Freshness is { } fresh)
         {
             var value = fresh.Level == RecencyLevel.Fresh

@@ -70,7 +70,7 @@ public static class EvidenceLedger
             ("Besitzer", row.OwnerDisplay),
             ("Bearbeiter", row.HandlerCodename),
             ("Aktenzeichen", row.Entry.CaseNumber),
-        ]);
+        ]) { Agents = NamedAgent.Of(row.Entry.HandlerAgentId, row.HandlerCodename) };
         return new RowView(row.Entry.Id, EvidenceRoomSections.EntryAddress(row.Entry.Id), What(row), type, row.OwnerDisplay,
             new LevelView(row.Entry.CaseNumber, 0, 0), local.ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture), false,
             local.ToString("MMMM yyyy", German), scene, preview)

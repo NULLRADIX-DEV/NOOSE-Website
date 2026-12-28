@@ -7,6 +7,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Jobs;
 using NOOSE_Website.Models.Meetings;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -180,7 +181,7 @@ public sealed class MeetingMeasureService(
             ? []
             : await db.JobAssignments.AsNoTracking()
                 .Where(a => jobIds.Contains(a.JobId))
-                .Join(db.Users, a => a.AgentId, u => u.Id, (a, u) => new { a.JobId, u.Codename })
+                .Join(db.Users, a => a.AgentId, u => u.Id, (a, u) => new { a.JobId, a.AgentId, u.Codename })
                 .ToListAsync(cancellationToken);
         var followupRows = followupIds.Count == 0
             ? []
@@ -192,6 +193,7 @@ public sealed class MeetingMeasureService(
                     f.Note,
                     f.Done,
                     f.DueAt,
+                    f.ResponsibleAgentId,
                     Responsible = db.Users.Where(u => u.Id == f.ResponsibleAgentId).Select(u => u.Codename)
                         .FirstOrDefault(),
                 })
@@ -203,17 +205,18 @@ public sealed class MeetingMeasureService(
             if (measure.Kind == MeetingMeasureKind.Aufgabe
                 && jobRows.FirstOrDefault(j => j.Id == measure.TargetId) is { } job)
             {
-                var names = assignees.Where(a => a.JobId == job.Id).Select(a => a.Codename).ToList();
+                var responsible = assignees.Where(a => a.JobId == job.Id).Select(a => new NamedAgent(a.AgentId, a.Codename)).ToList();
+                var names = responsible.Select(a => a.Name).ToList();
                 rows.Add(new MeetingMeasureRow(measure.Id, measure.Kind, job.Title,
                     JobStatusDisplay.IsCompleted(job.Status), JobStatusDisplay.Name(job.Status), job.DueDate,
-                    names.Count == 0 ? null : string.Join(", ", names), $"/aufgaben/{job.Id}"));
+                    names.Count == 0 ? null : string.Join(", ", names), $"/aufgaben/{job.Id}") { Responsible = responsible });
             }
             else if (measure.Kind == MeetingMeasureKind.Wiedervorlage
                 && followupRows.FirstOrDefault(f => f.Id == measure.TargetId) is { } followup)
             {
                 rows.Add(new MeetingMeasureRow(measure.Id, measure.Kind, followup.Note ?? "Wiedervorlage",
                     followup.Done, followup.Done ? "Erledigt" : "Offen", followup.DueAt.ToLocalTime(),
-                    followup.Responsible, $"/besprechungen/{meetingId}"));
+                    followup.Responsible, $"/besprechungen/{meetingId}") { Responsible = NamedAgent.Of(followup.ResponsibleAgentId, followup.Responsible) });
             }
         }
         return rows;

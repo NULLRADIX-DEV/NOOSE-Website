@@ -39,7 +39,8 @@ public record BewerbungssperreInfo(
     DateTime? BannedUntil,
     string? Reason,
     DateTime CreatedAt,
-    string? CreatedByName);
+    string? CreatedByName,
+    string? CreatedById = null);
 
 /// <summary>An applicant-facing view of an assigned test.</summary>
 /// <remarks>Deliberately carries no points, no answer key and no verdict: the applicant must not learn

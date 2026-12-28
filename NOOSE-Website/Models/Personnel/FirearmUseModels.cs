@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Models.Personnel;
 
@@ -33,4 +34,8 @@ public sealed record FirearmUseRow(
     DateTime Timestamp,
     string Reason,
     bool MayDelete,
-    IReadOnlyList<string> CoAgents);
+    IReadOnlyList<string> CoAgents)
+{
+    /// <summary>The same agents with their ids.</summary>
+    public IReadOnlyList<NamedAgent> With { get; init; } = [];
+}

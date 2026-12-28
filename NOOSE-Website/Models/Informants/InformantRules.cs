@@ -62,7 +62,7 @@ public static class InformantRules
             ("Führung", row.HandlerName ?? string.Empty),
             ("Fraktion", row.FactionName ?? string.Empty),
             ("Akte", row.PersonCaseNumber ?? string.Empty),
-        ]);
+        ]) { Agents = NamedAgent.Of(row.HandlerId, row.HandlerName) };
         return new RowView(row.Id, Address(row.Id), row.Name, row.CaseNumber,
             row.FactionName ?? (row.HandlerName is { } handler ? $"geführt von {handler}" : string.Empty), Grade(row.Reliability),
             InformantEnumDisplay.Status(row.Status), row.Status == InformantStatus.Burned, null, Picture(row, look), preview)
@@ -92,7 +92,7 @@ public static class InformantRules
         [
             new("Status", InformantEnumDisplay.Status(row.Status), Urgent: row.Status == InformantStatus.Burned),
             new("Zuverlässigkeit", InformantEnumDisplay.Reliability(row.Reliability), Level: Grade(row.Reliability)),
-            new("Führung", row.HandlerName ?? "niemand"),
+            FactView.Agent("Führung", row.HandlerId, row.HandlerName, "niemand"),
         ]);
 
     public static IReadOnlyList<UrgentView> Urgent(InformantDisplay row)
@@ -109,7 +109,7 @@ public static class InformantRules
         return shown.Select((m, i) => new EntryView(string.IsNullOrWhiteSpace(m.Location) ? "Treffen" : m.Location, dates[i],
                 i < contents.Count ? contents[i] : null,
                 string.IsNullOrWhiteSpace(m.AuthorName) ? null : $"erfasst von {m.AuthorName}",
-                Scene: RecordEntries.Path(dates, i)))
+                Scene: RecordEntries.Path(dates, i)) { Agents = NamedAgent.Of(m.AuthorId, m.AuthorName) })
             .ToList();
     }
 
@@ -125,7 +125,7 @@ public static class InformantRules
         {
             contact.Add(new("Kontakt", More: row.ContactInfo, Scene: Scenes.Scenes.Figure("telefon")));
         }
-        contact.Add(new("Führung", More: row.HandlerName ?? "niemand", Scene: Scenes.Scenes.Figure("maske")));
+        contact.Add(new("Führung", More: row.HandlerName ?? "niemand", Scene: Scenes.Scenes.Figure("maske")) { Agents = NamedAgent.Of(row.HandlerId, row.HandlerName) });
 
         var ties = new List<EntryView>();
         if (row.PersonId is { } person)

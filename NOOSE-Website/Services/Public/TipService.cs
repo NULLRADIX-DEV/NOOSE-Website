@@ -650,7 +650,10 @@ public class TipService(
             row.HandlerId, row.HandlerCodename,
             row.Priority, row.PriorityOverride, row.PriorityOverrideReason,
             TipTrust.Tier(row.CitizenConfirmedTips ?? 0), row.DuplicateGroupId,
-            row.Kind, row.Handover, row.HandoverLocation);
+            row.Kind, row.Handover, row.HandoverLocation)
+        {
+            AnonymityResolvedById = resolvedBy is null ? null : row.AnonymityResolvedById,
+        };
     }
 
     public async Task<IReadOnlyList<TipNoticeRow>> GetForNoticeAsync(string wantedId, ClaimsPrincipal actor,

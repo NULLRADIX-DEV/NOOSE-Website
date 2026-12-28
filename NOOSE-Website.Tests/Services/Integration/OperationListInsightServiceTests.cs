@@ -148,6 +148,7 @@ public sealed class OperationListInsightServiceTests
         var all = await service.GetExtrasAsync(Ids, Leader());
         Assert.Equal("Zugriff auf die Halle.", all["o1"].Summary);
         Assert.Equal("Codename-lead", all["o1"].Lead);
+        Assert.Equal("lead", Assert.Single(all["o1"].Leads).Id);
         Assert.Equal(2, all["o1"].Agents);
         Assert.Equal(UrgencyRules.LegitimationMissing, all["o1"].Urgent);
         Assert.Equal("Wiedervorlage seit gestern fällig", all["o2"].Urgent);
@@ -164,6 +165,7 @@ public sealed class OperationListInsightServiceTests
         var shared = Assert.Single(await service.GetExtrasAsync(Ids, Partner()));
         Assert.Equal("o1", shared.Key);
         Assert.Null(shared.Value.Lead);
+        Assert.Empty(shared.Value.Leads);
         Assert.Equal(0, shared.Value.Agents);
         Assert.Null(shared.Value.Urgent);
     }

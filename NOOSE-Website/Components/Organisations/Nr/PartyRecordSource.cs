@@ -97,8 +97,8 @@ public sealed class PartyRecordSource(IPartyService service, IPartyPhotoStorageS
     public override async Task<List<OrgAgent>> GetAgentsAsync(string id, CancellationToken cancellationToken)
         => PartyEntries.Agents(await service.GetAgentsAsync(id, cancellationToken));
 
-    public override async Task<List<string>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
-        => (await service.GetInvestigationLeadAsync(id, scope, cancellationToken)).Select(a => a.Agent?.Codename ?? "?").ToList();
+    public override async Task<List<NamedAgent>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+        => (await service.GetInvestigationLeadAsync(id, scope, cancellationToken)).Select(a => NamedAgent.From(a.AgentId, a.Agent)).ToList();
 
     public override Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope,
         CancellationToken cancellationToken)

@@ -153,7 +153,7 @@ public static class RouteEntries
         => rows.Take(take)
             .Select(r => new EntryView(Heads(r.PersonCount), Moment(r.SeenAt),
                 string.Join(", ", new[] { r.Station, r.AgentName }.Where(x => !string.IsNullOrWhiteSpace(x))),
-                RecordEntries.Plain(r.Note), Scene: Scenes.Scenes.Figure("auge")))
+                RecordEntries.Plain(r.Note), Scene: Scenes.Scenes.Figure("auge")) { Agents = NamedAgent.Of(r.AgentId, r.AgentName) })
             .ToList();
 
     public static string Moment(DateTime utc)

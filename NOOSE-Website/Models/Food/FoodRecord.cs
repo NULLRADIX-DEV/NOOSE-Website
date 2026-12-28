@@ -166,7 +166,7 @@ public static class FoodRecord
                 ? new("Diese Woche übrig", $"{limit.FoodRemaining} Essen, {limit.DrinkRemaining} Trinken",
                     Urgent: (request.FoodRequested > 0 && request.FoodRequested > limit.FoodRemaining) || (request.DrinkRequested > 0 && request.DrinkRequested > limit.DrinkRemaining))
                 : new("Zählt für", request.LimitWeekStart is { } week ? Week(week) : null),
-            new("Angefordert von", who),
+            FactView.Agent("Angefordert von", request.AgentId, who),
         ];
     }
 

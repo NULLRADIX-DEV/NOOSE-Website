@@ -25,6 +25,9 @@ public sealed record PersonFactInput
     public DateTime? SeenAt { get; init; }
     public string? SeenPlace { get; init; }
     public string? Keeper { get; init; }
+
+    /// <summary>Keeper and deputy, named in <see cref="Keeper"/>.</summary>
+    public IReadOnlyList<NamedAgent> Keepers { get; init; } = [];
     public DateTime ChangedAt { get; init; }
     public bool Stale { get; init; }
     public bool Archived { get; init; }
@@ -92,7 +95,7 @@ public static class PersonFacts
             var day = ListWording.Day(seen, nowUtc);
             yield return new FactView("Zuletzt", where is null ? day : $"{day} {where}");
         }
-        yield return new FactView("Aktenführung", input.Keeper);
+        yield return new FactView("Aktenführung", input.Keeper) { Agents = input.Keepers };
         if (input.Stale)
         {
             yield return new FactView("Stand", $"Veraltet, {ListWording.Since(input.ChangedAt, nowUtc)} unverändert");

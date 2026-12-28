@@ -51,7 +51,7 @@ public static class FirearmUseViews
         [
             ("Zeitpunkt", MonthWords.Moment(row.Timestamp)),
             ("Abteilung", Unit(row)),
-        ]);
+        ]) { Agents = row.With };
         return new RowView(row.Id, Address(row.Id), row.Codename, RankDisplay.Name(row.Rank, row.Home), place, null,
             MonthWords.Day(row.Timestamp), false, grouped ? MonthWords.Month(row.Timestamp) : null,
             Scenes.Scenes.Figure("waffe"), preview);
@@ -60,5 +60,5 @@ public static class FirearmUseViews
     public static EntryView Entry(FirearmUseRow row)
         => new(row.Codename, MonthWords.Moment(row.Timestamp),
             string.Join(", ", new[] { RankDisplay.Name(row.Rank, row.Home), Unit(row), With(row) }.Where(x => !string.IsNullOrWhiteSpace(x))),
-            row.Reason, $"/personal/{row.AgentId}", Scene: Scenes.Scenes.Figure("waffe"));
+            row.Reason, $"/personal/{row.AgentId}", Scene: Scenes.Scenes.Figure("waffe")) { Agents = row.With };
 }

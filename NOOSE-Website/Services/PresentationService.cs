@@ -119,7 +119,7 @@ public sealed partial class PresentationService(
         var taskforces = await TaskforceNamesAsync(db, [presentation.TargetId], cancellationToken);
         var imports = files.Select(f => new PresentationFileItem(f.Id, f.Title, f.PageCount, f.SourceKind, f.SourceId, f.ImportedAt,
             names.GetValueOrDefault(f.ImportedById ?? string.Empty) ?? "—",
-            slides.Count(s => s.PdfFileId == f.Id))).ToList();
+            slides.Count(s => s.PdfFileId == f.Id), f.ImportedById)).ToList();
         return new PresentationView(presentation, slides, invites, names.GetValueOrDefault(presentation.OwnerId) ?? "—",
             AccessLabel(presentation.Access, presentation.Audience, presentation.TargetId, presentation.MinRank, taskforces),
             actor.MayWrite() && PresentationVisibility.MayManage(actor, presentation), imports);

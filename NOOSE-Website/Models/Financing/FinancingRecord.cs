@@ -131,7 +131,7 @@ public static class FinancingRecord
             open && basis is not null
                 ? new("Budget übrig", Money.Format(basis.Budget.Remaining), Urgent: request.RequestedSubsidy > basis.Budget.Remaining)
                 : new("Warenwert", Money.Format(request.RequestedGross)),
-            new("Beantragt von", who),
+            FactView.Agent("Beantragt von", request.AgentId, who),
         ];
     }
 

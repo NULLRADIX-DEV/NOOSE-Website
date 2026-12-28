@@ -431,6 +431,9 @@ public class FirearmUseServiceTests
         var file = await svc.GetForAgentAsync("co1", ClaimsPrincipalBuilder.Agent("co1").WithRank(Rank.SpecialAgent).Build());
 
         Assert.Equal(["Adler", "Bär"], Assert.Single(list, r => r.AgentId == "rep").CoAgents);
+        // the ids come from the same row as the names
+        Assert.All(list, r => Assert.Equal(r.CoAgents, r.With.Select(a => a.Name)));
+        Assert.Equal(["co1", "co2"], Assert.Single(list, r => r.AgentId == "rep").With.Select(a => a.Id).Order());
         Assert.Equal(["Bär", "Falke"], Assert.Single(list, r => r.AgentId == "co1").CoAgents);
         Assert.Equal(["Adler", "Falke"], Assert.Single(list, r => r.AgentId == "co2").CoAgents);
         Assert.All(list.Where(r => r.AgentId == "solo"), r => Assert.Empty(r.CoAgents));

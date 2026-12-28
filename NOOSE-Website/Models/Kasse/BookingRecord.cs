@@ -59,7 +59,7 @@ public static class BookingRecord
         return
         [
             new("Danach in der Kasse", Money.Format(row.BalanceAfter)),
-            new("Gebucht von", row.BookedByCodename),
+            FactView.Agent("Gebucht von", row.Buchung.BookedById, row.BookedByCodename),
             new("Zeitpunkt", $"{WhenWords.Day(at, now)} um {WhenWords.Clock(at)}"),
         ];
     }

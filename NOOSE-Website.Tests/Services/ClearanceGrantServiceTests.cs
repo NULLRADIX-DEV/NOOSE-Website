@@ -429,6 +429,7 @@ public sealed class ClearanceGrantServiceTests : IDisposable
         var grant = holdings[^1];
         Assert.Equal((DocumentClassification.Hrb, ClearanceProgram.Aap, Secret, "ad"),
             (grant.Level, grant.Granted, grant.Reason, grant.GrantedBy));
+        Assert.Equal("ad", grant.GrantedById);
     }
 
     [Fact]
@@ -451,7 +452,7 @@ public sealed class ClearanceGrantServiceTests : IDisposable
 
         var holdings = await Service().GetForAgentAsync("agent", Login("ad"));
 
-        Assert.All(holdings.Where(h => h.GrantId is not null), h => Assert.Null(h.GrantedBy));
+        Assert.All(holdings.Where(h => h.GrantId is not null), h => Assert.Equal((null, null), (h.GrantedBy, h.GrantedById)));
         Assert.Equal(3, holdings.Count);
     }
 

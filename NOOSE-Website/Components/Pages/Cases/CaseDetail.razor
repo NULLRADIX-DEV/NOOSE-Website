@@ -57,7 +57,7 @@
         if (!scope.IsPartner)
         {
             yield return RecordPart.Of(c => CaseService.GetCaseLeadAsync(id, scope, c),
-                leads => data.Leads = leads.Select(a => a.Agent?.Codename ?? "?").ToList());
+                leads => data.Leads = leads.Select(a => NamedAgent.From(a.AgentId, a.Agent)).ToList());
         }
     }
 

@@ -183,7 +183,7 @@ public static class NoticeRules
     public static List<EntryView> ReceiptEntries(IReadOnlyList<AcknowledgmentRow> rows)
         => rows.OrderBy(r => r.AcknowledgedAt is not null).ThenBy(r => r.Codename, StringComparer.CurrentCulture)
             .Select(r => new EntryView(r.Codename, r.AcknowledgedAt is { } at ? MonthWords.Moment(at) : "Offen",
-                Scene: Scenes.Scenes.Figure(r.AcknowledgedAt is null ? "unterschrift" : "haken")))
+                Scene: Scenes.Scenes.Figure(r.AcknowledgedAt is null ? "unterschrift" : "haken")) { Agents = NamedAgent.Of(r.AgentId, r.Codename) })
             .ToList();
 
     /// <summary>The deadline and what happens at it.</summary>

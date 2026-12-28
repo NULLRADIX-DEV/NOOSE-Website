@@ -109,7 +109,7 @@ public static class ShiftNews
         return events.Select((e, i) => new ShiftLine($"e:{i}",
                 new EntryView(e.Name, dates[i], RecordTypeDisplay.Name(e.EntityType),
                     $"{e.Title}, {e.ActorName ?? "System"}, {MonthWords.Moment(e.Timestamp)}.",
-                    e.RecordDeleted ? null : Scene.LocalAddress(e.Href), Scene: Scenes.Scenes.Timeline(dates, i, still: false))))
+                    e.RecordDeleted ? null : Scene.LocalAddress(e.Href), Scene: Scenes.Scenes.Timeline(dates, i, still: false)) { Agents = NamedAgent.Of(e.ActorId, e.ActorName) }))
             .ToList();
     }
 

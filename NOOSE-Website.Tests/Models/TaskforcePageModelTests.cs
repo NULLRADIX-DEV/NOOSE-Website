@@ -1,6 +1,7 @@
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Organisations;
 using NOOSE_Website.Models.Taskforces;
 
@@ -54,7 +55,7 @@ public sealed class TaskforcePageModelTests
     public void A_partner_gets_neither_lead_nor_number_of_agents()
     {
         var record = new Taskforce { Id = "tf", Name = "Hafen", CreatedAt = Now };
-        (string, TaskforceRole)[] leads = [("Wolf", TaskforceRole.LeadInvestigator)];
+        (NamedAgent, TaskforceRole)[] leads = [(new("a1", "Wolf"), TaskforceRole.LeadInvestigator)];
 
         var head = TaskforceRecord.Facts(record, leads, true).Select(f => f.Label).ToList();
         var details = TaskforceRecord.DetailFacts(record, leads, 4, null, true, Now).Select(f => f.Label).ToList();
@@ -72,7 +73,7 @@ public sealed class TaskforcePageModelTests
             Id = "tf", Name = "Hafen", CaseNumber = "FIB-TF-1", IsClassified = true, CreatedAt = Now,
         };
 
-        var head = TaskforceRecord.Facts(record, [("Wolf", TaskforceRole.LeadInvestigator)], false);
+        var head = TaskforceRecord.Facts(record, [(new("a1", "Wolf"), TaskforceRole.LeadInvestigator)], false);
 
         Assert.Equal(["Status", "Leitung", "Eröffnet"], head.Select(f => f.Label));
         Assert.Equal("Taskforce, FIB-TF-1, Verschlusssache", TaskforceRecord.Alias(record));

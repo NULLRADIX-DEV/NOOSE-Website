@@ -54,28 +54,28 @@ public static class TaskforceRecord
     }
 
     /// <summary>The three key figures; a partner gets no lead.</summary>
-    public static IReadOnlyList<FactView> Facts(Taskforce record, IReadOnlyList<(string Codename, TaskforceRole Role)> leads,
+    public static IReadOnlyList<FactView> Facts(Taskforce record, IReadOnlyList<(NamedAgent Agent, TaskforceRole Role)> leads,
         bool partner)
         => FactSelection.Take(
         [
             new FactView("Status", TaskforceStatusDisplay.Name(record.Status)),
-            partner ? null : new FactView("Leitung", string.Join(", ", leads.Select(l => l.Codename))),
+            partner ? null : FactView.Of("Leitung", leads.Select(l => l.Agent).ToList()),
             new FactView("Eröffnet", RecordEntries.Date(record.CreatedAt)),
         ]);
 
     /// <summary>Everything else about the record, for the section "stammdaten"; a partner gets no lead and no agent count.</summary>
-    public static IReadOnlyList<FactView> DetailFacts(Taskforce record, IReadOnlyList<(string Codename, TaskforceRole Role)> leads,
+    public static IReadOnlyList<FactView> DetailFacts(Taskforce record, IReadOnlyList<(NamedAgent Agent, TaskforceRole Role)> leads,
         int? agents, OrgFreshness? freshness, bool partner, DateTime nowUtc)
         => FactSelection.Take(Details(record, leads, agents, freshness, partner, nowUtc));
 
-    private static IEnumerable<FactView?> Details(Taskforce record, IReadOnlyList<(string Codename, TaskforceRole Role)> leads,
+    private static IEnumerable<FactView?> Details(Taskforce record, IReadOnlyList<(NamedAgent Agent, TaskforceRole Role)> leads,
         int? agents, OrgFreshness? freshness, bool partner, DateTime nowUtc)
     {
         yield return new FactView("Geltungsbereich", TaskforceScopeDisplay.Name(record.Scope));
         yield return new FactView("Status", TaskforceStatusDisplay.Name(record.Status));
         if (!partner)
         {
-            yield return new FactView("Leitung", string.Join(", ", leads.Select(l => LeadName(l.Codename, l.Role))));
+            yield return new FactView("Leitung", string.Join(", ", leads.Select(l => LeadName(l.Agent.Name ?? "?", l.Role)))) { Agents = leads.Select(l => l.Agent).ToList() };
         }
         yield return new FactView("Partnerbehörden", Agencies(record));
         yield return new FactView("Freigabe", record.IsClassified ? "Verschlusssache" : partner ? null : "Offen");

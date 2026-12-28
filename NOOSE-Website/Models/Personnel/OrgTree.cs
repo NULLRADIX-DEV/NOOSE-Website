@@ -162,7 +162,10 @@ public static class OrgLooks
                 facts.Add(("Ehrenzeichen", honours));
             }
             var preview = new PreviewView(way.Count == 0 ? "Darüber steht niemand mehr." : $"Darüber: {NumberWords.Join(way[0].Select(p => StaffWords.Name(tree.Spots[p].Agent)).ToList())}.",
-                agent.IsHRB ? "Gehört zur Administration Division." : null, facts);
+                agent.IsHRB ? "Gehört zur Administration Division." : null, facts)
+            {
+                Agents = way.Count == 0 ? [] : way[0].Select(p => new NamedAgent(tree.Spots[p].Agent.Id, StaffWords.Name(tree.Spots[p].Agent))).ToList(),
+            };
             return (place, new EntryView(StaffWords.Name(agent), null, note ?? StaffWords.Rank(agent), Href: StaffPages.File(agent.Id), Scene: StaffScenes.Tree(place)), preview);
         }
 

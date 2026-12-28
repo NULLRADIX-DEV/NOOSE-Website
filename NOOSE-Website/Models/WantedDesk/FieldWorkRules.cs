@@ -46,7 +46,7 @@ public static class ObservationRules
             ("Beginn", MonthWords.Moment(obs.Start)),
             ("Ende", obs.End is { } end ? MonthWords.Moment(end) : string.Empty),
             ("Beobachtet von", row.AgentCodename ?? string.Empty),
-        ]);
+        ]) { Agents = NamedAgent.Of(obs.ObservingAgentId, row.AgentCodename) };
         return new RowView(obs.Id, WantedPages.Entry(WantedPages.Observations, obs.Id), obs.Person?.Name ?? string.Empty,
             row.AgentCodename, obs.Location ?? string.Empty, null,
             running ? "Läuft" : $"Bis {MonthWords.Day(obs.End!.Value)}", running,
@@ -96,7 +96,7 @@ public static class DocListRules
             ("Zeitpunkt", MonthWords.Moment(doc.Timestamp)),
             ("Erfasst von", row.CreatedByCodename ?? string.Empty),
             ("Aktenzeichen", doc.Person?.CaseNumber ?? string.Empty),
-        ]);
+        ]) { Agents = NamedAgent.Of(doc.CreatedById, row.CreatedByCodename) };
         return new RowView(doc.Id, WantedPages.Entry(WantedPages.Docs, doc.Id), doc.Person?.Name ?? string.Empty,
             MeasureOutcomeDisplay.Name(doc.Outcome), Faction(row) ?? string.Empty, null, MonthWords.Day(doc.Timestamp), false,
             grouped ? MonthWords.Month(doc.Timestamp) : null, Scenes.Scenes.Figure("schrift"), preview)

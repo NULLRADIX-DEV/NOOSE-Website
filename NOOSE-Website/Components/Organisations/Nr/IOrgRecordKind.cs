@@ -74,7 +74,7 @@ public interface IOrgRecordKind<TRecord> where TRecord : class, IClassifiableRec
 
     OrgPicture Picture(TRecord record, IReadOnlyList<SectionLink> links, OrgRecordData data, bool partner);
 
-    OrgHeadFacts Facts(TRecord record, OrgPicture picture, OrgRecordData data, IReadOnlyList<string> leads, bool partner);
+    OrgHeadFacts Facts(TRecord record, OrgPicture picture, OrgRecordData data, IReadOnlyList<NamedAgent> leads, bool partner);
 
     Dictionary<string, int> Counts(OrgPicture picture, OrgRecordData data, IReadOnlyList<ClassificationHistory>? history,
         IReadOnlyList<SectionLink> links);
@@ -87,8 +87,8 @@ public interface IOrgRecordKind<TRecord> where TRecord : class, IClassifiableRec
 
     Task<List<OrgAgent>> GetAgentsAsync(string id, CancellationToken cancellationToken);
 
-    /// <summary>Codenames of the investigation leads.</summary>
-    Task<List<string>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken);
+    /// <summary>The investigation leads.</summary>
+    Task<List<NamedAgent>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken);
 
     Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope,
         CancellationToken cancellationToken);

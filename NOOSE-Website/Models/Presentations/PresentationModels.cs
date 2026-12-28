@@ -75,4 +75,5 @@ public sealed record PresentationFileItem(
     string? SourceId,
     DateTime ImportedAt,
     string ImportedByCodename,
-    int SlideCount);
+    int SlideCount,
+    string? ImportedById = null);

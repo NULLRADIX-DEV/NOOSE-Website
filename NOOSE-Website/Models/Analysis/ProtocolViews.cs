@@ -67,7 +67,7 @@ public static class ProtocolViews
         return new RowView($"{row.Id}", href, AuditEntityDisplay.Label(row.EntityType), AuditActionDisplay.Name(row.Action), RecordEntries.Plain(what, PlaceLimit) ?? actor, null,
             $"{local:HH:mm}", false, ChronicleViews.DayName(local, today), AnalysisScenes.Turn(fields.Count),
             new PreviewView(ChronicleViews.Changes(fields) ?? "Ohne einzelne Felder.", null,
-                [("Wer", actor), ("Wann", local.ToString("dd.MM.yyyy HH:mm:ss")), ("Aktion", AuditActionDisplay.Name(row.Action))]));
+                [("Wer", actor), ("Wann", local.ToString("dd.MM.yyyy HH:mm:ss")), ("Aktion", AuditActionDisplay.Name(row.Action))]) { Agents = NamedAgent.Of(row.AgentId, row.AgentName) });
     }
 
     public static RowView View(AuditAccessRow row, AccessTowers towers, DateTime today, IReadOnlyDictionary<string, string> realNames, string href)
@@ -77,7 +77,7 @@ public static class ProtocolViews
         var label = AuditEntityDisplay.Label(row.EntityType);
         return new RowView($"{row.Id}", href, actor, null, $"hat {label} geöffnet", null, $"{local:HH:mm}", false, ChronicleViews.DayName(local, today),
             towers.SceneOf(row, local.Hour), new PreviewView("Jede Säule ist ein Agent, von oben nach unten die Stunden des Tages.", null,
-                [("Wer", actor), ("Akte", label), ("Wann", local.ToString("dd.MM.yyyy HH:mm:ss"))]));
+                [("Wer", actor), ("Akte", label), ("Wann", local.ToString("dd.MM.yyyy HH:mm:ss"))]) { Agents = NamedAgent.Of(row.AgentId, row.AgentName) });
     }
 
     private static bool Holds(string? word, params string?[] texts)

@@ -12,7 +12,8 @@ public record PingInput(string Subject, string? Location, Division? Target, Date
 /// <summary>One alarm in the list and the banner, with its answer counts.</summary>
 public record EmergencyAlarmSummary(string Id, string Situation, Division? Target, string TriggeredByName,
     DateTime TriggeredAt, bool IsOpen, int Coming, int NotComing, int Open, string? OperationId, bool IsEmergency,
-    EmergencyAlarmKind Kind = EmergencyAlarmKind.Alarm, DateTime? ScheduledAt = null, bool IsClassified = false);
+    EmergencyAlarmKind Kind = EmergencyAlarmKind.Alarm, DateTime? ScheduledAt = null, bool IsClassified = false,
+    string? TriggeredById = null);
 
 /// <summary>One recipient and their answer; null = still open.</summary>
 public record EmergencyAlarmRow(string AgentId, string Codename, EmergencyAlarmAnswer? Answer, DateTime? AnsweredAt);

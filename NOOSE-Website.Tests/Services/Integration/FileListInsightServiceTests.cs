@@ -94,6 +94,7 @@ public sealed class FileListInsightServiceTests
 
         Assert.Equal(shown ? "Waffen im Hafen." : null, row.Summary);
         Assert.Null(row.Lead);
+        Assert.Empty(row.Leads);
         Assert.Null(row.Urgent);
         Assert.Empty(row.Stations);
     }

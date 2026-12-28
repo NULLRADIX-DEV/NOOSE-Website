@@ -92,7 +92,7 @@
         => data.Recency is { } settings ? FactionFreshness.For(record, settings, !partner, DateTime.UtcNow) : null;
 
     // leaves out what the viewer's sections hide
-    public OrgHeadFacts Facts(Faction record, OrgPicture picture, OrgRecordData data, IReadOnlyList<string> leads, bool partner)
+    public OrgHeadFacts Facts(Faction record, OrgPicture picture, OrgRecordData data, IReadOnlyList<NamedAgent> leads, bool partner)
     {
         var shown = (FactionPicture)picture;
         return FactionFacts.Choose(new FactionFactInput
@@ -131,9 +131,9 @@
     public async Task<List<OrgAgent>> GetAgentsAsync(string id, CancellationToken cancellationToken)
         => FactionEntries.Agents(await FactionService.GetAgentsAsync(id, cancellationToken));
 
-    public async Task<List<string>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+    public async Task<List<NamedAgent>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
         => (await FactionService.GetInvestigationLeadAsync(id, scope, cancellationToken))
-            .Select(a => a.Agent?.Codename ?? "?").ToList();
+            .Select(a => NamedAgent.From(a.AgentId, a.Agent)).ToList();
 
     public Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
         => FactionService.GetClassificationHistoryAsync(id, scope, cancellationToken);

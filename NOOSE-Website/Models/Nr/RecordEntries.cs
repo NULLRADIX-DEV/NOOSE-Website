@@ -78,7 +78,7 @@ public static class RecordEntries
                 string.Join(", ", new[] { TimelineCategoryDisplay.Name(e.Category), e.ActorName }
                     .Where(x => !string.IsNullOrWhiteSpace(x))),
                 Plain(e.Detail), Scene.LocalAddress(e.Href),
-                Scene: Path(dates, i)))
+                Scene: Path(dates, i)) { Agents = NamedAgent.Of(e.ActorId, e.ActorName) })
             .ToList();
     }
 
@@ -101,7 +101,7 @@ public static class RecordEntries
         {
             var (title, rest) = NoteText.Plain(c.Text);
             return new EntryView(title.Length == 0 && rest is null ? "Notiz" : title, Date(c.CreatedAt), c.AuthorName,
-                Plain(rest), Scene: Scenes.Scenes.Figure("schrift"));
+                Plain(rest), Scene: Scenes.Scenes.Figure("schrift")) { Agents = NamedAgent.Of(c.CreatedById, c.AuthorName) };
         }).ToList();
 
     public static List<EntryView> Followups(IReadOnlyList<FollowupItem> items)
@@ -110,7 +110,7 @@ public static class RecordEntries
             var (title, rest) = NoteText.Plain(w.Note);
             return new EntryView(title.Length == 0 && rest is null ? "Wiedervorlage" : title, Date(w.DueAt),
                 w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(rest),
-                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder"));
+                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder")) { Agents = NamedAgent.Of(w.ResponsibleAgentId, w.ResponsibleCodename) };
         }).ToList();
 
     public static List<EntryView> Sources(IReadOnlyList<Source> sources)

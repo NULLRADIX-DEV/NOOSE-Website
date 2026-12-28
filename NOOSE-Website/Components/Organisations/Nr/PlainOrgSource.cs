@@ -82,7 +82,7 @@ public abstract class PlainOrgSource<TRecord, TField>
 
     public abstract Task<List<OrgAgent>> GetAgentsAsync(string id, CancellationToken cancellationToken);
 
-    public abstract Task<List<string>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken);
+    public abstract Task<List<NamedAgent>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken);
 
     public abstract Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope,
         CancellationToken cancellationToken);

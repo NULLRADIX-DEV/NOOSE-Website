@@ -12,8 +12,8 @@ public sealed record OperationFactInput
     public DateTime? End { get; init; }
     public string? Place { get; init; }
 
-    /// <summary>Codenames of the investigation leads.</summary>
-    public IReadOnlyList<string> Leads { get; init; } = [];
+    /// <summary>The investigation leads.</summary>
+    public IReadOnlyList<NamedAgent> Leads { get; init; } = [];
 
     public DocumentClassification Secrecy { get; init; } = DocumentClassification.None;
     public Classification Classification { get; init; } = Classification.Unknown;
@@ -71,7 +71,7 @@ public static class OperationFacts
         yield return new FactView("Beginn", Moment(input.Start) ?? Open);
         yield return new FactView("Ende", Moment(input.End) ?? Open);
         yield return new FactView("Ort", input.Place);
-        yield return new FactView("Leitung", input.Leads.Count == 0 ? null : string.Join(", ", input.Leads));
+        yield return FactView.Of("Leitung", input.Leads);
         yield return new FactView("Freigabe", input.Secrecy != DocumentClassification.None
             ? DocumentClassificationDisplay.ChipLabel(input.Secrecy)
             : input.IsPartner ? null : Open);

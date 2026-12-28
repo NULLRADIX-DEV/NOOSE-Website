@@ -47,7 +47,10 @@ public sealed record PublicFactionProfileEdit(
     HazardLevel HazardLevel,
     DateTime? PublishedAt,
     string? PublishedByName,
-    DateTime? ModifiedAt);
+    DateTime? ModifiedAt)
+{
+    public string? PublishedById { get; init; }
+}
 
 /// <summary>The one profile an author is editing, HTML included.</summary>
 public sealed record PublicFactionProfileDraft(

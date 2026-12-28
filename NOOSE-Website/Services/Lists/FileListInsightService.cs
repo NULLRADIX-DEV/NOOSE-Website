@@ -43,7 +43,7 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             : null;
         bool Shows(string id, string tab) => tabs is null || (tabs.TryGetValue(id, out var shown) && (shown is null || shown.Contains(tab)));
 
-        ILookup<string, string>? leads = null;
+        ILookup<string, NamedAgent>? leads = null;
         ILookup<string, DateTime>? followups = null;
         ILookup<string, DateTime>? tasks = null;
         if (!scope.IsPartner)
@@ -52,9 +52,9 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             {
                 leads = (await db.CaseAgents.AsNoTracking()
                         .Where(a => found.Contains(a.CaseId) && a.IsCaseLead)
-                        .Select(a => new { a.CaseId, a.Agent!.Codename })
+                        .Select(a => new { a.CaseId, a.AgentId, a.Agent!.Codename })
                         .ToListAsync(cancellationToken))
-                    .ToLookup(a => a.CaseId, a => a.Codename);
+                    .ToLookup(a => a.CaseId, a => new NamedAgent(a.AgentId, a.Codename));
                 followups = (await db.Followups.AsNoTracking()
                         .Where(f => f.EntityType == entityType && found.Contains(f.EntityId) && !f.Done && f.DueAt <= now)
                         .Select(f => new { f.EntityId, f.DueAt })
@@ -99,13 +99,16 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             var urgent = due.Count > 0 ? UrgencyRules.FollowupDue(due.Min(), now)
                 : late.Count > 0 ? UrgencyRules.TaskDue(late.Min(), now)
                 : null;
-            var lead = leads is null ? null : string.Join(", ", leads[r.Id].Order(StringComparer.OrdinalIgnoreCase).Take(3));
+            var lead = leads is null ? [] : leads[r.Id].OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Take(3).ToList();
             return new FileRowExtras(
                 texts ? ListWording.Summary(r.First) ?? ListWording.Summary(r.Second) : null,
-                lead,
+                leads is null ? null : string.Join(", ", lead.Select(a => a.Name)),
                 urgent,
                 photos?.GetValueOrDefault(r.Id),
-                stations is not null && Shows(r.Id, "stationen") ? stations.GetValueOrDefault(r.Id) ?? [] : []);
+                stations is not null && Shows(r.Id, "stationen") ? stations.GetValueOrDefault(r.Id) ?? [] : [])
+            {
+                Leads = lead,
+            };
         });
     }
 

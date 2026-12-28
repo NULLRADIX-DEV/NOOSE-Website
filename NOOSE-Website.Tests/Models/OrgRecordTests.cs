@@ -112,7 +112,7 @@ public sealed class OrgRecordTests
     {
         var facts = OrgFacts.Choose(new OrgFactInput
         {
-            Classification = Classification.SuspicionCase, Members = 4, Estimated = 8, Leads = ["Habicht"],
+            Classification = Classification.SuspicionCase, Members = 4, Estimated = 8, Leads = [new("a1", "Habicht")],
             Freshness = new OrgFreshness(RecencyLevel.Fresh, Now), Archived = true,
         }, Now);
 

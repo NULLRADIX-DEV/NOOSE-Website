@@ -81,6 +81,7 @@ public class AnnouncementService(
                 AcknowledgmentDueAt = r.AcknowledgmentDueAt,
                 CreatedAt = r.CreatedAt,
                 CreatorCodename = r.CreatedById is not null && creatorNames.TryGetValue(r.CreatedById, out var cn) ? cn : null,
+                CreatorId = r.CreatedById,
                 MustAcknowledge = my is { AcknowledgedAt: null },
                 AlreadyAcknowledged = my is { AcknowledgedAt: not null },
                 AcknowledgedCount = all.Count(x => x.AcknowledgedAt != null),
@@ -150,6 +151,7 @@ public class AnnouncementService(
             AcknowledgmentDueAt = a.AcknowledgmentDueAt,
             CreatedAt = a.CreatedAt,
             CreatorCodename = creatorCodename,
+            CreatorId = a.CreatedById,
             MustAcknowledge = my is { AcknowledgedAt: null },
             AlreadyAcknowledged = my is { AcknowledgedAt: not null },
             AcknowledgedCount = allAck.Count(x => x.AcknowledgedAt != null),
@@ -164,7 +166,7 @@ public class AnnouncementService(
                 ? allAck
                     .OrderBy(x => x.AcknowledgedAt == null ? 0 : 1)
                     .ThenBy(x => x.Codename)
-                    .Select(x => new AcknowledgmentRow(x.Codename, x.AcknowledgedAt))
+                    .Select(x => new AcknowledgmentRow(x.Codename, x.AcknowledgedAt, x.AgentId))
                     .ToList()
                 : Array.Empty<AcknowledgmentRow>(),
         };

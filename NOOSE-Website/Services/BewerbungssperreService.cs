@@ -158,7 +158,8 @@ public class BewerbungssperreService(IDbContextFactory<AppDbContext> dbFactory) 
         => db.Users.Where(u => u.Id == agentId).Select(u => u.DiscordId).FirstOrDefaultAsync(cancellationToken);
 
     private static BewerbungssperreInfo Map(Bewerbungssperre s)
-        => new(s.Id, s.AgentId, s.DiscordId, s.ApplicantName, s.BewerbungId, s.IsBlacklist, s.BannedUntil, s.Reason, s.CreatedAt, s.CreatedByName);
+        => new(s.Id, s.AgentId, s.DiscordId, s.ApplicantName, s.BewerbungId, s.IsBlacklist, s.BannedUntil, s.Reason, s.CreatedAt, s.CreatedByName,
+            s.CreatedById);
 
     private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

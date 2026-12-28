@@ -83,7 +83,7 @@ public static class NoticeListRules
                 : string.Empty),
             ("Kopfgeld", row.Bounty > 0 ? $"{row.Bounty:N0} $" : string.Empty),
             ("Aufrufe", row.ViewCount > 0 ? $"{row.ViewCount}" : string.Empty),
-        ]);
+        ]) { Agents = NamedAgent.Of(row.PublishedById, row.PublishedByName) };
         return new RowView(row.Id, WantedPages.Entry(WantedPages.Notices, row.Id), row.DisplayName,
             PublicWantedKindDisplay.Name(row.Kind), numbers, LevelView.From(row.HazardLevel),
             PublicWantedStatusDisplay.Name(row.Status), row.Status == PublicWantedStatus.Beantragt,
@@ -124,7 +124,7 @@ public static class ProfileListRules
             ("Veröffentlicht", row.PublishedAt is { } at
                 ? string.Join(", ", new[] { MonthWords.Moment(at), row.PublishedByName }.Where(x => !string.IsNullOrWhiteSpace(x)))
                 : string.Empty),
-        ]);
+        ]) { Agents = NamedAgent.Of(row.PublishedById, row.PublishedByName) };
         return new RowView(row.Id, $"/fraktionen/{Uri.EscapeDataString(row.FactionId)}?tab=oeffentlich", row.DisplayName,
             PublicFactionStandingDisplay.Name(row.Standing), row.FactionCaseNumber ?? string.Empty, LevelView.From(row.HazardLevel),
             PublicProfileStatusDisplay.Name(row.Status), false, null, Scenes.Scenes.Group(null), preview);

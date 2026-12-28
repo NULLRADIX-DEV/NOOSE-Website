@@ -38,6 +38,7 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
                 p.Look,
                 p.IsWanted,
                 Reference = p.ModifiedAt ?? p.CreatedAt,
+                p.KeeperId,
                 Keeper = db.Users.Where(u => u.Id == p.KeeperId).Select(u => u.Codename).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
@@ -75,7 +76,10 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
                 scope.IsPartner || string.IsNullOrWhiteSpace(r.Keeper) ? null : r.Keeper,
                 r.IsWanted && Shows(r.Id, "einstufung"),
                 urgent.GetValueOrDefault(r.Id),
-                profile ? PersonLook.Parse(r.Look) : null);
+                profile ? PersonLook.Parse(r.Look) : null)
+            {
+                KeeperId = scope.IsPartner || string.IsNullOrWhiteSpace(r.Keeper) ? null : r.KeeperId,
+            };
         });
     }
 

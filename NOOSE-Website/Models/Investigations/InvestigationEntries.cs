@@ -120,7 +120,7 @@ public static class InvestigationEntries
         var who = task.AssigneeName is { } name ? $"Zuständig: {name}" : "Niemand zugewiesen";
         return new EntryView(Text(task.Text) ?? "Aufgabe", state, who,
             Href: InvestigationSections.Address(detail.Id, InvestigationTabs.Tasks, task.Id),
-            Urgent: Overdue(task, nowUtc), Scene: Scenes.Scenes.Lines(detail.Tasks.Count, index));
+            Urgent: Overdue(task, nowUtc), Scene: Scenes.Scenes.Lines(detail.Tasks.Count, index)) { Agents = NamedAgent.Of(task.AssigneeId, task.AssigneeName) };
     }
 
     public static List<EntryView> Tasks(InvestigationDetail detail, DateTime nowUtc)
@@ -129,7 +129,7 @@ public static class InvestigationEntries
     public static List<EntryView> Notes(InvestigationDetail detail)
         => detail.Notes.Select(n => new EntryView(n.AuthorName ?? "Notiz", Moment(n.CreatedAt), More: Text(n.Text),
                 Href: InvestigationSections.Address(detail.Id, InvestigationTabs.Notes, n.Id),
-                Scene: Scenes.Scenes.Figure("schrift")))
+                Scene: Scenes.Scenes.Figure("schrift")) { Agents = NamedAgent.Of(n.AuthorId, n.AuthorName) })
             .ToList();
 
     public static string RoleName(InvestigationParticipantView p) => p.IsUnit ? "Einheit" : InvestigationDisplay.Name(p.Role);

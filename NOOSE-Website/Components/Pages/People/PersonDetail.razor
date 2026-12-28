@@ -244,6 +244,7 @@ else
             SeenAt = sighting?.Obs.Start,
             SeenPlace = sighting?.Obs.Location,
             Keeper = keeper,
+            Keepers = [.. NamedAgent.Of(_data.Keepers?.KeeperId, _data.Keepers?.KeeperCodename), .. NamedAgent.Of(_data.Keepers?.DeputyId, _data.Keepers?.DeputyCodename)],
             ChangedAt = person.ModifiedAt ?? person.CreatedAt,
             Stale = _data.Recency == RecencyLevel.Stale && !RecencyAssessment.NeverAges(person.AgingDisabled, person.IsArchived),
             Archived = person.IsArchived,

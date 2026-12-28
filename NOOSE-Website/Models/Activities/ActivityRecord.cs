@@ -86,7 +86,7 @@ public static class ActivityRecord
                 ("Wann", MonthWords.Moment(row.ActivityDate)),
                 ("Agent", Owner(row.OwnerName)),
                 ("Akten", string.Join(", ", row.Orgs.Select(o => o.DisplayName))),
-            ]));
+            ]) { Agents = NamedAgent.Of(row.OwnerId, row.OwnerName) });
 
     /// <summary>The web of its factions and groups; a written page without any.</summary>
     private static Scenes.Scene Picture(IReadOnlyList<AgentActivityOrgRef> orgs, int current)
@@ -125,7 +125,7 @@ public static class ActivityRecord
     public static IReadOnlyList<FactView> Facts(AgentActivityDetailView view)
         =>
         [
-            new("Agent", Owner(view.OwnerName)),
+            new("Agent", Owner(view.OwnerName)) { Agents = NamedAgent.Of(view.Activity.CreatedById, view.OwnerName) },
             new("Wann", MonthWords.Moment(view.Activity.ActivityDate)),
             new("Art", view.Activity.Kind),
         ];

@@ -281,7 +281,7 @@ public static class StaffRecord
                 Way(Modules), !loaded || data.Modules.Count == 0 ? null
                     : open.Count == 0 ? "Alle Module sind geschafft." : $"{NumberWords.Start(NumberWords.Count(open.Count, "ein Modul", "Module"))} {NumberWords.Verb(open.Count, "ist", "sind")} noch offen."),
             new("ehrungen", "Ehrungen", "Wofür gab es eine Ehrung?", Scenes.Scenes.Figure("schild"), loaded
-                    ? awards.Take(OverviewTopics.RowLimit).Select(a => new EntryView(a.DecorationName, StaffRows.Date(a.AwardedOn), a.AwardedByName, a.Citation, Scene: Scenes.Scenes.Figure("schild"))).ToList()
+                    ? awards.Take(OverviewTopics.RowLimit).Select(a => new EntryView(a.DecorationName, StaffRows.Date(a.AwardedOn), a.AwardedByName, a.Citation, Scene: Scenes.Scenes.Figure("schild")) { Agents = NamedAgent.Of(a.AwardedById, a.AwardedByName) }).ToList()
                     : null, "Noch keine Ehrung.", Way(Awards)),
             // the facts that have no room on top
             new("stand", "Eckdaten", "Wer ist das?", StaffWords.Picture(agent), loaded ? [] : null, string.Empty, []),
@@ -293,14 +293,14 @@ public static class StaffRecord
     {
         var events = new List<(DateTime At, EntryView Entry)>();
         events.AddRange(data.Ranks.Select(r => (r.Timestamp, new EntryView(RankWords(r), null, r.ActorName, RecordEntries.Plain(r.Reason)))));
-        events.AddRange(data.Awards.Where(a => !a.IsRevoked).Select(a => (a.AwardedOn, new EntryView($"Geehrt: {a.DecorationName}", null, a.AwardedByName, a.Citation))));
+        events.AddRange(data.Awards.Where(a => !a.IsRevoked).Select(a => (a.AwardedOn, new EntryView($"Geehrt: {a.DecorationName}", null, a.AwardedByName, a.Citation) { Agents = NamedAgent.Of(a.AwardedById, a.AwardedByName) })));
         events.AddRange(data.Modules.Where(m => m.CompletedAt is not null)
-            .Select(m => (m.CompletedAt!.Value, new EntryView($"Modul geschafft: {m.Module.Name}", null, m.CompleterName))));
+            .Select(m => (m.CompletedAt!.Value, new EntryView($"Modul geschafft: {m.Module.Name}", null, m.CompleterName) { Agents = NamedAgent.Of(m.CompleterId, m.CompleterName) })));
         events.AddRange(data.Notes.Select((n, i) => (n.EntryDate.ToUniversalTime(), new EntryView($"Vermerk: {n.ArtLabel}", null, n.AuthorName,
-            i < data.NoteWords.Count ? data.NoteWords[i] : null))));
+            i < data.NoteWords.Count ? data.NoteWords[i] : null) { Agents = NamedAgent.Of(n.CreatedById, n.AuthorName) })));
         if (access.Evaluations && data.Evaluations is { } evaluations)
         {
-            events.AddRange(evaluations.Select(e => (e.EntryDate.ToUniversalTime(), new EntryView($"Beurteilt mit {EvaluationGradeDisplay.Word(e.Grade)}", null, e.AuthorName))));
+            events.AddRange(evaluations.Select(e => (e.EntryDate.ToUniversalTime(), new EntryView($"Beurteilt mit {EvaluationGradeDisplay.Word(e.Grade)}", null, e.AuthorName) { Agents = NamedAgent.Of(e.CreatedById, e.AuthorName) })));
         }
         var shown = events.OrderByDescending(e => e.At).Take(OverviewTopics.RowLimit).ToList();
         var dates = shown.Select(e => MonthWords.Local(e.At).ToString("dd.MM.yy", CultureInfo.InvariantCulture)).ToList();

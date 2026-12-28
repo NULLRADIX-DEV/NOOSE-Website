@@ -68,7 +68,7 @@ public static class ApplicationProcess
             $"Erstellt von {(string.IsNullOrWhiteSpace(ban.CreatedByName) ? "unbekannt" : ban.CreatedByName)}",
             ban.Reason,
             string.IsNullOrWhiteSpace(ban.BewerbungId) ? null : $"/bewerbungen/{ban.BewerbungId}",
-            ban.IsBlacklist, Bans);
+            ban.IsBlacklist, Bans) { Agents = NamedAgent.Of(ban.CreatedById, ban.CreatedByName) };
 
     public static EntryView Template(DocumentTemplate template)
         => new(template.Name, template.IsActive ? "Aktiv" : "Inaktiv", template.Description,

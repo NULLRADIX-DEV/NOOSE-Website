@@ -93,7 +93,7 @@ public sealed class FactionRecordTests
         var input = new FactionFactInput
         {
             ShowsHazard = true, Score = 62, Classification = Classification.SuspicionCase, Members = 4, Estimated = 120,
-            Leads = ["Habicht"], Bad = true, Colour = "#F9A825", Radio = "12.4", IssuingTimes = "20 Uhr",
+            Leads = [new("a1", "Habicht")], Bad = true, Colour = "#F9A825", Radio = "12.4", IssuingTimes = "20 Uhr",
         };
 
         var facts = FactionFacts.Choose(input, Now).Facts;

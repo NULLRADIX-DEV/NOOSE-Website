@@ -113,7 +113,7 @@ public static class CashWords
         {
             Shown = Money.Signed(row.Delta),
             Preview = new PreviewView(Title(b), null,
-                [("Danach in der Kasse", Money.Format(row.BalanceAfter)), ("Art", KassenBuchungArtDisplay.Name(b.Kind)), ("Gebucht von", row.BookedByCodename)]),
+                [("Danach in der Kasse", Money.Format(row.BalanceAfter)), ("Art", KassenBuchungArtDisplay.Name(b.Kind)), ("Gebucht von", row.BookedByCodename)]) { Agents = NamedAgent.Of(b.BookedById, row.BookedByCodename) },
             Also = row.FinancingRequestId is { } request ? ("Antrag", $"/finanzierungen/{request}") : null,
         };
     }

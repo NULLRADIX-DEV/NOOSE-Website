@@ -14,8 +14,8 @@ public sealed class CaseRecordData : FileRecordData
 {
     public IReadOnlyList<OrgAgent>? Agents { get; set; }
 
-    /// <summary>Codenames of the case leads.</summary>
-    public IReadOnlyList<string>? Leads { get; set; }
+    /// <summary>The case leads.</summary>
+    public IReadOnlyList<NamedAgent>? Leads { get; set; }
 }
 
 /// <summary>What facts, pictures and the search of a case may be made of: only what the viewer's sections show.</summary>
@@ -112,7 +112,7 @@ public static class CaseFacts
         // partners never learn who leads or how much is in it
         if (!partner)
         {
-            yield return new FactView("Fallführer", data.Leads is { Count: > 0 } leads ? string.Join(", ", leads) : null);
+            yield return FactView.Of("Fallführer", data.Leads ?? []);
             yield return new FactView("Akten", picture.Content is { } content ? $"{content.Count}" : null);
         }
         yield return new FactView("Eröffnet", RecordEntries.Date(record.CreatedAt));

@@ -62,7 +62,7 @@ public sealed class ApplicationPicture
         => FactSelection.Take(
         [
             new("Schritt", ApplicationSteps.Word(_b.Status), _b.Status == BewerbungStatus.Abgelehnt),
-            new("Bearbeitung", string.IsNullOrWhiteSpace(_b.AssignedAgentName) ? "Niemand" : _b.AssignedAgentName),
+            FactView.Agent("Bearbeitung", _b.AssignedAgentId, _b.AssignedAgentName, "Niemand"),
             new("Eingang", ListWording.Day(_b.SubmittedAt, now)),
             new("Sicherheit", Security, _b.SecurityCheckPassed == false),
             new("Test", TestWord(_b.Kind, attempts, now)),

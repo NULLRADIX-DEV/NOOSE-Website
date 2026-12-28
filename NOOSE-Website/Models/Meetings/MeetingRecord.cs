@@ -269,7 +269,7 @@ public static class MeetingRecord
             .OrderBy(x => x.row.Status == (ahead ? MeetingAttendanceStatus.SignedOff : MeetingAttendanceStatus.Present) ? 0
                 : x.row.Status == MeetingAttendanceStatus.Missing ? 1 : 2)
             .Select(x => new EntryView(x.row.Codename, ahead && x.row.Status == MeetingAttendanceStatus.Open ? "Erwartet" : MeetingAttendanceStatusDisplay.Name(x.row.Status),
-                x.row.Rank is { } rank ? RankDisplay.Name(rank) : null, Scene: Table(rows, x.i)))
+                x.row.Rank is { } rank ? RankDisplay.Name(rank) : null, Scene: Table(rows, x.i)) { Agents = [new(x.row.AgentId, x.row.Codename)] })
             .ToList();
 
     /// <summary>The rows of one state, by name.</summary>
@@ -319,6 +319,6 @@ public static class MeetingRecord
                 MeetingMeasureKindDisplay.Name(measure.Kind), measure.ResponsibleCodename,
                 measure is { Done: false, DueAt: { } until } ? $"bis {WhenWords.Short(until)}" : null,
             }.Where(p => !string.IsNullOrWhiteSpace(p))),
-            Href: measure.Href, Urgent: late);
+            Href: measure.Href, Urgent: late) { Agents = measure.Responsible };
     }
 }
