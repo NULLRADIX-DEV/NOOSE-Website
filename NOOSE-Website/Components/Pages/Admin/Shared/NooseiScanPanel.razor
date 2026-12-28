@@ -1,0 +1,42 @@
+@* Reading items out of screenshots, with a limit of its own; shown to the AI owner only. *@
+@inherits SettingsSection
+@using NOOSE_Website.Models.Llm
+@inject IInventoryScanBudget Scans
+
+@if (!Loaded)
+{
+    <BlankLines Count="3" />
+}
+else if (User.IsAiOwner())
+{
+    <p class="lead">FIBI liest Gegenstände aus Screenshots. Das kostet die Agenten kein Kontingent und zählt nicht ins Geschenk.</p>
+    <SwitchRow Label="Auslesen" @bind-Value="_enabled" Disabled="!_mayEdit" />
+    <SettingsNumber TValue="decimal" Id="g-inventar" Label="Grenze für alle in $ im Monat" @bind-Value="_monthly" Min="0" Max="@InventoryScanSettings.MaxMonthlyUsd" Disabled="!_mayEdit" />
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" />
+}
+
+@code {
+    private bool _mayEdit;
+    private bool _enabled;
+    private decimal _monthly;
+
+    protected override string State => Shape(_enabled, _monthly);
+
+    protected override Task PrepareAsync()
+    {
+        _mayEdit = User.IsAiOwner() && User.MayWrite();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ReadAsync()
+    {
+        if (!User.IsAiOwner())
+        {
+            return;
+        }
+        var scan = await Scans.GetEditableAsync();
+        (_enabled, _monthly) = (scan.Enabled, scan.MonthlyUsd);
+    }
+
+    private Task SaveAsync() => RunAsync(() => Scans.SaveAsync(new InventoryScanSettings { Enabled = _enabled, MonthlyUsd = _monthly }, User), "Auslesen gespeichert.");
+}

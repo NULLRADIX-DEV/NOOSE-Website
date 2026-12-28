@@ -1,43 +1,38 @@
 @using NOOSE_Website.Models.Llm
 
-<MudDialog>
-    <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            Korrektur für <b>@Status.Codename</b> in @Status.PeriodLabel.
-            Positiv stockt auf, negativ bucht ab. Aktueller Rest: @Status.Remaining.ToString("N0") Token.
-        </MudText>
-        <MudNumericField T="long" @bind-Value="_tokens" Step="1000" Label="Korrektur"
-                         Variant="Variant.Outlined" Margin="Margin.Dense"
-                         Adornment="Adornment.End" AdornmentText="Token" />
-        <MudTextField @bind-Value="_reason" Label="Begründung" Lines="2" Variant="Variant.Outlined"
-                      Margin="Margin.Dense" Class="mt-3" Immediate="true" />
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Confirm"
-                   Disabled="@(_tokens == 0 || string.IsNullOrWhiteSpace(_reason))">Buchen</MudButton>
-    </DialogActions>
-</MudDialog>
+@* A correction of this week's quota: more or less, with a reason. *@
+<FormSheet Title="@($"Kontingent von {Status.Codename} korrigieren")" Hint="@($"{Status.PeriodLabel}, übrig sind {Status.Remaining:N0} Token. Eine negative Zahl bucht ab.")" Verb="Buchen" Save="SaveAsync"
+           Dirty="@(_reason.Length > 0)">
+    <label class="zeig" for="kt-menge">Token</label>
+    <NumberInput TValue="long" Id="kt-menge" @bind-Value="_tokens" Step="1000" />
+    <label class="zeig" for="kt-grund">Warum?</label>
+    <textarea class="feld" id="kt-grund" rows="2" @bind="_reason" @bind:event="oninput"></textarea>
+    @if (_error)
+    {
+        <p class="muted" role="alert">Es braucht eine Zahl und einen Grund.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter, EditorRequired] public LlmQuotaStatus Status { get; set; } = default!;
 
-    public readonly record struct Choice(long Tokens, string Reason);
+    /// <summary>Books tokens with a reason; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<long, string, Task<bool>> Run { get; set; } = default!;
 
     private long _tokens = 5_000;
-    private string? _reason;
+    private string _reason = string.Empty;
+    private bool _error;
 
-    private void Confirm() => MudDialog.Close(DialogResult.Ok(new Choice(_tokens, _reason!.Trim())));
-
-    private void Cancel() => MudDialog.Cancel();
-
-    public static async Task<Choice?> ShowAsync(IDialogService dialogs, LlmQuotaStatus status)
+    private async Task<bool> SaveAsync()
     {
-        var parameters = new DialogParameters<LlmQuotaTopUpDialog> { { x => x.Status, status } };
-        var reference = await dialogs.ShowAsync<LlmQuotaTopUpDialog>("KI-Kontingent korrigieren", parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: Choice choice } ? choice : null;
+        _error = _tokens == 0 || string.IsNullOrWhiteSpace(_reason);
+        return !_error && await Run(_tokens, _reason.Trim());
     }
+
+    public static Task ShowAsync(IDialogService dialogs, LlmQuotaStatus status, Func<long, string, Task<bool>> run)
+        => dialogs.ShowAsync<LlmQuotaTopUpDialog>(null, new DialogParameters<LlmQuotaTopUpDialog>
+        {
+            { x => x.Status, status },
+            { x => x.Run, run },
+        }, FormSheet.Options);
 }

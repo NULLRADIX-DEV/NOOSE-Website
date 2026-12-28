@@ -1,119 +1,88 @@
+@* Whether FIBI runs and with what; deploy configuration, only read here. *@
+@inherits SettingsSection
 @using Microsoft.Extensions.Options
 @using NOOSE_Website.Models.Llm
 @inject IOptions<LlmOptions> Options
 @inject INooseiProviderService Providers
 
-@{
-    var o = Options.Value;
-}
-
-@if (!o.IsConfigured)
-{
-    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
-        FIBI ist nicht einsatzbereit. Endpoint, Modell und Schlüssel kommen aus den User Secrets bzw. den
-        Umgebungsvariablen (<code>Llm__ApiKey</code>, <code>Llm__Model</code>, für DeepSeek
-        <code>Llm__DeepSeek__ApiKey</code>) — nicht aus der Datenbank.
-    </MudAlert>
-}
-else
-{
-    <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">
-        FIBI ist einsatzbereit — über @LlmProviderDisplay.Name(_active).
-    </MudAlert>
-}
-
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Diese Werte sind Deploy-Konfiguration und hier bewusst nur lesbar — der Schlüssel darf die Datenbank nie sehen.
-    Die einzige Stelle der Seite, an der das technische Modell überhaupt genannt wird.
-    Welcher Anbieter genutzt wird, steht unter <i>Anbieter</i>.
-</MudText>
-
-@foreach (var provider in LlmProviderDisplay.All)
-{
-    <MudText Typo="Typo.subtitle2" Class="mb-2">
-        <MudIcon Icon="@LlmProviderDisplay.Icon(provider)" Size="Size.Small" Class="mr-1" />
-        @LlmProviderDisplay.Name(provider)
-        @if (provider == _active)
+<SettingsFrame Of="this" Slug="noosei" Heading="Läuft FIBI?" Help="About" HelpTitle="Warum lässt sich das nicht ändern?"
+               Scene="@SettingsScenes.Desk([], [O.IsConfigured, O.Enabled, O.ToolsEnabled, O.AllowClassifiedEgress])"
+               Lead="@(O.IsConfigured ? $"Ja, über {LlmProviderDisplay.Name(_active)}." : "Nein, Adresse, Modell oder Schlüssel fehlen auf dem Server.")">
+    <SettingsTopics Topics="Topics" Context="topic">
+        @if (Enum.TryParse<LlmProvider>(topic, out var provider))
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2">aktiv</MudChip>
-        }
-    </MudText>
-    <MudSimpleTable Dense="true" Elevation="0" Class="mb-4">
-        <tbody>
-            @{
-                var fallback = o.ModelFor(provider, LlmFeature.Chat);
-                var standard = provider == LlmProvider.DeepSeek ? o.DeepSeek.Model : o.Model;
-            }
-            <tr><td style="width:260px;" class="ki-schluessel">Modell (Standard)</td><td class="ki-wert"><code>@(string.IsNullOrWhiteSpace(standard) ? "—" : standard)</code></td></tr>
-            @foreach (var feature in LlmFeatureDisplay.All)
-            {
-                var model = o.ModelFor(provider, feature);
-                @* only the overrides are worth a row; the rest is the default above *@
-                if (!string.Equals(model, standard, StringComparison.Ordinal))
+            <dl class="zeilen">
+                @foreach (var (label, value) in Facts(provider))
                 {
-                    <tr>
-                        <td>Modell · @LlmFeatureDisplay.Name(feature)</td>
-                        <td class="ki-wert"><code>@model</code></td>
-                    </tr>
+                    <div><dt>@label</dt><dd>@value</dd></div>
                 }
-            }
-            <tr><td>Endpoint</td><td class="mud-text-secondary">@Host(o.BaseUrlFor(provider))</td></tr>
-            <tr><td>Schlüssel hinterlegt</td><td>@(string.IsNullOrWhiteSpace(o.ApiKeyFor(provider)) ? "Nein" : "Ja")</td></tr>
-            @if (provider == LlmProvider.OpenRouter)
-            {
-                <tr>
-                    <td>Anbieter dahinter</td>
-                    <td class="mud-text-secondary">
-                        @(o.Providers.Count > 0 ? string.Join(", ", o.Providers) : $"automatisch ({o.ProviderSort})")
-                        @if (o.IgnoreProviders.Count > 0)
-                        {
-                            <text> · ausgeschlossen: @string.Join(", ", o.IgnoreProviders)</text>
-                        }
-                    </td>
-                </tr>
-            }
-            else
-            {
-                @* the token floor is the whole meter here, so a model without a price would be free *@
-                <tr>
-                    <td>Verbrauch gemessen über</td>
-                    <td class="mud-text-secondary">
-                        @(o.PriceFor(fallback) is null
-                            ? "Pauschale — für dieses Modell ist kein Preis hinterlegt"
-                            : "hinterlegten Modellpreis (DeepSeek meldet keine Kosten)")
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </MudSimpleTable>
-}
-
-<MudText Typo="Typo.subtitle2" Class="mb-2">Gemeinsam</MudText>
-<MudSimpleTable Dense="true" Elevation="0">
-    <tbody>
-        <tr><td style="width:260px;" class="ki-schluessel">Aktiv</td><td>@(o.Enabled ? "Ja" : "Nein")</td></tr>
-        <tr>
-            <td>Kurzbriefe zu eingestuften Inhalten nach außen</td>
-            <td>@(o.AllowClassifiedEgress ? "Erlaubt (im Rahmen der eigenen Sichtbarkeit)" : "Gesperrt")</td>
-        </tr>
-        <tr><td>Werkzeuge (Aktenzugriff)</td><td>@(o.ToolsEnabled ? $"An, max. {o.MaxToolRounds} Runden" : "Aus")</td></tr>
-        <tr><td>Strukturierte Ausgaben</td><td>@o.StructuredOutput</td></tr>
-        <tr>
-            <td>Zeitlimits</td>
-            <td class="mud-text-secondary">
-                @o.AttemptTimeoutSeconds s je Versuch · @o.TotalTimeoutSeconds s je Runde ·
-                @o.TurnTimeoutSeconds s je Anfrage · @o.Retries Wiederholungen
-            </td>
-        </tr>
-    </tbody>
-</MudSimpleTable>
+            </dl>
+        }
+        else
+        {
+            <dl class="zeilen">
+                <div><dt>Aktiv</dt><dd>@(O.Enabled ? "Ja" : "Nein")</dd></div>
+                <div><dt>Darf Akten lesen</dt><dd>@(O.ToolsEnabled ? $"Ja, höchstens {O.MaxToolRounds} Runden" : "Nein")</dd></div>
+                <div><dt>Kurzbriefe zu Eingestuftem nach außen</dt><dd>@(O.AllowClassifiedEgress ? "Erlaubt, im Rahmen der eigenen Sicht" : "Gesperrt")</dd></div>
+                <div><dt>Strukturierte Ausgaben</dt><dd>@O.StructuredOutput</dd></div>
+                <div><dt>Zeit je Versuch</dt><dd>@O.AttemptTimeoutSeconds s</dd></div>
+                <div><dt>Zeit je Runde</dt><dd>@O.TotalTimeoutSeconds s</dd></div>
+                <div><dt>Zeit je Anfrage</dt><dd>@O.TurnTimeoutSeconds s</dd></div>
+                <div><dt>Wiederholungen</dt><dd>@O.Retries</dd></div>
+            </dl>
+        }
+    </SettingsTopics>
+    <p class="weiter"><a href="/einstellungen?tab=ki-anbieter">Anbieter wechseln</a></p>
+</SettingsFrame>
 
 @code {
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics =
+        [("allgemein", "Allgemein"), .. LlmProviderDisplay.All.Select(p => (p.ToString(), LlmProviderDisplay.Name(p)))];
+
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Diese Werte kommen aus den User Secrets und den Umgebungsvariablen des Servers (Llm__ApiKey, Llm__Model, für DeepSeek Llm__DeepSeek__ApiKey), nicht aus der Datenbank. Der Schlüssel darf die Datenbank nie sehen.",
+        "Nur hier wird das technische Modell überhaupt genannt.",
+    ];
+
     private LlmProvider _active;
 
-    protected override async Task OnInitializedAsync()
-        => _active = (await Providers.GetStateAsync()).Active;
+    private LlmOptions O => Options.Value;
+
+    protected override async Task ReadAsync() => _active = (await Providers.GetStateAsync()).Active;
+
+    private IEnumerable<(string Label, string Value)> Facts(LlmProvider provider)
+    {
+        var standard = provider == LlmProvider.DeepSeek ? O.DeepSeek.Model : O.Model;
+        yield return ("Gerade aktiv", provider == _active ? "Ja" : "Nein");
+        yield return ("Schlüssel hinterlegt", string.IsNullOrWhiteSpace(O.ApiKeyFor(provider)) ? "Nein" : "Ja");
+        yield return ("Modell", string.IsNullOrWhiteSpace(standard) ? "Keins" : standard);
+        foreach (var feature in LlmFeatureDisplay.All)
+        {
+            // only the overrides are worth a row
+            if (O.ModelFor(provider, feature) is { } model && !string.Equals(model, standard, StringComparison.Ordinal))
+            {
+                yield return ($"Modell für {LlmFeatureDisplay.Name(feature)}", model);
+            }
+        }
+        yield return ("Adresse", Host(O.BaseUrlFor(provider)));
+        if (provider == LlmProvider.OpenRouter)
+        {
+            yield return ("Anbieter dahinter", O.Providers.Count > 0 ? string.Join(", ", O.Providers) : $"automatisch ({O.ProviderSort})");
+            if (O.IgnoreProviders.Count > 0)
+            {
+                yield return ("Ausgeschlossen", string.Join(", ", O.IgnoreProviders));
+            }
+        }
+        else
+        {
+            // the token floor is the whole meter here, so a model without a price would be free
+            yield return ("Verbrauch gemessen über", O.PriceFor(O.ModelFor(provider, LlmFeature.Chat)) is null
+                ? "Pauschale, für dieses Modell ist kein Preis hinterlegt"
+                : "hinterlegten Modellpreis, DeepSeek meldet keine Kosten");
+        }
+    }
 
     private static string Host(string? baseUrl)
-        => Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ? uri.Host : (baseUrl ?? "—");
+        => Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ? uri.Host : string.IsNullOrWhiteSpace(baseUrl) ? "Keine" : baseUrl;
 }

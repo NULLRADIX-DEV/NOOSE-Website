@@ -1,352 +1,164 @@
-@using System.Security.Claims
-@using NOOSE_Website.Authorization
+@* How much each rank and agency may ask, what counts as conspicuous, and the house rule; only the AI owner changes it. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmQuotaConfigService Config
 @inject INooseiSettingsService NooseiSettings
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Wöchentliches FIBI-Kontingent je Dienstgrad.
-    @if (_maySeeCost)
-    {
-        @* the exchange rate is a real price too: it turns every token figure on the page into money *@
-        <text><b>1.000 Token entsprechen einem Cent</b> echter API-Kosten.</text>
-    }
-    Der Übertrag ist auf denselben Prozentsatz der Basis gedeckelt — mehr als „Basis + Übertrag" kann niemand
-    ansammeln, egal wie viele Wochen ungenutzt bleiben.
-    Die Tagesgrenze zählt vom Grundkontingent, nicht vom Übertrag: eine Woche mit Übertrag soll länger reichen,
-    nicht schneller ausgebbar sein. 0 % schaltet sie ab.
-    Hier stehen die Regeln, nicht das Ergebnis: Ein Aufschlag unter <i>Anbieter</i> hebt jede Zeile dieser Tabelle
-    an, ohne sie zu verändern.
-</MudText>
-
-@if (!_mayEdit)
-{
-    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-        Nur der KI-Eigner kann diese Werte ändern. Du siehst sie hier lesend.
-    </MudAlert>
-}
-
-@if (_config is null)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @* every field is needed, so phones get one card per row instead of fewer columns; both bind the same rules *@
-    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="noose-mobil-aus">
-        <thead>
-            <tr>
-                <th>Dienstgrad</th>
-                <th style="width:180px;">Grundkontingent</th>
-                <th style="width:140px;">Übertrag</th>
-                <th style="width:140px;">Tagesgrenze</th>
-                <th style="width:160px;" class="text-right">Max. in der Woche</th>
-                <th style="width:150px;" class="text-right">Max. am Tag</th>
-                @if (_maySeeCost)
-                {
-                    <th style="width:160px;" class="text-right">≈ Realkosten/Woche</th>
-                }
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var rank in RankDisplay.All)
-            {
-                var quota = Rules(rank);
-                <tr>
-                    <td>@RankDisplay.Name(rank)</td>
-                    <td>
-                        <MudNumericField T="long" @bind-Value="quota.BaseWeekly" Min="0" Step="1000"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="Token" />
-                    </td>
-                    <td>
-                        <MudNumericField T="int" @bind-Value="quota.CarryOverPercent" Min="0" Max="100"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="%" />
-                    </td>
-                    <td>
-                        <MudNumericField T="int" @bind-Value="quota.DailyPercent" Min="0" Max="100"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="%" />
-                    </td>
-                    <td class="text-right">@LlmQuotaMath.Ceiling(quota.BaseWeekly, quota.CarryOverPercent).ToString("N0")</td>
-                    <td class="text-right mud-text-secondary">
-                        @{ var daily = LlmQuotaMath.DailyLimit(quota.BaseWeekly, quota.DailyPercent); }
-                        @(daily <= 0 ? "ohne Grenze" : daily.ToString("N0"))
-                    </td>
-                    @if (_maySeeCost)
-                    {
-                        <td class="text-right mud-text-secondary">
-                            @LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(quota.BaseWeekly, quota.CarryOverPercent)).ToString("0.00") $
-                        </td>
-                    }
-                </tr>
-            }
-        </tbody>
-    </MudSimpleTable>
-    <MudStack Spacing="2" Class="noose-nur-handy">
-        @foreach (var rank in RankDisplay.All)
+<SettingsFrame Of="this" Slug="ki-regeln" Heading="Wer darf wie viel fragen?" Help="@(_maySeeCost ? OwnerAbout : About)" Lead="Jeder hat ein Kontingent für die Woche. Ein Aufschlag des Anbieters kommt noch dazu."
+               Scene="@(_config is null ? null : Picture(-1))">
+    <SettingsTopics Topics="Topics" Context="topic">
+        @switch (topic)
         {
-            @QuotaCard(RankDisplay.Name(rank), Rules(rank), true)
+            case "partner":
+                <p class="muted">Gilt je Konto, nur für die Rechtsauskunft und nur, wenn FIBI für die Behörde freigeschaltet ist. 0 heißt: kein Zugang.</p>
+                <SettingsRows TItem="PartnerAgency" Items="PartnerAgencyDisplay.All" Key="a => a" Drawn="false" From="50" Row="@(a => Line(PartnerAgencyDisplay.Name(a), Rules(a), null))"
+                              OnPick="@(a => EditAsync(PartnerAgencyDisplay.Name(a), Rules(a)))" />
+                break;
+            case "auffaelliges":
+                <SettingsField Label="Welche Auffälligkeit?" For="q-art" Hint="@Told">
+                    <select class="feld" id="q-art" @bind="_kind">
+                        <option value="ausreisser">Teure Anfrage</option>
+                        <option value="verbrauch">Schneller Verbrauch</option>
+                        <option value="serie">Viele Anfragen hintereinander</option>
+                        <option value="woche">Ungewöhnliche Woche</option>
+                    </select>
+                </SettingsField>
+                @Anomaly(_config!.Anomalies)
+                break;
+            case "hausregel":
+                <SettingsText Id="q-regel" Label="Was soll FIBI zusätzlich beachten?" Lines="5" @bind-Value="_addendum" Max="@NooseiPrompts.MaxAddendumChars" Disabled="!_mayEdit"
+                              Placeholder="Nutze immer Codenamen, nie Klarnamen." Hint="@($"Steht hinter den festen Regeln und kann keine davon aufheben. {(_addendum ?? string.Empty).Length} von {NooseiPrompts.MaxAddendumChars} Zeichen.")" />
+                break;
+            default:
+                <SettingsRows TItem="Rank" Items="RankDisplay.All" Key="r => r" Compact="true" Row="@(r => Line(RankDisplay.Name(r), Rules(r), Picture(RankDisplay.All.ToList().IndexOf(r))))"
+                              OnPick="@(r => EditAsync(RankDisplay.Name(r), Rules(r)))" />
+                break;
         }
-    </MudStack>
-
-    <MudText Typo="Typo.subtitle2" Class="mt-6 mb-1">Partnerbehörden</MudText>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-        Gilt je Konto der Behörde, nur für die Rechtsauskunft und nur, wenn die Behörde FIBI freigeschaltet hat.
-        0 heißt: kein Zugang.
-    </MudText>
-    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="noose-mobil-aus">
-        <thead>
-            <tr>
-                <th>Behörde</th>
-                <th style="width:180px;">Grundkontingent</th>
-                <th style="width:140px;">Übertrag</th>
-                <th style="width:140px;">Tagesgrenze</th>
-                <th style="width:160px;" class="text-right">Max. in der Woche</th>
-                @if (_maySeeCost)
-                {
-                    <th style="width:160px;" class="text-right">≈ Realkosten/Woche</th>
-                }
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var agency in PartnerAgencyDisplay.All)
-            {
-                var quota = Rules(agency);
-                <tr>
-                    <td>@PartnerAgencyDisplay.Name(agency)</td>
-                    <td>
-                        <MudNumericField T="long" @bind-Value="quota.BaseWeekly" Min="0" Step="1000"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="Token" />
-                    </td>
-                    <td>
-                        <MudNumericField T="int" @bind-Value="quota.CarryOverPercent" Min="0" Max="100"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="%" />
-                    </td>
-                    <td>
-                        <MudNumericField T="int" @bind-Value="quota.DailyPercent" Min="0" Max="100"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="%" />
-                    </td>
-                    <td class="text-right">@LlmQuotaMath.Ceiling(quota.BaseWeekly, quota.CarryOverPercent).ToString("N0")</td>
-                    @if (_maySeeCost)
-                    {
-                        <td class="text-right mud-text-secondary">
-                            @LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(quota.BaseWeekly, quota.CarryOverPercent)).ToString("0.00") $
-                        </td>
-                    }
-                </tr>
-            }
-        </tbody>
-    </MudSimpleTable>
-    <MudStack Spacing="2" Class="noose-nur-handy">
-        @foreach (var agency in PartnerAgencyDisplay.All)
-        {
-            @QuotaCard(PartnerAgencyDisplay.Name(agency), Rules(agency), false)
-        }
-    </MudStack>
-
-    <MudText Typo="Typo.subtitle2" Class="mt-6 mb-2">Auffälligkeiten</MudText>
-    <MudGrid Spacing="2">
-        <MudItem xs="12" md="6">
-            <MudPaper Elevation="0" Class="pa-3">
-                <MudSwitch T="bool" @bind-Value="_config.Anomalies.SpikeEnabled" Color="Color.Primary"
-                           Disabled="!_mayEdit" Label="Kostenausreißer" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Eine einzelne Anfrage, die ein Vielfaches des Durchschnitts kostet.
-                </MudText>
-                <MudNumericField T="double" @bind-Value="_config.Anomalies.SpikeFactor" Min="1" Max="50" Step="0.5"
-                                 Label="Faktor" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-                <MudNumericField T="long" @bind-Value="_config.Anomalies.SpikeMinTokens" Min="0" Step="500"
-                                 Label="Mindestens Token" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-                <MudNumericField T="int" @bind-Value="_config.Anomalies.SpikeMinBaselineCount" Min="1" Max="500"
-                                 Label="Mindestens Vergleichsanfragen" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <MudPaper Elevation="0" Class="pa-3">
-                <MudSwitch T="bool" @bind-Value="_config.Anomalies.BurnEnabled" Color="Color.Primary"
-                           Disabled="!_mayEdit" Label="Schneller Verbrauch" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Ein großer Teil des Wochenkontingents in kurzer Zeit.
-                </MudText>
-                <MudNumericField T="int" @bind-Value="_config.Anomalies.BurnPercent" Min="1" Max="100"
-                                 Label="Anteil" Adornment="Adornment.End" AdornmentText="%"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-                <MudNumericField T="int" @bind-Value="_config.Anomalies.BurnHours" Min="1" Max="168"
-                                 Label="Innerhalb von" Adornment="Adornment.End" AdornmentText="h"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <MudPaper Elevation="0" Class="pa-3">
-                <MudSwitch T="bool" @bind-Value="_config.Anomalies.BurstEnabled" Color="Color.Primary"
-                           Disabled="!_mayEdit" Label="Anfrage-Serie" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Viele Anfragen in wenigen Minuten, mehrere davon fast gleichlautend.
-                </MudText>
-                <MudNumericField T="int" @bind-Value="_config.Anomalies.BurstRequests" Min="2" Max="200"
-                                 Label="Anfragen" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-                <MudNumericField T="int" @bind-Value="_config.Anomalies.BurstMinutes" Min="1" Max="1440"
-                                 Label="Innerhalb von" Adornment="Adornment.End" AdornmentText="min"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-                <MudNumericField T="int" @bind-Value="_config.Anomalies.BurstDuplicates" Min="2" Max="200"
-                                 Label="Davon ähnlich" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <MudPaper Elevation="0" Class="pa-3">
-                <MudSwitch T="bool" @bind-Value="_config.Anomalies.OutlierEnabled" Color="Color.Primary"
-                           Disabled="!_mayEdit" Label="Verbrauchs-Ausreißer" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Eine Woche weit über dem eigenen Schnitt oder dem des Dienstgrads.
-                </MudText>
-                <MudNumericField T="double" @bind-Value="_config.Anomalies.OutlierOwnFactor" Min="1" Max="50" Step="0.5"
-                                 Label="Faktor eigener Schnitt" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-                <MudNumericField T="double" @bind-Value="_config.Anomalies.OutlierRankFactor" Min="1" Max="50" Step="0.5"
-                                 Label="Faktor Rang-Schnitt" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mt-2" />
-            </MudPaper>
-        </MudItem>
-    </MudGrid>
-
-    <MudText Typo="Typo.subtitle2" Class="mt-6 mb-2">Hausregel für FIBI</MudText>
-    <MudTextField @bind-Value="_addendum" Label="Zusatzhinweis (optional)" Lines="3" Variant="Variant.Outlined"
-                  Disabled="!_mayEdit" Counter="@NooseiPrompts.MaxAddendumChars" MaxLength="@NooseiPrompts.MaxAddendumChars"
-                  HelperText="Wird hinter die festen Regeln gehängt, z. B. „Nutze immer Codenamen, nie Klarnamen.“ Kann Regeln ergänzen, aber keine entfernen." />
-
-    @if (_mayEdit)
-    {
-        <MudStack Row="true" Spacing="2" Class="mt-4 noose-kopf-umbruch">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
-            <MudButton Variant="Variant.Text" OnClick="ResetAsync" Disabled="_busy">Auf Standard zurücksetzen</MudButton>
-        </MudStack>
-    }
-}
+    </SettingsTopics>
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern kann das nur der KI-Eigner.">
+        <button type="button" class="leise" disabled="@Busy" @onclick="Reset">Standardwerte</button>
+    </SettingsBar>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics =
+        [("dienstgrade", "Dienstgrade"), ("partner", "Partner"), ("auffaelliges", "Auffälliges"), ("hausregel", "Hausregel")];
 
-    private ClaimsPrincipal _user = new();
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Der Übertrag ist auf denselben Prozentsatz des Grundkontingents gedeckelt: Mehr als Grundkontingent und Übertrag kann niemand ansammeln, egal wie viele Wochen ungenutzt bleiben.",
+        "Die Tagesgrenze zählt vom Grundkontingent, nicht vom Übertrag. Eine Woche mit Übertrag soll länger reichen, nicht schneller ausgebbar sein. 0 % schaltet sie ab.",
+    ];
+
+    // the exchange rate is a real price too: it turns every token figure on the page into money
+    private static readonly IReadOnlyList<string> OwnerAbout = [.. About, "1.000 Token entsprechen einem Cent echter API-Kosten."];
+
     private LlmQuotaConfig? _config;
     private string? _addendum;
+    private string _kind = "ausreisser";
     private bool _mayEdit;
 
-    /// <summary>Real money is the AI owner's alone — they pay the bill. Leadership and other admins run the
+    /// <summary>Real money is the AI owner's alone, they pay the bill. Leadership and other admins run the
     /// quota in tokens, which is the unit every other surface of the site uses anyway.</summary>
     private bool _maySeeCost;
 
-    private bool _busy;
+    protected override string State => _config is null ? string.Empty : Shape(_config, _addendum);
 
-    private LlmRankQuota Rules(PartnerAgency agency)
+    private string Told => _kind switch
     {
-        var key = LlmQuotaConfig.AgencyKey(agency);
-        if (!_config!.PartnerAgencies.TryGetValue(key, out var quota))
-        {
-            quota = new LlmRankQuota();
-            _config.PartnerAgencies[key] = quota;
-        }
-        return quota;
-    }
-
-    /// <summary>One row of a rules table as a card for phones: the same fields and figures, bound to the same rules.</summary>
-    private RenderFragment QuotaCard(string title, LlmRankQuota quota, bool withDaily) => __builder =>
-    {
-        <MudPaper Outlined="true" Class="pa-3">
-            <MudText Typo="Typo.subtitle2" Class="mb-2">@title</MudText>
-            <MudStack Spacing="2">
-                <MudNumericField T="long" @bind-Value="quota.BaseWeekly" Min="0" Step="1000" Label="Grundkontingent"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                 Adornment="Adornment.End" AdornmentText="Token" />
-                <MudNumericField T="int" @bind-Value="quota.CarryOverPercent" Min="0" Max="100" Label="Übertrag"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                 Adornment="Adornment.End" AdornmentText="%" />
-                <MudNumericField T="int" @bind-Value="quota.DailyPercent" Min="0" Max="100" Label="Tagesgrenze"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                 Adornment="Adornment.End" AdornmentText="%" />
-                <MudText Typo="Typo.body2">
-                    Max. in der Woche: @LlmQuotaMath.Ceiling(quota.BaseWeekly, quota.CarryOverPercent).ToString("N0")
-                </MudText>
-                @if (withDaily)
-                {
-                    var daily = LlmQuotaMath.DailyLimit(quota.BaseWeekly, quota.DailyPercent);
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        Max. am Tag: @(daily <= 0 ? "ohne Grenze" : daily.ToString("N0"))
-                    </MudText>
-                }
-                @if (_maySeeCost)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        ≈ Realkosten/Woche: @LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(quota.BaseWeekly, quota.CarryOverPercent)).ToString("0.00") $
-                    </MudText>
-                }
-            </MudStack>
-        </MudPaper>
+        "verbrauch" => "Ein großer Teil des Wochenkontingents in kurzer Zeit.",
+        "serie" => "Viele Anfragen in wenigen Minuten, mehrere davon fast gleich.",
+        "woche" => "Eine Woche weit über dem eigenen Schnitt oder dem des Dienstgrads.",
+        _ => "Eine einzelne Anfrage, die ein Vielfaches des Durchschnitts kostet.",
     };
 
-    private LlmRankQuota Rules(Rank rank)
+    protected override Task PrepareAsync()
     {
-        var key = LlmQuotaConfig.RankKey(rank);
-        if (!_config!.Ranks.TryGetValue(key, out var quota))
+        _maySeeCost = User.IsAiOwner();
+        _mayEdit = _maySeeCost && User.MayWrite();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ReadAsync()
+    {
+        // never the cache here: the editor must show what is actually stored
+        _config = await Config.GetEditableAsync();
+        // every row exists before the first look, so looking changes nothing
+        foreach (var rank in RankDisplay.All)
         {
-            quota = new LlmRankQuota();
-            _config.Ranks[key] = quota;
+            Rules(rank);
+        }
+        foreach (var agency in PartnerAgencyDisplay.All)
+        {
+            Rules(agency);
+        }
+        _addendum = await NooseiSettings.GetAddendumAsync();
+    }
+
+    private LlmRankQuota Rules(PartnerAgency agency) => Rules(_config!.PartnerAgencies, LlmQuotaConfig.AgencyKey(agency));
+
+    private LlmRankQuota Rules(Rank rank) => Rules(_config!.Ranks, LlmQuotaConfig.RankKey(rank));
+
+    private static LlmRankQuota Rules(IDictionary<string, LlmRankQuota> all, string key)
+    {
+        if (!all.TryGetValue(key, out var quota))
+        {
+            all[key] = quota = new LlmRankQuota();
         }
         return quota;
     }
 
-    protected override async Task OnInitializedAsync()
+    private Scene Picture(int current)
     {
-        _user = (await AuthStateTask).User;
-        _maySeeCost = _user.IsAiOwner();
-        _mayEdit = _maySeeCost && _user.MayWrite();
-        await LoadAsync();
+        var most = Math.Max(1, RankDisplay.All.Max(r => Rules(r).BaseWeekly));
+        return SettingsScenes.Desk(RankDisplay.All.Select(r => (double)Rules(r).BaseWeekly / most).ToList(), [], current);
     }
 
-    private async Task LoadAsync()
-    {
-        try
-        {
-            // never the cache here: the editor must show what is actually stored
-            _config = await Config.GetEditableAsync();
-            _addendum = await NooseiSettings.GetAddendumAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private static EntryView Line(string name, LlmRankQuota quota, Scene? scene)
+        => new(name, quota.BaseWeekly <= 0 ? "Kein Zugang" : $"{quota.BaseWeekly:N0} Token", quota.BaseWeekly <= 0 ? null
+            : $"{quota.CarryOverPercent} % Übertrag, {(quota.DailyPercent <= 0 ? "ohne Tagesgrenze" : $"am Tag höchstens {quota.DailyPercent} %")}", Scene: scene);
 
-    private async Task SaveAsync()
-    {
-        if (_config is null)
-        {
-            return;
-        }
-        _busy = true;
-        try
-        {
-            await Config.SaveAsync(_config, _user);
-            await NooseiSettings.SaveAddendumAsync(_addendum, _user);
-            Snackbar.Add("Token-Regeln gespeichert.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+    private Task EditAsync(string name, LlmRankQuota quota)
+        => !_mayEdit ? Task.CompletedTask : LlmQuotaRuleSheet.ShowAsync(DialogService, name, quota, _maySeeCost, StateHasChanged);
 
-    private async Task ResetAsync()
+    private RenderFragment Anomaly(LlmAnomalyThresholds rules) => __builder =>
+    {
+        @switch (_kind)
+        {
+            case "verbrauch":
+                <SwitchRow Label="Melden" @bind-Value="rules.BurnEnabled" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="int" Id="q-anteil" Label="Ab wie viel Prozent der Woche?" @bind-Value="rules.BurnPercent" Min="1" Max="100" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="int" Id="q-stunden" Label="Innerhalb wie vieler Stunden?" @bind-Value="rules.BurnHours" Min="1" Max="168" Disabled="!_mayEdit" />
+                break;
+            case "serie":
+                <SwitchRow Label="Melden" @bind-Value="rules.BurstEnabled" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="int" Id="q-anfragen" Label="Ab wie vielen Anfragen?" @bind-Value="rules.BurstRequests" Min="2" Max="200" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="int" Id="q-minuten" Label="Innerhalb wie vieler Minuten?" @bind-Value="rules.BurstMinutes" Min="1" Max="1440" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="int" Id="q-gleiche" Label="Wie viele davon ähnlich?" @bind-Value="rules.BurstDuplicates" Min="2" Max="200" Disabled="!_mayEdit" />
+                break;
+            case "woche":
+                <SwitchRow Label="Melden" @bind-Value="rules.OutlierEnabled" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="double" Id="q-eigen" Label="Wie viel mal der eigene Schnitt?" @bind-Value="rules.OutlierOwnFactor" Min="1" Max="50" Step="0.5m" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="double" Id="q-rang" Label="Wie viel mal der Schnitt des Dienstgrads?" @bind-Value="rules.OutlierRankFactor" Min="1" Max="50" Step="0.5m" Disabled="!_mayEdit" />
+                break;
+            default:
+                <SwitchRow Label="Melden" @bind-Value="rules.SpikeEnabled" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="double" Id="q-faktor" Label="Wie viel mal der Durchschnitt?" @bind-Value="rules.SpikeFactor" Min="1" Max="50" Step="0.5m" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="long" Id="q-token" Label="Erst ab wie vielen Token?" @bind-Value="rules.SpikeMinTokens" Min="0" Step="500" Disabled="!_mayEdit" />
+                <SettingsNumber TValue="int" Id="q-vergleich" Label="Erst nach wie vielen Anfragen?" @bind-Value="rules.SpikeMinBaselineCount" Min="1" Max="500" Disabled="!_mayEdit" />
+                break;
+        }
+    };
+
+    private Task SaveAsync() => _config is null ? Task.CompletedTask : RunAsync(async () =>
+    {
+        await Config.SaveAsync(_config, User);
+        await NooseiSettings.SaveAddendumAsync(_addendum, User);
+    }, "Token-Regeln gespeichert.");
+
+    private void Reset()
     {
         _config = LlmQuotaConfig.Default();
-        await Task.CompletedTask;
-        Snackbar.Add("Standardwerte eingesetzt — noch nicht gespeichert.", Severity.Info);
+        Snackbar.Add("Standardwerte eingesetzt, noch nicht gespeichert.", Severity.Info);
     }
 }

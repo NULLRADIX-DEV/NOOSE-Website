@@ -1,182 +1,79 @@
-﻿@using System.Security.Claims
+@* Which upstream serves FIBI, what it is worth in quota, and what is given away; only the AI owner changes it. *@
+@inherits SettingsSection
 @using Microsoft.Extensions.Options
-@using NOOSE_Website.Authorization
 @using NOOSE_Website.Models.Llm
 @inject IOptions<LlmOptions> Options
 @inject INooseiProviderService Providers
-@inject ISnackbar Snackbar
 
-@{
-    var o = Options.Value;
-}
-
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Über welchen Anbieter FIBI fragt — und wie viel Kontingent das den Agenten wert ist. Der Aufschlag gilt
-    nur, solange der zugehörige Anbieter aktiv ist: Er hebt das Wochenkontingent jedes Dienstgrades um diesen
-    Anteil, und Übertrag wie Tagesgrenze wachsen automatisch mit. Ein günstigerer Anbieter wird damit zu mehr
-    Fragen je Agent statt zu einer kleineren Rechnung.
-    Schlüssel und Modell je Anbieter bleiben Deploy-Konfiguration und stehen unter <i>FIBI-Betrieb</i>.
-</MudText>
-
-@if (!_mayEdit)
-{
-    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-        Nur der KI-Eigner kann den Anbieter wechseln. Du siehst die Einstellung hier lesend.
-    </MudAlert>
-}
-
-@if (_settings is null)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @* deliberately not nullable: "installation default" is what an untouched deployment already does, and
-       offering it as a choice would render as an empty field the moment it is picked *@
-    <MudSelect T="LlmProvider" Value="_choice" ValueChanged="@(p => _choice = p)" Label="Anbieter"
-               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit" Class="mb-4"
-               HelperText="Gilt sofort für jede neue Anfrage; eine laufende Antwort bleibt bei ihrem Anbieter.">
-        @foreach (var provider in LlmProviderDisplay.All)
+<SettingsFrame Of="this" Slug="ki-anbieter" Heading="Wer antwortet?" Help="About"
+               Scene="@(_settings is null ? null : SettingsScenes.Desk(LlmProviderDisplay.All.Select(p => (double)_settings.BoostFor(p) / LlmProviderSettings.MaxBoostPercent).ToList(), LlmProviderDisplay.All.Select(p => p == _choice).ToList()))"
+               Lead="@(O.IsConfigured ? $"Gerade antwortet {LlmProviderDisplay.Name(_stored)}. Ein Wechsel gilt sofort für jede neue Frage." : "Gerade niemand: Für keinen Anbieter sind Schlüssel und Modell hinterlegt.")">
+    <SettingsTopics Topics="@(User.IsAiOwner() ? OwnerTopics : Topics)" Keep="true" Context="topic">
+        @switch (topic)
         {
-            <MudSelectItem T="LlmProvider" Value="@provider" Disabled="!o.IsConfiguredFor(provider)">
-                @LlmProviderDisplay.Name(provider)@(o.IsConfiguredFor(provider) ? string.Empty : " — nicht hinterlegt")
-            </MudSelectItem>
+            case "geschenk":
+                <NooseiGiftPanel />
+                break;
+            case "inventar":
+                <NooseiScanPanel />
+                break;
+            default:
+                <ChoiceChips Label="Anbieter" Choices="Offered" Value="@_choice.ToString()" ValueChanged="v => _choice = Enum.Parse<LlmProvider>(v)" Disabled="!_mayEdit" />
+                @foreach (var provider in LlmProviderDisplay.All)
+                {
+                    var boost = _settings!.BoostFor(provider);
+                    <SettingsNumber @key="provider" TValue="int" Id="@($"ka-{provider}")" Label="@($"Aufschlag bei {LlmProviderDisplay.Name(provider)} in Prozent")" Value="boost"
+                                    ValueChanged="v => _settings.SetBoost(provider, v)" Min="0" Max="@LlmProviderSettings.MaxBoostPercent" Step="10" Disabled="!_mayEdit"
+                                    Hint="@($"{(O.IsConfiguredFor(provider) ? string.Empty : "Schlüssel oder Modell fehlt. ")}Das Wochenkontingent ist dann {(100 + boost) / 100m:0.00} mal so groß.")" />
+                }
+                <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Den Anbieter wechselt nur der KI-Eigner." />
+                break;
         }
-    </MudSelect>
-
-    @* every field is needed, so phones get one card per provider instead of fewer columns; both set the same boost *@
-    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="noose-mobil-aus">
-        <thead>
-            <tr>
-                <th>Anbieter</th>
-                <th style="width:150px;">Einsatzbereit</th>
-                <th style="width:180px;">Kontingent-Aufschlag</th>
-                <th style="width:200px;" class="text-right">Wochenkontingent dann</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var provider in LlmProviderDisplay.All)
-            {
-                var boost = _settings.BoostFor(provider);
-                var active = _choice == provider;
-                <tr>
-                    <td>
-                        <MudIcon Icon="@LlmProviderDisplay.Icon(provider)" Size="Size.Small" Class="mr-2" />
-                        @LlmProviderDisplay.Name(provider)
-                        @if (active)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2">aktiv</MudChip>
-                        }
-                    </td>
-                    <td class="mud-text-secondary">@(o.IsConfiguredFor(provider) ? "Ja" : "Schlüssel/Modell fehlt")</td>
-                    <td>
-                        <MudNumericField T="int" Value="boost" ValueChanged="@(v => SetBoost(provider, v))"
-                                         Min="0" Max="@LlmProviderSettings.MaxBoostPercent" Step="10"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                         Adornment="Adornment.End" AdornmentText="%" />
-                    </td>
-                    @* the whole site runs on de-DE, so the format already writes a comma *@
-                    <td class="text-right mud-text-secondary">@($"×{(100 + boost) / 100m:0.00}")</td>
-                </tr>
-            }
-        </tbody>
-    </MudSimpleTable>
-    <MudStack Spacing="2" Class="noose-nur-handy">
-        @foreach (var provider in LlmProviderDisplay.All)
-        {
-            var boost = _settings.BoostFor(provider);
-            <MudPaper Outlined="true" Class="pa-3">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap" Class="mb-2">
-                    <MudIcon Icon="@LlmProviderDisplay.Icon(provider)" Size="Size.Small" />
-                    <MudText Typo="Typo.subtitle2">@LlmProviderDisplay.Name(provider)</MudText>
-                    @if (_choice == provider)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">aktiv</MudChip>
-                    }
-                </MudStack>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-                    Einsatzbereit: @(o.IsConfiguredFor(provider) ? "Ja" : "Schlüssel/Modell fehlt")
-                </MudText>
-                <MudNumericField T="int" Value="boost" ValueChanged="@(v => SetBoost(provider, v))" Label="Kontingent-Aufschlag"
-                                 Min="0" Max="@LlmProviderSettings.MaxBoostPercent" Step="10"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!_mayEdit"
-                                 Adornment="Adornment.End" AdornmentText="%" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-                    Wochenkontingent dann: @($"×{(100 + boost) / 100m:0.00}")
-                </MudText>
-            </MudPaper>
-        }
-    </MudStack>
-
-    @if (!o.IsConfigured)
-    {
-        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-4">
-            Für keinen Anbieter sind Schlüssel und Modell hinterlegt — FIBI antwortet derzeit gar nicht.
-        </MudAlert>
-    }
-
-    @if (_mayEdit)
-    {
-        <MudStack Row="true" Spacing="2" Class="mt-4">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
-        </MudStack>
-    }
-}
+    </SettingsTopics>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics = [("anbieter", "Anbieter"), ("geschenk", "Geschenk")];
 
-    private ClaimsPrincipal _user = new();
+    private static readonly IReadOnlyList<(string Key, string Name)> OwnerTopics = [.. Topics, ("inventar", "Inventar auslesen")];
+
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Der Aufschlag gilt nur, solange der Anbieter aktiv ist: Er hebt das Wochenkontingent jedes Dienstgrads um diesen Anteil, Übertrag und Tagesgrenze wachsen mit. Ein günstigerer Anbieter bringt so mehr Fragen statt einer kleineren Rechnung.",
+        "Eine laufende Antwort bleibt bei ihrem Anbieter. Schlüssel und Modell stehen auf dem Server und unter „Betrieb“.",
+    ];
+
     private LlmProviderSettings? _settings;
     private LlmProvider _choice;
+    private LlmProvider _stored;
     private bool _mayEdit;
-    private bool _busy;
 
-    protected override async Task OnInitializedAsync()
+    private LlmOptions O => Options.Value;
+
+    // an upstream without a key stays only where it is already chosen
+    private IReadOnlyList<(string Key, string Label)> Offered
+        => LlmProviderDisplay.All.Where(p => O.IsConfiguredFor(p) || p == _choice).Select(p => (p.ToString(), LlmProviderDisplay.Name(p))).ToList();
+
+    protected override string State => _settings is null ? string.Empty : Shape(_choice, LlmProviderDisplay.All.Select(p => _settings.BoostFor(p)));
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
         // the AI owner pays the bill, so the endpoint and what it is worth in quota are theirs alone
-        _mayEdit = _user.IsAiOwner() && _user.MayWrite();
-        await LoadAsync();
+        _mayEdit = User.IsAiOwner() && User.MayWrite();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        try
-        {
-            // never the cached state here: the editor must show what is actually stored
-            _settings = await Providers.GetEditableAsync();
-            // an untouched installation has no stored choice yet, so start where requests actually go today
-            _choice = Options.Value.Resolve(_settings.Active);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        // never the cached state here: the editor must show what is actually stored
+        _settings = await Providers.GetEditableAsync();
+        // an untouched installation has no stored choice yet, so start where requests actually go today
+        _choice = _stored = O.Resolve(_settings.Active);
     }
 
-    private void SetBoost(LlmProvider provider, int percent) => _settings?.SetBoost(provider, percent);
-
-    private async Task SaveAsync()
+    private Task SaveAsync() => RunAsync(async () =>
     {
-        if (_settings is null)
-        {
-            return;
-        }
-        _busy = true;
-        try
-        {
-            _settings.Active = _choice;
-            await Providers.SaveAsync(_settings, _user);
-            Snackbar.Add("Anbieter gespeichert.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+        _settings!.Active = _choice;
+        await Providers.SaveAsync(_settings, User);
+    }, "Anbieter gespeichert.");
 }
