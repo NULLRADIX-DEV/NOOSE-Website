@@ -237,17 +237,17 @@ public static class WarrantRecord
         var w = view.Warrant;
         var entries = new List<EntryView>
         {
-            new("Gegenstand", Sub: RecordEntries.Plain(w.Subject, 240), Scene: Paper(view)),
-            new("Rechtsgrundlage", Sub: string.Join(", ", WarrantRules.LegalBasisLines(w)), Scene: Paper(view)),
+            new("Gegenstand", More: RecordEntries.Plain(w.Subject, 240), Scene: Paper(view)),
+            new("Rechtsgrundlage", More: string.Join(", ", WarrantRules.LegalBasisLines(w)), Scene: Paper(view)),
         };
         if (w.InvestigationId is { } investigation)
         {
-            entries.Add(new("Ermittlung", Sub: view.InvestigationLabel ?? "Zur Ermittlungsakte",
+            entries.Add(new("Ermittlung", More: view.InvestigationLabel ?? "Zur Ermittlungsakte",
                 Href: $"/ermittlungen/{investigation}", Scene: Scenes.Scenes.Figure("lupe")));
         }
         else if (w.CaseId is { } caseId && !partner)
         {
-            entries.Add(new("Vorgang", view.CaseCaseNumber, view.CaseTitle ?? "Vorgang", Href: $"/vorgaenge/{caseId}",
+            entries.Add(new(view.CaseTitle ?? "Vorgang", "Vorgang", view.CaseCaseNumber, Href: $"/vorgaenge/{caseId}",
                 Scene: Scenes.Scenes.Figure("klammer")));
         }
         return entries;

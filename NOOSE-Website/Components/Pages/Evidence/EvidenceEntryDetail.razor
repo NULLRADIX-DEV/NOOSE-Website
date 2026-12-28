@@ -172,7 +172,7 @@ else
     private IReadOnlyList<FileChapter> Chapters(EvidenceEntryDisplay entry, IReadOnlyList<SectionLink> links)
     {
         List<SectionLink> To(string slug, string name) => links.Where(l => l.Slug == slug).Select(l => l with { Name = name }).ToList();
-        var course = _course is { } events ? RecordEntries.Timeline(events, EvidenceRecords.OverviewLimit) : null;
+        var course = _course is { } events ? RecordEntries.Recent(events) : null;
         var notes = _comments is { } comments
             ? RecordEntries.Comments(comments.Take(EvidenceRecords.OverviewLimit).ToList())
             : null;
