@@ -117,7 +117,7 @@ internal static class ChildRecords
         "AgentActivityLink", "AnnouncementAcknowledgment", "ClassificationHistory", "EmergencyAlarm",
         "EmergencyAlarmRecipient", "FinancingBudgetPeriod", "FinancingRequestLine", "FoodRequestLine",
         "MeetingAttendance", "MeetingSignOff", "PresentationFile", "PresentationInvite", "RegulationAcknowledgment",
-        "RegulationParagraphVersion", "TaskforcePartnerAgency", "ThreatScoreHistory", "TicketNachricht", "TicketParticipant",
+        "RegulationParagraphVersion", "TaskforceMessageVersion", "TaskforcePartnerAgency", "ThreatScoreHistory", "TicketNachricht", "TicketParticipant",
         "HinweisNachricht", "HinweisBelohnung",
         // ---- partner releases ----
         "PartnerAgencyProfile", "PartnerReleaseRule", "PartnerShare", "PartnerUnit", "PartnerUnitReleaseRule", "PartnerUnitShare",

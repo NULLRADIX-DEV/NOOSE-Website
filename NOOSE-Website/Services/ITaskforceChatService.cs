@@ -13,6 +13,9 @@ public interface ITaskforceChatService
     /// <summary>Messages from afterUtc on, oldest first, max 100.</summary>
     Task<List<TaskforceMessage>> GetMessagesAfterAsync(string taskforceId, ViewerScope scope, DateTime afterUtc, CancellationToken cancellationToken = default);
 
+    /// <summary>One message as it reads now; null when it is gone or its taskforce is not visible.</summary>
+    Task<TaskforceMessage?> GetMessageAsync(string messageId, ViewerScope scope, CancellationToken cancellationToken = default);
+
     /// <summary>Unread messages by others, per taskforce the caller belongs to; newest activity first.</summary>
     Task<List<TaskforceActivity>> GetUnreadAsync(ClaimsPrincipal actor, bool includeArchived = false, CancellationToken cancellationToken = default);
 
@@ -24,6 +27,12 @@ public interface ITaskforceChatService
 
     /// <summary>Sends a message; throws if the taskforce is not visible or the text is empty.</summary>
     Task<TaskforceMessage> SendAsync(string taskforceId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Changes the caller's own message at any time and keeps the wording before it.</summary>
+    Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Earlier wordings of a message, newest first; leadership only, empty for a retracted message.</summary>
+    Task<List<TaskforceMessageVersion>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Soft-deletes a message; allowed for the author or leadership.</summary>
     Task DeleteAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

@@ -151,6 +151,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<TaskforceAgent> TaskforceAgents => Set<TaskforceAgent>();
     public DbSet<TaskforcePartnerAgency> TaskforcePartnerAgencies => Set<TaskforcePartnerAgency>();
     public DbSet<TaskforceMessage> TaskforceMessages => Set<TaskforceMessage>();
+    public DbSet<TaskforceMessageVersion> TaskforceMessageVersions => Set<TaskforceMessageVersion>();
 
     // ---- observations ----
     public DbSet<Observation> Observations => Set<Observation>();
@@ -2174,6 +2175,14 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(n => new { n.TaskforceId, n.CreatedAt });
             b.HasOne(n => n.Taskforce).WithMany()
                 .HasForeignKey(n => n.TaskforceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskforceMessageVersion>(b =>
+        {
+            b.Property(v => v.Text).HasMaxLength(4000).IsRequired();
+            b.HasIndex(v => new { v.MessageId, v.ReplacedAt });
+            b.HasOne(v => v.Message).WithMany()
+                .HasForeignKey(v => v.MessageId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AgentRankHistory>(b =>

@@ -557,6 +557,7 @@ public static class SearchCatalog
             ["PartnerUnit"] = "Einheit einer Partnerbehörde; Verwaltung, kein Akteninhalt.",
             ["PartnerUnitShare"] = "Freigabe an eine Einheit; sie zu listen wäre ein Zugriffs-Orakel.",
             ["PartnerUnitReleaseRule"] = "Regelfreigabe an eine Einheit; sie zu listen wäre ein Zugriffs-Orakel.",
+            ["TaskforceMessageVersion"] = "Frühere Fassung einer Chatnachricht; gefunden wird nur die aktuelle.",
             ["TaskforcePartnerAgency"] = "Beteiligung einer Behörde an einer Taskforce; Zugangssteuerung, kein Text.",
             ["InvestigationParticipant"] = "Beteiligung an einer Ermittlung; sie zu listen wäre ein Zugriffs-Orakel.",
             ["InvestigationItemRestriction"] = "Einschränkung eines Eintrags; sie zu listen wäre ein Zugriffs-Orakel.",

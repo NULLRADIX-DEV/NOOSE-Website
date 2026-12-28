@@ -15736,6 +15736,36 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("TaskforceNachrichten");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforceMessageVersion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("NachrichtId");
+
+                    b.Property<DateTime>("ReplacedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErsetztAm");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.Property<DateTime>("WrittenAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VerfasstAm");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId", "ReplacedAt");
+
+                    b.ToTable("TaskforceNachrichtFassungen");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforcePartnerAgency", b =>
                 {
                     b.Property<string>("Id")
@@ -18264,6 +18294,17 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Taskforce");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforceMessageVersion", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Taskforces.TaskforceMessage", "Message")
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforcePartnerAgency", b =>
