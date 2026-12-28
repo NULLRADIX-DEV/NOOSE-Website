@@ -89,7 +89,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/admin/agenten");
+            await RecordLinks.OpenAsync(page, "/einstellungen?tab=oeffentliche-seiten");
             var rows = page.Locator(".mud-table-body tr");
             await rows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             await page.WaitForTimeoutAsync(500);

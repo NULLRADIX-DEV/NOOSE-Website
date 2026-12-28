@@ -298,6 +298,31 @@ public static class MockupValues
         new("/abmeldungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
         new("/abmeldungen", ".kern", Flex, 21, "500", Near, Left: 296),
 
+        // the question is small here, the one who waits stands large below it
+        new("/admin/freigaben", "main h1", Flex, 32, "500", Left: 296),
+        new("/admin/freigaben", ".gesuch", Flex, Weight: "640", Color: Near, Left: 296),
+        new("/admin/freigaben", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/admin/freigaben", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/admin/agenten", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/admin/agenten", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/admin/agenten", ".zeile .wo", Inter, 15, "400"),
+        new("/admin/agenten", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/tickets", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/tickets", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/tickets", ".zeile .wo", Inter, 15, "400"),
+        new("/tickets", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/papierkorb", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/papierkorb", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/papierkorb", ".zeile .wo", Inter, 15, "400"),
+        new("/papierkorb", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/tickets/{id}", "main h1", Flex, Color: Near, Left: 296),
+        new("/tickets/{id}", ".ticket-lage .kern", Flex, Weight: "500", Color: Near),
+        new("/tickets/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
         new("/statistik", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
         new("/statistik", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/statistik", ".zahlen .eintrag .d", Flex, 20, "620", Near, Left: 296),
