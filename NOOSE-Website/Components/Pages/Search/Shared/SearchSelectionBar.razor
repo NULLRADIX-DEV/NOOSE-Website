@@ -1,3 +1,5 @@
+@* One line at the foot while something is picked: what it is and what one can do with it. *@
+@using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Services.Search
 @inject ILinkService LinkService
 @inject ITagService TagService
@@ -5,59 +7,42 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudPaper Elevation="8" Class="auswahl-aktionsleiste">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-        <MudIcon Icon="@Icons.Material.Filled.Checklist" Color="Color.Primary" />
-        <MudMenu Variant="Variant.Text" Dense="true" EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                 Disabled="@(Picked.Count == 0)" AnchorOrigin="Origin.TopLeft" TransformOrigin="Origin.BottomLeft"
-                 Label="@($"{Picked.Count} ausgewählt")">
+<div class="auswahlzeile" role="region" aria-label="Auswahl">
+    <details class="menu">
+        <summary>@($"{NumberWords.Start(Picked.Count == 1 ? "einer" : NumberWords.Of(Picked.Count))} gewählt")</summary>
+        <div>
+            @if (OutsideResults > 0)
+            {
+                <p>@($"{NumberWords.Start(OutsideResults == 1 ? "einer" : NumberWords.Of(OutsideResults))} davon {(OutsideResults == 1 ? "steht" : "stehen")} nicht in dieser Trefferliste.")</p>
+            }
             @foreach (var hit in Picked)
             {
-                <MudMenuItem Icon="@SearchCatalog.Icon(hit.Category)">
-                    <div class="d-flex align-center gap-2" style="min-width:240px;">
-                        <span class="flex-grow-1">
-                            @hit.Title
-                            <span class="mud-text-secondary"> · @SearchCatalog.German(hit.Category)</span>
-                        </span>
-                        @* the row does nothing; only the cross inside it removes *@
-                        <span @onclick:stopPropagation="true">
-                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                                           OnClick="@(() => OnRemove.InvokeAsync(hit))"
-                                           aria-label="@($"{hit.Title} aus der Auswahl nehmen")" />
-                        </span>
-                    </div>
-                </MudMenuItem>
+                <span class="ansicht" @key="SearchSelection.Key(hit)">
+                    @if (Scene.LocalAddress(SearchNavigation.For(hit)) is { } href)
+                    {
+                        <a href="@href" target="_blank" rel="noopener" data-bleibt>@hit.Title</a>
+                    }
+                    else
+                    {
+                        <span>@hit.Title</span>
+                    }
+                    <button type="button" class="leise" data-bleibt aria-label="@($"{hit.Title} aus der Auswahl nehmen")" @onclick="() => OnRemove.InvokeAsync(hit)">Entfernen</button>
+                </span>
             }
-        </MudMenu>
-        @if (OutsideResults > 0)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                davon @OutsideResults nicht in dieser Trefferliste
-            </MudText>
-        }
-        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="OnAll">Alle</MudButton>
-        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="OnNone" Disabled="@(Picked.Count == 0)">Keine</MudButton>
-        <MudSpacer />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Link"
-                   Disabled="@(_busy || LinkCount == 0)" OnClick="LinkAsync">Verknüpfen … (@LinkCount)</MudButton>
-        @* below 600px the two secondary actions sit in a ⋮ menu, so the pinned bar stays one row high; d-contents:
-           no box of its own, so from 600px up the buttons are items of the row as before *@
-        <div class="d-contents noose-mobil-aus">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Label"
-                       Disabled="@(_busy || TagCount == 0)" OnClick="TagAsync">Stichwort … (@TagCount)</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.StarBorder"
-                       Disabled="@(_busy || FollowCount == 0)" OnClick="FollowAsync">Beobachten (@FollowCount)</MudButton>
         </div>
-        <HeaderMenu PhoneOnly="true">
-            <MudMenuItem Icon="@Icons.Material.Filled.Label" Disabled="@(_busy || TagCount == 0)" OnClick="TagAsync">Stichwort … (@TagCount)</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.StarBorder" IconColor="Color.Warning" Disabled="@(_busy || FollowCount == 0)"
-                         OnClick="FollowAsync">Beobachten (@FollowCount)</MudMenuItem>
-        </HeaderMenu>
-    </MudStack>
-</MudPaper>
+    </details>
+    <button type="button" class="knopf" disabled="@(_busy || LinkCount == 0)" @onclick="LinkAsync">@Named("Verknüpfen", LinkCount)</button>
+    <button type="button" class="leise" disabled="@(_busy || TagCount == 0)" @onclick="TagAsync">@Named("Stichwort", TagCount)</button>
+    <button type="button" class="leise" disabled="@(_busy || FollowCount == 0)" @onclick="FollowAsync">@Named("Beobachten", FollowCount)</button>
+    <MoreMenu Label="Mehr zur Auswahl">
+        <button type="button" @onclick="OnAll">Alle gezeigten wählen</button>
+        <button type="button" @onclick="OnShownNone">Die gezeigten abwählen</button>
+        <button type="button" @onclick="OnNone">Auswahl aufheben</button>
+    </MoreMenu>
+</div>
 
 @code {
-    /// <summary>Picked hits, across every search since selection mode was switched on.</summary>
+    /// <summary>Picked hits, across every search since the first one was picked.</summary>
     [Parameter, EditorRequired] public IReadOnlyCollection<SearchHit> Picked { get; set; } = [];
 
     /// <summary>Picked hits the current result list does not show.</summary>
@@ -66,6 +51,9 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     [Parameter] public EventCallback OnAll { get; set; }
+
+    /// <summary>Takes the shown hits out, others stay.</summary>
+    [Parameter] public EventCallback OnShownNone { get; set; }
 
     [Parameter] public EventCallback OnNone { get; set; }
 
@@ -76,6 +64,9 @@
     private int LinkCount => SearchSelection.Refs(Picked, SearchBatchAction.Link).Count;
     private int TagCount => SearchSelection.Refs(Picked, SearchBatchAction.Tag).Count;
     private int FollowCount => SearchSelection.Refs(Picked, SearchBatchAction.Follow).Count;
+
+    // the figure only where not all fit
+    private string Named(string verb, int count) => count == Picked.Count ? verb : $"{verb} ({count})";
 
     private async Task LinkAsync()
     {

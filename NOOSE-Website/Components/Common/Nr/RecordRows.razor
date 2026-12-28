@@ -47,33 +47,16 @@
                 }
             }
             <li @key="@($"z:{view.Id}")">
-                <a class="zeile" href="@line.Href" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">
-                    <span class="name">@view.Name</span>
-                    <span class="stufe">
-                        @if (view.Level is { } level)
-                        {
-                            <LevelBars Level="level" />
-                        }
-                    </span>
-                    <span class="wo">
-                        @if (!string.IsNullOrWhiteSpace(view.Side))
-                        {
-                            <b>@view.Side</b>
-                        }
-                        @view.Place
-                    </span>
-                    <span class="lage">
-                        @if (view.StatusUrgent && !string.IsNullOrWhiteSpace(view.Status))
-                        {
-                            <span class="alarm">@view.Status</span>
-                        }
-                        else
-                        {
-                            @view.Status
-                        }
-                    </span>
-                    <span class="kurz">@(view.Short ?? view.Preview.Summary)</span>
-                </a>
+                @if (line.Href is { } href)
+                {
+                    <a class="zeile" href="@href" target="@(NewTab ? "_blank" : null)" rel="@(NewTab ? "noopener" : null)" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</a>
+                }
+                else
+                {
+                    @* no page of its own *@
+                    <div class="zeile" tabindex="0" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</div>
+                }
+                @Beside?.Invoke(line.Row)
             </li>
         }
     }
@@ -121,9 +104,18 @@
 
     [Parameter] public RenderFragment? EmptyActions { get; set; }
 
+    /// <summary>Writes a name or a place, to mark words in it.</summary>
+    [Parameter] public RenderFragment<string>? Written { get; set; }
+
+    /// <summary>A control beside each row.</summary>
+    [Parameter] public RenderFragment<TRow>? Beside { get; set; }
+
+    /// <summary>Rows open in a new tab.</summary>
+    [Parameter] public bool NewTab { get; set; }
+
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
-    private sealed record Line(RowView View, string Href, string Scene, string? Preview);
+    private sealed record Line(TRow Row, RowView View, string? Href, string Scene, string? Preview);
 
     private ElementReference _list;
     private ElementReference _sentinel;
@@ -375,10 +367,41 @@
             // rows move between pages while others write
             if (_ids.Add(view.Id))
             {
-                _lines!.Add(new Line(view, Scene.LocalAddress(view.Href) ?? "#", view.Scene.ToAttribute(), view.Preview.ToAttribute()));
+                _lines!.Add(new Line(item, view, Scene.LocalAddress(view.Href), view.Scene.ToAttribute(), view.Preview.ToAttribute()));
             }
         }
     }
+
+    private RenderFragment Cells(RowView view) => __builder =>
+    {
+        <span class="name">@Write(view.Name)</span>
+        <span class="stufe">
+            @if (view.Level is { } level)
+            {
+                <LevelBars Level="level" />
+            }
+        </span>
+        <span class="wo">
+            @if (!string.IsNullOrWhiteSpace(view.Side))
+            {
+                <b>@view.Side</b>
+            }
+            @Write(view.Place)
+        </span>
+        <span class="lage">
+            @if (view.StatusUrgent && !string.IsNullOrWhiteSpace(view.Status))
+            {
+                <span class="alarm">@view.Status</span>
+            }
+            else
+            {
+                @view.Status
+            }
+        </span>
+        <span class="kurz">@(view.Short ?? view.Preview.Summary)</span>
+    };
+
+    private RenderFragment Write(string text) => Written is null ? builder => builder.AddContent(0, text) : Written(text);
 
     public async ValueTask DisposeAsync()
     {

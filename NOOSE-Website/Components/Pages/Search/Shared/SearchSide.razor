@@ -1,0 +1,131 @@
+@* The side list of the search: the kinds that were found and how to search. The kinds only narrow what is there. *@
+@implements IDisposable
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Services.Search
+
+@code {
+    /// <summary>The shown result; null before a search.</summary>
+    [Parameter] public SearchResults? Results { get; set; }
+
+    [Parameter] public string? Facet { get; set; }
+
+    [Parameter] public EventCallback<string?> FacetChanged { get; set; }
+
+    [Parameter] public bool Smart { get; set; }
+
+    [Parameter] public EventCallback OnSmart { get; set; }
+
+    [Parameter] public bool Deep { get; set; }
+
+    [Parameter] public EventCallback OnDeep { get; set; }
+
+    [Parameter] public bool Archive { get; set; }
+
+    [Parameter] public EventCallback OnArchive { get; set; }
+
+    /// <summary>Chosen tags; null for who has none to choose.</summary>
+    [Parameter] public int? Tags { get; set; }
+
+    [Parameter] public EventCallback OnTags { get; set; }
+
+    [Parameter] public EventCallback OnExplain { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    // more would push the switches off the screen
+    private const int MaxKinds = 12;
+
+    private IDisposable? _side;
+    private string? _shown;
+    private SearchResults? _seen;
+    private bool _all;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_seen, Results))
+        {
+            (_seen, _all) = (Results, false);
+        }
+        Publish();
+    }
+
+    private void Publish()
+    {
+        // publishing redraws the shell, so only on a change
+        var kinds = Results is null ? null : string.Join(',', Results.Groups.Select(g => $"{g.Category}:{g.Hit.Count}:{g.Capped}"));
+        var state = $"{kinds}|{Facet}|{Smart}|{Deep}|{Archive}|{Tags}|{_all}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private void Unfold(bool all)
+    {
+        _all = all;
+        Publish();
+    }
+
+    // the chosen kind is never the one left out
+    private IReadOnlyList<SearchResultGroup> Shown(IReadOnlyList<SearchResultGroup> kinds)
+        => _all || kinds.Count <= MaxKinds + 1 ? kinds
+            : [.. kinds.Take(MaxKinds), .. kinds.Skip(MaxKinds).Where(g => g.Category == Facet)];
+
+    private RenderFragment Side => __builder =>
+    {
+        @if (Results is { Groups.Count: > 0 } results)
+        {
+            var kinds = SearchLines.Kinds(results);
+            var shown = Shown(kinds);
+            <section class="wahl">
+                <h2>Treffer</h2>
+                <ul>
+                    <li><button type="button" aria-pressed="@Pressed(Facet is null)" @onclick="() => FacetChanged.InvokeAsync(null)"><span>Alle</span><b>@results.Total</b></button></li>
+                    @foreach (var kind in shown)
+                    {
+                        <li @key="kind.Category">
+                            <button type="button" aria-pressed="@Pressed(Facet == kind.Category)" @onclick="() => FacetChanged.InvokeAsync(kind.Category)">
+                                <span>@kind.Display</span>
+                                <b>@($"{kind.Hit.Count}{(kind.Capped ? "+" : null)}")</b>
+                            </button>
+                        </li>
+                    }
+                    @if (shown.Count < kinds.Count)
+                    {
+                        <li><button type="button" data-bleibt @onclick="() => Unfold(true)"><span>@($"{kinds.Count - shown.Count} weitere Arten")</span></button></li>
+                    }
+                    else if (_all && kinds.Count > MaxKinds + 1)
+                    {
+                        <li><button type="button" data-bleibt @onclick="() => Unfold(false)"><span>Weniger zeigen</span></button></li>
+                    }
+                </ul>
+            </section>
+        }
+        <section class="wahl">
+            <h2>So suchen</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@Pressed(Smart)" @onclick="OnSmart"><span>Smart-Suche</span><b>Tippfehler</b></button></li>
+                <li><button type="button" aria-pressed="@Pressed(Deep)" @onclick="OnDeep"><span>Deep-Scan</span><b>Nebenfelder</b></button></li>
+                <li><button type="button" aria-pressed="@Pressed(Archive)" @onclick="OnArchive"><span>Archiv</span><b>Abgelegtes</b></button></li>
+                @if (Tags is { } tags)
+                {
+                    <li><button type="button" aria-pressed="@Pressed(tags > 0)" @onclick="OnTags"><span>Tags</span><b>@(tags == 0 ? "Stichworte" : $"{NumberWords.Of(tags)} gewählt")</b></button></li>
+                }
+                <li><button type="button" @onclick="OnExplain"><span>Wie wird gesucht?</span></button></li>
+            </ul>
+        </section>
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _side?.Dispose();
+}

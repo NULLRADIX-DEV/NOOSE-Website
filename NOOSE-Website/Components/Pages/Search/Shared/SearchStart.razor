@@ -1,0 +1,86 @@
+@* Before a search: the last ones and the saved ones, a line each. *@
+@using NOOSE_Website.Models.Analysis
+
+@if (Recent.Count > 0)
+{
+    <section>
+        <h2 class="klein">Zuletzt gesucht</h2>
+        <ul class="eintraege knapp">
+            @for (var i = 0; i < Math.Min(Recent.Count, MaxRecent); i++)
+            {
+                var text = Recent[i];
+                <Entry @key="@($"zuletzt:{text}")" Index="i" Item="@(new EntryView(text, Scene: SearchScenes.Seeking(text)))" OnPick="() => OnRecent.InvokeAsync(text)" Body="@Line(text, null)" />
+            }
+        </ul>
+        <p class="weiter"><button type="button" class="leise" @onclick="OnForget">Letzte Suchen vergessen</button></p>
+    </section>
+}
+@if (Saved.Count > 0)
+{
+    var shown = All ? Saved : Saved.Take(MaxSaved).ToList();
+    <section>
+        <h2 class="klein">Gespeichert</h2>
+        <ul class="eintraege knapp lange-liste">
+            @for (var i = 0; i < shown.Count; i++)
+            {
+                var saved = shown[i];
+                <Entry @key="saved.Id" Index="@(MaxRecent + i)" Item="@(new EntryView(saved.Name, Scene: Scenes.Figure(saved.IsWatched ? "glocke" : "lupe")))"
+                       Preview="@(new PreviewView(SearchWords.Asks(saved), SearchWords.Watch(saved), []))" OnPick="() => OnSaved.InvokeAsync(saved)"
+                       Body="@Line(saved.Name, SearchWords.Mark(saved))" Tools="@(MayKeep ? Tools(saved) : null)" />
+            }
+        </ul>
+        @if (shown.Count < Saved.Count)
+        {
+            <p class="weiter"><button type="button" class="leise" @onclick="() => AllChanged.InvokeAsync(true)">@($"Alle {NumberWords.Of(Saved.Count)} zeigen")</button></p>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Lines of last searches at most.</summary>
+    public const int MaxRecent = 3;
+
+    /// <summary>Lines of saved searches before the rest is asked for.</summary>
+    public const int MaxSaved = 4;
+
+    [Parameter] public IReadOnlyList<string> Recent { get; set; } = [];
+
+    [Parameter] public EventCallback<string> OnRecent { get; set; }
+
+    [Parameter] public EventCallback OnForget { get; set; }
+
+    [Parameter] public IReadOnlyList<SavedSearch> Saved { get; set; } = [];
+
+    /// <summary>Every saved search instead of the first few.</summary>
+    [Parameter] public bool All { get; set; }
+
+    [Parameter] public EventCallback<bool> AllChanged { get; set; }
+
+    [Parameter] public EventCallback<SavedSearch> OnSaved { get; set; }
+
+    /// <summary>May delete and, if <see cref="MayWatch"/>, have one watched.</summary>
+    [Parameter] public bool MayKeep { get; set; }
+
+    [Parameter] public bool MayWatch { get; set; }
+
+    [Parameter] public EventCallback<SavedSearch> OnWatch { get; set; }
+
+    [Parameter] public EventCallback<SavedSearch> OnDelete { get; set; }
+
+    private static RenderFragment Line(string name, string? end) => __builder =>
+    {
+        <span class="t">@name</span>
+        <span class="m">@end</span>
+    };
+
+    private RenderFragment Tools(SavedSearch saved) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {saved.Name}")">
+            @if (MayWatch)
+            {
+                <button type="button" @onclick="() => OnWatch.InvokeAsync(saved)">@(saved.IsWatched ? "Nicht mehr überwachen" : "Überwachen lassen")</button>
+            }
+            <button type="button" @onclick="() => OnDelete.InvokeAsync(saved)">Löschen</button>
+        </MoreMenu>
+    };
+}

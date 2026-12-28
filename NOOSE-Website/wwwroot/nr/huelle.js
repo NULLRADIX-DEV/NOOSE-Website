@@ -78,17 +78,19 @@
         var menu = target.closest('.nr details.menu');
         var chosen = target.closest('.menu div a, .menu div button');
         // before the menu closes: a dialog remembers this and returns here
-        if (menu && chosen && (chosen.tagName === 'BUTTON' || chosen.target === '_blank')) {
+        if (menu && chosen && !chosen.hasAttribute('data-bleibt') && (chosen.tagName === 'BUTTON' || chosen.target === '_blank')) {
             menu.querySelector('summary').focus();
         }
+        // a list one takes entries out of stays open
+        var stays = chosen && chosen.hasAttribute('data-bleibt');
         document.querySelectorAll('.nr details.menu[open]').forEach(function (open) {
-            if (open !== menu || chosen) { open.open = false; }
+            if (open !== menu || (chosen && !stays)) { open.open = false; }
         });
 
         if (target.closest('#bereiche')) {
             var list = document.getElementById('register');
             side(!!list && !list.classList.contains('auf'));
-        } else if (target.closest('#register a, #register .wahl button')) {
+        } else if (target.closest('#register a, #register .wahl button:not([data-bleibt])')) {
             side(false);
         }
 

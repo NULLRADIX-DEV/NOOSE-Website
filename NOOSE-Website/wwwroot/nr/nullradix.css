@@ -566,7 +566,7 @@ html:has(.nr) body { background: none; }
 :where(.nr) .restzeit { display: inline-block; min-width: 10ch; font-variant-numeric: tabular-nums; }
 
 /* pinned bars stay above the tool bar */
-html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .auswahl-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
+html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
 
@@ -933,6 +933,139 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .aufsicht .eintrag { grid-template-columns: 4.5rem minmax(0, 1fr); }
     :where(.nr) .aufsicht .m { grid-column: 2; text-align: left; }
     :where(.nr) .abtippen { font-size: clamp(1.25rem, 8vw, 2rem); letter-spacing: 0.1rem; }
+}
+
+/* the search: one field, then the hits as rows; what matched stands out by its weight */
+:where(.nr) .suchseite { padding-bottom: 0; }
+:where(.nr) .suchseite h1 { margin-bottom: 0; }
+:where(.nr) .suchseite .suche { align-items: center; margin: 1.25rem 0 0; }
+:where(.nr) .suchseite .suche .feld { flex: 1; min-width: 0; }
+:where(.nr) .suchseite .suche .feld::-webkit-search-cancel-button { display: none; }
+:where(.nr) .suchseite .stand { margin: 0.75rem 0 0; }
+:where(.nr) .suchseite .stand .leise { min-height: 1.5rem; }
+:where(.nr) .suchseite .kern { margin-top: 1.5rem; }
+:where(.nr) .suchseite .taten { margin-top: 1.25rem; }
+:where(.nr) .suchseite + .zeilen, :where(.nr) .suchseite ~ .zeilen { margin-top: 0.5rem; }
+:where(.nr) .leerlauf .suche .feld { min-height: 4.25rem; padding: 0 1.5rem; border-radius: 12px; font: 500 1.625rem/1.2 var(--display); letter-spacing: -0.015em; }
+:where(.nr) .leerlauf .suche .knopf { min-height: 4.25rem; padding: 0 1.75rem; border-radius: 12px; }
+:where(.nr) .suchseite .knapp .eintrag { grid-template-columns: minmax(0, 1fr) auto; }
+:where(.nr) .suchseite .knapp .m { text-align: right; }
+:where(.nr) .suchseite section .weiter { margin: 0; }
+:where(.nr) main:has(.leerlauf) { padding-bottom: 4rem; }
+:where(.nr) mark { background: none; color: inherit; font-weight: 700; }
+:where(.nr) .zeile .name mark { font-variation-settings: "wght" calc(640 + 220 * var(--n)), "wdth" calc(80 + 34 * var(--n)); transition: font-variation-settings var(--dur) var(--ease); }
+:where(.nr) .zeile .name.fest mark { font-variation-settings: "wght" 640, "wdth" 80; }
+:where(.nr) .messen .zeile .name mark { font-variation-settings: "wght" 860, "wdth" 114; }
+:where(.nr) .still .name mark { transition: none; }
+/* a dot in front of a row picks it */
+:where(.nr) .zeilen li:has(> .wahlpunkt) { position: relative; }
+:where(.nr) .wahlpunkt { position: absolute; top: 0.6rem; left: -2.5rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; cursor: pointer; opacity: 0.6; transition: opacity var(--fast) var(--ease); }
+:where(.nr) li:is(:hover, :focus-within) > .wahlpunkt, :where(.nr) .wahlpunkt:has(:checked) { opacity: 1; }
+:where(.nr) .wahlpunkt input { width: 1.125rem; height: 1.125rem; margin: 0; border: 1px solid var(--mid); border-radius: 50%; appearance: none; background: none; cursor: pointer; }
+:where(.nr) .wahlpunkt:hover input, :where(.nr) .wahlpunkt input:checked { border-color: var(--near); }
+:where(.nr) .wahlpunkt input:checked { background: var(--near); box-shadow: inset 0 0 0 0.2rem var(--void); }
+:where(.nr) .auswahlzeile { position: fixed; z-index: 5; bottom: var(--fuss); left: calc(var(--edge) + var(--rail) + 3rem); display: flex; align-items: center; gap: 0 1.25rem; width: var(--text); padding: 1.75rem 0 0.5rem; background: linear-gradient(transparent, var(--void) 45%); }
+:where(.nr) .auswahlzeile > .menu:first-child { margin-right: auto; }
+:where(.nr) .auswahlzeile > .menu:first-child summary { color: var(--near); font: 640 1.0625rem/1.2 var(--display); }
+:where(.nr) .auswahlzeile > .menu:first-child div { width: 24rem; max-height: 50vh; overflow-y: auto; }
+:where(.nr) .auswahlzeile > .menu:last-child div { right: 0; left: auto; }
+:where(.nr) .auswahlzeile .ansicht :is(a, span) { flex: 1; min-width: 0; color: var(--near); text-decoration: none; }
+:where(.nr) .auswahlzeile .ansicht a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+:where(.nr) .auswahlzeile .ansicht .leise:first-child:last-child, :where(.nr) .auswahlzeile .menu div > span.ansicht .leise { flex: none; text-decoration: underline; }
+:where(.nr) main:has(.auswahlzeile) { padding-bottom: 9rem; }
+@media (max-height: 53rem) {
+    :where(.nr) .suchseite h1 { font-size: 2.25rem; }
+    :where(.nr) .leerlauf .suche .feld, :where(.nr) .leerlauf .suche .knopf { min-height: 3.5rem; }
+    :where(.nr) .suchseite h2.klein { margin-top: 1.25rem; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .suchseite .suche { flex-wrap: wrap; }
+    :where(.nr) .suchseite .suche .feld { flex: 1 1 100%; }
+    :where(.nr) .leerlauf .suche .feld { min-height: 3.5rem; padding: 0 1.125rem; font-size: 1.25rem; }
+    :where(.nr) .leerlauf .suche .knopf { flex: 1; min-height: 3rem; }
+    :where(.nr) .suchseite li.mit-mehr { grid-template-columns: minmax(0, 1fr) auto; }
+    :where(.nr) .suchseite .menu.runter div { width: 15rem; }
+    :where(.nr) .zeilen li:has(> .wahlpunkt) { display: grid; grid-template-columns: 2rem minmax(0, 1fr); }
+    :where(.nr) .wahlpunkt { position: static; order: -1; align-self: start; width: 2.75rem; height: 2.75rem; margin: 0.4rem 0 0 -0.8rem; opacity: 1; }
+    :where(.nr) .auswahlzeile { right: var(--edge); left: var(--edge); flex-wrap: wrap; gap: 0 1rem; width: auto; background: var(--void); padding-top: 0.5rem; }
+    /* what is picked in the first line, what one does with it in the second */
+    :where(.nr) .auswahlzeile > .menu:first-child { flex: 1 1 60%; }
+    :where(.nr) .auswahlzeile > .menu:last-child { order: 1; }
+    :where(.nr) .auswahlzeile > button { order: 2; }
+    :where(.nr) .auswahlzeile > .knopf { min-height: 2.75rem; padding: 0 1.125rem; }
+    :where(.nr) .auswahlzeile > .menu:first-child div { width: min(24rem, calc(100vw - 2.5rem)); }
+    :where(.nr) main:has(.auswahlzeile) { padding-bottom: 13rem; }
+}
+
+/* FIBI: the conversation as text, the field at the foot, on a desk only the conversation scrolls */
+:where(.nr) .fibi { padding: 0.25rem 0 0; }
+:where(.nr) .fibi .kopfzeile { flex-wrap: nowrap; align-items: center; margin-bottom: 1.25rem; }
+:where(.nr) .fibi h1.mittel { margin: 0; }
+:where(.nr) .verlauf .gespraech { gap: 1.25rem; margin-bottom: 1rem; }
+:where(.nr) .gespraech .frage:not(:first-child) { margin-top: 1.25rem; }
+:where(.nr) .gespraech .lead { margin: 0; }
+:where(.nr) .beitrag { display: grid; gap: 0.75rem; }
+:where(.nr) .beitrag .eintraege { margin: 0; }
+:where(.nr) .beitrag .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr); min-height: 2.5rem; }
+:where(.nr) .fibi-text { line-height: 1.65; overflow-wrap: anywhere; }
+:where(.nr) .fibi-text > :first-child { margin-top: 0; }
+:where(.nr) .fibi-text > :last-child { margin-bottom: 0; }
+:where(.nr) .fibi-text :is(p, ul, ol, table, pre, blockquote) { margin: 0 0 0.75rem; }
+:where(.nr) .fibi-text :is(ul, ol) { padding-left: 1.25rem; }
+:where(.nr) .fibi-text ul { list-style: disc; }
+:where(.nr) .fibi-text li { margin-bottom: 0.25rem; }
+:where(.nr) .fibi-text :is(h1, h2, h3, h4) { margin: 1.25rem 0 0.35rem; font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .fibi-text :is(strong, b) { color: var(--near); font-weight: 640; }
+:where(.nr) .fibi-text a { color: var(--near); text-underline-offset: 0.25em; }
+:where(.nr) .fibi-text blockquote { padding-left: 1rem; border-left: 1px solid var(--far); }
+:where(.nr) .fibi-text pre { overflow-x: auto; white-space: pre-wrap; }
+:where(.nr) .fibi-text table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9375rem; }
+:where(.nr) .fibi-text :is(th, td) { padding: 0.4rem 1rem 0.4rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+:where(.nr) .vorbehalt { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.9375rem; }
+:where(.nr) .vorbehalt::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--near); }
+:where(.nr) .antwort-fuss { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; font-size: 0.875rem; }
+:where(.nr) .antwort-fuss .leise { min-height: 2.25rem; }
+:where(.nr) .schrittfolge { color: var(--muted); font-size: 0.875rem; }
+:where(.nr) .schrittfolge[open] { flex-basis: 100%; }
+:where(.nr) .schrittfolge summary { display: inline-flex; align-items: center; min-height: 2.25rem; list-style: none; cursor: pointer; font-variant-numeric: tabular-nums; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) .schrittfolge summary::-webkit-details-marker { display: none; }
+:where(.nr) .schrittfolge summary:hover { color: var(--near); }
+:where(.nr) .schrittfolge li { padding: 0.15rem 0; }
+/* what would be written, line by line */
+:where(.nr) .vorhaben { padding: 1rem 0; border-block: 1px solid var(--line); }
+:where(.nr) .vorhaben + .vorhaben { margin-top: -0.75rem; border-top: 0; }
+:where(.nr) .vorhaben h3 { margin-bottom: 0.35rem; font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .vorhaben dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); padding: 0.15rem 0; }
+:where(.nr) .vorhaben dt { color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .vorhaben .vorbehalt { margin-top: 0.5rem; }
+:where(.nr) .vorhaben .taten { margin-top: 0.75rem; }
+:where(.nr) .vorhaben .knopf { min-height: 2.5rem; padding: 0 1.25rem; }
+:where(.nr) .vorhaben .muted { font-size: 0.9375rem; }
+:where(.nr) .nachfragen { display: grid; justify-items: start; }
+:where(.nr) .nachfragen h2.klein { margin: 0; }
+:where(.nr) .nachfragen .leise { min-height: 2.25rem; text-align: left; }
+:where(.nr) .frageleiste > .muted { padding-bottom: 0.25rem; font-size: 0.875rem; }
+:where(.nr) .frageleiste .muted a { color: var(--near); text-underline-offset: 0.3em; }
+:where(.nr) .frageleiste .kern { margin: 1rem 0; }
+:where(.nr) .frageleiste .schreiben { position: static; align-items: flex-start; padding: 0.75rem 0 0.5rem; background: none; }
+:where(.nr) #register .unterhaltungen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.nr) #register .unterhaltungen p { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.4; }
+@media screen and (min-width: 56.0625rem) {
+    :where(.nr) main:has(.fibi) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--fuss) + 0.25rem); }
+    :where(.nr) main:has(.fibi) .noose-seite-inhalt, :where(.nr) .fibi { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    :where(.nr) .verlauf { display: flex; flex: 1; flex-direction: column-reverse; min-height: 0; overflow-y: auto; padding-right: 0.75rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+    :where(.nr) .verlauf .gespraech { width: 100%; margin-bottom: auto; padding-bottom: 1rem; }
+    :where(.nr) .fibi .kopfzeile, :where(.nr) .frageleiste { flex: none; }
+}
+@media (max-width: 56rem) {
+    html:has(.nr .fibi) { --bild: min(200px, 24vh); }
+    :where(.nr) .frageleiste .tasten { display: none; }
+    :where(.nr) .frageleiste { position: sticky; z-index: 3; bottom: var(--fuss); background: var(--void); }
+    :where(.nr) .frageleiste .schreiben { align-items: flex-end; }
+    :where(.nr) main:has(.fibi) { padding-bottom: calc(var(--fuss) + 0.5rem); }
+    :where(.nr) .fibi .menu.runter div { width: 15rem; }
+    :where(.nr) .beitrag .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); min-height: 2.75rem; }
+    :where(.nr) .antwort-fuss .leise, :where(.nr) .nachfragen .leise, :where(.nr) .schrittfolge summary { min-height: 2.75rem; }
 }
 
 @media print {

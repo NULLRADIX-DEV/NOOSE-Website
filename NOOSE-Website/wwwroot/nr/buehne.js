@@ -7,6 +7,7 @@ import * as lage from './lage-bilder.js';
 import { BILDER } from './analyse-bilder.js';
 import { DIENST } from './dienst-bilder.js';
 import { PERSONAL } from './personal-bilder.js';
+import { SUCHE } from './such-bilder.js';
 import { network } from './netz.js';
 
 const KNOT = '{"kind":"knoten"}';
@@ -58,6 +59,7 @@ const STATISTICS = {
     ...BILDER,
     ...DIENST,
     ...PERSONAL,
+    ...SUCHE,
 };
 
 function read(json) {
@@ -601,12 +603,21 @@ function stageFor(root) {
         }
         if (!listed) return;
         const inList = !!target.closest?.('.zeilen');
-        if (!search && !inList && target !== document.body && target !== main) return;
+        // a field that asks on Enter only: down into the hits, back with Escape
+        const asks = main.querySelector('[data-suchfeld]');
+        const asking = !!asks && target === asks;
+        if (!search && !asking && !inList && target !== document.body && target !== main) return;
         const rows = [...main.querySelectorAll('.zeile[data-szene]')];
         const at = rows.findIndex(row => rowKey(row) === picked);
+        if (asks && inList && (key === 'Escape' || (key === 'ArrowUp' && at === 0))) {
+            event.preventDefault();
+            asks.focus();
+            return;
+        }
+        if (asking && key !== 'ArrowDown') return;
         // the field keeps its caret keys, the page its ends
         const to = {
-            ArrowDown: at + 1,
+            ArrowDown: asking ? Math.max(0, at) : at + 1,
             ArrowUp: at - 1,
             ArrowRight: search ? null : at + 1,
             ArrowLeft: search ? null : at - 1,

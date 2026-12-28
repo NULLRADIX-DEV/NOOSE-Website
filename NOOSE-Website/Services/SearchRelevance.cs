@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Services;
 
@@ -29,6 +30,32 @@ public static class SearchRelevance
             .Select(h => (h, s: Score(q, tokens, h.Title, h.CaseNumber, h.Snippet)))
             .OrderByDescending(x => x.s)
             .ThenBy(x => x.h.Title, StringComparer.OrdinalIgnoreCase)
+            .Select(x => x.h)
+            .ToList();
+    }
+
+    /// <summary>The hits of several categories in one order, the best first; without a text the order stays.</summary>
+    /// <remarks>A content hit carries the title of its parent, so only its text counts, else every note would rank with
+    /// its record. Logs and the viewer's own entries follow the records they mention.</remarks>
+    public static List<SearchHit> Across(string? query, IEnumerable<SearchHit> hits)
+    {
+        var all = hits.ToList();
+        if (all.Count < 2 || string.IsNullOrWhiteSpace(query))
+        {
+            return all;
+        }
+        var q = query.Trim().ToLowerInvariant();
+        var tokens = TextSimilarity.Tokens(query);
+        // stable sort: equal scores keep the given order
+        return all
+            .Select(h => (h, s: SearchCatalog.Shape(h.Category) switch
+            {
+                SearchHitShape.Content => Score(q, tokens, null, null, h.Snippet),
+                SearchHitShape.Personal => Score(q, tokens, h.Title, h.CaseNumber, h.Snippet) * 2 / 5,
+                SearchHitShape.Log => Score(q, tokens, h.Title, h.CaseNumber, h.Snippet) / 4,
+                _ => Score(q, tokens, h.Title, h.CaseNumber, h.Snippet),
+            }))
+            .OrderByDescending(x => x.s)
             .Select(x => x.h)
             .ToList();
     }

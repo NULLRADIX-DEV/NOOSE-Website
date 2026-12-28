@@ -1,0 +1,26 @@
+@* Which tags a hit has to carry. *@
+@using NOOSE_Website.Models.Analysis
+
+<FormSheet Title="Welche Tags?" Hint="Ein Treffer trägt mindestens einen davon." Verb="Übernehmen" Save="@(() => Task.FromResult(true))">
+    <PickMany Id="s-tags" Label="Tags" None="Tag wählen" Choices="Choices" Picked="Picked" />
+    <p class="muted">Nicht jede Art trägt Tags. Was dann außen vor bleibt, steht unter „Wie wird gesucht?“.</p>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Choices { get; set; } = [];
+
+    [Parameter, EditorRequired] public List<string> Picked { get; set; } = [];
+
+    /// <summary>Shows the sheet; null when it was left.</summary>
+    public static async Task<IReadOnlyList<string>?> ShowAsync(IDialogService dialog, IEnumerable<Tag> tags, IEnumerable<string> picked)
+    {
+        var chosen = picked.ToList();
+        var parameters = new DialogParameters<SearchTagSheet>
+        {
+            { x => x.Choices, tags.Select(t => (t.Id, t.Name)).ToList() },
+            { x => x.Picked, chosen },
+        };
+        var reference = await dialog.ShowAsync<SearchTagSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? chosen : null;
+    }
+}

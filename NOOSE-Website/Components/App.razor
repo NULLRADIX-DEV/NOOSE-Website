@@ -77,6 +77,8 @@
             // this page only: its flush on the way out must not write into the database being deleted
             window.nooseEntwuerfeGesperrt = true;
             try { indexedDB.deleteDatabase('noose-rte'); } catch (e) { /* ignore */ }
+            // last searches name records too
+            try { localStorage.removeItem('noose-suchen'); } catch (e) { /* ignore */ }
             return true;
         };
 
