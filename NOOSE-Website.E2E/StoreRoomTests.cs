@@ -75,6 +75,34 @@ public sealed class StoreRoomTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task A_click_beside_the_thing_in_the_hand_goes_back_to_its_shelf()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RoomAsync(page);
+            await Named(page, Shelves, Shelf).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Shelf, Said);
+            await Named(page, Things, Item).ClickAsync(Patient);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Item, Said);
+            await PictureAsync(page, "raum-gegenstand-daneben");
+
+            var stage = await page.Locator("#buehne").BoundingBoxAsync() ?? throw new InvalidOperationException("keine Bühne");
+            // on the thing nothing happens
+            await page.Mouse.ClickAsync(stage.X + stage.Width / 2, stage.Y + stage.Height / 2);
+            await page.WaitForTimeoutAsync(500);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Item, Said);
+
+            await page.Mouse.ClickAsync(stage.X + stage.Width * 0.06f, stage.Y + stage.Height * 0.1f);
+            await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Shelf, Said);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task A_click_in_the_picture_opens_the_shelf_under_the_pointer()
     {
         var page = await fixture.NewPageAsync(1440, 900);

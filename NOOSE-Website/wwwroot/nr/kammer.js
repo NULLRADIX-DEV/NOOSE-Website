@@ -701,6 +701,8 @@ export function chamber({ stage, labels, main, calm, phone }) {
         return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
     });
     const outline = (bay, x, y, w, h, z = 0) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([s, t]) => onScreen(spot(bay, [x + s * w / 2, y + t * h / 2, z])));
+    // the thing in the hand with a little room around it
+    const onHeld = (x, y) => within(outline(held.bay, HELD[0], HELD[1], 1.15, 1.05, HELD[2]), x, y);
     function under(x, y) {
         if (!view || held) return null;
         const seen = room.bays.map(bay => [bay, outline(bay, 0, HIGH / 2, WIDE, HIGH)])
@@ -770,6 +772,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         [torch.x, torch.y, torch.goal] = [x / width * 2 - 1, 1 - y / height * 2, 1];
         lean = [(x / width - 0.5) * (shelf ? 0.03 : 0.09), (0.5 - y / height) * (shelf ? 0.02 : 0.05)];
         point(under(x, y));
+        if (held && view) stage.style.cursor = onHeld(x, y) ? '' : 'zoom-out';
         wake();
     }, { passive: true });
     const release = () => {
@@ -790,6 +793,8 @@ export function chamber({ stage, labels, main, calm, phone }) {
         if (!room || dragged) return void (dragged = false);
         // a finger points and opens at once
         const [x, y] = inStage(event);
+        // beside the thing in the hand: back to its shelf
+        if (held) return void (view && !onHeld(x, y) && main.querySelector('[data-kammer-zurueck]')?.click());
         open(under(x, y));
     });
     let wheeled = 0;
