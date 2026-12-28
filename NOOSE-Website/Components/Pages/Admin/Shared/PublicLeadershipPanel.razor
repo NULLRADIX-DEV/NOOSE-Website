@@ -1,162 +1,126 @@
-﻿@* Phone numbers and photos of the public roster's leadership cards; who appears is decided by rank, not here. *@
+@* Phone numbers and photos of the public roster's leadership cards; who appears is decided by rank, not here. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicLeadershipService Leadership
 @inject IPublicLeadershipPhotoStorageService PhotoStorage
-@inject ISnackbar Snackbar
 @inject ILogger<PublicLeadershipPanel> Log
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Unter /fuehrung stehen alle aktiven Agenten mit Klarnamen, die sich im eigenen Profil eingeschaltet haben: die
-    Führung ab Deputy Section Chief als Organigramm mit Foto, Dienstgrad und Telefonnummer, alle anderen nur mit
-    Namen. Standardmäßig ist niemand eingeschaltet. Teamleitungen und Partnerbehörden erscheinen nie; die Seite
-    verrät nicht, dass jemand fehlt. Hier trägst du nur Telefonnummer und Foto der Führung ein; ohne Nummer bleibt die
-    Zeile „Tel.:“ leer, ohne Foto zeigt die Karte die Initialen. Das Foto wird als Kopie abgelegt, das Profilbild des
-    Agenten selbst verlässt das Haus nie.
-</MudText>
-
-@if (!_mayView)
-{
-    <MudAlert Severity="Severity.Info" Dense="true">Telefonnummern und Fotos verwaltet die Führung.</MudAlert>
-}
-else if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_rows.Count == 0)
-{
-    <EmptyState Icon="@Icons.Material.Filled.AccountTree" Title="Keine Führung"
-                Text="Derzeit gibt es keine aktiven Agenten ab Deputy Section Chief mit Klarnamen." />
-}
-else
-{
-    <MudStack Spacing="2">
-        @foreach (var row in _rows)
-        {
-            <MudPaper @key="row.AgentId" Outlined="true" Class="pa-3" data-einfuegen-zone="1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
+<SettingsFrame Of="this" Slug="oeffentliche-fuehrung" Heading="Wer steht öffentlich da?" Help="About" Scene="@Scenes.Group(_rows.Count(r => !r.Hidden) * 10)" Lead="@Sentence">
+    @if (_mayView)
+    {
+        <ul class="karten">
+            @foreach (var row in _rows)
+            {
+                var open = _open == row.AgentId;
+                <li @key="row.AgentId" data-einfuegen-zone="1">
                     @if (row.PhotoUrl is { } photo)
                     {
                         @* served by the public endpoint, so it only shows while the module is on *@
-                        <MudImage Src="@ImageVariants.Url(photo, ImageVariants.Thumb)" Alt="@row.Name" Width="48" Height="48"
-                                  ObjectFit="ObjectFit.Cover" Class="rounded-circle" loading="lazy" decoding="async" />
+                        <img class="kopfbild" src="@ImageVariants.Url(photo, ImageVariants.Thumb)" alt="" width="48" height="48" loading="lazy" decoding="async" />
                     }
                     else
                     {
-                        <MudIcon Icon="@Icons.Material.Filled.AccountCircle" Size="Size.Large" Color="Color.Default" />
+                        <span class="kopfbild" aria-hidden="true">@row.Name[..1]</span>
                     }
-                    <MudStack Spacing="0" Style="flex:1 1 220px;">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                            <MudText Typo="Typo.body1"><b>@row.Name</b></MudText>
-                            @if (row.Hidden)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
-                                         Icon="@Icons.Material.Filled.VisibilityOff">nicht eingeschaltet</MudChip>
-                            }
-                        </MudStack>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @RankDisplay.Name(row.Rank) · @row.Codename
-                        </MudText>
-                    </MudStack>
-                    <MudTextField T="string" Value="@_drafts.GetValueOrDefault(row.AgentId)"
-                                  ValueChanged="@(v => _drafts[row.AgentId] = v)" Immediate="true"
-                                  Label="Telefonnummer" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  MaxLength="@PublicLeadershipService.MaxPhoneLength" ReadOnly="@(!_mayEdit)"
-                                  Style="max-width:240px;" />
+                    <span class="wort"><b>@row.Name</b><small>@Note(row)</small></span>
                     @if (_mayEdit)
                     {
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Save" Disabled="@(_busy || !Changed(row))"
-                                   OnClick="@(() => SaveAsync(row))">Speichern</MudButton>
+                        <button type="button" class="leise" aria-expanded="@(open ? "true" : "false")" aria-label="@($"{row.Name} bearbeiten")" @onclick="() => _open = open ? null : row.AgentId">@(open ? "Zuklappen" : "Bearbeiten")</button>
                     }
-                </MudStack>
-
-                @if (_mayEdit)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="mt-2">
-                        <PasteImageButton OnPasted="@(p => UploadAsync(row, p.ToBrowserFile()))" MaxBytes="PhotoStorage.MaxBytes"
-                                          IsAllowedType="PhotoStorage.IsAllowedType" Disabled="@_busy" Size="Size.Small" NeedsClick="true" />
-                        <MudFileUpload T="IBrowserFile" FilesChanged="@(f => UploadAsync(row, f))" Accept="image/*"
-                                       Disabled="@_busy">
-                            <CustomContent>
-                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                                           StartIcon="@Icons.Material.Filled.Image" Disabled="@_busy"
-                                           OnClick="@context.OpenFilePickerAsync">
-                                    @(row.PhotoUrl is null ? "Foto hochladen" : "Foto ersetzen")
-                                </MudButton>
-                            </CustomContent>
-                            <SelectedTemplate />
-                        </MudFileUpload>
-                        @if (row.PhotoUrl is not null)
-                        {
-                            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Error"
-                                       StartIcon="@Icons.Material.Filled.HideImage" Disabled="@_busy"
-                                       OnClick="@(() => RemovePhotoAsync(row))">Foto entfernen</MudButton>
-                        }
-                    </MudStack>
-                }
-            </MudPaper>
-        }
-    </MudStack>
-}
+                    @if (open && _mayEdit)
+                    {
+                        <div class="offen">
+                            <SettingsText Id="@($"mf-{row.AgentId}")" Label="Telefonnummer" Value="@_drafts.GetValueOrDefault(row.AgentId)" ValueChanged="v => _drafts[row.AgentId] = v" Max="@PublicLeadershipService.MaxPhoneLength" />
+                            <div class="taten">
+                                <button type="button" class="knopf" disabled="@(Busy || !Changed(row))" @onclick="() => SaveAsync(row)">Nummer speichern</button>
+                                <PasteImageButton AsPlain="true" OnPasted="@(p => UploadAsync(row, p.ToBrowserFile()))" MaxBytes="PhotoStorage.MaxBytes"
+                                                  IsAllowedType="PhotoStorage.IsAllowedType" Disabled="@Busy" NeedsClick="true" />
+                                <MudFileUpload T="IBrowserFile" FilesChanged="@(f => UploadAsync(row, f))" Accept="image/*" Disabled="@Busy">
+                                    <CustomContent>
+                                        <button type="button" class="leise" disabled="@Busy" @onclick="@context.OpenFilePickerAsync">@(row.PhotoUrl is null ? "Foto hochladen" : "Foto ersetzen")</button>
+                                    </CustomContent>
+                                    <SelectedTemplate />
+                                </MudFileUpload>
+                                @if (row.PhotoUrl is not null)
+                                {
+                                    <button type="button" class="leise" disabled="@Busy" @onclick="() => RemovePhotoAsync(row)">Foto entfernen</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Unter /fuehrung stehen alle aktiven Agenten mit Klarnamen, die sich im eigenen Profil eingeschaltet haben: die Führung ab Deputy Section Chief als Organigramm mit Foto, Dienstgrad und Telefonnummer, alle anderen nur mit Namen. Standardmäßig ist niemand eingeschaltet.",
+        "Teamleitungen und Partnerbehörden erscheinen nie. Die Seite verrät nicht, dass jemand fehlt.",
+        "Ohne Nummer bleibt die Zeile „Tel.:“ leer, ohne Foto zeigt die Karte die Initialen. Das Foto wird als Kopie abgelegt, das Profilbild des Agenten verlässt das Haus nie.",
+    ];
 
-    private ClaimsPrincipal _user = default!;
     private IReadOnlyList<PublicLeadershipEdit> _rows = [];
     private readonly Dictionary<string, string?> _drafts = new(StringComparer.Ordinal);
-    private bool _load = true;
-    private bool _busy;
+    private string? _open;
+    private string? _saved;
     private bool _mayView;
     private bool _mayEdit;
 
-    protected override async Task OnInitializedAsync()
+    private string Sentence => !_mayView ? "Telefonnummern und Fotos verwaltet die Führung."
+        : _rows.Count == 0 ? "Derzeit gibt es keine aktiven Agenten ab Deputy Section Chief mit Klarnamen."
+        : $"{_rows.Count(r => !r.Hidden)} von {_rows.Count} aus der Führung haben sich eingeschaltet. Hier bekommen sie Telefonnummer und Foto.";
+
+    private static string Note(PublicLeadershipEdit row)
+        => string.Join(", ", new[] { RankDisplay.Name(row.Rank), row.Codename, string.IsNullOrWhiteSpace(row.Phone) ? "keine Nummer" : row.Phone, row.Hidden ? "nicht eingeschaltet" : null }.Where(t => t is not null));
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
         // mirrors RequireLeadershipNoReader: the supervision may not pair codenames with public cards
-        _mayView = _user.MayCounterIntel();
-        _mayEdit = _mayView && _user.MayWrite();
-        if (_mayView)
-        {
-            await LoadAsync();
-        }
+        _mayView = User.MayCounterIntel();
+        _mayEdit = _mayView && User.MayWrite();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync(string? savedAgentId = null)
+    protected override async Task ReadAsync()
     {
+        if (!_mayView)
+        {
+            return;
+        }
         try
         {
             var before = _rows.ToDictionary(r => r.AgentId, StringComparer.Ordinal);
-            _rows = await Leadership.GetLeadershipAsync(_user);
+            _rows = await Leadership.GetLeadershipAsync(User);
             foreach (var row in _rows)
             {
                 // keep what is still being typed on another card
-                var typing = row.AgentId != savedAgentId
-                    && before.TryGetValue(row.AgentId, out var old) && Changed(old);
-                if (!typing)
+                if (row.AgentId == _saved || !before.TryGetValue(row.AgentId, out var old) || !Changed(old))
                 {
                     _drafts[row.AgentId] = row.Phone;
                 }
             }
+            _saved = null;
         }
         catch (Exception ex)
         {
             Log.LogError(ex, "Roster card panel failed to load");
-            Snackbar.Add(ex.Message, Severity.Error);
+            throw;
         }
-        _load = false;
     }
 
     private bool Changed(PublicLeadershipEdit row)
         => !string.Equals((_drafts.GetValueOrDefault(row.AgentId) ?? "").Trim(), row.Phone ?? "", StringComparison.Ordinal);
 
-    private Task SaveAsync(PublicLeadershipEdit row)
-        => RunAsync(row.AgentId, () => Leadership.SetPhoneAsync(row.AgentId, _drafts.GetValueOrDefault(row.AgentId), _user),
-            "Telefonnummer gespeichert.");
+    private Task SaveAsync(PublicLeadershipEdit row) => RunAsync(async () =>
+    {
+        await Leadership.SetPhoneAsync(row.AgentId, _drafts.GetValueOrDefault(row.AgentId), User);
+        _saved = row.AgentId;
+    }, "Telefonnummer gespeichert.");
 
-    private Task RemovePhotoAsync(PublicLeadershipEdit row)
-        => RunAsync(null, () => Leadership.RemovePhotoAsync(row.AgentId, _user), "Foto entfernt.");
+    private Task RemovePhotoAsync(PublicLeadershipEdit row) => RunAsync(() => Leadership.RemovePhotoAsync(row.AgentId, User), "Foto entfernt.");
 
     private async Task UploadAsync(PublicLeadershipEdit row, IBrowserFile? file)
     {
@@ -169,29 +133,10 @@ else
             Snackbar.Add($"Das Foto ist zu groß (höchstens {PhotoStorage.MaxBytes / 1024 / 1024} MB).", Severity.Error);
             return;
         }
-        await RunAsync(null, async () =>
+        await RunAsync(async () =>
         {
             await using var stream = file.OpenReadStream(PhotoStorage.MaxBytes);
-            await Leadership.SetPhotoAsync(row.AgentId, stream, file.ContentType, _user);
+            await Leadership.SetPhotoAsync(row.AgentId, stream, file.ContentType, User);
         }, "Foto gespeichert.");
-    }
-
-    private async Task RunAsync(string? savedAgentId, Func<Task> action, string done)
-    {
-        _busy = true;
-        try
-        {
-            await action();
-            Snackbar.Add(done, Severity.Success);
-            await LoadAsync(savedAgentId);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
     }
 }

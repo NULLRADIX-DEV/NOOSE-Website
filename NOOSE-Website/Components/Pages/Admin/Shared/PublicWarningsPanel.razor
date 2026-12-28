@@ -1,164 +1,43 @@
-﻿@* Standing public warnings of the agency: draft, publish, retract. *@
+@* Standing public warnings of the agency: draft, publish, retract. *@
+@inherits SettingsSection
+@using System.Globalization
 @using NOOSE_Website.Models.Public
 @inject IPublicWarningService Warnings
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Amtliche Warnungen unter <code>/warnungen</code>. Gespeichert wird immer nur der Entwurf — Titel und Text, die
-    Besucher lesen, ändern sich erst beim Veröffentlichen. Das Gültigkeitsdatum wirkt dagegen sofort: eine abgelaufene
-    Warnung fällt von selbst aus der öffentlichen Liste, ohne dass jemand sie zurückziehen muss. Nicht zu verwechseln
-    mit den <i>Warnhinweisen</i> — das sind die Chips an einer Ausschreibung. Die Warnungen erscheinen nur, solange das
-    Modul „Warnungen" eingeschaltet ist.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_edit is not null)
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="CloseEditor" aria-label="Zurück zur Liste" />
-        <MudText Typo="Typo.h6" Class="noose-eintrag-titel">@(_isNew ? "Neue Warnung" : _edit.Title)</MudText>
-        <MudSpacer />
-        @* below 960px the same button pins to the foot of the form *@
-        <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary" Class="noose-schmal-aus"
-                   StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
-    </MudStack>
-
-    <MudPaper Outlined="true" Class="pa-4">
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_edit.Title" Label="Titel" Variant="Variant.Outlined" Required="true"
-                          RequiredError="Titel ist erforderlich" MaxLength="@WarningRules.MaxTitle" />
-            <MudDatePicker @bind-Date="_edit.ValidUntil" Label="Gültig bis" Variant="Variant.Outlined"
-                           Clearable="true" DateFormat="dd.MM.yyyy"
-                           HelperText="Leer lassen, wenn die Warnung bis zum Zurückziehen gilt. Der gewählte Tag zählt noch mit." />
-
-            <MudText Typo="Typo.subtitle2">Entwurf</MudText>
-            @* keyed by row: switching warnings must re-initialise Quill instead of keeping the previous content *@
-            <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="300px"
-                            DraftKey='@(_edit is null ? null : $"warnung:{_edit.Id}")' />
-            <FormActions Busy="@_save" Class="noose-nur-schmal">
-                <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
-            </FormActions>
-        </MudStack>
-    </MudPaper>
-}
-else
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-        <MudSpacer />
+<SettingsFrame Of="this" Slug="warnungen" Heading="Wovor warnen wir öffentlich?" Help="@(_edit is null ? About : [])" Scene="@Picture"
+               Lead="@(_edit is null ? "Gespeichert wird nur der Entwurf, draußen ändert sich erst beim Veröffentlichen etwas. Abgelaufene Warnungen verschwinden von selbst." : null)">
+    @if (_edit is not null)
+    {
+        <DraftHead All="Alle Warnungen" Title="@(_isNew ? "Neue Warnung" : _edit.Title)" OnBack="CloseEditor" />
+        <SettingsText Id="wn-titel" Label="Titel" Value="@_edit.Title" ValueChanged="v => _edit.Title = v ?? string.Empty" Max="@WarningRules.MaxTitle" />
+        <SettingsField Label="Gilt bis" For="wn-bis" Hint="Der Tag zählt noch mit und wirkt sofort. Leer gilt sie, bis du sie zurückziehst.">
+            <WhenInput Id="wn-bis" Value="@Day(_edit.ValidUntil)" ValueChanged="v => _edit.ValidUntil = Day(v)" Optional="true" />
+        </SettingsField>
+        @* keyed by row: switching warnings must re-initialise Quill instead of keeping the previous content *@
+        <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="300px"
+                        DraftKey='@(_edit is null ? null : $"warnung:{_edit.Id}")' />
+        <SaveBar Verb="Entwurf speichern" Save="SaveDraftAsync" Busy="Busy" />
+    }
+    else
+    {
+        <SettingsRows TItem="WarningEdit" Items="_rows" Key="r => r.Id" Row="Line" Tools="@(_mayEdit ? Tools : null)" Empty="Noch keine Warnung."
+                      OnPick="@(_mayEdit ? EventCallback.Factory.Create<WarningEdit>(this, OpenEditorAsync) : default)" />
         @if (_mayEdit)
         {
-            <MudButton OnClick="NewWarning" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Neue Warnung</MudButton>
+            <div class="taten"><button type="button" class="knopf" @onclick="NewWarning">Neue Warnung</button></div>
         }
-    </MudStack>
-
-    <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh>Titel</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh Class="noose-mobil-aus">Gültig bis</MudTh>
-            <MudTh Class="noose-mobil-aus">Veröffentlicht</MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Titel">@context.Title</MudTd>
-            <MudTd DataLabel="Status">
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (context.Status == PublicWarningStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Veröffentlicht</MudChip>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Entwurf</MudChip>
-                    }
-                    @* the status still says published, but the read path drops it — say so rather than let it look live *@
-                    @if (context.IsExpired && context.Status == PublicWarningStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">
-                            abgelaufen
-                        </MudChip>
-                    }
-                    @* only meaningful next to a published warning; on a draft the status chip already says it *@
-                    @if (context.DraftDiffers && context.Status == PublicWarningStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                            Entwurf abweichend
-                        </MudChip>
-                    }
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Gültig bis" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @(context.ValidUntil is { } until ? until.ToLocalTime().ToString("dd.MM.yyyy") : "unbefristet")
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Veröffentlicht" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @* a draft has no publication date; without the fallback its only timestamp would be invisible *@
-                    @(context.PublishedAt is { } at
-                        ? $"{at.ToLocalTime():dd.MM.yyyy HH:mm}{(context.PublishedByName is { } who ? $" · {who}" : "")}"
-                        : context.ModifiedAt is { } edited
-                            ? $"Entwurf, bearbeitet {edited.ToLocalTime():dd.MM.yyyy HH:mm}"
-                            : "—")
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="noose-mobil-aus">
-                    @if (_mayEdit)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                       OnClick="@(() => OpenEditorAsync(context))" aria-label="Warnung bearbeiten" />
-                        @if (context.Status == PublicWarningStatus.Veroeffentlicht)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" Color="Color.Warning"
-                                           OnClick="@(() => RetractAsync(context))" aria-label="Warnung zurückziehen" />
-                        }
-                        @* also next to a published warning: publishing again is how a corrected draft goes out *@
-                        <MudIconButton Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Success"
-                                       OnClick="@(() => PublishAsync(context))" aria-label="Warnung veröffentlichen" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                       OnClick="@(() => DeleteAsync(context))" aria-label="Warnung löschen" />
-                    }
-                </MudStack>
-                @* phones: the same actions behind the same _mayEdit in a ⋮ menu, deleting last after a line *@
-                @if (_mayEdit)
-                {
-                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                             AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                        <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => OpenEditorAsync(context))">Bearbeiten</MudMenuItem>
-                        @if (context.Status == PublicWarningStatus.Veroeffentlicht)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.CloudOff" IconColor="Color.Warning" OnClick="@(() => RetractAsync(context))">Zurückziehen</MudMenuItem>
-                        }
-                        <MudMenuItem Icon="@Icons.Material.Filled.CloudUpload" IconColor="Color.Success" OnClick="@(() => PublishAsync(context))">Veröffentlichen</MudMenuItem>
-                        <MudDivider Class="my-1" />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="@(() => DeleteAsync(context))">Löschen</MudMenuItem>
-                    </MudMenu>
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Noch keine Warnungen angelegt.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Warnungen stehen unter /warnungen, solange das Modul „Warnungen“ an ist. Titel und Text ändern sich draußen erst beim Veröffentlichen.",
+        "Nicht zu verwechseln mit den Warnhinweisen, die an einer einzelnen Ausschreibung stehen.",
+    ];
 
-    private ClaimsPrincipal _user = default!;
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _save;
-
-    private IReadOnlyList<WarningEdit> _rows = Array.Empty<WarningEdit>();
+    private IReadOnlyList<WarningEdit> _rows = [];
 
     private WarningInput? _edit;
     private bool _isNew;
@@ -166,29 +45,46 @@ else
     private string _editorKey = "neu";
     private RichTextEditor? _editor;
 
-    protected override async Task OnInitializedAsync()
+    private Scene Picture => _edit is null ? SettingsScenes.Slips(_rows.Count) : Scenes.Paper("Warnung", string.IsNullOrWhiteSpace(_edit.Title) ? "Ohne Titel" : _edit.Title, null, RecordEntries.Plain(_draftHtml), false, null);
+
+    private static string Day(DateTime? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private static DateTime? Day(string? text) => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsInternalAgent() && _user.MayWrite() && _user.IsLeadership();
-        await LoadAsync();
+        _mayEdit = User.IsInternalAgent() && User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync() => _rows = await Warnings.GetAllAsync(User);
+
+    private EntryView Line(WarningEdit row)
     {
-        _load = true;
-        try
-        {
-            _rows = await Warnings.GetAllAsync(_user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
+        var live = row.Status == PublicWarningStatus.Veroeffentlicht;
+        // the status still says published, but the read path drops an expired one
+        return new EntryView(row.Title, !live ? "Entwurf" : row.IsExpired ? "Abgelaufen" : row.DraftDiffers ? "Öffentlich, Entwurf neuer" : "Öffentlich",
+            string.Join(", ", new[]
+            {
+                row.ValidUntil is { } until ? $"gilt bis {until.ToLocalTime():dd.MM.yyyy}" : "gilt bis zum Zurückziehen",
+                DraftWords.When(row.PublishedAt, row.PublishedByName, row.ModifiedAt),
+            }.Where(t => t is not null)));
     }
+
+    private RenderFragment<WarningEdit> Tools => row => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.Title}")">
+            <button type="button" @onclick="() => OpenEditorAsync(row)">Bearbeiten</button>
+            @* also for a published warning: publishing again is how a corrected draft goes out *@
+            <button type="button" @onclick="() => PublishAsync(row)">Veröffentlichen</button>
+            @if (row.Status == PublicWarningStatus.Veroeffentlicht)
+            {
+                <button type="button" @onclick="() => RetractAsync(row)">Zurückziehen</button>
+            }
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </MoreMenu>
+    };
 
     private void NewWarning()
     {
@@ -198,37 +94,20 @@ else
         _edit = new WarningInput();
     }
 
-    private async Task OpenEditorAsync(WarningEdit row)
+    private Task OpenEditorAsync(WarningEdit row) => RunAsync(async () =>
     {
-        WarningDraft? draft;
-        try
+        // the list carries no HTML; fetch the one body about to be edited
+        if (await Warnings.GetDraftAsync(row.Id, User) is not { } draft)
         {
-            // the list carries no HTML; fetch the one body about to be edited
-            draft = await Warnings.GetDraftAsync(row.Id, _user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            return;
-        }
-        if (draft is null)
-        {
-            Snackbar.Add("Diese Warnung existiert nicht mehr.", Severity.Error);
             await LoadAsync();
-            return;
+            throw new InvalidOperationException("Diese Warnung existiert nicht mehr.");
         }
-
         _isNew = false;
         _editorKey = row.Id;
         _draftHtml = draft.Html;
-        _edit = new WarningInput
-        {
-            Id = row.Id,
-            Title = draft.Title,
-            // shown in the operator's own time zone, which is the one the picker writes back in
-            ValidUntil = draft.ValidUntil?.ToLocalTime(),
-        };
-    }
+        // shown in the operator's own time zone, which is the one the field writes back in
+        _edit = new WarningInput { Id = row.Id, Title = draft.Title, ValidUntil = draft.ValidUntil?.ToLocalTime() };
+    }, reload: false);
 
     private void CloseEditor()
     {
@@ -236,98 +115,41 @@ else
         _editor = null;
     }
 
-    private async Task SaveDraftAsync()
+    private Task SaveDraftAsync() => _edit is null ? Task.CompletedTask : RunAsync(async () =>
     {
-        if (_edit is null)
+        // null would tell the service to keep the stored draft; only send a body once the editor really answered
+        _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
+        await Warnings.SaveDraftAsync(_edit, User);
+        if (_editor is not null)
         {
-            return;
+            await _editor.MarkSavedAsync();
         }
-
-        _save = true;
-        try
-        {
-            // null would tell the service to keep the stored draft; only send a body once the editor really answered
-            _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
-
-            await Warnings.SaveDraftAsync(_edit, _user);
-            if (_editor is not null)
-            {
-                await _editor.MarkSavedAsync();
-            }
-            Snackbar.Add("Entwurf gespeichert.", Severity.Success);
-            await LoadAsync();
-            CloseEditor();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _save = false;
-        }
-    }
+        CloseEditor();
+    }, "Entwurf gespeichert.");
 
     private async Task PublishAsync(WarningEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Warnung veröffentlichen?",
-            $"„{row.Title}“ wird öffentlich sichtbar"
-            + (row.ValidUntil is { } until ? $" und gilt bis zum {until.ToLocalTime():dd.MM.yyyy}." : " und gilt bis zum Zurückziehen."),
-            "Veröffentlichen", Color.Success);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Warnung veröffentlichen?",
+                $"„{row.Title}“ wird öffentlich sichtbar{(row.ValidUntil is { } until ? $" und gilt bis zum {until.ToLocalTime():dd.MM.yyyy}." : " und gilt bis zum Zurückziehen.")}", "Veröffentlichen", Color.Success))
         {
-            return;
-        }
-        try
-        {
-            await Warnings.PublishAsync(row.Id, _user);
-            Snackbar.Add("Warnung veröffentlicht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Warnings.PublishAsync(row.Id, User), "Warnung veröffentlicht.");
         }
     }
 
     private async Task RetractAsync(WarningEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Warnung zurückziehen?",
-            $"„{row.Title}“ ist danach öffentlich nicht mehr sichtbar. Der Entwurf bleibt erhalten.",
-            "Zurückziehen", Color.Warning);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Warnung zurückziehen?",
+                $"„{row.Title}“ ist danach öffentlich nicht mehr sichtbar. Der Entwurf bleibt erhalten.", "Zurückziehen", Color.Warning))
         {
-            return;
-        }
-        try
-        {
-            await Warnings.RetractAsync(row.Id, _user);
-            Snackbar.Add("Warnung zurückgezogen.", Severity.Info);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Warnings.RetractAsync(row.Id, User), "Warnung zurückgezogen.");
         }
     }
 
     private async Task DeleteAsync(WarningEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Warnung löschen?",
-            $"„{row.Title}“ wird in den Papierkorb verschoben.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Warnung löschen?", $"„{row.Title}“ wird in den Papierkorb verschoben."))
         {
-            return;
-        }
-        try
-        {
-            await Warnings.DeleteAsync(row.Id, _user);
-            Snackbar.Add("Warnung gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Warnings.DeleteAsync(row.Id, User), "Warnung gelöscht.");
         }
     }
 }

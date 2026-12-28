@@ -1,129 +1,61 @@
-﻿@* Templates for every citizen-facing message: ticket confirmation and answer, tip confirmation, follow-up, refusal. *@
+@* Templates for every citizen-facing message: ticket confirmation and answer, tip confirmation, follow-up, refusal. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Enums
 @using NOOSE_Website.Models.Public
 @using NOOSE_Website.Services.Public
 @inject IPublicTemplateService Templates
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Textbausteine für Nachrichten an Bürger. Die beiden Eingangsbestätigungen gehen <em>automatisch</em>
-    hinaus, sobald ein Ticket geöffnet oder ein Hinweis eingereicht wird — dafür wird jeweils die erste
-    aktive Vorlage der Art genommen. Ist keine aktiv, wird schlicht keine Bestätigung geschickt.
-    Die übrigen Arten stehen im Nachrichtenfeld zur Auswahl. Platzhalter bleiben hier stehen und werden
-    erst beim Versand gefüllt.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @foreach (var kind in PublicTemplateKindDisplay.All)
-    {
-        var rows = _rows.Where(r => r.Kind == kind).ToList();
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-4 mb-1 noose-kopf-umbruch">
-            <MudIcon Icon="@(PublicTemplateKindDisplay.IsAutomatic(kind)
-                               ? Icons.Material.Filled.AutoMode
-                               : Icons.Material.Filled.Drafts)"
-                     Color="Color.Primary" Size="Size.Small" />
-            <MudText Typo="Typo.subtitle1">@PublicTemplateKindDisplay.Name(kind)</MudText>
-            <MudSpacer />
-            @if (_mayEdit)
+<SettingsFrame Of="this" Slug="oeffentliche-vorlagen" Heading="Was schreiben wir Bürgern?" Help="About" Scene="@SettingsScenes.Slips(Rows.Count)"
+               Lead="Die Eingangsbestätigungen gehen von selbst hinaus, die übrigen stehen beim Schreiben zur Auswahl.">
+    <SettingsField Label="Wofür?" For="bv-art" Hint="@PublicTemplateKindDisplay.Hint(_kind)">
+        <select class="feld" id="bv-art" @bind="_kind">
+            @foreach (var kind in PublicTemplateKindDisplay.All)
             {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => NewAsync(kind))">
-                    Neue Vorlage
-                </MudButton>
+                <option value="@kind">@($"{PublicTemplateKindDisplay.Name(kind)} ({_rows.Count(r => r.Kind == kind)})")</option>
             }
-        </MudStack>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-            @PublicTemplateKindDisplay.Hint(kind)
-        </MudText>
-        @if (rows.Count == 0)
-        {
-            <MudAlert Severity="@(PublicTemplateKindDisplay.IsAutomatic(kind) ? Severity.Warning : Severity.Normal)"
-                      Variant="Variant.Outlined" Dense="true" Class="mb-4">
-                @(PublicTemplateKindDisplay.IsAutomatic(kind)
-                    ? "Keine Vorlage — es wird keine Bestätigung verschickt."
-                    : "Keine Vorlage vorhanden.")
-            </MudAlert>
-        }
-        else
-        {
-            <MudTable Items="rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="1" Dense="true" Class="mb-4">
-                <HeaderContent>
-                    <MudTh>Titel</MudTh>
-                    <MudTh Class="noose-mobil-aus">Reihenfolge</MudTh>
-                    <MudTh>Aktiv</MudTh>
-                    <MudTh Style="text-align:right;">Aktion</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="Titel">
-                        <MudText Typo="Typo.body2">@context.Title</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Excerpt(context.Text)</MudText>
-                    </MudTd>
-                    <MudTd DataLabel="Reihenfolge" Class="noose-mobil-aus">
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.SortOrder</MudText>
-                    </MudTd>
-                    <MudTd DataLabel="Aktiv">
-                        <MudSwitch Value="context.IsActive" T="bool" Color="Color.Primary" Disabled="@(!_mayEdit)"
-                                   ValueChanged="@(v => ToggleAsync(context, v))" />
-                    </MudTd>
-                    <MudTd DataLabel="Aktion" Style="text-align:right;">
-                        <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                            @if (_mayEdit)
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                               OnClick="@(() => EditAsync(context))" aria-label="Vorlage bearbeiten" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                               OnClick="@(() => DeleteAsync(context))" aria-label="Vorlage löschen" />
-                            }
-                        </MudStack>
-                    </MudTd>
-                </RowTemplate>
-            </MudTable>
-        }
+        </select>
+    </SettingsField>
+    <SettingsRows TItem="PublicTemplateRow" Items="Rows" Key="r => r.Id" Tools="@(_mayEdit ? Tools : null)" OnPick="@(_mayEdit ? EventCallback.Factory.Create<PublicTemplateRow>(this, EditAsync) : default)"
+                  Row="@(r => new EntryView(r.Title, r.IsActive ? r.Id == First ? "Geht von selbst hinaus" : null : "Inaktiv", Excerpt(r.Text)))"
+                  Empty="@(PublicTemplateKindDisplay.IsAutomatic(_kind) ? "Keine Vorlage, deshalb geht keine Bestätigung hinaus." : "Keine Vorlage.")" />
+    @if (Rows.Count > 0 && First is null && PublicTemplateKindDisplay.IsAutomatic(_kind))
+    {
+        <p class="stand alarm" role="status">Keine davon ist aktiv, deshalb geht keine Bestätigung hinaus.</p>
     }
-}
+    @if (_mayEdit)
+    {
+        <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Neue Vorlage</button></div>
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
     private const int ExcerptLength = 90;
 
-    private bool _load = true;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die beiden Eingangsbestätigungen gehen hinaus, sobald ein Ticket geöffnet oder ein Hinweis eingereicht wird. Genommen wird jeweils die erste aktive Vorlage der Art. Ist keine aktiv, wird keine Bestätigung geschickt.",
+        "Platzhalter bleiben hier stehen und werden erst beim Versand gefüllt.",
+    ];
+
+    private PublicTemplateKind _kind = PublicTemplateKindDisplay.All[0];
     private IReadOnlyList<PublicTemplateRow> _rows = [];
-    private ClaimsPrincipal _user = default!;
     // the exact twin of Permission.RequirePublicTemplateWrite: /einstellungen admits the read-only supervision
     // to READ, so an ungated control only ever produced a red toast
     private bool _mayEdit;
 
-    protected override async Task OnInitializedAsync()
+    private IReadOnlyList<PublicTemplateRow> Rows => _rows.Where(r => r.Kind == _kind).ToList();
+
+    // the one that goes out by itself
+    private string? First => PublicTemplateKindDisplay.IsAutomatic(_kind) ? Rows.FirstOrDefault(r => r.IsActive)?.Id : null;
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsInternalAgent() && _user.MayWrite() && _user.IsLeadership();
-        await LoadAsync();
+        _mayEdit = User.IsInternalAgent() && User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        try
-        {
-            _rows = await Templates.GetAllAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
-    }
+    protected override async Task ReadAsync() => _rows = await Templates.GetAllAsync();
 
     private static string Excerpt(string text)
     {
@@ -131,70 +63,38 @@ else
         return flat.Length <= ExcerptLength ? flat : flat[..ExcerptLength] + "…";
     }
 
-    private async Task NewAsync(PublicTemplateKind kind)
+    private RenderFragment<PublicTemplateRow> Tools => row => __builder =>
     {
-        var siblings = _rows.Where(r => r.Kind == kind).ToList();
-        var next = siblings.Count == 0 ? 10 : siblings.Max(r => r.SortOrder) + 10;
-        var input = await PublicTemplateDialog.ShowAsync(DialogService, "Neue Vorlage", kind: kind, sortOrder: next);
-        await SaveAsync(input, "Vorlage angelegt.", PublicTemplateDialog.DraftScopeFor(null, kind));
-    }
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.Title}")">
+            <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
+            <button type="button" disabled="@Busy" @onclick="() => ToggleAsync(row, !row.IsActive)">@(row.IsActive ? "Abschalten" : "Einschalten")</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </MoreMenu>
+    };
 
-    private async Task EditAsync(PublicTemplateRow row)
-    {
-        var input = await PublicTemplateDialog.ShowAsync(DialogService, "Vorlage bearbeiten", existing: row);
-        await SaveAsync(input, "Vorlage gespeichert.", PublicTemplateDialog.DraftScopeFor(row.Id, row.Kind));
-    }
+    private Task NewAsync()
+        => PublicTemplateDialog.ShowAsync(DialogService, "Neue Vorlage", input => SaveAsync(input, "Vorlage angelegt.", PublicTemplateDialog.DraftScopeFor(null, _kind)),
+            kind: _kind, sortOrder: Rows.Count == 0 ? 10 : Rows.Max(r => r.SortOrder) + 10);
 
-    private async Task SaveAsync(PublicTemplateInput? input, string success, string draftScope)
-    {
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await Templates.SaveAsync(input, _user);
-            await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), draftScope);
-            Snackbar.Add(success, Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Task EditAsync(PublicTemplateRow row)
+        => PublicTemplateDialog.ShowAsync(DialogService, "Vorlage bearbeiten", input => SaveAsync(input, "Vorlage gespeichert.", PublicTemplateDialog.DraftScopeFor(row.Id, row.Kind)), existing: row);
 
-    private async Task ToggleAsync(PublicTemplateRow row, bool active)
+    private Task<bool> SaveAsync(PublicTemplateInput input, string success, string draftScope) => RunAsync(async () =>
     {
-        try
-        {
-            await Templates.SetActiveAsync(row.Id, active, _user);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            await LoadAsync();
-        }
-    }
+        await Templates.SaveAsync(input, User);
+        await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), draftScope);
+        _kind = input.Kind;
+    }, success);
+
+    private Task ToggleAsync(PublicTemplateRow row, bool active)
+        => RunAsync(() => Templates.SetActiveAsync(row.Id, active, User), active ? "Vorlage eingeschaltet." : "Vorlage abgeschaltet.");
 
     private async Task DeleteAsync(PublicTemplateRow row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Vorlage löschen?",
-            $"„{row.Title}“ wird entfernt. Zum vorübergehenden Zurückziehen genügt der Aktiv-Schalter.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Vorlage löschen?", $"„{row.Title}“ wird entfernt. Soll sie nur vorübergehend nicht gelten, schalte sie ab."))
         {
-            return;
-        }
-        try
-        {
-            await Templates.DeleteAsync(row.Id, _user);
-            Snackbar.Add("Vorlage gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Templates.DeleteAsync(row.Id, User), "Vorlage gelöscht.");
         }
     }
 }

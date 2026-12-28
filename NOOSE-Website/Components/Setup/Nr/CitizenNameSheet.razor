@@ -1,0 +1,43 @@
+@* A citizen's name; their own form refuses a rename once the name stands, this is the only way back. *@
+
+<FormSheet Title="@($"Wie heißt {Name}?")" Hint="Der Bürger kann seinen Namen nicht selbst ändern. Die Änderung steht mit deinem Namen im Protokoll." Verb="Speichern" Save="SaveAsync"
+           Dirty="@((_first, _last) != (First, Last))">
+    <label class="zeig" for="bn-vor">Vorname</label>
+    <input class="feld" id="bn-vor" autocomplete="off" maxlength="64" @bind="_first" @bind:event="oninput" />
+    <label class="zeig" for="bn-nach">Nachname</label>
+    <input class="feld" id="bn-nach" autocomplete="off" maxlength="64" @bind="_last" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Es braucht Vor- und Nachnamen.</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter] public string First { get; set; } = string.Empty;
+    [Parameter] public string Last { get; set; } = string.Empty;
+
+    /// <summary>Saves both names; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, string, Task<bool>> Run { get; set; } = default!;
+
+    private string _first = string.Empty;
+    private string _last = string.Empty;
+    private bool _error;
+
+    protected override void OnInitialized() => (_first, _last) = (First, Last);
+
+    private async Task<bool> SaveAsync()
+    {
+        _error = _first.Trim().Length == 0 || _last.Trim().Length == 0;
+        return !_error && await Run(_first, _last);
+    }
+
+    public static Task ShowAsync(IDialogService dialog, string name, string first, string last, Func<string, string, Task<bool>> run)
+        => dialog.ShowAsync<CitizenNameSheet>(null, new DialogParameters<CitizenNameSheet>
+        {
+            { x => x.Name, name },
+            { x => x.First, first },
+            { x => x.Last, last },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

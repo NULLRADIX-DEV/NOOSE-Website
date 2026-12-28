@@ -1,130 +1,70 @@
-@* Which paragraphs of the law module are released to the public law page. *@
+@* Which paragraphs of the law module are released to the public law page, one book at a time. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicLawService Laws
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Freigegebene Paragrafen erscheinen unter <code>/recht</code>. Freigegeben wird hier, geschrieben werden die
-    Paragrafen selbst weiterhin unter <MudLink Href="/gesetze">Gesetze</MudLink> — eine Freigabe veröffentlicht den
-    dort gepflegten Stand, eine spätere Korrektur wirkt sofort. Standardmäßig bleibt jeder Paragraf intern. Die Seite
-    erscheint nur, solange das Modul „Recht" eingeschaltet ist.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 noose-filterleiste">
-        <MudTextField @bind-Value="_filter" @bind-Value:after="StateHasChanged" Immediate="true"
-                      Label="Suchen" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
-                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Class="noose-filter-feld" />
-        <MudSpacer />
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">
-            @_rows.Count(r => r.IsPublic) von @_rows.Count freigegeben
-        </MudChip>
-    </MudStack>
-
-    <MudTable Items="Filtered()" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
-              GroupBy="_grouping" T="LawReleaseRow">
-        <HeaderContent>
-            <MudTh>Paragraf</MudTh>
-            <MudTh>Titel</MudTh>
-            <MudTh Style="text-align:right;">Öffentlich</MudTh>
-        </HeaderContent>
-        <GroupHeaderTemplate>
-            <MudTh Class="mud-table-cell-custom-group" colspan="3">@context.Key</MudTh>
-        </GroupHeaderTemplate>
-        <RowTemplate>
-            <MudTd DataLabel="Paragraf"><code>@context.Paragraph</code></MudTd>
-            <MudTd DataLabel="Titel">@context.Title</MudTd>
-            <MudTd DataLabel="Öffentlich" Style="text-align:right;">
-                <MudSwitch T="bool" Value="context.IsPublic" Color="Color.Success" Disabled="!_mayEdit || _busy"
-                           ValueChanged="@(value => SetAsync(context, value))"
-                           aria-label="@($"{context.Paragraph} öffentlich freigeben")" />
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Keine Paragrafen gefunden.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+<SettingsFrame Of="this" Slug="recht" Heading="Welche Gesetze sieht jeder?" Scene="@SettingsScenes.Desk(_books.Select(b => (double)b.Count(r => r.IsPublic) / b.Count()).ToList(), [])"
+               Lead="@($"{_rows.Count(r => r.IsPublic)} von {_rows.Count} Paragrafen stehen öffentlich, solange das Modul „Recht“ an ist. Ein Schalter wirkt sofort.")">
+    <div class="suche">
+        <label class="visually-hidden" for="ge-suche">Paragraf suchen</label>
+        <input class="feld" id="ge-suche" type="search" autocomplete="off" placeholder="Paragraf oder Titel" @bind="_text" @bind:event="oninput" />
+    </div>
+    @if (_books.Count > 1 && string.IsNullOrWhiteSpace(_text))
+    {
+        <SettingsField Label="Gesetzbuch" For="ge-buch">
+            <select class="feld" id="ge-buch" value="@Book" @onchange="e => _picked = e.Value as string">
+                @foreach (var book in _books)
+                {
+                    <option value="@book.Key">@($"{book.Key} ({book.Count(r => r.IsPublic)} von {book.Count()})")</option>
+                }
+            </select>
+        </SettingsField>
+    }
+    <SettingsRows TItem="LawReleaseRow" Items="Shown" Key="r => r.Id" Drawn="false" Compact="true" Tools="Switch" Empty="Kein Paragraf gefunden."
+                  Row="@(r => new EntryView($"{r.Paragraph} {r.Title}", null, string.IsNullOrWhiteSpace(_text) ? null : r.LawBook))" />
+    <p class="weiter"><a href="/gesetze">Geschrieben werden sie unter Gesetze</a></p>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private ClaimsPrincipal _user = default!;
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _busy;
-    private string? _filter;
+    private string? _text;
+    private string? _picked;
+    private IReadOnlyList<LawReleaseRow> _rows = [];
+    private IReadOnlyList<IGrouping<string, LawReleaseRow>> _books = [];
 
-    private IReadOnlyList<LawReleaseRow> _rows = Array.Empty<LawReleaseRow>();
+    private string? Book => _books.FirstOrDefault(b => b.Key == _picked)?.Key ?? _books.FirstOrDefault()?.Key;
 
-    private readonly TableGroupDefinition<LawReleaseRow> _grouping = new()
+    private IReadOnlyList<LawReleaseRow> Shown => _text?.Trim() is { Length: > 0 } text
+        ? _rows.Where(r => r.LawBook.Contains(text, StringComparison.OrdinalIgnoreCase) || r.Paragraph.Contains(text, StringComparison.OrdinalIgnoreCase)
+            || r.Title.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList()
+        : _rows.Where(r => r.LawBook == Book).ToList();
+
+    protected override Task PrepareAsync()
     {
-        Selector = row => row.LawBook,
-        Indentation = false,
-        Expandable = false,
+        _mayEdit = User.IsInternalAgent() && User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ReadAsync()
+    {
+        _rows = await Laws.GetAllAsync(User);
+        _books = _rows.GroupBy(r => r.LawBook).ToList();
+    }
+
+    private RenderFragment<LawReleaseRow> Switch => row => __builder =>
+    {
+        <div class="handgriff">
+            <input class="schalter" type="checkbox" role="switch" aria-label="@($"{row.Paragraph} öffentlich freigeben")" disabled="@(!_mayEdit || Busy)"
+                   @bind:get="row.IsPublic" @bind:set="v => SetAsync(row, v)" />
+        </div>
     };
-
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsInternalAgent() && _user.MayWrite() && _user.IsLeadership();
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        _load = true;
-        try
-        {
-            _rows = await Laws.GetAllAsync(_user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
-    }
-
-    private IEnumerable<LawReleaseRow> Filtered()
-    {
-        var text = _filter?.Trim();
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return _rows;
-        }
-        return _rows.Where(r =>
-            r.LawBook.Contains(text, StringComparison.OrdinalIgnoreCase)
-            || r.Paragraph.Contains(text, StringComparison.OrdinalIgnoreCase)
-            || r.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
-    }
 
     private async Task SetAsync(LawReleaseRow row, bool isPublic)
     {
-        _busy = true;
-        try
+        // read again either way: a refused switch must snap back rather than keep showing the value nobody stored
+        if (!await RunAsync(() => Laws.SetPublicAsync(row.Id, isPublic, User), isPublic ? $"{row.Paragraph} ist öffentlich." : $"{row.Paragraph} ist nicht mehr öffentlich."))
         {
-            await Laws.SetPublicAsync(row.Id, isPublic, _user);
-            Snackbar.Add(isPublic ? $"{row.Paragraph} ist öffentlich." : $"{row.Paragraph} ist nicht mehr öffentlich.",
-                Severity.Success);
+            await LoadAsync();
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-        // reloaded either way: a refused switch must snap back rather than keep showing the value nobody stored
-        await LoadAsync();
     }
 }

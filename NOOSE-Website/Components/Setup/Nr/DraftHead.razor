@@ -1,0 +1,13 @@
+@* Above an open text of an editorial section: the way back to the list. *@
+
+<p class="weiter zurueck"><button type="button" class="leise" @onclick="OnBack">@All</button></p>
+<h2 class="klein">@Title</h2>
+
+@code {
+    /// <summary>Name of the list, e.g. "Alle Seiten".</summary>
+    [Parameter, EditorRequired] public string All { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public EventCallback OnBack { get; set; }
+}
