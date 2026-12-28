@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Components.Common;
 using NOOSE_Website.Data.Entities.Evidence;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
