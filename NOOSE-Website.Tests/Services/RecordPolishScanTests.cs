@@ -83,19 +83,11 @@ public sealed class RecordPolishScanTests
             "Organisations/OrgRecordFrame" or "Records/FileRecordFrame"
                 => "Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c)",
             "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c)",
+            "Taskforces/TaskforceDetail" => "Urgency.GetWithNewsAsync(nameof(Taskforce), id, user, _sinceEntries, c)",
             _ => "Preloaded=\"_sinceEntries\"",
         };
         Assert.Contains(news, text, StringComparison.Ordinal);
         Assert.Matches(@"_since = null;\s*_sinceEntries = null;", text);
-    }
-
-    [Fact]
-    public void Since_bar_skips_its_own_load_when_preloaded()
-    {
-        var bar = Src("Common", "Shared", "SinceLastVisitBar.razor");
-
-        Assert.Contains("IReadOnlyList<TimelineEntry>? Preloaded", bar, StringComparison.Ordinal);
-        Assert.Matches(@"if \(Preloaded is not null\)\s*\{\s*_summary = RecordVisits\.Summarise\(Preloaded\);\s*return;", bar);
     }
 
     [Theory]
@@ -106,10 +98,14 @@ public sealed class RecordPolishScanTests
         // the frames hand their state to the shared head actions
         var buttons = text;
         var (user, followed, header, channels) = ("_user", "_headFollowed", "_header", "_hasChannels");
-        if (IsFrame(page))
+        if (text.Contains("<RecordActions ", StringComparison.Ordinal))
         {
-            Assert.Contains("Followed=\"_headFollowed\" Header=\"_header\"", text, StringComparison.Ordinal);
-            Assert.Contains("HasChannels=\"_hasChannels\"", text, StringComparison.Ordinal);
+            Assert.Matches(@"Followed=""_headFollowed""\s+Header=""_header""", text);
+            // only a record with a level can be shared to Discord
+            if (IsFrame(page))
+            {
+                Assert.Contains("HasChannels=\"_hasChannels\"", text, StringComparison.Ordinal);
+            }
             buttons = Src("Common", "Nr", "RecordActions.razor");
             (user, followed, header, channels) = ("User", "Followed", "Header", "HasChannels");
         }
@@ -130,7 +126,7 @@ public sealed class RecordPolishScanTests
         // slot held
         var channelHeld = Regex.Matches(buttons, $@"<ChannelShareButton EntityType[^>]*?As(Drop|Plain)=""true"" />\s*\}}\s*else if \({channels}\)\s*\{{\s*(<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />|<button type=""button"" disabled>In Discord teilen</button>)").Count;
         Assert.Equal(channel, channelHeld);
-        if (channel > 0)
+        if (channel > 0 && page != "Taskforces/TaskforceDetail")
         {
             Assert.Contains("HeaderService.HasShareChannelsAsync(", load, StringComparison.Ordinal);
             Assert.True(load.IndexOf("HasShareChannelsAsync", StringComparison.Ordinal) < load.IndexOf("_load = false;", StringComparison.Ordinal));

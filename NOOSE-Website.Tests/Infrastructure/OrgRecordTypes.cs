@@ -25,6 +25,11 @@ public static class OrgRecordTypes
                 Path.Combine(components, "Pages", "Cases", "CaseDetail.razor"),
                 Path.Combine(components, "Pages", "DrugRoutes", "DrugRouteDetail.razor"),
             ]),
+            // no frame of its own, the shared sections and head actions all the same
+            ([Path.Combine(files, "FileSharedSection.razor")],
+            [
+                Path.Combine(components, "Pages", "Taskforces", "TaskforceDetail.razor"),
+            ]),
         };
         // the head actions are one block both frames place
         var actions = Regex.IsMatch(File.ReadAllText(Path.Combine(components, "Common", "Nr", "RecordActions.razor")),

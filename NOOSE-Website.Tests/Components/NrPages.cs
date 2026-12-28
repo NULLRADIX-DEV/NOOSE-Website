@@ -188,5 +188,12 @@ public static class NrPages
         "Components/Investigations/Nr/InvestigationFilterDialog.razor",
         "Components/Pages/Investigations/Shared/InvestigationEntryLimitDialog.razor",
         "Components/Pages/Investigations/Shared/InvestigationLinkDialog.razor",
+        "Components/Pages/Taskforces/TaskforceList.razor",
+        "Components/Pages/Taskforces/TaskforceDetail.razor",
+        "Components/Pages/Taskforces/TaskforceEditor.razor",
+        "Components/Taskforces/Nr/TaskforceAgentsSection.razor",
+        "Components/Taskforces/Nr/TaskforceChatSection.razor",
+        "Components/Taskforces/Nr/TaskforceFilterDialog.razor",
+        "Components/Taskforces/Nr/TaskforceInvestigationsSection.razor",
     ];
 }

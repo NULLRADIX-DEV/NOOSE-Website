@@ -92,20 +92,18 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("private bool _leadLoaded;", text, StringComparison.Ordinal);
         Assert.Contains("_leadLoaded = false;", Method(text, "protected override async Task OnParametersSetAsync()"), StringComparison.Ordinal);
         Assert.Matches(@"_leadLoaded = true;", text);
-        var loading = Regex.IsMatch(text, @"(Loading|LeadLoading)=""@\(!_isPartner && !_leadLoaded\)""");
-        Assert.True(loading, "card does not get the loading flag");
+        // the overview counts as loaded only with the lead
+        Assert.Contains("Loaded=\"@(RecordLoaded", text, StringComparison.Ordinal);
+        Assert.Contains("(_isPartner || _leadLoaded)", text, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Lead_display_renders_a_still_skeleton_while_loading()
     {
         var text = Page(Path.Combine("Components", "Common", "Shared", "InvestigationLeadDisplay.razor"));
-        var card = Page(Path.Combine("Components", "Pages", "Taskforces", "Shared", "TaskforceCard.razor"));
 
         Assert.Contains("[Parameter] public bool Loading", text, StringComparison.Ordinal);
         Assert.Contains("Animation=\"Animation.False\"", text, StringComparison.Ordinal);
-        Assert.Contains("[Parameter] public bool LeadLoading", card, StringComparison.Ordinal);
-        Assert.Contains("Animation=\"Animation.False\"", card, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,7 +121,7 @@ public sealed class RecordFixWaveScanTests
     {
         var text = Page(Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"));
 
-        Assert.Contains("var chatId = _taskforce.Id;", text, StringComparison.Ordinal);
+        Assert.Contains("var chatId = record.Id;", text, StringComparison.Ordinal);
         Assert.Contains("Read=\"@(() => ChatRead(chatId))\"", text, StringComparison.Ordinal);
         var callback = Method(text, "private void ChatRead(string taskforceId)");
         Assert.True(text.IndexOf("private int _chatUnread;", StringComparison.Ordinal) < text.IndexOf("private void ChatRead(", StringComparison.Ordinal));

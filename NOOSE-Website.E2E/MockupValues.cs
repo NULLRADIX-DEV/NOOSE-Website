@@ -160,6 +160,17 @@ public static class MockupValues
         new("/ermittlungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/ermittlungen/{id}", ".fakten dd", Inter, 16, "560", Near),
 
+        new("/taskforces", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/taskforces", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/taskforces", ".zeile .stufe", Inter, 15, "400"),
+        new("/taskforces", ".zeile .wo", Inter, 15, "400"),
+        new("/taskforces", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/taskforces/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/taskforces/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/taskforces/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/taskforces/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

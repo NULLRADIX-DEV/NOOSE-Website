@@ -268,16 +268,6 @@ public sealed class PageHeaderScanTests
             "Edit | else von else von if (_loading), if (_view is null) > if (_view.MayManage)",
             "Print | else von else von if (_loading), if (_view is null)",
         ],
-        ["Components/Pages/Taskforces/TaskforceDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_taskforce is null) > Policy @Policies.WriteAccess > if (!_taskforce.IsArchived)",
-            "Delete | else von else von if (_load), if (_taskforce is null) > Policy @Policies.Leadership",
-            "FollowButton | else von else von if (_load), if (_taskforce is null) > if (!_isPartner)",
-            "Gavel | else von else von if (_load), if (_taskforce is null) > Policy @Policies.Leadership",
-            "JobCreateButton | else von else von if (_load), if (_taskforce is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_taskforce is null) > Policy @Policies.WriteAccess",
-            "Print | else von else von if (_load), if (_taskforce is null)",
-        ],
         ["Components/Pages/Tickets/TicketsDetail.razor"] =
         [
             "Category | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
