@@ -7,6 +7,7 @@ import * as lage from './lage-bilder.js';
 import { BILDER } from './analyse-bilder.js';
 import { DIENST } from './dienst-bilder.js';
 import { PERSONAL } from './personal-bilder.js';
+import { PRUEFUNG } from './pruef-bilder.js';
 import { SUCHE } from './such-bilder.js';
 import { GELD } from './geld-bilder.js';
 import { network } from './netz.js';
@@ -60,6 +61,7 @@ const STATISTICS = {
     ...BILDER,
     ...DIENST,
     ...PERSONAL,
+    ...PRUEFUNG,
     ...SUCHE,
     ...GELD,
 };
