@@ -100,7 +100,10 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     /// <summary>Redesigned pages, skipped until merged.</summary>
     private static readonly Dictionary<string, string> RedesignedSinceMaster = _targets.Keys
         .Where(RouteCatalog.IsInternal)
-        .ToDictionary(route => route, _ => "internal area rebuilt in the Nullradix design", StringComparer.Ordinal);
+        .Select(route => (Route: route, Reason: "internal area rebuilt in the Nullradix design"))
+        .Append(("/", "public site rebuilt in the Nullradix design"))
+        .Append(("/gesucht", "public site rebuilt in the Nullradix design"))
+        .ToDictionary(page => page.Route, page => page.Reason, StringComparer.Ordinal);
 
     /// <summary>Regions still English on master, masked until merged.</summary>
     private static readonly string[] MaskedSinceMaster = [".mud-table-pagination"];

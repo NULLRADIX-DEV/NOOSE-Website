@@ -60,7 +60,10 @@ public sealed class PhotoMarkScanTests
         var stage = File.ReadAllText(Path.Combine(Root(), "Components", "Layout", "Shell", "ShellStage.razor"));
 
         Assert.Contains("from './marken.js'", Script("buehne.js"), StringComparison.Ordinal);
-        Assert.Contains("malen(g, marken", Script("schwarm.js"), StringComparison.Ordinal);
+        // the swarm also draws the public pages, so it only gets the layer handed in
+        Assert.Contains("schwarm($('schwarm'), stage, calm, malen)", Script("buehne.js"), StringComparison.Ordinal);
+        Assert.Contains("overlay?.(g, marken", Script("schwarm.js"), StringComparison.Ordinal);
+        Assert.DoesNotContain("marken.js", Script("schwarm.js"), StringComparison.Ordinal);
         Assert.Contains("SaveMarksAsync", Script("buehne.js"), StringComparison.Ordinal);
         foreach (Match id in Regex.Matches(Script("marken.js"), "'((?:marke|marken)-[a-z]+)'"))
         {

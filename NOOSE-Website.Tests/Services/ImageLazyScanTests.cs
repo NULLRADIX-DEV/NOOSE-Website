@@ -10,7 +10,6 @@ public sealed partial class ImageLazyScanTests
     {
         ["EvidenceItemEditor.razor"] = "editor preview above the fold",
         ["WantedProfile.razor"] = "public profile head above the fold",
-        ["Landing.razor"] = "public landing above the fold",
         ["WantedPoster.razor"] = "print view",
         ["InvestigationPrint.razor"] = "print view",
         ["ServiceIdPrint.razor"] = "print view",

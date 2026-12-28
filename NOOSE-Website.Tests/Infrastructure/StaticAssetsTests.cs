@@ -117,7 +117,6 @@ public partial class StaticAssetsTests
     [InlineData("Components/Layout/Shell/ShellAccount.razor")]
     [InlineData("Components/Common/Shared/PublicHeader.razor")]
     [InlineData("Components/Layout/LegalLayout.razor")]
-    [InlineData("Components/Layout/PublicLayout.razor")]
     public void Headers_use_the_small_logo(string file)
         => Assert.Contains("FibIcon-128.png", Read(file));
 

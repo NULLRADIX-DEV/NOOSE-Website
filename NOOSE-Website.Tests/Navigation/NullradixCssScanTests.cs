@@ -109,6 +109,7 @@ public sealed class NullradixCssScanTests
     [Theory]
     [InlineData("nullradix.css")]
     [InlineData("weitere.css")]
+    [InlineData("amt.css")]
     public void Every_rule_sits_under_the_scope(string name)
     {
         var css = Sheet(name);
@@ -126,7 +127,7 @@ public sealed class NullradixCssScanTests
     [Fact]
     public void No_word_is_parted_by_a_hyphen()
     {
-        foreach (var name in new[] { "nullradix.css", "weitere.css", Path.Combine("..", "app.css") })
+        foreach (var name in new[] { "nullradix.css", "weitere.css", "amt.css", Path.Combine("..", "app.css") })
         {
             Assert.DoesNotMatch(@"hyphens:\s*auto", Sheet(name));
         }
@@ -135,7 +136,7 @@ public sealed class NullradixCssScanTests
     [Fact]
     public void Only_token_colours_appear()
     {
-        var rules = Rules(Sheet()).Concat(Rules(Sheet("weitere.css"))).ToList();
+        var rules = Rules(Sheet()).Concat(Rules(Sheet("weitere.css"))).Concat(Rules(Sheet("amt.css"))).ToList();
         var tokens = rules.Where(r => r.Selectors == RootScope && r.Body.Contains("--void:", StringComparison.Ordinal)).ToList();
         Assert.Single(tokens);
 

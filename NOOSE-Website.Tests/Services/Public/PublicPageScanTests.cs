@@ -40,7 +40,7 @@ public partial class PublicPageScanTests
     /// </remarks>
     private static readonly Dictionary<string, string> LayoutExempt = new(StringComparer.Ordinal)
     {
-        ["Invite.razor"] = "applicant invite: uses the narrow applicant shell",
+        ["Invite.razor"] = "invite: the public frame without its navigation",
         ["WantedPoster.razor"] = "print poster: PrintLayout is the document shell, and it pulls its own module gate",
     };
 
@@ -80,6 +80,7 @@ public partial class PublicPageScanTests
     private static readonly string[][] Shell =
     [
         ["Layout", "PublicSiteLayout.razor"],
+        ["Layout", "Shell", "PublicFrame.razor"],
         ["Layout", "PublicNav.razor"],
         ["Common", "Shared", "PublicModuleGate.razor"],
     ];
