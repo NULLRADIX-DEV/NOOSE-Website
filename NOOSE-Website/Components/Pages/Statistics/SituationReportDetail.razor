@@ -1,77 +1,92 @@
-@* Frozen situation-report snapshot rendered as a document; leadership, or a partner with the reports function (redacted). *@
+@* One situation report, read chapter by chapter; leadership, or a partner with the reports function (redacted). *@
 @page "/lageberichte/{Id}"
-@layout PrintLayout
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
 @inject ISituationReportService SituationReports
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<PageTitle>@(_display?.Title ?? "Lagebericht") · FIB</PageTitle>
+<PageTitle>@(_report?.Title ?? "Lagebericht") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <ListLoading />
 }
-else if (_display is null)
+else if (_report is null)
 {
-    <div class="pa-6">
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-3">
-            Dieser Lagebericht existiert nicht (mehr) oder ist nicht lesbar.
-        </MudAlert>
-        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="@BackHref">Zurück zum Archiv</MudButton>
-    </div>
+    <InsightPage View="_missing" Actions="Back" />
 }
 else
 {
-    <PrintFrame Title="@_display.Title" BackHref="@BackHref" BackText="Zurück zum Archiv"
-                 IsClassified="false" AutomaticPrint="false"
-                 Footer="@(_isPartner
-                     ? "Freigegebene Auswertung des FIB · automatisch erzeugter Lagebericht · Weitergabe nur nach Freigabe durch das FIB."
-                     : "FIB-interne Auswertung · automatisch erzeugter Lagebericht · Weitergabe nur nach Freigabe durch die Führung.")">
-        <p class="druck-meta">
-            Automatisch erzeugter Lagebericht · Berichtsstand @_display.GeneratedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-            @if (!_isPartner)
-            {
-                <text>· erzeugt von @(_display.GeneratedBy ?? "System")</text>
-            }
-        </p>
-        <StatisticsReportTables Report="_display.Report" ForPartner="_isPartner" />
-        @if (!_isPartner)
-        {
-            <FinancingReportTables Report="_display.Financing" />
-        }
-    </PrintFrame>
+    <AnalysisSide Blocks="Blocks" />
+    <InsightPage @key="_open.Key" View="_open.View" Topic="@_topic" TopicChanged="PickTopicAsync" Actions="PageActions" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
 
+    [SupplyParameterFromQuery(Name = "teil")] public string? Part { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly InsightView _missing = new("Lagebericht",
+        [Insight.Nothing("fehlt", "Fehlt", "Diesen Lagebericht gibt es nicht mehr, oder er ist nicht lesbar.")]);
 
     private bool _load = true;
     private bool _isPartner;
-    private SituationReportDisplay? _display;
-
-    private string BackHref => _isPartner ? "/lageberichte/archiv" : "/statistik?tab=lageberichte";
-
+    private SituationReportDisplay? _report;
+    private IReadOnlyList<ReportChapter> _chapters = [];
+    private ReportChapter _open = default!;
+    private string? _topic;
     private string? _loadedId;
+
+    private string ArchiveHref => _isPartner ? "/lageberichte/archiv" : AnalysisPages.Address(AnalysisPages.Statistics, AnalysisPages.Reports);
+
+    private IReadOnlyList<SideBlock> Blocks =>
+    [
+        new("Lagebericht", _chapters.Select((c, i) => new SideLink(c.Label, i == 0 ? $"/lageberichte/{Id}" : $"/lageberichte/{Id}?teil={c.Key}", null, c == _open)).ToList()),
+        new("Archiv", [new SideLink("Alle Lageberichte", ArchiveHref, null, false)]),
+    ];
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        if (_loadedId != Id)
+        {
+            _loadedId = Id;
+            _load = true;
+            var user = (await AuthStateTask).User;
+            _isPartner = user.IsPartner();
+            try
+            {
+                _report = await SituationReports.GetDisplayForAsync(Id, user);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // same message as missing
+                _report = null;
+            }
+            _chapters = _report is null ? [] : ReportInsights.Chapters(_report, _isPartner);
+            _load = false;
+        }
+        if (_report is null)
         {
             return;
         }
-        _loadedId = Id;
-        _load = true;
-        var user = (await AuthStateTask).User;
-        _isPartner = user.IsPartner();
-        try
+        var open = ReportInsights.Chapter(_chapters, Part);
+        if (open != _open)
         {
-            _display = await SituationReports.GetDisplayForAsync(Id, user);
+            (_open, _topic) = (open, QueryState.Read(Nav, "thema"));
         }
-        catch (UnauthorizedAccessException)
-        {
-            // same message as missing
-            _display = null;
-        }
-        _load = false;
     }
+
+    private Task PickTopicAsync(string key)
+    {
+        _topic = _open.View.Topics[0].Key == key ? null : key;
+        return QueryState.WriteAsync(JS, Nav, ("thema", _topic));
+    }
+
+    private RenderFragment PageActions =>@<a class="knopf" href="@($"/lageberichte/{Id}/druck")" target="_blank">Drucken oder als PDF</a>;
+
+    private RenderFragment Back =>@<a class="knopf" href="@ArchiveHref">Alle Lageberichte</a>;
 }

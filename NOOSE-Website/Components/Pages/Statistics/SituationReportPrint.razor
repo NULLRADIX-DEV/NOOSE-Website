@@ -1,0 +1,77 @@
+@* A frozen situation report on paper; leadership, or a partner with the reports function (redacted). *@
+@page "/lageberichte/{Id}/druck"
+@layout PrintLayout
+@inject ISituationReportService SituationReports
+
+<PageTitle>@(_display?.Title ?? "Lagebericht") – Druckansicht · FIB</PageTitle>
+
+@if (_load)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_display is null)
+{
+    <div class="pa-6">
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-3">
+            Dieser Lagebericht existiert nicht (mehr) oder ist nicht lesbar.
+        </MudAlert>
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="@ArchiveHref">Zurück zum Archiv</MudButton>
+    </div>
+}
+else
+{
+    <PrintFrame Title="@_display.Title" BackHref="@($"/lageberichte/{Id}")" BackText="Zurück zum Lagebericht"
+                 IsClassified="false"
+                 Footer="@(_isPartner
+                     ? "Freigegebene Auswertung des FIB · automatisch erzeugter Lagebericht · Weitergabe nur nach Freigabe durch das FIB."
+                     : "FIB-interne Auswertung · automatisch erzeugter Lagebericht · Weitergabe nur nach Freigabe durch die Führung.")">
+        <p class="druck-meta">
+            Automatisch erzeugter Lagebericht · Berichtsstand @_display.GeneratedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+            @if (!_isPartner)
+            {
+                <text>· erzeugt von @(_display.GeneratedBy ?? "System")</text>
+            }
+        </p>
+        <StatisticsReportTables Report="_display.Report" ForPartner="_isPartner" />
+        @if (!_isPartner)
+        {
+            <FinancingReportTables Report="_display.Financing" />
+        }
+    </PrintFrame>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = string.Empty;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private bool _load = true;
+    private bool _isPartner;
+    private SituationReportDisplay? _display;
+
+    private string ArchiveHref => _isPartner ? "/lageberichte/archiv" : "/statistik?tab=lageberichte";
+
+    private string? _loadedId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        _load = true;
+        var user = (await AuthStateTask).User;
+        _isPartner = user.IsPartner();
+        try
+        {
+            _display = await SituationReports.GetDisplayForAsync(Id, user);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // same message as missing
+            _display = null;
+        }
+        _load = false;
+    }
+}

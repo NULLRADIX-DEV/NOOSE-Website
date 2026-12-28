@@ -136,7 +136,8 @@ public static class MoneyInsights
         _ => $"Abgelehnt: {NumberWords.Digits(rejected)} von {NumberWords.Digits(decided)} entschiedenen, {NumberWords.Share(rejected, decided)}.",
     };
 
-    private static InsightTopic Segments(string key, string name, IReadOnlyList<DistributionSegment> segments, string unit, string nothing, Func<string, string> sentence)
+    /// <summary>One heap per name, the most frequent named in the sentence.</summary>
+    public static InsightTopic Segments(string key, string name, IReadOnlyList<DistributionSegment> segments, string unit, string nothing, Func<string, string> sentence)
         => segments.All(s => s.Count == 0)
             ? Insight.Nothing(key, name, nothing)
             : Insight.Paged(key, name, sentence(segments[0].Designation), segments,
@@ -144,7 +145,7 @@ public static class MoneyInsights
                 (page, current, from) => AnalysisScenes.Heaps(page.Select(s => new ScenePart(s.Designation, s.Count)).ToList(), current, from));
 
     /// <summary>Series 0 is the limit, series 1 what was used of it.</summary>
-    private static InsightTopic Used(string key, string name, ChartGrid grid, string nothing, string when, bool money = false)
+    public static InsightTopic Used(string key, string name, ChartGrid grid, string nothing, string when, bool money = false)
     {
         if (grid.Labels.Count == 0 || grid.Series.Count < 2 || grid.IsEmpty)
         {

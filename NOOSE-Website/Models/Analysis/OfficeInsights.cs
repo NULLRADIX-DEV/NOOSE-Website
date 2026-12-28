@@ -235,7 +235,8 @@ public static class OfficeInsights
         => now is null || before is null or 0 ? null
             : $"{((now.Value - before.Value) * 100.0 / before.Value).ToString("+0;\u22120;0", NumberWords.German)}\u00a0%";
 
-    public static InsightView Reports(IReadOnlyList<SituationReportHead> reports)
+    /// <param name="partner">Reads the released copies, without who made them.</param>
+    public static InsightView Reports(IReadOnlyList<SituationReportHead> reports, bool partner = false)
     {
         const string question = "Was stand in den Lageberichten?";
         if (reports.Count == 0)
@@ -250,10 +251,12 @@ public static class OfficeInsights
                 reports,
                 r => new InsightRow($"{r.Month:00}/{r.Year}", r.Title, MonthWords.Moment(r.GeneratedAt)[..10], $"/lageberichte/{r.Id}",
                     new PreviewView("Ein eingefrorenes Bild der Lage in diesem Monat.", null,
-                        [("Berichtsstand", MonthWords.Moment(r.GeneratedAt)), ("Erzeugt von", r.GeneratedBy ?? "System")])),
+                        [("Berichtsstand", MonthWords.Moment(r.GeneratedAt)), ("Erzeugt von", partner ? string.Empty : r.GeneratedBy ?? "System")])),
                 (page, current, from) => AnalysisScenes.Sheets(page.Select(r => $"{new DateTime(r.Year, r.Month, 1).ToString("MMMM yyyy", NumberWords.German)}").ToList(), current, from)) with
             {
-                Note = "Ein Bericht zählt offene Akten und FAP. Der des Vormonats entsteht von selbst nach Monatsende.",
+                Note = partner
+                    ? "Du liest die Fassung, die für deine Behörde freigegeben ist."
+                    : "Ein Bericht zählt offene Akten und FAP. Der des Vormonats entsteht von selbst nach Monatsende.",
             },
         ]);
     }
