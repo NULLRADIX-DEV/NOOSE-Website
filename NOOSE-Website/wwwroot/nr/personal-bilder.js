@@ -95,6 +95,7 @@ export function bausteine({ fertig, current = -1 }) {
     const n = fertig.length;
     const cell = (i, w, h) => {
         const box = room(w, h);
+        if (h < 420) box.b -= 56;
         const cols = Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * (box.r - box.l) / (box.b - box.t) * 0.55))));
         const rows = Math.ceil(n / cols);
         const cw = Math.min((box.r - box.l) / cols, 170);
@@ -122,7 +123,7 @@ export function bausteine({ fertig, current = -1 }) {
             });
             return out;
         },
-        orte: (w, h) => [[w / 2, cell(0, w, h).b + 16]],
+        orte: (w, h) => [[w / 2, cell(0, w, h).b + (h < 420 ? 2 : 16)]],
         treffer: (x, y, w, h) => fertig.findIndex((_, i) => { const c = cell(i, w, h); return x > c.l && x < c.r && y > c.t && y < c.b; }),
     }, 'bausteine', [{ side: 'u wert gross', value: `${done} von ${n}`, text: 'geschafft' }]];
 }
@@ -289,7 +290,7 @@ export function baum({ current = -1, hell = null }, at) {
     }
     const glow = new Set(way.size ? way : hell ?? []);
     const size = (i, f) => (leute[i][3] ? 9 : 6) * clamp(f.r / 300, 0.55, 1.15) * (i === current ? 1.5 : 1);
-    const light = i => !glow.size ? (leute[i][3] ? 0.95 : 0.7) : glow.has(i) ? 1 : 0.2;
+    const light = i => !glow.size ? (leute[i][3] ? 0.95 : 0.7) : glow.has(i) ? 1 : 0.45;
     const near = (x, y, w, h) => {
         const f = form(w, h);
         let [best, hit] = [15, -1];
@@ -297,20 +298,24 @@ export function baum({ current = -1, hell = null }, at) {
         return hit;
     };
     const steps = [...way];
+    // a small house names everyone, a large one who is lit
+    const named = way.size ? [] : leute.map((_, i) => i).filter(i => glow.has(i) ? glow.size <= 16 : leute.length <= 24);
+    // where the lead is named, its unit needs no name beside it
+    const units = leute.length <= 24 ? names.filter(([, , far]) => far > 1) : names;
     const labels = way.size ? steps.map(i => ({ side: `neben ${i === current ? 'o aktiv' : 'o'}`, text: leute[i][0] }))
-        : names.map(([u]) => ({ side: 'mittig', text: teile[u][0] }));
+        : [...units.map(([u]) => ({ side: 'mittig', text: teile[u][0] })), ...named.map(i => ({ side: glow.has(i) ? 'neben o' : 'neben o matt', text: leute[i][0] }))];
     return [{
         kind: 'statistik', current: -1,
         punkte(w, h) {
             const f = form(w, h);
             const out = [];
             const lines = leute.reduce((n, p) => n + p[4].length, 0);
-            const each = clamp(Math.floor(2400 / Math.max(1, lines)), 6, 40);
+            const each = clamp(Math.floor(2400 / Math.max(1, lines)), 6, 110);
             leute.forEach((p, i) => {
                 const here = spot(i, f);
                 for (const up of p[4]) {
                     const on = way.has(i) && way.has(up);
-                    out.push(...line(here, spot(up, f), on ? 90 : each, on ? 1 : glow.size ? 0.12 : 0.26, on ? 1.2 : 0, on ? 1.8 : 1.3));
+                    out.push(...line(here, spot(up, f), on ? 90 : each, on ? 1 : glow.size ? 0.32 : 0.45, on ? 1.2 : 0, on ? 1.8 : 1.3));
                 }
             });
             const grains = clamp(Math.floor(2600 / Math.max(1, leute.length)), 14, 90);
@@ -320,7 +325,7 @@ export function baum({ current = -1, hell = null }, at) {
         orte(w, h) {
             const f = form(w, h);
             if (way.size) return steps.map(i => { const [x, y] = spot(i, f); return [x, y]; });
-            return names.map(([, angle, far]) => [f.cx + Math.cos(angle) * f.r * far, f.cy + Math.sin(angle) * f.r * far]);
+            return [...units.map(([, angle, far]) => [f.cx + Math.cos(angle) * f.r * far, f.cy + Math.sin(angle) * f.r * far]), ...named.map(i => spot(i, f))];
         },
         treffer: near,
         zeiger(x, y, w, h) {

@@ -881,7 +881,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .netzseite .eintraege { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
 }
 @media (max-width: 56rem) {
-    html:has(.nr .netzseite) { --bild: 52dvh; }
+    html:has(.nr):has(.netzseite) { --bild: 52dvh; }
     /* net, chosen record, tools, names */
     :where(.nr) main:has(.netzseite) .noose-seite-inhalt { display: flex; flex-direction: column; }
     :where(.nr) .netz-fuss { display: contents; }
@@ -1058,7 +1058,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .fibi .kopfzeile, :where(.nr) .frageleiste { flex: none; }
 }
 @media (max-width: 56rem) {
-    html:has(.nr .fibi) { --bild: min(200px, 24vh); }
+    html:has(.nr):has(.fibi) { --bild: min(200px, 24vh); }
     :where(.nr) .frageleiste .tasten { display: none; }
     :where(.nr) .frageleiste { position: sticky; z-index: 3; bottom: var(--fuss); background: var(--void); }
     :where(.nr) .frageleiste .schreiben { align-items: flex-end; }

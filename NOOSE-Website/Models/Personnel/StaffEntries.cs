@@ -52,7 +52,18 @@ public static class StaffEntries
         }
         var done = modules.Count(m => m.IsCompleted);
         var learned = done == modules.Count ? "Alle Module sind geschafft" : $"{NumberWords.Part(done, modules.Count, modules.Count == 1 ? "Modul" : "Modulen", "eines")} {NumberWords.Verb(done, "ist", "sind")} geschafft";
-        return probation is { IsOpen: true } ? $"{learned}, die Probezeit: {ProbationRules.LightLabel(probation.Light)}." : $"{learned}.";
+        if (probation is not { IsOpen: true })
+        {
+            return $"{learned}.";
+        }
+        var trial = probation.Light switch
+        {
+            ProbationLight.Green => "liegt im Plan",
+            ProbationLight.Yellow => "ist im Verzug",
+            ProbationLight.Red => "ist abgelaufen",
+            _ => "läuft",
+        };
+        return $"{learned}, die Probezeit {trial}.";
     }
 
     public static IReadOnlyList<FactView> Probation(ProbationView probation) =>
