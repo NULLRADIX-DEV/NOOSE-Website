@@ -1,86 +1,77 @@
 @page "/informanten"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
-@using NOOSE_Website.Models.Enums
 @using NOOSE_Website.Models.Informants
+@using NOOSE_Website.Services.Lists
 @inject IInformantService Service
-@inject NavigationManager Nav
+@inject IPersonListInsightService Insights
+@inject IMentionService Mentions
 
 <PageTitle>Informanten · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.VisibilityOff"
-            Title="Informanten"
-            Subtitle="Vertrauliche Quellen (V-Personen) — kein Deckname, nur Klarname. Jeder Agent kann sie anlegen, einsehen und pflegen.">
-    <Actions>
-        @if (_mayCreate)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       Href="/informanten/neu">Neuer Informant</MudButton>
-        }
-    </Actions>
-</PageHeader>
-
-@if (_load)
+@if (_rows is null || _kind is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_list.Count == 0)
-{
-    <EmptyState Icon="@Icons.Material.Filled.VisibilityOff" Text="Noch keine Informanten erfasst." />
+    <ListLoading />
 }
 else
 {
-    <MudGrid>
-        @foreach (var i in _list)
-        {
-            <MudItem xs="12" sm="6" md="4">
-                <MudPaper Class="pa-4" Elevation="2" Style="cursor:pointer;height:100%;" @onclick="@(() => Nav.NavigateTo($"/informanten/{i.Id}"))">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                        <MudText Typo="Typo.h6">@i.Name</MudText>
-                        <MudChip T="string" Size="Size.Small" Color="@StatusColour(i.Status)">@InformantEnumDisplay.Status(i.Status)</MudChip>
-                    </MudStack>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@i.CaseNumber · @InformantEnumDisplay.Reliability(i.Reliability)</MudText>
-                    <MudStack Row="true" Spacing="1" Class="flex-wrap mt-2">
-                        @if (i.PersonId is not null)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info"
-                                     Icon="@Icons.Material.Filled.Badge">Akte @i.PersonCaseNumber</MudChip>
-                        }
-                        @if (i.FactionId is not null)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
-                                     Icon="@Icons.Material.Filled.Groups">@i.FactionName</MudChip>
-                        }
-                    </MudStack>
-                    @if (!string.IsNullOrWhiteSpace(i.HandlerName))
-                    {
-                        <MudText Typo="Typo.body2" Class="mt-2">Führung: @i.HandlerName</MudText>
-                    }
-                </MudPaper>
-            </MudItem>
-        }
-    </MudGrid>
+    <RecordListPage TRow="InformantDisplay" TFilter="InformantFilter" TExtras="InformantDisplay" Kind="_kind" Title="Wer berichtet uns?"
+                    Placeholder="Name, Aktenzeichen oder Fraktion" FirstText="Noch kein Informant erfasst.">
+        <Lead>Vertrauliche Quellen haben nur einen Klarnamen. Jeder Agent kann sie anlegen und pflegen.</Lead>
+        <Actions Context="list">
+            @if (_mayCreate)
+            {
+                <a class="knopf zwei" href="/informanten/neu">Neuer Informant</a>
+            }
+        </Actions>
+    </RecordListPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _load = true;
     private bool _mayCreate;
-    private List<InformantDisplay> _list = new();
+    private List<InformantDisplay>? _rows;
+    private MemoryListKind<InformantDisplay, InformantFilter>? _kind;
+    // details of the rows shown so far
+    private readonly Dictionary<string, PersonLook?> _looks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _words = new(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
         _mayCreate = user.MayWrite();
-        _list = await Service.GetListAsync(user);
-        _load = false;
+        _rows = await Service.GetListAsync(user);
+        _kind = new MemoryListKind<InformantDisplay, InformantFilter>
+        {
+            EntityType = nameof(NOOSE_Website.Data.Entities.Informants.Informant),
+            Plural = "Informanten",
+            NoneFound = "Dazu gibt es keinen Informanten",
+            Orders = InformantRules.Orders,
+            Everything = new(),
+            Presets = InformantRules.Presets,
+            Pairs = filter => [("status", filter.Status?.ToString())],
+            Read = query => new(QueryState.ReadEnum<InformantStatus>(query, "status")),
+            Source = (filter, search, order, _) => Task.FromResult(InformantRules.Ordered(
+                (_rows ?? []).Where(r => InformantRules.Matches(r, filter, search)), order)),
+            Prepare = PrepareAsync,
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(InformantRules.Presets.ToDictionary(p => p.Key,
+                p => (_rows ?? []).Count(r => InformantRules.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+            Id = row => row.Id,
+            View = (row, _) => InformantRules.View(row, _looks.GetValueOrDefault(row.Id), _words.GetValueOrDefault(row.Id)),
+        };
     }
 
-    private static Color StatusColour(InformantStatus s) => s switch
+    private async Task PrepareAsync(IReadOnlyList<InformantDisplay> page, ViewerScope scope, CancellationToken cancellationToken)
     {
-        InformantStatus.Active => Color.Success,
-        InformantStatus.Inactive => Color.Default,
-        InformantStatus.Burned => Color.Error,
-        _ => Color.Default,
-    };
+        // only persons the service named; the looks are filtered for the viewer once more
+        var people = page.Where(r => r.PersonId is not null).Select(r => r.PersonId!).Distinct().ToList();
+        var extras = await Insights.GetExtrasAsync(people, scope, cancellationToken);
+        var words = await MentionWords.ReadAsync(Mentions, page.Select(r => r.Description).ToList(), scope, cancellationToken);
+        for (var i = 0; i < page.Count; i++)
+        {
+            var row = page[i];
+            _looks[row.Id] = row.PersonId is { } person && extras.TryGetValue(person, out var found) ? found.Look : null;
+            _words[row.Id] = words[i];
+        }
+    }
 }
