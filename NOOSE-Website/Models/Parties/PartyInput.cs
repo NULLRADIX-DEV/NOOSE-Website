@@ -1,10 +1,11 @@
+using NOOSE_Website.Models.Organisations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Parties;
 
 /// <summary>Create/edit party record.</summary>
-public class PartyInput
+public class PartyInput : IOrgInput
 {
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }

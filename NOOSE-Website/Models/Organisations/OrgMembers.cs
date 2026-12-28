@@ -30,8 +30,8 @@ public static class MemberList
             .ToList();
     }
 
-    /// <summary>"Alle", the ranks in the order they appear, then "Ohne Rang" where someone has none.</summary>
-    public static IReadOnlyList<(string Key, string Label)> Ranks(IReadOnlyList<OrgMember> members)
+    /// <summary>"Alle", the ranks or roles in the order they appear, then <paramref name="none"/> where someone has none.</summary>
+    public static IReadOnlyList<(string Key, string Label)> Ranks(IReadOnlyList<OrgMember> members, string none = "Ohne Rang")
     {
         var choices = new List<(string Key, string Label)> { (string.Empty, "Alle") };
         choices.AddRange(members.Where(m => !string.IsNullOrWhiteSpace(m.Rank))
@@ -40,7 +40,7 @@ public static class MemberList
             .Select(r => (r, r)));
         if (choices.Count > 1 && members.Any(m => string.IsNullOrWhiteSpace(m.Rank)))
         {
-            choices.Add((NoRank, "Ohne Rang"));
+            choices.Add((NoRank, none));
         }
         return choices;
     }

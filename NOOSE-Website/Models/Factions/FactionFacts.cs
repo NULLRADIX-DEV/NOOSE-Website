@@ -34,28 +34,12 @@ public sealed record FactionFactInput
     public string? ArchiveReason { get; init; }
 }
 
-/// <summary>Sentences that change what one may do, and the facts of the head.</summary>
-public sealed record FactionHeadFacts(IReadOnlyList<NoticeView> Notices, IReadOnlyList<FactView> Facts);
-
 /// <summary>Which states of a faction stand above the facts, and the facts in their order.</summary>
 public static class FactionFacts
 {
-    public const string ColourLabel = "Erkennungsfarbe";
-
-    public static FactionHeadFacts Choose(FactionFactInput input, DateTime nowUtc)
-        => new(Notices(input), FactSelection.Take(Candidates(input, nowUtc)));
-
-    private static List<NoticeView> Notices(FactionFactInput input)
-    {
-        var notices = new List<NoticeView>();
-        if (input.Archived)
-        {
-            var when = input.ArchivedAt is { } at ? $" seit dem {at.ToLocalTime():dd.MM.yyyy}" : string.Empty;
-            var reason = string.IsNullOrWhiteSpace(input.ArchiveReason) ? string.Empty : $" Grund: {input.ArchiveReason.Trim()}";
-            notices.Add(new NoticeView($"Diese Akte ist{when} archiviert und steht in keiner Liste und Standardsuche.{reason}"));
-        }
-        return notices;
-    }
+    public static OrgHeadFacts Choose(FactionFactInput input, DateTime nowUtc)
+        => new(OrgFacts.Notices(input.Archived, input.ArchivedAt, input.ArchiveReason),
+            FactSelection.Take(Candidates(input, nowUtc)));
 
     // the order is the priority: what no longer fits drops from the end
     private static IEnumerable<FactView?> Candidates(FactionFactInput input, DateTime nowUtc)
@@ -73,8 +57,7 @@ public static class FactionFacts
         }
         if (input.Members is { } members)
         {
-            yield return new FactView("Mitglieder",
-                input.Estimated is > 0 ? $"{members} von {input.Estimated} erfasst" : $"{members}");
+            yield return OrgFacts.Members(members, input.Estimated);
         }
         yield return new FactView("Ermittlungsleitung", input.Leads.Count == 0 ? null : string.Join(", ", input.Leads));
         yield return new FactView("Kennzeichen", input.State
@@ -88,10 +71,8 @@ public static class FactionFacts
                   ListWording.Since(fresh.Reference, nowUtc);
             yield return new FactView("Stand", value, Urgent: fresh.Level == RecencyLevel.Stale);
         }
-        yield return new FactView("Freigabe", input.Secrecy != DocumentClassification.None
-            ? DocumentClassificationDisplay.ChipLabel(input.Secrecy)
-            : input.IsPartner ? null : "Offen");
-        yield return new FactView(ColourLabel, input.Colour);
+        yield return OrgFacts.Secrecy(input.Secrecy, input.IsPartner);
+        yield return new FactView(OrgFacts.ColourLabel, input.Colour);
         yield return new FactView("Funk", input.Radio);
         yield return new FactView("Aufstellung", input.IssuingTimes);
     }

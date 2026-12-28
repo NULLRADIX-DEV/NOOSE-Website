@@ -4,6 +4,8 @@ using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
+using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
@@ -37,7 +39,9 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         {
             nameof(Person) => PersonAsync(entityId, viewer, news, loadNews, cancellationToken),
             nameof(Operation) => OperationAsync(entityId, viewer, news, loadNews, cancellationToken),
-            nameof(Faction) => FactionAsync(entityId, viewer, news, loadNews, cancellationToken),
+            nameof(Faction) => OrgAsync(entityType, "/fraktionen", entityId, viewer, news, loadNews, cancellationToken),
+            nameof(PersonGroup) => OrgAsync(entityType, "/personengruppen", entityId, viewer, news, loadNews, cancellationToken),
+            nameof(Party) => OrgAsync(entityType, "/parteien", entityId, viewer, news, loadNews, cancellationToken),
             _ => Task.FromResult<IReadOnlyList<UrgentView>>([]),
         };
 
@@ -159,7 +163,8 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         return lines;
     }
 
-    private async Task<IReadOnlyList<UrgentView>> FactionAsync(string id, ClaimsPrincipal viewer,
+    // factions, person groups and parties: follow-ups and news
+    private async Task<IReadOnlyList<UrgentView>> OrgAsync(string type, string listAddress, string id, ClaimsPrincipal viewer,
         IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
     {
         if (viewer.IsCitizen())
@@ -168,27 +173,27 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         }
 
         var scope = ViewerScope.From(viewer);
-        var address = $"/fraktionen/{Uri.EscapeDataString(id)}?tab=";
+        var address = $"{listAddress}/{Uri.EscapeDataString(id)}?tab=";
         var lines = new List<UrgentView>();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), id, scope, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, type, id, scope, cancellationToken))
         {
             return [];
         }
 
         var tabs = scope.IsPartner
-            ? await partnerPolicy.GetVisibleTabsAsync(viewer, nameof(Faction), id, cancellationToken)
+            ? await partnerPolicy.GetVisibleTabsAsync(viewer, type, id, cancellationToken)
             : null;
         bool Shows(string tab) => tabs is null || tabs.Contains(tab);
 
         if (Shows("wiedervorlagen"))
         {
-            lines.AddRange(await FollowupsAsync(db, nameof(Faction), id, scope, DateTime.UtcNow, address, cancellationToken));
+            lines.AddRange(await FollowupsAsync(db, type, id, scope, DateTime.UtcNow, address, cancellationToken));
         }
         if (Shows("historie"))
         {
-            var fresh = loadNews ? await NewsAsync(nameof(Faction), id, viewer, cancellationToken) : news;
+            var fresh = loadNews ? await NewsAsync(type, id, viewer, cancellationToken) : news;
             AddNews(lines, fresh, address);
         }
 

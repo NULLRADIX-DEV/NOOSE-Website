@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Models.Activities;
@@ -28,6 +29,12 @@ public static class OrgEntries
         => agents.Take(take)
             .Select(a => new EntryView(a.Name, a.IsLead ? "Ermittlungsleitung" : null, a.Rank, Scene: Scenes.Scenes.Figure("gruppe")))
             .ToList();
+
+    /// <summary>Rank of an allocated account, a partner's by its agency.</summary>
+    public static string RankName(Agent? agent)
+        => agent?.PartnerAgency is { } agency
+            ? PartnerUnitDisplay.OfAccount(agency, agent.PartnerUnitId)
+            : RankDisplay.Name(agent?.Rank);
 
     public static List<string> Leads(IReadOnlyList<OrgAgent>? agents)
         => (agents ?? []).Where(a => a.IsLead).Select(a => a.Name).ToList();
@@ -75,7 +82,8 @@ public static class OrgEntries
     public static List<EntryView> Activities(IReadOnlyList<AgentActivityListItem> activities, int take = int.MaxValue)
         => activities.Take(take)
             .Select(a => new EntryView(a.Title, a.Kind,
-                string.Join(", ", new[] { a.OwnerName, RecordEntries.Date(a.ActivityDate) }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                // a dash stands for an unknown agent
+                string.Join(", ", new[] { a.OwnerName == "—" ? null : a.OwnerName, RecordEntries.Date(a.ActivityDate) }.Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: $"/aktivitaeten/{a.Id}", Scene: Scenes.Scenes.Figure("lupe")))
             .ToList();
 

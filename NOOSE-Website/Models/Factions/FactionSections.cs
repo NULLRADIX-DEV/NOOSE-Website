@@ -8,31 +8,31 @@ public static class FactionSections
 {
     public const string ListAddress = "/fraktionen";
 
-    public const string Master = "stammdaten";
+    public const string Master = OrgSections.Master;
 
-    public const string Members = "mitglieder";
+    public const string Members = OrgSections.Members;
 
-    public const string Agents = "agents";
+    public const string Agents = OrgSections.Agents;
 
     public const string Stock = "bestaende";
 
-    public const string Activities = "aktivitaeten";
+    public const string Activities = OrgSections.Activities;
 
-    public const string Photos = "fotos";
+    public const string Photos = OrgSections.Photos;
 
-    public const string Classification = "einstufung";
+    public const string Classification = OrgSections.Classification;
 
     public const string Hazard = "gefaehrdung";
 
-    public const string Docs = "doks";
+    public const string Docs = OrgSections.Docs;
 
-    public const string Relations = "beziehungen";
+    public const string Relations = OrgSections.Relations;
 
     public const string Informants = "informanten";
 
     public const string Public = "oeffentlich";
 
-    public const string Timeline = "historie";
+    public const string Timeline = OrgSections.Timeline;
 
     /// <summary>Sections whose content the search inside a record never reads.</summary>
     public static IReadOnlyList<string> NeverSearched { get; } =

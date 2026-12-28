@@ -46,9 +46,11 @@ public sealed class ListFirstPagePrefetcher(
     public static OperationListQuery OperationsQuery()
         => new OperationListFilter().Query(OperationListOrders.FirstRequest(), null);
 
-    public static GroupListQuery GroupsQuery() => new(FirstPage(), ArchiveFilter.Active, null);
+    /// <summary>The person group list as it opens.</summary>
+    public static GroupListQuery GroupsQuery() => new GroupListFilter().Query(OrgListOrders.FirstRequest());
 
-    public static PartyListQuery PartiesQuery() => new(FirstPage(), ArchiveFilter.Active);
+    /// <summary>The party list as it opens.</summary>
+    public static PartyListQuery PartiesQuery() => new PartyListFilter().Query(OrgListOrders.FirstRequest());
 
     public bool Matches(string relativePath) => Routes.Contains(relativePath);
 
