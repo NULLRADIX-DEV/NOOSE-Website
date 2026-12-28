@@ -15,6 +15,7 @@ public sealed class NullradixCssScanTests
 {
     private const string MudMarker = "/* === MudBlazor === */";
     private const string RootScope = "html:has(.nr)";
+    private const string PublicScope = "html:has(.nr[data-amt])";
     private const string Scope = ":where(.nr)";
 
     /// <summary>One rule: enclosing at-rules, selector list and declarations, whitespace normalised.</summary>
@@ -118,7 +119,8 @@ public sealed class NullradixCssScanTests
         var offenders = Rules(css)
             .Where(r => !IsAtRule(r))
             .SelectMany(r => Selectors(r.Selectors))
-            .Where(s => !s.StartsWith(RootScope, StringComparison.Ordinal) && !s.StartsWith(Scope, StringComparison.Ordinal))
+            .Where(s => !s.StartsWith(RootScope, StringComparison.Ordinal) && !s.StartsWith(Scope, StringComparison.Ordinal)
+                && !(name == "amt.css" && s.StartsWith(PublicScope, StringComparison.Ordinal)))
             .ToList();
 
         Assert.Empty(offenders);

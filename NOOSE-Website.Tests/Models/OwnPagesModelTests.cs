@@ -138,9 +138,9 @@ public sealed class OwnPagesModelTests
     [Fact]
     public void The_search_never_reads_the_token_of_a_mention()
     {
-        FeedbackRow[] rows = [Report("r", FeedbackStatus.New, "Siehe @{Person:4711} hier")];
+        FeedbackRow[] rows = [Report("r", FeedbackStatus.New, "Siehe @{Person:0f8fad5b-d9cb-469f-a165-70867728950e} hier")];
 
-        Assert.Empty(ReportRows.Found(rows, "4711"));
+        Assert.Empty(ReportRows.Found(rows, "0f8fad5b"));
         Assert.Single(ReportRows.Found(rows, "siehe"));
     }
 

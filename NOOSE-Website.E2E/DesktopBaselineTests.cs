@@ -101,8 +101,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     private static readonly Dictionary<string, string> RedesignedSinceMaster = _targets.Keys
         .Where(RouteCatalog.IsInternal)
         .Select(route => (Route: route, Reason: "internal area rebuilt in the Nullradix design"))
-        .Append(("/", "public site rebuilt in the Nullradix design"))
-        .Append(("/gesucht", "public site rebuilt in the Nullradix design"))
+        .Append((Route: "/", Reason: "public site rebuilt in the Nullradix design"))
+        .Append((Route: "/gesucht", Reason: "public site rebuilt in the Nullradix design"))
         .ToDictionary(page => page.Route, page => page.Reason, StringComparer.Ordinal);
 
     /// <summary>Regions still English on master, masked until merged.</summary>

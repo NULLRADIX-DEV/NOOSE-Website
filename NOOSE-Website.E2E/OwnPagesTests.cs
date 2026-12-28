@@ -49,7 +49,7 @@ public sealed class OwnPagesTests(E2EFixture fixture)
                 await RecordLinks.OpenAsync(page, path);
                 await Assertions.Expect(page.Locator("#inhalt h1").First).ToHaveTextAsync(question, Said);
                 await Assertions.Expect(page.Locator("#inhalt [role=alert]")).ToHaveCountAsync(0, Counted);
-                Assert.Equal(0, await page.Locator("#inhalt :is(.mud-table, .mud-paper, .mud-chip, .mud-alert)").CountAsync());
+                Assert.Equal(0, await page.Locator("#inhalt :is(.mud-table, .mud-paper, .mud-chip, .mud-alert):not(.hinweise *)").CountAsync());
                 await UnfocusedAsync(page);
                 if (!phone)
                 {

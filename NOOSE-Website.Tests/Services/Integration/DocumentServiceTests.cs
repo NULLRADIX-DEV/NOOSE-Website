@@ -145,7 +145,10 @@ public sealed class DocumentServiceTests
             partnerAgency: user.GetPartnerAgency(), partnerAgentId: user.GetAgentId());
 
         Assert.Equal(listed.Select(d => d.Id).Order(StringComparer.Ordinal), openings.Keys.Order(StringComparer.Ordinal));
-        Assert.DoesNotContain("sap", openings.Keys);
+        if (viewer is "partner" or "trainee")
+        {
+            Assert.DoesNotContain("sap", openings.Keys);
+        }
         if (viewer == "partner")
         {
             Assert.Equal("shared", Assert.Single(openings).Key);

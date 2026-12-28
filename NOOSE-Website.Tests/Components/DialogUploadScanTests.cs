@@ -38,7 +38,7 @@ public sealed class DialogUploadScanTests
         Assert.True(guard.Success);
         Assert.True(guard.Index < save.IndexOf("await ", StringComparison.Ordinal));
         Assert.Contains("_busy = closing;", save, StringComparison.Ordinal);
-        Assert.Contains("Disabled=\"@(_busy || SaveDisabled)\"", Library("LibraryFileDialog.razor"), StringComparison.Ordinal);
+        Assert.Contains("disabled=\"@(_busy || SaveDisabled)\"", Library("LibraryFileDialog.razor"), StringComparison.Ordinal);
     }
 
     private static string Member(string name)
