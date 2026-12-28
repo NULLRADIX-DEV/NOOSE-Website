@@ -238,7 +238,7 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 :where(.nr) .lab.still:not(.aktiv) { display: none; }
 :where(.nr) .lab.mitte { width: 11rem; transform: translate(-50%, -50%); background: rgba(12, 12, 13, 0.8); text-align: center; white-space: normal; color: var(--muted); }
 :where(.nr) .lab.mitte b { display: block; color: var(--near); font: 600 1.1875rem/1.2 var(--display); }
-:where(.nr) #zahl-gross { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); font-variation-settings: "wght" 640, "wdth" 78, "opsz" 144; line-height: 0.92; letter-spacing: -0.035em; white-space: nowrap; }
+:where(.nr) #zahl-gross { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); font-variation-settings: "wght" 640, "wdth" 78, "opsz" 144; line-height: 0.92; letter-spacing: -0.035em; }
 
 :where(.nr) .leiste { position: fixed; z-index: 18; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 0 1.625rem; height: var(--fuss); padding: 0 var(--edge); background: linear-gradient(transparent, var(--void) 35%); pointer-events: none; }
 :where(.nr) .leiste > * { pointer-events: auto; }
@@ -451,6 +451,7 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
 :where(.nr) .lab.neben:not(.aktiv) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 :where(.nr) .lab.neben.aktiv { width: max-content; max-width: min(20rem, 100% - 1rem); white-space: normal; }
 /* the lines of an overview: a mark in front, long words break inside their column */
+:where(.nr) #zahl-gross { white-space: nowrap; }
 :where(.nr) .knapp .d { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
 :where(.nr) .knapp .d.alarm { justify-self: start; padding: 0.15rem 0.6rem; color: var(--void); }
 :where(.nr) .start .taten .taten { margin-top: 0; }
