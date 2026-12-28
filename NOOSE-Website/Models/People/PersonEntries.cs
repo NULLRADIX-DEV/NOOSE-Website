@@ -295,6 +295,19 @@ public static class PersonEntries
                     Plain(w.Warrant.Justification), i % 2 == 1, address));
         }).ToList();
 
+    /// <summary>Warrants of one file, with number, person where asked and end of validity.</summary>
+    public static List<EntryView> WarrantLines(IReadOnlyList<WarrantView> rows, bool showPerson)
+        => Warrants(rows)
+            .Select((e, i) => e with
+            {
+                Sub = string.Join(", ", new[]
+                {
+                    rows[i].Warrant.CaseNumber, showPerson ? rows[i].PersonName : null, e.Sub,
+                    rows[i].Warrant.ValidUntil is { } until ? $"gültig bis {Date(until)}" : null,
+                }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            })
+            .ToList();
+
     public static List<EntryView> Evidence(IReadOnlyList<EvidenceEntryDisplay> entries)
         => entries.Select((e, i) => new EntryView(
                 e.Lines.Count == 0 ? e.Entry.CaseNumber : string.Join(", ", e.Lines.Select(l => $"{l.Quantity} x {l.ItemName}")),

@@ -24,6 +24,9 @@ public interface IRecordListKind<TRow, TFilter, TExtras> where TFilter : class, 
     /// <summary>What a partner reads on an empty list.</summary>
     string NoneReleased { get; }
 
+    /// <summary>Says why there is nothing where no filter is to blame; null keeps the usual words.</summary>
+    (string Title, string Text)? NothingAtAll(bool partner) => null;
+
     IReadOnlyList<ListPreset> Orders { get; }
 
     /// <summary>A known order key, else the default.</summary>

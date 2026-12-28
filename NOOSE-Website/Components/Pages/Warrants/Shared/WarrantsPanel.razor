@@ -71,16 +71,7 @@ else
         ? $"/anordnungen/neu?person={Uri.EscapeDataString(PersonId)}"
         : $"/anordnungen/neu?vorgang={Uri.EscapeDataString(CaseId ?? string.Empty)}";
 
-    private List<EntryView> Entries => PersonEntries.Warrants(_rows)
-        .Select((e, i) => e with
-        {
-            Sub = string.Join(", ", new[]
-            {
-                _rows[i].Warrant.CaseNumber, PersonId is null ? _rows[i].PersonName : null, e.Sub,
-                _rows[i].Warrant.ValidUntil is { } until ? $"gültig bis {PersonEntries.Date(until)}" : null,
-            }.Where(x => !string.IsNullOrWhiteSpace(x))),
-        })
-        .ToList();
+    private List<EntryView> Entries => PersonEntries.WarrantLines(_rows, PersonId is null);
 
     protected override async Task OnParametersSetAsync()
     {

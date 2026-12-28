@@ -5,6 +5,7 @@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Navigation.Shell
 @inject PrefetchCache Prefetch
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -16,7 +17,7 @@
     </Actions>
 </ListHead>
 
-<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
+<ListFilters Pages="Pages" Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
              OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
 
 <RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
@@ -32,6 +33,9 @@
 
     /// <summary>Line of the empty list for who may create.</summary>
     [Parameter, EditorRequired] public string FirstText { get; set; } = string.Empty;
+
+    /// <summary>Sibling lists above the filters.</summary>
+    [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
 
     /// <summary>Buttons beside the search field.</summary>
     [Parameter, EditorRequired] public RenderFragment<RecordListHandle<TRow>> Actions { get; set; } = default!;
@@ -54,9 +58,10 @@
 
     private bool Filtered => !string.IsNullOrWhiteSpace(_search) || !_filter.Equals(Kind.Everything);
 
-    private string EmptyTitle => Filtered ? Kind.NoneFound : _partner ? "Noch nichts freigegeben" : $"Noch keine {Kind.Plural}";
+    private string EmptyTitle => Kind.NothingAtAll(_partner)?.Title
+        ?? (Filtered ? Kind.NoneFound : _partner ? "Noch nichts freigegeben" : $"Noch keine {Kind.Plural}");
 
-    private string EmptyText => (Filtered, _partner) switch
+    private string EmptyText => Kind.NothingAtAll(_partner)?.Text ?? (Filtered, _partner) switch
     {
         (true, true) => $"Prüfen Sie die Schreibweise oder zeigen Sie alle {Kind.Plural} an.",
         (true, false) => $"Prüfe die Schreibweise oder zeig alle {Kind.Plural} an.",
