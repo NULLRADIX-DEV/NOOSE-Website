@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Bunit;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -6,12 +8,26 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Components.Common.Nr;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
+using NOOSE_Website.Models.Activities;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Evidence;
+using NOOSE_Website.Models.Factions;
+using NOOSE_Website.Models.Financing;
+using NOOSE_Website.Models.Food;
+using NOOSE_Website.Models.Informants;
+using NOOSE_Website.Models.Kasse;
+using NOOSE_Website.Models.Nr;
+using NOOSE_Website.Models.Operations;
+using NOOSE_Website.Models.Organisations;
+using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Presentations;
+using NOOSE_Website.Models.Taskforces;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
 
@@ -172,5 +188,85 @@ public sealed class DemoDataSeedTests
         var comment = await db.Comments.SingleAsync(c => c.Text.StartsWith("Lage ist ruhig"));
         Assert.Equal("demo-agent-marder", comment.CreatedById);
         Assert.True(comment.CreatedAt < DateTime.UtcNow.AddDays(-3));
+    }
+
+    // facts of an overview whose value is an agent
+    private static readonly string[] NamesAnAgent =
+        ["Leitung", "Ermittlungsleitung", "Aktenf\u00fchrung", "F\u00fchrung", "Bearbeiter", "Beantragt von", "Angefordert von", "Gebucht von", "Agent", "Von"];
+
+    [Fact]
+    public async Task Facts_that_name_an_agent_lead_to_the_file_for_agents_and_nowhere_for_partners()
+    {
+        using var ctx = new SqliteTestContext();
+        var (service, factory, identityDb) = Build(ctx);
+        await using var _ = identityDb;
+        await service.SeedAsync(Bootstrap());
+
+        List<FactView> facts;
+        await using (var db = factory.CreateDbContext())
+        {
+            facts = (await OverviewFactsAsync(db)).Where(f => NamesAnAgent.Contains(f.Label) && !string.IsNullOrWhiteSpace(f.Value)).ToList();
+        }
+        // every kind of record is there
+        Assert.Equal(NamesAnAgent.Order(), facts.Select(f => f.Label).Distinct().Order());
+        Assert.All(facts, f => Assert.NotEmpty(f.Agents));
+
+        await using var context = new BunitContext();
+        IRenderedComponent<FactGrid> Read(ClaimsPrincipal user) => context.Render<FactGrid>(p => p.Add(g => g.Facts, facts)
+            .AddCascadingValue(Task.FromResult(new AuthenticationState(user))));
+
+        var agent = Read(ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.SpecialAgent).Build());
+        Assert.Equal(facts.Count, agent.FindAll("dd").Count);
+        Assert.All(agent.FindAll("dd"), dd => Assert.StartsWith("/personal/", dd.QuerySelector("a")?.GetAttribute("href"), StringComparison.Ordinal));
+
+        var partner = Read(ClaimsPrincipalBuilder.Agent("me").AsPartner(PartnerAgency.LSPD, PartnerRank.Chief).Build());
+        Assert.Empty(partner.FindAll("a"));
+        Assert.All(facts.SelectMany(f => f.Agents), a => Assert.DoesNotContain(a.Id!, partner.Markup, StringComparison.Ordinal));
+    }
+
+    private static async Task<List<FactView>> OverviewFactsAsync(AppDbContext db)
+    {
+        var now = DateTime.UtcNow;
+        var names = await db.Users.ToDictionaryAsync(u => u.Id, u => u.Codename);
+        string Name(string? id) => id is not null && names.TryGetValue(id, out var name) ? name : string.Empty;
+
+        var facts = new List<FactView>();
+        foreach (var group in (await db.OperationAgents.Include(a => a.Agent).ToListAsync()).GroupBy(a => a.OperationId))
+        {
+            facts.AddRange(OperationFacts.Choose(new OperationFactInput { Leads = OperationEntries.Leads(group.ToList()) }, now).Facts);
+        }
+        foreach (var group in (await db.FactionAgents.Include(a => a.Agent).ToListAsync()).GroupBy(a => a.FactionId))
+        {
+            facts.AddRange(FactionFacts.Choose(new FactionFactInput { Leads = OrgEntries.Leads(FactionEntries.Agents(group)) }, now).Facts);
+        }
+        foreach (var record in await db.Taskforces.ToListAsync())
+        {
+            var leads = (await db.TaskforceAgents.Include(a => a.Agent).Where(a => a.TaskforceId == record.Id).ToListAsync())
+                .Where(a => TaskforceRoleDisplay.IsLead(a.Role)).Select(a => (NamedAgent.From(a.AgentId, a.Agent), a.Role)).ToList();
+            facts.AddRange(TaskforceRecord.Facts(record, leads, false));
+        }
+        foreach (var person in await db.People.Where(p => p.KeeperId != null).ToListAsync())
+        {
+            facts.AddRange(PersonFacts.Choose(new PersonFactInput
+            {
+                CaseNumber = person.CaseNumber, Keeper = Name(person.KeeperId), Keepers = NamedAgent.Of(person.KeeperId, Name(person.KeeperId)), ChangedAt = now,
+            }, now).Facts);
+        }
+        facts.AddRange((await db.KassenBuchungen.ToListAsync())
+            .SelectMany(b => BookingRecord.Facts(new KassenBuchungDisplay(b, Name(b.BookedById), b.Amount, b.Amount), now)));
+        facts.AddRange((await db.FinancingRequests.Include(r => r.Lines).ToListAsync())
+            .SelectMany(r => FinancingRecord.Facts(r, Name(r.AgentId), null)));
+        facts.AddRange((await db.FoodRequests.Include(r => r.Lines).ToListAsync())
+            .SelectMany(r => FoodRecord.Facts(r, Name(r.AgentId), null)));
+        facts.AddRange((await db.EvidenceEntries.ToListAsync())
+            .SelectMany(e => EvidenceRecords.Facts(new EvidenceEntryDisplay(e, "Lager", null, Name(e.HandlerAgentId), []))));
+        facts.AddRange((await db.AgentActivities.ToListAsync())
+            .SelectMany(a => ActivityRecord.Facts(new AgentActivityDetailView { Activity = a, OwnerName = Name(a.CreatedById) })));
+        facts.AddRange((await db.Presentations.ToListAsync())
+            .SelectMany(p => PresentationRules.Facts(new PresentationView(p, [], [], Name(p.OwnerId), string.Empty, false, []))));
+        facts.AddRange((await db.Informants.ToListAsync())
+            .SelectMany(i => InformantRules.Overview(new InformantDisplay(i.Id, i.CaseNumber, "Quelle", null, i.Reliability, i.Status,
+                i.HandlerId, Name(i.HandlerId), null, null, null, null, null, null, null, false), null, null).Facts));
+        return facts;
     }
 }

@@ -9,9 +9,6 @@ public sealed class StaffPagesTests(E2EFixture fixture)
     private const string Rows = "#inhalt .zeilen a.zeile";
     private const string Trainee = "/personal/demo-agent-specht";
 
-    // top edge of the tool bar at 900 px
-    private const int FirstScreen = 848;
-
     private static readonly LocatorAssertionsToHaveTextOptions Said = new() { Timeout = 15_000 };
     private static readonly LocatorAssertionsToContainTextOptions Holds = new() { Timeout = 15_000 };
     private static readonly LocatorAssertionsToBeVisibleOptions Seen = new() { Timeout = 15_000 };
@@ -379,12 +376,6 @@ public sealed class StaffPagesTests(E2EFixture fixture)
     private static Task StillAsync(IPage page)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
-
-    // nothing of it lies below the first screen
-    private static Task FitsAsync(IPage page, string selector)
-        => page.WaitForFunctionAsync(
-            "([selector, limit]) => { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().bottom + window.scrollY <= limit; }",
-            new object[] { selector, FirstScreen }, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     private static async Task KeepAsync(IPage page, string name)
     {
