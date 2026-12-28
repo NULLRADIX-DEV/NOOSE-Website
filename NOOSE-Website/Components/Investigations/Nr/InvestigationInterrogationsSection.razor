@@ -1,0 +1,151 @@
+@* "Vernehmungen": each with its questions and answers, folded out by a click or a deep link. *@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IMentionService MentionService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(_entries.Count > 0 ? _entries[0].Scene : Scenes.Figure("schrift"))">
+    @if (Detail.Interrogations.Count == 0)
+    {
+        <p class="lead muted">Noch keine Vernehmung.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Detail.Interrogations.Count; i++)
+            {
+                var v = Detail.Interrogations[i];
+                var open = _open.Contains(v.Id);
+                <Entry @key="v.Id" Item="_entries[i]" Index="i" Expanded="open" OnPick="() => Toggle(v.Id)"
+                       Anchor="@InvestigationTexts.Anchor(v.Id)" Current="v.Id == Highlight"
+                       Tools="@(MayEdit || Detail.Access.MayManage ? Tools(v) : null)" Below="@(open ? Protocol(v) : null)" />
+            }
+        </ul>
+    }
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Vernehmung eintragen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Entry a reference points at; folded out.</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    /// <summary>Counts how often a reference was followed; a new round opens the entry again.</summary>
+    [Parameter] public int HighlightRound { get; set; }
+
+    private InvestigationDetail? _resolvedFor;
+    private IReadOnlyDictionary<string, IReadOnlyList<MentionSegment>> _resolved = new Dictionary<string, IReadOnlyList<MentionSegment>>();
+    private readonly HashSet<string> _open = [];
+    private (string? Id, int Round) _followed;
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Interrogations);
+
+    // one batch per loaded detail; a reload hands in a new instance
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries = InvestigationEntries.Interrogations(Detail)
+            .Select((e, i) => e with { Href = null, More = InvestigationEntries.LimitNote(Detail, Detail.Interrogations[i].Id) })
+            .ToList();
+        // the viewer may still fold it, only following again opens it
+        if (Highlight is { } id && _followed != (id, HighlightRound))
+        {
+            _followed = (id, HighlightRound);
+            _open.Add(id);
+        }
+        if (ReferenceEquals(_resolvedFor, Detail))
+        {
+            return;
+        }
+        _resolvedFor = Detail;
+        _resolved = await InvestigationTexts.ResolveAsync(MentionService, User, Detail.Interrogations.Select(v => v.Summary));
+    }
+
+    private void Toggle(string id)
+    {
+        if (!_open.Remove(id))
+        {
+            _open.Add(id);
+        }
+    }
+
+    private RenderFragment Protocol(InvestigationInterrogationView v) => __builder =>
+    {
+        <FactGrid Facts="Facts(v)" />
+        @if (!string.IsNullOrWhiteSpace(v.Summary))
+        {
+            <h2 class="klein">Zusammenfassung</h2>
+            <p class="lead"><InvestigationText Text="@v.Summary" Resolved="_resolved" /></p>
+        }
+        @if (v.Entries.Count > 0)
+        {
+            <h2 class="klein">Protokoll</h2>
+            <ul class="eintraege">
+                @foreach (var qa in v.Entries)
+                {
+                    <li>
+                        <div class="eintrag">
+                            <span class="t">@qa.Question</span>
+                            <span class="mehr text">@qa.Answer</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    };
+
+    private static IReadOnlyList<FactView> Facts(InvestigationInterrogationView v) =>
+    [
+        new("Vorladung", v.Summons),
+        new("Beamte", v.Officers),
+        new("Staatsanwalt", v.ProsecutorPresent),
+        new("Protokoll", v.ProtocolReference),
+    ];
+
+    private RenderFragment Tools(InvestigationInterrogationView v) => __builder =>
+    {
+        <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationInterrogation)" ItemId="@v.Id"
+                                Name="@($"Vernehmung {v.Name}")" User="User" Changed="Changed" MayEdit="MayEdit"
+                                OnEdit="() => EditAsync(v)" OnDelete="() => DeleteAsync(v.Id)" />
+    };
+
+    private async Task EditAsync(InvestigationInterrogationView? v)
+    {
+        if (await InvestigationInterrogationSheet.ShowAsync(DialogService, Detail, User, v))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Vernehmung löschen", "Die Vernehmung samt Protokoll wird entfernt.", yesText: "Löschen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.DeleteEntryAsync(Detail.Id, nameof(InvestigationInterrogation), id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

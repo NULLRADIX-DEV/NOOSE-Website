@@ -1,0 +1,230 @@
+@* One interrogation with its question and answer protocol. *@
+@using System.Globalization
+@inject IInvestigationService Investigations
+@inject IJSRuntime JS
+
+<FormSheet Title="@(Initial is null ? "Neue Vernehmung" : "Vernehmung bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <label class="zeig" for="v-liste">Person aus der Liste</label>
+    <select class="feld" id="v-liste" value="@_personRef" @onchange="PickPerson">
+        <option value="">Keine</option>
+        @foreach (var p in Detail.People)
+        {
+            <option value="@p.Id">@p.Name (@p.Role)</option>
+        }
+    </select>
+    <label class="zeig" for="v-name">Name</label>
+    <input class="feld" id="v-name" autocomplete="off" maxlength="200" value="@_name" @oninput="e => Set(ref _name, e)" />
+    <label class="zeig" for="v-rolle">Rolle</label>
+    <input class="feld" id="v-rolle" autocomplete="off" maxlength="100" value="@_role" @oninput="e => Set(ref _role, e)" />
+    <label class="zeig" for="v-ladung">Vorladung</label>
+    <input class="feld" id="v-ladung" autocomplete="off" maxlength="300" value="@_summons" @oninput="e => Set(ref _summons, e)" />
+    <label class="zeig" for="v-datum">Datum</label>
+    <input class="feld" id="v-datum" type="date" value="@_date" @onchange="e => Set(ref _date, e)" />
+    <label class="zeig" for="v-zeit">Uhrzeit</label>
+    <input class="feld" id="v-zeit" type="time" value="@_time" @onchange="e => Set(ref _time, e)" />
+    @if (_choices.Count > 0)
+    {
+        <ChoiceChips Label="Vernehmende Beamte" Multiple="true" Choices="_choices" Values="_officers" Toggled="ToggleOfficer" />
+    }
+    <label class="zeig" for="v-staatsanwalt">Staatsanwalt anwesend</label>
+    <select class="feld" id="v-staatsanwalt" value="@_prosecutor" @onchange="e => Set(ref _prosecutor, e)">
+        <option value="">Keiner</option>
+        @foreach (var name in _prosecutors)
+        {
+            <option value="@name">@name</option>
+        }
+    </select>
+    <label class="zeig" for="v-verweis">Verweis auf ein Protokoll (z. B. Dokumentnummer aus 5Net)</label>
+    <input class="feld" id="v-verweis" autocomplete="off" maxlength="500" value="@_reference" @oninput="e => Set(ref _reference, e)" />
+    <SwitchRow Label="Verwertbar" Value="_usable" ValueChanged="SetUsable" />
+    <MentionInput Text="@_summary" TextChanged="SummaryTyped" Label="Zusammenfassung" Lines="3"
+                  MaxLength="@InvestigationService.SummaryMaxLength" HelperText="@MentionInput.Hint"
+                  DraftKey="@DraftKeys.In(DraftScope, "zusammenfassung")" MentionSource="MentionSource.InvestigationField"
+                  MentionContext="@Detail.Id" />
+
+    <h2 class="klein">Schriftliches Protokoll</h2>
+    @for (var i = 0; i < _entries.Count; i++)
+    {
+        var number = i + 1;
+        var qa = _entries[i];
+        <div @key="qa">
+            <label class="zeig" for="@($"v-frage-{number}")">Frage @number</label>
+            <textarea class="feld kurz" id="@($"v-frage-{number}")" rows="2" maxlength="2000" value="@qa.Question"
+                      @oninput="e => SetQuestion(qa, e)"></textarea>
+            <label class="zeig" for="@($"v-antwort-{number}")">Antwort @number</label>
+            <textarea class="feld kurz" id="@($"v-antwort-{number}")" rows="2" maxlength="4000" value="@qa.Answer"
+                      @oninput="e => SetAnswer(qa, e)"></textarea>
+            <p class="weiter">
+                <button class="leise" type="button" @onclick="() => RemoveQuestion(qa)">Frage @number entfernen</button>
+            </p>
+        </div>
+    }
+    <p class="weiter"><button class="leise" type="button" @onclick="AddQuestion">Frage hinzufügen</button></p>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public InvestigationInterrogationView? Initial { get; set; }
+
+    private const string DateField = "yyyy-MM-dd";
+    private const string TimeField = "HH:mm";
+
+    private sealed class Qa
+    {
+        public string Question { get; set; } = string.Empty;
+        public string Answer { get; set; } = string.Empty;
+    }
+
+    private string _personRef = string.Empty;
+    private string _name = string.Empty;
+    private string _role = "Zeuge";
+    private string _summons = string.Empty;
+    private string _date = string.Empty;
+    private string _time = string.Empty;
+    private HashSet<string> _officers = new(StringComparer.OrdinalIgnoreCase);
+    private List<(string Key, string Label)> _choices = [];
+    private string _prosecutor = string.Empty;
+    private List<string> _prosecutors = [];
+    private string _summary = string.Empty;
+    private string _reference = string.Empty;
+    private bool _usable = true;
+    private List<Qa> _entries = [];
+    private bool _dirty;
+
+    private string DraftScope => $"ermittlung-vernehmung:{Detail.Id}:{Initial?.Id ?? "neu"}";
+
+    protected override void OnInitialized()
+    {
+        IReadOnlyList<string> stored = [];
+        if (Initial is { } v)
+        {
+            (_personRef, _name, _role) = (v.InvestigationPersonId ?? string.Empty, v.Name, v.Role);
+            (_summons, _prosecutor) = (v.Summons ?? string.Empty, v.ProsecutorPresent ?? string.Empty);
+            (_summary, _reference, _usable) = (v.Summary ?? string.Empty, v.ProtocolReference ?? string.Empty, v.Usable);
+            if (v.HeldAt is { } held)
+            {
+                var local = DateTime.SpecifyKind(held, DateTimeKind.Utc).ToLocalTime();
+                _date = local.ToString(DateField, CultureInfo.InvariantCulture);
+                _time = local.TimeOfDay == TimeSpan.Zero ? string.Empty : local.ToString(TimeField, CultureInfo.InvariantCulture);
+            }
+            stored = InvestigationTexts.SplitOfficers(v.Officers);
+            _entries = v.Entries.Select(e => new Qa { Question = e.Question, Answer = e.Answer }).ToList();
+        }
+        else
+        {
+            _date = DateTime.Today.ToString(DateField, CultureInfo.InvariantCulture);
+            stored = Detail.MyName is { } me ? [me] : [];
+            _entries = [new Qa()];
+        }
+        foreach (var name in stored)
+        {
+            _officers.Add(name);
+        }
+        _choices = InvestigationTexts.OfficerChoices(Detail, stored).Select(n => (n, n)).ToList();
+        // the file's prosecutors, plus a stored name that is not one of them
+        _prosecutors = Detail.Prosecutors.Where(n => n != "—")
+            .Concat(_prosecutor.Length == 0 ? [] : new[] { _prosecutor })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private void Set(ref string field, ChangeEventArgs e)
+    {
+        field = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void PickPerson(ChangeEventArgs e)
+    {
+        Set(ref _personRef, e);
+        if (Detail.People.FirstOrDefault(p => p.Id == _personRef) is { } p)
+        {
+            _name = p.Name;
+            _role = p.Role;
+        }
+    }
+
+    private void ToggleOfficer((string Key, bool On) change)
+    {
+        if (change.On)
+        {
+            _officers.Add(change.Key);
+        }
+        else
+        {
+            _officers.Remove(change.Key);
+        }
+        _dirty = true;
+    }
+
+    private void SetUsable(bool value)
+    {
+        _usable = value;
+        _dirty = true;
+    }
+
+    private void SummaryTyped(string value)
+    {
+        _summary = value;
+        _dirty = true;
+    }
+
+    private void SetQuestion(Qa qa, ChangeEventArgs e)
+    {
+        qa.Question = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void SetAnswer(Qa qa, ChangeEventArgs e)
+    {
+        qa.Answer = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void AddQuestion()
+    {
+        _entries.Add(new Qa());
+        _dirty = true;
+    }
+
+    private void RemoveQuestion(Qa qa)
+    {
+        _entries.Remove(qa);
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        DateTime? held = null;
+        if (DateTime.TryParseExact(_date, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            var time = TimeSpan.TryParse(_time, CultureInfo.InvariantCulture, out var at) ? at : TimeSpan.Zero;
+            held = DateTime.SpecifyKind(day + time, DateTimeKind.Local).ToUniversalTime();
+        }
+        // in the order offered, not clicked
+        var officers = _choices.Select(c => c.Key).Where(_officers.Contains).ToList();
+        await Investigations.SaveInterrogationAsync(Detail.Id, new InvestigationInterrogationInput(Initial?.Id,
+            _personRef.Length == 0 ? null : _personRef, _name, _role, _summons, held, InvestigationTexts.JoinOfficers(officers),
+            _prosecutor.Length == 0 ? null : _prosecutor, _summary, _reference, _usable,
+            _entries.Select(e => new InvestigationQa(e.Question, e.Answer)).ToList()), User);
+        await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
+        return true;
+    }
+
+    public static async Task<bool> ShowAsync(IDialogService dialog, InvestigationDetail detail, ClaimsPrincipal user,
+        InvestigationInterrogationView? initial)
+    {
+        var parameters = new DialogParameters<InvestigationInterrogationSheet>
+        {
+            { x => x.Detail, detail },
+            { x => x.User, user },
+            { x => x.Initial, initial },
+        };
+        var reference = await dialog.ShowAsync<InvestigationInterrogationSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

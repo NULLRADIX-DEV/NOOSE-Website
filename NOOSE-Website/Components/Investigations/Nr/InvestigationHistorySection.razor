@@ -1,0 +1,71 @@
+@* "Verlauf": every change of the file and its entries, newest first; only for who reads all sections. *@
+@inject IInvestigationService Investigations
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(_rows.Count > 0 ? Scenes.Trail(0) : Scenes.Figure("schrift"))">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (_rows.Count == 0)
+    {
+        <p class="lead muted">Noch kein Verlauf.</p>
+    }
+    else
+    {
+        <div data-pfad="@_dates">
+            <ul class="eintraege">
+                @for (var i = 0; i < _rows.Count; i++)
+                {
+                    var row = _rows[i];
+                    <Entry Item="View(row, i)" Index="i" Still="true" Below="@(row.Changes is null ? null : Changes(row))" />
+                }
+            </ul>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private InvestigationDetail? _loadedFor;
+    private List<InvestigationHistoryEntry> _rows = [];
+    private string _dates = "[]";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_loadedFor, Detail))
+        {
+            return;
+        }
+        _loadedFor = Detail;
+        try
+        {
+            _rows = await Investigations.GetHistoryAsync(Detail.Id, User);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _rows = [];
+        }
+        _dates = System.Text.Json.JsonSerializer.Serialize(_rows.Select(r => InvestigationEntries.Moment(r.At)));
+        _load = false;
+    }
+
+    private static EntryView View(InvestigationHistoryEntry h, int index)
+        => new(h.What, InvestigationEntries.Moment(h.At), $"{h.Tab}, {h.Who ?? "System"}", Scene: Scenes.Trail(index));
+
+    private static RenderFragment Changes(InvestigationHistoryEntry h) => __builder =>
+    {
+        @foreach (var c in AuditDisplay.Parse(h.Changes, 120, h.EntityType))
+        {
+            <p class="muted">@c.Field: vorher „@c.Alt“, jetzt „@c.New“</p>
+        }
+    };
+}

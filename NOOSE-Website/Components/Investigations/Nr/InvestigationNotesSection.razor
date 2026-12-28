@@ -1,0 +1,122 @@
+@* "Notizen", newest first; everyone deletes their own, managers any. *@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject IMentionService MentionService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
+    @if (MayEdit)
+    {
+        @* references to entries of this or another file; no agents here, a note notifies nobody *@
+        <MentionInput @bind-Text="_text" Label="Neue Notiz" Lines="3" MaxLength="@InvestigationService.NoteMaxLength" HelperText="@MentionInput.Hint"
+                      DraftKey="@DraftKeys.In(DraftScope, "text")" MentionSource="MentionSource.InvestigationField" MentionContext="@Detail.Id" />
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))" @onclick="AddAsync">Notiz speichern</button>
+        </div>
+    }
+    @if (Detail.Notes.Count == 0)
+    {
+        <p class="lead muted">Noch keine Notizen.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Detail.Notes.Count; i++)
+            {
+                var note = Detail.Notes[i];
+                var view = _entries[i];
+                var mayDelete = MayEdit && (note.AuthorId == Detail.Access.MeId || Detail.Access.MayManage);
+                <Entry @key="note.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(note.Id)"
+                       Current="note.Id == Highlight" Tools="@(mayDelete || Detail.Access.MayManage ? Tools(note, mayDelete) : null)">
+                    <Body>
+                        <span class="t">@view.Title</span>
+                        <span class="m">@view.Meta</span>
+                        <span class="mehr"><InvestigationText Text="@note.Text" Resolved="_resolved" /></span>
+                        @if (InvestigationEntries.LimitNote(Detail, note.Id) is { } limit)
+                        {
+                            <span class="mehr">@limit</span>
+                        }
+                    </Body>
+                </Entry>
+            }
+        </ul>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Entry a reference points at.</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    private string _text = string.Empty;
+    private bool _busy;
+    private InvestigationDetail? _resolvedFor;
+    private IReadOnlyDictionary<string, IReadOnlyList<MentionSegment>> _resolved = new Dictionary<string, IReadOnlyList<MentionSegment>>();
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Notes);
+
+    private string DraftScope => $"ermittlung-notiz:{Detail.Id}";
+
+    // one batch per loaded detail; a reload hands in a new instance
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries = InvestigationEntries.Notes(Detail).Select(e => e with { Href = null }).ToList();
+        if (ReferenceEquals(_resolvedFor, Detail))
+        {
+            return;
+        }
+        _resolvedFor = Detail;
+        _resolved = await InvestigationTexts.ResolveAsync(MentionService, User, Detail.Notes.Select(n => (string?)n.Text));
+    }
+
+    private RenderFragment Tools(InvestigationNoteView note, bool mayDelete) => __builder =>
+    {
+        <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationNote)" ItemId="@note.Id"
+                                Name="@($"Notiz von {note.AuthorName}")" User="User" Changed="Changed" MayEdit="mayDelete"
+                                OnDelete="() => DeleteAsync(note.Id)" />
+    };
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Investigations.AddNoteAsync(Detail.Id, _text ?? string.Empty, User);
+            _text = string.Empty;
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        try
+        {
+            await Investigations.DeleteEntryAsync(Detail.Id, nameof(InvestigationNote), id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

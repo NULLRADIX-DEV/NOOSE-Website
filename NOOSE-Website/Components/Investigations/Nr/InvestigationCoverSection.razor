@@ -1,0 +1,55 @@
+@* "Deckblatt": file numbers, status, prosecutor, indictment and what the viewer may do. *@
+@inject IMentionService MentionService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@Scenes.Figure(InvestigationRecord.Figure(Detail.Kind))">
+    <FactGrid Facts="InvestigationRecord.CoverFacts(Detail)" />
+
+    <h2 class="klein">Anklage</h2>
+    @if (Detail.Indictment is null)
+    {
+        <p class="lead muted">Noch keine Anklage.</p>
+    }
+    else
+    {
+        <p class="lead"><InvestigationText Text="@Detail.Indictment" Resolved="_resolved" /></p>
+    }
+
+    <h2 class="klein">Dein Zugriff</h2>
+    @if (Detail.Access.FullAccess)
+    {
+        <p class="lead">Vollzugriff: alle Bereiche und Einträge bearbeiten, Beteiligte verwalten.</p>
+    }
+    else
+    {
+        <FactGrid Facts="InvestigationRecord.AccessFacts(Detail.Access)" />
+    }
+    @if (Detail.Access.CanEdit(InvestigationTabs.Overview))
+    {
+        <p class="weiter"><a href="@($"{InvestigationSections.Address(Detail.Id)}/bearbeiten")">Deckblatt bearbeiten</a></p>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private InvestigationDetail? _resolvedFor;
+    private IReadOnlyDictionary<string, IReadOnlyList<MentionSegment>> _resolved = new Dictionary<string, IReadOnlyList<MentionSegment>>();
+
+    // one batch per loaded detail; a reload hands in a new instance
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_resolvedFor, Detail))
+        {
+            return;
+        }
+        _resolvedFor = Detail;
+        _resolved = await InvestigationTexts.ResolveAsync(MentionService, User, [Detail.Indictment]);
+    }
+}

@@ -1,0 +1,153 @@
+@* The file's own links: records and other files, each only when the viewer may open it. *@
+@inject IInvestigationLinkService Links
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Web(-1)">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (_list.Count == 0)
+    {
+        <p class="lead muted">Noch nichts verknüpft. Verknüpfe Personen, Organisationen, Vorgänge, Operationen oder andere Ermittlungen.</p>
+    }
+    else
+    {
+        @for (var g = 0; g < _groups.Count; g++)
+        {
+            var group = _groups[g];
+            <h2 class="klein">@TypePlural(group.Type) (@group.Items.Count)</h2>
+            <ul class="eintraege">
+                @foreach (var (link, at) in group.Items)
+                {
+                    <Entry @key="link.LinkId" Item="View(link, at)" Index="at" Still="@(link.Href is null)"
+                           Tools="@(link.MayEditLabel || link.MayRemove ? Tools(link) : null)" />
+                }
+            </ul>
+        }
+    }
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">Akte verknüpfen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private sealed record Group(string Type, List<(InvestigationLinkedRecord Link, int At)> Items);
+
+    private bool _load = true;
+    private string? _loadedId;
+    private List<InvestigationLinkedRecord> _list = [];
+    private List<Group> _groups = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Overview);
+
+    // the order of the record links panel, files last
+    private static readonly string[] _order =
+    {
+        nameof(Person), nameof(Faction), nameof(PersonGroup), nameof(Party), nameof(DrugRoute), nameof(Operation), nameof(Case),
+        nameof(Taskforce), nameof(Warrant), nameof(Law), nameof(Job), nameof(Appointment), nameof(Meeting), nameof(MeetingAgendaItem),
+        nameof(Hinweis), nameof(Bewerbung), nameof(RegulationParagraph), nameof(Presentation), nameof(Investigation),
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Detail.Id)
+        {
+            return;
+        }
+        _loadedId = Detail.Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _list = await Links.GetForInvestigationAsync(Detail.Id, User);
+        var at = 0;
+        _groups = _list.GroupBy(v => v.Type)
+            .OrderBy(g => Array.IndexOf(_order, g.Key) is var i && i >= 0 ? i : int.MaxValue)
+            .ThenBy(g => g.Key)
+            .Select(g => new Group(g.Key, g.Select(v => (v, at++)).ToList()))
+            .ToList();
+        _load = false;
+    }
+
+    private Scene Web(int current)
+        => RecordEntries.Web(_groups.SelectMany(g => g.Items).Select(x => (x.Link.Display, Scene.LocalAddress(x.Link.Href))).ToList(), current);
+
+    private EntryView View(InvestigationLinkedRecord link, int at)
+        => new(link.Display, TypeName(link.Type), link.Label, Href: Scene.LocalAddress(link.Href), Scene: Web(at));
+
+    private RenderFragment Tools(InvestigationLinkedRecord link) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {link.Display}")">
+            @if (link.MayEditLabel)
+            {
+                <button type="button" @onclick="() => RenameAsync(link)">Bezeichnung bearbeiten</button>
+            }
+            @if (link.MayRemove)
+            {
+                <button type="button" @onclick="() => RemoveAsync(link)">Verknüpfung entfernen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        var choice = await InvestigationLinkDialog.ShowAsync(DialogService, "Akte verknüpfen",
+            offerRecords: true, offerFiles: true, editableOnly: false, excludeId: Detail.Id,
+            linked: _list.Select(v => (v.Type, v.Id)).ToHashSet());
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(() => Links.CreateAsync(Detail.Id, choice.Type, choice.Id, choice.Label, User), "Akte verknüpft.");
+    }
+
+    private async Task RenameAsync(InvestigationLinkedRecord link)
+    {
+        var label = await ReasonDialog.ShowAsync(DialogService, "Bezeichnung", null, confirmText: "Speichern",
+            label: "Bezeichnung", preset: link.Label, lines: 1, maxLength: InvestigationLinkService.LabelMaxLength);
+        if (label is not null)
+        {
+            await RunAsync(() => Links.UpdateLabelAsync(link.LinkId, label, User), "Bezeichnung gespeichert.");
+        }
+    }
+
+    private async Task RemoveAsync(InvestigationLinkedRecord link)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Display}“ wird von der Ermittlung gelöst.", "Entfernen"))
+        {
+            await RunAsync(() => Links.RemoveAsync(link.LinkId, User), "Verknüpfung entfernt.");
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private static string TypeName(string type) => type == nameof(Investigation) ? "Ermittlung" : RecordTypeDisplay.Name(type);
+
+    private static string TypePlural(string type) => type == nameof(Investigation) ? "Ermittlungen" : RecordTypeDisplay.Plural(type);
+}

@@ -1,0 +1,143 @@
+@* "Beweismittel": numbered items with owner, securing officer, status, date and pictures. *@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IMentionService MentionService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("kiste")">
+    @if (Detail.Evidence.Count == 0)
+    {
+        <p class="lead muted">Noch keine Beweismittel.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Detail.Evidence.Count; i++)
+            {
+                var piece = Detail.Evidence[i];
+                var view = _entries[i];
+                var from = From(i);
+                <Entry @key="piece.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(piece.Id)"
+                       Current="piece.Id == Highlight" Tools="@(MayEdit || Detail.Access.MayManage ? Tools(piece) : null)"
+                       Below="@(piece.PhotoList.Count > 0 ? Pictures(piece, from) : null)">
+                    <Body>
+                        <span class="t">@view.Title</span>
+                        <span class="m">@view.Meta</span>
+                        <span class="s">@view.Sub</span>
+                        @if (!string.IsNullOrWhiteSpace(piece.Description))
+                        {
+                            <span class="mehr"><InvestigationText Text="@piece.Description" Resolved="_resolved" /></span>
+                        }
+                        @if (InvestigationEntries.LimitNote(Detail, piece.Id) is { } limit)
+                        {
+                            <span class="mehr">@limit</span>
+                        }
+                    </Body>
+                </Entry>
+            }
+        </ul>
+    }
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Beweismittel eintragen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Entry a reference points at.</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    private InvestigationDetail? _resolvedFor;
+    private IReadOnlyDictionary<string, IReadOnlyList<MentionSegment>> _resolved = new Dictionary<string, IReadOnlyList<MentionSegment>>();
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Evidence);
+
+    // one batch per loaded detail; a reload hands in a new instance
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries = InvestigationEntries.Evidence(Detail).Select(e => e with { Href = null }).ToList();
+        if (ReferenceEquals(_resolvedFor, Detail))
+        {
+            return;
+        }
+        _resolvedFor = Detail;
+        _resolved = await InvestigationTexts.ResolveAsync(MentionService, User, Detail.Evidence.Select(e => e.Description));
+    }
+
+    // one running index over pieces and their pictures
+    private int From(int at) => Detail.Evidence.Count + Detail.Evidence.Take(at).Sum(e => e.PhotoList.Count);
+
+    private static RenderFragment Pictures(InvestigationEvidenceView piece, int from) => __builder =>
+    {
+        var photos = piece.PhotoList.Select(p => new EntryView(p.OriginalName, "Beweisbild",
+                Scene: Scenes.Photo(p.Url, $"Nr. {piece.Number} {piece.Name}, {p.OriginalName}"), Large: true))
+            .ToList();
+        <EntryList Items="photos" From="from" />
+    };
+
+    private RenderFragment Tools(InvestigationEvidenceView piece) => __builder =>
+    {
+        <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationEvidence)" ItemId="@piece.Id" Name="@piece.Name"
+                                User="User" Changed="Changed" MayEdit="MayEdit" OnEdit="() => EditAsync(piece)"
+                                OnDelete="() => DeleteAsync(piece.Id)">
+            @if (MayEdit)
+            {
+                @foreach (var status in InvestigationDisplay.EvidenceStatuses.Where(s => s != piece.Status))
+                {
+                    <button type="button" @onclick="() => SetStatusAsync(piece, status)">Status: @InvestigationDisplay.Name(status)</button>
+                }
+            }
+        </InvestigationEntryMenu>
+    };
+
+    private async Task EditAsync(InvestigationEvidenceView? piece)
+    {
+        await InvestigationEvidenceSheet.ShowAsync(DialogService, Detail, User, piece);
+        // pictures may have gone even where the sheet was cancelled
+        await Changed.InvokeAsync();
+    }
+
+    private async Task SetStatusAsync(InvestigationEvidenceView e, InvestigationEvidenceStatus status)
+    {
+        try
+        {
+            await Investigations.SaveEvidenceAsync(Detail.Id, new InvestigationEvidenceInput(e.Id, e.Name, e.Description, e.Owner,
+                e.Officer, status, e.SecuredAt), User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Beweismittel löschen", "Das Beweismittel wird aus dem Protokoll entfernt.", yesText: "Löschen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.DeleteEntryAsync(Detail.Id, nameof(InvestigationEvidence), id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

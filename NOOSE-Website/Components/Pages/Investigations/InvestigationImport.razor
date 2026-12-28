@@ -3,128 +3,181 @@
 @using NOOSE_Website.Services.Investigations
 @inject IInvestigationService Investigations
 @inject ILawService LawService
-@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
 <PageTitle>Ermittlung aus Excel übernehmen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.UploadFile" Title="Ermittlung aus Excel übernehmen" BackHref="/ermittlungen"
-            Subtitle="Lädt eine Ermittlungsakte der DoJ im bisherigen Excel-Format und legt sie nach deiner Prüfung als Ermittlung an. Die Datei selbst wird nicht gespeichert." />
-
-@if (_taskforces.Count == 0 && !_withoutTaskforce && !_load)
+@if (_load)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Du darfst an keiner Taskforce eine Ermittlung anlegen.</MudAlert>
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_draft is null)
+else if (_taskforces.Count == 0 && !_withoutTaskforce)
 {
-    <MudPaper Class="pa-6" Elevation="1">
-        <MudFileUpload T="IBrowserFile" Accept=".xlsx" FilesChanged="UploadAsync" MaximumFileCount="1">
-            <CustomContent>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile" Disabled="_busy"
-                           OnClick="@context.OpenFilePickerAsync">Excel-Datei wählen (.xlsx, höchstens 5 MB)</MudButton>
-            </CustomContent>
-        </MudFileUpload>
-        @if (_busy)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-3" />
-        }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
-            Gelesen werden die Blätter Deckblatt (Aktenzeichen, Status, Staatsanwalt, Tatvorwurf, Tathergang, To-Do, Notizen), Zeugenliste,
-            Beweismittelprotokoll, Vernehmung Beschuldigter und Zeugenvernehmungen. Felder werden an ihrer Beschriftung erkannt.
-        </MudText>
-    </MudPaper>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Du darfst an keiner Taskforce eine Ermittlung anlegen.</p>
+    </section>
 }
 else
 {
-    var d = _draft;
-    @foreach (var warning in d.Warnings)
-    {
-        <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mb-2">@warning</MudAlert>
-    }
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        <MudText Typo="Typo.h6" Class="mb-2">Deckblatt</MudText>
-        <MudGrid Spacing="2">
-            <MudItem xs="12" md="6"><MudTextField @bind-Value="d.Title" Label="Titel" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="200" /></MudItem>
-            <MudItem xs="12" md="6">
-                <MudSelect T="string" @bind-Value="_taskforceId" Label="Taskforce" Variant="Variant.Outlined" Margin="Margin.Dense">
+    <SectionPage Key="einlesen" Name="Ermittlung einlesen" Scene="Way">
+        @if (_created is { } created)
+        {
+            <h1 class="anker mittel">Die Ermittlung steht</h1>
+            <p class="lead">@_summary Trage jetzt die Beteiligten ein.</p>
+            <div class="taten">
+                <a class="knopf" href="@InvestigationSections.Address(created, InvestigationTabs.Participants)">Zur Ermittlung</a>
+                <button class="leise" type="button" @onclick="Restart">Noch eine Datei</button>
+            </div>
+        }
+        else if (_draft is { } d)
+        {
+            <h1 class="anker mittel">Stimmt das so?</h1>
+            <p class="lead">Aus „@_fileName“ gelesen. Ändere, was nicht passt.</p>
+            @foreach (var warning in d.Warnings)
+            {
+                <p class="lead"><span class="alarm">Achtung</span> @warning</p>
+            }
+            <FieldRow Index="0" Scene="Way" Label="Titel" For="i-titel">
+                <input class="feld" id="i-titel" autocomplete="off" maxlength="200" @bind="d.Title" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1" Scene="Way" Label="Taskforce" For="i-taskforce">
+                <select class="feld" id="i-taskforce" @bind="_taskforceId">
                     @if (_withoutTaskforce)
                     {
-                        <MudSelectItem T="string" Value="@NoTaskforce">Keine Taskforce</MudSelectItem>
+                        <option value="@NoTaskforce">Keine Taskforce</option>
                     }
                     @foreach (var tf in _taskforces)
                     {
-                        <MudSelectItem T="string" Value="@tf.Id">@tf.Label</MudSelectItem>
+                        <option value="@tf.Id">@tf.Label</option>
                     }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="6" md="3"><MudTextField @bind-Value="d.SidCaseNumber" Label="Az. SID" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-            <MudItem xs="6" md="3"><MudTextField @bind-Value="d.FiveNetCaseNumber" Label="Az. 5Net" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-            <MudItem xs="6" md="3">
-                <MudSelect T="InvestigationStatus" @bind-Value="d.Status" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (var s in InvestigationDisplay.Statuses)
-                    {
-                        <MudSelectItem T="InvestigationStatus" Value="s">@InvestigationDisplay.Name(s)</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="6" md="3"><MudTextField T="string" Value="@(d.OpenedAt?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—")" Label="Datum" ReadOnly="true" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="d.Indictment" Label="Anklage" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-        </MudGrid>
-        @if (d.Prosecutor is not null)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-                Staatsanwalt laut Datei: <b>@d.Prosecutor</b>. Konten werden nicht automatisch zugeordnet; nach dem Anlegen im Tab „Beteiligte &amp; Zugriff“ eintragen.
-            </MudText>
-        }
-    </MudPaper>
+                </select>
+            </FieldRow>
+            <FieldRow Index="2" Scene="Way">
+                <ChoiceChips Label="Status" Choices="Statuses" Value="@d.Status.ToString()"
+                             ValueChanged="v => d.Status = Enum.Parse<InvestigationStatus>(v)" />
+            </FieldRow>
+            <FieldRow Index="3" Scene="Way" Label="Az. SID" For="i-sid">
+                <input class="feld" id="i-sid" autocomplete="off" maxlength="64" @bind="d.SidCaseNumber" />
+            </FieldRow>
+            <FieldRow Index="4" Scene="Way" Label="Az. 5Net" For="i-5net">
+                <input class="feld" id="i-5net" autocomplete="off" maxlength="64" @bind="d.FiveNetCaseNumber" />
+            </FieldRow>
+            <FieldRow Index="5" Scene="Way" Label="Anklage" For="i-anklage">
+                <input class="feld" id="i-anklage" autocomplete="off" @bind="d.Indictment" />
+            </FieldRow>
+            <FactGrid Facts="Facts(d)" />
 
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        <MudText Typo="Typo.h6" Class="mb-2">Inhalt</MudText>
-        <MudSimpleTable Dense="true">
-            <tbody>
-                <tr><th>Tatvorwurf</th><td>@d.Charges.Count (@_matchedLaws im Gesetzbuch gefunden)</td></tr>
-                <tr><th>Tathergang</th><td>@(d.NarrativeHtml is null ? "—" : "übernommen")</td></tr>
-                <tr><th>Zeugen &amp; Beschuldigte</th><td>@d.People.Count</td></tr>
-                <tr><th>Beweismittel</th><td>@d.Evidence.Count</td></tr>
-                <tr><th>Vernehmungen</th><td>@d.Interrogations.Count (@d.Interrogations.Sum(v => v.Entries.Count) Fragen)</td></tr>
-                <tr><th>To-Do</th><td>@d.Tasks.Count (@d.Tasks.Count(t => t.Done) erledigt)</td></tr>
-                <tr><th>Notizen</th><td>@d.Notes.Count</td></tr>
-            </tbody>
-        </MudSimpleTable>
-        @if (d.Charges.Count > 0)
-        {
-            <MudText Typo="Typo.subtitle2" Class="mt-3">Tatvorwurf</MudText>
-            @foreach (var c in d.Charges)
+            @if (d.People.Count > 0)
             {
-                <MudText Typo="Typo.body2">@c.Paragraph @c.LawBook – @c.Description (@InvestigationDisplay.Name(c.Check))@(c.LawId is null ? "" : " ✓")</MudText>
+                <h2 class="klein">Personen</h2>
+                @for (var i = 0; i < d.People.Count; i++)
+                {
+                    var at = i;
+                    var person = d.People[at];
+                    <div>
+                        <ul class="eintraege">
+                            <Entry Item="PersonView(person)" Index="at" Still="true" />
+                        </ul>
+                        @if (!_user.IsPartner())
+                        {
+                            <QuickRecordPicker Allowed="PersonOnly" Value="_assigned.GetValueOrDefault(at)" ValueChanged="hit => Assign(at, hit)"
+                                               Label="@($"Personenakte für {person.Name} (optional)")" />
+                        }
+                    </div>
+                }
             }
-        }
-        @if (d.People.Count > 0)
-        {
-            <MudText Typo="Typo.subtitle2" Class="mt-3">Personen</MudText>
-            <MudText Typo="Typo.body2">@string.Join(", ", d.People.Select(p => $"{p.Name} ({p.Role})"))</MudText>
-        }
-    </MudPaper>
 
-    <MudStack Row="true" Spacing="2">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Check" OnClick="CreateAsync"
-                   Disabled="@(_busy || _taskforceId is null)">Als Ermittlung anlegen</MudButton>
-        <MudButton OnClick="@(() => _draft = null)">Andere Datei</MudButton>
-    </MudStack>
+            <h2 class="klein">Inhalt</h2>
+            <EntryList Items="Contents(d)" From="d.People.Count" />
+            @if (d.Charges.Count > 0)
+            {
+                <h2 class="klein">Tatvorwurf</h2>
+                <EntryList Items="Charges(d)" From="100" />
+            }
+            @if (d.Evidence.Count > 0)
+            {
+                <h2 class="klein">Beweismittel</h2>
+                <EntryList Items="Evidence(d)" From="200" />
+            }
+            @if (d.Interrogations.Count > 0)
+            {
+                <h2 class="klein">Vernehmungen</h2>
+                <EntryList Items="Interrogations(d)" From="300" />
+            }
+            @if (d.Tasks.Count > 0)
+            {
+                <h2 class="klein">To-Do</h2>
+                <EntryList Items="Tasks(d)" From="400" />
+            }
+            @if (d.Notes.Count > 0)
+            {
+                <h2 class="klein">Notizen</h2>
+                <EntryList Items="Notes(d)" From="500" />
+            }
+            @if (d.Prosecutor is not null)
+            {
+                <p class="lead muted">Staatsanwalt laut Datei: @d.Prosecutor. Konten werden nicht automatisch zugeordnet; nach dem Anlegen unter „Beteiligte &amp; Zugriff“ eintragen.</p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@(_busy || _taskforceId is null)" @onclick="CreateAsync">Als Ermittlung anlegen</button>
+                <button class="leise" type="button" disabled="@_busy" @onclick="Restart">Andere Datei</button>
+            </div>
+        }
+        else
+        {
+            <h1 class="anker mittel">Welche Akte kommt dazu?</h1>
+            <p class="lead">Nimm die Excel-Datei des Department of Justice. Du prüfst alles, bevor etwas entsteht. Die Datei selbst bleibt nicht hier.</p>
+            <div class="taten">
+                <MudFileUpload T="IBrowserFile" Accept=".xlsx" FilesChanged="UploadAsync" MaximumFileCount="1">
+                    <CustomContent>
+                        <button type="button" class="knopf" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Datei auswählen</button>
+                    </CustomContent>
+                    <SelectedTemplate />
+                </MudFileUpload>
+                <a class="leise" href="@InvestigationSections.ListAddress">Abbrechen</a>
+            </div>
+            @if (_busy)
+            {
+                <p class="lead muted" role="status">Liest die Datei …</p>
+            }
+            <p class="fuss">Excel-Datei (.xlsx), höchstens 5 MB. Gelesen werden die Blätter Deckblatt (Aktenzeichen, Status, Staatsanwalt, Tatvorwurf, Tathergang, To-Do, Notizen), Zeugenliste, Beweismittelprotokoll, Vernehmung Beschuldigter und Zeugenvernehmungen. Felder werden an ihrer Beschriftung erkannt.</p>
+        }
+    </SectionPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private const string NoTaskforce = "-";
+
+    private static readonly IReadOnlySet<string> PersonOnly = new HashSet<string> { "Person" };
+
+    private static readonly IReadOnlyList<SceneLabel> Steps =
+    [
+        new("o", "Datei wählen"), new("u", "Prüfen"), new("o", "Übernommen"),
+    ];
+
     private ClaimsPrincipal _user = default!;
     private bool _load = true;
     private bool _busy;
-    private const string NoTaskforce = "-";
     private List<(string Id, string Label)> _taskforces = new();
     private bool _withoutTaskforce;
     private string? _taskforceId;
     private InvestigationImportDraft? _draft;
+    private string _fileName = string.Empty;
     private int _matchedLaws;
+    private string? _created;
+    private string _summary = string.Empty;
+    // person files chosen for listed names, by their place in the list
+    private readonly Dictionary<int, QuickHit> _assigned = new();
+
+    private Scene Way => Scenes.Process(Steps, _created is not null ? 2 : _draft is not null ? 1 : 0);
+
+    private static IReadOnlyList<(string Key, string Label)> Statuses
+        => InvestigationDisplay.Statuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -133,6 +186,25 @@ else
         _withoutTaskforce = InvestigationService.MayCreateWithoutTaskforce(_user);
         _taskforceId = _taskforces.Count > 0 ? _taskforces[0].Id : _withoutTaskforce ? NoTaskforce : null;
         _load = false;
+    }
+
+    private void Restart()
+    {
+        _draft = null;
+        _created = null;
+        _assigned.Clear();
+    }
+
+    private void Assign(int at, QuickHit? hit)
+    {
+        if (hit is null)
+        {
+            _assigned.Remove(at);
+        }
+        else
+        {
+            _assigned[at] = hit;
+        }
     }
 
     private async Task UploadAsync(IBrowserFile? file)
@@ -153,6 +225,8 @@ else
             buffer.Position = 0;
             var draft = InvestigationWorkbookImporter.Read(buffer);
             await MatchLawsAsync(draft);
+            _assigned.Clear();
+            _fileName = file.Name;
             _draft = draft;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
@@ -184,6 +258,52 @@ else
         }
     }
 
+    private static IReadOnlyList<FactView> Facts(InvestigationImportDraft d) =>
+    [
+        new("Datum", d.OpenedAt is { } opened ? InvestigationEntries.Day(opened) : null),
+        new("Staatsanwalt", d.Prosecutor is null ? null : "Noch nicht zugeordnet"),
+    ];
+
+    private static EntryView PersonView(InvestigationPersonInput p)
+        => new(p.Name, p.Role, p.Phone, InvestigationEntries.Text(p.Note), Scene: Scenes.Figure("frage"));
+
+    private List<EntryView> Contents(InvestigationImportDraft d)
+    {
+        var entries = new List<EntryView>
+        {
+            new("Tatvorwurf", $"{d.Charges.Count} Einträge, {_matchedLaws} im Gesetzbuch gefunden"),
+            new("Tathergang", d.NarrativeHtml is null ? "Fehlt" : "Übernommen", More: RecordEntries.Plain(d.NarrativeHtml)),
+            new("Zeugen & Beschuldigte", $"{d.People.Count} Einträge"),
+            new("Beweismittel", $"{d.Evidence.Count} Einträge"),
+            new("Vernehmungen", $"{d.Interrogations.Count} Einträge, {d.Interrogations.Sum(v => v.Entries.Count)} Fragen"),
+            new("To-Do", $"{d.Tasks.Count} Einträge, {d.Tasks.Count(t => t.Done)} erledigt"),
+            new("Notizen", $"{d.Notes.Count} Einträge"),
+        };
+        return entries;
+    }
+
+    private static List<EntryView> Charges(InvestigationImportDraft d)
+        => d.Charges.Select(c => new EntryView($"{c.Paragraph} {c.LawBook}".Trim(), InvestigationDisplay.Name(c.Check), c.Description,
+                c.LawId is null ? null : "Im Gesetzbuch gefunden"))
+            .ToList();
+
+    private static List<EntryView> Evidence(InvestigationImportDraft d)
+        => d.Evidence.Select(e => new EntryView(e.Name, InvestigationDisplay.Name(e.Status),
+                string.Join(", ", new[] { e.Owner, e.Officer }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                InvestigationEntries.Text(e.Description)))
+            .ToList();
+
+    private static List<EntryView> Interrogations(InvestigationImportDraft d)
+        => d.Interrogations.Select(v => new EntryView(v.Name, v.HeldAt is { } at ? InvestigationEntries.Moment(at) : null,
+                $"{v.Role}, {v.Entries.Count} Fragen", InvestigationEntries.Text(v.Summary)))
+            .ToList();
+
+    private static List<EntryView> Tasks(InvestigationImportDraft d)
+        => d.Tasks.Select(t => new EntryView(t.Text, t.Done ? "erledigt" : "offen")).ToList();
+
+    private static List<EntryView> Notes(InvestigationImportDraft d)
+        => d.Notes.Select(n => new EntryView(InvestigationEntries.Text(n) ?? "Notiz")).ToList();
+
     private async Task CreateAsync()
     {
         if (_draft is not { } d || _taskforceId is null)
@@ -195,13 +315,18 @@ else
         {
             var taskforceId = _taskforceId == NoTaskforce ? null : _taskforceId;
             var input = new InvestigationInput(d.Title, taskforceId, d.SidCaseNumber, d.FiveNetCaseNumber, d.Status, d.OpenedAt ?? DateTime.UtcNow, d.Indictment);
-            var id = await Investigations.CreateWithContentAsync(input, d.NarrativeHtml, d.Charges, d.People, d.Evidence, d.Interrogations, d.Tasks, d.Notes, _user);
-            Snackbar.Add("Ermittlung übernommen. Trage jetzt die Beteiligten ein.", Severity.Success);
-            Nav.NavigateTo($"/ermittlungen/{id}?tab={InvestigationTabs.Participants}");
+            var people = d.People.Select((p, i) => _assigned.TryGetValue(i, out var hit) ? p with { PersonId = hit.TargetId } : p).ToList();
+            _created = await Investigations.CreateWithContentAsync(input, d.NarrativeHtml, d.Charges, people, d.Evidence, d.Interrogations, d.Tasks, d.Notes, _user);
+            var entries = d.Charges.Count + d.People.Count + d.Evidence.Count + d.Interrogations.Count + d.Tasks.Count + d.Notes.Count;
+            _summary = entries == 1 ? "Ein Eintrag ist übernommen." : $"{entries} Einträge sind übernommen.";
+            Snackbar.Add("Ermittlung übernommen.", Severity.Success);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
             _busy = false;
         }
     }

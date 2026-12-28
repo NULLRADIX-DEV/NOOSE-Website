@@ -1,0 +1,86 @@
+@* "Tathergang" as rich text without images; @-references resolve per reader in RichHtml. *@
+@inject IInvestigationService Investigations
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Paper">
+    @if (_editing)
+    {
+        @* references to this or another file; the picker offers no agents here, the narrative notifies nobody *@
+        <RichTextEditor @ref="_editor" Value="@_html" MinHeight="260px" DraftKey="@($"ermittlung:{Detail.Id}:tathergang")"
+                        Mentions="true" MentionSource="MentionSource.InvestigationField" MentionContext="@Detail.Id"
+                        OnSaveRequested="SaveAsync" />
+        <p class="fuss">Bilder werden beim Speichern entfernt; Fotos gehören als Beweismittel in die Akte.</p>
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@_busy" @onclick="SaveAsync">Speichern</button>
+            <button class="leise" type="button" @onclick="() => _editing = false">Abbrechen</button>
+        </div>
+    }
+    else
+    {
+        @if (string.IsNullOrWhiteSpace(Detail.NarrativeHtml))
+        {
+            <p class="lead muted">Noch kein Tathergang.</p>
+        }
+        else
+        {
+            <RichHtml Html="@Detail.NarrativeHtml" User="User" />
+        }
+        @if (Detail.Access.CanEdit(InvestigationTabs.Narrative))
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="Edit">Tathergang bearbeiten</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _editing;
+    private bool _busy;
+    private string? _html;
+    private RichTextEditor? _editor;
+
+    private Scene Paper => Scenes.Paper("Tathergang", Detail.Title, Detail.CaseNumber, RecordEntries.Plain(Detail.NarrativeHtml), false, null);
+
+    private void Edit()
+    {
+        _html = Detail.NarrativeHtml;
+        _editing = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_editor is null || _busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            // the editor reports its content lazily; read it fresh, as every other editor page does
+            var html = await _editor.GetHtmlAsync();
+            await Investigations.SetNarrativeAsync(Detail.Id, html, User);
+            await _editor.MarkSavedAsync();
+            _editing = false;
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

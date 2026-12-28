@@ -1,0 +1,115 @@
+@* One listed person: with a person file or by name alone. *@
+<FormSheet Title="@(Initial is null ? "Person eintragen" : "Person bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    @if (!Partner)
+    {
+        <QuickRecordPicker Allowed="PersonOnly" Value="_person" ValueChanged="PickPerson" Label="Personenakte (optional)"
+                           HelperText="Übernimmt den Namen. Nötig, damit eine Anordnung gegen diese Person beantragt werden kann." />
+    }
+    <label class="zeig" for="e-name">Name</label>
+    <input class="feld" id="e-name" autocomplete="off" maxlength="200" value="@_name" @oninput="e => Set(ref _name, e)" />
+    <label class="zeig" for="e-telefon">Telefon</label>
+    <input class="feld" id="e-telefon" autocomplete="off" maxlength="64" value="@_phone" @oninput="e => Set(ref _phone, e)" />
+    <MudAutocomplete T="string" Value="_role" ValueChanged="PickRole" Label="Rolle" SearchFunc="Roles" CoerceText="true" CoerceValue="true"
+                     Variant="Variant.Outlined" MaxLength="100" />
+    <ChoiceChips Label="Status" Choices="Statuses" Value="@_status.ToString()" ValueChanged="PickStatus" />
+    <MentionInput Text="@_note" TextChanged="NoteTyped" Label="Notiz" Lines="2" MaxLength="@InvestigationService.PersonNoteMaxLength"
+                  MentionSource="MentionSource.InvestigationField" MentionContext="@InvestigationId" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string InvestigationId { get; set; } = string.Empty;
+
+    [Parameter] public bool Partner { get; set; }
+
+    [Parameter] public InvestigationPersonView? Initial { get; set; }
+
+    [Parameter, EditorRequired] public Func<InvestigationPersonInput, Task> Store { get; set; } = default!;
+
+    private static readonly IReadOnlySet<string> PersonOnly = new HashSet<string> { "Person" };
+
+    private static readonly string[] RoleSuggestions = CasePersonRoles.Suggestions.Concat(new[] { "Beamter", "Sachverständiger" }).Distinct().ToArray();
+
+    private static IReadOnlyList<(string Key, string Label)> Statuses
+        => InvestigationDisplay.PersonStatuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
+
+    private QuickHit? _person;
+    private string _name = string.Empty;
+    private string _phone = string.Empty;
+    // empty, not "Zeuge": the field filters its suggestions by its text (saving empty stores "Zeuge")
+    private string _role = string.Empty;
+    private InvestigationPersonStatus _status;
+    private string _note = string.Empty;
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        if (Initial is not { } p)
+        {
+            return;
+        }
+        (_name, _phone, _role, _status, _note) = (p.Name, p.Phone ?? string.Empty, p.Role, p.Status, p.Note ?? string.Empty);
+        _person = p.PersonId is null ? null : new QuickHit("Person", p.PersonId, p.Name, p.PersonCaseNumber ?? string.Empty);
+    }
+
+    private void Set(ref string field, ChangeEventArgs e)
+    {
+        field = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void PickPerson(QuickHit? hit)
+    {
+        // the file's name replaces an empty field or the one the previous pick filled in
+        if (hit is not null && (string.IsNullOrWhiteSpace(_name) || _name == _person?.Name))
+        {
+            _name = hit.Name;
+        }
+        _person = hit;
+        _dirty = true;
+    }
+
+    // the stored role of an edited row shows the whole list too, only typing filters
+    private Task<IEnumerable<string>> Roles(string value, CancellationToken token)
+        => Task.FromResult(string.IsNullOrWhiteSpace(value) || value == Initial?.Role
+            ? RoleSuggestions.Append(value ?? string.Empty).Where(r => r.Length > 0).Distinct()
+            : RoleSuggestions.Where(r => r.Contains(value, StringComparison.OrdinalIgnoreCase)).Append(value).Distinct());
+
+    private void PickRole(string? value)
+    {
+        _role = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void PickStatus(string value)
+    {
+        _status = Enum.Parse<InvestigationPersonStatus>(value);
+        _dirty = true;
+    }
+
+    private void NoteTyped(string value)
+    {
+        _note = value;
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        await Store(new InvestigationPersonInput(Initial?.Id, _name, _person?.TargetId, _phone, _role, _status, _note));
+        return true;
+    }
+
+    public static async Task<bool> ShowAsync(IDialogService dialog, string investigationId, bool partner, InvestigationPersonView? initial,
+        Func<InvestigationPersonInput, Task> store)
+    {
+        var parameters = new DialogParameters<InvestigationPersonSheet>
+        {
+            { x => x.InvestigationId, investigationId },
+            { x => x.Partner, partner },
+            { x => x.Initial, initial },
+            { x => x.Store, store },
+        };
+        var reference = await dialog.ShowAsync<InvestigationPersonSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

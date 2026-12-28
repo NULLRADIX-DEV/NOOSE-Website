@@ -1,0 +1,83 @@
+@* One charge: taken from the law book or typed. *@
+@inject ILawService LawService
+
+<FormSheet Title="@(Initial is null ? "Tatvorwurf hinzufügen" : "Tatvorwurf bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <MudAutocomplete T="Law" Value="_law" ValueChanged="PickLaw" SearchFunc="SearchLaws" Label="Aus dem Gesetzbuch übernehmen"
+                     ToStringFunc="@(l => l is null ? string.Empty : $"{l.Paragraph} {l.LawBook}: {l.Title}")"
+                     Variant="Variant.Outlined" Clearable="true" ResetValueOnEmptyText="true" />
+    <label class="zeig" for="t-paragraf">Paragraf</label>
+    <input class="feld" id="t-paragraf" autocomplete="off" maxlength="64" value="@_paragraph" @oninput="e => Set(ref _paragraph, e)" />
+    <label class="zeig" for="t-buch">Gesetzbuch</label>
+    <input class="feld" id="t-buch" autocomplete="off" maxlength="128" value="@_book" @oninput="e => Set(ref _book, e)" />
+    <label class="zeig" for="t-text">Beschreibung</label>
+    <input class="feld" id="t-text" autocomplete="off" maxlength="500" value="@_description" @oninput="e => Set(ref _description, e)" />
+    <ChoiceChips Label="Geprüft" Choices="Checks" Value="@_check.ToString()" ValueChanged="PickCheck" />
+</FormSheet>
+
+@code {
+    [Parameter] public InvestigationChargeView? Initial { get; set; }
+
+    [Parameter, EditorRequired] public Func<InvestigationChargeInput, Task> Store { get; set; } = default!;
+
+    private static IReadOnlyList<(string Key, string Label)> Checks
+        => InvestigationDisplay.Checks.Select(c => (c.ToString(), InvestigationDisplay.Name(c))).ToList();
+
+    private Law? _law;
+    private string? _lawId;
+    private string _paragraph = string.Empty;
+    private string _book = string.Empty;
+    private string _description = string.Empty;
+    private InvestigationChargeCheck _check;
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        if (Initial is { } c)
+        {
+            (_lawId, _paragraph, _book, _description, _check) = (c.LawId, c.Paragraph, c.LawBook, c.Description, c.Check);
+        }
+    }
+
+    private void Set(ref string field, ChangeEventArgs e)
+    {
+        field = e.Value as string ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void PickCheck(string value)
+    {
+        _check = Enum.Parse<InvestigationChargeCheck>(value);
+        _dirty = true;
+    }
+
+    private async Task<IEnumerable<Law>> SearchLaws(string value, CancellationToken token) => await LawService.SearchAsync(value, 20, token);
+
+    private void PickLaw(Law? law)
+    {
+        _law = null;
+        if (law is null)
+        {
+            return;
+        }
+        (_lawId, _paragraph, _book, _description) = (law.Id, law.Paragraph, law.LawBook, law.Title);
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        await Store(new InvestigationChargeInput(Initial?.Id, _lawId, _paragraph, _book, _description, _check));
+        return true;
+    }
+
+    public static async Task<bool> ShowAsync(IDialogService dialog, InvestigationChargeView? initial, Func<InvestigationChargeInput, Task> store)
+    {
+        var parameters = new DialogParameters<InvestigationChargeSheet>
+        {
+            { x => x.Initial, initial },
+            { x => x.Store, store },
+        };
+        var reference = await dialog.ShowAsync<InvestigationChargeSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

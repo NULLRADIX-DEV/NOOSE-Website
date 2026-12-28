@@ -1,0 +1,140 @@
+@* One participant: who, in which role, and what differs from the default per section. *@
+
+<FormSheet Title="@(Initial is null ? "Beteiligen" : $"Rechte von {Initial.Label}")" Verb="@(Initial is null ? "Beteiligen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    @if (Initial is null)
+    {
+        <MudAutocomplete T="InvestigationTarget" Value="_target" ValueChanged="PickTarget" SearchFunc="Search"
+                         ToStringFunc="@(t => t?.Label ?? string.Empty)" Label="Agent, Partnerkonto oder ganze Einheit"
+                         Variant="Variant.Outlined" ResetValueOnEmptyText="true" MinCharacters="0" />
+        <p class="muted">Partner lassen sich nur aus Behörden beteiligen, die an der Taskforce mitarbeiten (überbehördliche Taskforce, Behörde eingetragen).</p>
+    }
+    @if (!IsUnit)
+    {
+        <ChoiceChips Label="Rolle" Choices="Roles" Value="@_role.ToString()" ValueChanged="PickRole" />
+        <p class="muted">Staatsanwalt nur für Konten der Staatsanwaltschaft; er zeichnet die Anordnungen dieser Ermittlung.</p>
+    }
+    <h2 class="klein">Rechte je Bereich</h2>
+    @foreach (var tab in InvestigationTabs.All)
+    {
+        var slug = tab.Slug;
+        <label class="zeig" for="@($"r-{slug}")">@tab.Label</label>
+        <select class="feld" id="@($"r-{slug}")" value="@CellValue(slug)" @onchange="e => SetCell(slug, e)">
+            <option value="@Default">@DefaultLabel(slug)</option>
+            @foreach (var level in InvestigationAccessLevelDisplay.All.Where(l => !tab.ReadOnly || l != InvestigationAccessLevel.Edit))
+            {
+                <option value="@level.ToString()">@InvestigationAccessLevelDisplay.Name(level)</option>
+            }
+        </select>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Only full access hands out the lead.</summary>
+    [Parameter] public bool FullAccess { get; set; }
+
+    [Parameter] public InvestigationParticipantView? Initial { get; set; }
+
+    [Parameter] public IReadOnlyList<InvestigationTarget> Candidates { get; set; } = [];
+
+    [Parameter, EditorRequired] public Func<InvestigationParticipantInput, Task> Store { get; set; } = default!;
+
+    private const string Default = "vorgabe";
+
+    private InvestigationTarget? _target;
+    private InvestigationRole _role = InvestigationRole.Investigator;
+    private Dictionary<string, InvestigationAccessLevel> _overrides = new(StringComparer.Ordinal);
+    private bool _dirty;
+
+    private bool IsUnit => Initial?.PartnerUnitId is not null || _target is { AgentId: null, PartnerUnitId: not null };
+
+    private IReadOnlyList<(string Key, string Label)> Roles
+        => InvestigationDisplay.Roles.Where(r => r != InvestigationRole.Lead || FullAccess)
+            .Select(r => (r.ToString(), InvestigationDisplay.Name(r)))
+            .ToList();
+
+    protected override void OnInitialized()
+    {
+        if (Initial is { } p)
+        {
+            _role = p.Role;
+            _overrides = p.Overrides.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        }
+    }
+
+    private Task<IEnumerable<InvestigationTarget>> Search(string value, CancellationToken token)
+    {
+        var hits = string.IsNullOrWhiteSpace(value)
+            ? Candidates
+            : Candidates.Where(c => c.Label.Contains(value, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(hits.Take(30));
+    }
+
+    private void PickTarget(InvestigationTarget? target)
+    {
+        _target = target;
+        _dirty = true;
+    }
+
+    private void PickRole(string value)
+    {
+        _role = Enum.Parse<InvestigationRole>(value);
+        _dirty = true;
+    }
+
+    // what "Vorgabe" stands for: the role for FIB agents (follows the role picked above), the unit's setting for partners
+    private string DefaultLabel(string slug)
+    {
+        var partner = Initial?.IsPartner ?? _target?.IsPartner;
+        InvestigationAccessLevel? level = partner switch
+        {
+            false => _role == InvestigationRole.Lead ? InvestigationAccessLevel.Edit
+                : InvestigationTabs.Cap(slug, InvestigationAccess.RoleDefault(_role, slug)),
+            true when Initial is { } p && p.Role == _role => p.Defaults.GetValueOrDefault(slug),
+            _ => null,
+        };
+        return level is { } l ? $"Vorgabe ({InvestigationAccessLevelDisplay.Name(l)})" : partner == true ? "Vorgabe der Einheit" : "Vorgabe";
+    }
+
+    private string CellValue(string slug) => _overrides.TryGetValue(slug, out var v) ? v.ToString() : Default;
+
+    private void SetCell(string slug, ChangeEventArgs e)
+    {
+        var value = e.Value as string;
+        if (value == Default || !Enum.TryParse<InvestigationAccessLevel>(value, out var level))
+        {
+            _overrides.Remove(slug);
+        }
+        else
+        {
+            _overrides[slug] = level;
+        }
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (Initial is null && _target is null)
+        {
+            return false;
+        }
+        var agentId = Initial is null ? _target?.AgentId : Initial.AgentId;
+        var unitId = Initial is null ? (_target?.AgentId is null ? _target?.PartnerUnitId : null) : Initial.PartnerUnitId;
+        await Store(new InvestigationParticipantInput(Initial?.Id, agentId, unitId, _role, _overrides));
+        return true;
+    }
+
+    public static async Task<bool> ShowAsync(IDialogService dialog, bool fullAccess, InvestigationParticipantView? initial,
+        IReadOnlyList<InvestigationTarget> candidates, Func<InvestigationParticipantInput, Task> store)
+    {
+        var parameters = new DialogParameters<InvestigationParticipantSheet>
+        {
+            { x => x.FullAccess, fullAccess },
+            { x => x.Initial, initial },
+            { x => x.Candidates, candidates },
+            { x => x.Store, store },
+        };
+        var reference = await dialog.ShowAsync<InvestigationParticipantSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

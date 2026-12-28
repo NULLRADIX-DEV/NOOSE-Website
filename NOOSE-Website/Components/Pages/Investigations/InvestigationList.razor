@@ -1,204 +1,141 @@
 @page "/ermittlungen"
 @* open to partners too: the list only ever holds files the viewer takes part in *@
+@using NOOSE_Website.Components.Investigations.Nr
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
+@implements IRecordListKind<InvestigationListItem, InvestigationListFilter, InvestigationListItem>
 @inject IInvestigationService Investigations
-@inject NavigationManager Nav
-@using NOOSE_Website.Models.Navigation
+@inject IDialogService DialogService
 
-<PageTitle>Ermittlungen · FIB</PageTitle>
+<PageTitle>@Plural · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Gavel" Title="Ermittlungen"
-            Subtitle="Ermittlungsakten des FIB, meist gemeinsam mit der DoJ an einer Taskforce. Jede ist nur für ihre Beteiligten sichtbar.">
-    <MoreActions>
-        @if (_mayCreate)
-        {
-            <MudButton Href="/ermittlungen/import" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.UploadFile">Aus Excel übernehmen</MudButton>
-        }
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=ermittlungen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        @if (_mayCreate)
-        {
-            <MudMenuItem Icon="@Icons.Material.Filled.UploadFile" Href="/ermittlungen/import">Aus Excel übernehmen</MudMenuItem>
-        }
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=ermittlungen">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
-        @if (_mayCreate)
-        {
-            <MudButton Href="@($"/ermittlungen/neu{InvestigationKindQuery.Suffix(_kind)}")" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Neue @InvestigationDisplay.Name(_kind)</MudButton>
-        }
-    </Actions>
-</PageHeader>
-
-@if (_load)
+@if (_rows is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else
 {
-    @* one tab per kind *@
-    <MudTabs Elevation="0" Rounded="true" Class="mb-3 noose-reiter-handy"
-             ActivePanelIndex="@((int)_kind)" ActivePanelIndexChanged="SetKind">
-        @foreach (var kind in InvestigationDisplay.Kinds)
-        {
-            <MudTabPanel Icon="@(kind == InvestigationKind.Infiltration ? Icons.Material.Filled.TheaterComedy : Icons.Material.Filled.Gavel)"
-                         Text="@($"{InvestigationDisplay.Plural(kind)} ({_rows.Count(r => r.Kind == kind)})")" />
-        }
-    </MudTabs>
-    <MudDataGrid T="InvestigationListItem" RowsPerPage="ListDefaults.RowsPerPage" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
-        <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SetSearch(v))" Placeholder="Suchen (Aktenzeichen, Titel, Az. SID, Taskforce)…"
-                          Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
-                          Class="mt-0 noose-filter-feld" />
-            <MudSpacer />
-            <MobileColumnPicker ListKey="ermittlungen" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-            <MudSelect T="string" Value="_status" ValueChanged="SetStatus" Label="Status" Dense="true" Variant="Variant.Outlined"
-                       Style="max-width:200px;" Margin="Margin.Dense" Class="noose-filter-feld">
-                <MudSelectItem T="string" Value="@Open_">Laufend</MudSelectItem>
-                <MudSelectItem T="string" Value="@All">Alle</MudSelectItem>
-                @foreach (var s in InvestigationDisplay.Statuses)
+    <RecordListPage @key="_kind" TRow="InvestigationListItem" TFilter="InvestigationListFilter" TExtras="InvestigationListItem" Kind="this"
+                    Title="@(_kind == InvestigationKind.Infiltration ? "Welche Infiltration?" : "Welche Ermittlung?")"
+                    Placeholder="Aktenzeichen, Titel, Az. SID oder Taskforce" Pages="Pages"
+                    FirstText="@($"Jede {Noun} ist nur für ihre Beteiligten sichtbar.")">
+        <Actions Context="list">
+            @if (_mayCreate)
+            {
+                <a class="knopf zwei" href="@($"/ermittlungen/neu{InvestigationKindQuery.Suffix(_kind)}")">Neue @Noun</a>
+            }
+            <MoreMenu Down="true">
+                @if (_mayCreate)
                 {
-                    <MudSelectItem T="string" Value="@s.ToString()">@InvestigationDisplay.Name(s)</MudSelectItem>
+                    <a href="/ermittlungen/import">Aus Excel übernehmen</a>
                 }
-            </MudSelect>
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <TemplateColumn Sortable="true" Title="Titel" SortBy="x => x.Title" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
-                <CellTemplate>
-                    @* real link: middle-click/ctrl-click opens in a new tab *@
-                    <MudLink Href="@($"/ermittlungen/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Title</MudLink>
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Status" SortBy="x => x.Status" HeaderClass="@Col("status")" CellClass="@Col("status")">
-                <CellTemplate><InvestigationStatusChip Status="context.Item.Status" /></CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.TaskforceName" Title="Taskforce" HeaderClass="@Col("taskforce")" CellClass="@Col("taskforce")" />
-            <PropertyColumn Property="x => x.SidCaseNumber" Title="Az. SID" HeaderClass="@Col("azsid")" CellClass="@Col("azsid")" />
-            <TemplateColumn Sortable="false" Title="Staatsanwalt" HeaderClass="@Col("staatsanwalt")" CellClass="@Col("staatsanwalt")">
-                <CellTemplate>@(context.Item.Prosecutors.Count == 0 ? "—" : string.Join(", ", context.Item.Prosecutors))</CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Eröffnet" SortBy="x => x.OpenedAt" HeaderClass="@Col("eroeffnet")" CellClass="@Col("eroeffnet")">
-                <CellTemplate>@context.Item.OpenedAt.ToLocalTime().ToString("dd.MM.yyyy")</CellTemplate>
-            </TemplateColumn>
-        </Columns>
-        <NoRecordsContent>
-            @if (_rows.Any(r => r.Kind == _kind))
-            {
-                <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Keine Treffer"
-                            Text="@($"Für diese Filter gibt es keine {InvestigationDisplay.Name(_kind)}.")">
-                    <Actions>
-                        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="ResetFilters">Filter zurücksetzen</MudButton>
-                    </Actions>
-                </EmptyState>
-            }
-            else
-            {
-                <EmptyState Icon="@Icons.Material.Filled.Gavel" Title="@($"Keine {InvestigationDisplay.Plural(_kind)}")"
-                            Text="@($"Du bist an keiner {InvestigationDisplay.Name(_kind)} beteiligt. Beteiligte trägt die Ermittlungsleitung im Tab „Beteiligte & Zugriff“ ein.")" />
-            }
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="InvestigationListItem" />
-        </PagerContent>
-    </MudDataGrid>
+                <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                    <a href="/papierkorb?tab=ermittlungen">Papierkorb</a>
+                </AuthorizeView>
+            </MoreMenu>
+        </Actions>
+    </RecordListPage>
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "art")] public string? Art { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private const string Open_ = "offen";
-    private const string All = "alle";
-
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("aktenzeichen", "Aktenzeichen"), ("titel", "Titel"), ("status", "Status"), ("taskforce", "Taskforce"),
-        ("azsid", "Az. SID"), ("staatsanwalt", "Staatsanwalt"), ("eroeffnet", "Eröffnet"),
-    ];
-
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["aktenzeichen", "titel"];
-
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    private bool _load = true;
+    private List<InvestigationListItem>? _rows;
     private bool _mayCreate;
-    private string _search = string.Empty;
-    private string _status = Open_;
     private InvestigationKind _kind;
-    private List<InvestigationListItem> _rows = new();
 
-    private bool Filter(InvestigationListItem r)
-        => r.Kind == _kind
-            && (_status switch
-            {
-                Open_ => InvestigationDisplay.IsOpen(r.Status),
-                All => true,
-                _ => r.Status.ToString() == _status,
-            })
-            && (string.IsNullOrWhiteSpace(_search)
-                || r.CaseNumber.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                || r.Title.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                || (r.SidCaseNumber ?? string.Empty).Contains(_search, StringComparison.OrdinalIgnoreCase)
-                || (r.TaskforceName ?? string.Empty).Contains(_search, StringComparison.OrdinalIgnoreCase));
+    private string Noun => InvestigationDisplay.Name(_kind);
+
+    private IReadOnlyList<SideLink> Pages => InvestigationDisplay.Kinds
+        .Select(k => new SideLink(InvestigationDisplay.Plural(k),
+            $"{InvestigationSections.ListAddress}{InvestigationKindQuery.Suffix(k)}",
+            _rows?.Count(r => r.Kind == k), k == _kind))
+        .ToList();
+
+    protected override void OnParametersSet() => _kind = InvestigationKindQuery.Parse(Art);
 
     protected override async Task OnInitializedAsync()
     {
-        // the filters live in the URL so back-navigation keeps them
-        var query = new Uri(Nav.Uri).Query;
-        _search = QueryState.Read(query, "q") ?? string.Empty;
-        _status = QueryState.Read(query, "status") ?? Open_;
-        _kind = InvestigationKindQuery.Parse(QueryState.Read(query, "art"));
         var user = (await AuthStateTask).User;
-        _rows = await Investigations.GetListAsync(user);
         _mayCreate = await Investigations.MayCreateAsync(user);
-        _load = false;
+        // the service lists only what this viewer takes part in; counts and filters stay within it
+        _rows = await Investigations.GetListAsync(user);
     }
 
-    private void Open(InvestigationListItem row) => Nav.NavigateTo($"/ermittlungen/{row.Id}");
+    public string EntityType => nameof(Investigation);
+    public string Plural => InvestigationDisplay.Plural(_kind);
+    public string NoneFound => $"Dazu gibt es keine {Noun}";
+    public string NoneReleased => $"Sie sind an keiner {Noun} beteiligt.";
 
-    private void SetSearch(string value)
+    public (string Title, string Text)? NothingAtAll(bool partner)
     {
-        _search = value ?? string.Empty;
-        WriteUrl();
-    }
-
-    private void SetKind(int index)
-    {
-        _kind = (InvestigationKind)index;
-        WriteUrl();
-    }
-
-    private void SetStatus(string value)
-    {
-        _status = value;
-        WriteUrl();
-    }
-
-    private void ResetFilters()
-    {
-        _search = string.Empty;
-        _status = All;
-        WriteUrl();
-    }
-
-    private void WriteUrl()
-    {
-        var uri = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        if (_rows?.Any(r => r.Kind == _kind) != false)
         {
-            ["q"] = string.IsNullOrWhiteSpace(_search) ? null : _search,
-            ["status"] = _status == Open_ ? null : _status,
-            ["art"] = _kind == InvestigationKind.Infiltration ? InvestigationKindQuery.Infiltration : null,
-        });
-        Nav.NavigateTo(uri, new NavigationOptions { ReplaceHistoryEntry = true });
+            return null;
+        }
+        return ($"Keine {Plural}", partner
+            ? $"Sie sind an keiner {Noun} beteiligt. Beteiligte trägt die Ermittlungsleitung unter „Beteiligte & Zugriff“ ein."
+            : $"Du bist an keiner {Noun} beteiligt. Beteiligte trägt die Ermittlungsleitung unter „Beteiligte & Zugriff“ ein.");
     }
+
+    public IReadOnlyList<ListPreset> Orders => InvestigationListRules.Orders;
+    public string KnownOrder(string? key) => InvestigationListRules.KnownOrder(key);
+
+    public IReadOnlyList<ListSort> Sorts(string order) => [new ListSort(order, false)];
+
+    public InvestigationListFilter Everything => new(_kind, InvestigationListRules.All);
+
+    public IReadOnlyList<FilterPreset<InvestigationListFilter>> PresetsFor(bool partner) => InvestigationListRules.Presets(_kind);
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(InvestigationListFilter filter) =>
+    [
+        ("status", filter.Status == InvestigationListRules.Running ? null : filter.Status),
+        ("art", filter.Kind == InvestigationKind.Infiltration ? InvestigationKindQuery.Infiltration : null),
+    ];
+
+    public InvestigationListFilter ReadFilter(string query, ClaimsPrincipal user)
+        => new(_kind, InvestigationListRules.KnownStatus(QueryState.Read(query, "status")));
+
+    public async Task<InvestigationListFilter?> PickAsync(InvestigationListFilter current, ClaimsPrincipal user)
+        => await InvestigationFilterDialog.ShowAsync(DialogService, current.Status) is { } status
+            ? current with { Status = status }
+            : null;
+
+    public string? PrefetchKey(InvestigationListFilter filter, ListRequest request) => null;
+
+    public Task<ListPage<InvestigationListItem>> GetPageAsync(InvestigationListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+    {
+        var all = Filtered(filter, request);
+        return Task.FromResult(new ListPage<InvestigationListItem>(all.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(),
+            all.Count));
+    }
+
+    public Task<IReadOnlyList<InvestigationListItem>> GetExportAsync(InvestigationListFilter filter, ListRequest request, ViewerScope scope)
+        => Task.FromResult(Filtered(filter, request));
+
+    private IReadOnlyList<InvestigationListItem> Filtered(InvestigationListFilter filter, ListRequest request)
+        => InvestigationListRules.Ordered((_rows ?? []).Where(r => InvestigationListRules.Matches(r, filter, request.Search)),
+            request.Sorts.Count > 0 ? request.Sorts[0].Key : InvestigationListRules.DefaultOrder);
+
+    public string IdOf(InvestigationListItem row) => row.Id;
+
+    public Task<IReadOnlyDictionary<string, InvestigationListItem>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<string, InvestigationListItem>>(new Dictionary<string, InvestigationListItem>());
+
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
+    {
+        var counts = InvestigationListRules.Presets(_kind)
+            .ToDictionary(p => p.Key, p => (_rows ?? []).Count(r => InvestigationListRules.Matches(r, p.Filter, null)), StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlyDictionary<string, int>>(counts);
+    }
+
+    public RowView ToView(InvestigationListItem row, InvestigationListItem? extras, bool partner) => InvestigationListRules.View(row);
 }
