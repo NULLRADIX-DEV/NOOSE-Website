@@ -1,0 +1,57 @@
+@* One line in a sheet: a new name or a changed one. *@
+
+<FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="SaveAsync" Dirty="@(_text != (Current ?? string.Empty))">
+    <label class="zeig" for="name-feld">@Label</label>
+    <input class="feld" id="name-feld" autocomplete="off" maxlength="@Max" @bind="_text" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Ohne Eintrag geht es nicht.</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Name";
+
+    [Parameter] public string? Current { get; set; }
+
+    [Parameter] public string Verb { get; set; } = "Speichern";
+
+    [Parameter] public int Max { get; set; } = 300;
+
+    /// <summary>Saves the trimmed text; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Run { get; set; } = default!;
+
+    private string _text = string.Empty;
+    private bool _error;
+
+    protected override void OnInitialized() => _text = Current ?? string.Empty;
+
+    private async Task<bool> SaveAsync()
+    {
+        _error = string.IsNullOrWhiteSpace(_text);
+        if (_error)
+        {
+            return false;
+        }
+        var text = _text.Trim();
+        // nothing to write
+        return string.Equals(text, Current, StringComparison.Ordinal) || await Run(text);
+    }
+
+    public static Task ShowAsync(IDialogService dialog, string title, Func<string, Task<bool>> run, string? current = null,
+        string? hint = null, string label = "Name", string verb = "Speichern", int max = 300)
+        => dialog.ShowAsync<NameSheet>(null, new DialogParameters<NameSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Run, run },
+            { x => x.Current, current },
+            { x => x.Hint, hint },
+            { x => x.Label, label },
+            { x => x.Verb, verb },
+            { x => x.Max, max },
+        }, FormSheet.Options);
+}

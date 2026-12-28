@@ -1,0 +1,37 @@
+@* The end of a form in the settings: save, further actions, and a question before unsaved input is lost. *@
+
+@if (MayEdit)
+{
+    <UnsavedGuard IsDirty="() => Of.Dirty" />
+    <div class="taten">
+        <button type="button" class="knopf" disabled="@(Of.Busy || Blocked)" @onclick="Save">@Verb</button>
+        @ChildContent
+        @if (Of.Dirty)
+        {
+            <span class="stand offen" role="status">Noch nicht gespeichert</span>
+        }
+    </div>
+}
+else if (Closed is not null)
+{
+    <p class="stand">@Closed</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public SettingsSection Of { get; set; } = default!;
+
+    [Parameter, EditorRequired] public EventCallback Save { get; set; }
+
+    [Parameter] public string Verb { get; set; } = "Speichern";
+
+    [Parameter] public bool MayEdit { get; set; } = true;
+
+    /// <summary>True while the input cannot be saved, e.g. sums that do not add up.</summary>
+    [Parameter] public bool Blocked { get; set; }
+
+    /// <summary>Said to those who may only read.</summary>
+    [Parameter] public string? Closed { get; set; }
+
+    /// <summary>Quiet actions beside the main one.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,61 @@
+@* The rows of a list in the settings; a click opens one, its menu stands beside it. *@
+@typeparam TItem
+
+@if (Items.Count > 0)
+{
+    <ul class="eintraege @(Compact ? "dicht" : null)">
+        @for (var i = 0; i < Math.Min(_shown, Items.Count); i++)
+        {
+            var item = Items[i];
+            var view = Row(item);
+            <Entry @key="@(Key is null ? i : Key(item))" Index="@(From + i)" Item="@(view.Scene is null && Drawn ? view with { Scene = SettingsScenes.Slips(Items.Count, i) } : view)"
+                   OnPick="@(OnPick.HasDelegate ? EventCallback.Factory.Create(this, () => OnPick.InvokeAsync(item)) : default)"
+                   Still="@(!OnPick.HasDelegate && view.Href is null)" Tools="@Tools?.Invoke(item)" Below="@Below?.Invoke(item)" Expanded="@Expanded?.Invoke(item)" />
+        }
+    </ul>
+    @if (Items.Count > _shown)
+    {
+        <p class="weiter"><button type="button" class="leise" @onclick="() => _shown += Step">@($"Weitere {Math.Min(Step, Items.Count - _shown)} von {Items.Count}")</button></p>
+    }
+}
+else if (!string.IsNullOrWhiteSpace(Empty))
+{
+    <p class="lead muted">@Empty</p>
+}
+
+@code {
+    private const int Step = 50;
+
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>A row in words.</summary>
+    [Parameter, EditorRequired] public Func<TItem, EntryView> Row { get; set; } = default!;
+
+    /// <summary>Identity of a row, for lists that change their order.</summary>
+    [Parameter] public Func<TItem, object>? Key { get; set; }
+
+    [Parameter] public EventCallback<TItem> OnPick { get; set; }
+
+    /// <summary>A menu beside the row.</summary>
+    [Parameter] public RenderFragment<TItem>? Tools { get; set; }
+
+    /// <summary>What stands under a row.</summary>
+    [Parameter] public Func<TItem, RenderFragment?>? Below { get; set; }
+
+    /// <summary>Whether a row that folds is open.</summary>
+    [Parameter] public Func<TItem, bool>? Expanded { get; set; }
+
+    /// <summary>Sentence for a list without rows.</summary>
+    [Parameter] public string? Empty { get; set; }
+
+    /// <summary>Index of the first row; rows of one page never share one.</summary>
+    [Parameter] public int From { get; set; }
+
+    /// <summary>Lower rows, for long lists.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>False leaves the picture of the page alone.</summary>
+    [Parameter] public bool Drawn { get; set; } = true;
+
+    private int _shown = Step;
+}

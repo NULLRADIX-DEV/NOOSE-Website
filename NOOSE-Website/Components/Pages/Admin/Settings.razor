@@ -1,6 +1,7 @@
-﻿@page "/einstellungen"
+@page "/einstellungen"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
 @using NOOSE_Website.Components.DrugRoutes.Nr
+@using NOOSE_Website.Components.Setup.Nr
 @using NOOSE_Website.Models.Errors
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Services.Errors
@@ -8,275 +9,101 @@
 @inject IAuthorizationService Authorization
 @inject IErrorOverviewService Errors
 
-<PageTitle>Einstellungen · FIB</PageTitle>
+<PageTitle>@(Section is null ? "Einstellungen" : $"{Section.Label} · Einstellungen") · FIB</PageTitle>
 
-@* a rebuilt section brings its own heading *@
-@if (_section != RouteCategories)
+@if (_open is null)
 {
-    <PageHeader Icon="@Icons.Material.Filled.SettingsApplications"
-                Title="Einstellungen"
-                Subtitle="Alles, was sich an der Seite konfigurieren lässt, an einer Stelle." />
+    <ListLoading />
+}
+else
+{
+    var section = Section;
+    var group = SettingsPages.KnownGroup(Area, section);
+    <SettingsSide Section="section" Group="group" Open="_open" Counts="Counts" />
+    <SectionScroll Shown="@(section?.Slug ?? group?.Key ?? string.Empty)" />
+
+    // the slugs are checked against _open above, the services check again
+    switch (section?.Slug)
+    {
+        case "system": <SystemSettingsPanel /> break;
+        case "status": <SystemStatusPanel /> break;
+        case "fehler": <ErrorOverviewPanel Filter="_errorFilter" OpenCountChanged="ShowOpenErrors" /> break;
+        case "neuerungen": <ChangelogPanel /> break;
+
+        case "discord": <DiscordPanel /> break;
+        case "discord-rollen": <DiscordRolesPanel /> break;
+        case "discord-direktnachrichten": <DiscordDmPanel /> break;
+        case "handy-push": <WebPushSwitchPanel /> break;
+        case "einsatzalarm": <EmergencyAlarmDurationPanel /> break;
+
+        case "custom-felder": <CustomFieldDefinitionsPanel /> break;
+        case "tags": <TagsPanel /> break;
+        case "routen-kategorien": <RouteCategoriesPanel /> break;
+        case "aktualitaet": <RecencyPanel /> break;
+        case "bedrohungs-score": <ThreatScorePanel /> break;
+        case "basisdaten": <BaseDataPanel /> break;
+
+        case "vorlagen-dok": <DocTemplatesManagement /> break;
+        case "vorlagen-dokument": <DocumentTemplatesManagement /> break;
+        case "vorlagen-aktivitaet": <ActivityTemplatesManagement /> break;
+        case "vorlagen-personal": <PersonnelTemplatesManagement /> break;
+
+        case "module": <TrainingModulesPanel /> break;
+        case "einladungen": <InvitesPanel /> break;
+        case "ehrenzeichen": <DecorationCatalogPanel /> break;
+        case "inaktivitaet": <InactivityThresholdsPanel /> break;
+        case "bester-agent": <BestAgentPanel /> break;
+        case "finanzierung": <FinancingRulesPanel /> break;
+        case "verpflegung": <FoodRulesPanel /> break;
+        case "partner": <PartnerPanel /> break;
+
+        case "noosei": <NooseiOperationsPanel /> break;
+        case "ki-anbieter": <NooseiProviderPanel /> break;
+        case "ki-regeln": <LlmQuotaRulesPanel /> break;
+        case "ki-betrieb": <NooseiHealthPanel /> break;
+        case "ki-kontingente": <LlmQuotaOverviewPanel @bind-Unseen="_anomaliesUnseen" /> break;
+        case "ki-anfragen": <LlmRequestLogPanel /> break;
+
+        case "oeffentliche-module": <PublicModulesPanel /> break;
+        case "oeffentliche-seiten": <PublicPagesPanel /> break;
+        case "oeffentliche-faq": <PublicFaqPanel /> break;
+        case "recht": <PublicLawPanel /> break;
+        case "oeffentliche-kennzahlen": <PublicKpiPanel /> break;
+        case "oeffentliche-fuehrung": <PublicLeadershipPanel /> break;
+        case "oeffentliche-vorlagen": <PublicTemplatesPanel /> break;
+        case "buerger": <PublicCitizensPanel /> break;
+
+        case "presse": <PressPanel /> break;
+        case "lage": <PublicSituationPanel /> break;
+        case "warnungen": <PublicWarningsPanel /> break;
+        case "berichte": <PublicReportsPanel /> break;
+        case "warnhinweise": <WarnhinweisPanel /> break;
+
+        default: <SettingsStart @key="@(group?.Key ?? "alle")" Group="group" Open="_open" /> break;
+    }
 }
 
-@* Admin-only sections are wrapped, so they neither render nor register a rail button. *@
-<RecordSectionRail Switched="@(slug => _section = slug)">
-    <AuthorizeView Policy="@Policies.AdminPage" Context="systemSection">
-        <RecordSection Group="Betrieb" Slug="system" Label="System &amp; Erscheinungsbild"
-                       Icon="@Icons.Material.Filled.SettingsApplications">
-            <SystemSettingsPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <RecordSection Group="Betrieb" Slug="discord" Label="Discord-Benachrichtigungen"
-                   Icon="@Icons.Material.Filled.Notifications">
-        <DiscordPanel />
-        <ShareChannelsPanel />
-        <DiscordBotPanel />
-    </RecordSection>
-
-    <RecordSection Group="Betrieb" Slug="discord-rollen" Label="Discord-Rollen"
-                   Icon="@Icons.Material.Filled.Badge">
-        <DiscordRolesPanel />
-    </RecordSection>
-
-    <RecordSection Group="Betrieb" Slug="discord-direktnachrichten" Label="Discord-Direktnachrichten"
-                   Icon="@Icons.Material.Filled.Message">
-        <DiscordDmPanel />
-    </RecordSection>
-
-    <AuthorizeView Policy="@Policies.AdminPage" Context="pushSection">
-        <RecordSection Group="Betrieb" Slug="handy-push" Label="Handy-Benachrichtigungen"
-                       Icon="@Icons.Material.Filled.PhonelinkRing">
-            <WebPushSwitchPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <RecordSection Group="Betrieb" Slug="einsatzalarm" Label="Einsatzalarm"
-                   Icon="@Icons.Material.Filled.NotificationsActive">
-        <EmergencyAlarmDurationPanel />
-    </RecordSection>
-
-    <RecordSection Group="Betrieb" Slug="bester-agent" Label="Bester Agent"
-                   Icon="@Icons.Material.Filled.EmojiEvents">
-        <BestAgentPanel />
-    </RecordSection>
-
-    <RecordSection Group="Betrieb" Slug="neuerungen" Label="Neuerungen"
-                   Icon="@Icons.Material.Filled.NewReleases">
-        <ChangelogPanel />
-    </RecordSection>
-
-    <AuthorizeView Policy="@Policies.AdminPage" Context="statusSection">
-        <RecordSection Group="Betrieb" Slug="status" Label="System-Status"
-                       Icon="@Icons.Material.Filled.MonitorHeart">
-            <SystemStatusPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <AuthorizeView Policy="@Policies.AdminPage" Context="errorSection">
-        <RecordSection Group="Betrieb" Slug="fehler" Label="Fehler"
-                       Icon="@Icons.Material.Filled.BugReport" Badge="_openErrors">
-            <ErrorOverviewPanel Filter="_errorFilter" OpenCountChanged="ShowOpenErrors" />
-        </RecordSection>
-    </AuthorizeView>
-
-    <RecordSection Group="Akten-Konfiguration" Slug="custom-felder" Label="Custom-Felder"
-                   Icon="@Icons.Material.Filled.Tune">
-        <CustomFieldDefinitionsPanel />
-    </RecordSection>
-    <RecordSection Group="Akten-Konfiguration" Slug="tags" Label="Tags"
-                   Icon="@Icons.Material.Filled.Label">
-        <TagsPanel />
-    </RecordSection>
-    <RecordSection Group="Akten-Konfiguration" Slug="routen-kategorien" Label="Routen-Kategorien"
-                   Icon="@Icons.Material.Filled.Route">
-        <RouteCategoriesPanel />
-    </RecordSection>
-    <RecordSection Group="Akten-Konfiguration" Slug="aktualitaet" Label="Aktualitäts-Ampel"
-                   Icon="@Icons.Material.Filled.Timelapse">
-        <RecencyPanel />
-    </RecordSection>
-    <RecordSection Group="Akten-Konfiguration" Slug="bedrohungs-score" Label="Bedrohungs-Score"
-                   Icon="@Icons.Material.Filled.Speed">
-        <ThreatScorePanel />
-    </RecordSection>
-
-    @* the former /admin/vorlagen tab page: one rail section per template family *@
-    <RecordSection Group="Vorlagen" Slug="vorlagen-dok" Label="Dok-Vorlagen"
-                   Icon="@Icons.Material.Filled.Dvr">
-        <DocTemplatesManagement />
-    </RecordSection>
-    <RecordSection Group="Vorlagen" Slug="vorlagen-dokument" Label="Dokument-Vorlagen"
-                   Icon="@Icons.Material.Filled.Article">
-        <DocumentTemplatesManagement />
-    </RecordSection>
-    <RecordSection Group="Vorlagen" Slug="vorlagen-aktivitaet" Label="Aktivitäts-Vorlagen"
-                   Icon="@Icons.Material.Filled.Bolt">
-        <ActivityTemplatesManagement />
-    </RecordSection>
-    <RecordSection Group="Vorlagen" Slug="vorlagen-personal" Label="Personal-Vorlagen"
-                   Icon="@Icons.Material.Filled.Badge">
-        <PersonnelTemplatesManagement />
-    </RecordSection>
-
-    <RecordSection Group="Personal" Slug="module" Label="Ausbildungsmodule"
-                   Icon="@Icons.Material.Filled.School">
-        <TrainingModulesPanel />
-    </RecordSection>
-    <RecordSection Group="Personal" Slug="einladungen" Label="Einladungen"
-                   Icon="@Icons.Material.Filled.PersonAddAlt">
-        <InvitesPanel />
-    </RecordSection>
-    <RecordSection Group="Personal" Slug="ehrenzeichen" Label="Ehrenzeichen"
-                   Icon="@Icons.Material.Filled.MilitaryTech">
-        <DecorationCatalogPanel />
-    </RecordSection>
-    <RecordSection Group="Personal" Slug="inaktivitaet" Label="Inaktivitäts-Radar"
-                   Icon="@Icons.Material.Filled.HourglassBottom">
-        <InactivityThresholdsPanel />
-    </RecordSection>
-
-    <RecordSection Group="Finanzierung" Slug="finanzierung" Label="Budget-Regeln"
-                   Icon="@Icons.Material.Filled.RequestQuote">
-        <FinancingRulesPanel />
-    </RecordSection>
-
-    <RecordSection Group="Verpflegung" Slug="verpflegung" Label="Wochenlimits"
-                   Icon="@Icons.Material.Filled.Restaurant">
-        <FoodRulesPanel />
-    </RecordSection>
-
-    <RecordSection Group="KI" Slug="noosei" Label="FIBI-Betrieb"
-                   Icon="@Icons.Material.Filled.SmartToy">
-        <NooseiOperationsPanel />
-    </RecordSection>
-    @* the switch itself is AI-owner-only inside the panel; leadership reads which upstream is serving them *@
-    <RecordSection Group="KI" Slug="ki-anbieter" Label="Anbieter"
-                   Icon="@Icons.Material.Filled.SwapHoriz">
-        <NooseiProviderPanel />
-        <MudDivider Class="my-6" />
-        <NooseiGiftPanel />
-    </RecordSection>
-    <RecordSection Group="KI" Slug="ki-regeln" Label="Token-Regeln"
-                   Icon="@Icons.Material.Filled.Rule">
-        <LlmQuotaRulesPanel />
-    </RecordSection>
-    @* aggregates only, no prompt text — so this stays at leadership and needs no counter-intel gate *@
-    <RecordSection Group="KI" Slug="ki-betrieb" Label="Betriebszahlen"
-                   Icon="@Icons.Material.Filled.QueryStats">
-        <NooseiHealthPanel />
-    </RecordSection>
-    <RecordSection Group="KI" Slug="ki-kontingente" Label="Kontingente"
-                   Icon="@Icons.Material.Filled.Token">
-        <LlmQuotaOverviewPanel @bind-Unseen="_anomaliesUnseen" />
-    </RecordSection>
-    @* Prompts and answers are stored in full: agents do paste real names, and supervision must never see those. *@
-    <AuthorizeView Policy="@Policies.CounterIntel" Context="kiLogSection">
-        <RecordSection Group="KI" Slug="ki-anfragen" Label="Anfragen"
-                       Icon="@Icons.Material.Filled.Forum">
-            <LlmRequestLogPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <AuthorizeView Policy="@Policies.AdminPage" Context="partnerSection">
-        <RecordSection Group="Partnerbehörden" Slug="partner" Label="Sichtbarkeit &amp; Freigaben"
-                       Icon="@Icons.Material.Filled.Handshake">
-            <PartnerPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <AuthorizeView Policy="@Policies.AdminPage" Context="publicModulesSection">
-        <RecordSection Group="Öffentlicher Bereich" Slug="oeffentliche-module" Label="Module &amp; Not-Aus"
-                       Icon="@Icons.Material.Filled.ToggleOn">
-            <PublicModulesPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="oeffentliche-seiten" Label="Öffentliche Seiten"
-                   Icon="@Icons.Material.Filled.MenuBook">
-        <PublicPagesPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="oeffentliche-faq" Label="Häufige Fragen"
-                   Icon="@Icons.Material.Filled.QuestionAnswer">
-        <PublicFaqPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="presse" Label="Pressemitteilungen"
-                   Icon="@Icons.Material.Filled.Feed">
-        <PressPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="lage" Label="Gefahrenlage"
-                   Icon="@Icons.Material.Filled.Speed">
-        <PublicSituationPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="warnungen" Label="Öffentliche Warnungen"
-                   Icon="@Icons.Material.Filled.Campaign">
-        <PublicWarningsPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="berichte" Label="Öffentliche Lageberichte"
-                   Icon="@Icons.Material.Filled.Assessment">
-        <PublicReportsPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="recht" Label="Gesetzesauszüge"
-                   Icon="@Icons.Material.Filled.Gavel">
-        <PublicLawPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="oeffentliche-kennzahlen" Label="Kennzahlen"
-                   Icon="@Icons.Material.Filled.QueryStats">
-        <PublicKpiPanel />
-    </RecordSection>
-
-    @* Row order, phone and photo would pair every codename with its public card; supervision stays out. *@
-    <AuthorizeView Policy="@Policies.CounterIntel" Context="rosterSection">
-        <RecordSection Group="Öffentlicher Bereich" Slug="oeffentliche-fuehrung" Label="Mitarbeiterliste"
-                       Icon="@Icons.Material.Filled.Groups">
-            <PublicLeadershipPanel />
-        </RecordSection>
-    </AuthorizeView>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="warnhinweise" Label="Warnhinweise"
-                   Icon="@Icons.Material.Filled.Warning">
-        <WarnhinweisPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="oeffentliche-vorlagen" Label="Öffentliche Vorlagen"
-                   Icon="@Icons.Material.Filled.Mail">
-        <PublicTemplatesPanel />
-    </RecordSection>
-
-    <RecordSection Group="Öffentlicher Bereich" Slug="buerger" Label="Bürgerkonten"
-                   Icon="@Icons.Material.Filled.Person">
-        <PublicCitizensPanel />
-    </RecordSection>
-
-    @* Protokoll and Gegenaufklärung moved to /nachweis; only the value lists stay here. *@
-    <RecordSection Group="Nachweis" Slug="basisdaten" Label="Wertelisten"
-                   Icon="@Icons.Material.Filled.Storage">
-        <BaseDataPanel />
-    </RecordSection>
-</RecordSectionRail>
-
 @code {
-    private const string RouteCategories = "routen-kategorien";
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // on the page, not in the panel: the rail rebuilds a panel on every section switch
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    /// <summary>The open group while no section is.</summary>
+    [SupplyParameterFromQuery(Name = "bereich")] public string? Area { get; set; }
+
+    // on the page, not in the section: a section is built anew on every switch
     private UnseenFindings? _anomaliesUnseen;
     private int? _openErrors;
-    private string? _section;
+    private IReadOnlySet<string>? _open;
     private readonly ErrorFilter _errorFilter = new();
 
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private SettingsEntry? Section => _open is null ? null : SettingsPages.Known(Tab, _open);
+
+    private IReadOnlyDictionary<string, int?> Counts => new Dictionary<string, int?>(StringComparer.Ordinal) { ["fehler"] = _openErrors };
 
     // three sections left for /nachweis; forward old deep links instead of silently falling back
     protected override void OnInitialized()
     {
-        _section = QueryState.Read(Nav, "tab");
         if (LegacyRoutes.MovedSettingsTab(QueryState.Read(Nav, "tab")) is { } target)
         {
             Nav.NavigateTo(target, replace: true);
@@ -286,8 +113,9 @@
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
+        _open = await SettingsPages.OpenAsync(async policy => (await Authorization.AuthorizeAsync(user, policy)).Succeeded);
         // leadership opens this too
-        if (!(await Authorization.AuthorizeAsync(user, Policies.AdminPage)).Succeeded)
+        if (!_open.Contains("fehler"))
         {
             return;
         }

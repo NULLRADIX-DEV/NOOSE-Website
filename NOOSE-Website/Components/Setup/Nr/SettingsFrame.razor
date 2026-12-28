@@ -1,0 +1,58 @@
+@* One section of the settings: its question, a sentence, the content beside the stage. *@
+@using NOOSE_Website.Navigation
+@implements IDisposable
+@inject IDialogService DialogService
+
+<SectionPage Key="@Slug" Name="@SettingsPages.Label(Slug)" Heading="@Heading" Lead="@Lead" Scene="Scene">
+    <div class="einstellung" data-geladen="@(Of is { Loaded: false } ? null : "true")">
+        @if (Of is { Failed: true })
+        {
+            <p class="kern" role="alert">Das ließ sich nicht laden.</p>
+            <div class="taten"><button class="knopf" type="button" @onclick="Of.LoadAsync">Noch einmal versuchen</button></div>
+        }
+        else if (Of is { Loaded: false })
+        {
+            <BlankLines Count="3" />
+        }
+        else
+        {
+            @ChildContent
+            @if (Help.Count > 0)
+            {
+                <p class="weiter"><button class="leise" type="button" @onclick="ExplainAsync">@HelpTitle</button></p>
+            }
+        }
+    </div>
+</SectionPage>
+
+@code {
+    /// <summary>The slug of the section.</summary>
+    [Parameter, EditorRequired] public string Slug { get; set; } = string.Empty;
+
+    /// <summary>The question the section answers.</summary>
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
+
+    [Parameter] public string? Lead { get; set; }
+
+    [Parameter] public Scene? Scene { get; set; }
+
+    /// <summary>The section itself, for loading and failing.</summary>
+    [Parameter] public SettingsSection? Of { get; set; }
+
+    /// <summary>Longer explanations, one click away.</summary>
+    [Parameter] public IReadOnlyList<string> Help { get; set; } = [];
+
+    [Parameter] public string HelpTitle { get; set; } = "Wie funktioniert das?";
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    private Task ExplainAsync() => NOOSE_Website.Components.Analysis.Nr.WordsSheet.ShowAsync(DialogService, HelpTitle, Help);
+
+    public void Dispose() => _column?.Dispose();
+}

@@ -3,23 +3,7 @@
 /// <summary>Section slugs of each fixed page with a section rail.</summary>
 public static class MergedPageSections
 {
-    public static readonly string[] Settings =
-    [
-        "system", "discord", "discord-rollen", "discord-direktnachrichten", "handy-push", "einsatzalarm", "status", "fehler", "neuerungen",
-        "custom-felder", "tags", "routen-kategorien", "aktualitaet", "bedrohungs-score",
-        "vorlagen-dok", "vorlagen-dokument", "vorlagen-aktivitaet", "vorlagen-personal",
-        "module", "einladungen", "ehrenzeichen", "inaktivitaet", "bester-agent",
-        "finanzierung",
-        "verpflegung",
-        "noosei", "ki-anbieter", "ki-regeln", "ki-betrieb", "ki-kontingente", "ki-anfragen",
-        "partner",
-        "oeffentliche-module", "oeffentliche-seiten", "oeffentliche-faq", "presse", "lage", "warnungen", "berichte", "recht",
-        "oeffentliche-kennzahlen",
-        "oeffentliche-fuehrung",
-        "warnhinweise",
-        "oeffentliche-vorlagen", "buerger",
-        "basisdaten",
-    ];
+    public static readonly string[] Settings = SettingsPages.All.Select(e => e.Slug).ToArray();
 
     public static readonly string[] Monitoring =
     [
@@ -103,7 +87,6 @@ public static class MergedPageSections
     public static readonly IReadOnlyDictionary<string, string[]> ByRoute =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            ["/einstellungen"] = Settings,
             ["/bewerbungen"] = Recruiting,
         };
 
@@ -111,6 +94,7 @@ public static class MergedPageSections
     public static readonly IReadOnlyDictionary<string, string[]> BySiblings =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
+            [SettingsPages.Address] = Settings,
             ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
             ["/dokumente"] = Library,

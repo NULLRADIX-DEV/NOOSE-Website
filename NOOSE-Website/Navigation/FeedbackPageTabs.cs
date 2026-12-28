@@ -6,55 +6,8 @@ public sealed record FeedbackTab(string Slug, string Label);
 /// <summary>Tab catalog of the merged hub pages for the feedback page/tab picker; mirrors the RecordSection declarations.</summary>
 public static class FeedbackPageTabs
 {
-    public static readonly FeedbackTab[] Settings =
-    [
-        new("system", "System & Erscheinungsbild"),
-        new("discord", "Discord-Benachrichtigungen"),
-        new("discord-rollen", "Discord-Rollen"),
-        new("discord-direktnachrichten", "Discord-Direktnachrichten"),
-        new("handy-push", "Handy-Benachrichtigungen"),
-        new("einsatzalarm", "Einsatzalarm"),
-        new("bester-agent", "Bester Agent"),
-        new("neuerungen", "Neuerungen"),
-        new("status", "System-Status"),
-        new("fehler", "Fehler"),
-        new("custom-felder", "Custom-Felder"),
-        new("tags", "Tags"),
-        new("routen-kategorien", "Routen-Kategorien"),
-        new("aktualitaet", "Aktualitäts-Ampel"),
-        new("bedrohungs-score", "Bedrohungs-Score"),
-        new("vorlagen-dok", "Dok-Vorlagen"),
-        new("vorlagen-dokument", "Dokument-Vorlagen"),
-        new("vorlagen-aktivitaet", "Aktivitäts-Vorlagen"),
-        new("vorlagen-personal", "Personal-Vorlagen"),
-        new("module", "Ausbildungsmodule"),
-        new("einladungen", "Einladungen"),
-        new("ehrenzeichen", "Ehrenzeichen"),
-        new("inaktivitaet", "Inaktivitäts-Radar"),
-        new("finanzierung", "Budget-Regeln"),
-        new("verpflegung", "Wochenlimits"),
-        new("noosei", "FIBI-Betrieb"),
-        new("ki-anbieter", "Anbieter"),
-        new("ki-regeln", "Token-Regeln"),
-        new("ki-betrieb", "Betriebszahlen"),
-        new("ki-kontingente", "Kontingente"),
-        new("ki-anfragen", "FIBI-Anfragen"),
-        new("partner", "Sichtbarkeit & Freigaben"),
-        new("oeffentliche-module", "Module & Not-Aus"),
-        new("oeffentliche-seiten", "Öffentliche Seiten"),
-        new("oeffentliche-faq", "Häufige Fragen"),
-        new("presse", "Pressemitteilungen"),
-        new("lage", "Gefahrenlage"),
-        new("warnungen", "Öffentliche Warnungen"),
-        new("berichte", "Öffentliche Lageberichte"),
-        new("recht", "Gesetzesauszüge"),
-        new("oeffentliche-kennzahlen", "Kennzahlen des öffentlichen Bereichs"),
-        new("oeffentliche-fuehrung", "Öffentliche Mitarbeiterliste"),
-        new("warnhinweise", "Warnhinweise"),
-        new("oeffentliche-vorlagen", "Öffentliche Vorlagen"),
-        new("buerger", "Bürgerkonten"),
-        new("basisdaten", "Wertelisten"),
-    ];
+    // with its group, a name like "Betrieb" says little alone
+    public static readonly FeedbackTab[] Settings = SettingsPages.All.Select(e => new FeedbackTab(e.Slug, $"{SettingsPages.Group(e).Name}: {e.Label}")).ToArray();
 
     public static readonly FeedbackTab[] Wanted =
     [
