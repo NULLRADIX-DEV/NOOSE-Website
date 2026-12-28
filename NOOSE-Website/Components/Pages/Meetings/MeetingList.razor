@@ -14,7 +14,7 @@ else
     <RecordListPage TRow="MeetingListItem" TFilter="MeetingFilter" TExtras="MeetingListItem" Kind="_kind" Title="Wann treffen wir uns?"
                     Placeholder="Titel, Ort oder Aktenzeichen" FirstText="Neue Besprechungen stehen hier für alle Agenten.">
         <Lead>
-            @MeetingRules.Sentence(_items, _now)
+            @($"{MeetingRules.Sentence(_items, _now)} ")
             @if (_items.FirstOrDefault(i => MeetingRules.Phase(i, _now) == MeetingPhase.Running) is { } running)
             {
                 <a href="@MeetingRules.AddressOf(running.Id)">Dazukommen</a>

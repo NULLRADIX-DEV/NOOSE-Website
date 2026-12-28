@@ -16,7 +16,7 @@ else
     <RecordListPage @key="_round" TRow="NoticeItem" TFilter="NoticeFilter" TExtras="NoticeItem" Kind="_kind" Title="Was gibt es Neues?"
                     Placeholder="Titel, Verfasser oder Aktenzeichen" FirstText="Neue Aushänge erscheinen hier für alle, die sie sehen dürfen.">
         <Lead>
-            @NoticeRules.Sentence(_items, DateTime.UtcNow)
+            @($"{NoticeRules.Sentence(_items, DateTime.UtcNow)} ")
             @if (_user.MayWrite() && NoticeRules.Ordered(_items, NoticeRules.DefaultOrder).FirstOrDefault() is { Row.MustAcknowledge: true } first)
             {
                 <button type="button" class="leise" disabled="@_saves" @onclick="() => AcknowledgeAsync(first)">„@first.Row.Title“ zur Kenntnis nehmen</button>

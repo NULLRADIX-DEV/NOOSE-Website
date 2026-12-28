@@ -153,6 +153,7 @@ public static class CalendarPlan
         CalendarSource.Operation when !entry.Title.StartsWith("Operation", StringComparison.OrdinalIgnoreCase) => $"Operation {entry.Title}",
         CalendarSource.Meeting when !entry.Title.Contains("besprechung", StringComparison.OrdinalIgnoreCase) => $"Besprechung: {entry.Title}",
         CalendarSource.FactionActivity => $"Aktivität: {entry.Title}",
+        CalendarSource.Followup => RecordNames.WithoutNumbers(entry.Title).Replace(" · ", ", ", StringComparison.Ordinal),
         _ => entry.Title,
     };
 

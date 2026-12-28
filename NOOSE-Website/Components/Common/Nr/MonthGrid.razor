@@ -186,7 +186,7 @@
         {
             <time datetime="@time.ToString("HH:mm", CultureInfo.InvariantCulture)">@time.ToString("HH:mm", CultureInfo.InvariantCulture)</time>
         }
-        <text> @item.Title</text>
+        @($" {item.Title}")
         if (item.Over)
         {
             <span class="visually-hidden">, erledigt oder abgesagt</span>

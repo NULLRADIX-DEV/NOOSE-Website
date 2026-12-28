@@ -289,7 +289,7 @@ public static class MockupValues
         new("/praesentationen", ".zeile .wo", Inter, 15, "400"),
         new("/praesentationen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
-        new("/praesentationen/{id}", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/praesentationen/{id}", "main h1", Flex, 36, "500", Near, Left: 296),
         new("/praesentationen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/praesentationen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
 

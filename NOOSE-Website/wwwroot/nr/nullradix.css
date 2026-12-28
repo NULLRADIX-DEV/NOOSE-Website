@@ -713,7 +713,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .tagblatt small { display: block; color: var(--muted); font-size: 0.875rem; }
 :where(.nr) .tagblatt .leise { display: inline-flex; width: auto; min-height: 2.75rem; color: var(--muted); font-size: 0.9375rem; }
 :where(.nr) .tagblatt .weiter { gap: 0 1.125rem; margin: 0.5rem 0 0; }
-:where(.nr) .monat.woche .tag > :where(a, button):not(.tagtaste) { max-height: 5.4em; margin-bottom: 0.6rem; white-space: normal; }
+:where(.nr) .monat.woche .tag > :where(a, button):not(.tagtaste) { max-height: 5.4em; margin-bottom: 0.6rem; hyphens: auto; white-space: normal; }
 :where(.nr) .monat.woche time { display: block; color: var(--muted); font-size: 0.8125rem; }
 :where(.nr) .monat .jetzt { position: relative; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; color: var(--near); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 :where(.nr) .monat .jetzt::after { content: ""; flex: 1; height: 1px; background: var(--near); }
@@ -798,6 +798,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 @media screen and (min-width: 56.0625rem) {
     :where(.nr) .vortrag.vortrag { display: grid; grid-template-columns: 19rem minmax(0, 1fr); align-items: start; gap: 0 3rem; }
     :where(.nr) .vortrag > * { max-height: 100%; min-height: 0; }
+    :where(.nr) .vortrag h1.mittel { font-size: 2.25rem; hyphens: auto; }
     :where(.nr) .vortrag > .dazu { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
     :where(.nr) .vortrag:has(.menu[open]) > .dazu { overflow: visible; }
     :where(.nr) .vortrag .menu.runter div { right: auto; left: 0; width: 13rem; }

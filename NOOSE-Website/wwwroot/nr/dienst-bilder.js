@@ -36,13 +36,15 @@ function digits(text) {
 
 // minute: since midnight, below zero for a whole day
 export function tagblatt({ tag, minute, monat, zeit }) {
-    const radius = (w, h) => Math.min(w * 0.38, h * 0.36);
+    // a low stage keeps room for the hour below the ring
+    const middle = h => h * (h < 420 ? 0.4 : 0.47);
+    const radius = (w, h) => Math.min(w * 0.38, h * (h < 420 ? 0.27 : 0.36));
     const hour = minute < 0 ? -1 : minute / 60 % 12;
     const at = value => value / 12 * TAU - TAU / 4;
     return [{
         kind: 'statistik', current: -1,
         punkte(w, h) {
-            const [cx, cy, r] = [w / 2, h * 0.47, radius(w, h)];
+            const [cx, cy, r] = [w / 2, middle(h), radius(w, h)];
             const out = digits(String(tag)).map(([x, y], i) =>
                 [cx + x * r * 0.9 + (noise(i) - 0.5) * 2.2, cy + y * r * 0.9 + (noise(i + 9000) - 0.5) * 2.2, 0.62 + 0.38 * noise(i + 400), 1.7]);
             // a whole day closes the ring
@@ -60,7 +62,7 @@ export function tagblatt({ tag, minute, monat, zeit }) {
             }
             return [...out, ...disc(cx + Math.cos(at(hour)) * r, cy + Math.sin(at(hour)) * r, 13, 260, 1, 1.8)];
         },
-        orte: (w, h) => [[w / 2, h * 0.47 + radius(w, h) + 18]],
+        orte: (w, h) => [[w / 2, middle(h) + radius(w, h) + (h < 420 ? 6 : 18)]],
     }, 'tagblatt', [{ side: 'u wert gross', value: zeit, text: monat }]];
 }
 
