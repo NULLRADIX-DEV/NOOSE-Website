@@ -51,6 +51,7 @@
                         {
                             <button type="button" class="knopf" disabled="@_saves" @onclick="() => OpenAsync(later.Id)">Weiter</button>
                         }
+                        <button type="button" class="leise" disabled="@_saves" @onclick="() => MeasureAsync(item)">Maßnahme festhalten</button>
                         <button type="button" class="leise" disabled="@_saves" @onclick="() => DoneAsync(item, false)">Doch nicht erledigt</button>
                     }
                     else
