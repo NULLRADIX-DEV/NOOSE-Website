@@ -46,6 +46,7 @@
     private DataTable<AgentTestRow>? _table;
     private IReadOnlyList<TableColumn<AgentTestRow>> _columns = [];
     private AgentTestFilter _slice = AssignmentRows.First;
+    private AgentTestFilter _picked = AssignmentRows.First;
     private IReadOnlyList<AgentTestRow>? _rows;
     private List<AgentTestRow> _waiting = [];
     private List<AgentTestRow> _open = [];
@@ -92,21 +93,27 @@
         _now = DateTime.UtcNow;
         _waiting = await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, User);
         _open = await AgentTests.GetOverviewAsync(AgentTestFilter.Offen, User);
-        _rows = await SliceAsync();
+        _rows = await SliceAsync(_slice);
         await WaitingChanged.InvokeAsync(_waiting.Count);
     }
 
-    private async Task<IReadOnlyList<AgentTestRow>> SliceAsync() => _slice switch
+    private async Task<IReadOnlyList<AgentTestRow>> SliceAsync(AgentTestFilter slice) => slice switch
     {
         AgentTestFilter.ZuKorrigieren => _waiting,
         AgentTestFilter.Offen => _open,
-        _ => await AgentTests.GetOverviewAsync(_slice, User),
+        _ => await AgentTests.GetOverviewAsync(slice, User),
     };
 
     private async Task PickAsync(string key)
     {
-        _slice = AssignmentRows.Read(key);
-        _rows = await SliceAsync();
+        // the table reads anew with the slice, so its rows must be there first
+        _picked = AssignmentRows.Read(key);
+        var (slice, rows) = (_picked, await SliceAsync(_picked));
+        if (slice != _picked)
+        {
+            return;
+        }
+        (_slice, _rows) = (slice, rows);
         await QueryState.WriteAsync(JS, Nav, (AssignmentRows.Address, _slice == AssignmentRows.First ? null : key));
     }
 

@@ -43,6 +43,7 @@ else
 
     private string? _agentId;
     private bool _keepsList;
+    private bool _listNext;
     private bool _known;
     private bool? _phone;
 
@@ -77,6 +78,10 @@ else
 
     protected override void OnParametersSet()
     {
+        if (_listNext)
+        {
+            (_keepsList, _listNext) = (true, false);
+        }
         // the bin moved to the shared one, which checks its own rights
         if (Tab == EvidenceRoomSections.TrashTab)
         {
@@ -98,6 +103,8 @@ else
 
     private async Task ToListAsync(VaultSpot at)
     {
+        // the list opens with its address: before that it would miss the search
+        _listNext = _phone != true;
         await KeepAsync(asList: true);
         Nav.NavigateTo(EvidenceVault.ListAddress(at), replace: true);
     }
@@ -115,7 +122,10 @@ else
         {
             return;
         }
-        _keepsList = asList;
+        if (!asList)
+        {
+            _keepsList = false;
+        }
         try
         {
             await NavPrefs.SetEvidenceViewAsync(_agentId, asList);
