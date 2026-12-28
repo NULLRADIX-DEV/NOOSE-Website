@@ -538,6 +538,7 @@ html:has(.nr) body { background: none; }
     :where(.nr) .zeile { display: flex; flex-wrap: wrap; justify-content: space-between; }
     :where(.nr) .zeile::before { content: ""; order: 1; flex: 0 0 100%; }
     :where(.nr) .zeile .name { flex: 1 1 8rem; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+    :where(.nr) .suchseite .zeile .name { flex-basis: 100%; hyphens: manual; }
     :where(.nr) .zeile .wo { order: 2; flex: 1 1 8rem; min-width: 0; }
     :where(.nr) .zeile .lage { order: 2; flex: 0 1 auto; max-width: 60%; white-space: normal; }
     :where(.nr) .zeile .kurz { order: 3; flex: 0 0 100%; }
@@ -1023,6 +1024,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .fibi-text :is(th, td) { padding: 0.4rem 1rem 0.4rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
 :where(.nr) .vorbehalt { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.9375rem; }
 :where(.nr) .vorbehalt::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--near); }
+:where(.nr) .beitrag > .antwort + .eintraege { margin-top: 1rem; }
 :where(.nr) .antwort-fuss { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; font-size: 0.875rem; }
 :where(.nr) .antwort-fuss .leise { min-height: 2.25rem; }
 :where(.nr) .schrittfolge { color: var(--muted); font-size: 0.875rem; }

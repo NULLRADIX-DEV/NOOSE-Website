@@ -133,8 +133,7 @@ public sealed class DashboardTests(E2EFixture fixture)
             await ScrollToAsync(page, "gefahr");
             await page.Locator("#kapitel-gefahr .weiter a", new PageLocatorOptions { HasText = "Alle Personen nach Gefährdung" }).ClickAsync();
 
-            await page.WaitForURLAsync(u => new Uri(u).PathAndQuery == "/personen?ordnung=gefahr",
-                new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).PathAndQuery == "/personen?ordnung=gefahr");
         }
         finally
         {

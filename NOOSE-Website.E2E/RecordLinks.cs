@@ -12,6 +12,24 @@ public static class RecordLinks
         await page.WaitForTimeoutAsync(1500);
     }
 
+    /// <summary>Waits until the address is the wanted one.</summary>
+    /// <remarks>
+    /// Not <c>WaitForURLAsync</c>: it compares the address first and listens for changes afterwards, so a replaceState
+    /// that lands in between is never seen and the wait runs into its timeout.
+    /// </remarks>
+    public static async Task AddressAsync(IPage page, Func<string, bool> wanted, int timeout = 15_000)
+    {
+        var until = Environment.TickCount64 + timeout;
+        while (!wanted(page.Url))
+        {
+            if (Environment.TickCount64 > until)
+            {
+                throw new TimeoutException($"Die Adresse blieb nach {timeout} ms bei {page.Url}.");
+            }
+            await page.WaitForTimeoutAsync(50);
+        }
+    }
+
     // Clickable things in the page content that are no link or control: table rows and cards/list items with an
     // @onclick (cursor:pointer). Marked with data-e2e-candidate so the test can click them one by one.
     private const string MarkCandidatesScript = """
@@ -65,7 +83,7 @@ public static class RecordLinks
             try
             {
                 await page.Locator($"[data-e2e-candidate='{i}']").ClickAsync(new LocatorClickOptions { Timeout = 5_000 });
-                await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != before, new PageWaitForURLOptions { Timeout = 5_000 });
+                await AddressAsync(page, u => new Uri(u).AbsolutePath != before, 5_000);
             }
             catch (Exception e) when (e is TimeoutException or PlaywrightException)
             {

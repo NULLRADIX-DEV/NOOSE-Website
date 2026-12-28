@@ -102,7 +102,7 @@ public sealed class DutyPagesTests(E2EFixture fixture)
             await KeepAsync(page, "aufgaben");
 
             await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Nur meine" }).ClickAsync();
-            await page.WaitForURLAsync(u => u.Contains("meine=1", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("meine=1", StringComparison.Ordinal));
             await Assertions.Expect(page.Locator("#register .wahl button[aria-pressed=true]").First).ToContainTextAsync("Nur meine", Holds);
         }
         finally

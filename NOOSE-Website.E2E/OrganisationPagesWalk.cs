@@ -53,9 +53,9 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
 
             var order = page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Von A bis Z" });
             await order.ClickAsync();
-            await page.WaitForURLAsync(u => u.Contains("ordnung=name"), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("ordnung=name"));
             await page.Locator(Rows).First.ClickAsync();
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != Route, new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != Route);
             await page.GoBackAsync();
             await Assertions.Expect(order).ToHaveAttributeAsync("aria-pressed", "true",
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });

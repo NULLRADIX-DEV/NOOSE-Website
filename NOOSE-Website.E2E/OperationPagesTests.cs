@@ -72,7 +72,7 @@ public sealed class OperationPagesTests(E2EFixture fixture)
             Assert.Contains("lage=Closed", page.Url);
 
             await page.Locator(Rows).First.ClickAsync();
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != Route, new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != Route);
             await page.GoBackAsync();
 
             await Assertions.Expect(Choice(page, "Alles Abgeschlossene")).ToHaveAttributeAsync("aria-pressed", "true",

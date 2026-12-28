@@ -58,7 +58,7 @@ public sealed class ShellTests(E2EFixture fixture)
             await Tab(page, 2, "Organisationen").ClickAsync();
             await page.Locator("#register a[href='/parteien']").ClickAsync();
 
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/parteien", new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/parteien");
             await Assertions.Expect(page.Locator("#zeile-1 .an [data-name='Akten']")).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator("#zeile-2 .an [data-name='Organisationen']")).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator("#register a[href='/parteien']")).ToHaveAttributeAsync("aria-current", "page");
@@ -424,7 +424,7 @@ public sealed class ShellTests(E2EFixture fixture)
             await page.Locator(MenuButton).ClickAsync();
             await page.Locator("#baum a[href='/meine-schicht']").ClickAsync();
 
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/meine-schicht", new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/meine-schicht");
             await Assertions.Expect(page.Locator("#baum")).ToBeHiddenAsync();
         }
         finally

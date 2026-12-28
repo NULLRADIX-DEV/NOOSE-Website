@@ -94,17 +94,7 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#register .wahl b").First).ToBeVisibleAsync(Seen);
             var button = page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasTextRegex = new($"^{choice}$") });
             await button.ClickAsync();
-            try
-            {
-                await page.WaitForURLAsync(u => u.Contains(address, StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 8_000 });
-            }
-            catch (TimeoutException)
-            {
-                // the first click on a cold server went astray in CI; the picture shows where
-                await KeepAsync(page, $"{picture}-verpasst");
-                await button.ClickAsync();
-                await page.WaitForURLAsync(u => u.Contains(address, StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
-            }
+            await RecordLinks.AddressAsync(page, u => u.Contains(address, StringComparison.Ordinal));
             await Assertions.Expect(page.Locator(shown).First).ToBeVisibleAsync(Seen);
             await StillAsync(page);
             await KeepAsync(page, picture);

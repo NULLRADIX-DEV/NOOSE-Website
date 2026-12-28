@@ -313,7 +313,7 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/lageberichte/archiv");
-            await page.WaitForURLAsync(u => u.Contains("/statistik?tab=lageberichte"), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("/statistik?tab=lageberichte"));
             var path = await RecordLinks.FindDetailPathAsync(page, "/lageberichte/");
             Assert.True(path is not null, "no report in the demo data");
 

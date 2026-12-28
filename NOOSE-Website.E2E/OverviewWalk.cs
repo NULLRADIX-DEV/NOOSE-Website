@@ -50,12 +50,12 @@ public static class OverviewWalk
     {
         var tabs = page.Locator(Tabs);
         await tabs.Nth(1).ClickAsync();
-        await page.WaitForURLAsync(u => u.Contains("thema=", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+        await RecordLinks.AddressAsync(page, u => u.Contains("thema=", StringComparison.Ordinal));
         await tabs.Nth(1).PressAsync("ArrowLeft");
         await Assertions.Expect(tabs.First).ToHaveAttributeAsync("aria-selected", "true",
             new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
         await Assertions.Expect(tabs.First).ToBeFocusedAsync();
-        await page.WaitForURLAsync(u => !u.Contains("thema=", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+        await RecordLinks.AddressAsync(page, u => !u.Contains("thema=", StringComparison.Ordinal));
 
         var row = page.Locator("#sicht .eintrag").Last;
         await row.HoverAsync();

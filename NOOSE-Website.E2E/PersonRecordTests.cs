@@ -74,8 +74,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator(Current)).ToContainTextAsync("Überblick");
 
             await page.Locator($"#register a[href='{path}?tab=fotos']").ClickAsync();
-            await page.WaitForURLAsync(u => u.Contains("tab=fotos", StringComparison.Ordinal),
-                new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("tab=fotos", StringComparison.Ordinal));
             await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Welche Bilder gibt es von Vinnie?");
             await Assertions.Expect(page.Locator(Current)).ToContainTextAsync("Fotos");
 
@@ -339,8 +338,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await Assertions.Expect(lit).ToHaveTextAsync("Maria Rodriguez", new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
             var address = await lit.GetAttributeAsync("href");
             await lit.ClickAsync();
-            await page.WaitForURLAsync(u => u.EndsWith(address!, StringComparison.Ordinal),
-                new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.EndsWith(address!, StringComparison.Ordinal));
         }
         finally
         {

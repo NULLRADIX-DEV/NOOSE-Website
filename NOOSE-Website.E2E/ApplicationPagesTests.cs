@@ -90,7 +90,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             Assert.Contains("zeigen=offen", page.Url);
 
             await page.Locator(Rows).First.ClickAsync();
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != Route, new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != Route);
             await page.GoBackAsync();
 
             await Assertions.Expect(Choice(page, "Nur offene")).ToHaveAttributeAsync("aria-pressed", "true",

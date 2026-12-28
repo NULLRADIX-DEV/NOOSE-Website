@@ -83,10 +83,10 @@ public sealed class FactionPagesTests(E2EFixture fixture)
         {
             var preset = page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "Nur Badfraks" });
             await preset.ClickAsync();
-            await page.WaitForURLAsync(u => u.Contains("badfrak=1"), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("badfrak=1"));
 
             await page.Locator(Rows).First.ClickAsync();
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != Route, new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != Route);
             await page.GoBackAsync();
 
             await Assertions.Expect(preset).ToHaveAttributeAsync("aria-pressed", "true",

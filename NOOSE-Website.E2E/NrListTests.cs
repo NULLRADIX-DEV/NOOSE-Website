@@ -96,7 +96,7 @@ public sealed class NrListTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#e2e-liste [data-id='e2e-2']")).ToHaveClassAsync(new Regex("aktiv"));
 
             await page.Keyboard.PressAsync("Enter");
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/fraktionen", new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/fraktionen");
         }
         finally
         {
@@ -117,7 +117,7 @@ public sealed class NrListTests(E2EFixture fixture)
 
             await page.EvaluateAsync(Arrive);
 
-            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/fraktionen", new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/fraktionen");
         }
         finally
         {

@@ -131,7 +131,7 @@ public sealed class StageTests(E2EFixture fixture)
             {
                 var route = routes[i % routes.Length];
                 await page.EvaluateAsync("route => window.Blazor.navigateTo(route)", route);
-                await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == route, new PageWaitForURLOptions { Timeout = 15_000 });
+                await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == route);
                 await page.WaitForTimeoutAsync(300);
             }
 

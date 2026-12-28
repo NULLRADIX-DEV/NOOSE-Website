@@ -121,7 +121,7 @@ public sealed class StaffPagesTests(E2EFixture fixture)
             await KeepAsync(page, "organigramm");
 
             await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = "HRT" }).ClickAsync();
-            await page.WaitForURLAsync(u => u.Contains("teil=hrt", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            await RecordLinks.AddressAsync(page, u => u.Contains("teil=hrt", StringComparison.Ordinal));
             await page.Locator("#inhalt .hausplan .eintrag").Filter(new LocatorFilterOptions { HasText = "Dachs" }).HoverAsync();
             await Assertions.Expect(page.Locator("#labels .lab").Filter(new LocatorFilterOptions { HasText = "Wolf" })).ToHaveCountAsync(1, Counted);
             await KeepAsync(page, "organigramm-linie");
