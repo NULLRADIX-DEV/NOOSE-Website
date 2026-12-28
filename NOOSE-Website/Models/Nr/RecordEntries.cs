@@ -48,9 +48,25 @@ public static class RecordEntries
         var unique = contacts.DistinctBy(Who).ToList();
         var at = current < 0 ? -1 : unique.FindIndex(c => Who(c) == Who(contacts[current]));
         var start = at < 0 ? 0 : at / DrawnLimit * DrawnLimit;
-        return Scenes.Scenes.Web(unique.Skip(start).Take(DrawnLimit).ToList(), at < 0 ? -1 : at - start);
+        return Scenes.Scenes.Web(unique.Skip(start).Take(DrawnLimit).Select(c => (Bare(c.Name), c.Href)).ToList(),
+            at < 0 ? -1 : at - start);
 
         static string Who((string Name, string? Href) contact) => contact.Href ?? contact.Name;
+    }
+
+    // the entry beside the picture tells the file number
+    private static string Bare(string name)
+    {
+        var at = name.LastIndexOf(" (", StringComparison.Ordinal);
+        if (at <= 0 || !name.EndsWith(')'))
+        {
+            return name;
+        }
+        var number = name[(at + 2)..^1];
+        return number.Contains('-') && number.Any(char.IsAsciiDigit)
+            && number.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '-')
+            ? name[..at]
+            : name;
     }
 
     /// <summary>Newest first; the path has one knot per entry.</summary>

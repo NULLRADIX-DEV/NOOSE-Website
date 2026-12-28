@@ -33,18 +33,18 @@ else
 {
     <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : Kind.NewTitle)"
                  Heading="@(IsEdit ? "Was hat sich geändert?" : Kind.NewQuestion)"
-                 Lead="@(IsEdit ? null : "Mehr als den Namen brauchst du nicht zum Anfangen.")" Scene="_scene">
-        <FieldRow Index="0" Scene="_scene" Label="@Kind.NameLabel" For="f-name" Error="@_nameProblem">
+                 Lead="@(IsEdit ? null : "Mehr als den Namen brauchst du nicht zum Anfangen.")" Scene="Picture">
+        <FieldRow Index="0" Scene="Picture" Label="@Kind.NameLabel" For="f-name" Error="@_nameProblem">
             <input @ref="_nameField" class="feld" id="f-name" autocomplete="off" maxlength="200" @bind:get="Kind.NameOf(_input)"
                    @bind:set="NameSet" @bind:event="oninput" />
         </FieldRow>
 
-        @Fields(new RecordEditorState<TInput>(_input, DraftScope, _scene, IsEdit, _clearance))
+        @Fields(new RecordEditorState<TInput>(_input, DraftScope, Picture, IsEdit, _clearance))
 
         @if (_clearance.HasChoice)
         {
             <h2 class="klein">Verwaltung</h2>
-            <FieldRow Index="50" Scene="_scene">
+            <FieldRow Index="50" Scene="Picture">
                 <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
             </FieldRow>
         }
@@ -94,7 +94,7 @@ else
     private ClearanceDraft _clearance = default!;
 
     private IReadOnlyList<SectionLink> _links = [];
-    private Scene _scene = Scenes.Figure("gruppe");
+    private Scene Picture => Kind.Picture;
     private ElementReference _nameField;
     private ElementReference _messageLine;
     private UnsavedGuard? _guard;

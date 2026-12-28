@@ -332,7 +332,6 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
     :where(.nr) .werte a { font-size: 0.8125rem; }
     :where(.nr) .zeile .kurz { display: block; grid-column: 1 / -1; margin-top: 0.25rem; color: var(--near); font-size: 1rem; line-height: 1.5; }
     :where(.nr) .fakten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    /* the longest label stays in one piece */
     :where(.nr) .fakten dt { letter-spacing: 0.08em; }
     :where(.nr) .start h1 { font-size: clamp(2.75rem, 14vw, 4rem); }
     :where(.nr) .gruppe:not(.hoch):has(.noten) { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding: 0.75rem 0; }
@@ -397,6 +396,9 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 :where(.nr) .fakten dd { hyphens: auto; }
 /* chips right under a line of text or a field, and what follows them */
 :where(.nr) :where(.muted, .feld) + .arten, :where(.nr) .arten + :where(p, .feld) { margin-top: 1rem; }
+/* a long name around the network ends in dots until it is chosen */
+:where(.nr) .lab.neben:not(.aktiv) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+:where(.nr) .lab.neben.aktiv { width: max-content; max-width: min(20rem, 100% - 1rem); white-space: normal; }
 /* a notice under the one sentence of a record */
 :where(.nr) .kern + .lead { margin-top: 0.75rem; }
 /* an open area shows its counts inside */

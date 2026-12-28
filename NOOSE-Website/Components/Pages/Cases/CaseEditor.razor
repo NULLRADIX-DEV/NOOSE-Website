@@ -56,6 +56,7 @@
     public string DraftPrefix => "vorgang";
     public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => CaseSections.All;
     public string NameLabel => "Titel";
+    public Scene Picture => Scenes.Figure("klammer");
 
     // renamed labels apply
     private static IReadOnlyList<(string Key, string Label)> Statuses

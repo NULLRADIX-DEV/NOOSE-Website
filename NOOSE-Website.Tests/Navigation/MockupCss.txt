@@ -336,6 +336,7 @@ button.lab { border: 0; cursor: pointer; }
     .werte a { font-size: 0.8125rem; }
     .zeile .kurz { display: block; grid-column: 1 / -1; margin-top: 0.25rem; color: var(--near); font-size: 1rem; line-height: 1.5; }
     .fakten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fakten dt { letter-spacing: 0.08em; }
     .start h1 { font-size: clamp(2.75rem, 14vw, 4rem); }
     .gruppe:not(.hoch):has(.noten) { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding: 0.75rem 0; }
     .lab.neben:not(.aktiv) { display: none; }

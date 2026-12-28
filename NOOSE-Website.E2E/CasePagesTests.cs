@@ -1,3 +1,5 @@
+using Microsoft.Playwright;
+
 namespace NOOSE_Website.E2E;
 
 /// <summary>The rebuilt case list, record and editor on the demo data.</summary>
@@ -35,6 +37,37 @@ public sealed class CasePagesTests(E2EFixture fixture)
 
     [E2EFact]
     public Task The_record_leads_through_its_overview_and_sections() => Walk.RecordAsync(fixture);
+
+    [E2ETheory]
+    [InlineData(1000)]
+    [InlineData(1600)]
+    public async Task Names_around_the_network_leave_the_text_and_each_other_free(int width)
+    {
+        var page = await fixture.NewPageAsync(width, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/vorgaenge");
+            await page.Locator("#inhalt .zeilen a.zeile").Filter(new() { HasText = Name }).ClickAsync();
+            await Assertions.Expect(page.Locator("#inhalt [data-geladen='true']")).ToHaveCountAsync(1, new() { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#labels .lab").First).ToBeAttachedAsync(new() { Timeout = 15_000 });
+
+            var clashes = await page.EvaluateAsync<string[]>("""
+                () => {
+                    const text = document.querySelector('#inhalt').getBoundingClientRect().right;
+                    const names = [...document.querySelectorAll('#labels .lab')].map(e => ({ name: e.textContent, box: e.getBoundingClientRect() })).filter(n => n.box.width);
+                    const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+                    const found = names.filter(n => n.box.left < text - 1 || n.box.right > innerWidth + 1).map(n => 'outside: ' + n.name);
+                    names.forEach((a, i) => names.slice(i + 1).forEach(b => { if (meet(a.box, b.box)) found.push(a.name + ' / ' + b.name); }));
+                    return names.length ? found : ['no name shown'];
+                }
+                """);
+            Assert.Empty(clashes);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
 
     [E2ETheory]
     [InlineData(false)]

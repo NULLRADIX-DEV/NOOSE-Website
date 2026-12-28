@@ -33,6 +33,9 @@ public interface IRecordEditorKind<TInput, TField> where TInput : class, ICleara
 
     string NameLabel => "Name";
 
+    /// <summary>What the stage draws beside the form.</summary>
+    Scene Picture => Scenes.Figure("gruppe");
+
     string NameOf(TInput input);
 
     void SetName(TInput input, string value);

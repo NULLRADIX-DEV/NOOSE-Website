@@ -105,6 +105,28 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
     return element;
 }
 
+// names around the network stay on the stage and off each other, the chosen one goes first
+function settle(names, from, to, middle, chosen) {
+    const outside = ({ left, right }) => left < from || right > to;
+    for (const name of names) {
+        // no room beside its knot: above or below
+        if (!outside(name.getBoundingClientRect())) continue;
+        const up = parseFloat(name.style.top) < middle;
+        name.className = name.className.replace(/ [lr](?= |$)/, up ? ' o' : ' u');
+    }
+    const kept = [];
+    for (const name of [...names].sort((a, b) => (b === names[chosen]) - (a === names[chosen]))) {
+        const { left, right, top, bottom } = name.getBoundingClientRect();
+        if (left === right) continue;
+        const by = right > to ? to - right : left < from ? from - left : 0;
+        if (by) name.style.marginLeft = `${by}px`;
+        const box = { left: left + by, right: right + by, top, bottom };
+        if (kept.some(other => box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom))
+            name.classList.add('still');
+        else kept.push(box);
+    }
+}
+
 // text only, never markup
 function write(tag, text) {
     const element = document.createElement(tag);
@@ -166,7 +188,7 @@ function stageFor(root) {
     function place() {
         if (!drawn) return;
         const { shape } = drawn;
-        const { width, height } = stage.getBoundingClientRect();
+        const { width, height, left: start } = stage.getBoundingClientRect();
         // the network names what is in view
         const texts = shape.namen ? shape.namen(width, height)
             : shape.bild?.failed ? drawn.texts.filter(t => !t.action) : drawn.texts;
@@ -179,6 +201,7 @@ function stageFor(root) {
             const side = narrow ? text.side.replace(/ [lr]$/, at[1] < height / 2 ? ' o' : ' u') : text.side;
             return label({ ...text, side }, at, i === shape.current);
         }));
+        if (shape.kind === 'netz') return void settle([...labels.children], Math.max(EDGE, start), innerWidth - EDGE, height / 2, shape.current);
         // a long name at the edge moves in instead of being cut
         const moves = [...labels.children].map(element => {
             const { left, right } = element.getBoundingClientRect();

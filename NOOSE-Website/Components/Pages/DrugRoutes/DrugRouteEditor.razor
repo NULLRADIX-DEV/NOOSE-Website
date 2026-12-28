@@ -67,6 +67,7 @@
     public string DraftPrefix => "drogenroute";
     public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => RouteSections.All;
     public string NameLabel => "Bezeichnung";
+    public Scene Picture => Scenes.Figure("wagen");
     public string NewKey => PreFactionId ?? string.Empty;
     public string? NewCancelAddress => PreFactionId is { Length: > 0 } f ? $"/fraktionen/{Uri.EscapeDataString(f)}" : null;
 

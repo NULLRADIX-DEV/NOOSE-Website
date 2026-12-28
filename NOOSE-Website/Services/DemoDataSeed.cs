@@ -490,7 +490,7 @@ internal static class DemoDataSeed
     [
         new("Rancho-Route", "Los Santos Vagos", "Kokain",
             "Kokain kommt per Boot nach Paleto Bay, wird in Sandy Shores gestreckt und über ein Lagerhaus in Rancho in East LS verkauft.",
-            "<p>Die Vagos fahren die Ware nachts in zwei Fahrzeugen, ein Vorausfahrzeug sichert die Strecke ab.</p>",
+            "Die Vagos fahren die Ware nachts in zwei Fahrzeugen, ein Vorausfahrzeug sichert die Strecke ab.",
             [
                 (DrugRouteStationKind.Handover, "Steg in Paleto Bay", "Übernahme vom Boot, meist zwischen 2 und 4 Uhr."),
                 (DrugRouteStationKind.Processing, "Trailer in Sandy Shores", "Strecken und Abpacken in kleine Einheiten."),
