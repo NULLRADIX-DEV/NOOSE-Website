@@ -92,8 +92,19 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/kalender");
             // the figures come with the circuit, a click before is lost
             await Assertions.Expect(page.Locator("#register .wahl b").First).ToBeVisibleAsync(Seen);
-            await page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasTextRegex = new($"^{choice}$") }).ClickAsync();
-            await page.WaitForURLAsync(u => u.Contains(address, StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            var button = page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasTextRegex = new($"^{choice}$") });
+            await button.ClickAsync();
+            try
+            {
+                await page.WaitForURLAsync(u => u.Contains(address, StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 8_000 });
+            }
+            catch (TimeoutException)
+            {
+                // the first click on a cold server went astray in CI; the picture shows where
+                await KeepAsync(page, $"{picture}-verpasst");
+                await button.ClickAsync();
+                await page.WaitForURLAsync(u => u.Contains(address, StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = 15_000 });
+            }
             await Assertions.Expect(page.Locator(shown).First).ToBeVisibleAsync(Seen);
             await StillAsync(page);
             await KeepAsync(page, picture);

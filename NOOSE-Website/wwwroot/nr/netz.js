@@ -746,7 +746,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
     const TOOLS = {
         passen: () => fit(),
         mitte: () => centre(net.focus, 0.9),
-        voll: () => large(!document.documentElement.classList.contains('netz-voll')),
+        voll: () => large(!root.hasAttribute('data-voll')),
         bild: keep,
     };
     on(root, 'click', event => {
@@ -754,7 +754,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         if (net && tool) TOOLS[tool]?.();
     });
     function large(wanted) {
-        document.documentElement.classList.toggle('netz-voll', wanted);
+        root.toggleAttribute('data-voll', wanted);
         // the window alone where the browser knows no full screen
         if (wanted) document.documentElement.requestFullscreen?.().catch(() => { /* ignore */ });
         else if (document.fullscreenElement) document.exitFullscreen().catch(() => { /* ignore */ });
@@ -768,7 +768,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const by = { '+': 1.3, '-': 1 / 1.3 }[event.key];
         if (by) zoom(by, width / 2, height / 2);
         else if (event.key === '0') fit();
-        else if (event.key === 'Escape' && document.documentElement.classList.contains('netz-voll')) large(false);
+        else if (event.key === 'Escape' && root.hasAttribute('data-voll')) large(false);
         else if (event.key === 'Escape' && chosen >= 0) tell('wahl');
         else return;
         event.preventDefault();
@@ -825,7 +825,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             forget();
             measure();
             fit(first);
-            if (!net && !json) document.documentElement.classList.remove('netz-voll');
+            if (!net && !json) root.removeAttribute('data-voll');
             told = '';
         }
         const state = box?.getAttribute('data-stand') ?? '';
@@ -854,7 +854,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         get there() { return !!net; },
         end() {
             end.abort();
-            document.documentElement.classList.remove('netz-voll');
+            root.removeAttribute('data-voll');
             stage.style.touchAction = '';
         },
     };

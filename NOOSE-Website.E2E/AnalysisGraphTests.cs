@@ -74,6 +74,39 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task Names_are_text_and_a_large_net_names_only_the_busiest()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            // id, name, word, outline, ties, signs, created, x, y, group
+            await page.EvaluateAsync("""
+                () => document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({
+                  k: [['a', 'Eins', 'Person', 'kreis', 2, 0, 0, 0, 0, 0], ['b', '<img src=x>', 'Person', 'kreis', 1, 0, 0, 220, 0, 0],
+                    ['c', 'Drei', 'Person', 'kreis', 1, 0, 0, -220, 0, 0]],
+                  f: [[0, 1, 0, 0, ''], [0, 2, 0, 0, '']],
+                }))
+                """);
+            await Assertions.Expect(page.Locator("#labels .lab.knoten").Filter(new LocatorFilterOptions { HasText = "<img src=x>" })).ToHaveCountAsync(1, new() { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#labels img")).ToHaveCountAsync(0);
+
+            await page.EvaluateAsync("""
+                () => document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({
+                  k: Array.from({ length: 500 }, (_, i) => [`p${i}`, `P${i}`, 'Person', 'kreis', 3, 0, 0, i % 25 * 60, Math.floor(i / 25) * 60, 0]),
+                  f: Array.from({ length: 700 }, (_, i) => [i % 500, (i * 7 + 1) % 500, 0, 0, '']),
+                }))
+                """);
+            await page.WaitForFunctionAsync(
+                "() => { const all = [...document.querySelectorAll('#labels .lab.knoten')]; return all.length > 0 && all.length <= 70 && all.every(l => /^P/.test(l.textContent)); }",
+                null, Soon);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task A_deep_link_opens_the_surroundings_of_its_record()
     {
         var page = await OpenAsync("/graph");

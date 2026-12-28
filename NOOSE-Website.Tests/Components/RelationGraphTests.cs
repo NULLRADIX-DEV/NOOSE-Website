@@ -41,13 +41,14 @@ public sealed class RelationGraphTests
         public Stage(GraphData data)
         {
             Context.JSInterop.Mode = JSRuntimeMode.Loose;
-            Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Context.ComponentFactories.AddStub<QuickRecordPicker>();
             Context.Services.AddLogging();
             Context.Services.AddSingleton(Graph);
             Context.Services.AddSingleton(Views);
             Context.Services.AddSingleton(Dialogs);
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
+            // closes the list of services
+            Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Graph.GetGraphAsync(Arg.Any<GraphQuery>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(data);
             Views.GetForAgentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
         }

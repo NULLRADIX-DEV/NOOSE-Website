@@ -870,11 +870,11 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .zeichen dd { color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
 :where(.nr) .zeichen .voll { fill: var(--near); }
 :where(.nr) .zeichen svg { width: 3.25rem; height: 2.5rem; fill: none; stroke: var(--near); stroke-width: 1.5; stroke-linecap: round; }
-html:not(.netz-voll) .netz-voll-aus, html.netz-voll .netz-voll-an { display: none; }
+:where(.nr):not([data-voll]) .netz-voll-aus, :where(.nr)[data-voll] .netz-voll-an { display: none; }
 /* full screen: only the net and its foot */
-html.netz-voll :where(.nr) :is(.kopf, #register, #baum, .leiste, .geist, .hinweise, .netzseite, #ruhe) { visibility: hidden; }
-html.netz-voll .nr #buehne, html.netz-voll .nr .vorn { inset: 0; height: auto; }
-html.netz-voll .nr .netz-fuss { bottom: 0.75rem; left: var(--edge); }
+:where(.nr)[data-voll] :is(.kopf, #register, #baum, .leiste, .geist, .hinweise, .netzseite, #ruhe) { visibility: hidden; }
+:where(.nr)[data-voll] #buehne, :where(.nr)[data-voll] .vorn { inset: 0; height: auto; }
+:where(.nr)[data-voll] .netz-fuss { bottom: 0.75rem; left: var(--edge); }
 @media (min-width: 56.0625rem) {
     :where(.nr) main:has(.netzseite) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--fuss) + 0.25rem); }
     :where(.nr) main:has(.netzseite) .noose-seite-inhalt, :where(.nr) .netzseite { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -890,8 +890,8 @@ html.netz-voll .nr .netz-fuss { bottom: 0.75rem; left: var(--edge); }
     :where(.nr) .netz-griffe { order: -1; justify-content: flex-start; gap: 0 1.25rem; margin-bottom: 0.5rem; }
     :where(.nr) .netz-griffe > :first-child { margin-right: 0; }
     :where(.nr) .netz-griffe .menu div { right: auto; left: 0; }
-    html.netz-voll .nr .netz-fuss { display: block; position: fixed; z-index: 5; right: var(--edge); left: var(--edge); }
-    html.netz-voll .nr .netz-tafel { position: static; background: none; }
+    :where(.nr)[data-voll] .netz-fuss { display: block; position: fixed; z-index: 5; right: var(--edge); left: var(--edge); }
+    :where(.nr)[data-voll] .netz-tafel { position: static; background: none; }
 }
 
 @media print {

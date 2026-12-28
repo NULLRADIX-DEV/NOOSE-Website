@@ -69,7 +69,7 @@
 
     private async Task RemoveAsync(LinkDisplay link)
     {
-        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung lösen?", $"{Node.Designation} und {link.OtherDesignation} hängen danach hier nicht mehr zusammen."))
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung lösen?", $"{Node.Designation} und {link.OtherDesignation} hängen danach hier nicht mehr zusammen.", confirmText: "Lösen"))
         {
             return;
         }
