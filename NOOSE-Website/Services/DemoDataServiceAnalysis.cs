@@ -22,7 +22,8 @@ public partial class DemoDataService
 
     private static async Task<int> SeedAnalysisAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
         => await SeedLogsAsync(db, people, factions, ct) + await SeedFeatureUseAsync(db, ct) + await SeedLoadTimesAsync(db, ct)
-            + await SeedReportFiguresAsync(db, people, factions, ct) + await SeedNetViewAsync(db, factions, ct);
+            + await SeedReportFiguresAsync(db, people, factions, ct) + await SeedNetViewAsync(db, factions, ct)
+            + await SeedSearchesAsync(db, factions, ct) + await SeedConversationsAsync(db, people, factions, ct);
 
     /// <summary>Reports seeded as mere anchors get the figures of the demo records.</summary>
     private static async Task<int> SeedReportFiguresAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
