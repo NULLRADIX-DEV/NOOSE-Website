@@ -176,7 +176,9 @@ public sealed class FibiPagesTests
         Assert.Contains("Abbrechen", Buttons(page));
         progress!.Report("FIBI liest eine Akte …");
         page.WaitForAssertion(() => Assert.StartsWith("FIBI liest eine Akte", page.Find("[data-zeile=denkt] summary").TextContent));
-        Assert.Contains("\"bild\":\"denkt\"", page.Find(".fibi").GetAttribute("data-szene"));
+        Assert.Contains("\"bild\":\"liest\"", page.Find(".fibi").GetAttribute("data-szene"));
+        progress.Report("FIBI hat Person Milo Varga gelesen.");
+        page.WaitForAssertion(() => Assert.Contains("\"namen\":[\"Person Milo Varga\"]", page.Find(".fibi").GetAttribute("data-szene")));
 
         done.SetResult(new NooseiTurn("k", Answer("a", "**Dante** fuhr mit.", new NooseiSource(nameof(Person), "d", "Dante Okafor"), new NooseiSource(nameof(Person), "m", "Milo Varga")), Plenty, 1240, false));
         await asking;

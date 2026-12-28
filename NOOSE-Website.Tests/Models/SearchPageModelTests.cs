@@ -221,10 +221,12 @@ public sealed class SearchPageModelTests
     {
         var script = File.ReadAllText(Path.Combine(Folder(), "such-bilder.js"));
         var known = Regex.Match(script, @"export const SUCHE = \{(?<names>[^}]*)\}").Groups["names"].Value
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Concat(Regex.Matches(File.ReadAllText(Path.Combine(Folder(), "fibi-bilder.js")), @"(\w+): step\('").Select(m => m.Groups[1].Value));
 
         Assert.Equal(SearchScenes.Pictures.Order(StringComparer.Ordinal), known.Order(StringComparer.Ordinal));
         Assert.Contains("...SUCHE", File.ReadAllText(Path.Combine(Folder(), "buehne.js")));
+        Assert.Contains("...FIBI", File.ReadAllText(Path.Combine(Folder(), "buehne.js")));
     }
 
     [Fact]
@@ -247,12 +249,30 @@ public sealed class SearchPageModelTests
     }
 
     [Fact]
-    public void Thinking_draws_no_more_records_than_fit()
+    public void At_work_every_step_has_a_picture_and_names_no_more_records_than_fit()
     {
-        var data = Drawn(SearchScenes.Thinking(3, 40)).GetProperty("data");
+        var data = Drawn(SearchScenes.Working(FibiPhase.Reading, 3, [new string('a', 90), "B", "C", "D", "E"])).GetProperty("data");
 
-        Assert.Equal(SearchScenes.ReadLimit, data.GetProperty("gelesen").GetInt32());
+        Assert.Equal(["" + new string('a', 40) + "…", "B", "C"], data.GetProperty("namen").EnumerateArray().Select(n => n.GetString()));
         Assert.Equal(3, data.GetProperty("takt").GetInt32());
-        Assert.Equal(0, Drawn(SearchScenes.Thinking(0, -1)).GetProperty("data").GetProperty("gelesen").GetInt32());
+        var drawn = Enum.GetValues<FibiPhase>().Select(p => Drawn(SearchScenes.Working(p, 0, [])).GetProperty("data").GetProperty("bild").GetString()!).ToList();
+        Assert.Equal(4, drawn.Distinct().Count());
+        Assert.Subset(SearchScenes.Pictures.ToHashSet(), drawn.ToHashSet());
     }
+
+    [Theory]
+    [InlineData("FIBI arbeitet …", 0, FibiPhase.Thinking)]
+    [InlineData("FIBI durchsucht die Akten …", 0, FibiPhase.Searching)]
+    [InlineData("FIBI verfolgt Verbindungen …", 3, FibiPhase.Searching)]
+    [InlineData("FIBI liest eine Akte …", 1, FibiPhase.Reading)]
+    [InlineData("FIBI hat Person Milo Varga gelesen.", 2, FibiPhase.Reading)]
+    [InlineData("FIBI bereitet eine Aufgabe vor …", 0, FibiPhase.Writing)]
+    [InlineData("FIBI liest eine Akte …", 4, FibiPhase.Thinking)]
+    [InlineData("FIBI hat Person Milo Varga gelesen.", 9, FibiPhase.Writing)]
+    public void The_picture_follows_the_last_step(string step, int quiet, FibiPhase phase) => Assert.Equal(phase, FibiWords.Phase(step, quiet));
+
+    [Fact]
+    public void Only_records_the_steps_name_are_shown_the_newest_first()
+        => Assert.Equal(["Fraktion Hafenring", "Person Milo Varga"], FibiWords.Read(
+            ["FIBI arbeitet …", "FIBI liest eine Akte …", "FIBI hat Person Milo Varga gelesen.", "FIBI hat Fraktion Hafenring gelesen.", "FIBI hat Fraktion Hafenring gelesen."]));
 }

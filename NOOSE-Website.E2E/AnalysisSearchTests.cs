@@ -214,6 +214,37 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
         }
     }
 
+    // the demo account may not ask, so the page is told what a running answer would tell it
+    private static Task WorkAsync(IPage page, string picture)
+        => page.EvaluateAsync("""
+            picture => document.querySelector('#inhalt .fibi').setAttribute('data-szene', JSON.stringify({ kind: 'statistik', data: { bild: picture, takt: 0, namen: ['Person <b>X</b>', 'Fraktion Y'] } }))
+            """, picture);
+
+    [E2ETheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task At_work_every_step_has_a_picture_of_its_own(bool phone)
+    {
+        var page = phone ? await fixture.NewPhonePageAsync(390, 844) : await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/ki-assistent");
+            await Assertions.Expect(page.Locator("#inhalt .frageleiste")).ToContainTextAsync("In deiner Rolle", Told);
+            await HideNoticeAsync(page);
+            foreach (var picture in new[] { "denkt", "sucht", "liest", "schreibt" })
+            {
+                await WorkAsync(page, picture);
+                // names are text
+                await Assertions.Expect(page.Locator("#labels .lab").First).ToHaveTextAsync("Person <b>X</b>", new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+                await KeepAsync(page, $"{(phone ? "handy-" : "")}fibi-{picture}");
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     // ---- phone ----
 
     [E2EFact]

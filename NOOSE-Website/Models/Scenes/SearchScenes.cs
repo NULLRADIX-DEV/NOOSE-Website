@@ -36,17 +36,29 @@ using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Models.Scenes;
 
-/// <summary>Pictures of the search and of FIBI; such-bilder.js draws them.</summary>
+/// <summary>What FIBI is at; each has a picture of its own.</summary>
+public enum FibiPhase
+{
+    Thinking,
+    Searching,
+    Reading,
+    Writing,
+}
+
+/// <summary>Pictures of the search and of FIBI; such-bilder.js and fibi-bilder.js draw them.</summary>
 public static class SearchScenes
 {
     /// <summary>Names the script must know.</summary>
-    public static readonly IReadOnlyList<string> Pictures = ["spur", "verweht", "denkt"];
+    public static readonly IReadOnlyList<string> Pictures = ["spur", "verweht", "denkt", "sucht", "liest", "schreibt"];
 
     /// <summary>Longest text written in grains.</summary>
     public const int WordLimit = 42;
 
-    /// <summary>Records drawn beside the writing.</summary>
-    public const int ReadLimit = 7;
+    /// <summary>Names of read records at the foot of the picture.</summary>
+    public const int ReadLimit = 3;
+
+    // longer names would leave the stage
+    private const int NameLimit = 40;
 
     // entries that are a text of their own
     private static readonly HashSet<string> Papers = new(StringComparer.Ordinal)
@@ -78,15 +90,21 @@ public static class SearchScenes
     /// <summary>The searched words blow away.</summary>
     public static Scene Scattered(string? words) => Word("verweht", words);
 
-    /// <summary>A page is being written while records feed it.</summary>
+    /// <summary>FIBI at work: a flock searches, a page is read, thoughts take shape, lines are written.</summary>
     /// <param name="beat">Any change keeps the picture moving.</param>
-    /// <param name="read">Steps taken so far.</param>
-    public static Scene Thinking(int beat, int read)
+    /// <param name="read">Records opened so far, the newest first, as the list of steps names them.</param>
+    public static Scene Working(FibiPhase phase, int beat, IReadOnlyList<string> read)
         => new("statistik", new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["bild"] = "denkt",
+            ["bild"] = phase switch
+            {
+                FibiPhase.Searching => "sucht",
+                FibiPhase.Reading => "liest",
+                FibiPhase.Writing => "schreibt",
+                _ => "denkt",
+            },
             ["takt"] = beat,
-            ["gelesen"] = Math.Clamp(read, 0, ReadLimit),
+            ["namen"] = read.Take(ReadLimit).Select(n => Short(n, NameLimit)).ToList(),
         });
 
     /// <summary>What an entry of a search category looks like.</summary>
@@ -121,11 +139,10 @@ public static class SearchScenes
         {
             return Scenes.Figure("lupe");
         }
-        if (text.Length > WordLimit)
-        {
-            // whole signs only
-            text = text[..(char.IsHighSurrogate(text[WordLimit - 1]) ? WordLimit - 1 : WordLimit)].TrimEnd() + "…";
-        }
-        return new Scene("statistik", new Dictionary<string, object?>(StringComparer.Ordinal) { ["bild"] = picture, ["wort"] = text });
+        return new Scene("statistik", new Dictionary<string, object?>(StringComparer.Ordinal) { ["bild"] = picture, ["wort"] = Short(text, WordLimit) });
     }
+
+    // whole signs only
+    private static string Short(string text, int limit)
+        => text.Length <= limit ? text : text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)].TrimEnd() + "…";
 }

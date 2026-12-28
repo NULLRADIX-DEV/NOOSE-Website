@@ -246,6 +246,8 @@
     private bool _busy;
     private bool _loaded;
     private int _elapsed;
+    // second of the last step
+    private int _stepAt;
     private CancellationTokenSource? _cts;
     private LlmQuotaStatus? _quota;
     private bool _gifted;
@@ -270,8 +272,8 @@
         : _isPartner ? "FIBI beantwortet hier nur Rechtsfragen und kann sich irren."
         : "FIBI kann sich irren, prüf die Quellen. Mit @ nennst du eine Akte.";
 
-    // the records behind the last answer, else the writing
-    private Scene Picture => _busy ? SearchScenes.Thinking(_elapsed / Beat, _steps.Count - 1)
+    // the work, the records behind the last answer, else the writing
+    private Scene Picture => _busy ? SearchScenes.Working(FibiWords.Phase(_steps[^1], _elapsed - _stepAt), _elapsed / Beat, FibiWords.Read(_steps))
         : _messages.LastOrDefault() is { FromUser: false, Sources.Count: > 1 } last
             ? Scenes.Web(last.Sources.Take(RecordEntries.DrawnLimit).Select(s => (s.Name, SearchNavigation.For(s.Type, s.Id))).ToList(), -1)
             : Scenes.Figure("schrift");
@@ -560,7 +562,7 @@
     {
         _busy = true;
         (_trouble, _unanswered, _note) = (null, null, null);
-        _elapsed = 0;
+        (_elapsed, _stepAt) = (0, 0);
         _steps.Clear();
         _steps.Add("FIBI arbeitet …");
 
@@ -570,6 +572,7 @@
             if (_steps.Count == 0 || !string.Equals(_steps[^1], step, StringComparison.Ordinal))
             {
                 _steps.Add(step);
+                _stepAt = _elapsed;
                 InvokeAsync(StateHasChanged);
             }
         });

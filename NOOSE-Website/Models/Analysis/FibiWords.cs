@@ -1,5 +1,6 @@
 using NOOSE_Website.Models.Llm;
 using NOOSE_Website.Models.Nr;
+using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Navigation.Shell;
 using NOOSE_Website.Services;
 
@@ -74,6 +75,40 @@ public static class FibiWords
         var times = NumberWords.Of(tool.Count);
         return $"{tool.Label}, {times}{(char.IsDigit(times[0]) ? "-mal" : "mal")}";
     }
+
+    // seconds a step stays in the picture, and until the answer takes shape
+    private const int StepSeconds = 4;
+    private const int ThinkSeconds = 9;
+
+    private const string ReadStart = "FIBI hat ";
+    private const string ReadEnd = " gelesen.";
+
+    /// <summary>What FIBI is at, as far as its last step tells; no news for a while means it writes.</summary>
+    /// <param name="step">The last line of the step list.</param>
+    /// <param name="quiet">Seconds since that step.</param>
+    public static FibiPhase Phase(string step, int quiet)
+    {
+        if (quiet >= ThinkSeconds)
+        {
+            return FibiPhase.Writing;
+        }
+        if (quiet >= StepSeconds || step.StartsWith("FIBI arbeitet", StringComparison.Ordinal))
+        {
+            return FibiPhase.Thinking;
+        }
+        return step.Contains(" liest ", StringComparison.Ordinal) || ReadName(step) is not null ? FibiPhase.Reading
+            : step.Contains(" bereitet ", StringComparison.Ordinal) ? FibiPhase.Writing
+            : FibiPhase.Searching;
+    }
+
+    /// <summary>Records the steps name as read, the newest first.</summary>
+    public static IReadOnlyList<string> Read(IReadOnlyList<string> steps) => steps.Select(ReadName).OfType<string>().Reverse().Distinct(StringComparer.Ordinal).ToList();
+
+    // "FIBI hat Person Milo Varga gelesen."
+    private static string? ReadName(string step)
+        => step.StartsWith(ReadStart, StringComparison.Ordinal) && step.EndsWith(ReadEnd, StringComparison.Ordinal) && step.Length > ReadStart.Length + ReadEnd.Length
+            ? step[ReadStart.Length..^ReadEnd.Length]
+            : null;
 
     /// <summary>What the reader has to know about an answer, sentence by sentence.</summary>
     public static IReadOnlyList<string> Caveats(NooseiChatMessage answer)
