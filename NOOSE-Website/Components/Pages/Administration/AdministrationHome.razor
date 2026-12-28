@@ -1,98 +1,132 @@
-@* One section of the Administration workspace per address; its own section rail lists them, the page shows exactly one. *@
+@* The Administration workspace: every section is a page of its own under one address. *@
 @page "/administration"
 @page "/administration/{Slug}"
 @attribute [Authorize(Policy = Policies.AdministrationWorkspace)]
 @using NOOSE_Website.Components.Pages.Administration.Shared
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Components.Workspace.Nr
+@using NOOSE_Website.Data.Entities.Administration
+@using NOOSE_Website.Models.Workspace
 @using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Administration
+@implements IDisposable
+@inject NavBadgeState Badges
 
 <PageTitle>@(_section?.Label ?? "Administration") · FIB</PageTitle>
 
-@if (_section is null)
+@if (_user is { } user)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Diesen Bereich gibt es in der Administration nicht.</MudAlert>
-}
-else if (_user is not null)
-{
-    <PageHeader Icon="@_section.Icon" Title="@_section.Label" Subtitle="@($"Administration Division · {_section.Group}")"
-                HelpNavKey="@_section.HelpKey" />
-
-    <AdministrationSectionNav Current="_section">
-    @switch (_section.Slug)
+    var blocks = WorkspaceSide.Blocks(Slug, Badges.Count(ChatBadge));
+    @if (_section is null)
     {
-        case "":
-            <AdministrationOverviewPanel User="_user" @key="_section.Slug" />
-            break;
-        case AdministrationChatRules.Slug:
-            <AdministrationChatPanel User="_user" @key="_section.Slug" />
-            break;
-        case "informationen":
-            <AdministrationInfoPanel User="_user" @key="_section.Slug" />
-            break;
-        case "agents":
-            <AdministrationMembersPanel User="_user" @key="_section.Slug" />
-            break;
-        case "beziehungen":
-            <RelationshipsPanel User="_user" @key="_section.Slug" />
-            break;
-        case "sicherheitspruefungen":
-            <SecurityChecksPanel User="_user" @key="_section.Slug" />
-            break;
-        case "beurteilungen":
-            <EvaluationOverviewPanel User="_user" @key="_section.Slug" />
-            break;
-        case "befoerderungen":
-            <PromotionOverviewPanel User="_user" @key="_section.Slug" />
-            break;
-        case "versetzungen":
-            <TransfersPanel User="_user" @key="_section.Slug" />
-            break;
-        case "auszeichnungen":
-            <DecorationProposalsPanel User="_user" @key="_section.Slug" />
-            break;
-        case "dienstzeugnisse":
-            <ServiceReferencesPanel User="_user" @key="_section.Slug" />
-            break;
-        case "schusswaffengebrauch":
-            <NOOSE_Website.Components.Pages.Firearm.FirearmUsePage Embedded="true" @key="_section.Slug" />
-            break;
-        case "ermittlungsverfahren":
-            <DisciplinaryListPanel User="_user" Closed="false" @key="_section.Slug" />
-            break;
-        case "verfuegungen":
-            <DisciplinaryListPanel User="_user" Closed="true" @key="_section.Slug" />
-            break;
-        case "presse":
-            <PressPanel @key="_section.Slug" />
-            break;
-        case "parlament":
-            <ParliamentPanel User="_user" @key="_section.Slug" />
-            break;
-        case "buergertickets":
-            <NOOSE_Website.Components.Pages.Tickets.TicketsInbox Embedded="true" @key="_section.Slug" />
-            break;
-        case "zeitstrahl":
-            <TimelinePanel EntityType="@WorkspaceType" EntityId="@WorkspaceId" User="_user" @key="_section.Slug" />
-            break;
-        case "wiedervorlagen":
-            <FollowupPanel EntityType="@WorkspaceType" EntityId="@WorkspaceId" User="_user" @key="_section.Slug" />
-            break;
-        case "kommentare":
-            <CommentPanel EntityType="@WorkspaceType" EntityId="@WorkspaceId" User="_user" @key="_section.Slug" />
-            break;
+        <StaffSide Blocks="blocks" Column="true" />
+        <section class="kapitel start seite">
+            <p class="lead" role="alert">Diesen Bereich gibt es in der Administration nicht.</p>
+            <p class="weiter"><a href="@AdministrationSections.Root">Zur Übersicht</a></p>
+        </section>
     }
-    </AdministrationSectionNav>
+    else
+    {
+        var link = new SectionLink(_section.Slug, _section.Label, _section.Group, WorkspaceWords.Question(_section.Slug), AdministrationSections.Route(_section));
+        @switch (_section.Slug)
+        {
+            case "":
+                <WorkspaceOverview User="user" Blocks="blocks" />
+                break;
+            case "informationen":
+                <WorkspaceInfo User="user" Link="link" Blocks="blocks" />
+                break;
+            case "agents":
+                <MemberList User="user" Link="link" Blocks="blocks" />
+                break;
+            case "beziehungen":
+                <RelationshipList User="user" Link="link" Blocks="blocks" />
+                break;
+            case "sicherheitspruefungen":
+                <SecurityCheckList User="user" Link="link" Blocks="blocks" />
+                break;
+            case "beurteilungen":
+                <EvaluationList User="user" Link="link" Blocks="blocks" />
+                break;
+            case "befoerderungen":
+                <PromotionList User="user" Link="link" Blocks="blocks" />
+                break;
+            case "versetzungen":
+                <TransferList @key="Request" User="user" Link="link" Blocks="blocks" Open="@Request" />
+                break;
+            case "auszeichnungen":
+                <ProposalList @key="Proposal" User="user" Link="link" Blocks="blocks" Open="@Proposal" />
+                break;
+            case "dienstzeugnisse":
+                <ReferenceList User="user" Link="link" Blocks="blocks" />
+                break;
+            case "ermittlungsverfahren":
+                <ProceedingList @key="_section.Slug" User="user" Link="link" Blocks="blocks" Closed="false" />
+                break;
+            case "verfuegungen":
+                <ProceedingList @key="_section.Slug" User="user" Link="link" Blocks="blocks" Closed="true" />
+                break;
+            case "parlament":
+                <InquiryList User="user" Title="@link.Question" Blocks="blocks" />
+                break;
+            default:
+                <StaffSide Blocks="blocks" Column="true" />
+                @switch (_section.Slug)
+                {
+                    case "zeitstrahl":
+                        <TimelinePanel Section="link" EntityType="@WorkspaceType" EntityId="@AdministrationWorkspace.SingletonId" User="user" />
+                        break;
+                    case "wiedervorlagen":
+                        <FollowupPanel Section="link" EntityType="@WorkspaceType" EntityId="@AdministrationWorkspace.SingletonId" User="user" />
+                        break;
+                    case "kommentare":
+                        <CommentPanel Section="link" EntityType="@WorkspaceType" EntityId="@AdministrationWorkspace.SingletonId" User="user" />
+                        break;
+                    default:
+                        @* these bring their content, the page the question *@
+                        <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Picture(link.Slug)">
+                            @switch (link.Slug)
+                            {
+                                case AdministrationChatRules.Slug:
+                                    <AdministrationChatPanel User="user" />
+                                    break;
+                                case "schusswaffengebrauch":
+                                    <NOOSE_Website.Components.Pages.Firearm.FirearmUsePage Embedded="true" />
+                                    break;
+                                case "presse":
+                                    <PressPanel />
+                                    break;
+                                case "buergertickets":
+                                    <NOOSE_Website.Components.Pages.Tickets.TicketsInbox Embedded="true" />
+                                    break;
+                            }
+                        </SectionPage>
+                        break;
+                }
+                break;
+        }
+    }
 }
 
 @code {
     [Parameter] public string? Slug { get; set; }
+
+    /// <summary>One transfer request in full.</summary>
+    [SupplyParameterFromQuery(Name = "antrag")] public string? Request { get; set; }
+
+    /// <summary>One proposal for a decoration in full.</summary>
+    [SupplyParameterFromQuery(Name = "vorschlag")] public string? Proposal { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private const string WorkspaceType = nameof(NOOSE_Website.Data.Entities.Administration.AdministrationWorkspace);
-    private const string WorkspaceId = NOOSE_Website.Data.Entities.Administration.AdministrationWorkspace.SingletonId;
+    private const string ChatBadge = "administration-chat";
+    private const string WorkspaceType = nameof(AdministrationWorkspace);
 
     private ClaimsPrincipal? _user;
     private AdministrationSections.Section? _section;
+
+    protected override void OnInitialized() => Badges.Changed += OnBadges;
 
     // both routes share this instance, so the section follows the parameter
     protected override async Task OnParametersSetAsync()
@@ -100,4 +134,16 @@ else if (_user is not null)
         _user ??= (await AuthStateTask).User;
         _section = AdministrationSections.BySlug(Slug);
     }
+
+    private static Scene Picture(string slug) => Scenes.Figure(slug switch
+    {
+        "schusswaffengebrauch" => "waffe",
+        "presse" => "schrift",
+        "buergertickets" => "umschlag",
+        _ => "gruppe",
+    });
+
+    private void OnBadges() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Badges.Changed -= OnBadges;
 }

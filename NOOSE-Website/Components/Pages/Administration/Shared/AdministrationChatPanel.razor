@@ -8,32 +8,29 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudStack Spacing="2">
-    <Talk Lines="@(_load ? null : _entries.Select(Line).ToList())" Label="Chat der Administration" Empty="Noch keine Nachrichten, beginne den Chat." Among="true"
+<Talk Lines="@(_load ? null : _entries.Select(Line).ToList())" Label="Chat der Administration" Empty="Noch keine Nachrichten, beginne den Chat."
           FirstNew="@FirstNewId" NewWord="Neu seit deinem letzten Besuch" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync">
-        <Body Context="line">
-            @if (_entries.FirstOrDefault(e => e.Msg.Id == line.Id) is { } entry)
-            {
-                <MentionText Segments="entry.Segments" />
-            }
-        </Body>
-        <Tools Context="line">
-            <button type="button" class="leise" aria-label="Nachricht zurückziehen" @onclick="() => DeleteAsync(_entries.First(e => e.Msg.Id == line.Id).Msg)">Zurückziehen</button>
-        </Tools>
-    </Talk>
+    <Body Context="line">
+        @if (_entries.FirstOrDefault(e => e.Msg.Id == line.Id) is { } entry)
+        {
+            <MentionText Segments="entry.Segments" />
+        }
+    </Body>
+    <Tools Context="line">
+        <button type="button" class="leise" aria-label="Nachricht zurückziehen" @onclick="() => DeleteAsync(_entries.First(e => e.Msg.Id == line.Id).Msg)">Zurückziehen</button>
+    </Tools>
+</Talk>
 
-    @if (_mayPost)
-    {
+@if (_mayPost)
+{
+    <div class="schreiben">
         <div>
-            <MentionInput @ref="_input" @bind-Text="_text" Placeholder="@Placeholder" OnSubmit="SendAsync"
-                          DraftKey="administration-chat" />
-            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-1">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                           OnClick="SendAsync" Disabled="@(_sends || string.IsNullOrWhiteSpace(_text))">Senden</MudButton>
-            </MudStack>
+            <label class="visually-hidden" for="administration-nachricht">Deine Nachricht</label>
+            <MentionInput @ref="_input" @bind-Text="_text" InputId="administration-nachricht" Placeholder="@Placeholder" OnSubmit="SendAsync" DraftKey="administration-chat" />
         </div>
-    }
-</MudStack>
+        <button type="button" class="knopf" disabled="@(_sends || string.IsNullOrWhiteSpace(_text))" @onclick="SendAsync">Senden</button>
+    </div>
+}
 
 @code {
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;

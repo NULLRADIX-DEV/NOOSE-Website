@@ -1,153 +1,128 @@
 @* One parliamentary inquiry: the Administration assigns and answers it; parliament reads the released answer. *@
 @page "/administration/parlament/{Id}"
 @page "/parlament/{Id}"
+@using NOOSE_Website.Components.Recruiting.Nr
 @using NOOSE_Website.Data.Entities.Administration
 @using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Models.Workspace
 @using NOOSE_Website.Services.Administration
 @inject IParliamentService Parliament
 @inject IDialogService DialogService
-@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 @implements IDisposable
 
 <PageTitle>@(_view?.Row.CaseNumber ?? "Anfrage") · FIB</PageTitle>
 
+<RecordSide Links="_links" Active="@Section.Slug" />
+<SectionScroll Shown="@Section.Slug" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <ListLoading />
 }
-else if (_view is null)
+else if (_view is not { } view)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Anfrage nicht gefunden oder nicht einsehbar.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_partner ? "Diese Anfrage gibt es nicht, oder Sie dürfen sie nicht sehen." : "Diese Anfrage gibt es nicht, oder du darfst sie nicht sehen.")</p>
+        <p class="weiter"><a href="@(_partner ? "/parlament" : "/dashboard")">@(_partner ? "Alle Anfragen" : "Zum Dashboard")</a></p>
+    </section>
+}
+else if (Section.Slug == InquiryPage.Notes)
+{
+    <CommentPanel Section="Section" Notices="Whose" EntityType="@nameof(ParliamentaryInquiry)" EntityId="@view.Row.Id" User="_user" />
+}
+else if (Section.Slug == InquiryPage.Reminders)
+{
+    <FollowupPanel Section="Section" Notices="Whose" EntityType="@nameof(ParliamentaryInquiry)" EntityId="@view.Row.Id" User="_user" />
 }
 else
 {
-    var row = _view.Row;
-    var open = row.Status is ParliamentaryInquiryStatus.Received or ParliamentaryInquiryStatus.InProgress;
-    var overdue = open && row.DueAt < DateTime.UtcNow;
-    <RecordHead Kind="Parlamentsanfrage" Title="@row.Title" CaseNumber="@row.CaseNumber"
-                Stripe="@(overdue ? "noose-karte-fehler" : open ? "noose-karte-warnung" : "noose-karte-erfolg")">
-        <Picture>
-            <MudIcon Icon="@Icons.Material.Filled.AccountBalance" />
-        </Picture>
-        <Markers>
-            <MudChip T="string" Size="Size.Small" Color="@AdministrationDisplay.Color(row.Status)" Variant="Variant.Outlined" Class="ma-0">
-                @AdministrationDisplay.Name(row.Status)
-            </MudChip>
-            @if (overdue)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0"
-                         Icon="@Icons.Material.Filled.Schedule">Frist überschritten</MudChip>
-            }
-        </Markers>
-        <Actions>
-            @if (_view.MayAnswer && open)
-            {
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Undo" Class="noose-schmal-aus"
-                           OnClick="WithdrawAsync" Disabled="_reloads">Zurückziehen</MudButton>
-                <HeaderMenu>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Undo" OnClick="WithdrawAsync" Disabled="_reloads">Zurückziehen</MudMenuItem>
-                </HeaderMenu>
-            }
-        </Actions>
-        <Facts>
-            <RecordFact Label="Eingang" Icon="@Icons.Material.Filled.Inbox">
-                <span>@row.ReceivedAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
-            </RecordFact>
-            <RecordFact Label="Frist" Icon="@Icons.Material.Filled.Event" IconColour="@(overdue ? Color.Error : Color.Default)">
-                <span>@row.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
-            </RecordFact>
-            @if (!string.IsNullOrWhiteSpace(row.SubmitterName))
-            {
-                <RecordFact Label="@(row.FromParliament ? "Gestellt von" : "Erfasst von")" Icon="@Icons.Material.Filled.Person">
-                    <span>@row.SubmitterName</span>
-                </RecordFact>
-            }
-            @if (!_partner)
-            {
-                <RecordFact Label="Bearbeitet von" Icon="@Icons.Material.Filled.AssignmentInd">
-                    <span><AgentLink Id="@row.AssignedToId" Name="@(_view.AssignedToName ?? "niemand")" /></span>
-                </RecordFact>
-            }
-        </Facts>
-    </RecordHead>
-
-    <div class="noose-karte-stapel mb-4">
-        <section class="noose-karte">
-            <RecordTextBlock Label="Anfrage" Icon="@Icons.Material.Filled.QuestionAnswer" Text="@row.Question" />
-        </section>
-
-        @if (_view.MayAnswer && open)
+    var row = view.Row;
+    var writes = view.MayAnswer && WorkspaceRows.Running(row.Status);
+    var hasAnswer = writes || !string.IsNullOrWhiteSpace(row.Answer);
+    var asked = !hasAnswer || !_answers;
+    <section class="kapitel start seite verfahren" id="kapitel-anfrage" data-k="0"
+             data-szene="@WorkspaceScenes.Dome(row.ReceivedAt, row.DueAt, row.Status == ParliamentaryInquiryStatus.Answered, DateTime.UtcNow).ToAttribute()">
+        <h1 class="mittel @(row.Title.Length > 44 ? "lang" : null)">@row.Title</h1>
+        <p class="alias">@($"Parlamentarische Anfrage {row.CaseNumber}")</p>
+        <ApplicationCourseBar Label="Stand der Anfrage" Steps="InquiryPage.Course(row)" />
+        <p class="kern">@InquiryPage.Sentence(row, _partner, DateTime.UtcNow)</p>
+        <FactGrid Facts="InquiryPage.Facts(view, _partner, DateTime.UtcNow)" />
+        @if (hasAnswer)
         {
-            <section class="noose-karte noose-karte-akzent">
-                <MudStack Spacing="2">
-                    <SectionHeader Title="Antwort vorbereiten" Icon="@Icons.Material.Filled.Edit">
-                        <Actions>
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PersonAdd"
-                                       OnClick="AssignMeAsync" Disabled="_reloads">Übernehmen</MudButton>
-                        </Actions>
-                    </SectionHeader>
-                    <TextDraft @ref="_draft" DraftKey="@($"parlament:{Id}:antwort")" OnRestore="@(t => _answer = t)">
-                        <MudTextField @bind-Value="_answer" Label="Antwort" Variant="Variant.Outlined" Lines="8"
-                                      MaxLength="@ParliamentRules.MaxTextLength" Immediate="true" />
-                    </TextDraft>
-                    <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd" Wrap="Wrap.Wrap">
-                        <MudButton Variant="Variant.Outlined" OnClick="@(() => AnswerAsync(false))" Disabled="@(_saves || _reloads)">Entwurf speichern</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                                   OnClick="@(() => AnswerAsync(true))" Disabled="@(_saves || _reloads || string.IsNullOrWhiteSpace(_answer))">
-                            Antwort freigeben
-                        </MudButton>
-                    </MudStack>
-                </MudStack>
-            </section>
+            <div class="sichten" role="tablist" aria-label="Anfrage und Antwort">
+                <button type="button" role="tab" id="teil-frage" aria-controls="frage" aria-selected="@(asked ? "true" : "false")" @onclick="() => _answers = false"><span data-name="Frage">Frage</span></button>
+                <button type="button" role="tab" id="teil-antwort" aria-controls="antwort" aria-selected="@(asked ? "false" : "true")" @onclick="() => _answers = true"><span data-name="Antwort">Antwort</span></button>
+            </div>
         }
-        else if (!string.IsNullOrWhiteSpace(row.Answer))
+        <div class="lesen verfahrenstext" id="frage" role="@(hasAnswer ? "tabpanel" : null)" aria-labelledby="@(hasAnswer ? "teil-frage" : null)" hidden="@(!asked)" tabindex="0">
+            <MentionDisplay Text="@row.Question" />
+        </div>
+        @if (hasAnswer)
         {
-            <section class="noose-karte noose-karte-erfolg">
-                <RecordTextBlock Label="Antwort" Icon="@Icons.Material.Filled.Reply" Text="@row.Answer" />
-                @if (row.AnsweredAt is { } at)
+            @* stays alive: what is half written survives a look at the question *@
+            <div id="antwort" role="tabpanel" aria-labelledby="teil-antwort" hidden="@asked">
+                @if (writes)
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Beantwortet am @at.ToLocalTime().ToString("dd.MM.yyyy")@(row.AnsweredByName is { } by ? $" von {by}" : "")
-                    </MudText>
+                    <TextDraft @ref="_draft" DraftKey="@($"parlament:{Id}:antwort")" OnRestore="@(t => _answer = t)">
+                        <MudTextField @bind-Value="_answer" Label="Antwort" Variant="Variant.Outlined" Lines="7" MaxLength="@ParliamentRules.MaxTextLength" Immediate="true" />
+                    </TextDraft>
                 }
-            </section>
+                else
+                {
+                    <div class="lesen verfahrenstext" tabindex="0"><MentionDisplay Text="@row.Answer" /></div>
+                    @if (row.AnsweredAt is { } at)
+                    {
+                        <p class="muted">@($"Beantwortet am {WorkspaceRows.Day(at)}{(row.AnsweredByName is { } by ? $" von {by}" : null)}")</p>
+                    }
+                }
+            </div>
         }
-        else if (_partner)
+        @if (writes)
         {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Die Administration Division bearbeitet die Anfrage. Die Antwort erscheint hier, sobald sie freigegeben ist.
-            </MudAlert>
+            <div class="taten">
+                @if (asked)
+                {
+                    <button class="knopf" type="button" @onclick="() => _answers = true">Antworten</button>
+                }
+                else
+                {
+                    <button class="knopf" type="button" disabled="@(_saves || _reloads || string.IsNullOrWhiteSpace(_answer))" @onclick="() => AnswerAsync(true)">Antwort freigeben</button>
+                    <button class="knopf zwei" type="button" disabled="@(_saves || _reloads)" @onclick="() => AnswerAsync(false)">Entwurf speichern</button>
+                }
+                <MoreMenu>
+                    <button type="button" disabled="@_reloads" @onclick="AssignMeAsync">Übernehmen</button>
+                    <hr />
+                    <button type="button" disabled="@_reloads" @onclick="WithdrawAsync">Zurückziehen</button>
+                </MoreMenu>
+            </div>
         }
-    </div>
-
-    @if (!_partner)
-    {
-        <RecordSectionRail>
-            <RecordSection Group="Verlauf" Slug="kommentare" Label="Interne Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-                <CommentPanel EntityType="@nameof(ParliamentaryInquiry)" EntityId="@row.Id" User="_user" />
-            </RecordSection>
-            <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Reminder" Icon="@Icons.Material.Filled.EventRepeat">
-                <FollowupPanel EntityType="@nameof(ParliamentaryInquiry)" EntityId="@row.Id" User="_user" />
-            </RecordSection>
-        </RecordSectionRail>
-    }
+    </section>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly SectionLink Nothing = new(InquiryPage.Overview, "Überblick", string.Empty, string.Empty, "/parlament");
 
     private ClaimsPrincipal _user = new();
     private ParliamentView? _view;
+    private IReadOnlyList<SectionLink> _links = [];
     private bool _load = true;
     private bool _partner;
     private bool _saves;
     private bool _reloads;
+    // the answer is open instead of the question
+    private bool _answers;
     private string? _answer;
     private TextDraft? _draft;
     private string? _loadedId;
     private RecordPhases _phases = default!;
+
+    // the way back to the list is no part of the page
+    private SectionLink Section => _links.FirstOrDefault(l => l.Slug == Tab && l.Slug != InquiryPage.List) ?? _links.FirstOrDefault() ?? Nothing;
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -167,10 +142,12 @@ else
         _loadedId = Id;
         _load = true;
         _view = null;
+        _links = [];
         await LoadAsync();
+        // an answer that is there is what one came for
+        _answers = _view?.Row.Status == ParliamentaryInquiryStatus.Answered;
     }
 
-    // rail stays mounted
     private async Task LoadAsync()
     {
         var run = _phases.Begin();
@@ -196,6 +173,7 @@ else
             return;
         }
         _view = view;
+        _links = view is null ? [] : InquiryPage.Sections(view.Row.Id, _partner);
         _answer = view?.Row.Answer;
         _load = false;
         _reloads = false;
@@ -203,12 +181,20 @@ else
 
     public void Dispose() => _phases.Dispose();
 
+    private RenderFragment Whose => __builder =>
+    {
+        <p class="muted">@($"{_view?.Row.Title}, {_view?.Row.CaseNumber}")</p>
+    };
+
     private async Task AssignMeAsync()
     {
         try
         {
             await Parliament.AssignAsync(Id, _user.GetAgentId(), _user);
+            // what is half written stays
+            var written = _answer;
             await LoadAsync();
+            _answer = written;
         }
         catch (Exception ex)
         {
@@ -219,7 +205,7 @@ else
     private async Task AnswerAsync(bool publish)
     {
         if (publish && !await ConfirmDialog.ShowAsync(DialogService, "Antwort freigeben?",
-                "Das Parlament sieht die Antwort danach, und die Anfrage gilt als beantwortet.", "Freigeben"))
+                "Das Parlament sieht die Antwort danach, und die Anfrage gilt als beantwortet.", "Freigeben", Color.Primary))
         {
             return;
         }

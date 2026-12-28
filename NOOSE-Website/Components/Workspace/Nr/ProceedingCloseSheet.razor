@@ -1,0 +1,119 @@
+@* Ends a proceeding: discontinued, or a notice with a measure; then the texts, then what happens. *@
+@inject IDisciplinaryService Disciplinary
+@inject IDialogService DialogService
+
+<FormSheet Title="Wie geht es aus?" Hint="Der Betroffene sieht danach das Ergebnis und bekommt eine Benachrichtigung." Verb="@Verb" Save="SaveAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_reasoning)) || !string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_facts)))" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the drafts keep listening *@
+    <div hidden="@(_step != 1)">
+        <ChoiceChips Label="Ergebnis" Choices="Results" Value="@(_decide ? "ja" : "nein")" ValueChanged="Choose" />
+        <p class="muted">@(_decide ? "Eine Disziplinarverfügung mit einer Maßnahme." : "Kein Dienstvergehen, oder eine Ahndung ist nicht geboten.")</p>
+        @if (_decide)
+        {
+            <ChoiceChips Label="Maßnahme" Choices="Measures" Value="@_measure?.ToString()" ValueChanged="key => _measure = Enum.Parse<DisciplinaryMeasure>(key)" />
+        }
+    </div>
+    <div hidden="@(_step != 2)">
+        <div hidden="@(!_decide)">
+            <p class="zeig">Sachverhalt</p>
+            <RichTextEditor @ref="_factsEditor" @bind-Value="_facts" MinHeight="140px" DraftKey="@($"disziplinar:{Id}:sachverhalt")" />
+        </div>
+        <p class="zeig">Begründung</p>
+        <RichTextEditor @ref="_reasonEditor" @bind-Value="_reasoning" MinHeight="140px" DraftKey="@($"disziplinar:{Id}:begruendung")" />
+        @if (_decide)
+        {
+            <TextDraft @ref="_noticeDraft" DraftKey="@($"disziplinar:{Id}:belehrung")" OnRestore="@(t => _notice = t)">
+                <MudTextField @bind-Value="_notice" Label="Belehrung" Variant="Variant.Outlined" Lines="3" Immediate="true" />
+            </TextDraft>
+        }
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>The notice as it is stored so far.</summary>
+    [Parameter] public string? Notice { get; set; }
+
+    private static readonly string[] Steps = ["Ergebnis", "Texte"];
+    private static readonly IReadOnlyList<(string Key, string Label)> Results = [("nein", "Einstellen"), ("ja", "Verfügung erlassen")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Measures = AdministrationDisplay.Measures.Select(m => (m.ToString(), AdministrationDisplay.Name(m))).ToList();
+
+    private int _step = 1;
+    private bool _decide;
+    private DisciplinaryMeasure? _measure;
+    private string? _facts;
+    private string? _reasoning;
+    private string? _notice = DisciplinaryRules.DefaultRightsNotice;
+    private string? _problem;
+    private RichTextEditor? _factsEditor;
+    private RichTextEditor? _reasonEditor;
+    private TextDraft? _noticeDraft;
+
+    private string Verb => _step == 1 ? "Weiter" : _decide ? "Verfügung erlassen" : "Einstellen";
+
+    protected override void OnInitialized() => _notice = string.IsNullOrEmpty(Notice) ? DisciplinaryRules.DefaultRightsNotice : Notice;
+
+    private void Choose(string key) => (_decide, _problem) = (key == "ja", null);
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_decide && _measure is null)
+        {
+            (_step, _problem) = (1, "Wähle eine Maßnahme.");
+            StateHasChanged();
+            return false;
+        }
+        _problem = null;
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        if (!await ConfirmDialog.ShowAsync(DialogService, _decide ? "Disziplinarverfügung erlassen?" : "Verfahren einstellen?",
+                "Der Betroffene sieht danach das Ergebnis in seiner Personalakte und bekommt eine Benachrichtigung.", _decide ? "Erlassen" : "Einstellen"))
+        {
+            return false;
+        }
+        // the editors hold back the last keystrokes
+        var facts = _factsEditor is null ? _facts : await _factsEditor.GetHtmlAsync();
+        var reasoning = _reasonEditor is null ? _reasoning : await _reasonEditor.GetHtmlAsync();
+        await Disciplinary.CloseAsync(Id, new DisciplinaryCloseInput
+        {
+            Decide = _decide,
+            Measure = _decide ? _measure : null,
+            Facts = _decide ? facts ?? "" : "",
+            Reasoning = reasoning ?? "",
+            RightsNotice = _notice ?? "",
+        }, (await AuthStateTask).User);
+        if (_factsEditor is not null)
+        {
+            await _factsEditor.MarkSavedAsync();
+        }
+        if (_reasonEditor is not null)
+        {
+            await _reasonEditor.MarkSavedAsync();
+        }
+        if (_noticeDraft is not null)
+        {
+            await _noticeDraft.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the proceeding is closed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string id, string? notice)
+    {
+        var parameters = new DialogParameters<ProceedingCloseSheet> { { x => x.Id, id }, { x => x.Notice, notice } };
+        var reference = await dialog.ShowAsync<ProceedingCloseSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

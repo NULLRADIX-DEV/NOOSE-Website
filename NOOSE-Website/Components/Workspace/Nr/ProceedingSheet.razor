@@ -1,0 +1,92 @@
+@* Opens a disciplinary proceeding: against whom and how, then the grounds. *@
+@inject IDisciplinaryService Disciplinary
+
+<FormSheet Title="Was wird vorgeworfen?" Hint="Der Betroffene sieht das Verfahren erst, wenn es abgeschlossen ist." Verb="@(_step == 1 ? "Weiter" : "Verfahren einleiten")"
+           Save="SaveAsync" Dirty="@(_agentId is not null || !string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_grounds)))" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @* hidden steps stay alive: the draft keeps listening *@
+    <div hidden="@(_step != 1)">
+        <AgentPick Label="Gegen" Except="@_me" PickedChanged="PickAsync" />
+        <SwitchRow Label="Vorläufig suspendiert" Hint="Der Agent ist vom Dienst freigestellt, solange das Verfahren läuft." @bind-Value="_suspended" />
+        <SwitchRow Label="Vereinfachte Anhörung" Hint="Nur bei Trainees und in der Probezeit." @bind-Value="_simplified" Disabled="@(!_mayBeSimplified)" />
+    </div>
+    <div hidden="@(_step != 2)">
+        <RichTextEditor @ref="_editor" @bind-Value="_grounds" MinHeight="200px" DraftKey="disziplinar:neu:anlass" />
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Receives the id of the new proceeding before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<string> Opened { get; set; } = default!;
+
+    private static readonly string[] Steps = ["Gegen wen", "Anlass"];
+
+    private ClaimsPrincipal _user = new();
+    private int _step = 1;
+    private string? _me;
+    private string? _agentId;
+    private bool _mayBeSimplified;
+    private bool _simplified;
+    private bool _suspended;
+    private string? _grounds;
+    private string? _problem;
+    private RichTextEditor _editor = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _me = _user.GetAgentId();
+    }
+
+    private async Task PickAsync(string? agentId)
+    {
+        (_agentId, _problem) = (agentId, null);
+        _mayBeSimplified = agentId is not null && await Disciplinary.QualifiesForSimplifiedAsync(agentId);
+        _simplified = _mayBeSimplified;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_agentId is not { } agentId)
+        {
+            (_step, _problem) = (1, "Wähle einen Agenten.");
+            StateHasChanged();
+            return false;
+        }
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        var grounds = await _editor.GetHtmlAsync();
+        if (string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(grounds)))
+        {
+            _problem = "Es fehlt der Anlass.";
+            StateHasChanged();
+            return false;
+        }
+        var id = await Disciplinary.OpenAsync(new DisciplinaryOpenInput
+        {
+            AgentId = agentId, Grounds = grounds, Simplified = _simplified, ProvisionallySuspended = _suspended,
+        }, _user);
+        await _editor.MarkSavedAsync();
+        Opened(id);
+        return true;
+    }
+
+    /// <summary>Shows the sheet; the id of the new proceeding, null on cancel.</summary>
+    public static async Task<string?> ShowAsync(IDialogService dialog)
+    {
+        string? opened = null;
+        Action<string> take = id => opened = id;
+        var reference = await dialog.ShowAsync<ProceedingSheet>(null, new DialogParameters<ProceedingSheet> { { x => x.Opened, take } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? opened : null;
+    }
+}

@@ -1,0 +1,130 @@
+@* Proposals for a decoration: any agent proposes someone else, the Administration awards or refuses. *@
+@inject IAdministrationService AdministrationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (Open is null)
+{
+    <WorkspaceList @ref="_list" TRow="DecorationProposalRow" Title="@Link.Question" Placeholder="Agent oder Ehrenzeichen" Plural="Vorschläge" Nothing="Noch hat niemand jemanden vorgeschlagen."
+                   Blocks="Blocks" Load="@(async () => WorkspaceRows.Ordered(await AdministrationService.GetProposalsAsync(User)))" Views="WorkspaceRows.ProposalViews"
+                   Id="@(p => p.Id)" View="WorkspaceRows.Proposal" Sentence="Sentence">
+        <Actions>
+            @if (User.MayWrite() && User.IsInternalAgent())
+            {
+                <button class="knopf" type="button" @onclick="ProposeAsync">Vorschlagen</button>
+            }
+        </Actions>
+    </WorkspaceList>
+}
+else if (!_read)
+{
+    <ListLoading />
+}
+else if (_row is not { } row)
+{
+    <StaffSide Blocks="Blocks" Column="true" />
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diesen Vorschlag gibt es nicht mehr.</p>
+        <p class="weiter"><a href="@_all">Alle Vorschläge</a></p>
+    </section>
+}
+else
+{
+    <WorkspaceCase Name="@row.AgentName" Href="@($"{StaffPages.File(row.AgentId)}?tab=auszeichnungen")" Blocks="Blocks" Scene="@Scenes.Figure("schild")" Back="@_all" BackText="Alle Vorschläge"
+                   Sentence="@Say(row)" Facts="Facts(row)" Texts="@([("Begründung", row.Reason)])">
+        @if (row.Status == DecorationProposalStatus.Open && DecorationProposalRules.MayDecide(User, row.AgentId))
+        {
+            <button class="knopf" type="button" disabled="@_busy" @onclick="() => AwardAsync(row)">Verleihen</button>
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => RefuseAsync(row)">Ablehnen</button>
+        }
+    </WorkspaceCase>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>Id of the proposal shown in full; null shows the list.</summary>
+    [Parameter] public string? Open { get; set; }
+
+    private readonly string _all = AdministrationSections.Route("auszeichnungen");
+    private WorkspaceList<DecorationProposalRow>? _list;
+    private DecorationProposalRow? _row;
+    private bool _read;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => Open is null ? Task.CompletedTask : ReadAsync();
+
+    private async Task ReadAsync()
+    {
+        _row = (await AdministrationService.GetProposalsAsync(User)).FirstOrDefault(p => p.Id == Open);
+        _read = true;
+    }
+
+    private static string Sentence(IReadOnlyList<DecorationProposalRow> rows)
+    {
+        var open = rows.Count(p => p.Status == DecorationProposalStatus.Open);
+        return open == 0 ? "Gerade wartet kein Vorschlag." : $"{WorkspaceWords.Waiting(open, "ein Vorschlag", "Vorschläge")} auf eure Entscheidung.";
+    }
+
+    private static string Say(DecorationProposalRow row) => row.Status switch
+    {
+        DecorationProposalStatus.Accepted => $"Hat „{row.DecorationName}“ bekommen.",
+        DecorationProposalStatus.Refused => $"„{row.DecorationName}“ wurde nicht verliehen.",
+        _ => $"Ist für „{row.DecorationName}“ vorgeschlagen.",
+    };
+
+    private static IReadOnlyList<FactView> Facts(DecorationProposalRow row) =>
+    [
+        new("Vorgeschlagen am", WorkspaceRows.Day(row.CreatedAt)),
+        FactView.Agent("Vorgeschlagen von", row.ProposerId, row.ProposerName),
+        new("Entschieden", row.DecidedAt is { } at ? $"am {WorkspaceRows.Day(at)}{(row.DecidedByName is { } by ? $" von {by}" : null)}" : null),
+    ];
+
+    private async Task ProposeAsync()
+    {
+        if (await AwardProposalSheet.ShowAsync(DialogService))
+        {
+            Snackbar.Add("Vorschlag eingereicht. Die Administration entscheidet.", Severity.Success);
+            _list?.Renew();
+        }
+    }
+
+    private async Task AwardAsync(DecorationProposalRow row)
+    {
+        var citation = await ReasonDialog.ShowAsync(DialogService, "Ehrenzeichen verleihen",
+            $"{row.DecorationName} an {row.AgentName}. Der Verleihungstext steht auf der Urkunde und am Schwarzen Brett.",
+            "Verleihen", "Verleihungstext", mandatoryReason: true, preset: row.Reason, lines: 5,
+            maxLength: DecorationRules.MaxCitationLength);
+        if (citation is not null)
+        {
+            await DecideAsync(row, true, citation);
+        }
+    }
+
+    private async Task RefuseAsync(DecorationProposalRow row)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Vorschlag ablehnen?", $"{row.DecorationName} für {row.AgentName} wird nicht verliehen.", "Ablehnen"))
+        {
+            await DecideAsync(row, false, null);
+        }
+    }
+
+    private async Task DecideAsync(DecorationProposalRow row, bool accept, string? citation)
+    {
+        _busy = true;
+        try
+        {
+            await AdministrationService.DecideProposalAsync(row.Id, accept, citation, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await ReadAsync();
+        _busy = false;
+    }
+}

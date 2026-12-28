@@ -1,0 +1,68 @@
+@* One matter of the workspace in full: who, in one sentence what, the texts and what can be done now. *@
+@implements IDisposable
+
+<StaffSide Blocks="Blocks" />
+
+<section class="kapitel start seite" id="kapitel-anliegen" data-k="0" data-szene="@Scene.ToAttribute()">
+    <h1 class="anker @(OverviewTopics.Long(Name) ? "lang" : null)">
+        @if (Scene.LocalAddress(Href) is { } href)
+        {
+            <a class="agent" href="@href">@Name</a>
+        }
+        else
+        {
+            @Name
+        }
+    </h1>
+    <p class="kern">@Sentence</p>
+    <FactGrid Facts="Facts" />
+    @foreach (var (heading, text) in Texts.Where(t => !string.IsNullOrWhiteSpace(t.Text)))
+    {
+        <h2 class="klein">@heading</h2>
+        <p class="lead brief">@text</p>
+    }
+    @if (ChildContent is not null)
+    {
+        <div class="taten">@ChildContent</div>
+    }
+    @if (Hint is not null)
+    {
+        <p class="muted">@Hint</p>
+    }
+    <p class="weiter"><a href="@Back">@BackText</a></p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>Local address behind the name.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    [Parameter, EditorRequired] public string Sentence { get; set; } = string.Empty;
+
+    [Parameter] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<(string Heading, string? Text)> Texts { get; set; } = [];
+
+    /// <summary>One remark below the buttons.</summary>
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter, EditorRequired] public Scene Scene { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Back { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string BackText { get; set; } = string.Empty;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>The buttons.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    public void Dispose() => _column?.Dispose();
+}

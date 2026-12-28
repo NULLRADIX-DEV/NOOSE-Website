@@ -1,0 +1,34 @@
+@* Parliamentary inquiries with their deadline. Parliament has the same list in its own words, without names of the house. *@
+@inject IParliamentService Parliament
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+
+<WorkspaceList TRow="ParliamentRow" Title="@Title" Placeholder="Titel oder Aktenzeichen" Plural="Anfragen" Nothing="@(Partner ? "Sie haben noch keine Anfrage gestellt." : "Noch ist keine Anfrage eingegangen.")"
+               Blocks="Blocks" Load="@(() => Parliament.GetListAsync(User))" Views="WorkspaceRows.InquiryViews" Id="@(p => p.Id)"
+               View="@(row => WorkspaceRows.Inquiry(row, Partner, DateTime.UtcNow))" Sentence="WorkspaceRows.InquirySentence">
+    <Actions>
+        @if (ParliamentRules.MayFile(User))
+        {
+            <button class="knopf" type="button" @onclick="FileAsync">@(Partner ? "Anfrage stellen" : "Erfassen")</button>
+        }
+    </Actions>
+</WorkspaceList>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>The parliament's own view: answers only once released, no handler.</summary>
+    [Parameter] public bool Partner { get; set; }
+
+    private async Task FileAsync()
+    {
+        if (await InquirySheet.ShowAsync(DialogService, Partner) is { } id)
+        {
+            Nav.NavigateTo(Partner ? ParliamentService.PartnerHref(id) : ParliamentService.InternalHref(id));
+        }
+    }
+}

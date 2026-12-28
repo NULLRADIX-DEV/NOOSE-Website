@@ -1,6 +1,6 @@
-@* Where an application stands: a dot per step with what came of it. *@
+@* Where a procedure stands: a dot per step with what came of it. *@
 
-<ol class="werdegang" aria-label="Stand der Bewerbung">
+<ol class="werdegang" aria-label="@Label">
     @foreach (var step in Steps)
     {
         <li @key="step.Name" class="@Css(step.State)" aria-current="@(step.State == CourseState.Now ? "step" : null)">
@@ -20,6 +20,8 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<CourseStep> Steps { get; set; } = [];
+
+    [Parameter] public string Label { get; set; } = "Stand der Bewerbung";
 
     private static string? Css(CourseState state) => state switch
     {

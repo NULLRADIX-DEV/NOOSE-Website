@@ -1,0 +1,34 @@
+@* Running or closed disciplinary proceedings; only the running ones offer to open a new one. *@
+@inject IDisciplinaryService Disciplinary
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+
+<WorkspaceList TRow="DisciplinaryRow" Title="@Link.Question" Placeholder="Agent oder Aktenzeichen" Plural="Verfahren"
+               Nothing="@(Closed ? "Noch kein Verfahren ist abgeschlossen." : "Gerade läuft kein Verfahren.")"
+               Blocks="Blocks" Load="@(async () => WorkspaceRows.Ordered(await Disciplinary.GetListAsync(Closed, User), Closed))" Views="WorkspaceRows.ProceedingViews(Closed)"
+               Id="@(p => p.Id)" View="WorkspaceRows.Proceeding" Sentence="@(rows => WorkspaceRows.ProceedingSentence(rows, Closed))">
+    <Actions>
+        @if (!Closed && User.MayAdministrationWrite())
+        {
+            <button class="knopf" type="button" @onclick="OpenAsync">Einleiten</button>
+        }
+    </Actions>
+</WorkspaceList>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter] public bool Closed { get; set; }
+
+    private async Task OpenAsync()
+    {
+        if (await ProceedingSheet.ShowAsync(DialogService) is { } id)
+        {
+            Nav.NavigateTo(DisciplinaryService.Href(id));
+        }
+    }
+}

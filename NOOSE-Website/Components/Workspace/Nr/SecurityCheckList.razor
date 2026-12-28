@@ -1,0 +1,23 @@
+@* Applications in the security check and the last month's verdicts; the work itself stays on the application. *@
+@inject IAdministrationService AdministrationService
+
+<WorkspaceList TRow="SecurityCheckRow" Title="@Link.Question" Placeholder="Name, Aktenzeichen oder Agent" Plural="Überprüfungen" Nothing="Gerade läuft keine Sicherheitsüberprüfung."
+               Blocks="Blocks" Load="@(async () => WorkspaceRows.Ordered(await AdministrationService.GetSecurityChecksAsync(User)))" Views="WorkspaceRows.CheckViews"
+               Id="@(c => c.Id)" View="WorkspaceRows.Check" Sentence="Sentence">
+    <Actions><a class="knopf zwei" href="/bewerbungen">Bewerbungen</a></Actions>
+</WorkspaceList>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private static string Sentence(IReadOnlyList<SecurityCheckRow> rows)
+    {
+        var running = rows.Count(r => r.Passed is null);
+        return running == 0 ? "Gerade läuft keine Überprüfung."
+            : $"{NumberWords.Start(NumberWords.Count(running, "eine Überprüfung", "Überprüfungen"))} {NumberWords.Verb(running, "läuft", "laufen")} gerade.";
+    }
+}

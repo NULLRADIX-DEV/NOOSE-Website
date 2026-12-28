@@ -1,0 +1,100 @@
+@* Start of the workspace: what each section still has open, the pressing first. *@
+@inject IAdministrationService AdministrationService
+@inject IAdministrationChatService ChatService
+@inject ITransferService TransferService
+@inject IDisciplinaryService Disciplinary
+@inject IParliamentService Parliament
+@inject ILogger<WorkspaceOverview> Logger
+
+<StaffSide Blocks="Blocks" Column="true" />
+
+<SectionPage Key="uebersicht" Name="Übersicht" Heading="@WorkspaceWords.Question(string.Empty)" Scene="@Picture">
+    @if (_cards is null)
+    {
+        <BlankLines Count="6" />
+    }
+    else
+    {
+        <p class="kern">@WorkspaceStart.Sentence(_cards)</p>
+        <ul class="eintraege knapp lange-liste stand-liste">
+            @for (var i = 0; i < _entries.Count; i++)
+            {
+                var entry = _entries[i];
+                <Entry @key="entry.Href" Item="entry" Index="i">
+                    <Body>
+                        <span class="d">@entry.Meta</span>
+                        <span class="t">@entry.Title</span>
+                        <span class="m">
+                            @if (entry.Urgent)
+                            {
+                                <span class="alarm">@entry.Sub</span>
+                            }
+                            else
+                            {
+                                @entry.Sub
+                            }
+                        </span>
+                    </Body>
+                </Entry>
+            }
+        </ul>
+        @if (_waiting.Count > 0 && WorkspaceStart.Done(_cards) is { Count: > 0 } done)
+        {
+            <p class="lead muted erledigt">
+                @("Nichts offen: ")
+                @for (var i = 0; i < done.Count; i++)
+                {
+                    <a href="@AdministrationSections.Route(done[i].Slug)">@done[i].Title</a>
+                    @(i < done.Count - 1 ? ", " : ".")
+                }
+            </p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private IReadOnlyList<AdministrationOverviewCard>? _cards;
+    private IReadOnlyList<AdministrationOverviewCard> _waiting = [];
+    private IReadOnlyList<EntryView> _entries = [];
+
+    private Scene Picture => _cards is null ? Scenes.Figure("klammer")
+        : _waiting.Count == 0 ? LeadScenes.Rest : WorkspaceScenes.Pigeonholes(_waiting.Select(c => c.Open).ToList());
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cards = new List<AdministrationOverviewCard>();
+        await AddAsync(cards, async () => AdministrationOverview.Chat(await ChatService.GetReadStateAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.SecurityChecks(await AdministrationService.GetSecurityChecksAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Evaluations(await AdministrationService.GetEvaluationOverviewAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Promotions(await AdministrationService.GetOpenPromotionsAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Transfers(await TransferService.GetRequestsAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Decorations(await AdministrationService.GetProposalsAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Proceedings(await Disciplinary.GetListAsync(false, User)));
+        await AddAsync(cards, async () => AdministrationOverview.Parliament(await Parliament.GetListAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.DepartmentPending(await AdministrationService.GetDepartmentPendingAsync(User)));
+        _waiting = WorkspaceStart.Waiting(cards);
+        _entries = WorkspaceStart.Entries(_waiting);
+        _cards = cards;
+    }
+
+    // refused: no line
+    private async Task AddAsync(List<AdministrationOverviewCard> cards, Func<Task<AdministrationOverviewCard>> load)
+    {
+        try
+        {
+            cards.Add(await load());
+        }
+        catch (UnauthorizedAccessException)
+        {
+            /* ignore */
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Übersicht der Administration: ein Abschnitt ließ sich nicht laden.");
+        }
+    }
+}

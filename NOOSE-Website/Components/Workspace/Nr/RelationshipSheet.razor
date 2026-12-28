@@ -1,0 +1,50 @@
+@* Records that two agents are close to each other. *@
+@inject IAdministrationService AdministrationService
+
+<FormSheet Title="Wer steht sich nahe?" Hint="Ehen, Beziehungen und enge Verwandtschaft unter Agents." Verb="Erfassen" Save="SaveAsync"
+           Dirty="@(_a is not null || _b is not null || !string.IsNullOrWhiteSpace(_note))">
+    <AgentPick Label="Agent" Except="@_b" PickedChanged="id => _a = id" />
+    <AgentPick Label="und" Except="@_a" PickedChanged="id => _b = id" />
+    <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="key => _kind = Enum.Parse<AgentRelationshipKind>(key)" />
+    <MudDatePicker @bind-Date="_since" Label="Seit (optional)" DateFormat="dd.MM.yyyy" />
+    <label class="zeig" for="wb-notiz">Notiz (optional)</label>
+    <textarea class="feld" id="wb-notiz" rows="2" maxlength="@PersonalRelationRules.MaxNoteLength" @bind="_note" @bind:event="oninput"></textarea>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds
+        = Enum.GetValues<AgentRelationshipKind>().Select(k => (k.ToString(), AdministrationDisplay.Name(k))).ToList();
+
+    private string? _a;
+    private string? _b;
+    private AgentRelationshipKind _kind = AgentRelationshipKind.Partnership;
+    private DateTime? _since;
+    private string? _note;
+    private string? _problem;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_a is null || _b is null)
+        {
+            _problem = "Wähle zwei Agenten.";
+            StateHasChanged();
+            return false;
+        }
+        await AdministrationService.AddRelationshipAsync(new RelationshipInput { AgentAId = _a, AgentBId = _b, Kind = _kind, Since = _since, Note = _note },
+            (await AuthStateTask).User);
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once it is recorded.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog)
+    {
+        var reference = await dialog.ShowAsync<RelationshipSheet>((string?)null, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

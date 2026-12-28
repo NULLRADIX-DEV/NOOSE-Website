@@ -1,0 +1,21 @@
+@* Latest evaluation per agent, who needs one first; writing stays on the personnel file. *@
+@inject IAdministrationService AdministrationService
+
+<WorkspaceList TRow="EvaluationOverviewRow" Title="@Link.Question" Placeholder="Codename" Plural="Agenten" Nothing="Gerade gibt es niemanden zu beurteilen."
+               Blocks="Blocks" Load="@(async () => WorkspaceRows.Ordered(await AdministrationService.GetEvaluationOverviewAsync(User)))" Views="WorkspaceRows.EvaluationViews"
+               Id="@(e => e.AgentId)" View="WorkspaceRows.Evaluation" Sentence="Sentence" />
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private static string Sentence(IReadOnlyList<EvaluationOverviewRow> rows)
+    {
+        var need = rows.Count(r => r.Stale || r.Negative);
+        return need == 0 ? "Alle sind in den letzten Wochen gut beurteilt worden."
+            : $"{NumberWords.Part(need, rows.Count, rows.Count == 1 ? "Agent" : "Agenten", "einer")} {NumberWords.Verb(need, "hat", "haben")} seit {EvaluationRules.PromotionValidity.Days} Tagen keine oder zuletzt eine schlechte Note. Das sperrt eine Beförderung.";
+    }
+}

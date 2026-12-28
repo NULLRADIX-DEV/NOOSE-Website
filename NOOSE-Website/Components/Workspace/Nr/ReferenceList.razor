@@ -1,0 +1,66 @@
+@* Service references: issued by the Administration, printed from the row. *@
+@inject IServiceReferenceService References
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<WorkspaceList @ref="_list" TRow="ServiceReferenceRow" Title="@Link.Question" Placeholder="Agent" Plural="Zeugnisse" Nothing="Noch wurde kein Dienstzeugnis ausgestellt."
+               Blocks="Blocks" Load="@(() => References.GetListAsync(User, null))" Id="@(r => r.Id)" View="WorkspaceRows.Reference" Sentence="Sentence" Beside="More">
+    <Actions>
+        @if (User.MayAdministrationWrite())
+        {
+            <button class="knopf" type="button" @onclick="IssueAsync">Ausstellen</button>
+        }
+    </Actions>
+</WorkspaceList>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private WorkspaceList<ServiceReferenceRow>? _list;
+
+    private static string Sentence(IReadOnlyList<ServiceReferenceRow> rows)
+        => rows.Count == 0 ? "Noch hat niemand eines." : $"{NumberWords.Start(NumberWords.Count(rows.Count, "ein Zeugnis", "Zeugnisse"))} {NumberWords.Verb(rows.Count, "ist", "sind")} ausgestellt.";
+
+    private RenderFragment<ServiceReferenceRow> More => row => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zum Zeugnis von {row.AgentName}")">
+            <a href="@($"/administration/dienstzeugnis/{row.Id}/druck")" target="_blank" rel="noopener">Drucken</a>
+            @if (ServiceReferenceRules.MayIssue(User, row.AgentId))
+            {
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task IssueAsync()
+    {
+        if (await ServiceReferenceSheet.ShowAsync(DialogService))
+        {
+            Snackbar.Add("Dienstzeugnis ausgestellt.", Severity.Success);
+            _list?.Renew();
+        }
+    }
+
+    private async Task DeleteAsync(ServiceReferenceRow row)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Dienstzeugnis löschen?",
+                "Es kommt in den Papierkorb und lässt sich dort wiederherstellen.", "Löschen"))
+        {
+            return;
+        }
+        try
+        {
+            await References.DeleteAsync(row.Id, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _list?.Renew();
+    }
+}
