@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure;
+using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.People;
 
@@ -20,7 +21,8 @@ public partial class DemoDataService(
     ICaseNumberService caseNumbers,
     UserManager<Agent> userManager,
     Public.IPublicSituationService situation,
-    RareData rare) : IDemoDataService
+    RareData rare,
+    ITextImageStorageService? textImages = null) : IDemoDataService
 {
     public async Task<int> SeedAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -127,6 +129,7 @@ public partial class DemoDataService(
         added += await SeedWarrantsAsync(db, people, records, restamps, cancellationToken);
         added += await SeedRequestsAsync(db, people, factions, restamps, cancellationToken);
         added += await SeedPresentationsAsync(db, restamps, cancellationToken);
+        added += await SeedTemplateDeckAsync(db, restamps, cancellationToken);
         added += await SeedAdministrationAsync(db, restamps, cancellationToken);
         added += await SeedRecordHistoryAsync(db, people, factions, cancellationToken);
         added += await SeedMeetingMeasuresAsync(db, cancellationToken);

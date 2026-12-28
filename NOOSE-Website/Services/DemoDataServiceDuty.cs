@@ -54,6 +54,11 @@ public partial class DemoDataService
         if (radioAdded > 0)
         {
             radio.Usage = TestUsage.Intern;
+            // half of the right ticks is worth half of the points
+            foreach (var several in await db.BewerbungTestQuestions.Where(q => q.TestId == radio.Id && q.AllowMultiple).ToListAsync(ct))
+            {
+                several.PartialCredit = true;
+            }
         }
         if (sourcesAdded > 0)
         {
@@ -63,7 +68,7 @@ public partial class DemoDataService
         // states as an agent leaves them: waiting for points, not begun, overdue, running and graded
         var added = radioAdded + sourcesAdded;
         added += await EnsureAgentAttemptAsync(db, restamps, radio, Specht, 4, now.AddDays(3), now.AddHours(-20), graded: false,
-            "Ich wechsle auf den Ausweichkanal, melde mich dort mit Codenamen und sage der Leitung, wer noch fehlt.", ct);
+            "Ich wechsle auf den Ausweichkanal, melde mich dort mit Codenamen und sage der Leitung, wer noch fehlt.", ct, mixed: true);
         added += await EnsureAgentAttemptAsync(db, restamps, sources, Dachs, 6, now.AddDays(1), now.AddHours(-44), graded: false,
             "Ich verspreche nichts und kläre den Betrag erst mit meiner Teamleitung.", ct);
         added += await EnsureAgentAttemptAsync(db, restamps, radio, Eule, 12, now.AddDays(-4), now.AddDays(-6), graded: true,
@@ -74,8 +79,9 @@ public partial class DemoDataService
     }
 
     /// <param name="written">The free text; the other questions are answered right.</param>
+    /// <param name="mixed">One choice ticked wrong and one only half, for a sheet with every state.</param>
     private static async Task<int> EnsureAgentAttemptAsync(AppDbContext db, List<Restamp> restamps, BewerbungTest test, string agentId,
-        int assignedDaysAgo, DateTime dueAt, DateTime? completedAt, bool graded, string? written, CancellationToken ct)
+        int assignedDaysAgo, DateTime dueAt, DateTime? completedAt, bool graded, string? written, CancellationToken ct, bool mixed = false)
     {
         if (await db.AgentTestAssignments.IgnoreQueryFilters().AnyAsync(a => a.AgentId == agentId && a.TestId == test.Id, ct))
         {
@@ -114,11 +120,14 @@ public partial class DemoDataService
         }
 
         var ids = questions.Select(q => q.Id).ToList();
-        var right = (await db.BewerbungTestOptions.Where(o => ids.Contains(o.QuestionId) && o.IsCorrect).OrderBy(o => o.Sorting).ToListAsync(ct))
-            .ToLookup(o => o.QuestionId, o => o.Id);
+        var options = (await db.BewerbungTestOptions.Where(o => ids.Contains(o.QuestionId)).OrderBy(o => o.Sorting).ToListAsync(ct)).ToLookup(o => o.QuestionId);
         foreach (var question in questions)
         {
-            var ticked = right[question.Id].ToList();
+            var ticked = options[question.Id].Where(o => o.IsCorrect).Select(o => o.Id).ToList();
+            if (mixed && ticked.Count > 0)
+            {
+                ticked = question.AllowMultiple ? [ticked[0]] : [options[question.Id].First(o => !o.IsCorrect).Id];
+            }
             var free = question.Type == TestQuestionType.FreeText;
             db.AgentTestAnswers.Add(new AgentTestAnswer
             {
