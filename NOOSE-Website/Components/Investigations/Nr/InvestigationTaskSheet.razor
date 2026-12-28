@@ -14,7 +14,7 @@
         }
     </select>
     <label class="zeig" for="a-bis">Fällig</label>
-    <input class="feld" id="a-bis" type="date" value="@_due" @onchange="e => Set(ref _due, e)" />
+    <WhenInput Id="a-bis" Optional="true" Value="@_due" ValueChanged="v => Set(ref _due, new ChangeEventArgs { Value = v })" />
 </FormSheet>
 
 @code {

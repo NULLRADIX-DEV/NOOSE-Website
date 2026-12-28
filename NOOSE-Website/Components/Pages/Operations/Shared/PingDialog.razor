@@ -1,5 +1,4 @@
 @* Sends a ping for a set date; agents answer until it starts. *@
-@using System.Globalization
 @inject IEmergencyAlarmService AlarmService
 @inject IJSRuntime JS
 
@@ -12,8 +11,8 @@
                   @bind="_subject" @bind:event="oninput"></textarea>
     </TextDraft>
     <label class="zeig" for="p-datum">Datum</label>
-    <input class="feld" id="p-datum" type="date" min="@DateTime.Today.ToString(DateFormat, CultureInfo.InvariantCulture)"
-           @bind="_date" />
+    <MudDatePicker InputId="p-datum" Date="_date?.ToDateTime(TimeOnly.MinValue)" DateChanged="d => _date = d is { } day ? DateOnly.FromDateTime(day) : null"
+                   MinDate="DateTime.Today" Editable="true" DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
     <label class="zeig" for="p-zeit">Uhrzeit</label>
     <input class="feld" id="p-zeit" type="time" @bind="_time" />
     <label class="zeig" for="p-ort">Ort</label>
@@ -39,9 +38,6 @@
     private const string DraftScope = "ping:senden";
 
     private const string ClassifiedKey = "vs";
-
-    // what a date field speaks
-    private const string DateFormat = "yyyy-MM-dd";
 
     private static readonly IReadOnlyList<(string Key, string Label)> Classified =
         [(ClassifiedKey, "Nur HRT und Führung, eigener Discord-Kanal")];

@@ -59,8 +59,8 @@ else
                     {
                         <li class="reihe" @key="line.Item.Item.Id">
                             <label for="@($"m-{line.Item.Item.Id}")"><span class="t">@line.Item.Name</span> <span class="s">@Remark(line)</span></label>
-                            <input class="feld menge" id="@($"m-{line.Item.Item.Id}")" type="number" min="1" max="@line.Item.Item.MaxQuantity"
-                                   @bind:get="line.Quantity" @bind:set="value => SetQuantity(line, value)" />
+                            <NumberInput Id="@($"m-{line.Item.Item.Id}")" Class="menge" Min="1" Max="@line.Item.Item.MaxQuantity" Value="line.Quantity"
+                                         ValueChanged="@((int value) => SetQuantity(line, value))" />
                             <button class="leise" type="button" aria-label="@($"{line.Item.Name} entfernen")" @onclick="() => _cart.Remove(line)">Entfernen</button>
                         </li>
                     }

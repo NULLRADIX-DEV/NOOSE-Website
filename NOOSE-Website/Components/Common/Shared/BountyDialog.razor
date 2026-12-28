@@ -4,8 +4,10 @@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
-            <MudNumericField T="decimal" @bind-Value="_amount" Label="Betrag ($)" Variant="Variant.Outlined"
-                             Min="1" Step="1000" HideSpinButtons="false" />
+            <div class="nr">
+                <label class="zeig" for="kopfgeld-betrag">Betrag ($)</label>
+                <NumberInput Id="kopfgeld-betrag" Min="1" Step="1000" @bind-Value="_amount" />
+            </div>
 
             @if (MayOfficial)
             {

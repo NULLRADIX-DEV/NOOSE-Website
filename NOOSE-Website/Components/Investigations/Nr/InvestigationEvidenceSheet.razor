@@ -23,7 +23,7 @@
                   MentionContext="@Detail.Id" />
     <ChoiceChips Label="Status" Choices="Statuses" Value="@_status.ToString()" ValueChanged="PickStatus" />
     <label class="zeig" for="m-datum">Datum</label>
-    <input class="feld" id="m-datum" type="date" value="@_date" @onchange="e => Set(ref _date, e)" />
+    <WhenInput Id="m-datum" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
 
     <div data-einfuegen-zone="1">
         @if (_photos.Count > 0)

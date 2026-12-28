@@ -20,19 +20,19 @@
         <div class="paar">
             <div>
                 <label class="zeig" for="p-preis">Preis je Stück in $</label>
-                <input class="feld" id="p-preis" type="number" min="0" step="any" inputmode="decimal" @bind="_price" @bind:event="oninput" />
+                <NumberInput Id="p-preis" Min="0" @bind-Value="_price" Immediate="true" />
             </div>
             <div>
                 <label class="zeig" for="p-anteil">Das FIB zahlt, in %</label>
-                <input class="feld" id="p-anteil" type="number" min="1" max="100" @bind="_input.SubsidyPercent" @bind:event="oninput" />
+                <NumberInput Id="p-anteil" Min="1" Max="100" @bind-Value="_input.SubsidyPercent" Immediate="true" />
             </div>
             <div>
                 <label class="zeig" for="p-menge">Höchstens je Antrag</label>
-                <input class="feld" id="p-menge" type="number" min="1" @bind="_input.MaxQuantity" @bind:event="oninput" />
+                <NumberInput Id="p-menge" Min="1" @bind-Value="_input.MaxQuantity" Immediate="true" />
             </div>
             <div>
                 <label class="zeig" for="p-platz">Platz in der Liste</label>
-                <input class="feld" id="p-platz" type="number" min="0" @bind="_input.Sorting" />
+                <NumberInput Id="p-platz" Min="0" @bind-Value="_input.Sorting" />
             </div>
             <div>
                 <label class="zeig" for="p-rang">Ab Dienstgrad im ID</label>

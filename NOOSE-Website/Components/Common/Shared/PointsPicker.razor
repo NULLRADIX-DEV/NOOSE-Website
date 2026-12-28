@@ -12,8 +12,8 @@
     }
     else
     {
-        <input class="feld" type="number" min="0" max="@Item.Points" value="@Item.ManualPoints" disabled="@Busy"
-               aria-label="Punkte für Frage @Number" @onchange="TypedAsync" />
+        <NumberInput Class="menge" Min="0" Max="@Item.Points" Disabled="@Busy" Label="@($"Punkte für Frage {Number}")"
+                     Value="@Item.ManualPoints" ValueChanged="@((int? points) => SetAsync(points))" />
     }
     <span class="muted small">@($"von {Item.Points} {(Item.Points == 1 ? "Punkt" : "Punkten")}")</span>
     @if (Item.ManualPoints is not null)
@@ -30,11 +30,6 @@
     [Parameter] public int Number { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
-
-    private Task TypedAsync(ChangeEventArgs e)
-        => int.TryParse(e.Value as string, out var points)
-            ? SetAsync(Math.Clamp(points, 0, Item.Points))
-            : SetAsync(null);
 
     private Task SetAsync(int? points) => OnSetPoints.InvokeAsync((Item.QuestionId, points));
 }

@@ -27,8 +27,7 @@
         <p class="muted">Wer heute abgemeldet ist, wird nicht alarmiert. Das Board nur bei „@EmergencyAlarmDisplay.Target(null)“.</p>
     }
     <label class="zeig" for="a-dauer">Dauer in Minuten</label>
-    <input class="feld" id="a-dauer" type="number" min="@EmergencyAlarmRules.MinMinutes" max="@EmergencyAlarmRules.MaxMinutes"
-           @bind="_minutes" @bind:event="oninput" />
+    <NumberInput Id="a-dauer" Min="@EmergencyAlarmRules.MinMinutes" Max="@EmergencyAlarmRules.MaxMinutes" @bind-Value="_minutes" Immediate="true" />
     <p class="muted">@DurationHelp</p>
     @if (_needsReason)
     {

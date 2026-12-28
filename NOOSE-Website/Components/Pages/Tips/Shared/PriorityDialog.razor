@@ -3,7 +3,7 @@
 <FormSheet Title="Wie dringend ist er?" Verb="Übernehmen" Save="SaveAsync" Dirty="@(_priority != Start || _reason != (Reason ?? string.Empty))"
            Hint="Sonst errechnet sich die Priorität aus Kopfgeld, Gefahrenstufe und Vertrauen. Ein Wert von Hand bleibt, bis du ihn zurücknimmst.">
     <label class="zeig" for="p-zahl">@($"Priorität von {TipPriority.Min} bis {TipPriority.Max}")</label>
-    <input class="feld" id="p-zahl" type="number" min="@TipPriority.Min" max="@TipPriority.Max" @bind="_priority" />
+    <NumberInput Id="p-zahl" Min="@TipPriority.Min" Max="@TipPriority.Max" @bind-Value="_priority" />
     <label class="zeig" for="p-grund">Begründung (optional)</label>
     <input class="feld" id="p-grund" autocomplete="off" maxlength="500" @bind="_reason" @bind:event="oninput" />
 </FormSheet>

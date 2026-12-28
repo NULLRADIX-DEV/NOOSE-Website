@@ -118,7 +118,7 @@ else
                                      Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                      CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
                                      MinCharacters="0" Immediate="true" MaxLength="200" />
-                    <input class="feld menge" type="number" min="1" aria-label="Menge" @bind="line.Quantity" @bind:event="oninput" />
+                    <NumberInput Class="menge" Label="Menge" Min="1" @bind-Value="line.Quantity" Immediate="true" />
                     <button class="leise" type="button" aria-label="Position entfernen" @onclick="() => RemoveLine(line)">Entfernen</button>
                     @if (Overdraw(line))
                     {
@@ -172,7 +172,7 @@ else
             </FieldRow>
             <FieldRow Index="3" Scene="Way" Label="Datum und Uhrzeit">
                 <div class="reihe">
-                    <input class="feld" type="date" aria-label="Datum" value="@DateText" @onchange="e => DateText = e.Value as string ?? string.Empty" />
+                    <WhenInput Label="Datum" @bind-Value="DateText" />
                     <input class="feld" type="time" aria-label="Uhrzeit" value="@TimeText" @onchange="e => TimeText = e.Value as string ?? string.Empty" />
                 </div>
             </FieldRow>

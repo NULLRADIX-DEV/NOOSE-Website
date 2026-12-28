@@ -64,11 +64,10 @@
                                 </MudStack>
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@tip.Excerpt</MudText>
                             </MudStack>
-                            <MudNumericField T="decimal" Value="@Amount(tip.TipId)"
-                                             ValueChanged="@(v => Set(tip.TipId, v))"
-                                             Label="Betrag" Adornment="Adornment.End" AdornmentText="$"
-                                             Variant="Variant.Outlined" Min="0" Step="1000"
-                                             Style="flex:0 0 180px;" />
+                            <div class="nr" style="flex:0 0 180px;">
+                                <NumberInput Label="Betrag in $" Min="0" Step="1000" Value="@Amount(tip.TipId)"
+                                             ValueChanged="@((decimal v) => Set(tip.TipId, v))" />
+                            </div>
                         </MudStack>
                     </MudPaper>
                 }

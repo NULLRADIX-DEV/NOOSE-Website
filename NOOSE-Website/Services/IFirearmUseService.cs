@@ -16,8 +16,8 @@ public interface IFirearmUseService
     Task<FirearmUse> ReportAsync(string reason, ClaimsPrincipal actor, IReadOnlyCollection<string> coAgentIds,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Agents the reporter may name as co-agents.</summary>
-    Task<List<(string Id, string Codename)>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
+    /// <summary>Agents the reporter may name as co-agents, with what they are found by.</summary>
+    Task<List<CoAgentOption>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 
     /// <summary>Reports of all agents, newest first; leadership and read-only supervision.</summary>

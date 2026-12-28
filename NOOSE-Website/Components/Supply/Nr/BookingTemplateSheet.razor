@@ -9,11 +9,11 @@
     <ChoiceChips Label="Kasse" Choices="Accounts" Value="@_input.Account.ToString()" ValueChanged="v => _input.Account = Enum.Parse<KassenKonto>(v)" />
     <ChoiceChips Label="Richtung" Choices="Kinds" Value="@_input.Kind.ToString()" ValueChanged="v => _input.Kind = Enum.Parse<KassenBuchungArt>(v)" />
     <label class="zeig" for="v-betrag">Betrag in $</label>
-    <input class="feld" id="v-betrag" type="number" min="0" step="any" inputmode="decimal" @bind="_amount" @bind:event="oninput" />
+    <NumberInput Id="v-betrag" Min="0" @bind-Value="_amount" Immediate="true" />
     <label class="zeig" for="v-grund">Wofür? (optional)</label>
     <input class="feld" id="v-grund" autocomplete="off" maxlength="500" @bind="_input.Reason" @bind:event="oninput" />
     <label class="zeig" for="v-platz">Platz in der Liste</label>
-    <input class="feld" id="v-platz" type="number" min="0" @bind="_input.Sorting" />
+    <NumberInput Id="v-platz" Min="0" @bind-Value="_input.Sorting" />
     <SwitchRow Label="In Gebrauch" Hint="Nur dann steht sie unter „Aus Vorlage“." Value="_input.IsActive" ValueChanged="v => _input.IsActive = v" />
     @if (_problem is not null)
     {

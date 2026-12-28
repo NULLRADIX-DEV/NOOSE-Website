@@ -8,8 +8,7 @@
     @if (_mode == DrawMode.Random)
     {
         <label class="zeig" for="z-zahl">Fragen je Versuch, von @Available(null) möglichen</label>
-        <input class="feld" id="z-zahl" type="number" min="1" max="@TestQuestionDraw.MaxPerRule" value="@_randomCount"
-               @oninput="e => { _randomCount = Number(e); _dirty = true; }" />
+        <NumberInput Id="z-zahl" Min="1" Max="@TestQuestionDraw.MaxPerRule" @bind-Value="_randomCount" @bind-Value:after="Touched" Immediate="true" />
         @if (_randomCount is int wanted && wanted > Available(null))
         {
             <p class="muted" role="alert">Es gibt nur @Available(null) Fragen, die gezogen werden können.</p>
@@ -36,8 +35,7 @@
                     }
                     <option value="@AnyKey">Rest aus allen Fragen</option>
                 </select>
-                <input class="feld" type="number" min="1" max="@TestQuestionDraw.MaxPerRule" aria-label="Anzahl" value="@row.Count"
-                       @oninput="e => { row.Count = Number(e); _dirty = true; }" />
+                <NumberInput Class="menge" Label="Anzahl" Min="1" Max="@TestQuestionDraw.MaxPerRule" @bind-Value="row.Count" @bind-Value:after="Touched" Immediate="true" />
                 <span class="@(available < (row.Count ?? 0) ? "alarm" : "muted")">von @available</span>
                 <button type="button" class="leise" @onclick="() => Remove(row)">Regel entfernen</button>
             </div>
@@ -101,8 +99,6 @@
             _mode = DrawMode.PerCategory;
         }
     }
-
-    private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value as string, out var number) ? number : null;
 
     private int Available(string? category) => TestQuestionDraw.Available(_candidates, category);
 

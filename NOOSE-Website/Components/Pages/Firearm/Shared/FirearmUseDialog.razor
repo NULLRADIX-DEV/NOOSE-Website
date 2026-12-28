@@ -13,17 +13,15 @@
                           placeholder="Ein, zwei Sätze genügen."></textarea>
             </TextDraft>
 
-            <p class="zeig">2. Wer hat noch geschossen?</p>
+            <label class="zeig" for="s-wer">2. Wer hat noch geschossen?</label>
             @if (_options.Count == 0)
             {
                 <p class="muted">Niemand sonst lässt sich auswählen.</p>
             }
             else
             {
-                <div class="auswahl">
-                    <ChoiceChips Label="@($"Nur wer selbst geschossen hat, höchstens {FirearmUseRules.MaxCoAgents}")" Multiple="true"
-                                 Choices="_options" Values="_coAgentIds" Toggled="Toggle" />
-                </div>
+                <PickNames Id="s-wer" Choices="_options" Picked="_coAgentIds" Max="FirearmUseRules.MaxCoAgents" Placeholder="@FindBy" />
+                <p class="muted small">Nur wer selbst geschossen hat, höchstens @FirearmUseRules.MaxCoAgents.</p>
             }
 
             @if (_problem is not null)
@@ -62,29 +60,23 @@
 
     private string? _reason;
     private string? _problem;
-    private readonly HashSet<string> _coAgentIds = [];
-    private IReadOnlyList<(string Key, string Label)> _options = [];
+    private readonly List<string> _coAgentIds = [];
+    private IReadOnlyList<NameChoice> _options = [];
+
+    private string FindBy => RealNameScope.For(User).Regular ? "Codename, Dienstnummer oder Klarname" : "Codename oder Dienstnummer";
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _options = (await FirearmUses.GetCoAgentOptionsAsync(User)).Select(a => (a.Id, a.Codename)).ToList();
+            _options = (await FirearmUses.GetCoAgentOptionsAsync(User))
+                .Select(a => new NameChoice(a.Id, a.Codename, Remark(a.BadgeNumber, a.RealName))).ToList();
         }
         catch { /* best effort */ }
     }
 
-    private void Toggle((string Key, bool On) choice)
-    {
-        if (choice.On)
-        {
-            _coAgentIds.Add(choice.Key);
-        }
-        else
-        {
-            _coAgentIds.Remove(choice.Key);
-        }
-    }
+    private static string? Remark(string? badge, string? realName)
+        => string.Join(", ", new[] { realName, badge }.Where(part => !string.IsNullOrWhiteSpace(part))) is { Length: > 0 } text ? text : null;
 
     private void Submit()
     {
@@ -95,7 +87,7 @@
                 : null;
         if (_problem is null)
         {
-            MudDialog.Close(DialogResult.Ok(new FirearmUseReportInput(_reason!.Trim(), _coAgentIds.ToList())));
+            MudDialog.Close(DialogResult.Ok(new FirearmUseReportInput(_reason!.Trim(), _coAgentIds)));
         }
     }
 

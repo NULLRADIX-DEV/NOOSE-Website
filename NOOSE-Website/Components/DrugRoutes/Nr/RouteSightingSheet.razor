@@ -4,7 +4,7 @@
 <FormSheet Title="@(Initial is null ? "Sichtung eintragen" : "Sichtung bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
            Save="SaveAsync" Dirty="@_dirty">
     <label class="zeig" for="b-zahl">Personen vor Ort</label>
-    <input class="feld" id="b-zahl" type="number" min="0" max="@DrugRouteRules.MaxSighted" step="1" value="@_count" @oninput="CountTyped" />
+    <NumberInput Id="b-zahl" Min="0" Max="@DrugRouteRules.MaxSighted" Value="_count" ValueChanged="@((int? count) => CountTyped(count))" Immediate="true" />
     <p class="muted">0, wenn niemand da war.</p>
     <label class="zeig" for="b-wo">Wo</label>
     <select class="feld" id="b-wo" value="@_station" @onchange="StationPicked">
@@ -15,7 +15,7 @@
         }
     </select>
     <label class="zeig" for="b-zeit">Zeitpunkt</label>
-    <input class="feld" id="b-zeit" type="datetime-local" value="@_at" @oninput="TimeTyped" />
+    <WhenInput Id="b-zeit" Clock="true" Value="@_at" ValueChanged="TimePicked" />
     <label class="zeig" for="b-notiz">Notiz (optional)</label>
     <textarea class="feld kurz" id="b-notiz" rows="2" maxlength="@DrugRouteRules.MaxSightingNote" value="@_note" @oninput="NoteTyped"></textarea>
     @if (_error is not null)
@@ -42,7 +42,7 @@
     [Parameter, EditorRequired] public Func<DrugRouteSightingInput, Task> Store { get; set; } = default!;
 
     private List<(string Id, string Label)> _options = [];
-    private string _count = string.Empty;
+    private int? _count;
     private string _station = Whole;
     private string _at = string.Empty;
     private string _note = string.Empty;
@@ -59,14 +59,14 @@
         }
         var at = Initial is null ? DateTime.Now : DrugRouteActivityCalculator.Local(Initial.SeenAt);
         _at = at.ToString(Field, CultureInfo.InvariantCulture);
-        _count = Initial?.PersonCount.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        _count = Initial?.PersonCount;
         _station = Initial?.StationId ?? StationId ?? Whole;
         _note = Initial?.Note ?? string.Empty;
     }
 
-    private void CountTyped(ChangeEventArgs e)
+    private void CountTyped(int? count)
     {
-        _count = e.Value as string ?? string.Empty;
+        _count = count;
         _dirty = true;
     }
 
@@ -76,9 +76,9 @@
         _dirty = true;
     }
 
-    private void TimeTyped(ChangeEventArgs e)
+    private void TimePicked(string at)
     {
-        _at = e.Value as string ?? string.Empty;
+        _at = at;
         _dirty = true;
     }
 
@@ -90,7 +90,7 @@
 
     private async Task<bool> SaveAsync()
     {
-        if (!int.TryParse(_count, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
+        if (_count is not { } count)
         {
             _error = "Die Personenzahl ist erforderlich.";
             return false;

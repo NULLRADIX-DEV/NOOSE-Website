@@ -67,18 +67,21 @@ public class FirearmUseService(
         return rows[0];
     }
 
-    public async Task<List<(string Id, string Codename)>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
+    public async Task<List<CoAgentOption>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
         Permission.RequireFirearmUseReport(actor);
         var agentId = actor.GetAgentId()
             ?? throw new UnauthorizedAccessException("Ohne Agenten-Kontext ist keine Meldung möglich.");
 
+        // names never leave the database for who may not read them
+        var names = RealNameScope.For(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var options = await CoAgentPool(db, agentId).OrderBy(a => a.Codename)
-            .Select(a => new { a.Id, a.Codename })
+            .Select(a => new { a.Id, a.Codename, a.BadgeNumber, a.Rank, a.Division, a.IsTRU, RealName = names.Regular ? a.RealName : null })
             .ToListAsync(cancellationToken);
-        return options.Select(a => (a.Id, a.Codename)).ToList();
+        return options.Select(a => new CoAgentOption(a.Id, a.Codename, a.BadgeNumber,
+            names.Of(a.Id, a.RealName, a.Rank, a.Division, a.IsTRU))).ToList();
     }
 
     public async Task<List<FirearmUseRow>> GetListAsync(FirearmUseFilter filter, ClaimsPrincipal viewer,

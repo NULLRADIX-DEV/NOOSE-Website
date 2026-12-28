@@ -20,7 +20,7 @@
     <label class="zeig" for="v-ladung">Vorladung</label>
     <input class="feld" id="v-ladung" autocomplete="off" maxlength="300" value="@_summons" @oninput="e => Set(ref _summons, e)" />
     <label class="zeig" for="v-datum">Datum</label>
-    <input class="feld" id="v-datum" type="date" value="@_date" @onchange="e => Set(ref _date, e)" />
+    <WhenInput Id="v-datum" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
     <label class="zeig" for="v-zeit">Uhrzeit</label>
     <input class="feld" id="v-zeit" type="time" value="@_time" @onchange="e => Set(ref _time, e)" />
     @if (_choices.Count > 0)

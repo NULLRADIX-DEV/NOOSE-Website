@@ -49,7 +49,7 @@ else
                 }
             </FieldRow>
             <FieldRow Index="2" Label="@(_input.Kind == KassenBuchungArt.Korrektur ? "Neuer Stand in $" : "Betrag in $")" For="b-betrag" Error="@_amountProblem">
-                <input class="feld" id="b-betrag" type="number" min="0" step="any" inputmode="decimal" @bind="_amount" @bind:event="oninput" />
+                <NumberInput Id="b-betrag" Min="0" @bind-Value="_amount" Immediate="true" />
             </FieldRow>
         </div>
 

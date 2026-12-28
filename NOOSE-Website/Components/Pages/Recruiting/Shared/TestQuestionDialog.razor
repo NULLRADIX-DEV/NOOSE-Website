@@ -58,13 +58,13 @@
                     @if (!string.IsNullOrWhiteSpace(_input.Keywords))
                     {
                         <label class="zeig" for="f-treffer">Mindestens Treffer, leer heißt alle</label>
-                        <input class="feld" id="f-treffer" type="number" min="1" @bind="_input.MinKeywordHits" />
+                        <NumberInput Id="f-treffer" Min="1" @bind-Value="_input.MinKeywordHits" />
                     }
                     break;
             }
 
             <label class="zeig" for="f-punkte">Punkte</label>
-            <input class="feld" id="f-punkte" type="number" min="0" max="100" @bind="_points" />
+            <NumberInput Id="f-punkte" Min="0" Max="100" @bind-Value="_points" />
             @if (_tried && _points is null)
             {
                 <p class="muted" role="alert">Bitte Punkte angeben.</p>

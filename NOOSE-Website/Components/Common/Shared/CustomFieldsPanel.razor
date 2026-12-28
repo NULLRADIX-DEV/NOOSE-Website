@@ -60,8 +60,8 @@
                         break;
                     case CustomFieldType.Number:
                         <label for="@input">@label</label>
-                        <input class="feld" id="@input" type="number" step="any" value="@_values[id]"
-                               @onchange="e => _values[id] = Number(e.Value as string)" />
+                        <NumberInput Id="@input" Decimals="6" Value="@AsNumber(_values[id])"
+                                     ValueChanged="@((decimal? v) => _values[id] = v?.ToString(CultureInfo.InvariantCulture))" />
                         break;
                     case CustomFieldType.Date:
                         <MudDatePicker Label="@label" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy"
@@ -133,8 +133,11 @@ else
                                       DraftKey="@(_mayWrite ? DraftKeys.In(DraftScope, id) : null)" />
                         break;
                     case CustomFieldType.Number:
-                        <MudNumericField T="decimal?" Label="@label" Variant="Variant.Outlined" Culture="@CultureInfo.InvariantCulture"
-                                         Value="@AsNumber(_values[id])" ValueChanged="@(v => _values[id] = v?.ToString(CultureInfo.InvariantCulture))" />
+                        <div class="nr">
+                            <label class="zeig" for="@($"zusatz-{id}")">@label</label>
+                            <NumberInput Id="@($"zusatz-{id}")" Decimals="6" Value="@AsNumber(_values[id])"
+                                         ValueChanged="@((decimal? v) => _values[id] = v?.ToString(CultureInfo.InvariantCulture))" />
+                        </div>
                         break;
                     case CustomFieldType.Date:
                         <MudDatePicker Label="@label" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy"
@@ -232,8 +235,6 @@ else
     };
 
     // the box hands over the invariant form
-    private static string? Number(string? value) => AsNumber(value)?.ToString(CultureInfo.InvariantCulture);
-
     private static decimal? AsNumber(string? value)
         => decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : null;
 

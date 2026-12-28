@@ -17,7 +17,7 @@
                          ValueChanged="v => edit.Input.Kind = Enum.Parse<GroupsKind>(v)" />
         </FieldRow>
         <FieldRow Index="2" Scene="edit.Scene" Label="Geschätzte Mitgliederzahl" For="f-estimate">
-            <input class="feld" id="f-estimate" type="number" min="0" step="1" @bind="edit.Input.EstimatedMemberCount" />
+            <NumberInput Id="f-estimate" Min="0" @bind-Value="edit.Input.EstimatedMemberCount" />
         </FieldRow>
 
         <h2 class="klein">Profil</h2>

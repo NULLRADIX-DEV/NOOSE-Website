@@ -12,8 +12,8 @@
             {
                 <li class="reihe" @key="line.Id">
                     <label for="@($"e-{line.Id}")"><span class="t">@line.Name</span> <span class="s">@line.Note</span></label>
-                    <input class="feld menge" id="@($"e-{line.Id}")" type="number" min="0" max="@line.Requested"
-                           @bind:get="_typed[line.Id]" @bind:set="value => Set(line, value)" @bind:event="oninput" />
+                    <NumberInput Id="@($"e-{line.Id}")" Class="menge" Min="0" Max="@line.Requested" Value="_typed[line.Id]"
+                                 ValueChanged="@((int? value) => Set(line, value))" Immediate="true" />
                     <span class="muted">@($"von {line.Requested}")</span>
                 </li>
             }

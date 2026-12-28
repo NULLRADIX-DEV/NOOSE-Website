@@ -32,7 +32,7 @@
                 <input class="feld" id="f-times" autocomplete="off" maxlength="200" @bind="edit.Input.IssuingTimes" @bind:event="oninput" />
             </FieldRow>
             <FieldRow Index="6" Scene="edit.Scene" Label="Geschätzte Mitgliederzahl" For="f-estimate">
-                <input class="feld" id="f-estimate" type="number" min="0" step="1" @bind="edit.Input.EstimatedMemberCount" />
+                <NumberInput Id="f-estimate" Min="0" @bind-Value="edit.Input.EstimatedMemberCount" />
             </FieldRow>
             <FieldRow Index="7" Scene="edit.Scene" Label="Erkennungsfarbe (freiwillig)">
                 <MudColorPicker Value="_colour" ValueChanged="c => ColourSet(edit.Input, c)" Variant="Variant.Outlined" Placeholder="z. B. #71614A"

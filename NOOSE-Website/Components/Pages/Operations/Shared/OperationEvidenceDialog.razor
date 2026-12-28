@@ -137,8 +137,7 @@
                                                  SearchFunc="@SearchItems" Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                                  CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false" MinCharacters="0"
                                                  Immediate="true" MaxLength="200" Class="flex-grow-1" Disabled="_busy" />
-                                <input class="feld" type="number" min="1" max="@InventoryScanRules.MaxQuantity" aria-label="Menge" disabled="@_busy"
-                                       value="@line.Quantity" @onchange="e => line.Quantity = (int)Number(e.Value, 1, InventoryScanRules.MaxQuantity)" />
+                                <NumberInput Class="menge" Label="Menge" Min="1" Max="@InventoryScanRules.MaxQuantity" Disabled="@_busy" @bind-Value="line.Quantity" />
                                 <button type="button" class="leise" disabled="@_busy" aria-label="Position entfernen" @onclick="() => _form.Lines.Remove(line)">Entfernen</button>
                             </div>
                         }
@@ -147,11 +146,9 @@
                         </p>
                     }
                     <label class="zeig" for="bp-bargeld">Bargeld ($)</label>
-                    <input class="feld" id="bp-bargeld" type="number" min="0" max="@OperationEvidenceRules.MaxMoney" disabled="@(_busy || _form.Locked)"
-                           value="@_form.Cash" @onchange="e => _form.Cash = Number(e.Value, 0, OperationEvidenceRules.MaxMoney)" />
+                    <NumberInput Id="bp-bargeld" Min="0" Max="@OperationEvidenceRules.MaxMoney" Disabled="@(_busy || _form.Locked)" @bind-Value="_form.Cash" />
                     <label class="zeig" for="bp-schwarzgeld">Schwarzgeld ($)</label>
-                    <input class="feld" id="bp-schwarzgeld" type="number" min="0" max="@OperationEvidenceRules.MaxMoney" disabled="@(_busy || _form.Locked)"
-                           value="@_form.BlackMoney" @onchange="e => _form.BlackMoney = Number(e.Value, 0, OperationEvidenceRules.MaxMoney)" />
+                    <NumberInput Id="bp-schwarzgeld" Min="0" Max="@OperationEvidenceRules.MaxMoney" Disabled="@(_busy || _form.Locked)" @bind-Value="_form.BlackMoney" />
                     <p class="muted">Geld wird hier nur festgehalten. Gebucht wird es in der Kasse.</p>
 
                     <h3 class="klein">Gesichert</h3>
@@ -233,10 +230,6 @@
         [(bool.FalseString, "Personenakte"), (bool.TrueString, "Name ohne Akte")];
 
     // a number field keeps within its bounds
-    private static long Number(object? value, long min, long max)
-        => long.TryParse(value as string, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture,
-            out var number) ? Math.Clamp(number, min, max) : min;
-
     // cancelled, never disposed
     private readonly CancellationTokenSource _closed = new();
     private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(300));

@@ -5,13 +5,13 @@
     @if (_ownFood)
     {
         <label class="zeig" for="limit-essen">Essen pro Woche</label>
-        <input class="feld" id="limit-essen" type="number" min="0" @bind="_food" @bind:event="oninput" />
+        <NumberInput Id="limit-essen" Min="0" @bind-Value="_food" Immediate="true" />
     }
     <SwitchRow Label="Eigenes Limit für Trinken" Hint="@Otherwise" Value="_ownDrink" ValueChanged="v => (_ownDrink, _problem) = (v, null)" />
     @if (_ownDrink)
     {
         <label class="zeig" for="limit-trinken">Trinken pro Woche</label>
-        <input class="feld" id="limit-trinken" type="number" min="0" @bind="_drink" @bind:event="oninput" />
+        <NumberInput Id="limit-trinken" Min="0" @bind-Value="_drink" Immediate="true" />
     }
     @if (_problem is not null)
     {

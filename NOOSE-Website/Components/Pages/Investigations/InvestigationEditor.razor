@@ -66,8 +66,8 @@ else
                    @oninput="e => Set(c => c with { FiveNetCaseNumber = Text(e) })" />
         </FieldRow>
         <FieldRow Index="6" Scene="Picture" Label="Eröffnet am" For="f-opened">
-            <input class="feld" id="f-opened" type="date" value="@_input.Opened.ToString(DateField, CultureInfo.InvariantCulture)"
-                   @onchange="e => Set(c => c with { Opened = Day(e, c.Opened) })" />
+            <WhenInput Id="f-opened" Value="@_input.Opened.ToString(DateField, CultureInfo.InvariantCulture)"
+                       ValueChanged="v => Set(c => c with { Opened = Day(v, c.Opened) })" />
         </FieldRow>
         <FieldRow Index="7" Scene="Picture" Label="Anklage" For="f-anklage">
             @* may name entries of this or another file; no agents here, the cover sheet notifies nobody *@
@@ -229,8 +229,8 @@ else
 
     private static string? Picked(ChangeEventArgs e) => e.Value as string is { } id && id != NoTaskforce ? id : null;
 
-    private static DateTime Day(ChangeEventArgs e, DateTime old)
-        => DateTime.TryParseExact(e.Value as string, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : old;
+    private static DateTime Day(string value, DateTime old)
+        => DateTime.TryParseExact(value, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : old;
 
     private void Say(string message)
     {

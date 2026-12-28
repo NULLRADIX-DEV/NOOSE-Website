@@ -16,6 +16,9 @@ public sealed record FirearmUseFilter(
 /// <summary>What the report dialog hands back: the reason and the further agents who fired too.</summary>
 public sealed record FirearmUseReportInput(string Reason, IReadOnlyList<string> CoAgentIds);
 
+/// <summary>An agent the reporter may name; the real name only for who may read it.</summary>
+public sealed record CoAgentOption(string Id, string Codename, string? BadgeNumber, string? RealName);
+
 /// <summary>One report as shown in a list.</summary>
 /// <param name="Home">Home division the agent sits in today; null for an account without a rank.</param>
 /// <param name="MayDelete">Whether the viewer may delete this very row; never true for the viewer's own report.</param>

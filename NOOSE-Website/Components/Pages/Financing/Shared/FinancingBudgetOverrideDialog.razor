@@ -5,7 +5,7 @@
     @if (_own)
     {
         <label class="zeig" for="budget-betrag">Budget im Monat in $</label>
-        <input class="feld" id="budget-betrag" type="number" min="0" step="any" inputmode="decimal" @bind="_amount" @bind:event="oninput" />
+        <NumberInput Id="budget-betrag" Min="0" @bind-Value="_amount" Immediate="true" />
     }
     @if (_problem is not null)
     {

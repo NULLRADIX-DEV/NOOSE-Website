@@ -11,10 +11,15 @@
     {
         <ChoiceChips Label="@Label" Choices="Choices" Value="@_value" ValueChanged="v => _value = v" />
     }
+    else if (Moment)
+    {
+        <label class="zeig" for="p-feld">@Label</label>
+        <WhenInput Id="p-feld" Clock="true" Optional="@Optional" Value="@_value" ValueChanged="v => _value = v" />
+    }
     else
     {
         <label class="zeig" for="p-feld">@Label</label>
-        <input class="feld" id="p-feld" type="@(Moment ? "datetime-local" : "text")" autocomplete="off" value="@_value"
+        <input class="feld" id="p-feld" autocomplete="off" value="@_value"
                @oninput="e => _value = e.Value as string ?? string.Empty" />
     }
     @if (_error is not null)

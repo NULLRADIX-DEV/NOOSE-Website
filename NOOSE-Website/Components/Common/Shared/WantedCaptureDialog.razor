@@ -10,9 +10,11 @@
                 </MudText>
             }
 
-            <MudNumericField T="decimal?" @bind-Value="_amount" Label="Öffentlich als ausgezahlt anzeigen ($)"
-                             Variant="Variant.Outlined" Min="0" Step="10000" Clearable="true"
-                             HelperText="Erscheint nur in der Gesamtsumme auf der Startseite. Leer lassen, wenn nichts angezeigt werden soll." />
+            <div class="nr">
+                <label class="zeig" for="gefasst-betrag">Öffentlich als ausgezahlt anzeigen ($)</label>
+                <NumberInput Id="gefasst-betrag" Min="0" Step="10000" @bind-Value="_amount" />
+                <p class="muted small">Erscheint nur in der Gesamtsumme auf der Startseite. Leer lassen, wenn nichts angezeigt werden soll.</p>
+            </div>
 
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                 Reine Anzeigezahl: keine Kassenbuchung, kein Beleg, kein belohnter Hinweis. Das echte Kopfgeld zahlst

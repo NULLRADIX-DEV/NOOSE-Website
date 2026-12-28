@@ -4,7 +4,7 @@
     <label class="zeig" for="t-titel">Titel</label>
     <input class="feld" id="t-titel" autocomplete="off" maxlength="200" @bind="_title" @bind:event="oninput" />
     <label class="zeig" for="t-zeit">Zeit in Minuten, leer heißt unbegrenzt</label>
-    <input class="feld" id="t-zeit" type="number" min="1" max="@TestDeadline.MaxMinutes" @bind="_minutes" />
+    <NumberInput Id="t-zeit" Min="1" Max="@TestDeadline.MaxMinutes" @bind-Value="_minutes" />
     <label class="zeig" for="t-text">Beschreibung, sieht, wer den Test ablegt</label>
     <textarea class="feld" id="t-text" @bind="_description" @bind:event="oninput"></textarea>
     @if (_error is not null)

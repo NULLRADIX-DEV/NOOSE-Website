@@ -8,9 +8,9 @@
     <textarea class="feld" id="e-text" @bind="_copy.Description" @bind:event="oninput"></textarea>
     <ChoiceChips Label="Verwendung" Choices="Usages" Value="@_copy.Usage.ToString()" ValueChanged="PickUsage" />
     <label class="zeig" for="e-grenze">Bestehen ab %, leer heißt ohne</label>
-    <input class="feld" id="e-grenze" type="number" min="0" max="100" @bind="_copy.PassPercent" />
+    <NumberInput Id="e-grenze" Min="0" Max="100" @bind-Value="_copy.PassPercent" />
     <label class="zeig" for="e-zeit">Zeit in Minuten, leer heißt unbegrenzt</label>
-    <input class="feld" id="e-zeit" type="number" min="1" max="@TestDeadline.MaxMinutes" @bind="_copy.TimeLimitMinutes" />
+    <NumberInput Id="e-zeit" Min="1" Max="@TestDeadline.MaxMinutes" @bind-Value="_copy.TimeLimitMinutes" />
     @if (TestUsageDisplay.ForAgents(_copy.Usage))
     {
         <label class="zeig" for="e-modul">Ausbildungsmodul bei Bestehen</label>
