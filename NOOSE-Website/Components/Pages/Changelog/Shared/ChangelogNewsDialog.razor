@@ -1,54 +1,46 @@
 @* What changed since the agent last looked, shown once after an update; the full list lives on /neuerungen. *@
-@* wrap, not clip, on phones *@
-<MudDialog ActionsClass="flex-wrap gap-2">
-    <TitleContent>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            <MudIcon Icon="@Icons.Material.Filled.NewReleases" Color="Color.Primary" />
-            <MudText Typo="Typo.h6">Neu auf der Seite</MudText>
+@inject IJSRuntime JS
+
+<MudDialog AriaLabelledBy="neues-titel">
+    <DialogContent>
+        <div class="nr">
             @if (News.NewestVersion is { } version)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled">Fassung @version</MudChip>
+                @* the number in particles; read out as text *@
+                <canvas class="fassung" aria-hidden="true" @ref="_canvas"></canvas>
+                <p class="visually-hidden">Fassung @version</p>
             }
-        </MudStack>
-    </TitleContent>
-    <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@Lead(News.Count)</MudText>
-
-        @* capped height, so a long release scrolls inside the window instead of pushing the buttons away *@
-        <div style="max-height:55vh;overflow-y:auto;">
-            @foreach (var release in News.Preview())
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1" Style="font-weight:600;">
-                    Fassung @release.Version@(string.IsNullOrWhiteSpace(release.Title) ? "" : $" · {release.Title}")
-                </MudText>
-                @foreach (var entry in release.Entries)
+            <h2 id="neues-titel">Neu auf der Seite</h2>
+            <p class="muted">@Lead(News.Count)</p>
+            @* capped height, so a long release scrolls inside the window instead of pushing the buttons away *@
+            <div class="neues-liste">
+                @foreach (var release in News.Preview())
                 {
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start" Class="mb-2">
-                        <MudIcon Icon="@ChangelogKindDisplay.Icon(entry.Kind)" Color="@ChangelogKindDisplay.Colour(entry.Kind)"
-                                 Size="Size.Small" Class="mt-1" title="@ChangelogKindDisplay.Name(entry.Kind)" />
-                        <div>
-                            <MudText Typo="Typo.body2">@entry.Title</MudText>
-                            @if (!string.IsNullOrWhiteSpace(entry.Area))
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@entry.Area</MudText>
-                            }
-                        </div>
-                    </MudStack>
+                    <h3 class="klein">@Name(release)</h3>
+                    <ul class="eintraege">
+                        @foreach (var entry in release.Entries)
+                        {
+                            <li>
+                                <div class="eintrag">
+                                    <span class="t">@entry.Title</span>
+                                    <span class="s">@Line(entry)</span>
+                                </div>
+                            </li>
+                        }
+                    </ul>
                 }
+            </div>
+            @* outside the scroll box, so the pointer to the rest is never scrolled away *@
+            @if (News.Hidden() is > 0 and var hidden)
+            {
+                <p class="muted">@More(hidden)</p>
             }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="OpenAll">Alle Neuerungen ansehen</button>
+                <button class="leise" type="button" @onclick="Close">Schließen</button>
+            </div>
         </div>
-
-        @* outside the scroll box, so the pointer to the rest is never scrolled away *@
-        @if (News.Hidden() is > 0 and var hidden)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">@More(hidden)</MudText>
-        }
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">Schließen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.ArrowForward"
-                   OnClick="OpenAll">Alle Neuerungen ansehen</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -56,24 +48,49 @@
 
     [Parameter, EditorRequired] public ChangelogNewsFlash News { get; set; } = ChangelogNewsFlash.None;
 
+    private ElementReference _canvas;
+
     private static readonly DialogOptions Options = new()
     {
-        MaxWidth = MaxWidth.Small,
-        FullWidth = true,
-        CloseButton = true,
+        NoHeader = true,
         CloseOnEscapeKey = true,
         BackdropClick = true,
         // a navigation would dismiss it unread and still stamp it
         CloseOnNavigation = false,
     };
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || News.NewestVersion is not { } version)
+        {
+            return;
+        }
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Funken);
+            await module.InvokeVoidAsync("wort", _canvas, version);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            /* the heading says it too */
+        }
+    }
+
+    private static string Name(ChangelogReleaseView release)
+        => string.IsNullOrWhiteSpace(release.Title) ? $"Fassung {release.Version}" : $"Fassung {release.Version}, {release.Title}";
+
+    private static string Line(ChangelogEntryView entry)
+        => string.IsNullOrWhiteSpace(entry.Area)
+            ? ChangelogKindDisplay.Name(entry.Kind)
+            : $"{ChangelogKindDisplay.Name(entry.Kind)}, {entry.Area}";
+
     private static string Lead(int count) => count == 1
-        ? "Seit deinem letzten Besuch ist eine Neuerung dazugekommen:"
-        : $"Seit deinem letzten Besuch sind {count} Neuerungen dazugekommen:";
+        ? "Seit deinem letzten Besuch hat sich eine Sache geändert."
+        : $"Seit deinem letzten Besuch haben sich {count} Dinge geändert.";
 
     private static string More(int hidden) => hidden == 1
-        ? "… und eine weitere Neuerung."
-        : $"… und {hidden} weitere Neuerungen.";
+        ? "Dazu kommt eine weitere Neuerung."
+        : $"Dazu kommen {hidden} weitere Neuerungen.";
 
     private void Close() => MudDialog.Close(DialogResult.Ok(false));
     private void OpenAll() => MudDialog.Close(DialogResult.Ok(true));
@@ -82,7 +99,7 @@
     public static async Task<bool> ShowAsync(IDialogService dialog, ChangelogNewsFlash news)
     {
         var parameters = new DialogParameters<ChangelogNewsDialog> { { x => x.News, news } };
-        var reference = await dialog.ShowAsync<ChangelogNewsDialog>("Neu auf der Seite", parameters, Options);
+        var reference = await dialog.ShowAsync<ChangelogNewsDialog>(null, parameters, Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: true };
     }

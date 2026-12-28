@@ -41,37 +41,26 @@ public sealed class MotionCssScanTests
 
     private static readonly Waiver[] PropertyWaivers =
     [
-        new("ReconnectModal.razor.css", "display", "display 0.5s allow-discrete", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "overlay", "overlay 0.5s allow-discrete", "Reconnect dialog"),
         new("app.css", "left", "left var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by left"),
         new("app.css", "top", "top var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by top"),
     ];
 
     private static readonly Waiver[] DurationWaivers =
     [
-        new("ReconnectModal.razor.css", "", "display 0.5s allow-discrete", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "overlay 0.5s allow-discrete", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeOutOpacity 0.5s", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "components-reconnect-modal-slideUp 1.5s", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeInOpacity 0.5s", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "components-rejoining-animation 1.5s", "Reconnect dialog"),
         new("BarChartRace.razor", "", "transform .8s ease", "Chart race"),
         new("TestQuestionnaire.razor", "", "noose-restzeit-puls 1s ease-in-out infinite", "Restzeit pulse"),
     ];
 
     private static readonly Waiver[] LonghandWaivers =
     [
-        new("ReconnectModal.razor.css", "", "animation-delay: -0.5s", "Reconnect dialog"),
     ];
 
     private static readonly string[] CssWideKeywords = ["inherit", "initial", "unset", "revert", "revert-layer"];
 
     private static readonly (string File, string Name, string Reason)[] KeyframeWaivers =
     [
-        ("ReconnectModal.razor.css", "components-reconnect-modal-slideUp", "Reconnect dialog"),
         ("ReconnectModal.razor.css", "components-reconnect-modal-fadeInOpacity", "Reconnect dialog"),
-        ("ReconnectModal.razor.css", "components-reconnect-modal-fadeOutOpacity", "Reconnect dialog"),
-        ("ReconnectModal.razor.css", "components-rejoining-animation", "Reconnect dialog"),
     ];
 
     private static string ProjectDir([CallerFilePath] string here = "")
