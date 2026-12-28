@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Dashboard;
+using NOOSE_Website.Models.Kasse;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Models.Statistics;
@@ -50,6 +51,7 @@ public static class MoneyInsights
                 [("Schwarzgeld", (double)data.SchwarzgeldBalance), ("Grüngeld", (double)data.GruengeldBalance)], texts, current)) with
         {
             Wide = true,
+            Note = data.Outlook is { Fate: not CashFate.Empty } outlook ? $"Beide Kassen zusammen: {CashWords.Lasts(outlook)}" : null,
             Preview = new PreviewView("Oben fließt herein, was eingezahlt wurde. Unten läuft heraus, was ausgezahlt wurde.", null, []),
         };
     }

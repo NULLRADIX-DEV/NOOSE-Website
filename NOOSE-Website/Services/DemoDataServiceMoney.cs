@@ -28,6 +28,7 @@ public partial class DemoDataService
             (KassenKonto.Gruengeld, KassenBuchungArt.Einzahlung, 64_000m, "Erlös aus der Versteigerung ausgemusterter Fahrzeuge", Falke, 26),
             (KassenKonto.Gruengeld, KassenBuchungArt.Auszahlung, 4_800m, "Medizinische Verbrauchsmittel", Luchs, 25),
             (KassenKonto.Schwarzgeld, KassenBuchungArt.Auszahlung, 25_000m, "Scheinkauf am Vespucci Canal", Greif, 24 * 11),
+            (KassenKonto.Schwarzgeld, KassenBuchungArt.Auszahlung, 134_000m, "Ankauf von Aufnahmen aus dem Hafen", Habicht, 24 * 5),
             (KassenKonto.Schwarzgeld, KassenBuchungArt.Einzahlung, 41_300m, "Fund bei einer Fahrzeugkontrolle", Habicht, 24 * 2),
         ];
         var existing = (await db.KassenBuchungen.IgnoreQueryFilters().Select(b => b.Reason).ToListAsync(ct))

@@ -17,6 +17,8 @@ public static class CashWords
     /// <summary>Bookings before "Ältere Buchungen".</summary>
     public const int PageSize = 20;
 
+    private const int TwoYears = 730;
+
     /// <summary>Points of the curve.</summary>
     public const int CurveLimit = 14;
 
@@ -37,6 +39,33 @@ public static class CashWords
             : $"{name}, {NumberWords.Digits(summary.Count)} Buchungen, die letzte {WhenWords.Lower(WhenWords.Day(MonthWords.Local(last), now))}";
     }
 
+    /// <summary>"Bei Ausgaben wie in den letzten 30 Tagen reicht das Geld noch etwa 41 Tage, bis zum 7. Februar."</summary>
+    public static string Lasts(CashOutlook outlook)
+    {
+        var within = $"in den letzten {NumberWords.Of(outlook.Days)} Tagen";
+        if (outlook is { Fate: CashFate.RunsOut, DaysLeft: { } left, EmptyOn: { } day })
+        {
+            var pace = $"Bei {(outlook.Received > 0 ? "Einnahmen und Ausgaben" : "Ausgaben")} wie {within} reicht das Geld";
+            return left switch
+            {
+                0 => $"{pace} keinen ganzen Tag mehr.",
+                1 => $"{pace} noch etwa einen Tag, bis zum {Day(day)}.",
+                > TwoYears => $"{pace} noch länger als zwei Jahre.",
+                _ => $"{pace} noch etwa {NumberWords.Of(left)} Tage, bis zum {Day(day)}{(left > 300 ? $" {day.Year}" : string.Empty)}.",
+            };
+        }
+        return outlook.Fate switch
+        {
+            CashFate.Empty => "Die Kasse ist leer.",
+            CashFate.Idle => $"{NumberWords.Start(within)} wurde nichts ausgegeben, das Geld bleibt also liegen.",
+            CashFate.Covered when outlook.Received == outlook.Spent => $"{NumberWords.Start(within)} kam genauso viel herein, wie hinausging.",
+            CashFate.Covered => $"Es kommt mehr herein, als hinausgeht, gerechnet mit den letzten {NumberWords.Of(outlook.Days)} Tagen.",
+            _ => "Wie lange das Geld reicht, lässt sich erst nach einer Woche mit Buchungen sagen.",
+        };
+    }
+
+    private static string Day(DateOnly day) => day.ToString("d. MMMM", NumberWords.German);
+
     public static string Other(KassenKontoSummary summary) => $"Im {KassenKontoDisplay.Name(summary.Account)} liegen {Money.Format(summary.Balance)}.";
 
     /// <summary>Whoever booked into this ledger, by name.</summary>
@@ -52,21 +81,24 @@ public static class CashWords
         => booker is null ? ledger.Count : ledger.Count(r => r.Buchung.BookedById == booker);
 
     /// <summary>The newest bookings under their days; the curve always runs over the whole ledger.</summary>
-    public static IReadOnlyList<MoneyDay> Days(IReadOnlyList<KassenBuchungDisplay> ledger, string? booker, int take, DateTime now)
+    public static IReadOnlyList<MoneyDay> Days(IReadOnlyList<KassenBuchungDisplay> ledger, string? booker, int take, DateTime now, CashOutlook? outlook = null)
         => ledger.Select((row, at) => (Row: row, At: at))
             .Where(r => booker is null || r.Row.Buchung.BookedById == booker)
             .Take(take)
             .GroupBy(r => MonthWords.Local(r.Row.Buchung.Timestamp).Date)
-            .Select(g => new MoneyDay(WhenWords.Day(g.Key, now), g.Select(r => Row(r.Row, Curve(ledger, r.At))).ToList()))
+            .Select(g => new MoneyDay(WhenWords.Day(g.Key, now), g.Select(r => Row(r.Row, Curve(ledger, r.At, outlook))).ToList()))
             .ToList();
 
     /// <summary>The balance over the bookings around the chosen one; without one it ends today.</summary>
-    public static Scene Curve(IReadOnlyList<KassenBuchungDisplay> newestFirst, int at = 0)
+    /// <param name="outlook">Lets the curve run on to the day it is empty.</param>
+    public static Scene Curve(IReadOnlyList<KassenBuchungDisplay> newestFirst, int at = 0, CashOutlook? outlook = null)
     {
         // an older booking moves the window
         var from = Math.Clamp(at - CurveLimit / 2, 0, Math.Max(0, newestFirst.Count - CurveLimit));
         var shown = newestFirst.Skip(from).Take(CurveLimit).Reverse().ToList();
-        return MoneyScenes.Balance(shown.Select(r => r.BalanceAfter).ToList(), shown.Count - 1 - (at - from));
+        return MoneyScenes.Balance(shown.Select(r => r.BalanceAfter).ToList(), shown.Count - 1 - (at - from),
+            // only behind the newest booking
+            from == 0 && outlook is { EmptyOn: { } day, DaysLeft: <= TwoYears } ? $"leer am {Day(day)}" : null);
     }
 
     /// <summary>What a booking was for, else its kind.</summary>

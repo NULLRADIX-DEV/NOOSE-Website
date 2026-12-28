@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Dashboard;
+using NOOSE_Website.Models.Kasse;
 
 namespace NOOSE_Website.Models.Statistics;
 
@@ -12,6 +13,9 @@ public record KasseStatistics(
     ChartGrid Balances,
     IReadOnlyList<DistributionSegment> TopReasons)
 {
+    /// <summary>How long both accounts together last.</summary>
+    public CashOutlook? Outlook { get; init; }
+
     public static KasseStatistics Empty { get; } =
         new(0m, 0m, 0m, 0m, ChartGrid.Empty, ChartGrid.Empty, []);
 }

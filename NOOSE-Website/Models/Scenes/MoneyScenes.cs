@@ -24,7 +24,8 @@ public static class MoneyScenes
     public static Scene Nothing => Draw("stapel", ("stapel", new List<object[]> { new object[] { string.Empty, 0, 0, string.Empty } }), ("current", -1));
 
     /// <summary>A balance over its bookings, oldest first; the chosen point tells its amount.</summary>
-    public static Scene Balance(IReadOnlyList<decimal> balances, int current)
+    /// <param name="empty">When it would be empty; the curve runs on in fading dots.</param>
+    public static Scene Balance(IReadOnlyList<decimal> balances, int current, string? empty = null)
     {
         if (balances.Count == 0)
         {
@@ -34,11 +35,17 @@ public static class MoneyScenes
         var values = balances.Count == 1 ? [balances[0], balances[0]] : balances;
         var most = values.Max();
         var at = Math.Clamp(balances.Count == 1 ? 1 : current, 0, values.Count - 1);
+        var labels = values.Select(v => new SceneLabel("o still", Money.Format(v))).ToList();
+        if (empty is not null)
+        {
+            labels.Add(new SceneLabel("u grau", empty));
+        }
         return new Scene("kurve", new Dictionary<string, object?>(StringComparer.Ordinal)
         {
+            ["leer"] = empty is not null,
             ["values"] = values.Select(v => most <= 0 ? 0 : (int)Math.Round(CurveTop * Math.Max(0m, v) / most)).ToArray(),
             ["current"] = at,
-        }, values.Select((v, i) => new SceneLabel("o still", Money.Format(v))).ToList());
+        }, labels);
     }
 
     /// <summary>One stack of coins per position.</summary>

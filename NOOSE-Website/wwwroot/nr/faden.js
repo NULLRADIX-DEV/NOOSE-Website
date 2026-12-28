@@ -332,10 +332,19 @@ const scenes = {
         [0, 0.1], w, h, color),
 
     // trend over weeks
-    kurve({ values, current, color }, w, h) {
-        const spots = values.map((value, i) => [mix(w * 0.14, w * 0.9, i / (values.length - 1)), h * 0.84 - h * 0.7 * value / 100]);
-        const at = spots[current] ?? spots[spots.length - 1];
-        return { line: even(curve(spots)), dot: at, field: [...at, Math.min(w, h) * 0.2], color, pins: spots, spots, floor: h * 0.9 };
+    kurve({ values, current, color, leer }, w, h) {
+        const spots = values.map((value, i) => [mix(w * 0.14, w * (leer ? 0.62 : 0.9), i / (values.length - 1)), h * 0.84 - h * 0.7 * value / 100]);
+        const last = spots[spots.length - 1];
+        const at = spots[current] ?? last;
+        const scene = { line: even(curve(spots)), dot: at, field: [...at, Math.min(w, h) * 0.2], color, pins: spots, spots, floor: h * 0.9 };
+        if (!leer) return scene;
+        // on to the day it is empty, dot by dot fainter
+        const end = [w * 0.88, h * 0.84];
+        const ahead = Array.from({ length: 15 }, (_, k) => (k + 1) / 15).map(t => {
+            const [x, y, glow] = [mix(last[0], end[0], t), mix(last[1], end[1], t), 0.95 - 0.72 * t];
+            return { line: [[x - 1, y], [x + 1, y]], count: 22, spread: 1.8, low: glow * 0.85, high: glow };
+        });
+        return { ...scene, spots: [...spots, end], zusatz: ahead };
     },
 
     // framed poster, photo or printout

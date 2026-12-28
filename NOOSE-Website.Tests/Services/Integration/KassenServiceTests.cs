@@ -109,6 +109,26 @@ public sealed class KassenServiceTests
     }
 
     [Fact]
+    public async Task Summaries_tell_how_long_each_account_lasts_without_a_further_query()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = Build(ctx);
+        var now = DateTime.UtcNow;
+        await svc.BookAsync(Input(KassenKonto.Schwarzgeld, KassenBuchungArt.Einzahlung, 9_000, now.AddDays(-40)), Leader());
+        await svc.BookAsync(Input(KassenKonto.Schwarzgeld, KassenBuchungArt.Auszahlung, 3_000, now.AddDays(-2)), Leader());
+        await svc.BookAsync(Input(KassenKonto.Schwarzgeld, KassenBuchungArt.Korrektur, 5_000, now.AddDays(-1)), Leader());
+        var counter = new QueryCounter();
+
+        var summaries = await new KassenService(counter.FactoryFor(ctx), Substitute.For<ICaseNumberService>()).GetSummariesAsync();
+
+        // one per account, as before
+        Assert.Equal(KassenKontoDisplay.All.Count, counter.Commands);
+        var black = summaries.Single(s => s.Account == KassenKonto.Schwarzgeld);
+        Assert.Equal((5_000m, CashFate.RunsOut, 3_000m, 50), (black.Balance, black.Outlook!.Fate, black.Outlook.Spent, black.Outlook.DaysLeft ?? -1));
+        Assert.Equal(CashFate.Empty, summaries.Single(s => s.Account == KassenKonto.Gruengeld).Outlook!.Fate);
+    }
+
+    [Fact]
     public async Task Book_AssignsCaseNumber()
     {
         using var ctx = new SqliteTestContext();

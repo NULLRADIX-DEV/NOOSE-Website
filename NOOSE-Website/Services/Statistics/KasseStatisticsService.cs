@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Models.Dashboard;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Kasse;
 using NOOSE_Website.Models.Statistics;
 
 namespace NOOSE_Website.Services.Statistics;
@@ -65,7 +66,11 @@ public class KasseStatisticsService(
             KassenKontoDisplay.All.Select(KassenKontoDisplay.Name).ToList(),
             [new ChartSeriesData("Kontostand", [(double)schwarz, (double)gruen])]);
 
-        return windowed with { SchwarzgeldBalance = schwarz, GruengeldBalance = gruen, Balances = balances };
+        return windowed with
+        {
+            SchwarzgeldBalance = schwarz, GruengeldBalance = gruen, Balances = balances,
+            Outlook = CashOutlook.Together(summaries.Select(s => s.Outlook).OfType<CashOutlook>().ToList(), DateTime.UtcNow),
+        };
     }
 
     /// <summary>Sums amounts into their buckets; anything before the first bucket is dropped.</summary>
