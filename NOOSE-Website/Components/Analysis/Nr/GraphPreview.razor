@@ -1,0 +1,62 @@
+@* The chosen record at the foot of the net: name, kind, three facts and what one can do with it. *@
+
+<aside class="netz-tafel" aria-label="Gewählte Akte">
+    <div class="wen">
+        @if (Scene.LocalAddress(Node.PhotoUrl) is { } photo)
+        {
+            <img src="@($"{photo}?w=128")" alt="" />
+        }
+        <div>
+            <h2 tabindex="-1" @ref="_name">@Node.Designation</h2>
+            <p class="muted">@GraphWords.Line(Node)</p>
+        </div>
+    </div>
+    <dl class="fakten">
+        @foreach (var (name, value) in GraphWords.Facts(Node))
+        {
+            <div><dt>@name</dt><dd>@value</dd></div>
+        }
+    </dl>
+    <div class="taten">
+        @if (Scene.LocalAddress(Node.Href) is { } href)
+        {
+            <a class="knopf" href="@href">Akte öffnen</a>
+        }
+        @if (!Node.IsFocus || !Around)
+        {
+            <button type="button" class="knopf zwei" @onclick="OnCentre">Als Mittelpunkt</button>
+        }
+        <button type="button" class="leise" @onclick="OnLinks">Verknüpfungen</button>
+        <button type="button" class="leise" @onclick="OnClose">Schließen</button>
+    </div>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public GraphNode Node { get; set; } = default!;
+
+    /// <summary>The net shows the surroundings of its middle.</summary>
+    [Parameter] public bool Around { get; set; }
+
+    /// <summary>Picked by key: reading goes on here.</summary>
+    [Parameter] public bool TakeFocus { get; set; }
+
+    [Parameter] public EventCallback OnCentre { get; set; }
+
+    [Parameter] public EventCallback OnLinks { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _name;
+    private string? _taken;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!TakeFocus || _taken == Node.Id)
+        {
+            return;
+        }
+        _taken = Node.Id;
+        try { await _name.FocusAsync(preventScroll: true); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { /* ignore */ }
+    }
+}

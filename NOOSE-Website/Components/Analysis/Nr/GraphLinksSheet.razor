@@ -1,0 +1,96 @@
+@* Every link of one record with its way there; who may write takes one apart here. *@
+@inject ILinkService LinkService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog AriaLabelledBy="@_headingId">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="@_headingId">Womit ist @Node.Designation verknüpft?</h2>
+            @if (_links is null)
+            {
+                <ListLoading />
+            }
+            else if (_links.Count == 0)
+            {
+                <p class="muted">Hier sind keine Verknüpfungen zu sehen. Mitgliedschaften und Beziehungen stehen in der Akte selbst.</p>
+            }
+            else
+            {
+                <ul class="gewaehlt auswahl">
+                    @foreach (var link in _links)
+                    {
+                        <li @key="link.LinkId">
+                            <span>
+                                @if (Scene.LocalAddress(link.Href) is { } href)
+                                {
+                                    <a href="@href" @onclick="() => MudDialog.Close()">@link.OtherDesignation</a>
+                                }
+                                else
+                                {
+                                    @link.OtherDesignation
+                                }
+                                <span class="muted">@(string.IsNullOrWhiteSpace(link.Label) ? GraphWords.Kind(link.OtherType).One : link.Label)</span>
+                            </span>
+                            @if (MayWrite && !link.Automatic)
+                            {
+                                <button type="button" class="leise" aria-label="@($"Verknüpfung mit {link.OtherDesignation} lösen")" @onclick="() => RemoveAsync(link)">Lösen</button>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="() => MudDialog.Close(DialogResult.Ok(_changed))">Fertig</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public GraphNode Node { get; set; } = default!;
+
+    [Parameter] public bool MayWrite { get; set; }
+
+    private List<LinkDisplay>? _links;
+    private bool _changed;
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+        => _links = await LinkService.GetForRecordAsync(Node.Type, GraphFilters.RecordId(Node), ViewerScope.From((await AuthStateTask).User));
+
+    private async Task RemoveAsync(LinkDisplay link)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung lösen?", $"{Node.Designation} und {link.OtherDesignation} hängen danach hier nicht mehr zusammen."))
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.RemoveAsync(link.LinkId, (await AuthStateTask).User);
+            _changed = true;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    /// <summary>Shows the sheet; true when a link was taken apart.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, GraphNode node, bool mayWrite)
+    {
+        var parameters = new DialogParameters<GraphLinksSheet> { { x => x.Node, node }, { x => x.MayWrite, mayWrite } };
+        // only "Fertig" closes, so a change is never lost
+        var reference = await dialog.ShowAsync<GraphLinksSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false, Data: true };
+    }
+}

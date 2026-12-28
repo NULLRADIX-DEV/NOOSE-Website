@@ -6,7 +6,6 @@ public static class ModuleImports
     public const string App = "./app.js";
     public const string RichText = "./js/richtext.js";
     public const string Entwurf = "./js/entwurf.js";
-    public const string Graph = "./js/graph.js";
     public const string Praesentation = "./js/praesentation.js";
     public const string Datei = "./js/datei.js";
     public const string GoogleDrive = "./js/google-drive.js";

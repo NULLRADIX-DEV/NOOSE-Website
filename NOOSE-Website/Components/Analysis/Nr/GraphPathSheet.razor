@@ -1,0 +1,58 @@
+@* How two records hang together; the sheet stays open and says so when no way is to be seen. *@
+@inject IGraphService GraphService
+
+<FormSheet Title="Wie hängen zwei Akten zusammen?" Hint="Gezeigt wird der kürzeste Weg." Verb="Weg zeigen" Save="SaveAsync">
+    <div class="netz-paar">
+        <QuickRecordPicker Allowed="GraphFilters.Pickable" Value="_from" ValueChanged="@(hit => Take(ref _from, hit))" Label="Von" />
+        <QuickRecordPicker Allowed="GraphFilters.Pickable" Value="_to" ValueChanged="@(hit => Take(ref _to, hit))" Label="Nach" />
+    </div>
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Where the way starts unless another record is picked.</summary>
+    [Parameter] public QuickHit? Start { get; set; }
+
+    /// <summary>Receives the way before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<PathResult> Given { get; set; } = default!;
+
+    private QuickHit? _from;
+    private QuickHit? _to;
+    private string? _error;
+
+    protected override void OnInitialized() => _from = Start;
+
+    private void Take(ref QuickHit? end, QuickHit? hit) => (end, _error) = (hit, null);
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_from is null || _to is null)
+        {
+            _error = "Wähl beide Akten aus.";
+            return false;
+        }
+        var path = await GraphService.FindPathAsync(_from.Category, _from.TargetId, _to.Category, _to.TargetId, (await AuthStateTask).User);
+        if (!path.Found)
+        {
+            _error = $"Zwischen {_from.Name} und {_to.Name} ist kein Zusammenhang zu sehen.";
+            return false;
+        }
+        Given(path);
+        return true;
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<PathResult?> ShowAsync(IDialogService dialog, QuickHit? start)
+    {
+        PathResult? found = null;
+        Action<PathResult> take = path => found = path;
+        var parameters = new DialogParameters<GraphPathSheet> { { x => x.Start, start }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<GraphPathSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? found : null;
+    }
+}

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 
 namespace NOOSE_Website.Models.Nr;
@@ -122,46 +121,5 @@ public sealed class ConversationNews
             _known.Add(line.Id);
         }
         return fresh;
-    }
-}
-
-/// <summary>One record of the network; <paramref name="Href"/> is a local address.</summary>
-/// <param name="Word">Its level in a word, for the list.</param>
-/// <param name="Full">Drawn filled.</param>
-public sealed record NetNode(string Name, string? Href, string? Word = null, bool Full = false);
-
-/// <summary>Records and their ties, by position in <paramref name="Nodes"/>.</summary>
-public sealed record NetGraph(IReadOnlyList<NetNode> Nodes, IReadOnlyList<(int From, int To)> Edges)
-{
-    /// <summary>Most records one picture holds.</summary>
-    public const int NodeLimit = 500;
-
-    /// <summary>The records that are drawn.</summary>
-    public IReadOnlyList<NetNode> Shown => Nodes.Count <= NodeLimit ? Nodes : Nodes.Take(NodeLimit).ToList();
-
-    private IEnumerable<(int From, int To)> Drawn(int count)
-        => Edges.Where(e => e.From != e.To && e.From >= 0 && e.To >= 0 && e.From < count && e.To < count);
-
-    /// <summary>Ties of every drawn record.</summary>
-    public int[] Degrees()
-    {
-        var degrees = new int[Shown.Count];
-        foreach (var (from, to) in Drawn(degrees.Length))
-        {
-            degrees[from]++;
-            degrees[to]++;
-        }
-        return degrees;
-    }
-
-    /// <summary>The data-netz value.</summary>
-    public string ToAttribute()
-    {
-        var nodes = Shown;
-        return JsonSerializer.Serialize(new
-        {
-            nodes = nodes.Select(n => new { name = n.Name, full = n.Full }),
-            edges = Drawn(nodes.Count).Select(e => new[] { e.From, e.To }),
-        });
     }
 }

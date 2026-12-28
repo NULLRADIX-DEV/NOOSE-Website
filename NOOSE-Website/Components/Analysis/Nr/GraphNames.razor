@@ -1,0 +1,75 @@
+@* The records of the net by name: the way in by keyboard. Pointing at one lights it in the picture, a click opens its preview. *@
+
+@if (Nodes.Count > 0)
+{
+    <ul class="eintraege" aria-label="Akten im Bild">
+        @foreach (var node in Nodes.Skip(_page * GraphFilters.PageSize).Take(GraphFilters.PageSize))
+        {
+            <li @key="node.Id">
+                <button type="button" class="eintrag" data-knoten="@node.Id" aria-pressed="@(node.Id == Chosen ? "true" : "false")"
+                        @ref="_rows[node.Id]" @onclick="e => OnPick.InvokeAsync((node, e.Detail == 0))">
+                    <span class="t">@node.Designation</span>
+                    <span class="m">@node.Degree<span class="visually-hidden"> @(node.Degree == 1 ? "Verbindung" : "Verbindungen")</span></span>
+                    <span class="s">@GraphWords.Kind(node.Type).One</span>
+                </button>
+            </li>
+        }
+    </ul>
+    @if (Pages > 1)
+    {
+        <div class="blaettern" role="group" aria-label="Akten blättern">
+            <button type="button" class="leise" disabled="@(_page == 0)" @onclick="() => _page--">Zurück</button>
+            <button type="button" class="leise" disabled="@(_page == Pages - 1)" @onclick="() => _page++">@Following</button>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>In the order they stand in.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<GraphNode> Nodes { get; set; } = [];
+
+    [Parameter] public string? Chosen { get; set; }
+
+    /// <summary>The picked record and whether a key picked it.</summary>
+    [Parameter] public EventCallback<(GraphNode Node, bool ByKey)> OnPick { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _rows = new(StringComparer.Ordinal);
+    private string? _shown;
+    private int _page;
+
+    private int Pages => (Nodes.Count + GraphFilters.PageSize - 1) / GraphFilters.PageSize;
+
+    private string Following
+    {
+        get
+        {
+            var left = Nodes.Count - (_page + 1) * GraphFilters.PageSize;
+            return left > 0 ? $"Weitere {Math.Min(GraphFilters.PageSize, left)}" : "Weitere";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        // a record picked in the picture turns the page to its name
+        if (Chosen != _shown)
+        {
+            _shown = Chosen;
+            var at = Nodes.ToList().FindIndex(n => n.Id == Chosen);
+            if (at >= 0)
+            {
+                _page = at / GraphFilters.PageSize;
+            }
+        }
+        _page = Math.Clamp(_page, 0, Math.Max(0, Pages - 1));
+    }
+
+    /// <summary>Back to a name after its preview closed.</summary>
+    public async Task FocusAsync(string id)
+    {
+        if (_rows.TryGetValue(id, out var row))
+        {
+            try { await row.FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { /* ignore */ }
+        }
+    }
+}

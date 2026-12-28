@@ -1,0 +1,43 @@
+@* Keeps places and choices of the net under a name; the same name replaces the older view. *@
+@inject IGraphCanvasLayoutService LayoutService
+
+<FormSheet Title="Ansicht speichern" Hint="Plätze und Auswahl, nur für dich. Der gleiche Name ersetzt die alte Ansicht." Verb="Speichern" Save="SaveAsync">
+    <label class="zeig" for="n-name">Name</label>
+    <input class="feld" id="n-name" autocomplete="off" maxlength="200" @bind="_name" @bind:event="oninput" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>The view as it is stored.</summary>
+    [Parameter, EditorRequired] public string Payload { get; set; } = string.Empty;
+
+    private string _name = "Meine Ansicht";
+    private string? _error;
+
+    private async Task<bool> SaveAsync()
+    {
+        try
+        {
+            await LayoutService.SaveAsync(_name, Payload, (await AuthStateTask).User);
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
+        {
+            _error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once the view is stored.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string payload)
+    {
+        var parameters = new DialogParameters<GraphSaveSheet> { { x => x.Payload, payload } };
+        var reference = await dialog.ShowAsync<GraphSaveSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

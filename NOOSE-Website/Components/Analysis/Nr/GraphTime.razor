@@ -1,0 +1,83 @@
+@* Turns the net back to an earlier day and lets it grow again; null means now. *@
+@implements IDisposable
+
+<aside class="netz-tafel" aria-label="Zeit">
+    <div class="zeit">
+        <button type="button" class="leise" @onclick="Toggle">@(_playing is null ? "Abspielen" : "Anhalten")</button>
+        <output>@Label</output>
+        <input class="regler" type="range" min="0" max="@Last" value="@_at" aria-label="Zeitpunkt" aria-valuetext="@Label" @oninput="MoveAsync" />
+        <button type="button" class="leise" @onclick="OnClose">Schließen</button>
+    </div>
+</aside>
+
+@code {
+    private const int Last = 100;
+
+    [Parameter, EditorRequired] public DateTime From { get; set; }
+
+    [Parameter, EditorRequired] public DateTime To { get; set; }
+
+    [Parameter] public EventCallback<DateTime?> UntilChanged { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private int _at = Last;
+    private CancellationTokenSource? _playing;
+
+    private DateTime? Until => _at >= Last ? null : From.AddTicks((To - From).Ticks * _at / Last);
+
+    private string Label => Until is { } until ? $"bis {MonthWords.Moment(until)[..10]}" : "Bis heute";
+
+    private Task MoveAsync(ChangeEventArgs e)
+    {
+        Stop();
+        _at = int.TryParse(e.Value as string, out var at) ? Math.Clamp(at, 0, Last) : _at;
+        return UntilChanged.InvokeAsync(Until);
+    }
+
+    private void Toggle()
+    {
+        if (_playing is not null)
+        {
+            Stop();
+            return;
+        }
+        if (_at >= Last)
+        {
+            _at = 0;
+        }
+        _playing = new CancellationTokenSource();
+        _ = PlayAsync(_playing);
+    }
+
+    private async Task PlayAsync(CancellationTokenSource run)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(140));
+            while (await timer.WaitForNextTickAsync(run.Token) && _at < Last)
+            {
+                await InvokeAsync(async () =>
+                {
+                    _at = Math.Min(Last, _at + 2);
+                    await UntilChanged.InvokeAsync(Until);
+                });
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { /* stopped */ }
+        if (ReferenceEquals(_playing, run))
+        {
+            _playing = null;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void Stop()
+    {
+        _playing?.Cancel();
+        _playing?.Dispose();
+        _playing = null;
+    }
+
+    public void Dispose() => Stop();
+}

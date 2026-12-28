@@ -1,804 +1,466 @@
 @page "/graph"
+@implements IDisposable
+@using System.Text.Json
+@using NOOSE_Website.Components.Analysis.Nr
 @using NOOSE_Website.Data.Entities.Common
 @inject IGraphService GraphService
 @inject IGraphCanvasLayoutService LayoutService
-@inject ILinkService LinkService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject NavigationManager Nav
-@inject Microsoft.Extensions.Logging.ILogger<RelationGraph> Logger
-@implements IAsyncDisposable
+@inject ILogger<RelationGraph> Logger
 
 <PageTitle>Beziehungsgraph · FIB</PageTitle>
 
-<MudStack Spacing="3">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-        <MudIcon Icon="@Icons.Material.Filled.Hub" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-        <div>
-            <MudText Typo="Typo.h5">Beziehungsgraph</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Verknüpfungen &amp; Beziehungen aller Akten als interaktives Lagebild.</MudText>
+<GraphSide Around="_around" AroundChanged="TurnAsync" Depth="_depth" DepthChanged="@(depth => ChangeAsync(() => _depth = depth))"
+           Threads="@_threads" ThreadsChanged="@(threads => ChangeAsync(() => _threads = threads))"
+           Kinds="_kinds" Picked="_picked" PickedChanged="@(kinds => ChangeAsync(() => _picked = kinds))" Counts="_counts" />
+
+<section class="kapitel seite netzseite" data-k="0" data-netz="@_drawing" data-stand="@Stand" aria-busy="@(_loading ? "true" : null)"
+         data-szene="@(_drawing is null ? _nothing : _scene)">
+    <h1 class="mittel">Wer kennt wen?</h1>
+    <p class="kern" role="@(_failed ? "alert" : null)">@Sentence</p>
+    @if (_net is { IsPath: false } && GraphWords.Marks(_net, _keyFigures, _groups) is { } marks)
+    {
+        <p class="muted">@marks</p>
+    }
+    @if (_failed)
+    {
+        <div class="taten"><button type="button" class="knopf" @onclick="LoadAsync">Noch einmal versuchen</button></div>
+    }
+    else if (_net is { IsPath: true })
+    {
+        <div class="taten"><button type="button" class="knopf zwei" @onclick="LoadAsync">Zurück zum Netz</button></div>
+    }
+    else
+    {
+        <div class="netz-suche">
+            <QuickRecordPicker Allowed="GraphFilters.Pickable" Label="@(_around ? "Mittelpunkt" : "Akte im Netz finden")" Value="_middle" ValueChanged="AimAsync" />
         </div>
-        <MudSpacer />
-        <ActionDrops>
-            <ActionDrop Icon="@(_freeMode ? Icons.Material.Filled.PanTool : Icons.Material.Outlined.PanTool)"
-                        Label="@(_freeMode ? "Animation wieder einschalten" : "Anhalten & frei anordnen")"
-                        Color="@(_freeMode ? Color.Primary : Color.Default)" Active="_freeMode"
-                        OnClick="ToggleFreeModeAsync" Disabled="@(!_ready)" />
-            <ActionDrop Icon="@Icons.Material.Filled.CenterFocusStrong" Label="Auf den Bildschirm einpassen" OnClick="CustomizeAsync" Disabled="@(!_ready)" />
-            @if (_focus is not null)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.MyLocation" Color="Color.Secondary"
-                            Label="@($"Zur Fokus-Akte springen{(MarkName is null ? string.Empty : $": {MarkName}")}")"
-                            OnClick="JumpToFocusAsync" Disabled="@(!_ready)" />
-            }
-            <ActionDrop Icon="@Icons.Material.Filled.Fullscreen" Label="Vollbild" OnClick="FullscreenAsync" Disabled="@(!_ready)" />
-            <ActionDrop Icon="@Icons.Material.Filled.Download" Label="Als Bild (PNG) speichern" OnClick="ExportAsync" Disabled="@(!_ready)" />
-        </ActionDrops>
-        <MudButton StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Outlined" Color="Color.Primary"
-                   OnClick="LoadAndDrawAsync" Disabled="@(!_ready)">Neu laden</MudButton>
-    </MudStack>
-
-    <MudPaper Class="pa-3" Elevation="1">
-        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="flex-wrap">
-            <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small" OverrideStyles="false">
-                <MudButton Variant="@(_modeFocus ? Variant.Filled : Variant.Outlined)" Color="@(_modeFocus ? Color.Primary : Color.Default)"
-                           StartIcon="@Icons.Material.Filled.CenterFocusWeak" OnClick="@(() => ModeSetAsync(true))">Fokus</MudButton>
-                <MudButton Variant="@(!_modeFocus ? Variant.Filled : Variant.Outlined)" Color="@(!_modeFocus ? Color.Primary : Color.Default)"
-                           StartIcon="@Icons.Material.Filled.BubbleChart" OnClick="@(() => ModeSetAsync(false))">Gesamtnetz</MudButton>
-            </MudButtonGroup>
-
-            @if (_modeFocus)
-            {
-                <GraphRecordPicker Label="Fokus-Akte" MeId="_meId" MayAllTf="_mayAllTf"
-                                 Selected="FocusSelectedAsync" Preset="_focusPreset" />
-                @if (_focusPreset is not null && MarkName is not null)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
-                             Icon="@Icons.Material.Filled.CenterFocusWeak">@MarkName</MudChip>
-                }
-                <MudSelect T="int" @bind-Value="_depth" @bind-Value:after="LoadAndDrawAsync" Label="Tiefe" Dense="true"
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:110px;">
-                    <MudSelectItem Value="1">1 Hop</MudSelectItem>
-                    <MudSelectItem Value="2">2 Hops</MudSelectItem>
-                    <MudSelectItem Value="3">3 Hops</MudSelectItem>
-                </MudSelect>
-            }
-            else if (_focus is not null)
-            {
-                @* The picker is hidden here, so name what stays marked and offer a way out. *@
-                <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined"
-                         Icon="@Icons.Material.Filled.MyLocation" OnClose="@(() => MarkClearAsync())">
-                    Markiert: @(MarkName ?? "Akte")
-                </MudChip>
-            }
-
-            <MudSelect T="string" MultiSelection="true" SelectedValues="_typeFilter" SelectedValuesChanged="TypeFilterChanged"
-                       Label="Aktentypen" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px;"
-                       MultiSelectionTextFunc="@(s => s.Count == 0 ? "Alle" : $"{s.Count} gewählt")">
-                @foreach (var t in ShownTypes)
-                {
-                    <MudSelectItem T="string" Value="@t.Value">@t.Display</MudSelectItem>
-                }
-            </MudSelect>
-
-            <MudSelect T="string" @bind-Value="_kindChoice" @bind-Value:after="LoadAndDrawAsync" Label="Beziehungsart" Dense="true"
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:150px;">
-                <MudSelectItem T="string" Value="@("alle")">Alle</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Standard")">Standard</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Konflikt")">Konflikt</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Buendnis")">Bündnis</MudSelectItem>
-            </MudSelect>
-        </MudStack>
-    </MudPaper>
-
-    <MudPaper Class="pa-3" Elevation="1">
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="flex-wrap">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">ANALYSE-WORKBENCH</MudText>
-            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Star"
-                       Variant="@(_computeCentrality ? Variant.Filled : Variant.Outlined)"
-                       Color="@(_computeCentrality ? Color.Warning : Color.Default)"
-                       OnClick="CentralityToggleAsync" Disabled="@(!_ready)">Schlüsselfiguren</MudButton>
-            @if (_computeCentrality && _data is not null)
-            {
-                var keyCount = _data.Node.Count(n => n.IsKeyFigure);
-                <MudText Typo="Typo.caption" Style="@($"color:{KeyFigureGold};")">
-                    @(keyCount == 0
-                        ? "keine Schlüsselfigur – zu kleines oder gleichmäßig vernetztes Netz"
-                        : keyCount == 1 ? "1 Schlüsselfigur: ★ groß & gold hervorgehoben" : $"{keyCount} Schlüsselfiguren: ★ groß & gold hervorgehoben")
-                </MudText>
-            }
-            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.BubbleChart"
-                       Variant="@(_communityOn ? Variant.Filled : Variant.Outlined)"
-                       Color="@(_communityOn ? Color.Primary : Color.Default)"
-                       OnClick="CommunityToggleAsync" Disabled="@(!_ready)">Cluster einfärben</MudButton>
-            @if (_user.MayWrite())
-            {
-                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.AddLink"
-                           Variant="@(_linkMode ? Variant.Filled : Variant.Outlined)"
-                           Color="@(_linkMode ? Color.Secondary : Color.Default)"
-                           OnClick="LinkModeToggleAsync" Disabled="@(!_ready)">Verknüpfen</MudButton>
-            }
-            <MudSpacer />
-            @if (_user.MayWrite())
-            {
-                <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Save" Variant="Variant.Text"
-                           OnClick="SaveLayoutAsync" Disabled="@(!_ready)">Ansicht speichern</MudButton>
-            }
-            @if (_layouts.Count > 0)
-            {
-                <MudMenu Label="Ansicht laden" StartIcon="@Icons.Material.Filled.FolderOpen" Variant="Variant.Text" Dense="true">
-                    @foreach (var lay in _layouts)
-                    {
-                        <MudMenuItem OnClick="@(() => LoadLayoutAsync(lay))">@lay.Name</MudMenuItem>
-                    }
-                </MudMenu>
-            }
-        </MudStack>
-    </MudPaper>
-
-    @if (_loadError)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-            Der Graph konnte nicht geladen werden. Bitte die Seite mit Strg+F5 neu laden.
-        </MudAlert>
     }
-    @if (_data?.Truncated == true)
+    <GraphNames @ref="_names" Nodes="_shown" Chosen="@_chosen?.Id" OnPick="pick => PickAsync(pick.Node, pick.ByKey)" />
+    @* the picture speaks through this field *@
+    <input type="hidden" data-netz-ruf="true" @onchange="HearAsync" />
+</section>
+
+<div class="netz-fuss">
+    @if (_tying)
     {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-            Sehr großes Netz – angezeigt werden die @_data.Node.Count am stärksten vernetzten Akten.
-            Für Details eine Akte als <b>Fokus</b> wählen.
-        </MudAlert>
+        <aside class="netz-tafel" aria-label="Verknüpfen" role="status">
+            <div class="wen">
+                <div>
+                    <h2>@(_first is null ? "Wen willst du verknüpfen?" : _first.Designation)</h2>
+                    <p class="muted">@(_first is null ? "Zieh von einer Akte zur anderen oder wähl beide nacheinander." : "Wähl jetzt die zweite Akte.")</p>
+                </div>
+            </div>
+            <div class="taten"><button type="button" class="knopf zwei" @onclick="ToggleTying">Fertig</button></div>
+        </aside>
     }
-
-    <MudPaper Elevation="2" Class="noose-graph-flaeche">
-        <div id="@ContainerId" class="graph-leinwand" style="height:72vh;width:100%;"></div>
-        @* below 960px a finger on the canvas would pan the graph instead of scrolling the page: the canvas stays
-           behind this cover until "Bedienen" is tapped, and "Fertig" puts it back; from 960px up neither exists *@
-        @if (!_touchActive)
-        {
-            <div class="graph-bedienschutz noose-nur-schmal">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TouchApp"
-                           OnClick="@(() => _touchActive = true)">Bedienen</MudButton>
-            </div>
-        }
-        else
-        {
-            <div class="graph-bedienen-fertig noose-nur-schmal">
-                <MudButton Variant="Variant.Filled" Color="Color.Default" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.Check" OnClick="@(() => _touchActive = false)">Fertig</MudButton>
-            </div>
-        }
-        @if (_load)
-        {
-            <div class="noose-graph-overlay">
-                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-            </div>
-        }
-        else if (_data is not null && _data.Node.Count == 0)
-        {
-            <div class="noose-graph-overlay">
-                <MudStack AlignItems="AlignItems.Center" Spacing="1">
-                    <MudIcon Icon="@Icons.Material.Outlined.Hub" Size="Size.Large" Class="mud-text-secondary" />
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        @(_modeFocus && _focus is null ? "Bitte oben eine Fokus-Akte wählen." : "Keine sichtbaren Verbindungen.")
-                    </MudText>
-                </MudStack>
-            </div>
-        }
-        @if (_selectedNode is not null)
-        {
-            @* a side panel from 960px up, a sheet from the bottom of the screen below (RelationGraph.razor.css) *@
-            <div class="graph-dossier" style="position:absolute;top:8px;right:8px;bottom:8px;width:340px;z-index:6;">
-                <DossierPanel EntityType="@_selType" EntityId="@_selId" Designation="@_selectedNode.Designation"
-                              Subtitle="@_selectedNode.Subtitle" Href="@_selectedNode.Href"
-                              ThreatScore="_selectedNode.ThreatScore" IsClassified="_selectedNode.IsClassified"
-                              IsKeyFigure="_selectedNode.IsKeyFigure" User="_user"
-                              OnClose="@(() => _selectedNode = null)" />
-            </div>
-        }
-    </MudPaper>
-
-    @if (_scrubMin is { } smin && _scrubMax is { } smax && smax > smin)
+    else if (_chosen is not null)
     {
-        <MudPaper Class="pa-3" Elevation="1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
-                <MudIcon Icon="@Icons.Material.Filled.Timeline" Color="Color.Primary" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary noose-min-breite-frei" Style="min-width:8rem;">Netzwerk-Wachstum</MudText>
-                <TimelineScrubberBar MinDate="smin" MaxDate="smax" OnCutoffChanged="CutoffChangedAsync" />
-            </MudStack>
-        </MudPaper>
+        <GraphPreview Node="_chosen" Around="_around" TakeFocus="_byKey" OnCentre="CentreAsync" OnLinks="ShowLinksAsync" OnClose="CloseAsync" />
     }
-
-    <MudPaper Class="pa-3" Elevation="1">
-        <MudStack Row="true" Spacing="4" Class="flex-wrap" AlignItems="AlignItems.Center">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">LEGENDE</MudText>
-            @foreach (var t in _legendTypes)
+    else if (_timeOpen && _span is { } span)
+    {
+        <GraphTime From="span.From" To="span.To" UntilChanged="Rewind" OnClose="ToggleTime" />
+    }
+    <div class="netz-griffe">
+        <button type="button" class="leise" @onclick="FindWayAsync">Weg finden</button>
+        <button type="button" class="leise" data-netz-tu="passen">Einpassen</button>
+        @if (Marked is not null)
+        {
+            <button type="button" class="leise" data-netz-tu="mitte">@(_around ? "Zum Mittelpunkt" : "Zur gesuchten Akte")</button>
+        }
+        <button type="button" class="leise" data-netz-tu="voll"><span class="netz-voll-an">Vollbild</span><span class="netz-voll-aus">Vollbild verlassen</span></button>
+        <MoreMenu>
+            <button type="button" aria-pressed="@Pressed(_free)" @onclick="ToggleFree">Frei anordnen</button>
+            @if (_mayWrite)
             {
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                    <span class="noose-graph-punkt" style="background:@t.Colour;"></span>
-                    <MudText Typo="Typo.caption">@t.Display</MudText>
-                </MudStack>
+                <button type="button" aria-pressed="@Pressed(_tying)" @onclick="ToggleTying">Verknüpfen</button>
             }
-            <MudDivider Vertical="true" FlexItem="true" />
-            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                <span class="noose-graph-linie" style="background:#F85149;"></span><MudText Typo="Typo.caption">Konflikt</MudText>
-            </MudStack>
-            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                <span class="noose-graph-linie" style="background:#3FB950;"></span><MudText Typo="Typo.caption">Bündnis</MudText>
-            </MudStack>
-            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Error" /><MudText Typo="Typo.caption">roter Rand = staatsgefährdend</MudText>
-            </MudStack>
-            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                <span class="noose-graph-punkt noose-graph-schluessel"></span>
-                <MudText Typo="Typo.caption">★ groß &amp; gold = Schlüsselfigur</MudText>
-            </MudStack>
-            @if (_focus is not null)
+            <button type="button" aria-pressed="@Pressed(_keyFigures)" @onclick="@(() => ChangeAsync(() => _keyFigures = !_keyFigures))">Schlüsselfiguren</button>
+            <button type="button" aria-pressed="@Pressed(_groups)" @onclick="@(() => ChangeAsync(() => _groups = !_groups))">Gruppen</button>
+            @if (_span is not null)
             {
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                    <span class="noose-graph-punkt noose-graph-fokus"></span>
-                    <MudText Typo="Typo.caption">◎ magenta &amp; groß = Fokus-Akte</MudText>
-                </MudStack>
+                <button type="button" aria-pressed="@Pressed(_timeOpen)" @onclick="ToggleTime">Zeit zurückdrehen</button>
             }
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">· Doppelklick öffnet die Akte</MudText>
-        </MudStack>
-    </MudPaper>
-
-    <MudPaper Class="pa-3" Elevation="1">
-        <MudStack Spacing="2">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MudIcon Icon="@Icons.Material.Filled.AltRoute" Color="Color.Primary" />
-                <MudText Typo="Typo.subtitle1">Pfadsuche – wie hängen zwei Akten zusammen?</MudText>
-            </MudStack>
-            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="flex-wrap">
-                <GraphRecordPicker Label="Von" MeId="_meId" MayAllTf="_mayAllTf" Selected="@(w => _pathA = w)" />
-                <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Class="mud-text-secondary" />
-                <GraphRecordPicker Label="Nach" MeId="_meId" MayAllTf="_mayAllTf" Selected="@(w => _pathB = w)" />
-                <MudButton StartIcon="@Icons.Material.Filled.Route" Variant="Variant.Filled" Color="Color.Primary"
-                           OnClick="PathSearchAsync" Disabled="@(_pathA is null || _pathB is null || _pathRunning)">Pfad finden</MudButton>
-                @if (_path?.Found == true)
-                {
-                    <MudButton StartIcon="@Icons.Material.Filled.RestartAlt" Variant="Variant.Text" OnClick="LoadAndDrawAsync">Graph zurücksetzen</MudButton>
-                }
-            </MudStack>
-
-            @if (_pathRunning)
+            <button type="button" data-netz-tu="bild">Als Bild speichern</button>
+            <button type="button" @onclick="LoadAsync">Neu laden</button>
+            <button type="button" @onclick="() => GraphSignsSheet.ShowAsync(DialogService)">Zeichen erklären</button>
+            @if (_mayWrite || _views.Count > 0)
             {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                <h3>Ansichten</h3>
             }
-            else if (_path is not null && _path.Found)
+            @foreach (var view in _views)
             {
-                <MudPaper Class="pa-3" Elevation="0" Style="background:var(--mud-palette-background-gray);">
-                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="flex-wrap">
-                        @for (var i = 0; i < _path.Node.Count; i++)
-                        {
-                            @* Capture per-iteration locals; deferred child fragments must not close over i. *@
-                            var k = _path.Node[i];
-                            var edge = i < _path.Edges.Count ? _path.Edges[i] : null;
-                            @if (k.Href is not null)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" Href="@k.Href">@k.Designation</MudChip>
-                            }
-                            else
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled">@k.Designation</MudChip>
-                            }
-                            @if (edge is not null)
-                            {
-                                <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Center">
-                                    <MudIcon Icon="@Icons.Material.Filled.East" Size="Size.Small" Class="mud-text-secondary" />
-                                    @if (!string.IsNullOrWhiteSpace(edge.Label))
-                                    {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@edge.Label</MudText>
-                                    }
-                                </MudStack>
-                            }
-                        }
-                    </MudStack>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                        @(_path.Node.Count - 1) Schritt(e) zwischen den beiden Akten.
-                    </MudText>
-                </MudPaper>
+                <button type="button" @key="view.Id" @onclick="() => OpenViewAsync(view)">@view.Name</button>
             }
-            else if (_pathSearched)
+            @if (_mayWrite)
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    Kein (sichtbarer) Zusammenhang zwischen den beiden Akten gefunden.
-                </MudAlert>
+                <button type="button" disabled="@(_net is null || _net.IsPath)" @onclick="SaveViewAsync">Ansicht speichern</button>
             }
-        </MudStack>
-    </MudPaper>
-</MudStack>
+        </MoreMenu>
+    </div>
+</div>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-    [SupplyParameterFromQuery(Name = "typ")] private string? FocusTypeQuery { get; set; }
-    [SupplyParameterFromQuery(Name = "id")] private string? FocusIdQuery { get; set; }
 
-    private const string ContainerId = "noose-graph";
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
-    private ClaimsPrincipal _user = default!;
-    private string? _meId;
-    private bool _mayAllTf;
+    [SupplyParameterFromQuery(Name = "typ")] private string? FocusType { get; set; }
 
-    private IJSObjectReference? _module;
-    private DotNetObjectReference<RelationGraph>? _ref;
-    private bool _ready;
-    private bool _loadError;
+    [SupplyParameterFromQuery(Name = "id")] private string? FocusId { get; set; }
 
-    private GraphData? _data;
-    private bool _load = true;
-    private bool _freeMode;
+    private readonly string _scene = Scenes.Net.ToAttribute();
+    private readonly string _nothing = Scenes.Figure("lupe").ToAttribute();
 
-    private const string KeyFigureGold = "#FFC857";
+    private ClaimsPrincipal _user = new();
+    private bool _mayWrite;
+    private IReadOnlyList<GraphKind> _kinds = [];
+    private IDisposable? _stage;
+    private GraphNames? _names;
+    private List<GraphCanvasLayout> _views = [];
 
-    private bool _modeFocus;
-    private GraphRecordChoice? _focus;
-    private GraphRecordChoice? _focusPreset; // focus set by deep link or saved view, not by the picker
+    // what is asked for
+    private bool _around;
+    private QuickHit? _middle;
     private int _depth = 2;
-    private IReadOnlyCollection<string> _typeFilter = new HashSet<string>();
-    private string _kindChoice = "alle";
+    private string _threads = GraphFilters.AllThreads;
+    private IReadOnlyCollection<string> _picked = [];
+    private bool _keyFigures;
+    private bool _groups;
+    private string? _address;
 
-    private GraphRecordChoice? _pathA;
-    private GraphRecordChoice? _pathB;
-    private PathResult? _path;
-    private bool _pathSearched;
-    private bool _pathRunning;
+    // what is shown
+    private GraphPicture? _net;
+    private string? _drawing;
+    private IReadOnlyList<GraphNode> _shown = [];
+    private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
+    private (DateTime From, DateTime To)? _span;
+    private bool _loading = true;
+    private bool _failed;
+    private int _round;
 
-    // workbench state
-    private bool _computeCentrality;
-    private bool _communityOn;
-    private bool _linkMode;
-    private GraphNode? _selectedNode;
+    // what the hand does
+    private readonly Dictionary<string, GraphSpot> _moved = new(StringComparer.Ordinal);
+    private GraphNode? _chosen;
+    private GraphNode? _first;
+    private bool _byKey;
+    private bool _free;
+    private bool _tying;
+    private bool _timeOpen;
+    private DateTime? _until;
 
-    /// <summary>Below 960px: the agent unlocked the canvas for touch; until then the page scrolls over it.</summary>
-    private bool _touchActive;
-    private string _selType = string.Empty;
-    private string _selId = string.Empty;
-    private List<GraphCanvasLayout> _layouts = new();
-    private DateTime? _scrubMin;
-    private DateTime? _scrubMax;
+    private GraphNode? Marked => _net?.Nodes.FirstOrDefault(n => n.IsFocus);
 
-    private record TypeOption(string Value, string Display, string Colour);
-    private static readonly TypeOption[] _allTypes =
+    private string Stand => JsonSerializer.Serialize(new
     {
-        new(nameof(Person), "Personen", "#9A8560"),
-        new(nameof(Faction), "Fraktionen", "#A3C23B"),
-        new(nameof(PersonGroup), "Personengruppen", "#D29922"),
-        new(nameof(Party), "Parteien", "#3FB950"),
-        new(nameof(DrugRoute), "Routen", "#2DB88F"),
-        new(nameof(Operation), "Operationen", "#F0883E"),
-        new(nameof(Case), "Vorgänge", "#A371F7"),
-        new(nameof(Taskforce), "Taskforces", "#A8552F"),
-        new(nameof(Job), "Aufgaben", "#9A9488"),
-        new(nameof(Agent), "Agenten", "#ECE8E1"),
-        new(nameof(Law), "Gesetze", "#C9A227"),
-        new(nameof(PersonDoc), "Doks", "#7A756C"),
-        new(nameof(Observation), "Observationen", "#D0B8EE"),
-    };
-    private static readonly TypeOption[] _legendTypes = _allTypes.Take(7).ToArray();
+        wahl = _tying ? _first?.Id : _chosen?.Id,
+        bis = _until is { } until ? GraphPicture.Moment(until) : 0L,
+        frei = _free,
+        knuepfen = _tying,
+    });
 
-    // partner types only
-    private IEnumerable<TypeOption> ShownTypes => _user?.IsPartner() == true
-        ? _allTypes.Where(t => NOOSE_Website.Services.GraphService.PartnerNodeTypes.Contains(t.Value))
-        : _allTypes;
+    private string Sentence => _failed ? "Das Netz ließ sich nicht laden."
+        : _around && _middle is null && _net is not { IsPath: true } ? "Such dir eine Akte, dann siehst du, wer um sie herum steht."
+        : _net is null ? "Das Netz wird geladen."
+        : _net.IsPath ? GraphWords.Way(_net.Nodes)
+        : _around ? GraphWords.Around(_net)
+        : GraphWords.Whole(_net);
 
     protected override async Task OnInitializedAsync()
     {
+        _stage = Shell?.UseLargeStage();
         _user = (await AuthStateTask).User;
-        _meId = _user.GetAgentId();
-        _mayAllTf = _user.MayAllTaskforcesSee();
-        _layouts = await LayoutService.GetForAgentAsync(_meId ?? string.Empty);
-
-        // Start focused when arriving with ?typ=&id=
-        if (!string.IsNullOrWhiteSpace(FocusTypeQuery) && !string.IsNullOrWhiteSpace(FocusIdQuery))
-        {
-            _modeFocus = true;
-            _focus = new GraphRecordChoice(FocusTypeQuery!, FocusIdQuery!, string.Empty);
-            _focusPreset = _focus;
-        }
+        _mayWrite = _user.MayWrite();
+        _kinds = GraphFilters.KindsFor(_user.IsPartner());
+        _views = await LayoutService.GetForAgentAsync(_user.GetAgentId() ?? string.Empty);
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    // a link from a record opens its surroundings
+    protected override async Task OnParametersSetAsync()
     {
-        if (!firstRender)
+        var address = $"{FocusType}:{FocusId}";
+        if (address == _address)
         {
             return;
         }
+        _address = address;
+        if (!string.IsNullOrWhiteSpace(FocusType) && !string.IsNullOrWhiteSpace(FocusId))
+        {
+            (_around, _middle) = (true, new QuickHit(FocusType, FocusId, string.Empty, string.Empty));
+        }
+        // once, in the circuit
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var round = ++_round;
+        (_loading, _failed) = (true, false);
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Graph);
-            _ref = DotNetObjectReference.Create(this);
-            _ready = true;
-            await LoadAndDrawAsync();
+            GraphPicture? net = null;
+            if (!_around || _middle is not null)
+            {
+                var data = await GraphService.GetGraphAsync(new GraphQuery(
+                    _around ? _middle!.Category : null, _around ? _middle!.TargetId : null, _depth,
+                    _picked.Count > 0 ? _picked : null, GraphFilters.Thread(_threads), _keyFigures, _groups,
+                    // the pick stays marked in both views
+                    MarkType: _middle?.Category, MarkId: _middle?.TargetId), _user);
+                var groups = _groups;
+                // a large net takes a moment
+                net = await Task.Run(() => GraphPicture.Net(data, groups));
+            }
+            // a later choice wins
+            if (round == _round)
+            {
+                Show(net);
+            }
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (round == _round)
         {
-            /* ignore */
+            Logger.LogWarning(ex, "Beziehungsgraph ließ sich nicht laden.");
+            Show(null);
+            _failed = true;
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Beziehungsgraph konnte nicht initialisiert werden (JS-Interop).");
-            _loadError = true;
-            _load = false;
-            StateHasChanged();
+            Logger.LogDebug(ex, "Überholtes Laden des Beziehungsgraphen brach ab.");
+        }
+        if (round == _round)
+        {
+            _loading = false;
         }
     }
 
-    // a deep link carries no designation, so prefer the name the server resolved
-    private string? MarkName => _data?.Node.FirstOrDefault(n => n.IsFocus)?.Designation
-        ?? (string.IsNullOrWhiteSpace(_focus?.Designation) ? null : _focus!.Designation);
-
-    private LinkKind? KindFilter => _kindChoice switch
+    private void Show(GraphPicture? net)
     {
-        "Standard" => LinkKind.Default,
-        "Konflikt" => LinkKind.Conflict,
-        "Buendnis" => LinkKind.Alliance,
-        _ => null,
-    };
-
-    private async Task LoadAndDrawAsync()
-    {
-        _load = true;
-        _path = null;
-        _pathSearched = false;
-        StateHasChanged();
-
-        try
+        _net = net;
+        (_chosen, _first, _until, _timeOpen) = (null, null, null, false);
+        _moved.Clear();
+        _span = net?.Span();
+        _counts = net?.Nodes.CountBy(n => n.Type).ToDictionary() ?? new Dictionary<string, int>();
+        // a deep link carries no name
+        if (_middle is { Name.Length: 0 } && Marked is { } marked)
         {
-            if (_modeFocus && _focus is null)
-            {
-                // Focus mode without a selection: empty graph
-                _data = new GraphData(Array.Empty<GraphNode>(), Array.Empty<GraphEdge>(), false);
-            }
-            else
-            {
-                var query = new GraphQuery(
-                    _modeFocus ? _focus!.Type : null,
-                    _modeFocus ? _focus!.Id : null,
-                    _depth,
-                    _typeFilter.Any() ? _typeFilter.ToList() : null,
-                    KindFilter,
-                    ComputeCentrality: _computeCentrality,
-                    ComputeCommunities: _communityOn,
-                    // the pick stays marked in both modes
-                    MarkType: _focus?.Type,
-                    MarkId: _focus?.Id);
-                _data = await GraphService.GetGraphAsync(query, _user);
-            }
+            _middle = _middle with { Name = marked.Designation };
         }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Beziehungsgraph: Daten konnten nicht geladen werden.");
-            _data = new GraphData(Array.Empty<GraphNode>(), Array.Empty<GraphEdge>(), false);
-        }
-
-        // reset selection + derive the network-growth window from node creation dates
-        _selectedNode = null;
-        var dates = _data.Node.Where(n => n.CreatedAt.HasValue).Select(n => n.CreatedAt!.Value).ToList();
-        _scrubMin = dates.Count > 0 ? dates.Min() : null;
-        _scrubMax = dates.Count > 0 ? dates.Max() : null;
-
-        _load = false;
-        StateHasChanged();
-        await DrawAsync();
+        Draw();
     }
 
-    private async Task DrawAsync()
+    private void Draw()
     {
-        if (_module is null || !_ready || _data is null)
+        _drawing = _net is { Nodes.Count: > 0 } ? _net.ToAttribute() : null;
+        _shown = _net?.At(_until) ?? [];
+    }
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+        return LoadAsync();
+    }
+
+    private async Task TurnAsync(bool around)
+    {
+        _around = around;
+        await LoadAsync();
+        await WriteAddressAsync();
+    }
+
+    private async Task AimAsync(QuickHit? middle)
+    {
+        _middle = middle;
+        await LoadAsync();
+        await WriteAddressAsync();
+    }
+
+    private async Task CentreAsync()
+    {
+        if (_chosen is not { } node)
         {
             return;
         }
-        try
-        {
-            await _module.InvokeVoidAsync("render", ContainerId, _data, _ref);
-            // render() resets physics/manipulation; re-apply the active workbench modes afterwards
-            if (_freeMode)
-            {
-                await _module.InvokeVoidAsync("setzeFreierModus", ContainerId, true);
-            }
-            if (_communityOn)
-            {
-                await _module.InvokeVoidAsync("faerbeNachCommunity", ContainerId, true);
-            }
-            if (_linkMode)
-            {
-                await _module.InvokeVoidAsync("starteVerknuepfungsModus", ContainerId);
-            }
-        }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Beziehungsgraph: Zeichnen fehlgeschlagen (JS-Interop).");
-        }
+        (_around, _middle) = (true, new QuickHit(node.Type, GraphFilters.RecordId(node), node.Designation, string.Empty));
+        await LoadAsync();
+        await WriteAddressAsync();
     }
 
-    private async Task ModeSetAsync(bool focus)
-    {
-        _modeFocus = focus;
-        await LoadAndDrawAsync();
-    }
+    private Task WriteAddressAsync() => QueryState.WriteAsync(JS, Nav,
+        ("typ", _around ? _middle?.Category : null), ("id", _around ? _middle?.TargetId : null));
 
-    private async Task FocusSelectedAsync(GraphRecordChoice? choice)
+    /* ---------- the picture ---------- */
+    private async Task HearAsync(ChangeEventArgs e)
     {
-        _focus = choice;
-        _focusPreset = null; // the picker now shows the selection itself
-        if (_modeFocus)
+        // only ids of this net count
+        var said = (e.Value as string ?? string.Empty).Split(' ', 2);
+        var value = said.Length > 1 ? said[1] : string.Empty;
+        switch (said[0])
         {
-            await LoadAndDrawAsync();
-        }
-    }
-
-    private async Task MarkClearAsync()
-    {
-        _focus = null;
-        _focusPreset = null;
-        await LoadAndDrawAsync();
-    }
-
-    private async Task JumpToFocusAsync()
-    {
-        if (_module is null || !_ready)
-        {
-            return;
-        }
-        // zoom in only when the view is too far out to read
-        try { await _module.InvokeVoidAsync("fokussiere", ContainerId, (string?)null, 0.9); }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception ex) { Logger.LogWarning(ex, "Beziehungsgraph: Sprung zur Fokus-Akte fehlgeschlagen."); }
-    }
-
-    private async Task TypeFilterChanged(IReadOnlyCollection<string> values)
-    {
-        _typeFilter = values ?? new HashSet<string>();
-        await LoadAndDrawAsync();
-    }
-
-    private async Task PathSearchAsync()
-    {
-        if (_pathA is null || _pathB is null)
-        {
-            return;
-        }
-        _pathRunning = true;
-        StateHasChanged();
-        try
-        {
-            _path = await GraphService.FindPathAsync(_pathA.Type, _pathA.Id, _pathB.Type, _pathB.Id, _user);
-            _pathSearched = true;
-            if (_path.Found)
-            {
-                // Draw the found path as its own graph and highlight it
-                _data = new GraphData(_path.Node, _path.Edges, false);
-                StateHasChanged();
-                await DrawAsync();
-                if (_module is not null)
+            case "wahl" when _net?.Find(value) is { } node:
+                await PickAsync(node, false);
+                break;
+            case "wahl":
+                await CloseAsync();
+                break;
+            case "akte" when _net?.Find(value)?.Href is { } href:
+                Nav.NavigateTo(href);
+                break;
+            case "faden" when Read<string[]>(value) is [var from, var to] && _net?.Find(from) is { } a && _net.Find(to) is { } b:
+                await TieAsync(a, b);
+                break;
+            case "platz":
+                foreach (var spot in Read<JsonElement[][]>(value) ?? [])
                 {
-                    var ids = _path.Node.Select(k => k.Id).ToList();
-                    var edges = _path.Edges.Select(k => $"{k.Source}|{k.Target}").ToList();
-                    try { await _module.InvokeVoidAsync("markierePfad", ContainerId, ids, edges); }
-                    catch (JSDisconnectedException) { /* ignore */ }
+                    if (spot is [{ ValueKind: JsonValueKind.String } id, var x, var y] && _net?.Find(id.GetString()) is { } moved
+                        && GraphPicture.Spot(x, y) is { } at)
+                    {
+                        _moved[moved.Id] = at;
+                    }
                 }
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Beziehungsgraph: Pfadsuche fehlgeschlagen.");
-        }
-        _pathRunning = false;
-        StateHasChanged();
-    }
-
-    private async Task ToggleFreeModeAsync()
-    {
-        _freeMode = !_freeMode;
-        if (_module is not null && _ready)
-        {
-            try { await _module.InvokeVoidAsync("setzeFreierModus", ContainerId, _freeMode); }
-            catch (JSDisconnectedException) { /* ignore */ }
-            catch (Exception ex) { Logger.LogWarning(ex, "Beziehungsgraph: freier Modus konnte nicht umgeschaltet werden."); }
+                break;
         }
     }
 
-    private async Task CustomizeAsync() => await SafeInvoke("passeAn");
-    private async Task FullscreenAsync() => await SafeInvoke("vollbild");
-    private async Task ExportAsync() => await SafeInvoke("alsBildExportieren");
-
-    private async Task SafeInvoke(string function)
+    private static T? Read<T>(string json) where T : class
     {
-        if (_module is null || !_ready)
+        try { return JsonSerializer.Deserialize<T>(json); }
+        catch (JsonException) { return null; }
+    }
+
+    private async Task PickAsync(GraphNode node, bool byKey)
+    {
+        if (!_tying)
+        {
+            // the same one again closes it
+            (_chosen, _byKey) = (_chosen?.Id == node.Id ? null : node, byKey);
+            return;
+        }
+        if (_first is null)
+        {
+            _first = node;
+        }
+        else if (_first.Id == node.Id)
+        {
+            _first = null;
+        }
+        else
+        {
+            await TieAsync(_first, node);
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        var (closed, byKey) = (_chosen, _byKey);
+        (_chosen, _first, _byKey) = (null, null, false);
+        if (closed is not null && byKey && _names is not null)
+        {
+            await _names.FocusAsync(closed.Id);
+        }
+    }
+
+    private void Rewind(DateTime? until)
+    {
+        _until = until;
+        _shown = _net?.At(until) ?? [];
+    }
+
+    private void ToggleTime()
+    {
+        _timeOpen = !_timeOpen;
+        _chosen = null;
+        Rewind(null);
+    }
+
+    private void ToggleFree() => _free = !_free;
+
+    private void ToggleTying()
+    {
+        _tying = !_tying && _mayWrite;
+        (_chosen, _first) = (null, null);
+    }
+
+    /* ---------- sheets ---------- */
+    private async Task FindWayAsync()
+    {
+        if (await GraphPathSheet.ShowAsync(DialogService, _middle is { Name.Length: > 0 } ? _middle : null) is not { } path)
         {
             return;
         }
-        try { await _module.InvokeVoidAsync(function, ContainerId); }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception ex) { Logger.LogWarning(ex, "Beziehungsgraph: {Funktion} fehlgeschlagen.", function); }
+        _round++;
+        (_loading, _failed) = (false, false);
+        Show(GraphPicture.Way(path));
     }
 
-    [JSInvokable]
-    public async Task OnNodeClick(string nodeId)
+    private async Task TieAsync(GraphNode from, GraphNode to)
     {
-        var node = _data?.Node.FirstOrDefault(k => k.Id == nodeId);
-        if (node?.Href is not null)
-        {
-            // Marshal back to the render context from JS interop
-            await InvokeAsync(() => Nav.NavigateTo(node.Href!));
-        }
-    }
-
-    [JSInvokable]
-    public Task OnNodeSelect(string nodeId)
-    {
-        var node = _data?.Node.FirstOrDefault(k => k.Id == nodeId);
-        if (node is null)
-        {
-            return Task.CompletedTask;
-        }
-        var idx = nodeId.IndexOf(':');
-        _selType = idx > 0 ? nodeId[..idx] : node.Type;
-        _selId = idx > 0 ? nodeId[(idx + 1)..] : string.Empty;
-        _selectedNode = node;
-        return InvokeAsync(StateHasChanged);
-    }
-
-    [JSInvokable]
-    public async Task OnEdgeDrawn(string fromId, string toId)
-    {
-        var from = _data?.Node.FirstOrDefault(k => k.Id == fromId);
-        var to = _data?.Node.FirstOrDefault(k => k.Id == toId);
-        if (from is null || to is null)
+        if (!_mayWrite)
         {
             return;
         }
-        (string Type, string Id) Split(string key)
+        _first = null;
+        if (await GraphLinkSheet.ShowAsync(DialogService, from, to))
         {
-            var i = key.IndexOf(':');
-            return i > 0 ? (key[..i], key[(i + 1)..]) : (key, string.Empty);
-        }
-        var (st, si) = Split(fromId);
-        var (tt, ti) = Split(toId);
-
-        var parameters = new DialogParameters { ["FromName"] = from.Designation, ["ToName"] = to.Designation };
-        var dialog = await DialogService.ShowAsync<EdgeKindDialog>("Verknüpfung anlegen", parameters);
-        var result = await dialog.Result;
-        if (result is null || result.Canceled || result.Data is not ValueTuple<LinkKind, string?> data)
-        {
-            return;
-        }
-        try
-        {
-            var label = string.IsNullOrWhiteSpace(data.Item2) ? null : data.Item2;
-            await LinkService.CreateAsync(st, si, tt, ti, label, _user, data.Item1);
             Snackbar.Add("Verknüpfung angelegt.", Severity.Success);
-            await LoadAndDrawAsync();
+            await LoadAsync();
         }
-        catch (UnauthorizedAccessException ex)
+    }
+
+    private async Task ShowLinksAsync()
+    {
+        if (_chosen is { } node && await GraphLinksSheet.ShowAsync(DialogService, node, _mayWrite))
         {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Beziehungsgraph: Verknüpfung anlegen fehlgeschlagen.");
+            await LoadAsync();
         }
     }
 
-    private async Task CentralityToggleAsync()
+    private async Task SaveViewAsync()
     {
-        _computeCentrality = !_computeCentrality;
-        await LoadAndDrawAsync();
-    }
-
-    private async Task CommunityToggleAsync()
-    {
-        _communityOn = !_communityOn;
-        await LoadAndDrawAsync();
-    }
-
-    private async Task LinkModeToggleAsync()
-    {
-        _linkMode = !_linkMode;
-        if (_module is null || !_ready)
+        if (_net is null)
         {
             return;
         }
-        if (_linkMode)
+        // places and the choices that led to them
+        var payload = GraphViewPayload.Wrap(_net.Placed(_moved).Places(), new GraphViewState(_keyFigures, _groups, _around, _middle?.Category,
+            _middle?.TargetId, _middle is { Name.Length: > 0 } ? _middle.Name : null, _depth, _picked.Count > 0 ? _picked.ToList() : null, _threads));
+        if (await GraphSaveSheet.ShowAsync(DialogService, payload))
         {
-            Snackbar.Add("Verknüpfungs-Modus: von einem Knoten zum anderen ziehen.", Severity.Info);
-        }
-        try { await _module.InvokeVoidAsync(_linkMode ? "starteVerknuepfungsModus" : "beendeVerknuepfungsModus", ContainerId); }
-        catch (JSDisconnectedException) { /* ignore */ }
-    }
-
-    private async Task CutoffChangedAsync(DateTime? cutoff)
-    {
-        if (_module is null || !_ready)
-        {
-            return;
-        }
-        try { await _module.InvokeVoidAsync("setzeZeitfenster", ContainerId, cutoff?.ToString("o")); }
-        catch (JSDisconnectedException) { /* ignore */ }
-    }
-
-    private async Task SaveLayoutAsync()
-    {
-        if (_module is null || !_ready)
-        {
-            return;
-        }
-        string? name;
-        try { name = await JS.InvokeAsync<string?>("prompt", "Name der Ansicht:", "Meine Ansicht"); }
-        catch (JSDisconnectedException) { return; }
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return;
-        }
-        try
-        {
-            var json = await _module.InvokeAsync<string>("holePositionen", ContainerId);
-            // a saved view is positions *plus* the workbench/filter state that produced them
-            var payload = GraphViewPayload.Wrap(json, new GraphViewState(
-                Centrality: _computeCentrality,
-                Community: _communityOn,
-                FocusMode: _modeFocus,
-                FocusType: _focus?.Type,
-                FocusId: _focus?.Id,
-                FocusName: string.IsNullOrWhiteSpace(_focus?.Designation) ? null : _focus!.Designation,
-                Depth: _depth,
-                Types: _typeFilter.Count > 0 ? _typeFilter.ToList() : null,
-                Kind: _kindChoice));
-            await LayoutService.SaveAsync(name, payload, _user);
-            _layouts = await LayoutService.GetForAgentAsync(_meId ?? string.Empty);
+            _views = await LayoutService.GetForAgentAsync(_user.GetAgentId() ?? string.Empty);
             Snackbar.Add("Ansicht gespeichert.", Severity.Success);
         }
-        catch (UnauthorizedAccessException ex) { Snackbar.Add(ex.Message, Severity.Error); }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception ex) { Logger.LogWarning(ex, "Beziehungsgraph: Ansicht speichern fehlgeschlagen."); }
     }
 
-    private async Task LoadLayoutAsync(GraphCanvasLayout layout)
+    private async Task OpenViewAsync(GraphCanvasLayout stored)
     {
-        if (_module is null || !_ready)
+        var (places, view) = GraphViewPayload.Unwrap(stored.LayoutJson);
+        if (view is not null)
+        {
+            (_keyFigures, _groups, _around, _depth, _threads) = (view.Centrality, view.Community, view.FocusMode, view.Depth, view.Kind);
+            _picked = view.Types ?? [];
+            _middle = view is { FocusType: { } type, FocusId: { } id } ? new QuickHit(type, id, view.FocusName ?? string.Empty, string.Empty) : null;
+        }
+        // the kept places need the net they belong to
+        if (view is not null || _net is { IsPath: true })
+        {
+            await LoadAsync();
+            await WriteAddressAsync();
+        }
+        if (_net is null)
         {
             return;
         }
-        var (positions, view) = GraphViewPayload.Unwrap(layout.LayoutJson);
-        if (view is not null)
-        {
-            _computeCentrality = view.Centrality;
-            _communityOn = view.Community;
-            _modeFocus = view.FocusMode;
-            _depth = view.Depth;
-            _typeFilter = view.Types is { Count: > 0 } t ? new HashSet<string>(t) : new HashSet<string>();
-            _kindChoice = view.Kind;
-            _focus = view.FocusType is not null && view.FocusId is not null
-                ? new GraphRecordChoice(view.FocusType, view.FocusId, view.FocusName ?? string.Empty)
-                : null;
-            _focusPreset = _focus;
-            // filters and analytics change the node set, so re-query before placing the nodes
-            await LoadAndDrawAsync();
-        }
-        try
-        {
-            _freeMode = true; // loaded positions only stick with physics frozen
-            await _module.InvokeVoidAsync("setzePositionen", ContainerId, positions);
-        }
-        catch (JSDisconnectedException) { /* ignore */ }
+        _free = true;
+        _net = _net.Placed(GraphPicture.ReadPlaces(places));
+        Draw();
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_module is not null)
-            {
-                await _module.InvokeVoidAsync("zerstoere", ContainerId);
-                await _module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException) { /* ignore */ }
-        catch (Exception) { /* best effort */ }
-        _ref?.Dispose();
-    }
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _stage?.Dispose();
 }
