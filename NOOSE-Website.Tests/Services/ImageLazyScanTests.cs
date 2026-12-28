@@ -8,7 +8,6 @@ public sealed partial class ImageLazyScanTests
 {
     private static readonly Dictionary<string, string> Exceptions = new()
     {
-        ["AgentProfileCard.razor"] = "record head above the fold",
         ["MyProfil.razor"] = "own profile head above the fold",
         ["Shares.razor"] = "single pending avatar in a dialog",
         ["EvidenceItemEditor.razor"] = "editor preview above the fold",
@@ -60,18 +59,13 @@ public sealed partial class ImageLazyScanTests
     }
 
     [Fact]
-    public void Lists_and_galleries_ask_for_variants()
+    public void Pictures_of_agents_ask_for_a_variant()
     {
-        var expected = new Dictionary<string, string>
-        {
-            ["AgentTile.razor"] = "AgentAvatar.ThumbUrl",
-        };
+        // every personnel page takes the picture from here
+        var web = RazorFiles().Select(Path.GetDirectoryName).First(d => d!.Contains("Components", StringComparison.Ordinal))!;
+        var root = web[..web.LastIndexOf("Components", StringComparison.Ordinal)];
 
-        foreach (var (name, marker) in expected)
-        {
-            var text = File.ReadAllText(RazorFiles().Single(f => Path.GetFileName(f) == name));
-            Assert.Contains(marker, text);
-        }
+        Assert.Contains("AgentAvatar.MediumUrl", File.ReadAllText(Path.Combine(root, "Models", "Personnel", "StaffWords.cs")));
     }
 
     [Fact]

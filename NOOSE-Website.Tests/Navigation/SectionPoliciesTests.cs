@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Personnel;
 using NOOSE_Website.Models.WantedDesk;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
@@ -210,6 +212,16 @@ public sealed class SectionPoliciesTests
         Assert.Equal(WantedPages.InternalOnly.Order(), SectionPolicies.ByRoute["/fahndung"].Keys.Order());
         Assert.All(SectionPolicies.ByRoute["/fahndung"].Values, policy => Assert.Equal(Policies.InternalAgent, policy));
         Assert.All(WantedPages.InternalOnly, tab => Assert.Equal(WantedPages.Board, WantedPages.Known(tab, internalAgent: false)));
+    }
+
+    [Fact]
+    public void The_guarded_pages_of_the_personnel_area_are_closed_by_their_page_model()
+    {
+        var ordinary = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).Build();
+        Assert.Equal(StaffPages.Tabs.Where(tab => !StaffPages.Offered(tab, ordinary)).Append(StaffPages.Ranking).Order(),
+            SectionPolicies.ByRoute[StaffPages.Address].Keys.Order());
+        // the ranking is closed to who is no agent of the house
+        Assert.False(StaffPages.Offered(StaffPages.Ranking, ClaimsPrincipalBuilder.Anonymous()));
     }
 
     [Fact]

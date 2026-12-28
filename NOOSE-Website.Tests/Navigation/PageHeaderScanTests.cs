@@ -240,18 +240,6 @@ public sealed class PageHeaderScanTests
             "SavedViewButton | ",
             "Tune | ",
         ],
-        ["Components/Pages/Personnel/PersonnelFileDetail.razor"] =
-        [
-            "Badge | else von else von if (_load), if (_agent is null) > if (MayServiceId)",
-            "FollowButton | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
-            "HideImage | else von else von if (_load), if (_agent is null) > if (MayAvatarRemove)",
-            "JobCreateButton | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
-            "MoveDown | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > if (_mayHandOver)",
-            "PersonOutline | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate) > if (_mayEndPartnerAccess)",
-            "PersonRemove | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate)",
-            "Print | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
-            "RestoreFromTrash | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)",
-        ],
         ["Components/Pages/Tickets/TicketsDetail.razor"] =
         [
             "Category | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
