@@ -316,6 +316,8 @@ public sealed class FibiPagesTests
 
         Assert.Empty(page.FindComponents<Stub<MentionInput>>());
         Assert.Contains("In deiner Rolle antwortet FIBI nicht.", page.Find(".frageleiste").TextContent);
+        // the reservation stays without a field
+        Assert.Contains("FIBI kann sich irren", page.Find(".frageleiste").TextContent);
         Assert.Empty(new[] { "Übernehmen", "Verwerfen", "Umbenennen", "Endgültig löschen" }.Intersect(Buttons(page)));
         Assert.Empty(page.FindAll(".nachfragen"));
     }

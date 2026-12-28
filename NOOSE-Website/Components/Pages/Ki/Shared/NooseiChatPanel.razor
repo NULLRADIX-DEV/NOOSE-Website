@@ -192,10 +192,14 @@
         @if (Hint is { } hint)
         {
             <p class="muted">
-                @($"{hint} ")<span class="tasten">@("Strg+Enter sendet. ")</span>
-                @if (_quota is { } quota && _mayAsk && !_gifted)
+                @($"{hint} ")
+                @if (Closed is null)
                 {
-                    <a href="@($"{FibiWords.Address}?tab={FibiWords.QuotaTab}")">@FibiWords.Left(quota)</a>
+                    <span class="tasten">@("Strg+Enter sendet. ")</span>
+                    @if (_quota is { } quota && !_gifted)
+                    {
+                        <a href="@($"{FibiWords.Address}?tab={FibiWords.QuotaTab}")">@FibiWords.Left(quota)</a>
+                    }
                 }
             </p>
         }
@@ -260,7 +264,7 @@
     // nothing is said before the rights are known
     private string? Closed => _user is null ? null : FibiWords.Closed(_mayAsk, Chat.IsConfigured, _quota);
 
-    private string? Hint => Closed is not null ? null
+    private string? Hint => Closed is not null ? (_messages.Count > 0 ? "FIBI kann sich irren, prüf die Quellen." : null)
         : _gifted ? "Gerade geschenkt: Fragen kosten dich nichts, und FIBI läuft auf einem stärkeren Modell."
         : _isPartner ? "FIBI beantwortet hier nur Rechtsfragen und kann sich irren."
         : "FIBI kann sich irren, prüf die Quellen. Mit @ nennst du eine Akte.";
