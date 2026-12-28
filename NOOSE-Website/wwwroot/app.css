@@ -4236,14 +4236,11 @@ details.noose-erklaerung > summary:focus-visible {
         font-size: 1.25rem;
     }
 
-    /* a long word is hyphenated (the page is lang="de") rather than cut anywhere */
     .noose-kachel .noose-kachel-kopf .mud-typography-overline {
         min-width: 0;
         line-height: 1.3;
         letter-spacing: .02em;
         overflow-wrap: break-word;
-        -webkit-hyphens: auto;
-        hyphens: auto;
     }
 
     .noose-kachel .noose-kachel-wert {

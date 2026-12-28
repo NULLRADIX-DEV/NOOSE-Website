@@ -124,6 +124,15 @@ public sealed class NullradixCssScanTests
     }
 
     [Fact]
+    public void No_word_is_parted_by_a_hyphen()
+    {
+        foreach (var name in new[] { "nullradix.css", "weitere.css", Path.Combine("..", "app.css") })
+        {
+            Assert.DoesNotMatch(@"hyphens:\s*auto", Sheet(name));
+        }
+    }
+
+    [Fact]
     public void Only_token_colours_appear()
     {
         var rules = Rules(Sheet()).Concat(Rules(Sheet("weitere.css"))).ToList();

@@ -26,7 +26,7 @@
 :where(.nr) .tag.fremd > b { color: var(--far); }
 :where(.nr) .tag.heute { border-color: var(--near); }
 :where(.nr) .tag.heute > b { border-radius: 50%; background: var(--near); color: var(--void); font-weight: 700; }
-:where(.nr) .tag button { display: block; width: 100%; padding: 0.15rem 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; text-align: left; hyphens: auto; transition: color var(--fast) var(--ease); }
+:where(.nr) .tag button { display: block; width: 100%; padding: 0.15rem 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; text-align: left; transition: color var(--fast) var(--ease); }
 :where(.nr) .tag button:hover { color: var(--near); }
 :where(.nr) .tag time { color: var(--near); font-variant-numeric: tabular-nums; }
 

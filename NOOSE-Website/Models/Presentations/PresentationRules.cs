@@ -104,7 +104,7 @@ public static partial class PresentationRules
     public static RowView View(PresentationRow row, string order, PresentationCover? cover)
     {
         var item = row.Item;
-        var foot = $"{Slides(item.SlideCount)} von {item.OwnerCodename}";
+        var foot = Slides(item.SlideCount);
         var preview = new PreviewView(item.Title, row.Live is { } live ? $"{live.PresenterCodename} führt gerade vor, {Watching(live.ViewerCodenames.Count)}" : null,
         [
             ("Für", Audience(item.Access, item.AccessLabel)),
@@ -161,7 +161,7 @@ public static partial class PresentationRules
     /// <summary>What the presentation is about, else what it holds.</summary>
     public static string Summary(PresentationView view)
         => ListWording.Summary(view.Presentation.Description)
-            ?? (view.Slides.Count == 0 ? "Noch ohne Folien." : $"{Slides(view.Slides.Count)} von {view.OwnerCodename}.");
+            ?? (view.Slides.Count == 0 ? "Noch ohne Folien." : $"{Slides(view.Slides.Count)}.");
 
     public static IReadOnlyList<FactView> Facts(PresentationView view) =>
     [
