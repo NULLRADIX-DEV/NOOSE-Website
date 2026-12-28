@@ -1,0 +1,119 @@
+@* "Agenten" of a taskforce: who is assigned and in which role. Leadership sets roles; leadership and leads assign. *@
+@using NOOSE_Website.Models.Organisations
+@inject ITaskforceService TaskforceService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch niemand zugeteilt." Tools="@(_canManage || _isLeadership ? Tools : null)" />
+        @if (_canManage)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AllocateAsync">Agent zuteilen</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string TaskforceId { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after allocation and role changes.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _isLeadership;
+    private bool _canManage;
+    private List<TaskforceAgent> _agents = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // the demo account ranks as leadership but only reads
+        _isLeadership = User.IsLeadership() && User.MayWrite();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _agents = await TaskforceService.GetAgentsAsync(TaskforceId);
+        _entries = _agents.Select(a => new EntryView(a.Agent?.Codename ?? "?",
+            TaskforceRoleDisplay.IsLead(a.Role) ? TaskforceRoleDisplay.Name(a.Role) : null,
+            OrgEntries.RankName(a.Agent), Scene: Scenes.Figure("gruppe"))).ToList();
+        // leadership or this file's lead may manage
+        var myId = User.GetAgentId();
+        _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && TaskforceRoleDisplay.IsLead(a.Role)));
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var allocation = _agents[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {allocation.Agent?.Codename}")">
+            @if (_isLeadership)
+            {
+                <span>Rolle setzen</span>
+                foreach (var role in TaskforceRoleDisplay.All)
+                {
+                    <button type="button" disabled="@(role == allocation.Role)" @onclick="() => RoleSetAsync(allocation, role)">@TaskforceRoleDisplay.Name(role)</button>
+                }
+            }
+            @if (_canManage)
+            {
+                <button type="button" @onclick="() => RemoveAsync(allocation)">Zuteilung aufheben</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AllocateAsync()
+    {
+        var exclusion = _agents.Select(a => a.AgentId).ToList();
+        // new agents join as member; role set afterwards
+        var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(User), mayInvestigationLeadSet: false);
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(() => TaskforceService.AgentAllocateAsync(TaskforceId, choice.AgentId, User), "Agent zugeteilt.");
+    }
+
+    private Task RoleSetAsync(TaskforceAgent allocation, TaskforceRole role)
+        => RunAsync(() => TaskforceService.RoleSetAsync(allocation.Id, role, User), $"Rolle gesetzt: {TaskforceRoleDisplay.Name(role)}.");
+
+    private async Task RemoveAsync(TaskforceAgent allocation)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Zuteilung aufheben?",
+                $"„{allocation.Agent?.Codename}“ wird der Taskforce nicht mehr zugeteilt.", "Entfernen"))
+        {
+            return;
+        }
+        await RunAsync(() => TaskforceService.AgentRemoveAsync(allocation.Id, User), "Zuteilung aufgehoben.");
+    }
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await ReloadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -5800,14 +5800,6 @@ button.noose-zeile {
     }
 }
 
-/* Tables of an investigation file on phones: tighter cells, so name, status and the ⋮ menu fit without sideways scrolling */
-@media screen and (max-width: 599.98px) {
-    .noose-ermittlung-tabelle.mud-simple-table table * tr > td,
-    .noose-ermittlung-tabelle.mud-simple-table table * tr > th {
-        padding: 6px;
-    }
-}
-
 @media screen and (max-width: 599.98px) {
     .noose-tq-filter,
     .noose-tq-paar,

@@ -1,113 +1,117 @@
+@* The team chat: messages as entries in time order, the writing field below. gespraech.js keeps the reader's place. *@
 @implements IAsyncDisposable
 @inject ITaskforceChatService ChatService
 @inject IMentionService MentionService
 @inject TaskforceChatBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
-<MudStack Spacing="2" Style="height:60vh;">
-    @* Column-reverse keeps newest pinned to bottom, no JS *@
-    <div style="flex:1 1 auto; display:flex; flex-direction:column-reverse; overflow-y:auto; gap:8px; padding:4px;">
-        @if (_load)
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (_morePossible)
+    {
+        <p class="weiter"><button type="button" class="leise" disabled="@_loadsMore" @onclick="OlderLoadAsync">Ältere laden</button></p>
+    }
+    <div @ref="_list">
+        @if (!_load)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else
-        {
-            var firstNew = FirstNewId;
-            @foreach (var e in _entries.AsEnumerable().Reverse())
+            if (_entries.Count == 0)
             {
-                var own = e.Msg.CreatedById == _myId;
-                <div @key="e.Msg.Id" style="@(own ? "align-self:flex-end;" : "align-self:flex-start;")max-width:80%;">
-                    <MudPaper Class="pa-2" Elevation="@(own ? 0 : 1)" Outlined="@(!own)"
-                              Style="@(own ? "background-color:var(--mud-palette-primary-hover);" : "")">
-                        @* noose-eintrag: below 600px the date wraps under a long name inside the narrow bubble *@
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-eintrag">
-                            <MudText Typo="Typo.caption"><b><AgentLabel Name="@e.Msg.AuthorName" AgentId="@e.Msg.CreatedById" Fallback="Unbekannt" /></b></MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @e.Msg.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                            @if (_mayWrite && (own || _isLeadership))
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                               OnClick="@(() => DeleteAsync(e.Msg))" aria-label="Nachricht zurückziehen" />
-                            }
-                        </MudStack>
-                        <MentionText Segments="e.Segments" />
-                    </MudPaper>
-                </div>
-                @* column-reverse: next in markup sits above *@
-                @if (e.Msg.Id == firstNew)
-                {
-                    <div role="separator" style="display:flex; align-items:center; gap:8px;">
-                        <div style="flex:1; border-top:1px solid var(--mud-palette-primary);"></div>
-                        <MudText Typo="Typo.caption" Color="Color.Primary">Neu seit deinem letzten Besuch</MudText>
-                        <div style="flex:1; border-top:1px solid var(--mud-palette-primary);"></div>
-                    </div>
-                }
+                <p class="lead muted">Noch keine Nachrichten.</p>
             }
-            @if (_morePossible)
+            else
             {
-                <div style="align-self:center;">
-                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.ExpandLess"
-                               OnClick="OlderLoadAsync" Disabled="_loadsMore">Ältere laden</MudButton>
-                </div>
-            }
-            @if (_entries.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="align-self:center;">Noch keine Nachrichten – beginne den Chat.</MudText>
+                var firstNew = TaskforceChatRules.FirstNewId(_entries.Select(e => e.Msg), _state, _myId);
+                <ul class="eintraege">
+                    @for (var i = 0; i < _entries.Count; i++)
+                    {
+                        var entry = _entries[i];
+                        var message = entry.Msg;
+                        if (message.Id == firstNew)
+                        {
+                            <li class="trenner" @key="@($"neu:{message.Id}")"><h2>Neu seit deinem letzten Besuch</h2></li>
+                        }
+                        <Entry @key="message.Id" Item="entry.View" Index="i" Still="true"
+                               Tools="@(MayRetract(message) ? Tools(message) : null)">
+                            <Body>
+                                <span class="t" data-zeile="@message.Id"><AgentLabel Name="@message.AuthorName" AgentId="@message.CreatedById" Fallback="Unbekannt" /></span>
+                                <span class="m">@entry.View.Meta</span>
+                                <span class="mehr"><MentionText Segments="entry.Segments" /></span>
+                            </Body>
+                        </Entry>
+                    }
+                </ul>
             }
         }
     </div>
 
     @if (_mayPost)
     {
-        <div>
-            <MentionInput @ref="_input" @bind-Text="_text" Placeholder="@Placeholder" OnSubmit="SendAsync"
-                          ImageOwnerType="@nameof(Taskforce)" ImageOwnerId="@TaskforceId"
-                          DraftKey='@($"taskforce-chat:{TaskforceId}")' />
-            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-1">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                           OnClick="SendAsync" Disabled="@(_sends || string.IsNullOrWhiteSpace(_text))">Senden</MudButton>
-            </MudStack>
+        <div class="schreiben">
+            <div>
+                <label class="visually-hidden" for="@_field">Deine Nachricht</label>
+                <MentionInput @ref="_input" @bind-Text="_text" InputId="@_field" Placeholder="@Placeholder" OnSubmit="SendAsync"
+                              ImageOwnerType="@nameof(Taskforce)" ImageOwnerId="@TaskforceId"
+                              DraftKey='@($"taskforce-chat:{TaskforceId}")' />
+            </div>
+            <button type="button" class="knopf" disabled="@(_sends || string.IsNullOrWhiteSpace(_text))" @onclick="SendAsync">Senden</button>
         </div>
     }
-</MudStack>
+    <p class="visually-hidden" role="status">@_news</p>
+</SectionPage>
 
 @code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
     [Parameter, EditorRequired] public string TaskforceId { get; set; } = default!;
+
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     /// <summary>Raised once the chat has been shown and the read mark moved.</summary>
     [Parameter] public EventCallback Read { get; set; }
 
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     private const int Page = 50;
     // enough to reach the divider without loading a whole archive
     private const int MaxFirstLoad = 200;
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";
-    private bool _load = true;
+
+    private readonly string _field = $"chat-{Guid.NewGuid():N}";
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _closed = new();
+    private ElementReference _list;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private bool _load = true;
     private bool _loadsMore;
     private bool _sends;
     private bool _morePossible;
     private bool _isLeadership;
-    private bool _mayRealName;
     private bool _mayWrite;
     private bool _mayPost;
+    // the newest message is wanted in view
+    private bool _toEnd = true;
+    private bool _gone;
     private string? _myId;
     private string _text = string.Empty;
+    private string _news = string.Empty;
     private MentionInput? _input;
-    private List<Entry> _entries = new();
+    private List<Line> _entries = [];
     // read state at opening; the divider stays where it was while the chat is open
     private TaskforceReadState _state = TaskforceReadState.None;
     private bool _marked;
     private (string TaskforceId, string AgentId)? _entered;
 
-    private sealed record Entry(TaskforceMessage Msg, IReadOnlyList<MentionSegment> Segments);
+    private sealed record Line(TaskforceMessage Msg, IReadOnlyList<MentionSegment> Segments, EntryView View);
 
     protected override async Task OnInitializedAsync()
     {
         _isLeadership = User.IsLeadership();
-        _mayRealName = User.MayRealNameSee();
         _mayWrite = User.MayWrite();
         // partners may post but not retract; delete stays gated on _mayWrite
         _mayPost = User.MayContribute();
@@ -123,7 +127,15 @@
     // after the first interactive render: a mark set while prerendering would remove the divider it placed
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_marked && !_load)
+        if (firstRender)
+        {
+            await AttachAsync();
+        }
+        if (_load)
+        {
+            return;
+        }
+        if (!_marked)
         {
             _marked = true;
             // interactive only, so a prerender never counts as watching
@@ -133,6 +145,42 @@
                 _entered = (TaskforceId, _myId);
             }
             await MarkReadAsync(notify: true);
+        }
+        await ShowNewestAsync();
+    }
+
+    private async Task AttachAsync()
+    {
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
+            _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _list);
+            // gone while the import ran
+            if (_gone)
+            {
+                await ReleaseAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* the browser keeps the place on its own */
+        }
+    }
+
+    private async Task ShowNewestAsync()
+    {
+        if (!_toEnd || _load || _handle is not { } handle)
+        {
+            return;
+        }
+        _toEnd = false;
+        try
+        {
+            await handle.InvokeVoidAsync("toEnd");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException)
+        {
+            /* the place stays */
         }
     }
 
@@ -144,7 +192,7 @@
             var limit = Math.Clamp(_state.Unread + 5, Page, MaxFirstLoad);
             var messages = await ChatService.GetMessagesAsync(TaskforceId, ViewerScope.From(User), limit);
             _morePossible = messages.Count >= limit;
-            _entries = await ToEntriesAsync(messages);
+            _entries = await ToLinesAsync(messages);
         }
         finally
         {
@@ -174,11 +222,6 @@
         return !_closed.IsCancellationRequested;
     }
 
-    // first unread message by someone else at opening; none when nothing was unread then
-    private string? FirstNewId => _state is { Unread: > 0, SinceUtc: { } since }
-        ? _entries.FirstOrDefault(e => e.Msg.CreatedAt > since && e.Msg.CreatedById != _myId)?.Msg.Id
-        : null;
-
     private async Task MarkReadAsync(bool notify)
     {
         try
@@ -195,12 +238,30 @@
         }
     }
 
-    private async Task<List<Entry>> ToEntriesAsync(List<TaskforceMessage> messages)
+    private async Task<List<Line>> ToLinesAsync(List<TaskforceMessage> messages)
     {
         var segments = await MentionService.ResolveManyAsync(
             messages.Select(n => (string?)n.Text).ToList(), ViewerScope.From(User));
-        return messages.Select((n, i) => new Entry(n, segments[i])).ToList();
+        return messages.Select((n, i) => ToLine(n, segments[i])).ToList();
     }
+
+    // the picture is the message on paper, from the viewer's own segments
+    private static Line ToLine(TaskforceMessage message, IReadOnlyList<MentionSegment> segments)
+    {
+        var author = string.IsNullOrWhiteSpace(message.AuthorName) ? "Unbekannt" : message.AuthorName;
+        var time = message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+        var scene = Scenes.Paper("Nachricht", author, time, TaskforceChatRules.PlainText(segments), false, null);
+        return new Line(message, segments, new EntryView(author, time, Scene: scene));
+    }
+
+    private bool MayRetract(TaskforceMessage message) => _mayWrite && (message.CreatedById == _myId || _isLeadership);
+
+    private RenderFragment Tools(TaskforceMessage message) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zur Nachricht von {message.AuthorName}")">
+            <button type="button" @onclick="() => DeleteAsync(message)">Nachricht zurückziehen</button>
+        </MoreMenu>
+    };
 
     private Task OlderLoadAsync() => GatedAsync(async () =>
     {
@@ -216,17 +277,13 @@
             _morePossible = more.Count >= Page;
             if (more.Count > 0)
             {
-                var @new = await ToEntriesAsync(more);
-                _entries = @new.Concat(_entries).ToList();
+                var older = await ToLinesAsync(more);
+                _entries = older.Concat(_entries).ToList();
             }
         }
         finally
         {
             _loadsMore = false;
-        }
-        if (!_closed.IsCancellationRequested)
-        {
-            StateHasChanged();
         }
     });
 
@@ -253,7 +310,7 @@
         _sends = false;
     }
 
-    private async Task DeleteAsync(TaskforceMessage m)
+    private async Task DeleteAsync(TaskforceMessage message)
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Nachricht zurückziehen?",
             "Die Nachricht wird aus dem Chat entfernt.", "Zurückziehen");
@@ -263,7 +320,7 @@
         }
         try
         {
-            await ChatService.DeleteAsync(m.Id, User); // event removes it
+            await ChatService.DeleteAsync(message.Id, User); // event removes it
         }
         catch (Exception ex)
         {
@@ -326,12 +383,26 @@
         }
         else if (kind == ChatAppendKind.Append)
         {
-            _entries = _entries.Concat(await ToEntriesAsync(added)).ToList();
+            var lines = await ToLinesAsync(added);
+            _entries = _entries.Concat(lines).ToList();
+            Announce(lines);
         }
     }
 
-    public ValueTask DisposeAsync()
+    // own words are no news, but are wanted in view
+    private void Announce(IReadOnlyList<Line> lines)
     {
+        _toEnd |= lines.Any(l => l.Msg.CreatedById == _myId);
+        var others = lines.Where(l => l.Msg.CreatedById != _myId).ToList();
+        if (others.Count > 0)
+        {
+            _news = string.Join(" ", others.Select(l => $"{l.View.Title}: {TaskforceChatRules.PlainText(l.Segments)}"));
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
         Broadcaster.Changed -= OnChanged;
         _closed.Cancel();
         _closed.Dispose();
@@ -339,6 +410,28 @@
         {
             Broadcaster.Leave(watched.TaskforceId, watched.AgentId);
         }
-        return ValueTask.CompletedTask;
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (handle, module) = (_handle, _module);
+        (_handle, _module) = (null, null);
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
     }
 }

@@ -1,160 +1,168 @@
 @page "/taskforces/neu"
 @page "/taskforces/{Id}/bearbeiten"
+@using NOOSE_Website.Models.Organisations
+@implements IRecordEditorKind<TaskforceEditorInput, TaskforceField>
 @inject ITaskforceService TaskforceService
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? "Taskforce bearbeiten" : "Neue Taskforce") · FIB</PageTitle>
+<RecordEditorFrame TInput="TaskforceEditorInput" TField="TaskforceField" Kind="this" Id="@Id">
+    <Fields Context="edit">
+        @{
+            var DraftScope = edit.DraftScope;
+        }
+        @if (edit.IsEdit && !_user.MayWrite())
+        {
+            <p class="lead" role="alert">Du darfst nur lesen, speichern geht nicht.</p>
+        }
+        <FieldRow Index="1" Scene="edit.Scene">
+            <ChoiceChips Label="Geltungsbereich" Choices="Scopes" Value="@edit.Input.Scope.ToString()"
+                         ValueChanged="v => edit.Input.Scope = Enum.Parse<TaskforceScope>(v)" />
+        </FieldRow>
+        @if (edit.Input.Scope == TaskforceScope.CrossAgency)
+        {
+            <FieldRow Index="2" Scene="edit.Scene">
+                <ChoiceChips Label="Beteiligte Partnerbehörden" Choices="Agencies" Multiple="true"
+                             Values="@edit.Input.PartnerAgencies.Select(a => a.ToString()).ToList()"
+                             Toggled="v => Toggle(edit.Input, v.Key, v.On)" />
+                <p class="muted">Nur Behörden, die hier eingetragen sind, können an Ermittlungen dieser Taskforce beteiligt werden. Die Leitung einer Einheit mit entsprechender Einstellung (z. B. SID) sieht dann alles in dieser Taskforce.</p>
+            </FieldRow>
+        }
+        <SwitchRow Label="Verschlusssache" Hint="Nur die Führung sieht die Taskforce." Index="3" Scene="edit.Scene"
+                   Value="edit.Input.IsClassified" ValueChanged="v => edit.Input.IsClassified = v" />
+        @if (edit.Input.IsClassified && !_user.IsLeadership())
+        {
+            <p class="muted" role="alert">Achtung: Du verlierst als Nicht-Führung nach dem Speichern selbst den Zugriff auf diese Akte.</p>
+        }
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Taskforce nicht gefunden oder nicht zugänglich.
-    </MudAlert>
-}
-else
-{
-    @* the shared page header; no handbook link, as the hand-built title it replaces had none *@
-    <PageHeader Compact="true" BackTooltip="false" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Groups2)" Title="@(IsEdit ? "Taskforce bearbeiten" : "Neue Taskforce anlegen")" BackHref="@BackHref" ShowHelp="false" />
-
-    <MudForm @ref="_form">
-        <TaskforceForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" IsLeadership="_isLeadership" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Der Genehmigungs-Status wird in der Akte über das Menü „Genehmigung" geändert (nur Führung).
-        </MudText>
-    }
-    else
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Du wirst automatisch als Chefermittler (Leitung) zugeteilt. Die Taskforce startet als „Beantragt"; die Führung genehmigt sie.
-        </MudText>
-    }
-
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
-}
+        <h2 class="klein">Akte</h2>
+        <FieldRow Index="4" Scene="edit.Scene" Label="Sinn / Zweck" For="f-purpose">
+            <MentionInput InputId="f-purpose" Text="@(edit.Input.Purpose ?? string.Empty)" TextChanged="@(v => edit.Input.Purpose = v)"
+                          Lines="4" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "purpose")'
+                          HelperText="@($"Auftrag und Ziel der Taskforce. {MentionInput.Hint}")" />
+        </FieldRow>
+        <FieldRow Index="5" Scene="edit.Scene" Label="Bemerkungen" For="f-remarks">
+            <MentionInput InputId="f-remarks" Text="@(edit.Input.Remarks ?? string.Empty)" TextChanged="@(v => edit.Input.Remarks = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "remarks")'
+                          HelperText="Interne Vermerke." />
+        </FieldRow>
+        @if (edit.IsEdit)
+        {
+            <p class="muted">Den Genehmigungs-Status änderst du in der Akte unter „Mehr“ (nur Führung).</p>
+        }
+        else
+        {
+            <p class="muted">Du wirst als Chefermittler (Leitung) zugeteilt. Die Taskforce startet als „Beantragt“; die Führung genehmigt sie.</p>
+        }
+    </Fields>
+</RecordEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/taskforces/{Id}" : "/taskforces";
+    private ClaimsPrincipal _user = new();
 
-    private MudForm _form = default!;
-    private TaskforceInput? _input;
-    private ClaimsPrincipal _user = default!;
+    public string EntityType => nameof(Taskforce);
+    public string Noun => "Taskforce";
+    public string NewQuestion => "Wie heißt die Taskforce?";
+    public string ListAddress => TaskforceSections.ListAddress;
+    public string DraftPrefix => "taskforce";
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => TaskforceSections.All;
+    public bool HasClearance => false;
+    public Scene Picture => TaskforceRecord.Picture;
 
-    // one scope for every text field of the form; dropped once the save went through
-    private string DraftScope => IsEdit ? $"taskforce:{Id}" : "taskforce:neu";
-    private bool _isLeadership;
-    private bool _load = true;
-    private bool _saves;
-    private string? _loadedId;
-    // level as loaded; loosening it asks for a reason
-    private DocumentClassification _loadedSecrecy;
+    private static IReadOnlyList<(string Key, string Label)> Scopes
+        => TaskforceScopeDisplay.All.Select(s => (s.ToString(), TaskforceScopeDisplay.Name(s))).ToList();
 
-    protected override async Task OnInitializedAsync()
+    private static IReadOnlyList<(string Key, string Label)> Agencies
+        => PartnerAgencyDisplay.All.Select(a => (a.ToString(), $"{PartnerAgencyDisplay.Name(a)}, {PartnerAgencyDisplay.LongName(a)}")).ToList();
+
+    private static void Toggle(TaskforceEditorInput input, string key, bool on)
     {
-        _user = (await AuthStateTask).User;
-        _isLeadership = _user.IsLeadership();
+        var agency = Enum.Parse<PartnerAgency>(key);
+        input.PartnerAgencies.Remove(agency);
+        if (on)
+        {
+            input.PartnerAgencies.Add(agency);
+        }
     }
 
-    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
-    protected override async Task OnParametersSetAsync()
+    public string NameOf(TaskforceEditorInput input) => input.Name;
+
+    public void SetName(TaskforceEditorInput input, string value) => input.Name = value;
+
+    public string? NameProblem(TaskforceEditorInput input) => string.IsNullOrWhiteSpace(input.Name) ? "Ohne Namen geht es nicht." : null;
+
+    public TaskforceEditorInput New() => new();
+
+    public async Task<(TaskforceEditorInput Input, TaskforceEditorInput Loaded)?> LoadAsync(string id, ViewerScope scope)
+        => await StoredAsync(id, scope) is { } stored ? (TaskforceEditRules.Copy(stored), stored) : null;
+
+    // the same read as before: members and leadership only
+    private async Task<TaskforceEditorInput?> StoredAsync(string id, ViewerScope scope)
     {
-        IsEdit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
-            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = IsEdit ? Id ?? string.Empty : string.Empty;
-        if (_loadedId == key)
+        if (await TaskforceService.GetDetailAsync(id, scope.MayAllTaskforces, scope.MeId) is not { } record)
         {
-            return;
+            return null;
         }
-        _loadedId = key;
-        _load = true;
-        _input = null;
-
-        if (!IsEdit)
+        return new TaskforceEditorInput
         {
-            _input = new TaskforceInput();
-            _load = false;
-            return;
-        }
-
-        var t = await TaskforceService.GetDetailAsync(Id!, _user.MayAllTaskforcesSee(), _user.GetAgentId());
-        if (t is not null)
-        {
-            _input = new TaskforceInput
-            {
-                Name = t.Name,
-                Purpose = t.Purpose,
-                Scope = t.Scope,
-                Remarks = t.Remarks,
-                IsClassified = t.IsClassified,
-                PartnerAgencies = t.PartnerAgencies.Select(p => p.Agency).ToList(),
-            };
-        }
-        _loadedSecrecy = CriticalChange.TaskforceLevel(_input?.IsClassified == true);
-        _load = false;
+            Name = record.Name,
+            Purpose = record.Purpose,
+            Scope = record.Scope,
+            Remarks = record.Remarks,
+            IsClassified = record.IsClassified,
+            PartnerAgencies = record.PartnerAgencies.Select(p => p.Agency).ToList(),
+        };
     }
 
-    private async Task SaveAsync()
+    public void Opened(TaskforceEditorInput input)
     {
-        if (_input is null)
-        {
-            return;
-        }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-
-        if (IsEdit)
-        {
-            var secrecyReason = await CriticalReasonPrompt.TaskforceSecrecyAsync(DialogService, _loadedSecrecy, _input.IsClassified);
-            if (secrecyReason is null)
-            {
-                return;
-            }
-            _input.SecrecyReason = secrecyReason;
-        }
-
-        _saves = true;
-        try
-        {
-            if (IsEdit)
-            {
-                await TaskforceService.RefreshAsync(Id!, _input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/taskforces/{Id}");
-            }
-            else
-            {
-                var taskforce = await TaskforceService.CreateAsync(_input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Taskforce {taskforce.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/taskforces/{taskforce.Id}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saves = false;
-        }
     }
+
+    public bool IsDirty(TaskforceEditorInput input, TaskforceEditorInput loaded) => TaskforceEditRules.IsDirty(input, loaded);
+
+    // loosening the level asks for a reason
+    public async Task<bool> ConfirmSaveAsync(TaskforceEditorInput input, TaskforceEditorInput loaded)
+    {
+        var reason = await CriticalReasonPrompt.TaskforceSecrecyAsync(DialogService,
+            CriticalChange.TaskforceLevel(loaded.IsClassified), input.IsClassified);
+        if (reason is null)
+        {
+            return false;
+        }
+        input.SecrecyReason = reason;
+        return true;
+    }
+
+    public async Task<FieldPatchResult<TaskforceField>> SaveAsync(string id, TaskforceEditorInput input, TaskforceEditorInput loaded,
+        ClaimsPrincipal actor)
+    {
+        var stored = await StoredAsync(id, ViewerScope.From(actor));
+        if (stored is not null)
+        {
+            var conflicts = TaskforceEditRules.Conflicts(input, loaded, stored);
+            if (conflicts.Count > 0)
+            {
+                return new FieldPatchResult<TaskforceField>(conflicts);
+            }
+            // untouched fields keep what others saved
+            TaskforceEditRules.Rebase(input, loaded, stored);
+        }
+        await TaskforceService.RefreshAsync(id, input, actor);
+        return FieldPatchResult<TaskforceField>.Ok;
+    }
+
+    public async Task<(string Id, string CaseNumber)> CreateAsync(TaskforceEditorInput input, ClaimsPrincipal actor)
+    {
+        var created = await TaskforceService.CreateAsync(input, actor);
+        return (created.Id, created.CaseNumber);
+    }
+
+    public string FieldLabel(TaskforceField field) => TaskforceEditRules.Label(field);
+
+    public void Rebase(TaskforceEditorInput input, TaskforceEditorInput loaded, TaskforceEditorInput fresh)
+        => TaskforceEditRules.Rebase(input, loaded, fresh);
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 }
