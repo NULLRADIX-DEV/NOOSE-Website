@@ -253,10 +253,35 @@ public sealed class FluidTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToHaveAttributeOptions Short = new() { Timeout = 2_000 };
     private static readonly PageWaitForFunctionOptions Settled = new() { Timeout = 10_000 };
 
+    // markup of ActionDrops in a page head; no rebuilt page has one any more
+    private const string HeaderMarkup = """
+        <div style="position:absolute;top:140px;right:40px;z-index:5">
+          <div class="noose-tropfen no-print" id="noose-tropfen-kopf" data-tropfen-stufe="mittel">
+            <div class="noose-tropfen-goo" aria-hidden="true"><span class="noose-tropfen-anker"></span></div>
+            <span class="noose-tropfen-feld" aria-hidden="true"></span>
+            <button type="button" class="mud-button-root mud-icon-button mud-inherit-text noose-tropfen-knopf" aria-label="Weitere Aktionen" aria-haspopup="true" aria-expanded="false" aria-controls="noose-tropfen-kopf-liste"><span class="mud-icon-button-label"><svg class="mud-icon-root mud-svg-icon mud-icon-size-medium" viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></span></button>
+            <div class="noose-tropfen-liste" id="noose-tropfen-kopf-liste" role="menu" aria-label="Weitere Aktionen" aria-hidden="true" inert>
+              <div class="noose-tropfen-eintrag"><button type="button" class="mud-button-root mud-icon-button" aria-label="Alle als gelesen" role="menuitem">A</button><span class="noose-tropfen-text" aria-hidden="true">Alle als gelesen</span></div>
+              <div class="noose-tropfen-eintrag"><a class="mud-button-root mud-icon-button" href="/profil" aria-label="Einstellen" role="menuitem">E</a><span class="noose-tropfen-text" aria-hidden="true">Einstellen</span></div>
+            </div>
+          </div>
+        </div>
+        """;
+
+    /// <summary>A live page with a drop in its head, wired by fluid.js.</summary>
+    private static async Task OpenWithDropAsync(IPage page)
+    {
+        await RecordLinks.OpenAsync(page, "/benachrichtigungen");
+        await Assertions.Expect(page.Locator("#inhalt h1").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
+        await page.EvaluateAsync("html => document.querySelector('#inhalt').insertAdjacentHTML('beforeend', html)", HeaderMarkup);
+        await page.EvaluateAsync("() => window.nooseFluid.attachDrops('noose-tropfen-kopf')");
+        await ReadyDropAsync(page);
+    }
+
     private const string SettledScript = "() => !document.querySelector('.noose-tropfen-fliesst')";
 
     /// <summary>Waits until fluid.js has wired the first drop of the page.</summary>
-    internal static async Task<ILocator> ReadyDropAsync(IPage page)
+    private static async Task<ILocator> ReadyDropAsync(IPage page)
     {
         var root = page.Locator(DropRoot).First;
         await Assertions.Expect(root).ToHaveAttributeAsync("data-tropfen-bereit", "", new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
@@ -272,8 +297,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
-            await ReadyDropAsync(page);
+            await OpenWithDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-haspopup", "true");
 
@@ -320,8 +344,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
-            await ReadyDropAsync(page);
+            await OpenWithDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var box = await trigger.BoundingBoxAsync();
             Assert.NotNull(box);
@@ -349,8 +372,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
-            await ReadyDropAsync(page);
+            await OpenWithDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var list = page.Locator(DropList).First;
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false");
@@ -376,8 +398,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(375, 812);
         try
         {
-            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
-            await ReadyDropAsync(page);
+            await OpenWithDropAsync(page);
 
             var trigger = page.Locator(DropTrigger).First;
             await trigger.TapAsync();
@@ -409,7 +430,7 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/benachrichtigungen");
-            await ReadyDropAsync(page);
+            await Assertions.Expect(page.Locator("#inhalt h1").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("[aria-label='Neu anlegen']")).ToHaveCountAsync(0);
 
@@ -448,8 +469,7 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(375, 812);
         try
         {
-            await RecordLinks.OpenAsync(page, "/benachrichtigungen");
-            await ReadyDropAsync(page);
+            await OpenWithDropAsync(page);
             // demo lacks it
             await page.EvaluateAsync("html => document.body.insertAdjacentHTML('beforeend', html)", QuickMarkup);
             await page.EvaluateAsync("() => window.nooseFluid.attachDrops('noose-tropfen-e2e')");

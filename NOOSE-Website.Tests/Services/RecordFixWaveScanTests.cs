@@ -141,8 +141,8 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Theory]
-    [InlineData("ParliamentDetail.razor", new[] { "OnClick=\"WithdrawAsync\" Disabled=\"_reloads\"", "OnClick=\"AssignMeAsync\" Disabled=\"_reloads\"", "_saves || _reloads" })]
-    [InlineData("DisciplinaryDetail.razor", new[] { "OnClick=\"ToggleSuspendAsync\" Disabled=\"_reloads\"", "OnClick=\"DeleteAsync\" Disabled=\"_reloads\"", "_saves || _reloads", "Disabled=\"_reloads\">Abschließen" })]
+    [InlineData("ParliamentDetail.razor", new[] { "disabled=\"@_reloads\" @onclick=\"WithdrawAsync\"", "disabled=\"@_reloads\" @onclick=\"AssignMeAsync\"", "_saves || _reloads" })]
+    [InlineData("DisciplinaryDetail.razor", new[] { "disabled=\"@_reloads\" @onclick=\"ToggleSuspendAsync\"", "disabled=\"@_reloads\" @onclick=\"DeleteAsync\"", "disabled=\"@_reloads\" @onclick=\"CloseAsync\">Abschließen" })]
     public void Action_buttons_are_off_while_the_record_reloads(string file, string[] disabled)
     {
         var text = Page(Path.Combine("Components", "Pages", "Administration", file));

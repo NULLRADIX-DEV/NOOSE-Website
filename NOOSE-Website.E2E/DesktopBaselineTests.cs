@@ -53,7 +53,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         ["/personen/{id}/druck"] = new(SeedList: "/personen?q=Carlos%20Rodriguez", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
             Masks: ["section:has(> h2:has-text('Steckbrief')) td", "section:has(> h2:has-text('Beziehungen')) tbody td"]),
         // awards in rail
-        ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil?tab=leistung", SeedPrefix: "/urkunden/ehrung/", Print: true),
+        ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil?tab=leistung&thema=ehrungen", SeedPrefix: "/urkunden/ehrung/", Print: true),
     };
 
     public static TheoryData<string> Cases()

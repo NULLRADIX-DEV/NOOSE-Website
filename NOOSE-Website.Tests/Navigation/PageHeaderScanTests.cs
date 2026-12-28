@@ -203,18 +203,6 @@ public sealed class PageHeaderScanTests
             "PersonAdd | if (_show) > Policy @Policies.WriteAccess",
             "Radar | if (_show) > Policy @Policies.WriteAccess",
         ],
-        ["Components/Pages/Administration/DisciplinaryDetail.razor"] =
-        [
-            "Delete | else von else von if (_load), if (_view is null) > if (_view.MayHandle)",
-            "PlayArrow | else von else von if (_load), if (_view is null) > if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))",
-            "Print | else von else von if (_load), if (_view is null) > if (DisciplinaryRules.IsClosed(row.Status))",
-        ],
-        ["Components/Pages/Notifications/NotificationInbox.razor"] =
-        [
-            "DoneAll | ",
-            "SavedViewButton | ",
-            "Tune | ",
-        ],
     };
 
     private static readonly Regex Tag = new(@"<(?<name>[A-Za-z][\w.]*)\b(?<attrs>(?:""[^""]*""|[^>""])*)>", RegexOptions.Compiled);
