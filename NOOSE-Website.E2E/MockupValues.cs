@@ -65,7 +65,7 @@ public static class MockupValues
         new(Everywhere, "#zeile-2 .an", Flex, 15, "740", Near, Top: 52, Height: 34) { NotOn = ["/dashboard", "/meine-schicht", "/schusswaffengebrauch", "/suche"] },
         new(Everywhere, "#register > :first-child", Left: 32, Top: 124),
         new(Everywhere, "#register li a", Inter, 15, "400", Left: 32, Height: 24) { NotOn = ["/operationen", "/einsatzalarme", "/informanten", "/schusswaffengebrauch", "/vorgaenge", "/taskforces", "/anordnungen", "/drogenrouten", "/aufgaben", "/aktivitaeten", "/ermittlungshinweise", "/graph", "/suche"] },
-        new(Everywhere, "#register h2", Grotesk, 11.2, "600", Mid, Left: 32) { NotOn = ["/dashboard", "/bewerbungen/{id}"] },
+        new(Everywhere, "#register h2", Grotesk, 11.2, "600", Mid, Left: 32) { NotOn = ["/dashboard", "/bewerbungen/{id}", "/kasse", "/finanzierungen", "/verpflegung", "/abmeldungen"] },
         new(Everywhere, "main", Left: 296),
         new(Everywhere, ".leiste", Left: 0, Top: 848, Height: 52),
 
@@ -261,6 +261,29 @@ public static class MockupValues
         new("/aktivitaeten/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
         new("/aktivitaeten/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/aktivitaeten/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/kasse", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/kasse", ".tageswert b", Flex, 72, "640", Near, Left: 296),
+
+        new("/kasse/buchung/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/kasse/buchung/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/kasse/buchung/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/finanzierungen", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/finanzierungen", ".tageswert b", Flex, 72, "640", Near, Left: 296),
+
+        new("/finanzierungen/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/finanzierungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/finanzierungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/verpflegung", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/verpflegung", ".kern", Flex, 21, "500", Near, Left: 296),
+
+        new("/verpflegung/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/verpflegung/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+
+        new("/abmeldungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
+        new("/abmeldungen", ".kern", Flex, 21, "500", Near, Left: 296),
 
         new("/statistik", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
         new("/statistik", ".kern", Flex, 21, "500", Near, Left: 296),

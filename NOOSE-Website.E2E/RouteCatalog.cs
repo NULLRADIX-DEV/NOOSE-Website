@@ -31,6 +31,7 @@ public static class RouteCatalog
         ("/entfuehrungen", "/entfuehrungen/"),
         ("/anordnungen", "/anordnungen/"),
         ("/finanzierungen", "/finanzierungen/"),
+        ("/verpflegung", "/verpflegung/"),
         ("/informanten", "/informanten/"),
         ("/hinweise", "/hinweise/"),
         ("/kalender", "/kalender/"),
