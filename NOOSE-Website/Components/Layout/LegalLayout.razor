@@ -1,40 +1,28 @@
 @inherits LayoutComponentBase
+@using NOOSE_Website.Components.Pages.Legal
 
-@* Public shell for the legal texts (no nav/drawer, narrow column); static SSR, theme provider only. *@
-<MudThemeProvider Theme="NooseTheme.Theme" IsDarkMode="true" />
+@* Public shell for the legal texts in the app's design: the mark, the way back, the three texts. Static, open to everyone,
+   so it shows nothing of the internal navigation. No HeadContent here: the page's link preview would lose against it. *@
+<MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
 
-<div class="oeffentlich-rahmen" style="min-height:100vh;background:var(--mud-palette-background,#1C1C1C);padding:32px 16px;">
-    <div style="max-width:820px;margin:0 auto;">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-            <MudLink Href="/" Underline="Underline.None" Color="Color.Inherit">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                    <MudImage Src="FibIcon-128.png" Alt="Wappen des FIB" Height="40" />
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.h6" Style="font-weight:700;letter-spacing:.12em;line-height:1.1;">F.I.B.</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Federal Investigation Bureau</MudText>
-                    </MudStack>
-                </MudStack>
-            </MudLink>
-            <MudButton Href="/" Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.ArrowBack">Zurück</MudButton>
-        </MudStack>
-
-        @* pa-sm-8 from 600px up as before; a phone keeps the text column instead of 32px of padding each side *@
-        <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-            @Body
-        </MudPaper>
-
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="mt-4">
-            <MudLink Href="@LegalData.ImprintUrl" Target="_blank" rel="noopener noreferrer"
-                     Typo="Typo.caption" Color="Color.Default">Impressum</MudLink>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">·</MudText>
-            <MudLink Href="/datenschutz" Typo="Typo.caption" Color="Color.Default">Datenschutz</MudLink>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">·</MudText>
-            <MudLink Href="/nutzungsbedingungen" Typo="Typo.caption" Color="Color.Default">Nutzungsbedingungen</MudLink>
-        </MudStack>
-    </div>
+<div class="nr recht">
+    <header class="rechtskopf">
+        <a class="marke" href="/"><img src="FibIcon-128.png" alt="" width="34" height="34" /><span>FIB<small>Federal Investigation Bureau</small></span></a>
+        <nav aria-label="Rechtliches">
+            <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
+            <a href="/datenschutz" aria-current="@Here("datenschutz")">Datenschutz</a>
+            <a href="/nutzungsbedingungen" aria-current="@Here("nutzungsbedingungen")">Nutzungsbedingungen</a>
+        </nav>
+        <a class="knopf zwei" href="/">Zurück</a>
+    </header>
+    @Body
 </div>
 
 @code {
     // no [Authorize]/[AllowAnonymous] here on purpose; each page controls its own visibility
+
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private string? Here(string page)
+        => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').Equals(page, StringComparison.OrdinalIgnoreCase) ? "page" : null;
 }
