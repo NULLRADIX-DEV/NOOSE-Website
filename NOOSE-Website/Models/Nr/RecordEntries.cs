@@ -108,7 +108,8 @@ public static class RecordEntries
         => items.Select(w =>
         {
             var (title, rest) = NoteText.Plain(w.Note);
-            return new EntryView(title.Length == 0 && rest is null ? "Wiedervorlage" : title, Date(w.DueAt),
+            return new EntryView(title.Length == 0 && rest is null ? "Reminder" : title,
+                w.HasTime ? $"{Date(w.DueAt)}, {ReminderTimes.Clock(w.DueAt)}" : Date(w.DueAt),
                 w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(rest),
                 Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder")) { Agents = NamedAgent.Of(w.ResponsibleAgentId, w.ResponsibleCodename) };
         }).ToList();

@@ -210,7 +210,7 @@ public static class PublicVisibility
             ["ErrorDay"] = "Technische Fehler der Seite; nach außen nie.",
             ["WatchlistEntry"] = "Persönliche Merkliste eines Agenten; nach außen nie.",
             ["LeadDismissal"] = Operational,
-            ["Followup"] = "Wiedervorlage an einer Akte; nach außen nie.",
+            ["Followup"] = "Reminder an einer Akte; nach außen nie.",
 
             // --- attachments to records ---
             ["Source"] = "Quellenangabe an einer Akte; nach außen nie.",
@@ -282,7 +282,7 @@ public static class PublicVisibility
             ["AppointmentAssignment"] = Assignment,
             ["Meeting"] = "Besprechung im Haus; nach außen nie.",
             ["MeetingAgendaItem"] = "Tagesordnungspunkt; nach außen nie.",
-            ["MeetingMeasure"] = "Zeiger eines Tagesordnungspunkts auf Aufgabe oder Wiedervorlage; nach außen nie.",
+            ["MeetingMeasure"] = "Zeiger eines Tagesordnungspunkts auf Aufgabe oder Reminder; nach außen nie.",
             ["MeetingSignOff"] = Assignment,
             ["MeetingAttendance"] = Assignment,
             ["Announcement"] = "Mitteilung an die Belegschaft; nach außen geht stattdessen eine Pressemitteilung.",

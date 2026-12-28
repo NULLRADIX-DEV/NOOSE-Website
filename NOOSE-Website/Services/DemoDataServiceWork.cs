@@ -278,6 +278,9 @@ public partial class DemoDataService
             (nameof(Faction), FactionId("Merryweather Security"), 14, "Lieferpapiere der Container mit dem Zoll abgleichen.", Greif),
             (nameof(Person), PersonId("Lester Crest"), 6, "Neue Telefonnummer aus der Funkaufklärung eintragen.", Eule),
             (nameof(Taskforce), TaskforceId(TaskforceHarbour), -1, "Zwischenstand an die Führung melden.", Habicht),
+            // every age
+            (nameof(Person), PersonId("Lester Crest"), -12, "Werkstatt an der Popular Street noch einmal ansehen.", Eule),
+            (nameof(Faction), FactionId("Merryweather Security"), -41, "Dienstpläne der Wachleute anfordern.", Greif),
         ];
         var knownFollowups = (await db.Followups.IgnoreQueryFilters().Select(f => f.Note).ToListAsync(ct))
             .Where(n => n is not null).ToHashSet(StringComparer.Ordinal);
@@ -481,7 +484,7 @@ public partial class DemoDataService
             (NotificationType.Announcement, "Neue Fassung der Dienstverordnung", "/brett", 72, true),
             (NotificationType.FirearmUseReported, "Schusswaffengebrauch gemeldet: Dachs", "/personal", 144, true),
             (NotificationType.RequestDecided, "Neue Anfrage zur Einstufung: Ricardo Mendez", "/anfragen", 24, false),
-            (NotificationType.Followup, "Wiedervorlage fällig: Vinnie Moretti",
+            (NotificationType.Followup, "Reminder fällig: Vinnie Moretti",
                 people.GetValueOrDefault("Vinnie Moretti") is { } vm ? $"/personen/{vm.Id}" : null, 10, false),
             (NotificationType.ParliamentInquiryReceived, "Neue Parlamentsanfrage: Personalstärke des FIB", "/administration", 26, true),
             (NotificationType.TransferRequested, "Versetzungsantrag: Eule möchte in die HRT", "/administration", 70, true),

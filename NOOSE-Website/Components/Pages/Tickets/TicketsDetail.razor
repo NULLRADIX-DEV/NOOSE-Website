@@ -162,8 +162,8 @@ else
     {
         _user = (await AuthStateTask).User;
         _rights = TicketRights.Of(_user);
-        _reminders = new SectionLink(RemindersTab, "Erinnerungen", string.Empty, "Woran willst du erinnert werden?", $"/tickets/{Id}?tab={RemindersTab}");
-        _parts = [new StaffSideChoice("Dieses Ticket", [(string.Empty, "Gespräch"), (RemindersTab, "Erinnerungen")], Reminders ? RemindersTab : string.Empty,
+        _reminders = new SectionLink(RemindersTab, "Reminder", string.Empty, "Woran willst du erinnert werden?", $"/tickets/{Id}?tab={RemindersTab}");
+        _parts = [new StaffSideChoice("Dieses Ticket", [(string.Empty, "Gespräch"), (RemindersTab, "Reminder")], Reminders ? RemindersTab : string.Empty,
             EventCallback.Factory.Create<string>(this, OpenPart))];
         if (_loadedId == Id)
         {

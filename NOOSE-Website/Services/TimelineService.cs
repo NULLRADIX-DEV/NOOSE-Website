@@ -235,7 +235,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             followupQuery = SinceWindow(followupQuery, window.SinceUtc);
         }
         var followups = await followupQuery
-            .Select(w => new { w.Id, w.DueAt, w.Note, w.Done, w.DoneAt, w.DoneById, w.CreatedAt, w.CreatedById })
+            .Select(w => new { w.Id, w.DueAt, w.HasTime, w.Note, w.Done, w.DoneAt, w.DoneById, w.CreatedAt, w.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
         {
@@ -244,14 +244,14 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         foreach (var w in followups)
         {
             Remember(actorIds, w.CreatedById);
-            var due = w.DueAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+            var due = ReminderTimes.Stamp(w.DueAt, w.HasTime);
             var detail = string.IsNullOrWhiteSpace(w.Note) ? $"fällig am {due}" : $"fällig am {due} · {w.Note}";
-            raw.Add(new Raw(w.CreatedAt, TimelineCategory.Followup, "Wiedervorlage angelegt",
+            raw.Add(new Raw(w.CreatedAt, TimelineCategory.Followup, "Reminder angelegt",
                 detail, null, w.CreatedById, null, null));
             if (w.Done && w.DoneAt is { } done)
             {
                 Remember(actorIds, w.DoneById);
-                raw.Add(new Raw(done, TimelineCategory.Followup, "Wiedervorlage erledigt",
+                raw.Add(new Raw(done, TimelineCategory.Followup, "Reminder erledigt",
                     w.Note, null, w.DoneById, null, null));
             }
         }

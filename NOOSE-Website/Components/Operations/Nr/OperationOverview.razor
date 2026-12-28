@@ -64,7 +64,7 @@
                     Data.Failed.Contains(CourseKey) ? "Die Meldungen ließen sich nicht laden." : "Noch keine Meldung.", Picture.Figure,
                     Way(OperationSections.Log, "Ganzes Tagebuch") ?? Way(OperationSections.Timeline, "Ganzer Zeitstrahl")));
             }
-            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Reminder")));
             if (Shows(OperationSections.Agents) || Shows(OperationSections.Involved))
             {
                 topics.Add(new OverviewTopic("beteiligte", "Beteiligte", Taking,

@@ -6,7 +6,7 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services.Discord.Bot;
 
-/// <summary>/fib, /abmeldung, /termine, /quittieren, /aufgaben, /wiedervorlagen and their buttons.</summary>
+/// <summary>/fib, /abmeldung, /termine, /quittieren, /aufgaben, /meine-reminder and their buttons.</summary>
 public sealed class PersonalCommands(
     BotRecords records,
     IJobService jobs,
@@ -41,7 +41,7 @@ public sealed class PersonalCommands(
         var lines = new List<string>
         {
             $"📌 **{myJobs.Count}** offene Aufgaben" + (myJobs.Count(j => j.DueDate is { } d && DateOnly.FromDateTime(d) < today) is > 0 and var late ? $" · ⏳ {late} überfällig" : ""),
-            $"⏰ **{due.Count}** Wiedervorlagen bis heute",
+            $"⏰ **{due.Count}** Reminder bis heute",
             $"✍️ **{acks}** offene Kenntnisnahmen",
             $"🗓️ **{dates}** Termine heute",
         };
@@ -60,7 +60,7 @@ public sealed class PersonalCommands(
             DiscordCards.Line(),
             DiscordCards.Row(
                 DiscordCards.Button(BotIds.Make("hub", "jobs"), "Aufgaben", "📌", ButtonStyle.Primary),
-                DiscordCards.Button(BotIds.Make("hub", "fu"), "Wiedervorlagen", "⏰", ButtonStyle.Primary),
+                DiscordCards.Button(BotIds.Make("hub", "fu"), "Reminder", "⏰", ButtonStyle.Primary),
                 DiscordCards.Button(BotIds.Make("hub", "ack"), "Quittieren", "✍️", acks > 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
                 DiscordCards.Button(BotIds.Make("hub", "dates"), "Termine", "🗓️")),
             DiscordCards.Row(
@@ -136,17 +136,17 @@ public sealed class PersonalCommands(
         var (slice, pageNo, pages) = Page(list, page);
         var parts = new List<IComponentContainerComponentProperties?>
         {
-            DiscordCards.Header("⏰", "Deine Wiedervorlagen", $"{list.Count(f => f.DueAt <= now)} fällig · {list.Count} in den nächsten 7 Tagen"
+            DiscordCards.Header("⏰", "Deine Reminder", $"{list.Count(f => f.DueAt <= now)} fällig · {list.Count} in den nächsten 7 Tagen"
                 + (pages > 1 ? $" · Seite {pageNo + 1}/{pages}" : "")),
             DiscordCards.Line(),
         };
         if (list.Count == 0)
         {
-            parts.Add(DiscordCards.Text("Keine Wiedervorlagen in Sicht."));
+            parts.Add(DiscordCards.Text("Keine Reminder in Sicht."));
         }
         foreach (var item in slice)
         {
-            var text = $"{(item.DueAt <= now ? "🔴" : "🟡")} **{DiscordCards.Inline(item.Display, 90)}** · {DiscordCards.When(item.DueAt)}"
+            var text = $"{(item.DueAt <= now ? "🔴" : "🟡")} **{DiscordCards.Inline(item.Display, 90)}** · {(item.HasTime ? DiscordCards.When(item.DueAt, 'f') : DiscordCards.Day(MeetingTime.Day(item.DueAt)))}"
                 + (string.IsNullOrWhiteSpace(item.Note) ? "" : $"\n-# {DiscordCards.Inline(item.Note, 140)}");
             parts.Add(DiscordCards.WithButton(text, DiscordCards.Button(BotIds.Make("fd", item.Id, pageNo.ToString()), "Erledigt", "✅", ButtonStyle.Success)));
             if (item.Href is not null)

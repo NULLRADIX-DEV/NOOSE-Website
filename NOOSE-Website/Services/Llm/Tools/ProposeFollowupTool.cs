@@ -8,9 +8,10 @@ public sealed class ProposeFollowupTool(INooseiProposalService proposals) : INoo
     public string Name => "vorschlag_wiedervorlage";
 
     public string Description =>
-        "Schlägt dem Agenten eine Wiedervorlage an einer Akte vor. Schreibt NICHTS: unter deiner Antwort erscheint "
+        "Schlägt dem Agenten einen Reminder an einer Akte vor. Schreibt NICHTS: unter deiner Antwort erscheint "
         + "eine Karte, und erst der Agent führt sie aus. Nutze es, wenn der Agent an etwas erinnert werden will "
-        + "oder darum bittet, eine Akte nachzuhalten. Fälligkeit mit in_tagen (ab heute) oder faellig_am.";
+        + "oder darum bittet, eine Akte nachzuhalten. Fälligkeit mit in_tagen (ab heute) oder faellig_am, "
+        + "dazu uhrzeit und vorlauf_minuten, wenn der Agent eine Zeit nennt; ohne uhrzeit gilt der ganze Tag.";
 
     public JsonElement ParameterSchema { get; } = NooseiLimits.Schema($$"""
         {
@@ -22,6 +23,9 @@ public sealed class ProposeFollowupTool(INooseiProposalService proposals) : INoo
             "in_tagen": { "type": "integer", "minimum": 0, "maximum": {{NooseiProposalRules.MaxDays}},
                           "description": "Fällig in so vielen Tagen ab heute; 0 = heute." },
             "faellig_am": { "type": "string", "description": "Alternativ ein Datum als JJJJ-MM-TT." },
+            "uhrzeit": { "type": "string", "description": "Uhrzeit als HH:MM in deutscher Zeit; weglassen = ganzer Tag." },
+            "vorlauf_minuten": { "type": "integer", "enum": [0, 10, 60, 1440],
+                                 "description": "So lange vor der Uhrzeit kommt die Meldung; nur mit uhrzeit." },
             "notiz": { "type": "string", "maxLength": {{NooseiProposalRules.MaxNote}} },
             "zustaendig": { "type": "string", "description": "Codename des Zuständigen; weglassen = der fragende Agent." }
           },
@@ -36,6 +40,8 @@ public sealed class ProposeFollowupTool(INooseiProposalService proposals) : INoo
             Id = NooseiLimits.Text(arguments, "id"),
             InDays = NooseiLimits.Number(arguments, "in_tagen"),
             DueDate = NooseiLimits.Text(arguments, "faellig_am"),
+            Time = NooseiLimits.Text(arguments, "uhrzeit"),
+            LeadMinutes = NooseiLimits.Number(arguments, "vorlauf_minuten"),
             Text = NooseiLimits.Text(arguments, "notiz"),
             Agents = NooseiLimits.Text(arguments, "zustaendig") is { } agent ? [agent] : [],
         }, context, cancellationToken);

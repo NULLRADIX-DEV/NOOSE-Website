@@ -1035,13 +1035,13 @@ public static partial class DossierContextBuilder
 
         var (followups, followupsTotal) = await TakeAsync(
             db.Followups.AsNoTracking().Where(f => f.EntityType == type && f.EntityId == id)
-                .OrderBy(f => f.DueAt).Select(f => new { f.DueAt, f.Note, f.Done }), ct);
+                .OrderBy(f => f.DueAt).Select(f => new { f.DueAt, f.HasTime, f.Note, f.Done }), ct);
         if (followupsTotal > 0)
         {
-            sb.AppendLine($"— Wiedervorlagen ({followupsTotal}) —");
+            sb.AppendLine($"— Reminder ({followupsTotal}) —");
             foreach (var f in followups)
             {
-                sb.Append("• ").Append(Fmt(f.DueAt)).Append(f.Done ? " [erledigt] " : " [offen] ")
+                sb.Append("• ").Append(ReminderTimes.Stamp(f.DueAt, f.HasTime)).Append(f.Done ? " [erledigt] " : " [offen] ")
                     .AppendLine(Free(f.Note));
             }
         }

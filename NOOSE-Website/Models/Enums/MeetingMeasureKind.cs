@@ -13,7 +13,7 @@ public static class MeetingMeasureKindDisplay
     public static string Name(MeetingMeasureKind kind) => kind switch
     {
         MeetingMeasureKind.Aufgabe => "Aufgabe",
-        MeetingMeasureKind.Wiedervorlage => "Wiedervorlage",
+        MeetingMeasureKind.Wiedervorlage => "Reminder",
         _ => "—",
     };
 

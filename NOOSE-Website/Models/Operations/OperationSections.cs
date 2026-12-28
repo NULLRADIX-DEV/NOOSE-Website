@@ -49,7 +49,7 @@ public static class OperationSections
         new(Log, "Einsatztagebuch", "Ablauf", Internal, _ => "Was wurde wann gemeldet?"),
         new(Timeline, "Zeitstrahl", "Ablauf", c => Released(c, Timeline), _ => "Was ist der Reihe nach passiert?"),
         new("kommentare", "Notizen", "Ablauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Wiedervorlagen", "Ablauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("wiedervorlagen", "Reminder", "Ablauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
 
         new(Agents, "Agenten", "Beteiligte", Internal, _ => "Wer ist im Einsatz?"),
         new(Involved, "Beziehungen", "Beteiligte", c => Released(c, Involved), _ => "Um wen geht es?"),

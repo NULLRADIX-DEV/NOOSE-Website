@@ -29,7 +29,7 @@ public sealed class HiddenNames
         "Beziehungen", "Bezug", "Bezüge", "Bibliotheks-Datei", "Bildanhang", "Budgetperiode", "Bürger-Tickets",
         "Bürgerhinweis", "Codename", "Darkchat", "Datei", "Dateiname", "Dateityp", "Datum", "Dienstgrad",
         "Dienstgrad-Verlauf", "Dienstnummer", "Diverse", "Doks", "Dokument", "Drogenroute", "Durchschnitts-Konfidenz",
-        "Eigene Wiedervorlagen", "Eigentümer", "Eignungstests", "Eingegangen", "Eingereicht", "Eingeschränkt",
+        "Eigene Reminder", "Eigentümer", "Eignungstests", "Eingegangen", "Eingereicht", "Eingeschränkt",
         "Einordnung", "Einstufung", "Einstufung der Zielakte", "Einstufungsverlauf", "Ende", "Entführung",
         "Entscheidungsvermerk", "Entschieden am", "Entschieden von", "Ergebnis", "Erkenntnisse", "Erkennungsfarbe",
         "Erledigt am", "Erstellt", "Erstellt von", "Fahndung", "Fahrzeuge", "Feedback", "Finanzierungsantrag",
@@ -53,7 +53,7 @@ public sealed class HiddenNames
         "Unbekannter", "Unbekannter Täter", "Urheber", "Freigabestufe", "VS-Stufe", "Verbindungen", "Verknüpfte Personenakte",
         "Verknüpfungen", "Verlauf", "Vermerke", "Verpflegungsanforderung", "Verschlusssache", "Veröffentlicht",
         "Vorerfahrung", "Vorgang", "Vorgangsakte", "Vorlagen & Kataloge", "Waffen", "Waffenbestände", "Wahrheitsserum",
-        "Ware", "Weitere Felder", "Wichtig", "Wiedervorlagen", "Wortlaut", "Zeitpunkt", "Zeuge", "Ziele", "Zielgruppe",
+        "Ware", "Weitere Felder", "Wichtig", "Reminder", "Wortlaut", "Zeitpunkt", "Zeuge", "Ziele", "Zielgruppe",
         "Zugehörigkeiten", "Zugeteilte Agenten", "Zur Fahndung", "Zusammenfassung", "Zuständig", "Zuverlässigkeit",
         "Zweck",
     };

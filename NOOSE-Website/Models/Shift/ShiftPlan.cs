@@ -35,8 +35,9 @@ public enum ShiftPressure
 /// <param name="When">The day in words.</param>
 /// <param name="Note">What the stage tells about it.</param>
 /// <param name="MayFinish">A task this agent may mark as done.</param>
+/// <param name="Clock">The time of day where the thing has one.</param>
 public sealed record ShiftThing(ShiftThingKind Kind, string Id, string Title, string Href, ShiftPressure Pressure, DateOnly? Day,
-    string When, string? Note = null, int Weight = 0, bool MayFinish = false)
+    string When, string? Note = null, int Weight = 0, bool MayFinish = false, string? Clock = null)
 {
     public bool Pressing => Pressure is ShiftPressure.Running or ShiftPressure.Late;
 
@@ -46,7 +47,7 @@ public sealed record ShiftThing(ShiftThingKind Kind, string Id, string Title, st
     public string Word => Kind switch
     {
         ShiftThingKind.Task => "Aufgabe",
-        ShiftThingKind.Followup => "Wiedervorlage",
+        ShiftThingKind.Followup => "Reminder",
         ShiftThingKind.Test => "Test",
         ShiftThingKind.Paragraph => "Dienstverordnung",
         _ => "Aushang",
@@ -57,8 +58,8 @@ public sealed record ShiftThing(ShiftThingKind Kind, string Id, string Title, st
     {
         ShiftPressure.Running => "Läuft",
         ShiftPressure.Late => "Überfällig",
-        ShiftPressure.Today => "Heute",
-        _ => Day is { } day ? ShiftPlan.Short(day) : "Offen",
+        ShiftPressure.Today => Clock is null ? "Heute" : $"Heute, {Clock}",
+        _ => Day is not { } day ? "Offen" : Clock is null ? ShiftPlan.Short(day) : $"{ShiftPlan.Short(day)}, {Clock}",
     };
 
     /// <summary>Its label on the path.</summary>
@@ -115,7 +116,7 @@ public sealed class ShiftPlan
         var today = MeetingTime.Day(nowUtc);
         return new ShiftPlan(jobs.Select(j => FromJob(j, today))
             .Concat(tests.Select(t => FromTest(t, nowUtc, today)))
-            .Concat(followups.Select((f, i) => FromFollowup(f, i < notes.Count ? notes[i] : null, today)))
+            .Concat(followups.Select((f, i) => FromFollowup(f, i < notes.Count ? notes[i] : null, nowUtc, today)))
             .Concat(acknowledgments.Select(a => FromEntry(a, nowUtc, today)))
             .OrderBy(t => t.Pressure)
             .ThenBy(t => t.Day ?? DateOnly.MaxValue)
@@ -133,12 +134,22 @@ public sealed class ShiftPlan
             (int)job.Priority, job.MayStatusChange);
     }
 
-    private static ShiftThing FromFollowup(FollowupDashboardItem item, string? note, DateOnly today)
+    private static ShiftThing FromFollowup(FollowupDashboardItem item, string? note, DateTime nowUtc, DateOnly today)
     {
         var day = MeetingTime.Day(item.DueAt);
         var (pressure, when) = Press(day, today);
+        var clock = item.HasTime ? ReminderTimes.Clock(item.DueAt) : null;
+        if (clock is not null)
+        {
+            when = pressure switch
+            {
+                ShiftPressure.Today => item.DueAt > nowUtc ? $"Heute um {clock}" : $"Heute seit {clock} fällig",
+                ShiftPressure.Later => $"{when} um {clock}",
+                _ => when,
+            };
+        }
         return new ShiftThing(ShiftThingKind.Followup, item.Id, RecordNames.Short(item.Display), item.Href ?? FollowupPlanRules.Route, pressure, day, when,
-            note, 1);
+            note, 1, Clock: clock);
     }
 
     private static ShiftThing FromTest(AgentTestRow test, DateTime nowUtc, DateOnly today)

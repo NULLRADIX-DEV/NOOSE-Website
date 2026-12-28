@@ -465,7 +465,7 @@ public sealed class RecordCommands(
     public static ActionRowProperties? RecordActions(string type, string id, string? link)
         => DiscordCards.Row(
             link is null ? null : DiscordCards.Open(link, "Öffnen"),
-            DiscordCards.Button(BotIds.Make("fu", type, id), "Wiedervorlage", "⏰"),
+            DiscordCards.Button(BotIds.Make("fu", type, id), "Reminder", "⏰"),
             DiscordCards.Button(BotIds.Make("note", type, id), "Notiz", "📝"),
             DiscordCards.Button(BotIds.Make("watch", type, id), "Beobachten", "👁️"));
 

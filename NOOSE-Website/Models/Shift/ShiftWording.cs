@@ -93,7 +93,7 @@ public static class ShiftWording
         var (one, many) = kind switch
         {
             ShiftThingKind.Task => ("eine Aufgabe", "Aufgaben"),
-            ShiftThingKind.Followup => ("eine Wiedervorlage", "Wiedervorlagen"),
+            ShiftThingKind.Followup => ("ein Reminder", "Reminder"),
             ShiftThingKind.Test => ("ein Test", "Tests"),
             _ => ("eine Bestätigung", "Bestätigungen"),
         };

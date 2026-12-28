@@ -18,12 +18,12 @@ else
     <UrgentList Items="Urgent" />
     if (MoreDue)
     {
-        <div class="weiter"><a href="@FollowupPlanRules.Route">Alle Wiedervorlagen</a></div>
+        <div class="weiter"><a href="@FollowupPlanRules.Route">Alle Reminder</a></div>
     }
 }
 @if (DueFailed)
 {
-    <p class="muted">Deine Wiedervorlagen ließen sich nicht laden.</p>
+    <p class="muted">Deine Reminder ließen sich nicht laden.</p>
 }
 
 <ul class="werte stufen">
@@ -47,7 +47,7 @@ else
     <div class="taten">
         <a class="knopf" href="@ShiftRules.Route">Meine Schicht</a>
         <MoreMenu>
-            <a href="@FollowupPlanRules.Route">Alle Wiedervorlagen</a>
+            <a href="@FollowupPlanRules.Route">Alle Reminder</a>
             <a href="/statistik">Zur Statistik</a>
         </MoreMenu>
     </div>

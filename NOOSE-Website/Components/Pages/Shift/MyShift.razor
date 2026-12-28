@@ -206,7 +206,7 @@
         return
         [
             new(ShiftView.ToDo, "Dran", ShiftTopic.Of(_plan, due), due.Count, due.Count(t => t.Pressing), due.Count,
-                _plan.Next is null ? "Keine offene Aufgabe, keine Wiedervorlage und kein Test." : "Danach steht nichts mehr an.",
+                _plan.Next is null ? "Keine offene Aufgabe, kein Reminder und kein Test." : "Danach steht nichts mehr an.",
                 _plan.Path(), ("Meine Aufgaben", "/aufgaben?meine=1")),
             new("heute", "Heute", _today, _today.Count, 0, _today.Count, "Heute steht nichts in deinem Kalender.",
                 _today.Count > 0 ? _today[0].Entry.Scene! : DutyScenes.Day(DateTime.Now, false), ("Zum Kalender", CalendarPlan.Address)),
@@ -256,7 +256,7 @@
         var links = new List<(string Label, string Href, int? Count)>
         {
             ("Meine Aufgaben", "/aufgaben?meine=1", Known(_jobs)),
-            ("Wiedervorlagen", FollowupPlanRules.Route, Known(_due)),
+            ("Reminder", FollowupPlanRules.Route, Known(_due)),
         };
         if (_tests > 0)
         {

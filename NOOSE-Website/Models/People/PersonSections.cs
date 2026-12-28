@@ -61,7 +61,7 @@ public static class PersonSections
         new("doks", "Doks", "Verlauf", c => Released(c, "doks"), c => $"Was hat {Short(c)} ausgesagt?"),
         new("ermittlungen", "Ermittlungen", "Verlauf", Internal, c => $"Worin wird gegen {Short(c)} ermittelt?"),
         new("kommentare", "Notizen", "Verlauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Wiedervorlagen", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("wiedervorlagen", "Reminder", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
 
         new("asservate", "Asservate", "Unterlagen", Internal, _ => "Was liegt in der Kammer?"),
         new("quellen", "Quellen", "Unterlagen", c => Released(c, "quellen"), _ => "Worauf stützt sich das?"),

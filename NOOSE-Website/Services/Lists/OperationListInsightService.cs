@@ -56,9 +56,9 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
             .ToLookup(a => a.OperationId);
         var followups = (await db.Followups.AsNoTracking()
                 .Where(f => f.EntityType == nameof(Operation) && found.Contains(f.EntityId) && !f.Done && f.DueAt <= now)
-                .Select(f => new { f.EntityId, f.DueAt })
+                .Select(f => new { f.EntityId, f.DueAt, f.HasTime })
                 .ToListAsync(cancellationToken))
-            .ToLookup(f => f.EntityId, f => f.DueAt);
+            .ToLookup(f => f.EntityId, f => (f.DueAt, f.HasTime));
 
         return rows.ToDictionary(r => r.Id, r =>
         {
@@ -68,7 +68,7 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
                 .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var due = followups[r.Id].ToList();
-            var urgent = due.Count > 0 ? UrgencyRules.FollowupDue(due.Min(), now)
+            var urgent = due.Count > 0 ? UrgencyRules.FollowupDue(due.Min().DueAt, now, due.Min().HasTime)
                 : r.Status != OperationStatus.Planned ? null
                 : string.IsNullOrWhiteSpace(r.Legitimation) ? UrgencyRules.LegitimationMissing
                 : r.Start is { } start && start > now && start <= now + UrgencyRules.OperationSoon ? UrgencyRules.StartsSoon

@@ -98,7 +98,7 @@ public static class AuditDisplay
         // hiding it would leave a re-assignment as a change row with no field in it
         ["HandlerId"] = "Bearbeiter",
         ["CompletedAt"] = "Abgeschlossen am", ["Priority"] = "Priorität",
-        ["DueDate"] = "Fällig am", ["DueAt"] = "Fällig am", ["DoneAt"] = "Erledigt am",
+        ["DueDate"] = "Fällig am", ["DueAt"] = "Fällig am", ["HasTime"] = "Mit Uhrzeit", ["Lead"] = "Vorlauf", ["DoneAt"] = "Erledigt am",
         ["Done"] = "Erledigt", ["IsRestricted"] = "Eingeschränkt",
         ["Radio"] = "Funk", ["IssuingTimes"] = "Aufstellungszeiten", ["Estate"] = "Anwesen",
         ["RecognitionColor"] = "Erkennungsfarbe", ["Targets"] = "Ziele",
@@ -341,6 +341,7 @@ public static class AuditDisplay
         // Scope is a RadioChannel block here and a Taskforce Geltungsbereich elsewhere, so it must be qualified
         "Bereich" or "Scope" when entityType == nameof(RadioChannel) => RadioScopeDisplay.Name((RadioScope)n),
         "Partnerbehoerde" or "Agency" => PartnerAgencyDisplay.Name((PartnerAgency)n),
+        "Lead" when entityType is null or nameof(Data.Entities.Common.Followup) => ReminderLeadDisplay.Name((ReminderLead)n),
         "Tier" => DecorationTierDisplay.Name((DecorationTier)n),
         "Status" when entityType == nameof(Ticket) => TicketStatusDisplay.Name((TicketStatus)n),
         "ClosingReason" when entityType == nameof(Ticket)

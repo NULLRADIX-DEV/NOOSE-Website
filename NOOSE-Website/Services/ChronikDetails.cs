@@ -64,9 +64,9 @@ public static class ChronikDetails
         if (followupIds.Count > 0)
         {
             foreach (var x in await db.Followups.IgnoreQueryFilters().Where(w => followupIds.Contains(w.Id))
-                .Select(w => new { w.Id, w.DueAt, w.Note, w.Done }).ToListAsync(cancellationToken))
+                .Select(w => new { w.Id, w.DueAt, w.HasTime, w.Note, w.Done }).ToListAsync(cancellationToken))
             {
-                var due = $"fällig am {x.DueAt.ToLocalTime():dd.MM.yyyy HH:mm}";
+                var due = $"fällig am {ReminderTimes.Stamp(x.DueAt, x.HasTime)}";
                 var state = x.Done ? "erledigt · " : string.Empty;
                 map[(nameof(Followup), x.Id)] = new Detail(
                     string.IsNullOrWhiteSpace(x.Note) ? state + due : $"{state}{due} · {TimelineDisplay.Truncate(x.Note)}");

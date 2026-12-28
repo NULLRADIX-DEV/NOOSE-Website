@@ -51,9 +51,9 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             ? null
             : (await db.Followups.AsNoTracking()
                     .Where(f => f.EntityType == entityType && found.Contains(f.EntityId) && !f.Done && f.DueAt <= now)
-                    .Select(f => new { f.EntityId, f.DueAt })
+                    .Select(f => new { f.EntityId, f.DueAt, f.HasTime })
                     .ToListAsync(cancellationToken))
-                .ToLookup(f => f.EntityId, f => f.DueAt);
+                .ToLookup(f => f.EntityId, f => (f.DueAt, f.HasTime));
 
         // only factions are rated
         var scores = entityType == nameof(Faction)
@@ -74,7 +74,7 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
                 summary,
                 lead,
                 Before(scores?.GetValueOrDefault(r.Id)),
-                due.Count > 0 ? UrgencyRules.FollowupDue(due.Min(), now) : null,
+                due.Count > 0 ? UrgencyRules.FollowupDue(due.Min().DueAt, now, due.Min().HasTime) : null,
                 Shows(r.Id, "fotos") ? r.PhotoId : null,
                 r.State);
         });

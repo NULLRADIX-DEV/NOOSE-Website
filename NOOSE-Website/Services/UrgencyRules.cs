@@ -18,8 +18,8 @@ public static class UrgencyRules
     public const string LegitimationMissing = "Legitimation fehlt noch";
 
     /// <summary>Line for a due follow-up.</summary>
-    public static string FollowupDue(DateTime dueUtc, DateTime nowUtc)
-        => $"Wiedervorlage {ListWording.Since(dueUtc, nowUtc)} fällig";
+    public static string FollowupDue(DateTime dueUtc, DateTime nowUtc, bool hasTime = false)
+        => $"Reminder {(hasTime ? ReminderTimes.Since(dueUtc, nowUtc) : ListWording.Since(dueUtc, nowUtc))} fällig";
 
     /// <summary>Line for an overdue task.</summary>
     public static string TaskDue(DateTime dueUtc, DateTime nowUtc)

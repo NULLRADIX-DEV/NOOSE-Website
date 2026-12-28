@@ -130,7 +130,7 @@ public static class TimelineDisplay
         }
         if (entityType == nameof(Followup))
         {
-            return (TimelineCategory.Followup, $"Wiedervorlage {Verb("angelegt", "gelöscht")}");
+            return (TimelineCategory.Followup, $"Reminder {Verb("angelegt", "gelöscht")}");
         }
         if (entityType == nameof(PersonRelation))
         {

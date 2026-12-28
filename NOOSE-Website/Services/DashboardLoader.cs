@@ -148,7 +148,7 @@ public sealed class DashboardLoader(
         var chronicle = Run(snapshot, DashboardSection.Chronicle,
             async () => snapshot.Chronicle = await chronik.GetRecentAsync(ChronicleCount, user, ct), ct);
         var due = Run(snapshot, DashboardSection.DueFollowups,
-            async () => snapshot.DueFollowups = await Leaf(() => followups.GetMyDueAsync(user, ct), ct), ct);
+            async () => snapshot.DueFollowups = await Leaf(() => followups.GetMineUntilAsync(user, FollowupPlanRules.EndOfToday(DateTime.UtcNow), ct), ct), ct);
         var updateNeed = Run(snapshot, DashboardSection.UpdateNeed,
             async () => snapshot.UpdateNeed = await dashboard.GetUpdateNeedAsync(scope, cancellationToken: ct), ct);
         var factions = Run(snapshot, DashboardSection.FactionHazards,

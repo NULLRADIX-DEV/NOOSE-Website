@@ -76,7 +76,7 @@ public static class OrgSections
 
             new(Timeline, "Zeitstrahl", "Verlauf", c => Released(c, Timeline), _ => "Was ist der Reihe nach passiert?"),
             new("kommentare", "Notizen", "Verlauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-            new("wiedervorlagen", "Wiedervorlagen", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+            new("wiedervorlagen", "Reminder", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
         ]);
         return sections;
     }

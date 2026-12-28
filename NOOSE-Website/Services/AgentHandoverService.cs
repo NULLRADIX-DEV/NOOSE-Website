@@ -131,7 +131,7 @@ public sealed class AgentHandoverService(
         return new HandoverResult(taken.Sum(t => t.Value.Count), closed);
     }
 
-    /// <summary>"Du hast 3 Einträge von X übernommen: 1 Wiedervorlage, 2 Aufgaben."</summary>
+    /// <summary>"Du hast 3 Einträge von X übernommen: 1 Reminder, 2 Aufgaben."</summary>
     private static string Summary(string codename, List<HandoverKind> kinds)
     {
         var parts = kinds.GroupBy(k => k).OrderBy(g => g.Key).Select(g => HandoverDisplay.Count(g.Key, g.Count()));
@@ -170,11 +170,11 @@ public sealed class AgentHandoverService(
 
         var followups = await db.Followups.AsNoTracking()
             .Where(f => f.ResponsibleAgentId == agentId && !f.Done)
-            .Select(f => new { f.Id, f.EntityType, f.EntityId, f.Note, f.DueAt })
+            .Select(f => new { f.Id, f.EntityType, f.EntityId, f.Note, f.DueAt, f.HasTime })
             .ToListAsync(cancellationToken);
         candidates.AddRange(followups.Select(f => new Candidate(
-            new HandoverRow(HandoverKind.Followup, f.Id, f.Note ?? "Wiedervorlage",
-                $"{AuditEntityDisplay.Label(f.EntityType)} · fällig {MeetingTime.Day(f.DueAt):dd.MM.yyyy}",
+            new HandoverRow(HandoverKind.Followup, f.Id, f.Note ?? "Reminder",
+                $"{AuditEntityDisplay.Label(f.EntityType)} · fällig {ReminderTimes.Stamp(f.DueAt, f.HasTime)}",
                 AuditEntityDisplay.Route(f.EntityType, f.EntityId), null),
             f.EntityType, f.EntityId)));
 

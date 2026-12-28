@@ -37,7 +37,7 @@ public static class SupervisionWords
                 Line("Einträge insgesamt", sheet.Writes),
                 Line("Punkte wie in der Bestenliste", sheet.Points),
             ]),
-            Look("wiedervorlagen", "Wiedervorlagen", "Verantwortlich, im Zeitraum fällig.",
+            Look("wiedervorlagen", "Reminder", "Verantwortlich, im Zeitraum fällig.",
             [
                 Line("Pünktlich erledigt", sheet.FollowupsOnTime), Line("Verspätet erledigt", sheet.FollowupsLate),
                 Line("Offen und überfällig", sheet.FollowupsOverdue, sheet.FollowupsOverdue.Value > 0),

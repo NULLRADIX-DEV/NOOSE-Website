@@ -140,11 +140,12 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             .ToListAsync(cancellationToken);
         var followups = await db.Followups.AsNoTracking()
             .Where(f => f.EntityType == nameof(Person) && ids.Contains(f.EntityId) && !f.Done && f.DueAt <= now)
-            .Select(f => new { f.EntityId, f.DueAt })
+            .Select(f => new { f.EntityId, f.DueAt, f.HasTime })
             .ToListAsync(cancellationToken);
 
         var urgent = followups.GroupBy(f => f.EntityId)
-            .ToDictionary(g => g.Key, g => UrgencyRules.FollowupDue(g.Min(f => f.DueAt), now));
+            .Select(g => g.OrderBy(f => f.DueAt).First())
+            .ToDictionary(f => f.EntityId, f => UrgencyRules.FollowupDue(f.DueAt, now, f.HasTime));
         foreach (var order in orders.GroupBy(o => o.PersonId))
         {
             urgent[order.Key] = UrgencyRules.WarrantRunsOut(order.Min(o => o.Until), now);

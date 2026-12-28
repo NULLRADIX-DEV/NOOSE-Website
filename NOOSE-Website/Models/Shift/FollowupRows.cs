@@ -1,6 +1,7 @@
 using System.Globalization;
 using NOOSE_Website.Models.Analysis;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services;
@@ -38,7 +39,7 @@ public static class FollowupRows
     /// <param name="notes">The notes as this viewer reads them, in the order of the items.</param>
     public static (ShiftPlan Path, IReadOnlyList<FollowupLine> Lines) Of(FollowupPlan plan, IReadOnlyList<string?> notes, DateTime nowUtc)
     {
-        var path = ShiftPlan.Of([], [], plan.Items.Select(i => new FollowupDashboardItem(i.Id, i.Display, i.Href, i.DueAt, i.Note)).ToList(),
+        var path = ShiftPlan.Of([], [], plan.Items.Select(i => new FollowupDashboardItem(i.Id, i.Display, i.Href, i.DueAt, i.Note, i.HasTime)).ToList(),
             notes, [], nowUtc);
         var items = plan.Items.ToDictionary(i => i.Id, StringComparer.Ordinal);
         return (path, path.Things.Select(t => new FollowupLine(items[t.Id], t, t.Note)).ToList());
@@ -61,18 +62,18 @@ public static class FollowupRows
         }
         if (late == 0 && today == 0)
         {
-            return $"Heute ist nichts fällig, {(plan.Items.Count == 1 ? "eine Wiedervorlage kommt" : $"{NumberWords.Of(plan.Items.Count)} Wiedervorlagen kommen")} noch.";
+            return $"Heute ist nichts fällig, {(plan.Items.Count == 1 ? "ein Reminder kommt" : $"{NumberWords.Of(plan.Items.Count)} Reminder kommen")} noch.";
         }
         var first = late switch
         {
             0 => "Nichts ist überfällig",
-            1 => "Eine Wiedervorlage ist überfällig",
-            _ => $"{NumberWords.Start(NumberWords.Of(late))} Wiedervorlagen sind überfällig",
+            1 => "Ein Reminder ist überfällig",
+            _ => $"{NumberWords.Start(NumberWords.Of(late))} Reminder sind überfällig",
         };
         return today switch
         {
-            0 => $"{first}, heute kommt keine dazu.",
-            1 => $"{first}, heute ist eine fällig.",
+            0 => $"{first}, heute kommt keiner dazu.",
+            1 => $"{first}, heute ist einer fällig.",
             _ => $"{first}, heute sind {NumberWords.Of(today)} fällig.",
         };
     }
@@ -81,7 +82,7 @@ public static class FollowupRows
     public static string? Hidden(int hidden) => hidden switch
     {
         0 => null,
-        1 => "Dazu kommt eine an einer Akte, die du nicht sehen darfst. Die Führung kann sie umhängen.",
+        1 => "Dazu kommt einer an einer Akte, die du nicht sehen darfst. Die Führung kann ihn umhängen.",
         _ => $"Dazu kommen {NumberWords.Of(hidden)} an Akten, die du nicht sehen darfst. Die Führung kann sie umhängen.",
     };
 
@@ -90,7 +91,7 @@ public static class FollowupRows
         var (item, thing) = (line.Item, line.Thing);
         return new RowView(item.Id, item.Href ?? string.Empty, RecordNames.Short(item.Display), item.RecordLabel,
             ListWording.Summary(line.Note) ?? string.Empty, null, thing.When, thing.Pressing, Day(thing, nowUtc), path.Path(thing),
-            new PreviewView(line.Note ?? $"{item.RecordLabel} wieder ansehen.", null, [("Fällig", LongDay(item.DueAt))]))
+            new PreviewView(line.Note ?? $"{item.RecordLabel} wieder ansehen.", null, [("Fällig", LongDay(item)), ("Meldung", item is { HasTime: true, Lead: not ReminderLead.None } ? ReminderLeadDisplay.Name(item.Lead) : string.Empty)]))
         {
             Short = string.Empty,
         };
@@ -108,5 +109,6 @@ public static class FollowupRows
             _ => thing.Day!.Value.ToString("dddd, d. MMMM", NumberWords.German),
         };
 
-    private static string LongDay(DateTime utc) => MeetingTime.Local(utc).ToString("dddd, dd.MM.yyyy", NumberWords.German);
+    private static string LongDay(FollowupPlanItem item)
+        => MeetingTime.Local(item.DueAt).ToString("dddd, dd.MM.yyyy", NumberWords.German) + (item.HasTime ? $", {ReminderTimes.Clock(item.DueAt)}" : null);
 }

@@ -276,7 +276,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         var due = await db.Followups.AsNoTracking()
             .Where(f => f.EntityType == type && f.EntityId == id && !f.Done && f.DueAt <= now)
             .OrderBy(f => f.DueAt)
-            .Select(f => new { f.Id, f.DueAt, f.Note })
+            .Select(f => new { f.Id, f.DueAt, f.HasTime, f.Note })
             .ToListAsync(cancellationToken);
         if (scope.PartnerAgency is { } agency)
         {
@@ -285,7 +285,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         }
 
         return due.Take(FollowupLimit).Select(f => new UrgentView(
-            UrgencyRules.FollowupDue(f.DueAt, now), Note(f.Note), address + "wiedervorlagen", true));
+            UrgencyRules.FollowupDue(f.DueAt, now, f.HasTime), Note(f.Note), address + "wiedervorlagen", true));
     }
 
     private static void AddNews(List<UrgentView> lines, IReadOnlyList<TimelineEntry>? fresh, string address)

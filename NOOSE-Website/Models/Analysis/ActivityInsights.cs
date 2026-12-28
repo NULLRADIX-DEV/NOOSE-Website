@@ -226,14 +226,14 @@ public static class ActivityInsights
         const string key = "wiedervorlagen";
         if (ratios.Count < 3 || ratios[1].Total == 0)
         {
-            return Insight.Nothing(key, "Wiedervorlagen", "In diesem Zeitraum gab es keine Wiedervorlage.");
+            return Insight.Nothing(key, "Reminder", "In diesem Zeitraum gab es keinen Reminder.");
         }
         var glasses = ratios.Select(r => (r.Label, (double)r.Value, (double)r.Total)).ToList();
         var late = ratios[2].Value;
-        return Insight.Whole(key, "Wiedervorlagen",
-            $"{NumberWords.Part(late, ratios[2].Total, "Wiedervorlagen")} {NumberWords.Verb(late, "ist", "sind")} offen und überfällig.",
+        return Insight.Whole(key, "Reminder",
+            $"{NumberWords.Part(late, ratios[2].Total, "Remindern", "einer")} {NumberWords.Verb(late, "ist", "sind")} offen und überfällig.",
             ratios.Select((r, i) => new InsightRow(NumberWords.Share(r.Value, r.Total), r.Label, $"{NumberWords.Digits(r.Value)} von {NumberWords.Digits(r.Total)}",
-                Preview: new PreviewView(i == 0 ? "Gemessen an den erledigten Wiedervorlagen." : "Gemessen an allen Wiedervorlagen.", null, []), Urgent: i == 2 && r.Value > 0)).ToList(),
+                Preview: new PreviewView(i == 0 ? "Gemessen an den erledigten Remindern." : "Gemessen an allen Remindern.", null, []), Urgent: i == 2 && r.Value > 0)).ToList(),
             current => AnalysisScenes.Glasses(glasses, current));
     }
 }

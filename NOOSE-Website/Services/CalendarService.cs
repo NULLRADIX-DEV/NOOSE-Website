@@ -78,7 +78,7 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
             .Where(w => !w.Done && (w.ResponsibleAgentId == meId || w.CreatedById == meId)
                 && w.DueAt >= sourceUtc && w.DueAt <= untilUtc)
             .OrderBy(w => w.DueAt).Take(PerSourceMax)
-            .Select(w => new { w.Id, w.Note, w.DueAt, w.EntityType, w.EntityId })
+            .Select(w => new { w.Id, w.Note, w.DueAt, w.HasTime, w.EntityType, w.EntityId })
             .ToListAsync(ct);
         if (wvs.Count > 0)
         {
@@ -90,13 +90,13 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
                 map.TryGetValue((w.EntityType, w.EntityId), out var parents);
                 // never name hidden
                 var mayName = parents.Display is not null && !(parents.IsCovert && !scope.MayClassifiedRead);
-                var @base = mayName ? $"Wiedervorlage: {parents.Display}" : "Wiedervorlage fällig";
+                var @base = mayName ? $"Reminder: {parents.Display}" : "Reminder fällig";
                 // note reveals record
                 var mayNote = !hidden.Contains((w.EntityType, w.EntityId))
                     && (w.EntityType != nameof(Taskforce) || map.ContainsKey((w.EntityType, w.EntityId)));
                 var title = mayNote && !string.IsNullOrWhiteSpace(w.Note) ? $"{@base} · {w.Note}" : @base;
                 entries.Add(new CalendarEntry($"wv:{w.Id}", title, Local(w.DueAt), null,
-                    false, CalendarSource.Followup, mayName ? parents.Href : null,
+                    !w.HasTime, CalendarSource.Followup, mayName ? parents.Href : null,
                     // same gate as the title and the link: a classified parent is not named, not linked, not referenced
                     EntityType: mayName ? w.EntityType : null, EntityId: mayName ? w.EntityId : null));
             }

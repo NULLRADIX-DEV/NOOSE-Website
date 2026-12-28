@@ -19,7 +19,7 @@ public sealed record SearchLine(string Id, SearchHit Hit, string Kind, string Te
     /// <summary>The person whose head stands for the entry.</summary>
     public string? PersonId => (string.IsNullOrEmpty(Hit.TargetType) ? Hit.Category : Hit.TargetType) == nameof(Person) ? Hit.TargetId : null;
 
-    private string? When => Hit.Timestamp is { } at ? MonthWords.Moment(at) : null;
+    private string? When => Hit.Timestamp is not { } at ? null : Hit.WholeDay ? ReminderTimes.Stamp(at, hasTime: false) : MonthWords.Moment(at);
 
     /// <summary>Under the name: the record a note belongs to, who did it, else the file number.</summary>
     private string? Side => SearchCatalog.Shape(Hit.Category) switch

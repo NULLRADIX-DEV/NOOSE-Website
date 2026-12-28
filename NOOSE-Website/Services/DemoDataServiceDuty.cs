@@ -181,29 +181,32 @@ public partial class DemoDataService
     private static async Task<int> SeedOwnFollowupsAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions,
         DemoRecords records, CancellationToken ct)
     {
-        (string Type, string? Id, int DueInDays, string Note)[] specs =
+        (string Type, string? Id, int DueInDays, ReminderLead? Lead, string Note)[] specs =
         [
-            (nameof(Person), people.GetValueOrDefault("Pablo Cruz")?.Id, -2, "Nachfragen, ob das Handy ausgewertet ist."),
-            (nameof(Case), records.Cases.GetValueOrDefault(CaseLaundering)?.Id, 0, "Bei der Bank nach den Kontoauszügen fragen."),
-            (nameof(Faction), factions.GetValueOrDefault("The Lost MC")?.Id, 4, "Neue Gesichter am Clubhaus abgleichen."),
-            (nameof(Operation), records.Operations.GetValueOrDefault(OperationWatch)?.Id, 16, "Ergebnis der Observation nachtragen."),
+            (nameof(Person), people.GetValueOrDefault("Pablo Cruz")?.Id, -2, null, "Nachfragen, ob das Handy ausgewertet ist."),
+            (nameof(Case), records.Cases.GetValueOrDefault(CaseLaundering)?.Id, 0, ReminderLead.OneHour, "Bei der Bank nach den Kontoauszügen fragen."),
+            (nameof(Faction), factions.GetValueOrDefault("The Lost MC")?.Id, 4, ReminderLead.TenMinutes, "Neue Gesichter am Clubhaus abgleichen."),
+            (nameof(Operation), records.Operations.GetValueOrDefault(OperationWatch)?.Id, 16, null, "Ergebnis der Observation nachtragen."),
         ];
         var known = (await db.Followups.IgnoreQueryFilters().Where(f => f.Note != null).Select(f => f.Note!).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
         var now = DateTime.UtcNow;
         var added = 0;
-        foreach (var (type, id, dueInDays, note) in specs)
+        foreach (var (type, id, dueInDays, lead, note) in specs)
         {
             if (id is null || !known.Add(note))
             {
                 continue;
             }
             // the last minute of the day stays due today at any hour
-            var due = dueInDays == 0 ? MeetingTime.ToUtc(MeetingTime.Day(now).ToDateTime(new TimeOnly(23, 59))) : now.Date.AddDays(dueInDays).AddHours(12);
+            var due = MeetingTime.ToUtc(MeetingTime.Day(now).AddDays(dueInDays)
+                .ToDateTime(dueInDays == 0 ? new TimeOnly(23, 59) : lead is null ? TimeOnly.MinValue : new TimeOnly(18, 30)));
             db.Followups.Add(new Followup
             {
                 EntityType = type,
                 EntityId = id,
                 DueAt = due,
+                HasTime = lead is not null,
+                Lead = lead ?? ReminderLead.None,
                 Note = note,
                 ResponsibleAgentId = DemoIdentity.AgentId,
                 // worker already notified

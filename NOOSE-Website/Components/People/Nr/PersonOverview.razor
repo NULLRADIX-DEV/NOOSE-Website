@@ -58,7 +58,7 @@
                         : Context.MayWrite ? "Noch nichts passiert. Schreib den ersten Eintrag." : "Noch nichts passiert.",
                     Picture.Portrait, Way("historie", "Ganzer Zeitstrahl")));
             }
-            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Reminder")));
             if (Shows("verknuepfungen") || Shows("zugehoerigkeit"))
             {
                 var ties = Ties;

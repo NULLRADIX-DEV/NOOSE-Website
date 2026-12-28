@@ -89,7 +89,7 @@ public static class NavCatalog
 
         // at the top beside the dashboard; its section keeps it from partners
         new NavEntry("meine-schicht", "/meine-schicht", Icons.Material.Filled.WorkHistory, "Meine Schicht", NavSection.MeinDienst, NavArea.Primary,
-            Description: "Was heute an dir hängt: Aufgaben, Wiedervorlagen, Erwähnungen, Brett, Taskforces"),
+            Description: "Was heute an dir hängt: Aufgaben, Reminder, Erwähnungen, Brett, Taskforces"),
         new NavEntry("brett", "/brett", Icons.Material.Filled.Campaign, "Schwarzes Brett", NavSection.Dienststelle, NavArea.Dienststelle, BadgeKey: "acknowledgments",
             Description: "Behördliche Ankündigungen, teils quittierungspflichtig", InDrawer: false),
         new NavEntry("kalender", "/kalender", Icons.Material.Filled.CalendarMonth, "Kalender", NavSection.Dienststelle, NavArea.Dienststelle,
@@ -139,9 +139,9 @@ public static class NavCatalog
             NavSection.VerwaltungFuehrung, NavArea.Leitung,
             Description: "Gemeldeter Schusswaffengebrauch aller Agenten, filterbar nach Agent, Abteilung und Zeitraum",
             DrawerTwinOf: "administration.schusswaffengebrauch"),
-        new NavEntry("wiedervorlagen.rueckstand", FollowupPlanRules.BacklogRoute, Icons.Material.Filled.PendingActions, "Wiedervorlagen-Rückstand",
+        new NavEntry("wiedervorlagen.rueckstand", FollowupPlanRules.BacklogRoute, Icons.Material.Filled.PendingActions, "Reminder-Rückstand",
             NavSection.VerwaltungFuehrung, NavArea.Leitung,
-            Description: "Offene Wiedervorlagen zu allen Akten, die du sehen darfst: wer was liegen lässt, und umhängen"),
+            Description: "Offene Reminder zu allen Akten, die du sehen darfst: wer was liegen lässt, und umhängen"),
         new NavEntry("einstellungen", "/einstellungen", Icons.Material.Filled.SettingsApplications, "Einstellungen", NavSection.VerwaltungFuehrung, NavArea.Leitung,
             Description: "System, Vorlagen, Tags, Score, Partner und Protokoll an einer Stelle"),
         new NavEntry("papierkorb", "/papierkorb", Icons.Material.Filled.Delete, "Papierkorb", NavSection.VerwaltungFuehrung, NavArea.Leitung,
@@ -153,8 +153,8 @@ public static class NavCatalog
             Description: "Alle eigenen Benachrichtigungen — filtern, blättern, wieder als ungelesen markieren"),
         new NavEntry("watchlist", "/watchlist", Icons.Material.Filled.Star, "Beobachtete Akten", NavSection.MeinDienst, NavArea.Ich,
             Description: "Akten, denen du folgst — mit Änderungshinweis"),
-        new NavEntry("wiedervorlagen", FollowupPlanRules.Route, Icons.Material.Filled.EventRepeat, "Meine Wiedervorlagen", NavSection.MeinDienst, NavArea.Ich,
-            Description: "Deine offenen Wiedervorlagen nach Fälligkeit: verschieben und erledigen mit einem Klick"),
+        new NavEntry("wiedervorlagen", FollowupPlanRules.Route, Icons.Material.Filled.EventRepeat, "Meine Reminder", NavSection.MeinDienst, NavArea.Ich,
+            Description: "Deine offenen Reminder nach Fälligkeit: verschieben und erledigen mit einem Klick"),
         // the same page, a different section: without an entry of their own an attached agent could only ever
         // reach their tickets through a notification link
         new NavEntry("tickets.beteiligt", "/tickets?tab=beteiligt", Icons.Material.Filled.Group, "Meine Tickets",

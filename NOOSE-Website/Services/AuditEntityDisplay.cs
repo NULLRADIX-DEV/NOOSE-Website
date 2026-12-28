@@ -204,7 +204,7 @@ public static class AuditEntityDisplay
         "BewerbungTestDrawRule" => "Ziehungsregel",
         // rows no link can open: personal, private or without a page of their own
         "Comment" => "Notiz",
-        "Followup" => "Wiedervorlage",
+        "Followup" => "Reminder",
         "GraphCanvasLayout" => "Graph-Layout",
         "LeadDismissal" => "Ermittlungshinweis: Verwerfung",
         "LibraryFile" => "Bibliotheksdatei",

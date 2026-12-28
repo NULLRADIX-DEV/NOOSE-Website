@@ -127,7 +127,7 @@ else
             <RecordSection Group="Verlauf" Slug="kommentare" Label="Interne Notizen" Icon="@Icons.Material.Filled.StickyNote2">
                 <CommentPanel EntityType="@nameof(ParliamentaryInquiry)" EntityId="@row.Id" User="_user" />
             </RecordSection>
-            <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
+            <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Reminder" Icon="@Icons.Material.Filled.EventRepeat">
                 <FollowupPanel EntityType="@nameof(ParliamentaryInquiry)" EntityId="@row.Id" User="_user" />
             </RecordSection>
         </RecordSectionRail>

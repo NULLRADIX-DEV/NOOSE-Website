@@ -26,7 +26,7 @@ public static class PartnerTabCatalog
         {
             new("steckbrief", "Steckbrief"), new("doks", "Doks"), new("ueberwachung", "Überwachung"),
             new("einstufung", "Einstufung"), new("gefaehrdung", "Gefährdung"), new("fotos", "Fotos"),
-            new("quellen", "Quellen"), new("wiedervorlagen", "Wiedervorlagen"), new("verknuepfungen", "Verknüpfungen"),
+            new("quellen", "Quellen"), new("wiedervorlagen", "Reminder"), new("verknuepfungen", "Verknüpfungen"),
             new("zugehoerigkeit", "Zugehörigkeit"), new("kommentare", "Notizen"), new("zusatzfelder", "Zusatzfelder"),
             new("historie", "Zeitstrahl"),
         }),
@@ -35,7 +35,7 @@ public static class PartnerTabCatalog
             new("stammdaten", "Stammdaten"), new("mitglieder", "Mitglieder"), new("bestaende", "Bestände"),
             new("aktivitaeten", "Einsätze und Aktivitäten"), new("fotos", "Fotos"), new("einstufung", "Einstufung"),
             new("gefaehrdung", "Gefährdung"), new("doks", "Doks"), new("beziehungen", "Beziehungen"),
-            new("quellen", "Quellen"), new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Notizen"),
+            new("quellen", "Quellen"), new("wiedervorlagen", "Reminder"), new("kommentare", "Notizen"),
             new("zusatzfelder", "Zusatzfelder"), new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(PersonGroup), "personengruppen", "Personengruppen", new PartnerTab[]
@@ -43,7 +43,7 @@ public static class PartnerTabCatalog
             new("stammdaten", "Stammdaten"), new("mitglieder", "Mitglieder"), new("aktivitaeten", "Einsätze und Aktivitäten"),
             new("fotos", "Fotos"), new("einstufung", "Einstufung"),
             new("doks", "Doks"), new("beziehungen", "Beziehungen"), new("quellen", "Quellen"),
-            new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Notizen"), new("zusatzfelder", "Zusatzfelder"),
+            new("wiedervorlagen", "Reminder"), new("kommentare", "Notizen"), new("zusatzfelder", "Zusatzfelder"),
             new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(Party), "parteien", "Parteien", new PartnerTab[]
@@ -51,7 +51,7 @@ public static class PartnerTabCatalog
             new("stammdaten", "Stammdaten"), new("mitglieder", "Mitglieder"), new("fotos", "Fotos"),
             new("einstufung", "Einstufung"),
             new("doks", "Doks"), new("beziehungen", "Beziehungen"), new("quellen", "Quellen"),
-            new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Notizen"), new("zusatzfelder", "Zusatzfelder"),
+            new("wiedervorlagen", "Reminder"), new("kommentare", "Notizen"), new("zusatzfelder", "Zusatzfelder"),
             new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(DrugRoute), "drogenrouten", "Routen", new PartnerTab[]
@@ -63,19 +63,19 @@ public static class PartnerTabCatalog
         new PartnerRecordType(nameof(Operation), "operationen", "Operationen", new PartnerTab[]
         {
             new("stammdaten", "Stammdaten"), new("beziehungen", "Beteiligte / Beziehungen"), new("einstufung", "Einstufung"),
-            new("quellen", "Quellen"), new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Notizen"),
+            new("quellen", "Quellen"), new("wiedervorlagen", "Reminder"), new("kommentare", "Notizen"),
             new("zusatzfelder", "Zusatzfelder"), new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(Case), "vorgaenge", "Vorgänge", new PartnerTab[]
         {
             new("stammdaten", "Stammdaten"), new("inhalt", "Inhalt"), new("einstufung", "Einstufung"),
-            new("quellen", "Quellen"), new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Notizen"),
+            new("quellen", "Quellen"), new("wiedervorlagen", "Reminder"), new("kommentare", "Notizen"),
             new("zusatzfelder", "Zusatzfelder"), new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(Taskforce), "taskforces", "Taskforces", new PartnerTab[]
         {
             new("stammdaten", "Stammdaten"), new("chat", "Chat"), new("ermittlungen", "Ermittlungen"), new("beziehungen", "Beziehungen"),
-            new("quellen", "Quellen"), new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Notizen"),
+            new("quellen", "Quellen"), new("wiedervorlagen", "Reminder"), new("kommentare", "Notizen"),
             new("zusatzfelder", "Zusatzfelder"), new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(Document), "dokumente", "Dokumente", Array.Empty<PartnerTab>()),

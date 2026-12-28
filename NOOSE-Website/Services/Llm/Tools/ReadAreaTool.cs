@@ -73,7 +73,7 @@ public sealed class ReadAreaTool(
     public string Description =>
         "Liest den aktuellen Stand eines Bereichs: Kassenstand und letzte Buchungen, Bestand der "
         + "Asservatenkammer, Schwarzes Brett, Personalbestand, Auffälligkeiten der Gegenaufklärung, eigene "
-        + "offene Wiedervorlagen, Ausbildungsmodule, Fahndungsliste (wer steht drauf und warum), "
+        + "offene Reminder, Ausbildungsmodule, Fahndungsliste (wer steht drauf und warum), "
         + "Vorlagen und Kataloge, Bewerbungswesen (Tests, Sperren, Anschreiben), Stichworte mit Nutzung, "
         + "eigene Benachrichtigungen, Bürger-Tickets am Schalter der Führungsebene (tickets) und die "
         + "Außendarstellung der Behörde — Pressemitteilungen, Infoseiten, Warnungen, freigegebene Monatstexte "
@@ -283,11 +283,11 @@ public sealed class ReadAreaTool(
         {
             return;
         }
-        sb.AppendLine("Eigene Wiedervorlagen");
+        sb.AppendLine("Eigene Reminder");
         sb.Append("— Fällig (").Append(Math.Min(max, rows.Count)).Append(" von ").Append(rows.Count).AppendLine(") —");
         foreach (var f in rows.Take(max))
         {
-            sb.Append("• ").Append(Fmt(f.DueAt)).Append(" | ").Append(Free(f.Display));
+            sb.Append("• ").Append(ReminderTimes.Stamp(f.DueAt, f.HasTime)).Append(" | ").Append(Free(f.Display));
             if (Free(f.Note) is { Length: > 0 } note)
             {
                 sb.Append(" — ").Append(note);

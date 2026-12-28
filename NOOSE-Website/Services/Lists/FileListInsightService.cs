@@ -44,7 +44,7 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         bool Shows(string id, string tab) => tabs is null || (tabs.TryGetValue(id, out var shown) && (shown is null || shown.Contains(tab)));
 
         ILookup<string, NamedAgent>? leads = null;
-        ILookup<string, DateTime>? followups = null;
+        ILookup<string, (DateTime DueAt, bool HasTime)>? followups = null;
         ILookup<string, DateTime>? tasks = null;
         if (!scope.IsPartner)
         {
@@ -57,9 +57,9 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
                     .ToLookup(a => a.CaseId, a => new NamedAgent(a.AgentId, a.Codename));
                 followups = (await db.Followups.AsNoTracking()
                         .Where(f => f.EntityType == entityType && found.Contains(f.EntityId) && !f.Done && f.DueAt <= now)
-                        .Select(f => new { f.EntityId, f.DueAt })
+                        .Select(f => new { f.EntityId, f.DueAt, f.HasTime })
                         .ToListAsync(cancellationToken))
-                    .ToLookup(f => f.EntityId, f => f.DueAt);
+                    .ToLookup(f => f.EntityId, f => (f.DueAt, f.HasTime));
             }
             tasks = (await db.Jobs.OnlyVisible(db, scope.MayClassifiedRead, scope.MeId)
                     .Where(j => (j.Status == JobStatus.Open || j.Status == JobStatus.InProcessing)
@@ -96,7 +96,7 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             var texts = Shows(r.Id, route ? "uebersicht" : "stammdaten");
             var due = followups?[r.Id].ToList() ?? [];
             var late = tasks?[r.Id].ToList() ?? [];
-            var urgent = due.Count > 0 ? UrgencyRules.FollowupDue(due.Min(), now)
+            var urgent = due.Count > 0 ? UrgencyRules.FollowupDue(due.Min().DueAt, now, due.Min().HasTime)
                 : late.Count > 0 ? UrgencyRules.TaskDue(late.Min(), now)
                 : null;
             var lead = leads is null ? [] : leads[r.Id].OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Take(3).ToList();

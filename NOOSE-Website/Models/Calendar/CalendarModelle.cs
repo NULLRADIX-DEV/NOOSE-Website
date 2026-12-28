@@ -49,7 +49,7 @@ public static class CalendarDisplay
         CalendarSource.Operation => "Operationen",
         CalendarSource.Observation => "Observationen",
         CalendarSource.Job => "Aufgaben (fällig)",
-        CalendarSource.Followup => "Wiedervorlagen",
+        CalendarSource.Followup => "Reminder",
         CalendarSource.FactionActivity => "Fraktions-Aktivitäten",
         CalendarSource.PersonDoc => "Personen-Doks",
         CalendarSource.Meeting => "Besprechungen",

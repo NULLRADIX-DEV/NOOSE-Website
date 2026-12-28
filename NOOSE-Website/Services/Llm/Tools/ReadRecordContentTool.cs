@@ -80,7 +80,7 @@ public sealed class ReadRecordContentTool(
     public string Name => "lies_akteninhalt";
 
     public string Description =>
-        "Liest die Inhalte einer Akte in voller Länge: Notizen, Quellen, Wiedervorlagen, Verknüpfungen, "
+        "Liest die Inhalte einer Akte in voller Länge: Notizen, Quellen, Reminder, Verknüpfungen, "
         + "Zusatzfelder, Stichworte, Doks, Observationen, Taskforce-Chat, Tagesordnung, Bewerbungs-Schriftwechsel, "
         + "Personal-Vermerke (typ=Personalakte), Informanten-Treffen (typ=Informant), die öffentliche "
         + "Außendarstellung der Akte samt Einsprüchen (oeffentlich) und die Bürgerhinweise zu einer Person "
@@ -252,13 +252,13 @@ public sealed class ReadRecordContentTool(
             case Followups:
             {
                 var rows = await followups.GetForRecordAsync(type, id, context.Actor, ct);
-                return ("Wiedervorlagen", rows
+                return ("Reminder", rows
                     .OrderBy(f => f.DueAt)
                     .Select(f =>
                     {
                         var state = f.Done ? "erledigt" : f.Overdue ? "überfällig" : "offen";
                         var who = string.IsNullOrWhiteSpace(f.ResponsibleCodename) ? "" : $" [{f.ResponsibleCodename}]";
-                        return $"{Fmt(f.DueAt)} ({state}){who}: {Free(f.Note)}";
+                        return $"{ReminderTimes.Stamp(f.DueAt, f.HasTime)} ({state}){who}: {Free(f.Note)}";
                     })
                     .ToList());
             }

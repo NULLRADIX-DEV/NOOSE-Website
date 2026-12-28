@@ -55,7 +55,7 @@ public partial class DemoDataService
             ["Devin Weston", "Solomon Richards"], ["Vinewood Syndikat"]),
         new("Revierkonflikt Grove Street und Ballas", "Gefahrenabwehr", CaseStatus.Dormant, Classification.ReviewCase, false, 95,
             "Wiederkehrende Schießereien zwischen den Grove Street Families und den Ballas im Süden der Stadt.",
-            "Seit drei Wochen ruhig. Wiedervorlage, sobald es neue Vorfälle gibt.",
+            "Seit drei Wochen ruhig. Wieder ansehen, sobald es neue Vorfälle gibt.",
             null, [(Marder, true), (Habicht, false)],
             ["Lamar Davis", "Kane Williams", "Tyrell Banks"], ["Grove Street Families", "Ballas"]),
         new("Überfall auf die Fleeca-Bank an der Route 68", "Ermittlungsverfahren", CaseStatus.Completed, Classification.SuspicionCase, false, 120,

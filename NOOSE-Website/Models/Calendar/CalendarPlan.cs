@@ -137,7 +137,7 @@ public static class CalendarPlan
         CalendarSource.Operation => "Operation",
         CalendarSource.Observation => "Observation",
         CalendarSource.Job => "Aufgabe",
-        CalendarSource.Followup => "Wiedervorlage",
+        CalendarSource.Followup => "Reminder",
         CalendarSource.FactionActivity => "Aktivität einer Fraktion",
         CalendarSource.PersonDoc => "Dok zu einer Person",
         CalendarSource.Meeting => "Besprechung",
@@ -178,7 +178,8 @@ public static class CalendarPlan
                     Word = Word(entry.Source),
                     Span = entry.Source == CalendarSource.Job ? "Bis zu diesem Tag"
                         : begins || entry.WholeDay
-                        ? WhenWords.Span(entry.StartLocal, entry.EndLocal, entry.WholeDay)
+                        ? entry is { Source: CalendarSource.Followup, WholeDay: false } ? $"Um {WhenWords.Clock(entry.StartLocal)}"
+                        : WhenWords.Span(entry.StartLocal, entry.EndLocal, entry.WholeDay)
                         : $"Seit {WhenWords.Short(entry.StartLocal)}, bis {WhenWords.Short(entry.EndLocal ?? entry.StartLocal)}",
                 });
             }

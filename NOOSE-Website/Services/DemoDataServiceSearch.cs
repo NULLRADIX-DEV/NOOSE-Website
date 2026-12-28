@@ -66,13 +66,13 @@ public partial class DemoDataService
                 [subject, .. groups, .. open.Skip(1)], ["suche_akten", "lies_akte", "lies_akte", "zeige_verbindungen"], 1240));
 
         // one proposal of each state
-        Talk("Wiedervorlagen für die Woche", now.AddDays(-1),
-            Turn($"Leg mir zu {subject.Name} eine Wiedervorlage und ein Stichwort an und gib die Akte zur Beobachtung.",
+        Talk("Reminder für die Woche", now.AddDays(-1),
+            Turn($"Leg mir zu {subject.Name} einen Reminder und ein Stichwort an und gib die Akte zur Beobachtung.",
                 "Ich habe drei Vorschläge vorbereitet. Prüf die Angaben und übernimm, was stimmt.",
                 [subject], ["lies_akte", "vorschlag_wiedervorlage", "vorschlag_stichwort", "vorschlag_beobachten"], 860,
                 message => message.ProposalsJson = NooseiProposalJson.Serialize(
                 [
-                    new("demo-v1", NooseiProposalKind.Followup, "Wiedervorlage anlegen",
+                    new("demo-v1", NooseiProposalKind.Followup, "Reminder setzen",
                         [new("Akte", subject.Name), new("Fällig", now.AddDays(7).ToLocalTime().ToString("dd.MM.yyyy")), new("Notiz", "Nachfragen, ob der Wagen verkauft wurde.")],
                         new NooseiProposalArgs { EntityType = subject.Type, EntityId = subject.Id }),
                     new("demo-v2", NooseiProposalKind.Tag, "Stichwort vergeben", [new("Akte", subject.Name), new("Stichwort", "Hafen")],

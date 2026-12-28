@@ -25,7 +25,7 @@ public static class FileTopics
         if (urgent is not null || !loaded || tasks is not null)
         {
             var later = course?.Links.FirstOrDefault(l => l.Slug == "wiedervorlagen");
-            var way = tasks?.Links.FirstOrDefault() ?? (later is null ? null : later with { Name = "Alle Wiedervorlagen" });
+            var way = tasks?.Links.FirstOrDefault() ?? (later is null ? null : later with { Name = "Alle Reminder" });
             // the pressing ones already stand among the lines
             topics.Add(OverviewTopics.Waiting(tasks is not null ? urgent ?? [] : urgent, rest, way, tasks?.Entries?.Where(e => !e.Urgent)));
         }

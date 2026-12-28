@@ -46,6 +46,6 @@ public static class TaskforceSections
         new(OrgSections.Timeline, "Zeitstrahl", "Verlauf", c => OrgSections.Released(c, OrgSections.Timeline),
             _ => "Was ist der Reihe nach passiert?"),
         new("kommentare", "Notizen", "Verlauf", c => OrgSections.Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Wiedervorlagen", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("wiedervorlagen", "Reminder", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
     ];
 }

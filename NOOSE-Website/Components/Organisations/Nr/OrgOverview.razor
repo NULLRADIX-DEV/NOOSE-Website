@@ -77,7 +77,7 @@
                 topics.Add(OverviewTopics.Happened(Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null,
                     "Noch nichts passiert.", Picture.Image, Way(OrgSections.Timeline, "Ganzer Zeitstrahl")));
             }
-            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Reminder")));
             if (Shows(OrgSections.Members))
             {
                 topics.Add(new OverviewTopic("mitglieder", "Mitglieder", Members,

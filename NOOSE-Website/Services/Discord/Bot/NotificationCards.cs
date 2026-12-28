@@ -285,7 +285,7 @@ public static class NotificationCards
     private static string TitleOf(NotificationType type) => type switch
     {
         NotificationType.Announcement => "Neue Ankündigung",
-        NotificationType.Followup => "Wiedervorlage fällig",
+        NotificationType.Followup => "Reminder",
         NotificationType.SituationReport => "Neuer Lagebericht",
         NotificationType.Recruiting => "Bewerbungswesen",
         NotificationType.Mention => "Neue Erwähnung",

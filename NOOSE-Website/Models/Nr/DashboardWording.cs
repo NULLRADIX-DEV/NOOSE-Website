@@ -51,8 +51,8 @@ public static class DashboardWording
         {
             null => null,
             0 => "Gerade ist nichts fällig",
-            1 => "Eine Wiedervorlage ist fällig",
-            _ => $"{Number(due.Value)} Wiedervorlagen sind fällig",
+            1 => "Ein Reminder steht an",
+            _ => $"{Number(due.Value)} Reminder stehen an",
         };
         var open = requests switch
         {
@@ -68,7 +68,7 @@ public static class DashboardWording
         return open is null ? $"{followups}." : $"{followups}, {open}.";
     }
 
-    /// <summary>Due follow-ups for "Jetzt wichtig", the most overdue first.</summary>
+    /// <summary>Follow-ups up to the end of today for "Jetzt wichtig", the most overdue first.</summary>
     public static IReadOnlyList<UrgentView> Followups(IEnumerable<FollowupDashboardItem> due, DateTime nowUtc)
     {
         var today = MeetingTime.Day(nowUtc);
@@ -78,7 +78,10 @@ public static class DashboardWording
             {
                 var day = MeetingTime.Day(f.DueAt);
                 var overdue = day < today;
-                var when = overdue ? $"seit {ShortDay(day, today)} überfällig" : "heute fällig";
+                var clock = f.HasTime ? $" um {ReminderTimes.Clock(f.DueAt)}" : null;
+                var when = overdue ? $"seit {ShortDay(day, today)}{clock} überfällig"
+                    : f.HasTime ? f.DueAt > nowUtc ? $"heute{clock}" : $"{ReminderTimes.Since(f.DueAt, nowUtc)} fällig"
+                    : "heute fällig";
                 var note = f.Note?.Trim();
                 var sub = string.IsNullOrEmpty(note) ? $"{char.ToUpper(when[0], Culture)}{when[1..]}" : $"{note}, {when}";
                 return new UrgentView(f.Display, sub, f.Href ?? FollowupPlanRules.Route, overdue);
