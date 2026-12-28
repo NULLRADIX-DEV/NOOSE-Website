@@ -1,7 +1,8 @@
 // The evidence room one walks through: cabinets, doors and things made of dots, drawn by the graphics card.
 // The page hands over shelves and what is chosen in attributes; a click in the picture presses the link of the page,
 // so the picture can do nothing the list of names beside it cannot.
-import { thing, relief } from './kammer-dinge.js';
+import { thing } from './kammer-dinge.js';
+import { unpack, trace, face, solid, extent } from './kammer-formen.js';
 import { rotunda, cabinet, door, plinth, place, cell, gridFor, BOARD, PLACES, WIDE, HIGH, DEEP } from './kammer-raum.js';
 
 const TAU = Math.PI * 2;
@@ -12,9 +13,13 @@ const OPEN = 1.95;
 const [NAME, AMOUNT] = [70, 100];
 // dots of a thing by its size on the screen
 const FINE = [[26, 110], [48, 260], [90, 620], [170, 1100], [Infinity, 1e6]];
+// a thing in its own shape: pixels from dot to dot in the hand, and how it stands on the shelf
+const [CLOSE, LEAN] = [2.7, -0.26];
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+// a small one needs its dots closer to be told from others
+const spacing = pixels => 1.05 + 0.35 * clamp((pixels - 20) / 50, 0, 1);
 const soft = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
 /* ---------- sums with matrices, column by column ---------- */
@@ -134,7 +139,10 @@ export function chamber({ stage, labels, main, calm, phone }) {
     const still = () => calm() || reduced.matches;
 
     let [canvas, gl, ink, sheet] = [null, null, null, null];
-    let [stock, buffer, plates, words, cut] = [null, null, null, null, null];
+    let [stock, buffer, plates, words] = [null, null, null, null];
+    // the shapes of the server, where their dots lie, which are still to be set, and the bodies of the thing in the hand
+    let [shapes, sign, slots, dots, todo, bodies] = [null, '', new Map(), null, [], []];
+    let carving = 0;
     let [source, told, room] = ['', '', null];
     // what is open, and what the pointer is on
     let [shelf, held, hits, seeking] = [null, null, null, false];
@@ -160,7 +168,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
         if (!gl) return false;
         on(canvas, 'webglcontextlost', event => { event.preventDefault(); cancelAnimationFrame(request); request = 0; stock = null; });
-        on(canvas, 'webglcontextrestored', () => { load(); furnish(); wake(); });
+        on(canvas, 'webglcontextrestored', () => { load(); furnish(); lay(); reshape(); wake(); });
         try { load(); } catch { return false; }
         // a finger turns the room sideways and scrolls the page up and down
         stage.style.touchAction = 'pan-y';
@@ -175,7 +183,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
         gl.enableVertexAttribArray(0);
-        cut = null;
+        [buffer, plates, words, dots, bodies] = [null, null, null, null, []];
     }
 
     // every drawing lies in one buffer, by first dot and count
@@ -226,7 +234,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const data = JSON.parse(json);
         const shelves = data.regale.map(({ k, n, z, f, mehr = 0, d }) => ({
             key: k, name: n, count: z, size: f, more: mehr, grid: gridFor(d.length),
-            things: d.map(([id, name, kind, amount], i) => ({ id, name, kind, amount, nth: i % PLACES, bay: Math.floor(i / PLACES), light: 0.6, lift: 0 })),
+            things: d.map(([id, name, kind, amount], i) => ({ id, name, kind, amount, nth: i % PLACES, bay: Math.floor(i / PLACES), light: 0.6, lift: 0, own: slots.get(id)?.set ? 1 : 0 })),
         }));
         const plan = plans(shelves.map(s => s.size));
         const bays = [];
@@ -279,6 +287,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
             source = json;
             told = '';
             put();
+            ask(box.getAttribute('data-formen'));
         }
         const state = box.getAttribute('data-stand') ?? '{}';
         if (state !== told) {
@@ -318,7 +327,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         // one that found no place any more comes from the last cabinet of its shelf
         if (ding && !held && shelf && extra) {
             const [id, name, kind, amount] = extra;
-            held = { thing: { id, name, kind, amount, nth: PLACES - 1, light: 1, lift: 0 }, bay: room.bays[shelf.first + shelf.size - 1], out: 0, loose: true };
+            held = { thing: { id, name, kind, amount, nth: PLACES - 1, light: 1, lift: 0, own: slots.get(id)?.set ? 1 : 0 }, bay: room.bays[shelf.first + shelf.size - 1], out: 0, loose: true };
             if (!stock.has(`ding ${kind}`)) { room.extra = held.thing; furnish(); }
         }
         if (held) along = slide = held.bay.k;
@@ -327,28 +336,91 @@ export function chamber({ stage, labels, main, calm, phone }) {
         near = null;
         hint();
         stage.style.cursor = '';
-        turned = 0.5;
+        turned = -0.5;
         reshape();
         [wish.yaw, wish.pitch, wish.step] = [0, 0, 0];
         go(way);
     }
 
-    // the picture of a thing gives it its own shape, once the page has loaded it
-    function reshape() {
-        cut = null;
-        const image = held && main.querySelector('img[data-ding-bild]');
-        if (!image) return;
-        const { id } = held.thing;
-        const carve = () => {
-            if (held?.thing.id !== id || !gl) return;
-            let points = null;
-            try { points = relief(image); } catch { /* the symbol stays */ }
-            if (!points) return;
-            const own = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, own);
-            gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
-            cut = { own, count: points.length / 4, id, shown: still() ? 1 : 0 };
+    /* ---------- things in the shape of their pictures ---------- */
+    // one answer for the whole stock; until it is there, and without it, the symbols stand
+    async function ask(address) {
+        if (!address) return;
+        try {
+            const answer = await fetch(address);
+            const tag = answer.headers.get('etag') ?? '';
+            if (!answer.ok || (shapes && tag && tag === sign)) return;
+            const sent = unpack(await answer.arrayBuffer());
+            if (!room || end.signal.aborted) return;
+            [shapes, sign] = [sent, tag];
+            lay();
+            // a shape from the picture itself is the better one
+            if (!bodies.length) reshape();
             wake();
+        } catch { /* the symbols stay */ }
+    }
+
+    // a place for the dots of every shape; what one looks at is set first
+    function lay() {
+        [slots, todo] = [new Map(), []];
+        if (!shapes || !gl) return;
+        let from = 0;
+        for (const [id, shape] of shapes) {
+            const { solid: count, cover } = extent(shape);
+            slots.set(id, { id, shape, from, count, cover, set: false });
+            from += count;
+        }
+        if (dots) gl.deleteBuffer(dots);
+        dots = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, dots);
+        gl.bufferData(gl.ARRAY_BUFFER, Math.max(1, from) * 8, gl.STATIC_DRAW);
+        for (const t of room.bays.flatMap(bay => bay.things)) t.own = 0;
+        const first = new Set(shelf?.things.map(t => t.id));
+        todo = [...slots.values()].sort((a, b) => first.has(a.id) - first.has(b.id));
+        canvas.removeAttribute('data-formen');
+    }
+
+    // a few at a time, so that no picture waits
+    function set() {
+        if (!todo.length) return false;
+        const until = performance.now() + 5;
+        gl.bindBuffer(gl.ARRAY_BUFFER, dots);
+        while (todo.length && performance.now() < until) {
+            const slot = todo.pop();
+            gl.bufferSubData(gl.ARRAY_BUFFER, slot.from * 8, face(slot.shape));
+            slot.set = true;
+        }
+        // tells a test how many things show their own shape
+        if (!todo.length) canvas.setAttribute('data-formen', slots.size);
+        return true;
+    }
+
+    // the thing in the hand has a front and a back: from the small shape at once, from its picture as soon as that is loaded
+    function reshape() {
+        for (const { front, back } of bodies) [front, back].forEach(side => gl.deleteBuffer(side));
+        bodies = [];
+        const mine = ++carving;
+        if (!held || !gl) return;
+        const add = (shape, shown) => {
+            const load = data => {
+                const side = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, side);
+                gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+                return side;
+            };
+            const { front, back } = solid(shape);
+            bodies.push({ front: load(front), back: load(back), count: front.length / 4, cover: extent(shape).cover, shown });
+            wake();
+        };
+        const sent = shapes?.get(held.thing.id);
+        if (sent) add(sent, held.out < 0.05 && held.thing.own > 0.9 || still() ? 1 : 0);
+        const image = main.querySelector('img[data-ding-bild]');
+        if (!image) return;
+        const carve = () => {
+            if (mine !== carving || !gl) return;
+            let shape = null;
+            try { shape = trace(image); } catch { /* the smaller one stays */ }
+            if (shape) add(shape, still() ? 1 : 0);
         };
         if (image.complete && image.naturalWidth) carve();
         else on(image, 'load', carve, { once: true });
@@ -489,12 +561,13 @@ export function chamber({ stage, labels, main, calm, phone }) {
                     : mine ? (near?.thing === t ? 1.3 : near?.thing ? 0.62 : 0.95) : shelf ? 0.2 : pointed || hits ? 1.2 : near ? 0.5 : 0.95;
                 t.light = move(t.light, lit, 7);
                 t.lift = move(t.lift, near?.thing === t && !held ? 1 : 0, 9);
+                t.own = move(t.own, slots.get(t.id)?.set ? 1 : 0, 4);
             }
         }
         glow = move(glow, held ? 0.12 : shelf ? 0.35 : hits ? 0.45 : 1, 5);
         if (held) {
             held.out = move(held.out, 1, 3.4);
-            if (cut) cut.shown = move(cut.shown, 1, 3);
+            for (const own of bodies) own.shown = move(own.shown, 1, 3);
             // turns as long as one looks at it
             if (!cut0) { turned += dt * 0.55; moving = true; }
         }
@@ -547,11 +620,12 @@ export function chamber({ stage, labels, main, calm, phone }) {
         gl.uniform4f(ink.torch, torch.x, torch.y, torch.on * 0.9, ratio());
         gl.uniform2f(ink.mist, far * 0.35, far * 1.15);
         const scale = height * density / 2 / Math.tan(FOV / 2);
-        const [small, big] = [1.15 * density, 4.2 * density];
+        const own = [];
+        const [small, large] = [1.15 * density, 4.2 * density];
         const draw = (name, frame, light, size = 0.014, share = 1) => {
             const [first, count] = stock.get(name);
             gl.uniformMatrix4fv(ink.model, false, frame);
-            gl.uniform4f(ink.look, size * scale, light, small, big);
+            gl.uniform4f(ink.look, size * scale, light, small, large);
             gl.drawArrays(gl.POINTS, first, Math.max(1, Math.floor(count * share)));
         };
         const nothing = stood(0, 0, 0);
@@ -570,36 +644,65 @@ export function chamber({ stage, labels, main, calm, phone }) {
             if (away < 0.3) continue;
             const { grid } = bay.shelf;
             const pixels = place(0, grid)[3] * height / 2 / Math.tan(FOV / 2) / away;
-            const dots = FINE.find(([most]) => pixels < most)[1] * thin;
+            const most = FINE.find(([upTo]) => pixels < upTo)[1] * thin;
             for (const t of bay.things) {
                 if (t.light < 0.02) continue;
                 const [x, y, z, big] = place(t.nth, grid);
-                const [, count] = stock.get(`ding ${t.kind}`);
                 const grown = big * (1 + 0.16 * t.lift);
-                const turn = -0.42 + (still() ? 0 : 0.5 * t.lift);
-                const frame = product(bay.frame, stood(x, y + 0.02 * t.lift, z + 0.2 * t.lift, turn, grown));
-                draw(`ding ${t.kind}`, frame, t.light, 0.0075, Math.min(1, dots / count));
+                const at = turn => product(bay.frame, stood(x, y + 0.02 * t.lift, z + 0.2 * t.lift, turn, grown));
+                const swung = still() ? 0 : t.lift;
+                if (t.own > 0) own.push([t, at(LEAN * (1 - swung)), grown, pixels * grown / big]);
+                if (t.own === 1) continue;
+                const [, count] = stock.get(`ding ${t.kind}`);
+                const light = t.light * (1 - t.own);
+                draw(`ding ${t.kind}`, at(-0.42 + 0.5 * swung), light, 0.0075, Math.min(1, most / count));
                 // more than one: a second one stands behind
-                if (t.amount > 1 && pixels > 34) draw(`ding ${t.kind}`, product(bay.frame, stood(x + 0.03, y, z - 0.14, turn, big)), t.light * 0.28, 0.0075, Math.min(1, dots / count * 0.5));
+                if (t.amount > 1 && pixels > 34) draw(`ding ${t.kind}`, product(bay.frame, stood(x + 0.03, y, z - 0.14, -0.42 + 0.5 * swung, big)), light * 0.28, 0.0075, Math.min(1, most / count * 0.5));
             }
+        }
+        // as many dots as the size on the screen can keep apart, each as large as its distance to the next
+        const shaped = (slot, frame, big, pixels, light, gap) => {
+            const count = Math.min(slot.count, Math.max(24, Math.floor(slot.cover * (pixels / gap) ** 2 * density * thin)));
+            const apart = Math.sqrt(slot.cover / count);
+            // dots that stand close touch each other, or they would beat against the pixels
+            const full = 1.12 - 0.24 * clamp(apart * pixels * density - 1.8, 0, 1);
+            gl.uniformMatrix4fv(ink.model, false, frame);
+            gl.uniform4f(ink.look, apart * big * full * scale, light, small, 7 * density);
+            gl.drawArrays(gl.POINTS, slot.from ?? 0, count);
+        };
+        const use = (side, type = gl.SHORT) => {
+            gl.bindBuffer(gl.ARRAY_BUFFER, side);
+            gl.vertexAttribPointer(0, 4, type, true, 0, 0);
+        };
+        if (own.length) {
+            use(dots);
+            for (const [t, frame, big, pixels] of own) shaped(slots.get(t.id), frame, big, pixels, t.light * t.own, spacing(pixels));
         }
         if (held) {
             const out = soft(clamp(held.out, 0, 1));
-            const [px, py, pz, small] = place(held.thing.nth, held.bay.shelf.grid);
+            const [px, py, pz, from] = place(held.thing.nth, held.bay.shelf.grid);
             const [x, y, z] = mix([px, py, pz], HELD, out);
-            const size = small + (0.86 - small) * out;
-            const turn = -0.42 + turned * out;
+            const size = from + (0.86 - from) * out;
+            const lean = bodies.length ? LEAN : -0.42;
+            // slow where it shows its face, quick where it is thin
+            const turn = lean + (turned - 0.3 * Math.sin(2 * turned) - lean) * out;
             const frame = product(held.bay.frame, stood(x, y, z, turn, size));
-            const own = cut?.id === held.thing.id ? cut.shown : 0;
+            use(buffer, gl.FLOAT);
             draw('sockel', product(held.bay.frame, stood(0, HELD[1] - 0.5, HELD[2], turn * 0.5)), 0.9 * out, 0.0085);
-            if (own < 1) draw(`ding ${held.thing.kind}`, frame, 1 - own, 0.0075);
-            if (own > 0) {
-                gl.bindBuffer(gl.ARRAY_BUFFER, cut.own);
-                gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-                gl.uniformMatrix4fv(ink.model, false, frame);
-                gl.uniform4f(ink.look, 0.0072 * scale, own, small, big);
-                gl.drawArrays(gl.POINTS, 0, cut.count);
-            }
+            const rest = 1 - (bodies[0]?.shown ?? 0);
+            if (rest > 0) draw(`ding ${held.thing.kind}`, frame, rest, 0.0075);
+            const [, , away] = onScreen(spot(held.bay, [x, y, z]));
+            const pixels = size * height / 2 / Math.tan(FOV / 2) / away;
+            // the side turned away shines through a little
+            const facing = clamp(0.5 + 1.6 * Math.cos(turn), 0, 1);
+            bodies.forEach((body, i) => {
+                const light = body.shown * (1 - (bodies[i + 1]?.shown ?? 0));
+                if (light <= 0) return;
+                for (const [side, lit] of [[body.back, 1 - facing], [body.front, facing]]) {
+                    use(side);
+                    shaped(body, frame, size, pixels, light * (0.1 + 0.9 * lit), CLOSE);
+                }
+            });
         }
         gl.depthMask(true);
     }
@@ -614,7 +717,8 @@ export function chamber({ stage, labels, main, calm, phone }) {
             [thin, slow] = [0.5, 0];
             size(1);
         }
-        const moving = advance(Math.min(0.05, passed / 1000));
+        const setting = set();
+        const moving = advance(Math.min(0.05, passed / 1000)) || setting;
         paint();
         // tells a test that the picture stands
         canvas.toggleAttribute('data-ruht', !moving);
@@ -881,7 +985,8 @@ export function chamber({ stage, labels, main, calm, phone }) {
         [tags, tip, near] = [[], null, null];
         gl?.getExtension('WEBGL_lose_context')?.loseContext();
         canvas.remove();
-        [canvas, gl, stock, buffer, plates, words, cut, room, view] = [null, null, null, null, null, null, null, null, null];
+        [canvas, gl, stock, buffer, plates, words, room, view] = [null, null, null, null, null, null, null, null];
+        [shapes, sign, slots, dots, todo, bodies] = [null, '', new Map(), null, [], []];
         [source, told, shelf, held, hits, level, byKey, arrived] = ['', '', null, null, null, '', null, false];
         [width, height] = [0, 0];
         [stage.style.cursor, stage.style.touchAction] = ['', ''];

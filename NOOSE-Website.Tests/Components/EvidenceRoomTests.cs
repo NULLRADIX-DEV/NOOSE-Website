@@ -104,6 +104,21 @@ public sealed class EvidenceRoomTests
     }
 
     [Fact]
+    public async Task The_shapes_of_the_pictures_are_asked_for_only_when_there_are_pictures()
+    {
+        await using var without = new Stage();
+        await using var with = new Stage();
+        with.Evidence.GetItemsAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            [new EvidenceItemDisplay(new EvidenceItem { Id = "p", Name = "Pistole", Category = "Waffen", ImageFileName = "p.png" }, 1)]);
+
+        Assert.False(without.Open(Agent).Find("[data-kammer]").HasAttribute("data-formen"));
+        var room = with.Open(Agent);
+        Assert.Equal("/dateien/asservate/formen", room.Find("[data-kammer]").GetAttribute("data-formen"));
+        // no picture of a single item on the shelves
+        Assert.DoesNotContain("/dateien/asservate/p", room.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_phone_and_an_agent_who_chose_it_get_the_list_first()
     {
         await using var phone = new Stage(width: 390);

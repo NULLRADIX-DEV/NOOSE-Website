@@ -20,7 +20,7 @@ else
     <ListFilters Pages="EvidenceRoomSections.Pages(false)" Presets="_presets" Preset="@(_zero ? "alle" : "vorraetig")" PresetChanged="PickPreset" />
 
     <section class="kapitel seite netzseite kammerseite" data-k="0" data-kammer="@_drawing" data-stand="@_state"
-             data-ersatz="@EvidenceVault.ListAddress(Here)">
+             data-formen="@(_rows.Any(r => r.HasImage) ? EvidenceRoomSections.ShapesAddress : null)" data-ersatz="@EvidenceVault.ListAddress(Here)">
         @if (_item is { } item)
         {
             <a class="leise zurueck" data-kammer-zurueck="true" href="@EvidenceVault.Address(new(_shelf!.Key, ShowZero: _zero))">Zurück zu @_shelf.Name</a>
