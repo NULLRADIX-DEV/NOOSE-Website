@@ -623,6 +623,49 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .aushang h1 { margin-bottom: 0.75rem; }
 :where(.nr) .aushang .stand { margin: 0 0 1.5rem; color: var(--muted); }
 
+
+/* statistics, evidence log and leads: one question, one sentence, one picture and a few rows on one screen */
+:where(.nr) .kapitel.auswertung { padding-bottom: 0; }
+:where(.nr) main:has(.auswertung) { padding-bottom: 4rem; }
+:where(.nr) .auswertung h1 { margin-bottom: 0; }
+:where(.nr) .auswertung .sichten { margin-top: 1.25rem; }
+:where(.nr) .auswertung .zahlen .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
+:where(.nr) .auswertung .zahlen.breit .eintrag { grid-template-columns: 8.5rem minmax(0, 1fr) auto; }
+:where(.nr) .zahlen .d { color: var(--near); font: 620 1.25rem/1.2 var(--display); font-variation-settings: "wdth" 88; letter-spacing: -0.015em; }
+:where(.nr) .auswertung .taten { margin-top: 1.25rem; }
+:where(.nr) .auswertung .blaettern { display: flex; gap: 1.25rem; margin-left: auto; }
+:where(.nr) .auswertung li.mit-mehr { border-bottom: 1px solid var(--line); }
+:where(.nr) .auswertung li.mit-mehr > .eintrag { border-bottom: 0; }
+:where(.nr) .auswertung li.mit-mehr:has(> .aktiv) { border-color: var(--near); }
+/* a finding: who, then why, then one thing to do */
+:where(.nr) .funde .eintrag { min-height: 4.25rem; padding: 0.6rem 0; align-content: center; }
+:where(.nr) .funde .t a { text-decoration: none; }
+:where(.nr) .funde .t a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+:where(.nr) .funde .handgriff { display: flex; align-items: center; gap: 1.25rem; }
+/* what the pictures of these pages write on the stage */
+:where(.nr) .lab.wert b { white-space: nowrap; }
+:where(.nr) .lab.grau { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .lab.anfang { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; transform: translateY(-50%); }
+:where(.nr) .lab.schluss { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; transform: translate(-100%, -50%); }
+:where(.nr) .lab.rang { background: none; color: var(--near); font-size: 0.875rem; transform: translateY(-100%); }
+:where(.nr) .lab.bahn { background: none; font: 620 1.125rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+:where(.nr) .lab.tipp { z-index: 2; background: var(--near); color: var(--void); }
+:where(.nr) .lab.tipp b { color: var(--void); }
+:where(.nr) #labels:has(.tipp) .lab.gross { visibility: hidden; }
+@media (max-height: 53rem) {
+    :where(.nr) .auswertung h1 { font-size: 2.25rem; }
+    :where(.nr) .auswertung .kern { font-size: 1.125rem; }
+    :where(.nr) .auswertung .sichten, :where(.nr) .auswertung .taten { margin-top: 0.75rem; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .auswertung .zahlen .eintrag { grid-template-columns: 6rem minmax(0, 1fr); }
+    :where(.nr) .lab.rang { font-size: 0.75rem; }
+    :where(.nr) .lab.tipp b { font-size: 1rem; }
+    :where(.nr):has(.auswertung) .lab.wert.gross b { font-size: 1.75rem; }
+    :where(.nr) li.mit-mehr:has(.handgriff) { grid-template-columns: minmax(0, 1fr); }
+    :where(.nr) .funde .handgriff { padding-bottom: 0.5rem; }
+}
+
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }

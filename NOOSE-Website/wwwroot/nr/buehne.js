@@ -4,6 +4,7 @@ import { sceneFor, spots } from './faden.js';
 import { picture } from './vorschau.js';
 import { uhr } from './uhr.js';
 import * as lage from './lage-bilder.js';
+import { BILDER } from './analyse-bilder.js';
 import * as netz from './netz.js';
 
 const KNOT = '{"kind":"knoten"}';
@@ -52,6 +53,7 @@ const STATISTICS = {
     },
     ring: s => relabel(lage.ring(s.massnahmen, s.current), t => s.current < 0 && t.value === '1' ? { ...t, text: 'Maßnahme' } : t),
     netz: (s, at) => [netz.net(at.graph, s.current, at.view), 'netz', []],
+    ...BILDER,
 };
 
 function read(json) {
@@ -383,6 +385,8 @@ function stageFor(root) {
         const rows = [...main.querySelectorAll('.zeile[data-szene]')];
         listed = rows.length > 0;
         if (listed) {
+            // a chapter of the page before
+            chapter = null;
             const row = rows.find(r => rowKey(r) === picked) ?? rows[0];
             select(row);
             return row;
@@ -674,6 +678,19 @@ function stageFor(root) {
         const box = stage.getBoundingClientRect();
         return [event.clientX - box.left, event.clientY - box.top, box.width, box.height];
     };
+    // the exact figure under the pointer
+    let tip = null;
+    function hint(found) {
+        tip?.remove();
+        tip = null;
+        if (!found) return;
+        const [x, y, value, text] = found;
+        tip = label({ side: 'o wert tipp', value, text }, [x, y]);
+        labels.append(tip);
+        const { left, right } = tip.getBoundingClientRect();
+        const by = right > innerWidth - EDGE ? innerWidth - EDGE - right : left < EDGE ? EDGE - left : 0;
+        if (by) tip.style.marginLeft = `${by}px`;
+    }
     // the same events as on the row, so text and picture agree
     function point(i) {
         if (i === pointed) return;
@@ -720,7 +737,7 @@ function stageFor(root) {
     on(stage, 'pointermove', event => {
         const shape = drawn?.shape;
         if (shape?.net && pointers.has(event.pointerId)) return drag(event);
-        if (!shape?.tag && !shape?.treffer && shape?.kind !== 'vorschau') return;
+        if (!shape?.tag && !shape?.treffer && !shape?.zeiger && shape?.kind !== 'vorschau') return;
         const [x, y, w, h] = inStage(event);
         if (shape.tag) {
             const slider = main.querySelector('.regler');
@@ -734,12 +751,18 @@ function stageFor(root) {
             const inside = drawn.scene?.innen(x, y);
             stage.style.cursor = !inside ? '' : shape.href ? 'pointer' : shape.url && !shape.bild?.failed ? 'zoom-in' : '';
         }
-        if (!shape.treffer) return;
-        const hit = shape.treffer(x, y, w, h);
-        stage.style.cursor = hit >= 0 ? 'pointer' : '';
-        point(hit);
+        if (shape.treffer) {
+            const hit = shape.treffer(x, y, w, h);
+            stage.style.cursor = hit >= 0 ? 'pointer' : '';
+            point(hit);
+        }
+        // the row may have changed the picture
+        if (drawn.shape.zeiger) hint(drawn.shape.zeiger(x, y, w, h));
     }, { passive: true });
-    on(stage, 'pointerleave', () => point(-1));
+    on(stage, 'pointerleave', () => {
+        hint(null);
+        point(-1);
+    });
     on(stage, 'click', event => {
         const [x, y, w, h] = inStage(event);
         const shape = drawn?.shape;

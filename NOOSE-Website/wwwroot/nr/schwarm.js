@@ -36,8 +36,8 @@ export function schwarm(canvas, stage, isCalm) {
     let slow = 0;
     const end = new AbortController();
 
-    // where each particle belongs
-    function place() {
+    // where each particle belongs; a living statistic is placed anew while it moves
+    function place(moving = false) {
         const box = stage.getBoundingClientRect();
         if (!shape || !box.width) return null;
         const [w, h] = [box.width, box.height];
@@ -48,7 +48,10 @@ export function schwarm(canvas, stage, isCalm) {
         let i = 0;
         const put = (px, py, light, size = 1.5) => {
             if (i >= N) return;
-            [tx[i], ty[i], tb[i], ts[i]] = [box.left + px, box.top + py, light, size];
+            const [nx, ny] = [box.left + px, box.top + py];
+            // a grain at the end of its way starts anew instead of flying back
+            if (moving && Math.abs(nx - tx[i]) + Math.abs(ny - ty[i]) > 40) [x[i], y[i], b[i]] = [nx, ny, 0];
+            [tx[i], ty[i], tb[i], ts[i]] = [nx, ny, light, size];
             i++;
         };
         const along = (line, count, spread, low, high) => {
@@ -67,7 +70,7 @@ export function schwarm(canvas, stage, isCalm) {
             }
         };
         // statistics place their own points
-        if (chart) for (const point of shape.punkte(w, h)) put(...point);
+        if (chart) for (const point of shape.punkte(w, h, shape.lebendig && !isCalm() ? clock : 0)) put(...point);
         else figure();
         function figure() {
         if (scene.rand) return along(scene.line, 4600, 1.15, 0.6, 1);
@@ -142,8 +145,10 @@ export function schwarm(canvas, stage, isCalm) {
         if (pointer.on) {
             const [dx, dy] = [px[i] + ox[i] - pointer.x, py[i] + oy[i] - pointer.y];
             const far = Math.hypot(dx, dy) || 1;
-            if (far < 95) {
-                const force = PUSH * (1 - far / 95) ** 2 / far;
+            // a picture that is read under the pointer gives way only a little
+            const reach = shape?.zeiger ? 34 : 95;
+            if (far < reach) {
+                const force = PUSH * (reach / 95) * (1 - far / reach) ** 2 / far;
                 ax += dx * force;
                 ay += dy * force;
             }
@@ -187,6 +192,7 @@ export function schwarm(canvas, stage, isCalm) {
         const calm = isCalm();
         const passed = Math.min(1, last ? (now - last) / 1000 : 1 / 60);
         last = now;
+        if (shape?.lebendig && !calm) place(true);
         const steps = Math.max(1, Math.ceil(passed * 60));
         for (let k = 0; k < steps; k++) {
             const dt = passed / steps;
