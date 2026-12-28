@@ -30,10 +30,17 @@ export function attach(list) {
         remember();
     });
     observer.observe(list, { childList: true, subtree: true, characterData: true });
+    function toEnd() {
+        scrollTo({ top: root.scrollHeight, behavior: 'instant' });
+        remember();
+    }
+    // a picture arrives after its line
+    list.addEventListener('load', () => { if (bottom) toEnd(); }, { capture: true, signal: end.signal });
     addEventListener('scroll', remember, { passive: true, signal: end.signal });
     remember();
 
     return {
+        toEnd,
         dispose() {
             end.abort();
             observer.disconnect();

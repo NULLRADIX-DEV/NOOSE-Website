@@ -11,6 +11,7 @@ using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Operations;
@@ -47,6 +48,8 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             nameof(Party) => OrgAsync(entityType, "/parteien", entityId, viewer, news, loadNews, cancellationToken),
             nameof(Case) => CaseAsync(entityId, viewer, news, loadNews, cancellationToken),
             nameof(DrugRoute) => RouteAsync(entityId, viewer, news, loadNews, cancellationToken),
+            // follow-ups, tasks and news, like a case
+            nameof(Taskforce) => FileAsync(nameof(Taskforce), "/taskforces", entityId, true, viewer, news, loadNews, cancellationToken),
             _ => Task.FromResult<IReadOnlyList<UrgentView>>([]),
         };
 

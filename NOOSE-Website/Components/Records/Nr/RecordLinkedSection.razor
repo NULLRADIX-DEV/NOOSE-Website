@@ -37,6 +37,14 @@
 
     [Parameter, EditorRequired] public string Empty { get; set; } = string.Empty;
 
+    /// <summary>Restricts what may be linked here; null offers every type.</summary>
+    [Parameter] public IReadOnlyList<string>? AllowedTypes { get; set; }
+
+    /// <summary>Label of the note field where <see cref="AllowedTypes"/> is set.</summary>
+    [Parameter] public string LabelCaption { get; set; } = "Notiz (optional)";
+
+    [Parameter] public string? LabelPlaceholder { get; set; }
+
     /// <summary>Set for a file whose links are its content: the label of a link can be changed.</summary>
     [Parameter] public bool Content { get; set; }
 
@@ -84,14 +92,18 @@
     {
         var choice = Content
             ? await LinkDialog.ShowAsync(DialogService, sourceType: EntityType)
-            : await LinkDialog.ShowAsync(DialogService, excluded: LinkDialog.Exclusions(_links, EntityType, EntityId));
+            : await LinkDialog.ShowAsync(DialogService, allowedTypes: AllowedTypes,
+                excluded: LinkDialog.Exclusions(_links, EntityType, EntityId),
+                labelCaption: AllowedTypes is null ? "Bezeichnung (optional)" : LabelCaption,
+                labelPlaceholder: LabelPlaceholder ?? "z. B. siehe auch / Quelle für");
         if (choice is null)
         {
             return;
         }
         try
         {
-            await LinkService.CreateAsync(EntityType, EntityId, choice.TargetType, choice.TargetId, choice.Label, User, LinkKind.Default);
+            await LinkService.CreateAsync(EntityType, EntityId, choice.TargetType, choice.TargetId, choice.Label, User, LinkKind.Default,
+                allowedTargetTypes: AllowedTypes);
             Snackbar.Add(Content ? "Akte dem Vorgang hinzugefügt." : "Akte verknüpft.", Severity.Success);
             await ReloadAsync();
         }

@@ -41,7 +41,7 @@ else
 
         @Fields(new RecordEditorState<TInput>(_input, DraftScope, Picture, IsEdit, _clearance))
 
-        @if (_clearance.HasChoice)
+        @if (Kind.HasClearance && _clearance.HasChoice)
         {
             <h2 class="klein">Verwaltung</h2>
             <FieldRow Index="50" Scene="Picture">
@@ -128,7 +128,9 @@ else
 
         if (!edit)
         {
-            _clearance = await ClearanceDefaults.ForNewAsync(Kind.EntityType, _user);
+            _clearance = Kind.HasClearance
+                ? await ClearanceDefaults.ForNewAsync(Kind.EntityType, _user)
+                : ClearanceDraft.ForNew(_user);
             var scope = ViewerScope.From(_user);
             var loaded = Kind.New();
             await Kind.PrepareAsync(loaded, scope);

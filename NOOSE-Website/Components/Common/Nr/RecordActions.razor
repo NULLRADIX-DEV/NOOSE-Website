@@ -9,25 +9,32 @@
     <MoreMenu>
         <span>Aktenzeichen @CaseNumber</span>
         <a href="@($"{ListAddress}/{RecordId}/druck")" target="_blank">Drucken</a>
-        <DossierExportButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+        @if (Dossier)
+        {
+            <DossierExportButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
+        }
         @if (!IsPartner)
         {
             <FollowButton EntityType="@EntityType" EntityId="@RecordId" User="User" Followed="Followed"
                           Preloaded="Header" OnChanged="HeaderChanged" AsPlain="true" />
             <JobCreateButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
-            @if (Header is not null)
+            @if (Record is not null)
             {
-                <ChannelShareButton EntityType="@EntityType" EntityId="@RecordId"
-                                    Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" AsPlain="true" />
-            }
-            else if (HasChannels)
-            {
-                <button type="button" disabled>In Discord teilen</button>
+                if (Header is not null)
+                {
+                    <ChannelShareButton EntityType="@EntityType" EntityId="@RecordId"
+                                        Restricted="@ChannelShareRules.IsRestricted(Record)" Preloaded="Header" AsPlain="true" />
+                }
+                else if (HasChannels)
+                {
+                    <button type="button" disabled>In Discord teilen</button>
+                }
             }
         }
         <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
             <PartnerShareButton AsPlain="true" EntityType="@EntityType" EntityId="@RecordId" />
         </AuthorizeView>
+        @ChildContent
         @if (MayInline)
         {
             <button type="button" @onclick="EditClearance">Freigabestufe ändern</button>
@@ -62,7 +69,13 @@
 
     [Parameter, EditorRequired] public string CaseNumber { get; set; } = string.Empty;
 
-    [Parameter, EditorRequired] public IClassifiableRecord Record { get; set; } = default!;
+    /// <summary>Set for a record that can be shared to Discord.</summary>
+    [Parameter] public IClassifiableRecord? Record { get; set; }
+
+    [Parameter] public bool Dossier { get; set; } = true;
+
+    /// <summary>Further entries of "Mehr", each behind its own check.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 
     [Parameter, EditorRequired] public string ListAddress { get; set; } = string.Empty;
 

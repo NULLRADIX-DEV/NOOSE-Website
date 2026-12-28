@@ -21,7 +21,7 @@
              OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
 
 <RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
-            QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
+            QueryKey="@($"{_filter}|{Version}")" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
 
 @code {
     [Parameter, EditorRequired] public IRecordListKind<TRow, TFilter, TExtras> Kind { get; set; } = default!;
@@ -36,6 +36,9 @@
 
     /// <summary>Sibling lists above the filters.</summary>
     [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>A new value draws the rows again.</summary>
+    [Parameter] public string? Version { get; set; }
 
     /// <summary>Buttons beside the search field.</summary>
     [Parameter, EditorRequired] public RenderFragment<RecordListHandle<TRow>> Actions { get; set; } = default!;

@@ -33,6 +33,9 @@ public interface IRecordEditorKind<TInput, TField> where TInput : class, ICleara
 
     string NameLabel => "Name";
 
+    /// <summary>False for a record whose secrecy is a field of its own.</summary>
+    bool HasClearance => true;
+
     /// <summary>What the stage draws beside the form.</summary>
     Scene Picture => Scenes.Figure("gruppe");
 
