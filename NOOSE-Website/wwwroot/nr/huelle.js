@@ -74,19 +74,6 @@
             tick();
         }
 
-        // a choice or a click elsewhere closes
-        var menu = target.closest('.nr details.menu');
-        var chosen = target.closest('.menu div a, .menu div button');
-        // before the menu closes: a dialog remembers this and returns here
-        if (menu && chosen && !chosen.hasAttribute('data-bleibt') && (chosen.tagName === 'BUTTON' || chosen.target === '_blank')) {
-            menu.querySelector('summary').focus();
-        }
-        // a list one takes entries out of stays open
-        var stays = chosen && chosen.hasAttribute('data-bleibt');
-        document.querySelectorAll('.nr details.menu[open]').forEach(function (open) {
-            if (open !== menu || (chosen && !stays)) { open.open = false; }
-        });
-
         if (target.closest('#bereiche')) {
             var list = document.getElementById('register');
             side(!!list && !list.classList.contains('auf'));
@@ -106,10 +93,6 @@
         if (!(target instanceof Element) || !target.closest('.nr')) { return; }
 
         if (event.key === 'Escape') {
-            document.querySelectorAll('.nr details.menu[open]').forEach(function (open) {
-                open.open = false;
-                open.querySelector('summary').focus();
-            });
             var list = document.getElementById('register');
             if (list && list.classList.contains('auf')) {
                 side(false);

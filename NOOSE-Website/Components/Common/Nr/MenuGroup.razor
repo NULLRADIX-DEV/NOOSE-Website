@@ -1,0 +1,18 @@
+@* One group of a long "Mehr" menu; without an entry for this viewer it leaves no trace. *@
+
+<section role="group" aria-label="@Title" class="@(Apart ? "weg" : Long ? "lang" : null)">
+    <h3>@Title</h3>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The longest group; it gets the second column.</summary>
+    [Parameter] public bool Long { get; set; }
+
+    /// <summary>What removes: last, below a line.</summary>
+    [Parameter] public bool Apart { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

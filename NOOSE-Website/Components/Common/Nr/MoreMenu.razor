@@ -1,18 +1,40 @@
-@* The "Mehr" menu; its items are links and buttons, wrapped by the caller where rights apply. *@
+@* The one menu. Its entries are links and buttons, wrapped by the caller where rights apply; an <hr> parts what removes
+   from the rest, MenuGroup gives a long one its headings. A single entry of "Mehr" stands in the line itself. *@
 
-<details class="menu @(Down ? "runter" : null)">
-    <summary aria-label="@Label">@Title</summary>
-    <div>@ChildContent</div>
+<details class="menu @(Down ? "runter" : null)" data-mehr="@(Summary is null && Title == Standard ? "" : null)" @attributes="Attributes">
+    <summary aria-label="@Label" title="@Tip">
+        @if (Summary is null)
+        {
+            @Title
+        }
+        else
+        {
+            @Summary
+        }
+    </summary>
+    @* opened by bedienung.js *@
+    <div id="@PanelId" popover="manual">@ChildContent</div>
 </details>
 
 @code {
-    [Parameter] public string Title { get; set; } = "Mehr";
+    private const string Standard = "Mehr";
+
+    [Parameter] public string Title { get; set; } = Standard;
+
+    /// <summary>Takes the place of the title, e.g. with a count.</summary>
+    [Parameter] public RenderFragment? Summary { get; set; }
 
     /// <summary>Spoken name where several menus share the title.</summary>
     [Parameter] public string? Label { get; set; }
 
-    /// <summary>Opens downwards and to the left, for a menu near the top.</summary>
+    [Parameter] public string? Tip { get; set; }
+
+    /// <summary>Opens downwards and to the left, for a menu near the top or at the end of a row.</summary>
     [Parameter] public bool Down { get; set; }
 
+    [Parameter] public string? PanelId { get; set; }
+
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
 }

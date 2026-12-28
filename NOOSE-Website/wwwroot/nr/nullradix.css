@@ -471,8 +471,6 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
     /* every line of the analysis counts, so they stand closer */
     :where(.nr) .auswertung .knapp.zahlen .eintrag { min-height: 2.625rem; }
 }
-/* logout posts a form that stands beside the menu */
-:where(.nr) .menu.runter > form { display: none; }
 /* a notice under the one sentence of a record */
 :where(.nr) .kern + .lead { margin-top: 0.75rem; }
 /* an open area shows its counts inside */
@@ -487,8 +485,6 @@ html:has(.nr) body { background: none; }
 :where(.nr) #ich .kopfbild img { height: 100%; }
 :where(.nr) .menu div > span { color: var(--mid); font-size: 0.8125rem; }
 :where(.nr) .menu div b, :where(.nr) .leiste summary b { margin-left: 0.4rem; color: var(--near); font-weight: 600; }
-:where(.nr) .menu form button { width: 100%; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); text-align: left; }
-:where(.nr) .menu form button:hover { color: var(--near); }
 :where(.nr) a.suchknopf { text-decoration: none; }
 
 /* urgent line without link */
@@ -608,7 +604,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .brettseite .stand { margin: -1rem 0 1.25rem; }
 :where(.nr) .sichten [aria-pressed="true"] { color: var(--near); }
 :where(.nr) .sichten [aria-pressed="true"] span { font-weight: 740; }
-:where(.nr) .brettseite .brett li .menu div { position: static; width: auto; margin-bottom: 0.5rem; padding: 0 1rem; box-shadow: none; }
 @media screen and (min-width: 56.0625rem) {
     :where(.nr) main:has(.brettseite, .ganzseite:not([hidden])) { display: flex; flex-direction: column; min-height: 100dvh; height: 100dvh; padding-bottom: calc(var(--fuss) + 1rem); }
     :where(.nr) main:has(.brettseite, .ganzseite:not([hidden])) .noose-seite-inhalt { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -754,7 +749,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .folge b { color: inherit; font: 600 0.9375rem/1.35 var(--display); font-variant-numeric: tabular-nums; }
 :where(.nr) .folge .erledigt > button:not([aria-current]) { color: var(--mid); text-decoration: line-through; }
 :where(.nr) .folge .menu summary { min-height: 2.5rem; }
-:where(.nr) .ablauf .menu.runter div { width: 13rem; }
 :where(.nr) .neuer-punkt { display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem; }
 :where(.nr) .neuer-punkt .feld { flex: 1; min-width: 0; min-height: 2.75rem; }
 :where(.nr) .koepfe { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -806,7 +800,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .vortrag h1.mittel { font-size: 2.25rem; hyphens: auto; }
     :where(.nr) .vortrag > .dazu { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
     :where(.nr) .vortrag:has(.menu[open]) > .dazu { overflow: visible; }
-    :where(.nr) .vortrag .menu.runter div { right: auto; left: 0; width: 13rem; }
     :where(.nr) .ganzseite .praesentation-buehne:not(:fullscreen) { width: 100%; max-width: calc((100dvh - var(--head) - var(--fuss) - 14rem) * 16 / 9); margin: 0; }
     :where(.nr) .live .praesentation-buehne:not(:fullscreen) { max-width: calc((100dvh - var(--head) - var(--fuss) - 6rem) * 16 / 9); }
     :where(.nr) .werkbank { display: grid; flex: 1; grid-template-columns: 8.5rem minmax(0, 1fr) 21rem; grid-template-rows: minmax(0, 1fr); gap: 0 1.75rem; min-height: 0; }
@@ -968,8 +961,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .auswahlzeile { position: fixed; z-index: 5; bottom: var(--fuss); left: calc(var(--edge) + var(--rail) + 3rem); display: flex; align-items: center; gap: 0 1.25rem; width: var(--text); padding: 1.75rem 0 0.5rem; background: linear-gradient(transparent, var(--void) 45%); }
 :where(.nr) .auswahlzeile > .menu:first-child { margin-right: auto; }
 :where(.nr) .auswahlzeile > .menu:first-child summary { color: var(--near); font: 640 1.0625rem/1.2 var(--display); }
-:where(.nr) .auswahlzeile > .menu:first-child div { width: 24rem; max-height: 50vh; overflow-y: auto; }
-:where(.nr) .auswahlzeile > .menu:last-child div { right: 0; left: auto; }
+:where(.nr) .auswahlzeile > .menu:first-child > div { width: min(24rem, calc(100vw - 1rem)); }
 :where(.nr) .auswahlzeile .ansicht :is(a, span) { flex: 1; min-width: 0; color: var(--near); text-decoration: none; }
 :where(.nr) .auswahlzeile .ansicht a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
 :where(.nr) .auswahlzeile .ansicht .leise:first-child:last-child, :where(.nr) .auswahlzeile .menu div > span.ansicht .leise { flex: none; text-decoration: underline; }
@@ -985,7 +977,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .leerlauf .suche .feld { min-height: 3.5rem; padding: 0 1.125rem; font-size: 1.25rem; }
     :where(.nr) .leerlauf .suche .knopf { flex: 1; min-height: 3rem; }
     :where(.nr) .suchseite li.mit-mehr { grid-template-columns: minmax(0, 1fr) auto; }
-    :where(.nr) .suchseite .menu.runter div { width: 15rem; }
     :where(.nr) .zeilen li:has(> .wahlpunkt) { display: grid; grid-template-columns: 2rem minmax(0, 1fr); }
     :where(.nr) .wahlpunkt { position: static; order: -1; align-self: start; width: 2.75rem; height: 2.75rem; margin: 0.4rem 0 0 -0.8rem; opacity: 1; }
     :where(.nr) .auswahlzeile { right: var(--edge); left: var(--edge); flex-wrap: wrap; gap: 0 1rem; width: auto; background: var(--void); padding-top: 0.5rem; }
@@ -994,7 +985,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .auswahlzeile > .menu:last-child { order: 1; }
     :where(.nr) .auswahlzeile > button { order: 2; }
     :where(.nr) .auswahlzeile > .knopf { min-height: 2.75rem; padding: 0 1.125rem; }
-    :where(.nr) .auswahlzeile > .menu:first-child div { width: min(24rem, calc(100vw - 2.5rem)); }
     :where(.nr) main:has(.auswahlzeile) { padding-bottom: 13rem; }
 }
 
@@ -1065,7 +1055,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .frageleiste { position: sticky; z-index: 3; bottom: var(--fuss); background: var(--void); }
     :where(.nr) .frageleiste .schreiben { align-items: flex-end; }
     :where(.nr) main:has(.fibi) { padding-bottom: calc(var(--fuss) + 0.5rem); }
-    :where(.nr) .fibi .menu.runter div { width: 15rem; }
     :where(.nr) .beitrag .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); min-height: 2.75rem; }
     :where(.nr) .antwort-fuss .leise, :where(.nr) .nachfragen .leise, :where(.nr) .schrittfolge summary { min-height: 2.75rem; }
 }
@@ -1245,6 +1234,171 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .zeilen li:has(> .zurueck) .wo b { white-space: nowrap; }
     :where(.nr) .ticket-lage { margin-top: 1rem; }
 }
+
+
+/* ---------- shared controls: bedienung.js moves them ---------- */
+/* MudBlazor centres every button and takes the margin of every dialog */
+:where(.nr) dialog { margin: auto; }
+
+/* choices: a closed field, and its open list with rows over the full width */
+:where(.nr) select.feld { padding-right: 2.75rem; overflow: hidden; appearance: none; background: linear-gradient(to bottom left, var(--muted) 50%, transparent 51%) right 1.375rem center / 0.3125rem 0.3125rem no-repeat, linear-gradient(to bottom right, var(--muted) 50%, transparent 51%) right 1.0625rem center / 0.3125rem 0.3125rem no-repeat, var(--surface); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+:where(.nr) select.feld:disabled { color: var(--mid); cursor: default; }
+:where(.nr) .feld option { background: var(--surface); color: var(--near); }
+/* a phone keeps its own list */
+@media (hover: hover) and (pointer: fine) {
+    @supports (appearance: base-select) {
+        :where(.nr) select.feld, :where(.nr) select.feld::picker(select) { appearance: base-select; }
+        :where(.nr) select.feld { display: flex; align-items: center; }
+        :where(.nr) select.feld::picker-icon { display: none; }
+        :where(.nr) select.feld::picker(select) { min-width: anchor-size(self-inline); max-width: min(30rem, calc(100vw - 1rem)); max-height: 21rem; margin-block: 0.375rem; padding: 0.375rem 0; overflow-y: auto; border: 1px solid color-mix(in oklab, var(--near) 28%, transparent); border-radius: 12px; background: var(--surface); box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5); color: var(--muted); font: 400 1rem/1.35 var(--body); scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+        :where(.nr) .feld option { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.4rem 1.125rem 0.4rem 0.75rem; outline: none; background: none; color: var(--muted); white-space: normal; cursor: pointer; }
+        :where(.nr) .feld option:is(:hover, :focus, :checked) { background: none; color: var(--near); }
+        :where(.nr) .feld option:checked { font-weight: 640; }
+        :where(.nr) .feld option:disabled { color: var(--mid); cursor: default; }
+        :where(.nr) .feld option::checkmark { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--near); }
+        :where(.nr) .feld option:focus-visible { text-decoration: underline; text-decoration-color: var(--mid); text-underline-offset: 0.3em; }
+    }
+}
+/* the same list where MudBlazor draws it: its colours come with !important */
+/* the list scrolls, not the frame around it */
+html:has(.nr) .mud-popover:has(.mud-list) { margin-block: 0.375rem; padding: 0; overflow: hidden; }
+html:has(.nr) .mud-popover .mud-list { padding: 0.375rem 0; background: none; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+html:has(.nr) .mud-popover :is(.mud-list-item, .mud-menu-item) { gap: 0.625rem; min-height: 2.75rem; padding: 0.25rem 1.125rem; border-radius: 0; background: none !important; color: var(--muted) !important; }
+html:has(.nr) .mud-popover .mud-list-item:not(:has(.mud-checkbox))::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; margin-left: -0.375rem; border-radius: 50%; }
+html:has(.nr) .mud-popover :is(.mud-list-item, .mud-menu-item):is(:hover, :focus, .mud-selected-item) { color: var(--near) !important; }
+html:has(.nr) .mud-popover .mud-list-item.mud-selected-item::before { background: var(--near); }
+html:has(.nr) .mud-popover .mud-list-item.mud-selected-item :is(.mud-list-item-text, .mud-typography) { font-weight: 640; }
+html:has(.nr) .mud-popover .mud-list-item :is(.mud-typography, .mud-icon-root):not(.mud-text-secondary) { color: inherit !important; }
+/* a field that opens keeps its text calm: typing replaces it, nothing is marked white */
+html:has(.nr) .mud-select input::selection { background: transparent; color: var(--muted); }
+html:has(.nr) .mud-popover .namenzeile { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; width: 100%; }
+html:has(.nr) .mud-popover .namenzeile small { color: var(--mid); font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:has(.nr) .mud-popover .namenzeile.leer { margin: 0; padding: 0.625rem 1.125rem; color: var(--muted); }
+/* picked names, a press takes one out again */
+:where(.nr) .namen { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; }
+:where(.nr) .namen button { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--far); border-radius: 40px; background: none; color: var(--near); font-weight: 560; transition: border-color var(--fast) var(--ease); }
+:where(.nr) .namen button::after { content: ""; flex: none; width: 0.6875rem; height: 0.6875rem; background: linear-gradient(45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%); }
+:where(.nr) .namen button:hover { border-color: var(--near); }
+/* days and clocks */
+html:has(.nr) .mud-picker-popover-paper .mud-picker-toolbar { background: none !important; color: var(--near) !important; }
+html:has(.nr) .mud-picker-calendar-header-switch :is(button, p) { color: var(--near); }
+html:has(.nr) .mud-picker-popover-paper .mud-day-label { color: var(--mid); }
+html:has(.nr) .mud-picker-popover-paper .mud-day { border: 0; background: none; color: var(--muted); }
+html:has(.nr) .mud-picker-popover-paper .mud-day:hover { color: var(--near); }
+html:has(.nr) .mud-picker-popover-paper .mud-day.mud-current { color: var(--near); text-decoration: underline; text-underline-offset: 0.3em; }
+html:has(.nr) .mud-picker-popover-paper .mud-day.mud-selected { background: var(--near); color: var(--void); font-weight: 700; }
+:where(.nr) .reihe > .feld.uhrzeit { flex: 0 0 8rem; }
+:where(.nr) input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+
+/* numbers: less and more at the end of the field */
+:where(.nr) .zahl { position: relative; display: block; }
+:where(.nr) .zahl > input { padding-right: 5.25rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .zahl > button, html:has(.nr) .mud-input-number-control .mud-input-numeric-spin button { position: relative; flex: none; width: 2.25rem; min-width: 0; height: 100%; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: color var(--fast) var(--ease); }
+:where(.nr) .zahl > button { position: absolute; top: 0; right: 0.375rem; bottom: 0; }
+:where(.nr) .zahl > button[data-um="-1"] { right: 2.625rem; }
+:where(.nr) .zahl > button:hover, html:has(.nr) .mud-input-number-control .mud-input-numeric-spin button:hover { background: none; color: var(--near); }
+:where(.nr) .zahl > button:disabled { color: var(--far); cursor: default; }
+:where(.nr) .zahl > button::before, :where(.nr) .zahl > button[data-um="1"]::after, html:has(.nr) .mud-input-numeric-spin button::before, html:has(.nr) .mud-input-numeric-spin button:first-child::after { content: ""; position: absolute; inset: 0; width: 0.875rem; height: 1.5px; margin: auto; border-radius: 1px; background: currentColor; }
+:where(.nr) .zahl > button[data-um="1"]::after, html:has(.nr) .mud-input-numeric-spin button:first-child::after { width: 1.5px; height: 0.875rem; }
+html:has(.nr) .mud-input-number-control .mud-input-numeric-spin { flex-direction: row-reverse; justify-content: flex-start; right: 0.375rem; }
+html:has(.nr) .mud-input-numeric-spin button :is(svg, .mud-icon-root) { display: none; }
+html:has(.nr) .mud-input-number-control .mud-input input { padding-right: 5rem; }
+:where(.nr) .reihe > .zahl { flex: 1 1 12rem; min-width: 0; }
+:where(.nr) .reihe > .zahl.menge { flex: 0 0 8.5rem; }
+@media (pointer: coarse) {
+    :where(.nr) .zahl > input { padding-right: 6.25rem; }
+    :where(.nr) .zahl > button, html:has(.nr) .mud-input-number-control .mud-input-numeric-spin button { width: 2.75rem; }
+    :where(.nr) .zahl > button[data-um="-1"] { right: 3.125rem; }
+    :where(.nr) .reihe > .zahl.menge { flex-basis: 10rem; }
+}
+
+/* menus: a panel above everything, its place comes from the script */
+:where(.nr) .menu:is(.menu, .runter) > div { position: fixed; inset: auto; width: max-content; min-width: 11rem; max-width: min(28rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); margin: 0; padding: 0.5rem 0; overflow-y: auto; overscroll-behavior: contain; color: var(--near); scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .menu > div > *, :where(.nr) .menu > div > section > * { display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; width: 100%; min-height: 2.5rem; margin: 0; padding: 0 1.25rem; border: 0; background: none; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; text-align: left; text-decoration: none; }
+:where(.nr) .menu > div > :is(a, button), :where(.nr) .menu > div > section > :is(a, button) { white-space: nowrap; transition: color var(--fast) var(--ease); }
+:where(.nr) .menu > div > :is(a, button):is(:hover, :focus-visible), :where(.nr) .menu > div > section > :is(a, button):is(:hover, :focus-visible) { color: var(--near); }
+:where(.nr) .menu > div :is(a, button):focus-visible { outline-offset: -3px; }
+:where(.nr) .menu > div :is(a, button)[aria-pressed="true"] { color: var(--near); font-weight: 640; }
+:where(.nr) .menu > div > button:disabled, :where(.nr) .menu > div > section > button:disabled { color: var(--mid); cursor: default; }
+:where(.nr) .menu > div > h3, :where(.nr) .menu > div > section > h3 { min-height: 0; padding-block: 0.5rem 0.2rem; font: 600 0.7rem/1.4 var(--label); letter-spacing: 0.2em; text-transform: uppercase; color: var(--mid); }
+/* what a viewer has no entry for leaves no gap, no line and no heading */
+:where(.nr) .menu > div > section { display: block; min-height: 0; padding: 0; }
+:where(.nr) .menu > div > section + section { margin-top: 0.5rem; }
+:where(.nr) .menu > div > section:not(:has(a, button)), :where(.nr) .menu > div > hr, :where(.nr) .menu > div > h3:not(:has(+ :is(a, button))), :where(.nr) .menu:not(:has(> div :is(a, button, p, span))) { display: none; }
+/* the line runs below the whole row, however wide its action is */
+:where(.nr) li.mit-mehr { border-bottom: 1px solid var(--line); transition: border-color var(--fast) var(--ease); }
+:where(.nr) li.mit-mehr > .eintrag { border-bottom: 0; }
+:where(.nr) li.mit-mehr:has(> .aktiv) { border-color: var(--near); }
+:where(.nr) li.mit-mehr:not(:has(> .menu > div :is(a, button))) { column-gap: 0; }
+:where(.nr) .menu > div > :is(a, button, span) ~ hr:has(+ :is(a, button)) { display: block; min-height: 1px; height: 1px; margin: 0.5rem 0; padding: 0; background: var(--line); }
+/* a long one shows all of it at once: two columns, what removes below both */
+@media (min-width: 40rem) {
+    :where(.nr) .menu > div:has(> section.weg) { display: grid; grid-template-columns: auto auto; align-items: start; max-width: calc(100vw - 1rem); }
+    :where(.nr) .menu > div:not(:popover-open):has(> section.weg) { display: none; }
+    :where(.nr) .menu > div:has(> section.weg) > :is(span, .weg) { grid-column: 1 / -1; }
+    :where(.nr) .menu > div:has(> section.weg) > section { grid-column: 1; margin-top: 0; padding-bottom: 0.5rem; }
+    :where(.nr) .menu > div:has(> section.weg) > section.lang { grid-column: 2; grid-row: 2 / span 2; }
+    :where(.nr) .menu > div > section.weg:has(a, button) { display: flex; flex-wrap: wrap; }
+    :where(.nr) .menu > div > section.weg > h3 { flex: 0 0 100%; }
+    :where(.nr) .menu > div > section.weg > :is(a, button) { width: auto; }
+}
+:where(.nr) .menu > div > section.weg { border-top: 1px solid var(--line); padding-top: 0.25rem; }
+/* one single action needs no menu: it stands in the line itself */
+@supports selector(::details-content) {
+    :where(.nr) .menu[data-mehr]:has(> div > :is(a, button)):not(:has(> div > :is(a, button) ~ :is(a, button), > div > :is(section, span, p, h3))) {
+        > summary { display: none; }
+        &::details-content { content-visibility: visible; }
+        > div { display: block; position: static; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+        > div > :is(a, button) { width: auto; min-height: 2.75rem; padding: 0; font-size: inherit; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+    }
+}
+@media (pointer: coarse) { :where(.nr) .menu > div > :is(a, button), :where(.nr) .menu > div > section > :is(a, button) { min-height: 2.75rem; } }
+/* wider panels with more than words in them */
+:where(.nr) .menu > div:is(#ich, #neues) { width: 20rem; }
+:where(.nr) .menu > div:is(#neues, #favoriten) > :is(a, button) { white-space: normal; }
+:where(.nr) .menu > div#neues > :is(a, button) { padding-block: 0.4rem; }
+
+/* sliders: the line, the part behind, the grip under the finger */
+:where(.nr) .regler { --rand: 14px; touch-action: none; }
+:where(.nr) .regler::-webkit-slider-thumb { width: 1.5rem; height: 1.5rem; }
+:where(.nr) .regler::-moz-range-thumb { width: 1.5rem; height: 1.5rem; }
+:where(.nr) .regler[data-fein] { --ort: 0; --griff: 11px; --mitte: calc(var(--rand) + var(--ort) * (100% - 2 * var(--rand))); background: radial-gradient(circle at var(--mitte) 50%, var(--near) var(--griff), var(--void) calc(var(--griff) + 1px), var(--void) calc(var(--griff) + 4px), transparent calc(var(--griff) + 5px)), linear-gradient(var(--near), var(--near)) 0 50% / var(--mitte) 2px no-repeat, linear-gradient(var(--far), var(--far)) 0 50% / 100% 2px no-repeat; cursor: grab; }
+:where(.nr) .regler[data-fein]:hover { --griff: 12px; }
+:where(.nr) .regler[data-zieht] { --griff: 13px; cursor: grabbing; }
+:where(.nr) .regler[data-fein]::-webkit-slider-thumb { opacity: 0; }
+:where(.nr) .regler[data-fein]::-moz-range-thumb { opacity: 0; }
+:where(.nr) .regler:focus-visible { outline-offset: 0; }
+
+/* names on the stage: no box, the swarm keeps clear of them */
+:where(.nr) .lab, :where(.nr) .lab.mitte, :where(.nr) .lab.wert.aktiv, :where(.nr) .lab.schwelle, :where(.nr) .lab.wort { background: none; }
+/* the net draws its lines itself, there the ground colour keeps them apart */
+:where(.nr) :is(.lab.knoten, .lab.wort) { text-shadow: 0 0 3px var(--void), 0 0 3px var(--void), 0 0 6px var(--void); }
+:where(.nr) .lab.aktiv:not(.wert) { background: none; color: var(--near); font-weight: 740; }
+:where(.nr) #labels:has(.aktiv:not(.wert)) .lab:not(.aktiv, .wert, .tipp) { color: var(--muted); }
+
+/* side list: one line for each entry, what filters closer stands apart */
+:where(.nr) #register li :is(a, button) { white-space: nowrap; }
+@media (min-width: 75.0625rem) { :where(.nr) #register { width: calc(var(--rail) + 1.5rem); } }
+:where(.nr) #register li :is(a, button) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.nr) #register .wahl.genauer { margin-top: 1.75rem; }
+:where(.nr) #register .genauer button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--far); border-radius: 40px; background: none; color: var(--near); font-size: 0.9375rem; white-space: nowrap; transition: border-color var(--fast) var(--ease); }
+:where(.nr) #register .genauer button:hover { border-color: var(--near); }
+:where(.nr) #register .genauer b { color: var(--near); font-weight: 640; }
+@media (max-width: 56rem) { :where(.nr) #register .genauer button { min-height: 2.75rem; } }
+
+/* quick search: the globe above its field, all of it in the middle */
+:where(.nr) #sprung { width: min(44rem, calc(100vw - 2rem)); height: min(44rem, calc(100dvh - 3rem)); max-height: none; margin: auto; }
+:where(.nr) #sprung[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+:where(.nr) #sprung canvas { display: block; width: 100%; height: 13rem; }
+:where(.nr) #sprung-q { text-align: center; }
+:where(.nr) #sprung-liste { max-height: none; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+@media (max-width: 56rem) {
+    :where(.nr) #sprung { width: calc(100vw - 1rem); height: calc(100dvh - 1rem); }
+    :where(.nr) #sprung canvas { height: 7.5rem; }
+    :where(.nr) #sprung-q { padding: 1rem; font-size: 1.125rem; }
+}
+/* the keyboard of a phone leaves no room for it */
+@media (max-height: 34rem) { :where(.nr) #sprung canvas { display: none; } }
 
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
