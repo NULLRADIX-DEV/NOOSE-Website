@@ -1,143 +1,114 @@
 @page "/brett/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Organisations
 @inject IAnnouncementService BoardService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
-<PageTitle>@(_detail?.Row.Title ?? "Ankündigung") · FIB</PageTitle>
+<PageTitle>@(_detail?.Row.Title ?? "Aushang") · FIB</PageTitle>
+
+<RecordSide Links="Links" Active="@(Receipts ? NoticeRules.Receipts : OrgSections.Overview)" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_detail is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Ankündigung nicht gefunden oder für dich nicht sichtbar.
-        <MudButton Href="/brett" Variant="Variant.Text" Color="Color.Primary" Class="ml-2">Zum Brett</MudButton>
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Aushang nicht gefunden oder für dich nicht sichtbar.</p>
+        <p class="weiter"><a href="@NoticeRules.Address">Zum Brett</a></p>
+    </section>
+}
+else if (Receipts)
+{
+    <SectionPage Key="@NoticeRules.Receipts" Name="Bestätigungen" Heading="Wer hat es gelesen?" Scene="@Scenes.Figure("unterschrift")"
+                 Lead="@($"{NoticeRules.Share(_detail.Row)}. {NoticeRules.Deadline(_detail.Row.AcknowledgmentDueAt, DateTime.UtcNow)}")">
+        <EntryList Items="NoticeRules.ReceiptEntries(_detail.Acknowledgments)" Empty="Niemand muss diesen Aushang bestätigen." />
+    </SectionPage>
 }
 else
 {
-    var z = _detail.Row;
-    @* hand-built record bar (h5 title with its markers, no PageHeader form; the desktop keeps its look). Below 960px
-       it wraps, print and delete move into the ⋮ menu, each entry behind its button's check. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/brett" aria-label="Zurück" />
-        @if (z.Important)
-        {
-            <MudIcon Icon="@Icons.Material.Filled.Star" Color="Color.Warning" />
-        }
-        <MudText Typo="Typo.h5">@z.Title</MudText>
-        @if (z.AsBroadcast)
-        {
-            <MudTooltip Text="Als Broadcast in die Glocke gesendet">
-                <MudIcon Icon="@Icons.Material.Filled.Campaign" Color="Color.Primary" />
-            </MudTooltip>
-        }
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/brett/{Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
-        </div>
-        @if (z.MayManage)
-        {
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/brett/{z.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-                <div class="d-contents noose-schmal-aus">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-                </div>
-            </AuthorizeView>
-        }
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/brett/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-            @if (z.MayManage)
+    var row = _detail.Row;
+    <section class="kapitel seite" data-k="0" data-szene="@NoticeRules.Picture(row).ToAttribute()">
+        <article class="lesen aushang">
+            <h1 class="mittel">@row.Title</h1>
+            <p class="stand">
+                @if (row.Important)
+                {
+                    <span class="alarm">Wichtig</span>
+                }
+                Am @MonthWords.Moment(row.CreatedAt) von @(row.CreatorCodename ?? "System"), für: @NoticeRules.Audience(row).@(row.AsBroadcast ? " Ging auch in die Glocke." : null)
+            </p>
+            @if (string.IsNullOrWhiteSpace(row.Content))
             {
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreibMenu">
-                    <MudDivider />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                <p class="muted">Kein Text erfasst.</p>
+            }
+            else
+            {
+                <RichHtml Html="@row.Content" />
+            }
+        </article>
+        <div class="taten">
+            @if (row.MustAcknowledge)
+            {
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                    <button type="button" class="knopf" disabled="@_saves" @onclick="AcknowledgeAsync">Kenntnis nehmen</button>
+                    @if (row.AcknowledgmentDueAt is { } due)
+                    {
+                        <span class="muted">
+                            @(AcknowledgmentRules.IsOverdue(due, DateTime.UtcNow)
+                                ? $"Die Frist ist am {MonthWords.Moment(due)} abgelaufen."
+                                : $"Bitte bis {MonthWords.Moment(due)}.")
+                        </span>
+                    }
                 </AuthorizeView>
             }
-        </HeaderMenu>
-    </MudStack>
-
-    <MudGrid>
-        <MudItem xs="12" md="@(ShowAcknowledgmentPanel ? 8 : 12)">
-            <MudPaper Class="pa-4" Elevation="2">
-                <MudStack Spacing="3">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                        <AnnouncementAudienceChip Audience="z.Audience" Display="@z.TargetDisplay" />
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @z.CaseNumber · @z.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(z.CreatorCodename ?? "System")
-                        </MudText>
-                    </MudStack>
-
-                    @if (!string.IsNullOrWhiteSpace(z.Content))
-                    {
-                        <RichHtml Html="@z.Content" />
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Inhalt erfasst.</MudText>
-                    }
-
-                    @if (z.AcknowledgmentRequired)
-                    {
-                        @if (z.MustAcknowledge)
-                        {
-                            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                                <div>
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.DoneOutline" OnClick="AcknowledgeAsync">Kenntnis nehmen</MudButton>
-                                    @if (z.AcknowledgmentDueAt is { } due)
-                                    {
-                                        <MudText Typo="Typo.caption" Class="@(AcknowledgmentRules.IsOverdue(due, DateTime.UtcNow) ? "mud-warning-text d-block mt-1" : "mud-text-secondary d-block mt-1")">
-                                            @(AcknowledgmentRules.IsOverdue(due, DateTime.UtcNow)
-                                                ? $"Die Frist ist am {due.ToLocalTime():dd.MM.yyyy HH:mm} abgelaufen."
-                                                : $"Bitte bis {due.ToLocalTime():dd.MM.yyyy HH:mm} quittieren.")
-                                        </MudText>
-                                    }
-                                </div>
-                            </AuthorizeView>
-                        }
-                        else if (z.AlreadyAcknowledged)
-                        {
-                            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">Du hast diese Ankündigung quittiert.</MudAlert>
-                        }
-                    }
-                </MudStack>
-            </MudPaper>
-        </MudItem>
-
-        @if (ShowAcknowledgmentPanel)
-        {
-            <MudItem xs="12" md="4">
-                <MudPaper Class="pa-4" Elevation="2">
-                    <AcknowledgmentPanel Acknowledgments="_detail.Acknowledgments" DueAt="_detail.Row.AcknowledgmentDueAt" />
-                </MudPaper>
-            </MudItem>
-        }
-    </MudGrid>
+            else if (row.AlreadyAcknowledged)
+            {
+                <span class="muted" role="status">Du hast diesen Aushang bestätigt.</span>
+            }
+            <MoreMenu>
+                <span>Aktenzeichen @row.CaseNumber</span>
+                <a href="@($"{NoticeRules.AddressOf(row.Id)}/druck")" target="_blank">Druckansicht</a>
+                @if (row.MayManage)
+                {
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="pflege">
+                        <a href="@($"{NoticeRules.AddressOf(row.Id)}/bearbeiten")">Bearbeiten</a>
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    </AuthorizeView>
+                }
+            </MoreMenu>
+        </div>
+    </section>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
+    private bool _saves;
     private AnnouncementView? _detail;
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
 
-    private bool ShowAcknowledgmentPanel => _detail is { Row.MayManage: true, Row.AcknowledgmentRequired: true };
+    private IReadOnlyList<SectionLink> Links => _detail is { } detail ? NoticeRules.Sections(detail.Row) : [];
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-    }
+    // only where the side list offers it
+    private bool Receipts => Tab == NoticeRules.Receipts && Links.Any(l => l.Slug == NoticeRules.Receipts);
+
+    private IReadOnlyDictionary<string, int> Counts => _detail is { } detail
+        ? new Dictionary<string, int> { [NoticeRules.Receipts] = detail.Row.AcknowledgedCount }
+        : new Dictionary<string, int>();
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -159,6 +130,11 @@ else
 
     private async Task AcknowledgeAsync()
     {
+        if (_saves)
+        {
+            return;
+        }
+        _saves = true;
         try
         {
             await BoardService.AcknowledgeAsync(Id, _user);
@@ -169,12 +145,16 @@ else
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+        finally
+        {
+            _saves = false;
+        }
     }
 
     private async Task DeleteAsync()
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Ankündigung löschen?",
-            "Die Ankündigung wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.");
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Aushang löschen?",
+            "Der Aushang wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.");
         if (!ok)
         {
             return;
@@ -182,8 +162,8 @@ else
         try
         {
             await BoardService.DeleteAsync(Id, _user);
-            Snackbar.Add("Ankündigung in den Papierkorb verschoben.", Severity.Success);
-            Nav.NavigateTo("/brett");
+            Snackbar.Add("Aushang in den Papierkorb verschoben.", Severity.Success);
+            Nav.NavigateTo(NoticeRules.Address);
         }
         catch (Exception ex)
         {

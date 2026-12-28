@@ -1,131 +1,73 @@
 @page "/brett"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Lists
 @inject IAnnouncementService BoardService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject IMentionService Mentions
 
 <PageTitle>Schwarzes Brett · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Campaign" Title="Schwarzes Brett"
-            Subtitle="Ankündigungen und Broadcasts. Jeder aktive Agent kann eine Notiz posten, gezielte Broadcasts, Glocken-Push und Quittierungen sind der Führung vorbehalten.">
-    <Actions>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/brett/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Ankündigung</MudButton>
-        </AuthorizeView>
-    </Actions>
-    <MoreActions>
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=brett" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <AuthorizeView Policy="@Policies.Leadership" Context="fuehrungMenu">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=brett">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-</PageHeader>
-
-<PageSwitch Current="brett" />
-
-@if (_load)
+@if (_kind is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_rows.Count == 0)
-{
-    <EmptyState Icon="@Icons.Material.Filled.Campaign" Title="Das Brett ist leer"
-                Text="Noch keine Ankündigungen. Neue Einträge erscheinen hier für alle, die sie sehen dürfen." />
+    <ListLoading />
 }
 else
 {
-    @if (_overdue.Count > 0)
-    {
-        <OverdueAcknowledgmentsPanel Items="_overdue" />
-    }
-
-    <nav class="noose-filterpillen mb-3" aria-label="Filter">
-        @foreach (var f in Filters)
-        {
-            var count = _rows.Count(f.Match);
-            if (f.Key is not null && count == 0)
-            {
-                continue;
-            }
-            <button type="button" class="@(_filter == f.Key ? "ist-aktiv" : null)" aria-pressed="@(_filter == f.Key ? "true" : "false")"
-                    @onclick="@(() => FilterAsync(f.Key))">
-                <MudIcon Icon="@f.Icon" Size="Size.Small" />@f.Label<span>@count</span>
-            </button>
-        }
-    </nav>
-
-    var shown = _rows.Where(Active.Match).ToList();
-    @if (shown.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nichts in diesem Filter.</MudText>
-    }
-    <div class="noose-karte-stapel">
-        @foreach (var row in shown)
-        {
-            <AnnouncementCard @key="row.Id" Row="row" OnAcknowledge="@(() => AcknowledgeAsync(row))" />
-        }
-    </div>
+    <RecordListPage TRow="NoticeItem" TFilter="NoticeFilter" TExtras="NoticeItem" Kind="_kind" Title="Was gibt es Neues?"
+                    Placeholder="Titel, Verfasser oder Aktenzeichen" FirstText="Neue Aushänge erscheinen hier für alle, die sie sehen dürfen.">
+        <Lead>@NoticeRules.Sentence(_items, DateTime.UtcNow)</Lead>
+        <Actions Context="list">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <a class="knopf zwei" href="/brett/neu">Neuer Aushang</a>
+            </AuthorizeView>
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <MoreMenu Down="true">
+                    <a href="/papierkorb?tab=brett">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _load = true;
-    private ClaimsPrincipal _user = default!;
-    private List<AnnouncementRow> _rows = new();
-    private List<OverdueAcknowledgment> _overdue = new();
-    private string? _filter;
-
-    private sealed record BoardFilter(string? Key, string Label, string Icon, Func<AnnouncementRow, bool> Match);
-
-    private static readonly BoardFilter[] Filters =
-    [
-        new(null, "Alle", Icons.Material.Filled.ViewAgenda, _ => true),
-        new("offen", "Zu quittieren", Icons.Material.Filled.PendingActions, r => r.MustAcknowledge),
-        new("wichtig", "Wichtig", Icons.Material.Filled.Star, r => r.Important),
-        new("broadcast", "Broadcasts", Icons.Material.Filled.Campaign, r => r.AsBroadcast),
-    ];
-
-    private BoardFilter Active => Filters.FirstOrDefault(f => f.Key == _filter) ?? Filters[0];
-
-    private async Task FilterAsync(string? key)
-    {
-        _filter = key;
-        await QueryState.WriteAsync(JS, Nav, ("filter", key));
-    }
+    private MemoryListKind<NoticeItem, NoticeFilter>? _kind;
+    private List<NoticeItem> _items = [];
+    // texts of the rows shown, as this viewer reads them
+    private readonly Dictionary<string, string?> _texts = new(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync()
     {
-        _user = (await AuthStateTask).User;
-        var asked = QueryState.Read(Nav, "filter");
-        _filter = Filters.Any(f => f.Key == asked) ? asked : null;
-        await LoadAsync();
+        var user = (await AuthStateTask).User;
+        _items = NoticeRules.Items(await BoardService.GetBoardAsync(user), await BoardService.GetOverdueAcknowledgmentsAsync(user));
+        _kind = new MemoryListKind<NoticeItem, NoticeFilter>
+        {
+            EntityType = nameof(Announcement),
+            Plural = "Aushänge",
+            NoneFound = "Dazu hängt nichts am Brett",
+            Orders = NoticeRules.Orders,
+            Everything = new(),
+            Presets = NoticeRules.Presets(_items.Any(i => i.Owing.Count > 0)),
+            Pairs = filter => [("filter", NoticeRules.KeyOf(filter))],
+            Read = query => NoticeRules.Read(QueryState.Read(query, "filter")),
+            Source = (filter, search, order, _) => Task.FromResult(
+                NoticeRules.Ordered(_items.Where(i => NoticeRules.Matches(i, filter, search)), order)),
+            Prepare = PrepareAsync,
+            Counts = () => Task.FromResult(CountsOf()),
+            Id = item => item.Row.Id,
+            View = (item, order) => NoticeRules.View(item, order, _texts.GetValueOrDefault(item.Row.Id), DateTime.UtcNow),
+        };
     }
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        _rows = await BoardService.GetBoardAsync(_user);
-        _overdue = await BoardService.GetOverdueAcknowledgmentsAsync(_user);
-        _load = false;
-    }
+    private IReadOnlyDictionary<string, int> CountsOf()
+        => NoticeRules.Presets(true).ToDictionary(p => p.Key, p => _items.Count(i => NoticeRules.Matches(i, p.Filter, null)), StringComparer.Ordinal);
 
-    private async Task AcknowledgeAsync(AnnouncementRow row)
+    private async Task PrepareAsync(IReadOnlyList<NoticeItem> page, ViewerScope scope, CancellationToken cancellationToken)
     {
-        try
+        var texts = await MentionWords.ReadAsync(Mentions, page.Select(i => (string?)i.Row.Content).ToList(), scope, cancellationToken);
+        for (var i = 0; i < page.Count; i++)
         {
-            await BoardService.AcknowledgeAsync(row.Id, _user);
-            Snackbar.Add("Kenntnis genommen.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _texts[page[i].Row.Id] = texts[i];
         }
     }
 }
