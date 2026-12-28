@@ -1261,7 +1261,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 }
 /* the same list where MudBlazor draws it: its colours come with !important */
 /* the list scrolls, not the frame around it */
-html:has(.nr) .mud-popover:has(.mud-list) { margin-block: 0.375rem; padding: 0; overflow: hidden; }
+html:has(.nr) .mud-popover:has(.mud-list) { margin-block: 0.375rem; padding: 0; overflow: hidden !important; }
 html:has(.nr) .mud-popover .mud-list { padding: 0.375rem 0; background: none; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
 html:has(.nr) .mud-popover :is(.mud-list-item, .mud-menu-item) { gap: 0.625rem; min-height: 2.75rem; padding: 0.25rem 1.125rem; border-radius: 0; background: none !important; color: var(--muted) !important; }
 html:has(.nr) .mud-popover .mud-list-item:not(:has(.mud-checkbox))::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; margin-left: -0.375rem; border-radius: 50%; }
