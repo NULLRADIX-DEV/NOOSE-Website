@@ -12,8 +12,8 @@ const ease = t => t * t * (3 - 2 * t);
 // brightness of part k while one is chosen
 const lit = (current, k, all = 0.8, rest = 0.2) => current < 0 ? all : k === current ? 1 : rest;
 
-// the short version stands below the picture, phones have none
-const room = (w, h) => h < 420 ? { l: 18, r: w - 18, t: 44, b: h - 26, foot: 12, low: true } : { l: 26, r: w - 30, t: 70, b: h - 165, foot: 22, low: false };
+// the short version stands below the picture and takes more lines where it is narrow, phones have none
+const room = (w, h) => h < 420 ? { l: 18, r: w - 18, t: 44, b: h - 26, foot: 12, low: true } : { l: 26, r: w - 30, t: 70, b: h - (w < 540 ? 200 : 165), foot: 22, low: false };
 
 function disc(out, cx, cy, r, count, light, size = 1.6) {
     for (let i = 0; i < count; i++) {
@@ -229,6 +229,8 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
     const max = Math.max(1, ...totals);
     const shown = current < 0 ? totals : reihen[current][1];
     const best = shown.indexOf(Math.max(...shown));
+    const [least, dry] = [Math.min(...shown), shown.indexOf(Math.min(...shown))];
+    const named = last > 2 && shown[best] > least;
     const at = (values, u) => {
         const p = clamp(u, 0, 1) * last;
         const i = Math.min(Math.floor(p), Math.max(0, last - 1));
@@ -238,7 +240,7 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
         const box = room(w, h);
         const [high, middle] = [(box.b - box.t) * 0.72, (box.t + box.b) / 2 + (box.low ? 8 : 0)];
         const bend = u => Math.sin(u * 5.2 + 0.7) * (box.b - box.t) * 0.09;
-        const half = u => (at(totals, u) / max * (high - 10) + 10) / 2;
+        const half = u => (at(totals, u) / max * (high - 3) + 3) / 2;
         return { box, middle, bend, half, x: u => mix(box.l, box.r, u) };
     };
     const shades = [0.95, 0.36, 0.65, 0.24, 0.8, 0.3, 0.5];
@@ -275,7 +277,11 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
             const { box, middle, bend, half, x } = plan(w, h);
             const u = best / Math.max(1, last);
             const foot = Math.min(box.b, middle + (box.b - box.t) * 0.46);
-            return [[clamp(x(u), box.l + 44, box.r - 44), middle + bend(u) - half(u)], [box.l, foot], [box.r, foot]];
+            const low = dry / Math.max(1, last);
+            // clear of the banks beside it
+            const bank = Math.max(...[-2, -1, 0, 1, 2].map(k => clamp(low + k * 22 / (box.r - box.l), 0, 1)).map(v => middle + bend(v) + half(v)));
+            return [[clamp(x(u), box.l + 44, box.r - 44), middle + bend(u) - half(u)], [box.l, foot], [box.r, foot],
+                [clamp(x(low), box.l + 44, box.r - 44), Math.min(bank, foot - 40)]];
         },
         zeiger(x, y, w, h) {
             const { box, middle, bend, half } = plan(w, h);
@@ -293,21 +299,36 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
             return reihen.findIndex(r => (v -= at(r[1], u) / total) <= 0);
         },
     }, 'fluss', [{ side: 'o wert gross', value: `${zahl(shown[best])}${einheit}`, text: stufen[best] },
-        { side: 'anfang', text: stufen[0] }, { side: 'schluss', text: stufen[last] }]];
+        { side: 'anfang', text: stufen[0] }, { side: 'schluss', text: stufen[last] },
+        named ? { side: 'u wert', value: `${zahl(least)}${einheit}`, text: stufen[dry] } : { side: 'still', text: '' }]];
 }
 
-/* ---------- hours: a tower per day, its lit windows are the hours of work ---------- */
-// spalten: days or agents; werte: 24 figures each
+/* ---------- hours: a pillar per day, wide and bright where much happens ---------- */
+// what "much" and "little" look like, the figures behind it come from the page
+const little = (out, x, y) => { for (let i = 0; i < 4; i++) out.push([x + 14, y + (i - 1.5) * 4, 0.34, 2]); };
+const much = (out, x, y) => { for (let i = 0; i < 32; i++) out.push([x + (i % 8) * 4, y + (Math.floor(i / 8) - 1.5) * 4, 1, 2.2]); };
+// below each other where one line is too short
+const signs = (w, low) => low ? [[18, 12], [18, 32]] : w < 640 ? [[66, 20], [66, 42]] : [[66, 30], [306, 30]];
+const extremes = (hoch, tief) => [{ side: 'anfang', text: tief ?? 'wenig' }, { side: 'anfang', text: hoch ?? 'viel' }];
+
+// spalten: days or agents; werte: 24 figures each; hoch, tief: the strongest and the weakest in words
 // at.cube holds columns and figures when every row of a long list shares them
-function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, einheit = '', ...own }, at) {
+function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, einzeln = false, einheit = '', hoch, tief, ...own }, at) {
     const { spalten, werte } = vorrat ? stock(at, { spalten: [''], werte: [Array(24).fill(0)] }) : own;
     const max = peak(werte.flat());
+    const totals = werte.map(sum);
+    const counted = !einzeln && spalten.length < 9;
+    const [most, least] = [totals.indexOf(Math.max(...totals)), totals.indexOf(Math.min(...totals))];
+    const top = werte.flatMap((day, c) => day.map((n, hour) => [n, c, hour])).reduce((a, b) => b[0] > a[0] ? b : a);
     const plan = (w, h) => {
         const box = room(w, h);
         const flat = box.low;
-        const [l, t] = [box.l + (flat ? 26 : 40), box.t + (flat ? -8 : 6)];
-        const [cw, ch] = flat ? [(box.r - l) / 24, (box.b - t) / spalten.length] : [(box.r - l) / spalten.length, (box.b - t) / 24];
-        return { flat, l, t, cw, ch, r: Math.min(cw, ch, 26) * 0.47, spot: (c, hour) => flat ? [l + (hour + 0.5) * cw, t + (c + 0.5) * ch] : [l + (c + 0.5) * cw, t + (hour + 0.5) * ch] };
+        const [l, t] = [box.l + (flat ? 26 : 40), box.t + (flat ? 0 : 34)];
+        const r = box.r - (flat && counted ? 40 : 0);
+        const [cw, ch] = flat ? [(r - l) / 24, (box.b - t) / spalten.length] : [(r - l) / spalten.length, (box.b - t) / 24];
+        // full length of a bar, from zero
+        const [wide, high] = flat ? [cw * 0.8, ch * 0.86] : [Math.min(cw * 0.9, 150), ch * 0.78];
+        return { flat, l, r, t, cw, ch, wide, high, spot: (c, hour) => flat ? [l + (hour + 0.5) * cw, t + (c + 0.5) * ch] : [l + (c + 0.5) * cw, t + (hour + 0.5) * ch] };
     };
     const cell = (x, y, w, h) => {
         const { flat, l, t, cw, ch } = plan(w, h);
@@ -315,48 +336,65 @@ function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, ein
         const [c, hour] = flat ? [b, a] : [a, b];
         return c >= 0 && c < spalten.length && hour >= 0 && hour < 24 ? [c, hour] : null;
     };
+    const share = n => Math.min(1, n / max);
     return [{
         kind: 'statistik', current,
         punkte(w, h) {
-            const { r, cw, ch, spot } = plan(w, h);
+            const { flat, wide, high, spot } = plan(w, h);
             const out = [];
-            const gap = Math.max(2.6, Math.sqrt(Math.min(cw * 0.74, 60) * ch * 0.7 / Math.min(26, 6000 / spalten.length / 24)));
-            const [across, down] = [Math.max(1, Math.floor(Math.min(cw * 0.74, 60) / gap)), Math.max(1, Math.floor(ch * 0.72 / gap))];
+            const gap = Math.max(3, Math.sqrt(sum(werte.flat().map(share)) * wide * high / 5200));
+            const size = Math.min(2.6, gap * 0.62);
             werte.forEach((day, c) => day.forEach((n, hour) => {
                 const [x, y] = spot(c, hour);
-                const light = lit(current, c, 0.95, 0.2) * (stunde >= 0 && c === current && hour !== stunde ? 0.45 : 1);
-                if (!n) return void out.push([x, y, current === c ? 0.3 : 0.16, 2]);
-                const v = Math.min(1, Math.sqrt(n / max));
-                // a lit window, wider the more light burns
-                const cols = Math.max(1, Math.round(across * (0.3 + 0.7 * v)));
-                for (let i = 0; i < cols * down; i++) out.push([x + (i % cols - (cols - 1) / 2) * gap, y + (Math.floor(i / cols) - (down - 1) / 2) * gap, light * (0.25 + 0.75 * v), Math.min(2.2, gap * 0.6)]);
-                if (hour === stunde && c === current) for (let i = 0; i < 60; i++) out.push([x + Math.cos(i / 60 * TAU) * (r + 5), y + Math.sin(i / 60 * TAU) * (r + 5), 1, 1.6]);
+                const light = lit(current, c, 1, 0.24) * (stunde >= 0 && c === current && hour !== stunde ? 0.45 : 1);
+                if (!n) return void out.push([x, flat ? y + high / 2 : y, current === c ? 0.3 : 0.14, 1.8]);
+                const v = share(n);
+                // length and light grow alike
+                const [cols, rows] = flat ? [Math.max(1, Math.round(wide / gap)), Math.max(1, Math.round(high * v / gap))]
+                    : [Math.max(1, Math.round(wide * v / gap)), Math.max(1, Math.round(high / gap))];
+                for (let i = 0; i < cols * rows; i++) {
+                    const [a, b] = [(i % cols - (cols - 1) / 2) * gap, Math.floor(i / cols)];
+                    out.push([x + a, flat ? y + high / 2 - b * gap : y + (b - (rows - 1) / 2) * gap, light * (0.24 + 0.76 * v), size]);
+                }
+                const marked = stunde >= 0 ? c === current && hour === stunde : current < 0 && top[0] === n && top[1] === c && top[2] === hour;
+                if (marked) for (let i = 0; i < 90; i++) {
+                    const [a, b] = flat ? [cols * gap / 2 + 4, high / 2 + 4] : [wide * v / 2 + 7, high / 2 + 5];
+                    const [cos, sin] = [Math.cos(i / 90 * TAU), Math.sin(i / 90 * TAU)];
+                    out.push([x + clamp(cos * 1.5, -1, 1) * a, y + clamp(sin * 1.5, -1, 1) * b, 1, 1.5]);
+                }
             }));
+            const [low, top2] = signs(w, flat);
+            little(out, ...low);
+            much(out, ...top2);
             return out;
         },
         orte(w, h) {
-            const { flat, l, t, spot } = plan(w, h);
-            const names = spalten.map((_, c) => flat ? [l - 14, spot(c, 0)[1]] : [spot(c, 0)[0], t - 14]);
-            return [...names, ...[0, 6, 12, 18].map(hour => flat ? [spot(0, hour)[0], h - 8] : [l - 22, spot(0, hour)[1]])];
+            const { flat, l, r, t, spot } = plan(w, h);
+            const names = spalten.map((_, c) => flat ? [l - 14, spot(c, 0)[1]] : [spot(c, 0)[0], t - (counted ? 36 : 14)]);
+            const sums = counted ? spalten.map((_, c) => flat ? [r + 20, spot(c, 0)[1]] : [spot(c, 0)[0], t - 14]) : [];
+            const ends = signs(w, flat).map(([x, y]) => [x + 40, y]);
+            return [...names, ...[0, 6, 12, 18].map(hour => flat ? [spot(0, hour)[0], h - 8] : [l - 22, spot(0, hour)[1]]), ...ends, ...sums];
         },
         treffer: (x, y, w, h) => cell(x, y, w, h)?.[0] ?? -1,
         zeiger(x, y, w, h) {
             const lamp = cell(x, y, w, h);
             if (!lamp) return null;
-            const { r, spot } = plan(w, h);
+            const { high, spot } = plan(w, h);
             const [px, py] = spot(...lamp);
-            return [px, py - r, `${zahl(werte[lamp[0]][lamp[1]])}${einheit}`, `${spalten[lamp[0]]}, ${lamp[1]} Uhr`];
+            return [px, py - high / 2, `${zahl(werte[lamp[0]][lamp[1]])}${einheit}`, `${spalten[lamp[0]]}, ${lamp[1]} Uhr`];
         },
-    }, 'lichter', [...spalten.map(text => ({ side: namen ? 'mittig still' : 'mittig', text })), ...[0, 6, 12, 18].map(n => ({ side: 'mittig grau', text: `${n}` }))]];
+    }, 'lichter', [...spalten.map(text => ({ side: namen ? 'mittig still' : 'mittig', text })), ...[0, 6, 12, 18].map(n => ({ side: 'mittig grau', text: `${n}` })),
+        ...extremes(hoch, tief), ...(counted ? totals.map((n, c) => ({ side: `mittig ${c === most ? 'viel' : c === least ? 'wenig' : 'grau'}`, text: zahl(n) })) : [])]];
 }
 
 /* ---------- days: every month a sheet of the calendar, every day a lamp ---------- */
-// monate: [name, first weekday 0 to 6, figure per day]; stark: the days of the rows as [month, day]
-function tage({ monate, stark = [], current = -1 }) {
+// monate: [name, first weekday 0 to 6, figure per day]; stark: the days of the rows as [month, day]; hoch, tief in words
+function tage({ monate, stark = [], current = -1, hoch, tief }) {
     const max = peak(monate.flatMap(m => m[2]));
     const chosen = stark[current];
     const plan = (w, h) => {
         const box = room(w, h);
+        box.t += box.low ? 14 : 10;
         const n = monate.length;
         const cells = fields(n, box, box.low ? Math.ceil(n / (n > 6 ? 2 : 1)) : n <= 2 ? 1 : n <= 6 ? 2 : n <= 14 ? 3 : 5);
         const step = Math.min(cells[0].w * 0.86 / 7, (cells[0].h - (box.low ? 14 : 34)) / 6, 38);
@@ -376,21 +414,26 @@ function tage({ monate, stark = [], current = -1 }) {
         kind: 'statistik', current: chosen ? chosen[0] : -1,
         punkte(w, h) {
             const out = [];
-            const most = clamp(5600 / Math.max(1, sum(monate.map(m => m[2].length))), 2, 46);
             plan(w, h).forEach((c, m) => monate[m][2].forEach((n, d) => {
                 const [x, y] = c.spot(d + monate[m][1]);
-                const on = chosen && chosen[0] === m && chosen[1] === d;
-                const light = !chosen ? 0.95 : on ? 1 : 0.28;
-                if (!n) return void out.push([x, y, 0.2, 1.9]);
-                const v = Math.min(1, Math.sqrt(n / max));
-                const r = 1.4 + (c.step * 0.46 - 1.4) * v;
-                if (most < 5) out.push([x, y, light * (0.3 + 0.7 * v), r * 2]);
-                else disc(out, x, y, r, Math.round(3 + (most - 3) * v), light * (0.35 + 0.65 * v), 1.8);
+                // unasked the strongest day wears the ring
+                const [a, b] = chosen ?? stark[0] ?? [];
+                const on = a === m && b === d;
+                const light = !chosen ? 1 : on ? 1 : 0.28;
+                if (!n) return void out.push([x, y, 0.16, 1.7]);
+                // the area counts, so twice as much is twice as large
+                const v = Math.min(1, n / max);
+                const r = Math.max(1.2, c.step * 0.47 * Math.sqrt(v));
+                out.push([x, y, light * (0.24 + 0.76 * v), r * 2]);
                 if (on) for (let i = 0; i < 90; i++) out.push([x + Math.cos(i / 90 * TAU) * (c.step * 0.62), y + Math.sin(i / 90 * TAU) * (c.step * 0.62), 1, 1.7]);
             }));
+            const [low, high] = signs(w, room(w, h).low);
+            out.push([low[0] + 14, low[1], 0.4, 4], [high[0] + 14, high[1], 1, 15]);
             return out;
         },
-        orte: (w, h) => plan(w, h).map(c => [c.x - 3.4 * c.step, c.t + 8]),
+        orte(w, h) {
+            return [...plan(w, h).map(c => [c.x - 3.4 * c.step, c.t + 8]), ...signs(w, room(w, h).low).map(([x, y]) => [x + 32, y])];
+        },
         treffer(x, y, w, h) {
             const at = day(x, y, w, h);
             return at ? stark.findIndex(([m, d]) => m === at[0] && d === at[1]) : -1;
@@ -402,7 +445,7 @@ function tage({ monate, stark = [], current = -1 }) {
             const [px, py] = c.spot(at[1] + monate[at[0]][1]);
             return [px, py - c.step * 0.5, zahl(monate[at[0]][2][at[1]]), `${at[1] + (monate[at[0]][3] ?? 1)}. ${monate[at[0]][0]}`];
         },
-    }, 'tage', monate.map(m => ({ side: 'schwelle', text: m[0] }))];
+    }, 'tage', [...monate.map(m => ({ side: 'schwelle', text: m[0], value: zahl(sum(m[2])) })), ...extremes(hoch, tief)]];
 }
 
 /* ---------- threat: the higher, the denser and the more restless ---------- */
@@ -642,65 +685,101 @@ function wolke({ zeilen, current = -1 }, at) {
         { side: 'schwelle', text: 'Hoch ab 50' }, { side: 'anfang', text: 'Wenig belegt' }, { side: 'schluss', text: 'Gut belegt' }]];
 }
 
-/* ---------- abductions: threads leave the circle, who came back closed it again ---------- */
-// gruppen: [name, count, came back]
-function faeden({ gruppen, current = -1 }) {
-    const total = Math.max(1, sum(gruppen.map(g => g[1])));
-    const per = Math.max(1, Math.ceil(total / 64));
-    const loops = gruppen.flatMap(([, n, back], g) => Array(n && Math.max(1, Math.round(n / per))).fill([g, back]));
+/* ---------- abductions: a figure each, standing in the time it happened ---------- */
+// stufen: the spans; arten: [name, 0 came back, 1 still held, 2 killed]; werte: per span a figure per kind
+const ENDS = ['kam zurück', 'noch gefangen', 'getötet'];
+function person(out, x, foot, size, end, light, gap) {
+    const inside = (px, py) => Math.hypot(px, py - 0.74) < 0.21 || (px / 0.37) ** 2 + (py / 0.46) ** 2 < 1;
+    const step = gap / size;
+    const rim = [[0, step], [step, 0], [0, -step], [-step, 0]];
+    for (let py = step / 2; py < 0.96; py += step) for (let px = -0.38 - (-0.38 % step); px < 0.4; px += step) {
+        if (!inside(px, py)) continue;
+        // who was killed is only an outline
+        if (end === 2 && py > step && rim.every(([a, b]) => inside(px + a, py + b))) continue;
+        out.push([x + px * size, foot - py * size, light * [1, 0.34, 0.42][end], Math.min(2.4, gap * 0.66)]);
+    }
+    const line = (ax, ay, bx, by) => {
+        const count = Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) * size / Math.min(gap, 3)));
+        for (let i = 0; i <= count; i++) out.push([x + mix(ax, bx, i / count) * size, foot - mix(ay, by, i / count) * size, light, 1.7]);
+    };
+    if (end === 1) for (const bar of [-0.42, -0.14, 0.14, 0.42]) line(bar, 0, bar, 1);
+    if (end === 2) line(-0.4, 0.04, 0.4, 0.94);
+}
+function entfuehrt({ stufen, arten, werte, current = -1 }) {
+    // those who came back stand below
+    const order = arten.map((_, a) => a).sort((a, b) => arten[a][1] - arten[b][1] || a - b);
+    const crowd = werte.map(span => order.flatMap(a => Array(span[a]).fill(a)));
+    const most = Math.max(1, ...crowd.map(c => c.length));
+    const ends = ENDS.map((text, end) => ({ text, end })).filter(({ end }) => arten.some((art, a) => art[1] === end && werte.some(span => span[a] > 0)));
     const plan = (w, h) => {
         const box = room(w, h);
-        const size = Math.min(box.r - box.l, box.b - box.t);
-        return { cx: (box.l + box.r) / 2, cy: (box.t + box.b) / 2 + (box.low ? 6 : 0), r: size * 0.2, far: size * 0.49 };
+        const [t, foot, head] = [box.t + (box.low ? 2 : 10), 26, box.low ? 18 : 24];
+        // as many lanes and mates side by side as make the figures largest
+        let best = { size: 0 };
+        for (let lanes = 1; lanes < 4; lanes++) for (let per = 1; per < 7; per++) {
+            const cols = Math.ceil(stufen.length / lanes);
+            const [cw, ch] = [(box.r - box.l) / cols, (box.b - t) / lanes];
+            const size = Math.min(cw * 0.94 / per, (ch - foot - head) / Math.ceil(most / per) * 0.92, 96);
+            if (size > best.size * 1.04) best = { size, per, cols, cw, ch };
+        }
+        const { size, per, cols, cw, ch } = best;
+        const step = size / 0.92;
+        const spare = Math.max(0, ch - foot - head - Math.ceil(most / per) * step) / 2;
+        const x = i => box.l + (i % cols + 0.5) * cw;
+        const ground = i => t + (Math.floor(i / cols) + 1) * ch - foot - spare;
+        return { box, t, cols, cw, ch, size, x, ground, spot: (i, k) => {
+            const row = Math.floor(k / per);
+            const mates = Math.min(per, crowd[i].length - row * per);
+            return [x(i) + (k % per - (mates - 1) / 2) * size, ground(i) - row * step];
+        } };
     };
-    const middle = g => { const own = loops.map((l, i) => [l, i]).filter(([l]) => l[0] === g).map(([, i]) => i); return -Math.PI / 2 + TAU * (own[0] + own.at(-1) + 1) / 2 / loops.length; };
+    const legend = (w, h) => room(w, h).low || w < 440 ? { y: 26, size: 20, x: [18, 132, 262] } : { y: 44, size: 30, x: [26, 150, 306] };
+    const found = (x, y, w, h) => {
+        const { box, t, cols, cw, ch, size, spot } = plan(w, h);
+        const [column, lane] = [Math.floor((x - box.l) / cw), Math.floor((y - t) / ch)];
+        const i = lane * cols + column;
+        if (column < 0 || column >= cols || !crowd[i]) return null;
+        return [i, crowd[i].findIndex((_, k) => { const [px, py] = spot(i, k); return Math.abs(x - px) < size / 2 && y < py && y > py - size; })];
+    };
     return [{
-        kind: 'statistik', current, lebendig: true,
-        punkte(w, h, t = 0) {
-            const { cx, cy, r, far } = plan(w, h);
+        // the first labels are the legend, none of them is the chosen row
+        kind: 'statistik', current: -1,
+        punkte(w, h) {
+            const { cw, size, x, ground, spot } = plan(w, h);
             const out = [];
-            const step = TAU / loops.length;
-            const each = clamp(Math.floor(4700 / loops.length), 40, 420);
-            // the circle is open where a thread stays away
-            for (let i = 0; i < 1100; i++) {
-                const angle = -Math.PI / 2 + TAU * i / 1100;
-                const own = loops[Math.min(loops.length - 1, Math.floor(i / 1100 * loops.length))];
-                if (own && !own[1] && Math.abs(i / 1100 * loops.length % 1 - 0.5) < 0.42) continue;
-                out.push([cx + Math.cos(angle) * r + (noise(i) - 0.5) * 3, cy + Math.sin(angle) * r + (noise(i + 0.5) - 0.5) * 3, 0.85, 1.7]);
-            }
-            loops.forEach(([g, back], k) => {
-                const a = -Math.PI / 2 + (k + 0.5) * step;
-                const light = lit(current, g, back ? 0.55 : 1);
-                const wide = Math.min(step * 0.42, 0.34);
-                const reach = far * (0.82 + 0.18 * noise(k * 13)) - r;
-                for (let i = 0; i < each; i++) {
-                    const u = i / each;
-                    if (back) {
-                        const f = Math.sin(Math.PI * u);
-                        const angle = a + wide * Math.cos(Math.PI * u) * (1 + f * 0.3);
-                        out.push([cx + Math.cos(angle) * (r + reach * f) + (noise(i) - 0.5) * 1.8, cy + Math.sin(angle) * (r + reach * f) + (noise(i + 9) - 0.5) * 1.8, light, 1.6]);
-                    } else {
-                        // it wanders off and frays
-                        const loose = Math.max(0, u - 0.7) / 0.3;
-                        const angle = a + 0.16 * Math.sin(u * 7 + k + t * 1.2 * u) * u + (noise(k * 71 + i) - 0.5) * loose * loose * 0.3;
-                        out.push([cx + Math.cos(angle) * (r + reach * u * 1.04), cy + Math.sin(angle) * (r + reach * u * 1.04), light * (1 - loose * 0.55), current === g ? 2.1 : 1.8]);
-                    }
-                }
-            });
+            const people = sum(crowd.map(c => c.length));
+            const gap = Math.max(size / 26, 1.8, Math.sqrt(people * size * size * 0.4 / 5200));
+            stufen.forEach((_, i) => { for (let k = 0; k < 9; k++) out.push([x(i) + (k / 8 - 0.5) * cw * 0.8, ground(i) + 5, crowd[i].length ? 0.5 : 0.18, 1.5]); });
+            crowd.forEach((span, i) => span.forEach((a, k) => {
+                const [px, py] = spot(i, k);
+                person(out, px, py, size * 0.92, arten[a][1], lit(current, a, 1, 0.22), gap);
+            }));
+            const at = legend(w, h);
+            ends.forEach(({ end }, k) => person(out, at.x[k] + at.size / 2, at.y, at.size, end, 1, 2.2));
             return out;
         },
         orte(w, h) {
-            const { cx, cy, far } = plan(w, h);
-            return [...gruppen.map((g, i) => g[1] ? [cx + Math.cos(middle(i)) * far * 0.8, cy + Math.sin(middle(i)) * far * 0.8] : [cx, cy]), [cx, cy]];
+            const { cw, cols, size, x, ground, spot } = plan(w, h);
+            const every = Math.ceil(54 / cw);
+            const at = legend(w, h);
+            // what has no room leaves the stage upwards
+            return [...ends.map((_, k) => [at.x[k] + at.size + 6, at.y - at.size / 2]),
+                ...stufen.map((_, i) => [x(i), i % cols % every ? -999 : ground(i) + 18]),
+                ...crowd.map((c, i) => [x(i), c.length && cw > 20 ? spot(i, c.length - 1)[1] - size - 8 : -999])];
         },
         treffer(x, y, w, h) {
-            const { cx, cy, r, far } = plan(w, h);
-            const d = Math.hypot(x - cx, y - cy);
-            if (d < r || d > far * 1.05 || !loops.length) return -1;
-            const angle = (Math.atan2(y - cy, x - cx) + Math.PI / 2 + TAU) % TAU;
-            return loops[Math.min(loops.length - 1, Math.floor(angle / TAU * loops.length))][0];
+            const at = found(x, y, w, h);
+            return at && at[1] >= 0 ? crowd[at[0]][at[1]] : -1;
         },
-    }, 'faeden', [...gruppen.map(([text, n]) => n ? { side: 'mittig wert', value: zahl(n), text } : { side: 'still', text: '' }), { side: 'mittig wert gross', value: zahl(sum(gruppen.map(g => g[1]))), text: '' }]];
+        zeiger(x, y, w, h) {
+            const at = found(x, y, w, h);
+            if (!at || !crowd[at[0]].length) return null;
+            const { size, x: middle, spot } = plan(w, h);
+            const parts = arten.map((art, a) => [art[0], werte[at[0]][a]]).filter(p => p[1] > 0).map(([name, n]) => `${name} ${zahl(n)}`);
+            return [middle(at[0]), spot(at[0], crowd[at[0]].length - 1)[1] - size, zahl(crowd[at[0]].length), `${stufen[at[0]]}: ${parts.join(', ')}`];
+        },
+    }, 'entfuehrt', [...ends.map(({ text }) => ({ side: 'anfang', text })), ...stufen.map(text => ({ side: 'mittig grau', text })),
+        ...crowd.map(c => ({ side: 'mittig', text: zahl(c.length) }))]];
 }
 
 /* ---------- network of kinds: heavy where many ties run ---------- */
@@ -1146,7 +1225,7 @@ function chronik({ at: event = -1, text = '' }, at) {
         const rows = box.low ? 2 : 4;
         const high = (box.b - box.t) / rows;
         const turn = Math.min(high / 2, 60);
-        const [from, to] = [box.l + turn * 0.7, box.r - turn * 0.7];
+        const [from, to] = [box.l + turn * 0.8, box.r - turn * 0.8 - 6];
         const points = [];
         for (let r = 0; r < rows; r++) {
             const y = box.t + (r + 0.5) * high;
@@ -1305,39 +1384,50 @@ function ausbruch({ agenten, weg, nacht, current = -1 }) {
 
 /* ---------- profile: a fingerprint, its ridges are habits ---------- */
 // arten: [name, count], one band of ridges each; bruch: share outside duty hours, breaks the ridges
+const RIDGES = 17;
+// the whole print once, ridge by ridge; how large it is on a stage follows from its own edges
+const PRINT = (() => {
+    const out = [];
+    for (let r = 0; r < RIDGES; r++) {
+        const f = (r + 0.6) / RIDGES;
+        for (let i = 0, count = Math.floor(70 + 470 * f); i < count; i++) {
+            const a = TAU * i / count;
+            // ovals that lean and swirl inside, longer towards the root of the finger
+            const bend = 1 + 0.055 * Math.sin(2 * a + f * 6) + 0.03 * Math.sin(3 * a - f * 10);
+            const long = Math.sin(a) > 0 ? 0.16 * f * Math.sin(a) ** 3 : 0;
+            out.push([Math.cos(a) * f * bend * 0.7, (Math.sin(a) * f * bend + long) * 0.86, r, Math.floor(i / count * (6 + 16 * f)), noise(i), noise(i + 0.5)]);
+        }
+    }
+    const [xs, ys] = [out.map(p => p[0]), out.map(p => p[1])];
+    const edges = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return { points: out, wide: edges[1] - edges[0], high: edges[3] - edges[2], x: (edges[0] + edges[1]) / 2, y: (edges[2] + edges[3]) / 2 };
+})();
+
 function finger({ arten, bruch, current = -1 }) {
     const total = Math.max(1, sum(arten.map(a => a[1])));
-    const RIDGES = 17;
     const kinds = [];
     arten.forEach(([, n], k) => { for (let i = 0, all = Math.max(1, Math.round(RIDGES * n / total)); i < all && kinds.length < RIDGES; i++) kinds.push(k); });
     while (kinds.length < RIDGES && arten.length) kinds.push(0);
     kinds.sort((a, b) => a - b);
-    const plan = (w, h) => { const box = room(w, h); const high = Math.min((box.b - box.t) / 2, (box.r - box.l) * 0.62); return { cx: (box.l + box.r) / 2, cy: (box.t + box.b) / 2, high, wide: high * 0.7 }; };
+    const plan = (w, h) => {
+        const box = room(w, h);
+        const size = Math.min((box.r - box.l - 8) / PRINT.wide, (box.b - box.t - 8) / PRINT.high);
+        return { size, cx: (box.l + box.r) / 2 - PRINT.x * size, cy: (box.t + box.b) / 2 - PRINT.y * size };
+    };
     return [{
         kind: 'statistik', current: -1,
         punkte(w, h) {
-            const { cx, cy, high, wide } = plan(w, h);
-            const out = [];
-            for (let r = 0; r < RIDGES; r++) {
-                const f = (r + 0.6) / RIDGES;
-                const k = kinds[r];
-                for (let i = 0, count = Math.floor(70 + 560 * f); i < count; i++) {
-                    const a = TAU * i / count;
-                    // ovals that lean, swirl inside and run out at the root of the finger
-                    const bend = 1 + 0.055 * Math.sin(2 * a + f * 6) + 0.03 * Math.sin(3 * a - f * 10);
-                    const [x, y] = [Math.cos(a) * f * bend, (Math.sin(a) * f * bend + (Math.sin(a) > 0 ? 0.16 * f * Math.sin(a) ** 3 : 0)) * 0.86 - 0.02];
-                    if (y > 0.8) continue;
-                    // a break where the agent leaves the habit
-                    const gap = noise(r * 71 + Math.floor(i / count * (6 + 16 * f))) < bruch * 0.8;
-                    out.push([cx + x * wide + (noise(i) - 0.5) * 2.2, cy + y * high + (noise(i + 0.5) - 0.5) * 2.2, gap ? 0.06 : lit(current, k, 0.5 + 0.45 * noise(r * 5), 0.15), current === k ? 2.4 : 2]);
-                }
-            }
-            return out;
+            const { cx, cy, size } = plan(w, h);
+            return PRINT.points.map(([x, y, r, part, a, b]) => {
+                // a break where the agent leaves the habit
+                const gap = noise(r * 71 + part) < bruch * 0.8;
+                return [cx + x * size + (a - 0.5) * 2.2, cy + y * size + (b - 0.5) * 2.2, gap ? 0.06 : lit(current, kinds[r], 0.5 + 0.45 * noise(r * 5), 0.15), current === kinds[r] ? 2.4 : 2];
+            });
         },
         orte: () => [],
         treffer(x, y, w, h) {
-            const { cx, cy, high, wide } = plan(w, h);
-            const f = Math.hypot((x - cx) / wide, (y - cy) / (high * 0.88));
+            const { cx, cy, size } = plan(w, h);
+            const f = Math.hypot((x - cx) / size / 0.7, (y - cy) / size / 0.94);
             return f < 1 && arten.length ? kinds[Math.min(RIDGES - 1, Math.floor(f * RIDGES))] : -1;
         },
     }, 'finger', []];
@@ -1361,13 +1451,15 @@ function gegenstrom({ grad = 1, platz = 0 }) {
             };
             for (let k = 0; k < 205; k++) {
                 const u = (noise(k) + t * 0.035 * (0.8 + 0.4 * noise(k + 0.5))) % 1;
-                const x = mix(box.l - 14, box.r + 20, u);
+                // they come and go at the edges, nobody is cut
+                const x = mix(box.l - 2, box.r + 4, u);
+                const there = clamp(Math.min(u, 1 - u) * 14, 0, 1);
                 let y = mix(box.t, box.b, noise(k + 0.25)) + Math.sin(u * 8 + k) * 5;
                 // they part around the one
                 const [dx, dy] = [x - cx, y - cy];
                 const near = Math.exp(-(dx * dx) / 5200 - (dy * dy) / 3600);
                 y += (dy < 0 ? -1 : 1) * near * 52;
-                fish(x, y, 10, 1, 0.32 + 0.2 * noise(k + 9), 26);
+                fish(x, clamp(y, box.t - 8, box.b + 8), 10, 1, (0.32 + 0.2 * noise(k + 9)) * there, 26);
             }
             fish(cx, cy + Math.sin(t * 2.4) * 3, 24 + 5 * grad, -1, 1, 420);
             return out;
@@ -1450,16 +1542,17 @@ function gesichter({ naehe = 0.5 }) {
         kind: 'statistik', current: -1, lebendig: true,
         punkte(w, h, t = 0) {
             const box = room(w, h);
-            const s = Math.min((box.r - box.l) * 0.52, (box.b - box.t) * 0.72);
-            const [cx, cy] = [(box.l + box.r) / 2, (box.t + box.b) / 2 - s * 0.02];
+            // both busts fit as a whole
+            const s = Math.min((box.r - box.l) / 2.8, (box.b - box.t) / 1.84);
+            const [cx, cy] = [(box.l + box.r) / 2 - s * 0.08, (box.t + box.b) / 2 - s * 0.185];
             const apart = s * mix(0.4, 0.1, naehe) * (1 + 0.14 * Math.sin(t * 1.3));
-            const face = profile({ haar: 'kurz' });
+            const face = profile({ haar: 'kurz' }).filter(([x]) => x < 1);
             const out = [];
             for (const side of [-1, 1]) {
                 const own = [];
                 thread(own, face.map(([x, y]) => [cx + side * apart + x * s, cy + side * apart * 0.12 + y * s]), 2300, 1.4, side < 0 ? 1 : 0.6, 1.8, side * 900);
-                // the shoulders end with the stage
-                for (const p of own) out.push(p[0] < 10 || p[0] > w - 6 ? [clamp(p[0], 10, w - 6), p[1], 0, 1.5] : p);
+                // the shoulders fade out
+                for (const [x, y, light, size] of own) out.push([x, y, light * clamp((cy + side * apart * 0.12 + s * 1.1 - y) / s * 4, 0.25, 1), size]);
             }
             return out;
         },
@@ -1533,6 +1626,6 @@ const from = draw => (s, at) => {
 };
 
 export const BILDER = Object.fromEntries(Object.entries({
-    haufen, staub, ringe, fluss, lichter, tage, woge, gebirge, spruenge, strahlen, wolke, faeden, bund, sterne, wechsel, strassen,
+    haufen, staub, ringe, fluss, lichter, tage, woge, gebirge, spruenge, strahlen, wolke, entfuehrt, bund, sterne, wechsel, strassen,
     becken, glaeser, koepfe, pfade, laeufer, blaetter, chronik, wende, ausbruch, finger, gegenstrom, draehte, enden, gesichter, vergilbt, stoss,
 }).map(([name, draw]) => [name, from(draw)]));

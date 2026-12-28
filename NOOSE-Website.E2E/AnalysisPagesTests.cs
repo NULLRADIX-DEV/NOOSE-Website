@@ -104,6 +104,67 @@ public sealed class AnalysisPagesTests(E2EFixture fixture)
         }
     }
 
+    // bright grains outside the stage, for the stages of many windows and a few moments
+    private const string Outside = """
+        async () => {
+          const { BILDER } = await import('/nr/analyse-bilder.js');
+          const hours = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => (d * 7 + h * 3) % 19));
+          const drawn = {
+            finger: { arten: [['A', 120], ['B', 50], ['C', 20]], bruch: 0.2 }, ausbruch: { agenten: 31, weg: 9, nacht: 0.14 }, gegenstrom: { grad: 2, platz: 1 },
+            draehte: { draehte: [[true, 5], [true, 0], [false, 0], [true, 12]] }, wende: { felder: 3 }, chronik: { at: -1 }, enden: { gemeinsam: 7 },
+            gesichter: { naehe: 0.1 }, vergilbt: {}, stoss: {}, lichter: { spalten: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], werte: hours },
+          };
+          const stock = { cube: JSON.stringify({ werte: Array.from({ length: 30 }, (_, i) => i % 9), namen: Array(30).fill('x'), neu: 0.9 }) };
+          const stages = [[458, 564], [458, 360], [511, 612], [557, 744], [557, 540], [944, 924], [1584, 1284], [1584, 1080], [318, 582], [390, 287], [360, 218]];
+          const bad = [];
+          for (const [name, data] of Object.entries(drawn)) for (const [w, h] of stages) {
+            const [shape] = BILDER[name]({ ...data, current: -1 }, stock);
+            const out = [0, 1.3, 2.9].flatMap(t => shape.punkte(w, h, t)).filter(([x, y, light]) => light >= 0.2 && (x < 0 || y < 0 || x > w || y > h)).length;
+            if (out) bad.push(`${name} ${w}x${h}: ${out}`);
+          }
+          return bad;
+        }
+        """;
+
+    [E2EFact]
+    public async Task No_drawing_of_the_evidence_pages_is_cut_at_any_window_size()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/nachweis?tab=agenten-profil");
+            await Assertions.Expect(page.Locator(Rows).First).ToBeVisibleAsync(Seen);
+
+            Assert.Empty(await page.EvaluateAsync<string[]>(Outside));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2ETheory]
+    [InlineData(1280, 720)]
+    [InlineData(2560, 1440)]
+    public async Task The_print_of_an_agent_stands_whole_on_its_stage(int width, int height)
+    {
+        var page = await fixture.NewPageAsync(width, height);
+        try
+        {
+            // someone who has read something
+            await RecordLinks.OpenAsync(page, "/nachweis?tab=lagebild&thema=uhrzeiten");
+            var reader = page.Locator($"{Lines}[href*='agent=']").First;
+            await Assertions.Expect(reader).ToBeVisibleAsync(Seen);
+            await RecordLinks.OpenAsync(page, (await reader.GetAttributeAsync("href"))!);
+            await Assertions.Expect(page.Locator("#inhalt .kern")).ToContainTextAsync("außerhalb der Dienstzeit", new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            await KeepAsync(page, $"agent-{width}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task The_period_stands_in_the_side_list_and_goes_along()
     {

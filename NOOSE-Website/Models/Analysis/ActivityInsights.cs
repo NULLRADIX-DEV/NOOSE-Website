@@ -46,10 +46,44 @@ public static class ActivityInsights
             return Insight.Nothing("woche", "Woche", $"{NumberWords.Start(period.Within)} wurde nichts bearbeitet.");
         }
         var (day, hour) = Strongest(hours);
-        return Towers("woche", "Woche", $"Am meisten los ist {Weekdays[day].ToLower(NumberWords.German)}s gegen {hour} Uhr.", hours, "Bearbeitungen");
+        var quiet = Quietest(hours);
+        return Towers("woche", "Woche",
+            $"Am meisten los ist {Weekdays[day].ToLower(NumberWords.German)}s gegen {hour} Uhr, am wenigsten {Weekdays[quiet].ToLower(NumberWords.German)}s.", hours, "Bearbeitungen") with
+        {
+            Note = Idle(hours) is var (start, end) && start != end ? $"Zwischen {start} und {end} Uhr ist fast nichts los." : null,
+        };
     }
 
-    /// <summary>One tower per weekday; the figures of an hour show under the pointer.</summary>
+    /// <summary>The day with the smallest sum.</summary>
+    private static int Quietest(ChartMatrix hours)
+    {
+        var sums = hours.Cells.Select(c => c.Sum()).ToList();
+        return sums.IndexOf(sums.Min());
+    }
+
+    /// <summary>The longest stretch of the day with next to nothing; both ends equal without any.</summary>
+    public static (int From, int Until) Idle(ChartMatrix hours)
+    {
+        var sums = Enumerable.Range(0, 24).Select(h => hours.Cells.Sum(c => h < c.Count ? c[h] : 0)).ToList();
+        var most = sums.Max();
+        var (from, length) = (0, 0);
+        for (var start = 0; start < 24; start++)
+        {
+            var run = 0;
+            // over midnight as well
+            while (run < 24 && sums[(start + run) % 24] * 20 <= most)
+            {
+                run++;
+            }
+            if (run > length)
+            {
+                (from, length) = (start, run);
+            }
+        }
+        return length < 2 || length == 24 ? (0, 0) : (from, (from + length) % 24);
+    }
+
+    /// <summary>One pillar per weekday; the figures of an hour show under the pointer.</summary>
     public static InsightTopic Towers(string key, string name, string sentence, ChartMatrix hours, string unit, bool average = false)
     {
         var rows = hours.Cells.Select((cells, i) =>
@@ -60,9 +94,13 @@ public static class ActivityInsights
                 Preview: new PreviewView(quiet ? "An diesem Tag nichts." : null, null,
                     quiet ? [] : [(average ? "Höchstens" : unit, NumberWords.Digits(average ? cells.Max() : cells.Sum())), ("Stärkste Stunde", $"{best} Uhr")]));
         }).ToList();
-        return Insight.Whole(key, name, sentence, rows, current => AnalysisScenes.Windows(hours.Rows, hours.Cells, current)) with
+        var (day, hour) = Strongest(hours);
+        var low = average ? hours.Cells.Select(c => c.Max()).ToList() : hours.Cells.Select(c => c.Sum()).ToList();
+        var least = low.IndexOf(low.Min());
+        var ends = new SceneEnds($"am meisten: {NumberWords.Digits(hours.Cells[day][hour])}, {Weekdays[day]} {hour} Uhr", $"am wenigsten: {NumberWords.Digits(low[least])}, {Weekdays[least]}");
+        return Insight.Whole(key, name, sentence, rows, current => AnalysisScenes.Windows(hours.Rows, hours.Cells, current, ends: ends, sums: !average)) with
         {
-            Preview = new PreviewView("Jeder Turm ist ein Wochentag, jedes Fenster eine Stunde. Je heller, desto mehr los.", null, []),
+            Preview = new PreviewView("Jede Säule ist ein Wochentag, von oben nach unten die Stunden. Je breiter und heller, desto mehr los.", null, []),
         };
     }
 
@@ -85,11 +123,13 @@ public static class ActivityInsights
     /// <summary>A sheet per month; the lines are the strongest days.</summary>
     public static InsightTopic Days(string key, string name, IReadOnlyList<ChartDay> days, string unit, string nothing, Func<string, string> sentence)
     {
-        var strongest = days.Where(d => d.Count > 0).OrderByDescending(d => d.Count).ThenByDescending(d => d.Day).Take(Insight.PageSize).ToList();
-        if (strongest.Count == 0)
+        var busy = days.Where(d => d.Count > 0).OrderByDescending(d => d.Count).ThenByDescending(d => d.Day).ToList();
+        if (busy.Count == 0)
         {
             return Insight.Nothing(key, name, nothing);
         }
+        // the quietest one closes the list
+        var strongest = busy.Take(Insight.PageSize - 1).Append(busy[^1]).Distinct().ToList();
         var (first, last) = (days.Min(d => d.Day), days.Max(d => d.Day));
         var counts = days.GroupBy(d => d.Day).ToDictionary(g => g.Key, g => g.Sum(d => d.Count));
         var months = Math.Min(MonthLimit, (last.Year - first.Year) * 12 + last.Month - first.Month + 1);
@@ -106,12 +146,16 @@ public static class ActivityInsights
             var month = (s.Day.Year - first.Year) * 12 + s.Day.Month - first.Month;
             return (Month: month, Day: s.Day.Day - (month < sheets.Count ? sheets[month].From : 1));
         }).ToList();
+        var idle = last.DayNumber - first.DayNumber + 1 - counts.Count(c => c.Value > 0);
+        static string Short(ChartDay day) => $"{NumberWords.Digits(day.Count)} am {day.Day.ToString("d. MMMM", NumberWords.German)}";
+        var ends = new SceneEnds($"am meisten: {Short(busy[0])}", idle > 0 ? $"nichts: an {NumberWords.Count(idle, "einem Tag", "Tagen")}" : $"am wenigsten: {Short(busy[^1])}");
         return Insight.Whole(key, name, sentence(strongest[0].Day.ToString("d. MMMM", NumberWords.German)),
-            strongest.Select(s => new InsightRow(NumberWords.Digits(s.Count), s.Day.ToString("d. MMMM yyyy", NumberWords.German), s.Day.ToString("dddd", NumberWords.German),
+            strongest.Select(s => new InsightRow(NumberWords.Digits(s.Count), s.Day.ToString("d. MMMM yyyy", NumberWords.German),
+                s == busy[^1] && busy.Count > 1 ? "am ruhigsten" : s.Day.ToString("dddd", NumberWords.German),
                 Preview: new PreviewView(null, null, [(unit, NumberWords.Digits(s.Count)), ("Tag", s.Day.ToString("dd.MM.yyyy", NumberWords.German))]))).ToList(),
-            current => AnalysisScenes.Days(sheets, places, current)) with
+            current => AnalysisScenes.Days(sheets, places, current, ends)) with
         {
-            Preview = new PreviewView("Jedes Feld ist ein Tag. Je heller, desto mehr war los.", null, [("Zusammen", NumberWords.Digits(days.Sum(d => d.Count)))]),
+            Preview = new PreviewView("Jeder Punkt ist ein Tag. Je größer und heller, desto mehr war los.", null, [("Zusammen", NumberWords.Digits(days.Sum(d => d.Count)))]),
         };
     }
 

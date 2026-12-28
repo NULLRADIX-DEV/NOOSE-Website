@@ -23,7 +23,7 @@ public static class FieldInsights
         }
         return new("Wie gehen Entführungen aus?",
         [
-            Outcomes(data) with { Way = way },
+            Outcomes(data, period) with { Way = way },
             Leaks(data) with { Way = way },
             SeriesInsight.River("verlauf", "Verlauf", data.OverTime, period, nothing,
                 $"{NumberWords.Start(NumberWords.Count(data.Total, "eine Entführung", "Entführungen"))} {period.Within}, die meisten {period.Peak(SeriesInsight.Totals(data.OverTime))}.") with { Way = way },
@@ -31,31 +31,63 @@ public static class FieldInsights
         ]);
     }
 
-    private static InsightTopic Outcomes(AbductionStatistics data)
+    private static InsightTopic Outcomes(AbductionStatistics data, PeriodWords period)
     {
         var groups = AbductionOutcomeDisplay.All.Select((outcome, i) => (Outcome: outcome, Name: data.Outcomes.Labels[i], Count: (int)data.Outcomes.Series[0].Values[i]))
             .OrderByDescending(g => g.Count).ToList();
-        var held = groups.First(g => g.Outcome == AbductionOutcome.StillHeld).Count;
-        var threads = groups.Select(g => (g.Name, g.Count, g.Outcome is not (AbductionOutcome.StillHeld or AbductionOutcome.Killed))).ToList();
-        return Insight.Whole("ausgang", "Ausgang",
-            held == 0
-                ? $"{NumberWords.Start(NumberWords.Count(data.Total, "eine Entführung", "Entführungen"))}, niemand ist mehr gefangen."
-                : $"{NumberWords.Part(held, data.Total, "Entführten", "einer")} {NumberWords.Verb(held, "ist", "sind")} noch gefangen.",
+        var kinds = groups.Select(g => (g.Name, Fate(g.Outcome))).ToList();
+        // the lines and the figures share one order
+        var series = groups.Select(g => data.OutcomesOverTime.Series.FirstOrDefault(s => s.Name == g.Name)?.Values ?? []).ToList();
+        var counts = period.Labels.Select((_, i) => (IReadOnlyList<int>)series.Select(s => i < s.Count ? (int)s[i] : 0).ToList()).ToList();
+        return Insight.Whole("ausgang", "Ausgang", Ending(data.Total, groups.Where(g => Fate(g.Outcome) == SceneFate.Held).Sum(g => g.Count),
+                groups.Where(g => Fate(g.Outcome) == SceneFate.Dead).Sum(g => g.Count), period),
             groups.Select(g => new InsightRow(NumberWords.Digits(g.Count), g.Name, NumberWords.Share(g.Count, data.Total), Urgent: g.Outcome == AbductionOutcome.StillHeld && g.Count > 0,
-                Preview: new PreviewView("Jeder Faden ist eine Entführung. Wer zurückkam, schließt den Kreis wieder.", null, []))).ToList(),
-            current => AnalysisScenes.Threads(threads, current));
+                Preview: new PreviewView(g.Count == 0 ? $"{NumberWords.Start(period.Within)} kein Mal."
+                    : $"{period.Listed(series[kinds.FindIndex(k => k.Name == g.Name)])}.", null, []))).ToList(),
+            current => AnalysisScenes.Abductions(period.Labels, kinds, counts, current)) with
+        {
+            Preview = new PreviewView("Jede Figur ist eine Entführung und steht in der Zeit, in der sie geschah.", null, []),
+        };
+    }
+
+    private static SceneFate Fate(AbductionOutcome outcome) => outcome switch
+    {
+        AbductionOutcome.StillHeld => SceneFate.Held,
+        AbductionOutcome.Killed => SceneFate.Dead,
+        _ => SceneFate.Back,
+    };
+
+    /// <summary>"14 Entführungen in den letzten zwölf Monaten: elf kamen zurück, zwei sind noch gefangen, eine Person wurde getötet."</summary>
+    private static string Ending(int total, int held, int dead, PeriodWords period)
+    {
+        var back = total - held - dead;
+        var said = new List<string>();
+        if (back > 0)
+        {
+            said.Add(back == 1 ? "eine Person kam zurück" : back == total ? "alle kamen zurück" : $"{NumberWords.Of(back)} kamen zurück");
+        }
+        if (held > 0)
+        {
+            said.Add(held == 1 ? "eine Person ist noch gefangen" : $"{NumberWords.Of(held)} sind noch gefangen");
+        }
+        if (dead > 0)
+        {
+            said.Add(dead == 1 ? "eine Person wurde getötet" : $"{NumberWords.Of(dead)} wurden getötet");
+        }
+        return $"{NumberWords.Start(NumberWords.Count(total, "eine Entführung", "Entführungen"))} {period.Within}: {string.Join(", ", said)}.";
     }
 
     private static InsightTopic Leaks(AbductionStatistics data)
     {
-        var groups = data.Severity.Select(s => (Name: s.Designation, s.Count, Back: false)).Reverse()
-            .Append((Name: "Nichts verraten", Count: data.Total - data.WithLeak, Back: true)).ToList();
+        var groups = data.Severity.Select(s => (Name: $"Abfluss {s.Designation.ToLower(NumberWords.German)}", s.Count)).Reverse()
+            .Append((Name: "Nichts verraten", Count: data.Total - data.WithLeak)).ToList();
+        var heaps = groups.Select(g => new ScenePart(g.Name, g.Count)).ToList();
         return Insight.Whole("abfluss", "Abfluss",
             $"Bei {(data.WithLeak == 0 ? "keiner" : data.WithLeak == 1 ? "einer" : NumberWords.Of(data.WithLeak))} von {NumberWords.Count(data.Total, "einer Entführung", "Entführungen")} sind Informationen abgeflossen.",
-            groups.Select(g => new InsightRow(NumberWords.Digits(g.Count), g.Back ? g.Name : $"Abfluss {g.Name.ToLower(NumberWords.German)}", NumberWords.Share(g.Count, data.Total),
-                Preview: new PreviewView(g.Back ? "Hier blieb der Kreis zu." : "Jeder Faden, der hinausführt, hat etwas mitgenommen.", null, []))).ToList(),
-            current => AnalysisScenes.Threads(groups, current)) with
+            groups.Select(g => new InsightRow(NumberWords.Digits(g.Count), g.Name, NumberWords.Share(g.Count, data.Total))).ToList(),
+            current => AnalysisScenes.Heaps(heaps, current)) with
         {
+            Preview = new PreviewView("Jeder Punkt ist eine Entführung.", null, []),
             Note = data.ActiveCompromised == 0 ? "Gerade gilt keine Akte als kompromittiert."
                 : $"{NumberWords.Start(NumberWords.Count(data.ActiveCompromised, "eine Akte gilt", "Akten gelten"))} gerade als kompromittiert.",
         };
@@ -114,7 +146,7 @@ public static class FieldInsights
             roads,
             ActivityInsights.Towers("stosszeiten", "Stoßzeiten", $"Am vollsten ist es {ActivityInsights.Weekdays[day].ToLower(NumberWords.German)}s gegen {hour} Uhr.", data.Busy, "Personen", average: true) with
             {
-                Preview = new PreviewView("Jeder Turm ist ein Wochentag. Je heller ein Fenster, desto mehr Leute waren in der Stunde im Schnitt unterwegs.", null, []),
+                Preview = new PreviewView("Jede Säule ist ein Wochentag, von oben nach unten die Stunden. Je breiter und heller, desto mehr Leute waren im Schnitt unterwegs.", null, []),
                 Way = way,
             },
         ]);

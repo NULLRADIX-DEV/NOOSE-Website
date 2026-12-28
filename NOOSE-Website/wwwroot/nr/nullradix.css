@@ -650,6 +650,10 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 /* what the pictures of these pages write on the stage */
 :where(.nr) .lab.wert b { white-space: nowrap; }
 :where(.nr) .lab.grau { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .lab.schwelle b { margin-left: 0.4rem; color: var(--near); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 56rem) { :where(.nr) .lab.schwelle b { display: none; } }
+:where(.nr) .lab.viel, :where(.nr) .lab.wenig { padding: 0; background: none; font-weight: 640; font-variant-numeric: tabular-nums; }
+:where(.nr) .lab.wenig { color: var(--mid); text-decoration: underline dotted; text-underline-offset: 0.25em; }
 :where(.nr) .lab.anfang { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; transform: translateY(-50%); }
 :where(.nr) .lab.schluss { padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; transform: translate(-100%, -50%); }
 :where(.nr) .lab.rang { background: none; color: var(--near); font-size: 0.875rem; transform: translateY(-100%); }
@@ -854,6 +858,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) #register .schritte li button { width: auto; }
 /* names and threads on the stage */
 :where(.nr) .lab.knoten { top: 0; left: 0; pointer-events: none; }
+:where(.nr) .lab.knoten.insel { font-weight: 600; }
 :where(.nr) .lab.knoten small { margin-left: 0.5rem; color: var(--far); font-size: 0.8125rem; font-weight: 400; }
 :where(.nr) .lab.wort { top: 0; left: 0; background: rgba(12, 12, 13, 0.86); color: var(--mid); font-size: 0.8125rem; pointer-events: none; }
 :where(.nr) .netz-paar { display: grid; gap: 1.25rem; margin-top: 1.25rem; }

@@ -14,6 +14,17 @@ public sealed record SceneSeries(string Name, IReadOnlyList<double> Values);
 /// <summary>One month of the calendar picture; the first day counts from Monday as 0.</summary>
 public sealed record SceneMonth(string Name, int Offset, IReadOnlyList<int> Days, int From = 1);
 
+/// <summary>The strongest and the weakest of a drawing in words.</summary>
+public sealed record SceneEnds(string High, string Low);
+
+/// <summary>How an abducted person fared; the script draws each in its own way.</summary>
+public enum SceneFate
+{
+    Back = 0,
+    Held = 1,
+    Dead = 2,
+}
+
 /// <summary>The drawings of statistics, evidence log and leads; names and keys match the script.</summary>
 /// <remarks><c>current</c> is the row that is pointed at, -1 for none.</remarks>
 public static class AnalysisScenes
@@ -21,7 +32,7 @@ public static class AnalysisScenes
     /// <summary>Every picture the script knows.</summary>
     public static readonly IReadOnlyList<string> Pictures =
     [
-        "haufen", "staub", "ringe", "fluss", "lichter", "tage", "woge", "gebirge", "spruenge", "strahlen", "wolke", "faeden",
+        "haufen", "staub", "ringe", "fluss", "lichter", "tage", "woge", "gebirge", "spruenge", "strahlen", "wolke", "entfuehrt",
         "bund", "sterne", "wechsel", "strassen", "becken", "glaeser", "koepfe", "pfade", "laeufer", "blaetter", "chronik",
         "wende", "ausbruch", "finger", "gegenstrom", "draehte", "enden", "gesichter", "vergilbt", "stoss",
     ];
@@ -46,12 +57,15 @@ public static class AnalysisScenes
         int from = 0)
         => Draw("fluss", ("stufen", spans), ("reihen", series.Select(Series).ToList()), ("current", current), ("einheit", unit), ("von", First(from)));
 
-    /// <summary>A tower per column with 24 windows; <paramref name="from"/> is the first row shown.</summary>
+    /// <summary>A pillar per column, 24 hours high and as wide as the figure; <paramref name="from"/> is the first row shown.</summary>
+    /// <param name="ends">The strongest and the weakest in words.</param>
+    /// <param name="sums">False where adding up the hours says nothing.</param>
     public static Scene Windows(IReadOnlyList<string> columns, IReadOnlyList<IReadOnlyList<int>> hours, int current = -1,
-        bool people = false, int from = 0)
-        => Draw("lichter", ("spalten", columns), ("werte", hours), ("current", current), ("namen", people ? true : null), ("von", First(from)));
+        bool people = false, int from = 0, SceneEnds? ends = null, bool sums = true)
+        => Draw("lichter", ("spalten", columns), ("werte", hours), ("current", current), ("namen", people ? true : null), ("von", First(from)),
+            ("einzeln", sums ? null : true), ("hoch", ends?.High), ("tief", ends?.Low));
 
-    /// <summary>The towers of <see cref="WindowStock"/> with one window marked.</summary>
+    /// <summary>The pillars of <see cref="WindowStock"/> with one hour marked.</summary>
     public static Scene WindowAt(int column, int hour)
         => Draw("lichter", ("vorrat", true), ("current", column), ("stunde", hour), ("namen", true));
 
@@ -59,10 +73,10 @@ public static class AnalysisScenes
     public static string WindowStock(IReadOnlyList<string> columns, IReadOnlyList<IReadOnlyList<int>> hours)
         => JsonSerializer.Serialize(new { spalten = columns, werte = hours });
 
-    /// <summary>A sheet per month; <paramref name="strong"/> are the days of the rows as month and day, from 0.</summary>
-    public static Scene Days(IReadOnlyList<SceneMonth> months, IReadOnlyList<(int Month, int Day)> strong, int current = -1)
+    /// <summary>A sheet per month; <paramref name="strong"/> are the days of the rows as month and day, from 0, the strongest first.</summary>
+    public static Scene Days(IReadOnlyList<SceneMonth> months, IReadOnlyList<(int Month, int Day)> strong, int current = -1, SceneEnds? ends = null)
         => Draw("tage", ("monate", months.Select(m => new object[] { m.Name, m.Offset, m.Days, m.From }).ToList()),
-            ("stark", strong.Select(d => new[] { d.Month, d.Day }).ToList()), ("current", current));
+            ("stark", strong.Select(d => new[] { d.Month, d.Day }).ToList()), ("current", current), ("hoch", ends?.High), ("tief", ends?.Low));
 
     /// <summary>Records by hazard over time, from no danger to critical; row 0 is critical.</summary>
     public static Scene Swell(IReadOnlyList<string> spans, IReadOnlyList<IReadOnlyList<int>> bands, int current = -1)
@@ -88,9 +102,10 @@ public static class AnalysisScenes
     public static string CloudStock(IEnumerable<(int Confidence, int Score, string Name)> points)
         => JsonSerializer.Serialize(points.Select(p => new object[] { p.Confidence, p.Score, p.Name }));
 
-    /// <summary>Threads that leave a circle; those that came back close it again.</summary>
-    public static Scene Threads(IReadOnlyList<(string Name, int Count, bool Back)> groups, int current = -1)
-        => Draw("faeden", ("gruppen", groups.Select(g => new object[] { g.Name, g.Count, g.Back }).ToList()), ("current", current));
+    /// <summary>A figure per abduction, standing in the span it happened in; how it ended shows on the figure.</summary>
+    /// <param name="counts">Per span a figure per kind.</param>
+    public static Scene Abductions(IReadOnlyList<string> spans, IReadOnlyList<(string Name, SceneFate Fate)> kinds, IReadOnlyList<IReadOnlyList<int>> counts, int current = -1)
+        => Draw("entfuehrt", ("stufen", spans), ("arten", kinds.Select(k => new object[] { k.Name, (int)k.Fate }).ToList()), ("werte", counts), ("current", current));
 
     /// <summary>Kinds and the ties between them, by position.</summary>
     public static Scene Ties(IReadOnlyList<string> kinds, IReadOnlyList<(int From, int To, int Count)> ties, int current = -1)

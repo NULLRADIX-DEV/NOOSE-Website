@@ -50,7 +50,7 @@ public class AnalysisScenesTests
             AnalysisScenes.Dust([("A", 1, 2)]), AnalysisScenes.Rings(spans, series), AnalysisScenes.River(spans, series), AnalysisScenes.Windows(["Mo"], [hours]),
             AnalysisScenes.WindowAt(0, 3), AnalysisScenes.Days([new SceneMonth("Mai", 2, [0, 1])], [(0, 1)]), AnalysisScenes.Swell(spans, [[0, 1], [1, 1], [0, 0], [0, 0], [1, 0]]),
             AnalysisScenes.Mountain(series), AnalysisScenes.Comets([("A", 1, 9)]), AnalysisScenes.Rays([("A", 4)], 40), AnalysisScenes.Cloud([0]),
-            AnalysisScenes.Threads([("A", 1, true)]), AnalysisScenes.Ties(["A", "B"], [(0, 1, 3)]), AnalysisScenes.Stars(parts), AnalysisScenes.Moves(["A", "B"], [(0, 1, 2)]),
+            AnalysisScenes.Abductions(spans, [("A", SceneFate.Held)], [[1], [0]]), AnalysisScenes.Ties(["A", "B"], [(0, 1, 3)]), AnalysisScenes.Stars(parts), AnalysisScenes.Moves(["A", "B"], [(0, 1, 2)]),
             AnalysisScenes.Roads([("A", 2.4, 3)]), AnalysisScenes.Basin(10, 4, [("A", 6)], [("Rein", "10"), ("Raus", "4"), ("Rest", "6")]), AnalysisScenes.Glasses([("A", 3, 9)]),
             AnalysisScenes.Heads(parts, true), AnalysisScenes.Tracks(parts, silent: true), AnalysisScenes.Runners([("/a", 240, "240 ms")]), AnalysisScenes.Sheets(["Mai"]),
             AnalysisScenes.Thread(0.4, "14:05"), AnalysisScenes.Turn(0), AnalysisScenes.Outbreak(9, 1, 0.2), AnalysisScenes.Print(parts, 0.1), AnalysisScenes.Against(2, 9),

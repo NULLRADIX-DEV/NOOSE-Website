@@ -76,7 +76,7 @@ public static class ProtocolViews
         var actor = AgentWords.Named(row.AgentName, row.AgentId, realNames);
         var label = AuditEntityDisplay.Label(row.EntityType);
         return new RowView($"{row.Id}", href, actor, null, $"hat {label} geöffnet", null, $"{local:HH:mm}", false, ChronicleViews.DayName(local, today),
-            towers.SceneOf(row, local.Hour), new PreviewView("Jeder Turm ist ein Agent, jedes Fenster eine Stunde des Tages.", null,
+            towers.SceneOf(row, local.Hour), new PreviewView("Jede Säule ist ein Agent, von oben nach unten die Stunden des Tages.", null,
                 [("Wer", actor), ("Akte", label), ("Wann", local.ToString("dd.MM.yyyy HH:mm:ss"))]));
     }
 

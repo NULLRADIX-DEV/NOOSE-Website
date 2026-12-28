@@ -68,12 +68,15 @@ public static class CounterIntelInsights
             return Insight.Nothing("uhrzeiten", "Uhrzeiten", $"In den letzten {days} Tagen hat niemand eine Akte geöffnet.");
         }
         var top = heatmap.Agents.SelectMany(a => a.Hours.Select((n, hour) => (a.AgentName, Hour: hour, Count: n))).MaxBy(x => x.Count);
-        return Insight.Paged("uhrzeiten", "Uhrzeiten", $"Am meisten liest {top.AgentName} gegen {top.Hour} Uhr.", heatmap.Agents,
+        var least = heatmap.Agents.MinBy(a => a.Hours.Sum())!;
+        var ends = new SceneEnds($"am meisten: {NumberWords.Digits(top.Count)}, {top.Hour} Uhr", $"am wenigsten: {NumberWords.Digits(least.Hours.Sum())}");
+        return Insight.Paged("uhrzeiten", "Uhrzeiten",
+            heatmap.Agents.Count == 1 ? $"Am meisten liest {top.AgentName} gegen {top.Hour} Uhr." : $"Am meisten liest {top.AgentName} gegen {top.Hour} Uhr, am wenigsten {least.AgentName}.", heatmap.Agents,
             a => new InsightRow(NumberWords.Digits(a.Hours.Sum()), a.AgentName, $"meist um {a.Hours.ToList().IndexOf(a.Hours.Max())} Uhr", ProfileAddress(a.AgentId),
                 new PreviewView(string.Join(", ", a.Hours.Select((n, hour) => (Count: n, Hour: hour)).Where(x => x.Count > 0).Select(x => $"{x.Hour} Uhr: {NumberWords.Digits(x.Count)}")), null, [])),
-            (page, current, from) => AnalysisScenes.Windows(page.Select(a => a.AgentName).ToList(), page.Select(a => a.Hours).ToList(), current, true, from)) with
+            (page, current, from) => AnalysisScenes.Windows(page.Select(a => a.AgentName).ToList(), page.Select(a => a.Hours).ToList(), current, true, from, ends)) with
         {
-            Preview = new PreviewView("Jeder Turm ist ein Agent, jedes Fenster eine Stunde. Je heller, desto mehr Zugriffe.", null, []),
+            Preview = new PreviewView("Jede Säule ist ein Agent, von oben nach unten die Stunden. Je breiter und heller, desto mehr Zugriffe.", null, []),
         };
     }
 

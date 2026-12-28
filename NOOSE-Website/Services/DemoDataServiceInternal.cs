@@ -564,6 +564,52 @@ public partial class DemoDataService
         return added + 1;
     }
 
+    /// <summary>A year of abducted colleagues, so the statistics show when they happened and how they ended.</summary>
+    private async Task<int> SeedColleagueAbductionsAsync(AppDbContext db, Dictionary<string, Faction> factions, CancellationToken ct)
+    {
+        var suspects = factions.Values.Where(f => !f.IsRestricted && !f.IsStateFaction).OrderBy(f => f.Name, StringComparer.Ordinal).Take(3).ToList();
+        if (suspects.Count == 0)
+        {
+            return 0;
+        }
+        (string Agent, int DaysAgo, AbductionOutcome Outcome, LeakSeverity Leak, string Location)[] cases =
+        [
+            (Fuchs, 1, AbductionOutcome.StillHeld, LeakSeverity.None, "Lagerhaus am Hafen von Paleto Bay"),
+            (Habicht, 64, AbductionOutcome.Escaped, LeakSeverity.Low, "Rohbau in Davis"),
+            (Greif, 96, AbductionOutcome.Released, LeakSeverity.None, "Werkstatt in La Mesa"),
+            (Luchs, 101, AbductionOutcome.RansomPaid, LeakSeverity.Medium, "Keller in Vinewood"),
+            (Baer, 158, AbductionOutcome.Rescued, LeakSeverity.None, "Farm in Grapeseed"),
+            (Habicht, 219, AbductionOutcome.Rescued, LeakSeverity.High, "Silo bei Sandy Shores"),
+            (Greif, 287, AbductionOutcome.Escaped, LeakSeverity.None, "Parkhaus in Pillbox Hill"),
+        ];
+        var existing = (await db.AgentAbductions.IgnoreQueryFilters().Select(a => a.Location).ToListAsync(ct)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var added = 0;
+        foreach (var (agent, daysAgo, outcome, leak, location) in cases)
+        {
+            if (!existing.Add(location))
+            {
+                continue;
+            }
+            var at = DateTime.UtcNow.AddDays(-daysAgo);
+            db.AgentAbductions.Add(new AgentAbduction
+            {
+                CaseNumber = await caseNumbers.NextAsync(db, AbductionPrefix, ct),
+                VictimAgentId = agent,
+                PerpetratorType = nameof(Faction),
+                PerpetratorId = suspects[added % suspects.Count].Id,
+                Timestamp = at,
+                ReleasedAt = outcome == AbductionOutcome.StillHeld ? null : at.AddHours(5 + added),
+                Location = location,
+                InformationLeaked = leak != LeakSeverity.None,
+                LeakCategories = leak == LeakSeverity.None ? LeakCategory.None : LeakCategory.Operations,
+                LeakSeverity = leak,
+                Outcome = outcome,
+            });
+            added++;
+        }
+        return added;
+    }
+
     private async Task<int> SeedDrugRoutesAsync(
         AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
     {

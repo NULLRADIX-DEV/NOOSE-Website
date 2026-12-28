@@ -130,6 +130,92 @@ public class AnalysisInsightTests
         Assert.Equal("[2,1]", data.GetProperty("stark")[0].GetRawText());
     }
 
+    private static AbductionStatistics Abductions(params (AbductionOutcome Outcome, int Month)[] cases)
+        => AbductionStatistics.Empty with
+        {
+            Total = cases.Length,
+            Outcomes = Grid(AbductionOutcomeDisplay.All.Select(AbductionOutcomeDisplay.Name).ToList(),
+                ("Entführungen", AbductionOutcomeDisplay.All.Select(o => (double)cases.Count(c => c.Outcome == o)).ToArray())),
+            OutcomesOverTime = Grid(Year.Labels, AbductionOutcomeDisplay.All
+                .Select(o => (AbductionOutcomeDisplay.Name(o), Months(cases.Where(c => c.Outcome == o).GroupBy(c => c.Month).Select(g => (g.Key, (double)g.Count())).ToArray()))).ToArray()),
+        };
+
+    [Fact]
+    public void Every_abduction_stands_in_its_month_and_tells_how_it_ended()
+    {
+        var topic = FieldInsights.Abducted(Abductions((AbductionOutcome.Rescued, 5), (AbductionOutcome.Rescued, 5), (AbductionOutcome.StillHeld, 12), (AbductionOutcome.Killed, 7)), Year).Topic("ausgang");
+
+        Assert.Equal("Vier Entführungen in den letzten zwölf Monaten: zwei kamen zurück, eine Person ist noch gefangen, eine Person wurde getötet.", topic.Sentence);
+        using var document = JsonDocument.Parse(topic.SceneOf(0).ToAttribute());
+        var data = document.RootElement.GetProperty("data");
+        Assert.Equal("entfuehrt", data.GetProperty("bild").GetString());
+        var kinds = data.GetProperty("arten").EnumerateArray().ToList();
+        Assert.Equal(topic.Rows.Select(r => r.Name), kinds.Select(k => k[0].GetString()));
+        Assert.Equal((int)SceneFate.Held, kinds.Single(k => k[0].GetString() == "In Gefangenschaft")[1].GetInt32());
+        // twelve months, the figures of a month in the order of the lines
+        var counts = data.GetProperty("werte").EnumerateArray().Select(m => m.EnumerateArray().Select(n => n.GetInt32()).ToList()).ToList();
+        Assert.Equal(12, counts.Count);
+        Assert.Equal(2, counts[4][topic.Rows.ToList().FindIndex(r => r.Name == "Befreit")]);
+        Assert.Equal(4, counts.Sum(m => m.Sum()));
+        Assert.Contains(": 2.", topic.Rows[0].Preview!.Summary);
+    }
+
+    [Fact]
+    public void One_abduction_and_only_good_ends_are_said_plainly()
+    {
+        Assert.EndsWith(": eine Person kam zurück.", FieldInsights.Abducted(Abductions((AbductionOutcome.Escaped, 3)), Year).Topics[0].Sentence);
+        Assert.EndsWith(": alle kamen zurück.", FieldInsights.Abducted(Abductions((AbductionOutcome.Escaped, 3), (AbductionOutcome.Released, 4)), Year).Topics[0].Sentence);
+    }
+
+    private static ChartMatrix Hours(params (int Day, int Hour, int Count)[] set)
+    {
+        var cells = Enumerable.Range(0, 7).Select(_ => new int[24]).ToList();
+        foreach (var (day, hour, count) in set)
+        {
+            cells[day][hour] = count;
+        }
+        return new(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], [], cells.Select(c => (IReadOnlyList<int>)c).ToList(), cells.Max(c => c.Max()));
+    }
+
+    [Fact]
+    public void The_week_names_its_strongest_hour_its_quietest_day_and_the_dead_time()
+    {
+        // busy everywhere from 8 to 23 o'clock, Monday the least
+        var hours = Hours([.. Enumerable.Range(0, 7).SelectMany(d => Enumerable.Range(8, 16).Select(h => (d, h, d == 0 ? 5 : 9))), (4, 20, 31)]);
+
+        var topic = ActivityInsights.Build(new ActivityFigures(ChartGrid.Empty, ChartGrid.Empty, [], [], hours, [], ChartMatrix.Empty), Year).Topics[0];
+
+        Assert.Equal("Am meisten los ist freitags gegen 20 Uhr, am wenigsten montags.", topic.Sentence);
+        Assert.Equal("Zwischen 0 und 8 Uhr ist fast nichts los.", topic.Note);
+        var drawn = topic.SceneOf(0).Data!;
+        Assert.Equal("am meisten: 31, Freitag 20 Uhr", drawn["hoch"]);
+        Assert.Equal("am wenigsten: 80, Montag", drawn["tief"]);
+    }
+
+    [Fact]
+    public void Dead_time_may_run_over_midnight_or_be_missing()
+    {
+        Assert.Equal((22, 6), ActivityInsights.Idle(Hours([.. Enumerable.Range(6, 16).Select(h => (2, h, 10))])));
+        Assert.Equal((0, 0), ActivityInsights.Idle(Hours([.. Enumerable.Range(0, 24).Select(h => (2, h, 10))])));
+    }
+
+    [Fact]
+    public void The_days_end_with_the_quietest_one()
+    {
+        var first = new DateOnly(2026, 11, 2);
+        var days = Enumerable.Range(0, 12).Select(i => new ChartDay(first.AddDays(i), i == 5 ? 1 : 10 + i)).ToList();
+
+        var topic = ActivityInsights.Days("tage", "Tage", days, "Bearbeitungen", "Nichts.", day => $"Am {day}.");
+
+        Assert.Equal(7, topic.Rows.Count);
+        Assert.Equal(("1", "am ruhigsten"), (topic.Rows[^1].Figure, topic.Rows[^1].End));
+        Assert.Equal("am meisten: 21 am 13. November", topic.SceneOf(0).Data!["hoch"]);
+        Assert.Equal("am wenigsten: 1 am 7. November", topic.SceneOf(0).Data!["tief"]);
+        // days nobody worked weigh more than the weakest one
+        var gaps = ActivityInsights.Days("tage", "Tage", [days[0], days[^1]], "Bearbeitungen", "Nichts.", day => day);
+        Assert.Equal("nichts: an zehn Tagen", gaps.SceneOf(0).Data!["tief"]);
+    }
+
     [Fact]
     public void Scores_on_thin_knowledge_come_first()
     {
