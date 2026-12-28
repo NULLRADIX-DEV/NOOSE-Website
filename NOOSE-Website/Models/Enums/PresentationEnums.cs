@@ -38,13 +38,6 @@ public static class PresentationDisplay
         _ => "—",
     };
 
-    public static string Icon(PresentationAccess access) => access switch
-    {
-        PresentationAccess.Public => MudBlazor.Icons.Material.Filled.Public,
-        PresentationAccess.Closed => MudBlazor.Icons.Material.Filled.Groups,
-        _ => MudBlazor.Icons.Material.Filled.Lock,
-    };
-
     public static string Name(SlideLayout layout) => layout switch
     {
         SlideLayout.Title => "Titelfolie",
@@ -55,17 +48,6 @@ public static class PresentationDisplay
         SlideLayout.Section => "Abschnitt",
         SlideLayout.PdfPage => "Google-Folie",
         _ => "—",
-    };
-
-    public static string Icon(SlideLayout layout) => layout switch
-    {
-        SlideLayout.Title => MudBlazor.Icons.Material.Filled.Title,
-        SlideLayout.TitleText => MudBlazor.Icons.Material.Filled.Notes,
-        SlideLayout.TextImageLeft => MudBlazor.Icons.Material.Filled.VerticalSplit,
-        SlideLayout.TextImageRight => MudBlazor.Icons.Material.Filled.VerticalSplit,
-        SlideLayout.Image => MudBlazor.Icons.Material.Filled.Image,
-        SlideLayout.Section => MudBlazor.Icons.Material.Filled.Bookmark,
-        _ => MudBlazor.Icons.Material.Filled.Slideshow,
     };
 
     public static readonly IReadOnlyList<PresentationAccess> AllAccess =

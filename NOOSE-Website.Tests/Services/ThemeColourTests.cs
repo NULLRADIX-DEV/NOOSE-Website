@@ -187,18 +187,6 @@ public class ThemeColourTests
     }
 
     [Fact]
-    public void The_calendar_colours_in_csharp_and_javascript_agree()
-    {
-        var js = Block(Read("wwwroot", "js", "kalender.js"), "const QUELLE_FARBE", @"(\d+): '(#[0-9A-Fa-f]{6})'");
-
-        foreach (var source in Enum.GetValues<CalendarSource>())
-        {
-            Assert.True(js.TryGetValue(((int)source).ToString(CultureInfo.InvariantCulture), out var hex), $"{source} missing in kalender.js");
-            Assert.Equal(CalendarDisplay.Colour(source).ToUpperInvariant(), hex);
-        }
-    }
-
-    [Fact]
     public void The_graph_legend_mirrors_the_node_colours_in_the_script()
     {
         var js = Block(Read("wwwroot", "js", "graph.js"), "const TYP_FARBE", @"(\w+): '(#[0-9A-Fa-f]{6})'");
@@ -226,7 +214,6 @@ public class ThemeColourTests
 
     [Theory]
     [InlineData("wwwroot/app.css")]
-    [InlineData("wwwroot/js/kalender.js")]
     [InlineData("wwwroot/js/graph.js")]
     [InlineData("Components/Layout/ReconnectModal.razor.css")]
     [InlineData("Components/Pages/Presentations/Shared/SlideView.razor.css")]

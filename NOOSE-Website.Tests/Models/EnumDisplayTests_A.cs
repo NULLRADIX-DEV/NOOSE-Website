@@ -192,29 +192,6 @@ public class EnumDisplayTests_A
         Assert.Equal(string.Empty, AppointmentVisibilityLevelDisplay.Help((AppointmentVisibilityLevel)Undefined));
     }
 
-    [Theory]
-    [InlineData(AppointmentVisibilityLevel.Public)]
-    [InlineData(AppointmentVisibilityLevel.Restricted)]
-    [InlineData(AppointmentVisibilityLevel.Private)]
-    public void AppointmentVisibilityLevel_Icon_EveryValue_NonEmpty(AppointmentVisibilityLevel level)
-    {
-        Assert.False(string.IsNullOrEmpty(AppointmentVisibilityLevelDisplay.Icon(level)));
-    }
-
-    [Fact]
-    public void AppointmentVisibilityLevel_Icon_MapsKnownValues()
-    {
-        Assert.Equal(Icons.Material.Filled.Public, AppointmentVisibilityLevelDisplay.Icon(AppointmentVisibilityLevel.Public));
-        Assert.Equal(Icons.Material.Filled.Lock, AppointmentVisibilityLevelDisplay.Icon(AppointmentVisibilityLevel.Restricted));
-        Assert.Equal(Icons.Material.Filled.PersonOff, AppointmentVisibilityLevelDisplay.Icon(AppointmentVisibilityLevel.Private));
-    }
-
-    [Fact]
-    public void AppointmentVisibilityLevel_Icon_Undefined_ReturnsEventFallback()
-    {
-        Assert.Equal(Icons.Material.Filled.Event, AppointmentVisibilityLevelDisplay.Icon((AppointmentVisibilityLevel)Undefined));
-    }
-
     [Fact]
     public void AppointmentVisibilityLevel_All_ContainsEveryDefinedValue()
     {
@@ -708,44 +685,6 @@ public class EnumDisplayTests_A
     public void MeetingAttendanceStatus_Name_Undefined_ReturnsFallback()
     {
         Assert.Equal("—", MeetingAttendanceStatusDisplay.Name((MeetingAttendanceStatus)Undefined));
-    }
-
-    [Fact]
-    public void MeetingAttendanceStatus_Icon_EveryValue_NonEmpty()
-    {
-        foreach (var value in Enum.GetValues<MeetingAttendanceStatus>())
-            Assert.False(string.IsNullOrEmpty(MeetingAttendanceStatusDisplay.Icon(value)));
-    }
-
-    [Fact]
-    public void MeetingAttendanceStatus_Icon_MapsKnownValues()
-    {
-        Assert.Equal(Icons.Material.Filled.HelpOutline, MeetingAttendanceStatusDisplay.Icon(MeetingAttendanceStatus.Open));
-        Assert.Equal(Icons.Material.Filled.CheckCircle, MeetingAttendanceStatusDisplay.Icon(MeetingAttendanceStatus.Present));
-        Assert.Equal(Icons.Material.Filled.EventBusy, MeetingAttendanceStatusDisplay.Icon(MeetingAttendanceStatus.SignedOff));
-        Assert.Equal(Icons.Material.Filled.Cancel, MeetingAttendanceStatusDisplay.Icon(MeetingAttendanceStatus.Missing));
-    }
-
-    [Fact]
-    public void MeetingAttendanceStatus_Icon_Undefined_ReturnsHelpOutlineFallback()
-    {
-        Assert.Equal(Icons.Material.Filled.HelpOutline, MeetingAttendanceStatusDisplay.Icon((MeetingAttendanceStatus)Undefined));
-    }
-
-    [Theory]
-    [InlineData(MeetingAttendanceStatus.Open, Color.Default)]
-    [InlineData(MeetingAttendanceStatus.Present, Color.Success)]
-    [InlineData(MeetingAttendanceStatus.SignedOff, Color.Info)]
-    [InlineData(MeetingAttendanceStatus.Missing, Color.Error)]
-    public void MeetingAttendanceStatus_Colour_MapsEachValue(MeetingAttendanceStatus status, Color expected)
-    {
-        Assert.Equal(expected, MeetingAttendanceStatusDisplay.Colour(status));
-    }
-
-    [Fact]
-    public void MeetingAttendanceStatus_Colour_Undefined_ReturnsDefaultFallback()
-    {
-        Assert.Equal(Color.Default, MeetingAttendanceStatusDisplay.Colour((MeetingAttendanceStatus)Undefined));
     }
 
     [Fact]

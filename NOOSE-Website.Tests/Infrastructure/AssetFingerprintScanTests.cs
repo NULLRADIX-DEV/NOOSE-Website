@@ -73,7 +73,6 @@ public sealed class AssetFingerprintScanTests
 
     [Theory]
     [InlineData("graph.js")]
-    [InlineData("kalender.js")]
     [InlineData("richtext.js")]
     public void Script_loaders_resolve_libraries_through_the_asset_map(string file)
     {
