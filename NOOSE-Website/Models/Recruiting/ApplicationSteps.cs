@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Data.Entities.Recruiting;
+using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 
@@ -21,11 +23,29 @@ public enum ApplicationAction
     OverrideReject,
     OverrideAccept,
     AssignSelf,
+    AssignTest,
 }
 
 /// <summary>What the next action depends on.</summary>
 public sealed record ApplicationStep(BewerbungKind Kind, BewerbungStatus Status, bool? SecurityPassed, bool HasHandler,
-    bool Mine, bool ToGrade, bool Promoted);
+    bool Mine, bool ToGrade, bool Promoted)
+{
+    /// <summary>In the test step without any test.</summary>
+    public bool NeedsTest { get; init; }
+
+    /// <summary>A test is with the applicant and not handed in yet.</summary>
+    public bool TestOut { get; init; }
+
+    /// <summary>The step of an application with its attempts.</summary>
+    public static ApplicationStep Of(Bewerbung application, IReadOnlyList<ITestAttempt>? attempts, bool mine, bool promoted, DateTime now)
+        => new(application.Kind, application.Status, application.SecurityCheckPassed, !string.IsNullOrEmpty(application.AssignedAgentId),
+            mine, ApplicationOverview.AnyToGrade(attempts, now), promoted)
+        {
+            NeedsTest = attempts is not { Count: > 0 },
+            TestOut = attempts?.Any(a => ApplicationOverview.TestStage(a, now) is ApplicationTestStage.NotStarted
+                or ApplicationTestStage.Running) == true,
+        };
+}
 
 /// <summary>What a viewer may do with applications.</summary>
 public sealed record ApplicationViewer(bool Staff, bool Write, bool Leadership, bool Demo)
@@ -79,6 +99,7 @@ public static class ApplicationSteps
         ApplicationAction.Reopen => "Wieder öffnen",
         ApplicationAction.OverrideReject => "Doch ablehnen",
         ApplicationAction.OverrideAccept => "Doch annehmen",
+        ApplicationAction.AssignTest => "Test zuweisen",
         _ => "Mir zuweisen",
     };
 
@@ -117,7 +138,7 @@ public static class ApplicationSteps
                     more.Add(ApplicationAction.SecurityFailed);
                 }
                 // the check may be skipped
-                if ((checking && step.Kind == BewerbungKind.Schriftlich) || main == ApplicationAction.Correct)
+                if ((checking && step.Kind == BewerbungKind.Schriftlich) || (step.Status == BewerbungStatus.ImTest && main != ApplicationAction.Invite))
                 {
                     more.Add(ApplicationAction.Invite);
                 }
@@ -141,19 +162,43 @@ public static class ApplicationSteps
         return new ApplicationNext(main, beside, more);
     }
 
-    private static ApplicationAction Open(ApplicationStep step) => step.Status switch
+    /// <summary>One sentence: what comes next, or how it ended.</summary>
+    public static string Sentence(ApplicationStep step, ApplicationViewer viewer) => step.Status switch
+    {
+        BewerbungStatus.Eingereicht => "Bewerbung lesen und die Sicherheitsüberprüfung starten.",
+        BewerbungStatus.InSicherheitspruefung => step.SecurityPassed == true
+            ? "Die Sicherheitsüberprüfung ist bestanden. Jetzt zum Gespräch einladen."
+            : "Ergebnis der Sicherheitsüberprüfung eintragen.",
+        BewerbungStatus.ImTest => step.ToGrade ? "Der Test ist abgegeben und wartet auf die Korrektur."
+            : step.NeedsTest ? "Einen Test zuweisen."
+            : step.TestOut ? "Der Test liegt beim Bewerber. Warten, bis er abgibt."
+            : "Der Test ist durch. Jetzt zum Gespräch einladen.",
+        BewerbungStatus.ImVorstellungsgespraech => step.Kind == BewerbungKind.Muendlich && step.SecurityPassed != true
+            ? "Vor der Annahme noch die Sicherheitsüberprüfung starten."
+            : "Nach dem Gespräch annehmen oder ablehnen.",
+        BewerbungStatus.Angenommen => step.Promoted ? "Ist jetzt Agent beim FIB."
+            : viewer is { Leadership: true, Write: true } ? "Angenommen. Jetzt zum Agent hochstufen."
+            : "Angenommen. Die Führung stuft noch zum Agent hoch.",
+        BewerbungStatus.Abgelehnt => "Die Bewerbung ist abgelehnt.",
+        _ => "Die Bewerbung ist geschlossen.",
+    };
+
+    private static ApplicationAction? Open(ApplicationStep step) => step.Status switch
     {
         BewerbungStatus.Eingereicht => ApplicationAction.StartCheck,
         BewerbungStatus.InSicherheitspruefung => step.SecurityPassed == true ? ApplicationAction.Invite : ApplicationAction.SecurityPassed,
-        BewerbungStatus.ImTest => step.ToGrade ? ApplicationAction.Correct : ApplicationAction.Invite,
+        BewerbungStatus.ImTest => step.ToGrade ? ApplicationAction.Correct
+            : step.NeedsTest ? ApplicationAction.AssignTest
+            : step.TestOut ? null
+            : ApplicationAction.Invite,
         // interview before the check existed
         _ => step.Kind == BewerbungKind.Muendlich && step.SecurityPassed != true ? ApplicationAction.StartCheck : ApplicationAction.Accept,
     };
 }
 
 /// <summary>One thing that waits on an application.</summary>
-/// <param name="Chapter">Chapter of the record that deals with it.</param>
-public sealed record ApplicationHint(string Title, string Sub, int Chapter, bool Pressing);
+/// <param name="Section">Section of the record that deals with it.</param>
+public sealed record ApplicationHint(string Title, string Sub, string Section, bool Pressing);
 
 /// <summary>What waits, most pressing first.</summary>
 public static class ApplicationHints
@@ -163,7 +208,7 @@ public static class ApplicationHints
         var hints = new List<ApplicationHint>();
         if (step.Status == BewerbungStatus.Angenommen && !step.Promoted)
         {
-            hints.Add(new("Noch nicht zum Agent hochgestuft", "Die Annahme allein gibt keinen Zugang", ApplicationChapters.DecisionNumber, true));
+            hints.Add(new("Noch nicht zum Agent hochgestuft", "Die Annahme allein gibt keinen Zugang", ApplicationSections.Decision, true));
         }
         if (BewerbungStatusDisplay.IsTerminal(step.Status))
         {
@@ -171,19 +216,19 @@ public static class ApplicationHints
         }
         if (step.ToGrade)
         {
-            hints.Add(new("Test wartet auf Korrektur", "Abgegeben und noch ohne Ergebnis", ApplicationChapters.TestNumber, true));
+            hints.Add(new("Test wartet auf Korrektur", "Abgegeben und noch ohne Ergebnis", ApplicationSections.Test, true));
         }
         if (messageWaiting)
         {
-            hints.Add(new("Nachricht vom Bewerber ist offen", "Die letzte Nachricht kam vom Bewerber", ApplicationChapters.MessagesNumber, false));
+            hints.Add(new("Nachricht vom Bewerber ist offen", "Die letzte Nachricht kam vom Bewerber", ApplicationSections.Messages, false));
         }
         if (testExpired)
         {
-            hints.Add(new("Testzeit ist abgelaufen", "Verlängern oder neu freigeben", ApplicationChapters.TestNumber, false));
+            hints.Add(new("Testzeit ist abgelaufen", "Verlängern oder neu freigeben", ApplicationSections.Test, false));
         }
         if (step.Kind == BewerbungKind.Muendlich && step.Status == BewerbungStatus.ImVorstellungsgespraech && step.SecurityPassed != true)
         {
-            hints.Add(new("Sicherheitsüberprüfung fehlt noch", "Vor der Annahme nötig", ApplicationChapters.CheckNumber, true));
+            hints.Add(new("Sicherheitsüberprüfung fehlt noch", "Vor der Annahme nötig", ApplicationSections.Check, true));
         }
         return hints;
     }

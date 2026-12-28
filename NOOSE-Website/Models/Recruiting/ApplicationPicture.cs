@@ -30,44 +30,50 @@ public sealed class ApplicationPicture
 
     public string FirstName => FirstOf(_b.Name);
 
-    public string Alias => $"{(_b.Kind == BewerbungKind.Muendlich ? "Mündliche" : "Schriftliche")} Bewerbung, {_b.CaseNumber}";
+    /// <summary>Kind of the application, for the line under the name.</summary>
+    public string KindWord => _b.Kind == BewerbungKind.Muendlich ? "Mündliche Bewerbung" : "Schriftliche Bewerbung";
 
-    /// <summary>First sentence of the experience, else of the cover letter.</summary>
-    public string? Summary => ListWording.Summary(_b.PriorExperience) ?? ListWording.Summary(_b.CoverLetter);
+    // what a sheet shows before one has to open it
+    private const int LetterLimit = 420;
 
-    public Scene Portrait => Scenes.Scenes.Portrait(Look);
-
-    /// <summary>The path of the procedure; an oral application has no test.</summary>
-    public Scene Path
+    /// <summary>The short letter: who applies for what, when, and the first of their own words; a click opens all of it.</summary>
+    public Scene Letter
     {
         get
         {
             var oral = _b.Kind == BewerbungKind.Muendlich;
-            var at = ApplicationSteps.Index(_b.Status);
-            var steps = ApplicationSteps.Words.Where((_, i) => !(oral && i == 2)).ToList();
-            if (oral && at > 2)
-            {
-                at--;
-            }
-            var ended = BewerbungStatusDisplay.IsTerminal(_b.Status);
-            var sides = new[] { "neben o", "neben r", "neben o", oral ? "neben o" : "neben u", "neben o" };
-            return Scenes.Scenes.Process(steps
-                .Select((step, i) => new SceneLabel(sides[i], i == at && ended ? ApplicationSteps.Word(_b.Status) : step))
-                .ToList(), at);
+            var meta = $"Bewerbung als Agent, eingereicht am {_b.SubmittedAt.ToLocalTime():dd.MM.yyyy}."
+                + (_b.BirthDate is { } born ? $" Geboren am {born:dd.MM.yyyy}." : string.Empty);
+            var words = Short(_b.CoverLetter) ?? Short(_b.PriorExperience)
+                ?? (oral ? "Mündlich beworben, ohne Anschreiben." : "Ohne Anschreiben.");
+            return Scenes.Scenes.Paper(oral ? "Angaben" : "Anschreiben", _b.Name, meta, words, false,
+                ApplicationSections.Address(_b.Id, oral ? ApplicationSections.Details : ApplicationSections.Letter));
         }
     }
 
-    /// <summary>The six facts of the overview.</summary>
-    public IReadOnlyList<FactView> Facts(IReadOnlyList<BewerbungTestAssignment> attempts, ApplicationRatingView? rating, DateTime now)
-        => FactSelection.Take(
-        [
-            new("Schritt", ApplicationSteps.Word(_b.Status), _b.Status == BewerbungStatus.Abgelehnt),
-            FactView.Agent("Bearbeitung", _b.AssignedAgentId, _b.AssignedAgentName, "Niemand"),
-            new("Eingang", ListWording.Day(_b.SubmittedAt, now)),
-            new("Sicherheit", Security, _b.SecurityCheckPassed == false),
-            new("Test", TestWord(_b.Kind, attempts, now)),
-            new("Bewertung", RatingWord(rating)),
-        ]);
+    /// <summary>The start of a letter without its greeting, cut after a sentence or a word.</summary>
+    public static string? Short(string? letter)
+    {
+        var lines = (letter ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SkipWhile(l => l.Length < 80 && (l.EndsWith(',') || l.EndsWith('!'))).ToList();
+        var text = string.Join('\n', lines);
+        if (text.Length == 0)
+        {
+            return string.IsNullOrWhiteSpace(letter) ? null : letter.Trim();
+        }
+        if (text.Length <= LetterLimit)
+        {
+            return text;
+        }
+        var head = text[..LetterLimit];
+        var sentence = head.LastIndexOfAny(['.', '!', '?']);
+        if (sentence > LetterLimit / 2)
+        {
+            return $"{head[..(sentence + 1)]} …";
+        }
+        var word = head.LastIndexOf(' ');
+        return $"{(word > 0 ? head[..word] : head[..(char.IsHighSurrogate(head[^1]) ? head.Length - 1 : head.Length)])} …";
+    }
 
     public string Security => _b.SecurityCheckPassed switch { true => "Bestanden", false => "Nicht bestanden", null => "Noch offen" };
 

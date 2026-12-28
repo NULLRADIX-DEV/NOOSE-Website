@@ -8,17 +8,18 @@
 @inject IApplicationRatingService RatingService
 @inject IApplicationListInsightService Insights
 @inject ISourceService SourceService
+@inject IMentionService Mentions
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @implements IDisposable
 
-@* one application: its chapters on one page, papers and links behind their own address *@
+@* one application: who, where it stands and the next step on one screen, everything else behind its own address *@
 
 @* no name: the tab title outlives the page in the history *@
 <PageTitle>Bewerbung · FIB</PageTitle>
 
-<ApplicationSide Id="@Id" Active="@Section" Viewer="_viewer" />
+<ApplicationSide Id="@Id" Active="@Section" Viewer="_viewer" Kind="_b?.Kind" />
 <SectionScroll Shown="@Section" />
 
 @if (_load)
@@ -34,120 +35,14 @@ else if (_b is not { } application || _picture is not { } picture)
         <p class="lead" role="alert">Bewerbung nicht gefunden.</p>
     </section>
 }
-else if (Section == ApplicationChapters.Sources)
+else if (Links.FirstOrDefault(l => l.Slug == Section) is { } link)
 {
-    <SourcesPanel Section="SectionOf(application, Section)" Notices="Whose(picture)" EntityType="@nameof(Bewerbung)"
-                  EntityId="@application.Id" User="_user" @key="@($"{application.Id}:quellen")" />
-}
-else if (Section == ApplicationChapters.Links)
-{
-    <ApplicationLinksSection Link="SectionOf(application, Section)" ApplicationId="@application.Id" User="_user"
-                             Notices="Whose(picture)" @key="@($"{application.Id}:verknuepfungen")" />
+    <div @key="@($"{application.Id}:{link.Slug}")">@Open(link, application, picture)</div>
 }
 else
 {
-    var next = Next;
-    var open = !BewerbungStatusDisplay.IsTerminal(application.Status);
-    <div data-geladen="true" @key="application.Id">
-        <Chapter View="@(new ChapterView(ApplicationChapters.Overview, "Überblick", Scene: picture.Path))" Number="0" Start="true">
-            <h1 class="anker">@picture.Name</h1>
-            <p class="alias">@picture.Alias</p>
-            @if (picture.Summary is { } summary)
-            {
-                <p class="kern">@summary</p>
-            }
-            <FactGrid Facts="picture.Facts(_attempts, _rating, DateTime.UtcNow)" />
-            <UrgentList Items="Urgent(application)" />
-            <div class="taten">
-                @if (next.Main is { } main)
-                {
-                    @Button(main, "knopf")
-                }
-                else if (_extras?.Promoted == true && application.Status == BewerbungStatus.Angenommen)
-                {
-                    <p class="muted">Ist jetzt Agent beim FIB.</p>
-                }
-                @foreach (var action in next.Beside)
-                {
-                    @Button(action, "knopf zwei")
-                }
-                <MoreMenu>
-                    <span>Aktenzeichen @application.CaseNumber</span>
-                    @foreach (var action in next.More)
-                    {
-                        @Button(action, null)
-                    }
-                    <a href="@Anchor(ApplicationChapters.Decision)">Bewerbungssperre ansehen</a>
-                </MoreMenu>
-            </div>
-        </Chapter>
-
-        <Chapter View="@(View(ApplicationChapters.Details, "Angaben", $"Wer ist {picture.FirstName}?", Scenes.Portrait(_draftLook ?? picture.Look)))" Number="1">
-            <ApplicationDetailsChapter Application="application" Viewer="_viewer" Look="picture.Look"
-                                       DraftChanged="@((PersonLook look) => _draftLook = look)" Save="SaveLookAsync" />
-        </Chapter>
-
-        <Chapter View="@(View(ApplicationChapters.Check, "Prüfung", $"Können wir {picture.FirstName} vertrauen?", CheckScene(application)))"
-                 Number="ApplicationChapters.CheckNumber">
-            <ApplicationCheckChapter Application="application" User="_user" CanDecide="next.Offers(ApplicationAction.SecurityPassed) || next.Offers(ApplicationAction.SecurityFailed)"
-                                     Busy="_busy" Act="ActAsync" Sources="_sources" />
-        </Chapter>
-
-        <Chapter View="@(View(ApplicationChapters.Test, "Test", "Was kam im Test heraus?", TestScene()))" Number="ApplicationChapters.TestNumber">
-            @if (application.Kind == BewerbungKind.Muendlich)
-            {
-                <p class="lead muted">Bei mündlichen Bewerbungen gibt es keinen Test.</p>
-            }
-            else
-            {
-                <BewerbungTestPanel BewerbungId="@application.Id" User="_user" />
-            }
-        </Chapter>
-
-        <Chapter View="@(View(ApplicationChapters.Rating, "Bewertung", $"Wie wirkt {picture.FirstName} auf uns?", RatingScene()))" Number="4">
-            <ApplicationRatingPanel BewerbungId="@application.Id" User="_user" />
-        </Chapter>
-
-        <Chapter View="@(View(ApplicationChapters.Messages, "Nachrichten", "Was wurde besprochen?", Scenes.Figure("umschlag")))"
-                 Number="ApplicationChapters.MessagesNumber">
-            <BewerbungMessagePanel AsNr="true" BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
-                                   ApplicantName="@picture.Name" />
-        </Chapter>
-
-        <Chapter View="@(View(ApplicationChapters.Decision, "Entscheidung", DecisionQuestion(application, picture), DecisionScene(application)))"
-                 Number="ApplicationChapters.DecisionNumber">
-            <FactGrid Facts="DecisionFacts(application, picture)" />
-            @if (open)
-            {
-                <p class="lead">@BewerbungSteps.NextStep(application.Kind, application.Status, application.SecurityCheckPassed)</p>
-            }
-            else
-            {
-                <p class="lead">@Decided(application)</p>
-                @if (!string.IsNullOrWhiteSpace(application.DecisionNote))
-                {
-                    <p class="lead zitat"><MentionDisplay Text="@application.DecisionNote" /></p>
-                }
-            }
-            @if (_viewer.Write && application.Status != BewerbungStatus.Geschlossen)
-            {
-                <MentionInput @bind-Text="_note" Label="@(open ? "Notiz (für Annahme, Ablehnung oder Schließen)" : "Notiz (für die Entscheidungsänderung)")"
-                              Lines="2" HelperText="@MentionInput.Hint" />
-            }
-            <div class="taten">
-                @if (next.Main is { } main)
-                {
-                    @Button(main, "knopf")
-                }
-                @foreach (var action in DecisionActions(next))
-                {
-                    @Button(action, "knopf zwei")
-                }
-            </div>
-            <BewerbungssperrePanel @ref="_sperre" ApplicantUserId="@application.ApplicantUserId" BewerbungId="@application.Id"
-                                   ApplicantName="@application.Name" User="_user" />
-        </Chapter>
-    </div>
+    <RecordOverview @key="application.Id" Name="@picture.Name" Facts="[]" Notices="Standing(application, picture)" Scene="picture.Letter" Loaded="true"
+                    Topics="ApplicationTopics.For(application, _topics, Links, picture.Letter, DateTime.UtcNow)" />
 }
 
 @code {
@@ -157,6 +52,8 @@ else
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private static readonly ApplicationTopicData NoTopics = new([], null, [], [], null, []);
+
     private ClaimsPrincipal _user = new();
     private ApplicationViewer _viewer = new(false, false, false, false);
     private bool _load = true;
@@ -165,23 +62,22 @@ else
     private string? _loadedId;
     private Bewerbung? _b;
     private ApplicationPicture? _picture;
-    private ApplicationRowExtras? _extras;
-    private ApplicationRatingView? _rating;
-    private List<BewerbungTestAssignment> _attempts = [];
-    // null when they failed to load
-    private IReadOnlyList<Source>? _sources = [];
+    private ApplicationTopicData _topics = NoTopics;
+    private bool _promoted;
     private PersonLook? _draftLook;
     private string? _note;
     private BewerbungssperrePanel? _sperre;
 
-    // unknown values show the chapters
-    private string Section => Tab is ApplicationChapters.Sources or ApplicationChapters.Links ? Tab : string.Empty;
+    private IReadOnlyList<SectionLink> Links
+        => ApplicationSections.For(_viewer, Id, _b?.Kind, _picture?.FirstName ?? "der Bewerber");
 
-    private ApplicationNext Next => _b is not { } b ? ApplicationNext.Nothing : ApplicationSteps.Next(StepOf(b), _viewer);
+    // unknown values show the overview
+    private string Section => Links.Any(l => l.Slug == Tab) ? Tab! : string.Empty;
 
-    private ApplicationStep StepOf(Bewerbung b) => new(b.Kind, b.Status, b.SecurityCheckPassed,
-        !string.IsNullOrEmpty(b.AssignedAgentId), ApplicationListRules.IsMine(b.AssignedAgentId, _user.GetAgentId()),
-        ApplicationOverview.AnyToGrade(_attempts, DateTime.UtcNow), _extras?.Promoted == true);
+    private ApplicationStep Step => ApplicationStep.Of(_b!, _topics.Attempts,
+        ApplicationListRules.IsMine(_b!.AssignedAgentId, _user.GetAgentId()), _promoted, DateTime.UtcNow);
+
+    private ApplicationNext Next => _b is null ? ApplicationNext.Nothing : ApplicationSteps.Next(Step, _viewer);
 
     protected override async Task OnInitializedAsync()
     {
@@ -200,6 +96,7 @@ else
         _load = true;
         _b = null;
         _picture = null;
+        _topics = NoTopics;
         _draftLook = null;
         _note = null;
         await LoadAsync();
@@ -210,23 +107,18 @@ else
     {
         var id = Id;
         var application = await BewerbungService.GetForHrbAsync(id, _user);
-        var attempts = new List<BewerbungTestAssignment>();
-        ApplicationRowExtras? extras = null;
-        ApplicationRatingView? rating = null;
-        IReadOnlyList<Source>? sources = null;
+        var topics = NoTopics;
+        var promoted = false;
         if (application is not null)
         {
-            attempts = await TestService.GetAssignmentsAsync(id, _user);
-            extras = (await Insights.GetExtrasAsync([id], ViewerScope.From(_user))).GetValueOrDefault(id);
-            try
-            {
-                rating = await RatingService.GetAsync(id, _user);
-                sources = await SourceService.GetForRecordAsync(nameof(Bewerbung), id, ViewerScope.From(_user));
-            }
-            catch (Exception ex)
-            {
-                Snackbar.Add(ex.Message, Severity.Error);
-            }
+            var attempts = await TestService.GetAssignmentsAsync(id, _user);
+            var extras = (await Insights.GetExtrasAsync([id], ViewerScope.From(_user))).GetValueOrDefault(id);
+            promoted = extras?.Promoted == true;
+            var rating = await TryAsync(() => RatingService.GetAsync(id, _user));
+            var sources = await TryAsync(() => SourceService.GetForRecordAsync(nameof(Bewerbung), id, ViewerScope.From(_user)));
+            var messages = await TryAsync(() => MessagesAsync(id));
+            var note = await TryAsync(() => MentionWords.ReadAsync(Mentions, [application.DecisionNote], ViewerScope.From(_user)));
+            topics = new ApplicationTopicData(attempts, rating, sources, messages, note?[0], extras?.Hints ?? []);
         }
         if (id != Id)
         {
@@ -234,11 +126,34 @@ else
         }
         _b = application;
         _picture = ApplicationPicture.For(application, _viewer);
-        _attempts = attempts;
-        _extras = extras;
-        _rating = rating;
-        _sources = sources;
+        _topics = topics;
+        _promoted = promoted;
         _load = false;
+    }
+
+    // a part that fails says so and leaves the rest standing
+    private async Task<T?> TryAsync<T>(Func<Task<T>> load) where T : class
+    {
+        try
+        {
+            return await load();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return null;
+        }
+    }
+
+    // the newest of both conversations
+    private async Task<IReadOnlyList<ApplicationMessageLine>> MessagesAsync(string id)
+    {
+        var all = (await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Bewerber, _user))
+            .Concat(await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Intern, _user))
+            .OrderByDescending(m => m.CreatedAt).Take(OverviewTopics.RowLimit).ToList();
+        var texts = await MentionWords.ReadAsync(Mentions, all.Select(m => (string?)m.Text).ToList(), ViewerScope.From(_user));
+        return all.Select((m, i) => new ApplicationMessageLine(m.CreatedAt, texts[i], m.Audience == BewerbungMessageAudience.Intern,
+            m.AuthorIsApplicant, m.CreatedById, m.AuthorName)).ToList();
     }
 
     private void OnModified(string id)
@@ -251,7 +166,7 @@ else
         {
             await LoadAsync();
             // the ban is a follow-up write of a decision
-            if (_sperre is not null)
+            if (_sperre is not null && Section == ApplicationSections.Decision)
             {
                 await _sperre.RefreshAsync();
             }
@@ -265,12 +180,163 @@ else
         Broadcaster.Modified -= OnModified;
     }
 
-    private static ChapterView View(string key, string name, string heading, Scene scene) => new(key, name, heading, scene);
+    // who, where it stands, what comes next
+    private RenderFragment Standing(Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        var next = Next;
+        <p class="alias">
+            @if (string.IsNullOrWhiteSpace(application.AssignedAgentName))
+            {
+                @($"{picture.KindWord}, noch bei niemandem")
+            }
+            else
+            {
+                @($"{picture.KindWord}, bearbeitet von ")
+                <AgentLink Id="@application.AssignedAgentId" Name="@application.AssignedAgentName" User="_user" />
+            }
+        </p>
+        <ApplicationCourseBar Steps="ApplicationCourse.For(application, _topics.Attempts, DateTime.UtcNow)" />
+        <p class="kern">@ApplicationSteps.Sentence(Step, _viewer)</p>
+        <div class="taten">
+            @if (next.Main is { } main)
+            {
+                @Button(main, "knopf")
+            }
+            @foreach (var action in next.Beside)
+            {
+                @Button(action, "knopf zwei")
+            }
+            <MoreMenu Down="true">
+                <span>Aktenzeichen @application.CaseNumber</span>
+                @foreach (var action in next.More.Where(a => !Ends(a)))
+                {
+                    @Button(action, null)
+                }
+                <a href="@ApplicationSections.Address(Id, ApplicationSections.Decision)">Bewerbungssperre ansehen</a>
+                @if (next.More.Any(Ends))
+                {
+                    <hr />
+                }
+                @foreach (var action in next.More.Where(Ends))
+                {
+                    @Button(action, null)
+                }
+            </MoreMenu>
+        </div>
+    };
 
-    private string Anchor(string chapter) => $"/bewerbungen/{Id}#kapitel-{chapter}";
+    // what turns the applicant away stands apart
+    private static bool Ends(ApplicationAction action)
+        => action is ApplicationAction.SecurityFailed or ApplicationAction.Close or ApplicationAction.OverrideReject;
 
-    private SectionLink SectionOf(Bewerbung application, string slug)
-        => ApplicationChapters.SectionsFor(_viewer, application.Id).First(s => s.Slug == slug);
+    private RenderFragment Open(SectionLink link, Bewerbung application, ApplicationPicture picture) => link.Slug switch
+    {
+        ApplicationSections.Sources => __builder =>
+        {
+            <SourcesPanel Section="link" Notices="Whose(picture)" EntityType="@nameof(Bewerbung)" EntityId="@application.Id" User="_user" />
+        },
+        ApplicationSections.Links => __builder =>
+        {
+            <ApplicationLinksSection Link="link" ApplicationId="@application.Id" User="_user" Notices="Whose(picture)" />
+        },
+        _ => __builder =>
+        {
+            <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@Heading(link, application, picture)" Notices="Whose(picture)"
+                         Scene="@Picture(link.Slug, application, picture)">
+                @Content(link.Slug, application, picture)
+            </SectionPage>
+        },
+    };
+
+    private RenderFragment Content(string slug, Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        var next = Next;
+        switch (slug)
+        {
+            case ApplicationSections.Letter:
+                <p class="lead" style="white-space:pre-wrap;">@(string.IsNullOrWhiteSpace(application.CoverLetter) ? "Kein Anschreiben." : application.CoverLetter)</p>
+                @if (!string.IsNullOrWhiteSpace(application.PriorExperience))
+                {
+                    <h2 class="klein">Erfahrung</h2>
+                    <p class="lead" style="white-space:pre-wrap;">@application.PriorExperience</p>
+                }
+                break;
+            case ApplicationSections.Details:
+                <ApplicationDetailsChapter Application="application" Viewer="_viewer" Look="picture.Look"
+                                           DraftChanged="@((PersonLook look) => _draftLook = look)" Save="SaveLookAsync" />
+                break;
+            case ApplicationSections.Check:
+                <ApplicationCheckChapter Application="application" User="_user"
+                                         CanDecide="next.Offers(ApplicationAction.SecurityPassed) || next.Offers(ApplicationAction.SecurityFailed)"
+                                         Busy="_busy" Act="ActAsync" Sources="_topics.Sources" />
+                break;
+            case ApplicationSections.Test:
+                <BewerbungTestPanel BewerbungId="@application.Id" User="_user" />
+                break;
+            case ApplicationSections.Rating:
+                <ApplicationRatingPanel BewerbungId="@application.Id" User="_user" />
+                break;
+            case ApplicationSections.Messages:
+                <BewerbungMessagePanel AsNr="true" BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
+                                       ApplicantName="@picture.Name" />
+                break;
+            case ApplicationSections.Decision:
+                @Decision(application, picture)
+                break;
+        }
+    };
+
+    private RenderFragment Decision(Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        var next = Next;
+        var open = !BewerbungStatusDisplay.IsTerminal(application.Status);
+        <FactGrid Facts="DecisionFacts(application, picture)" />
+        @if (open)
+        {
+            <p class="lead">@ApplicationSteps.Sentence(Step, _viewer)</p>
+        }
+        else
+        {
+            <p class="lead">@Decided(application)</p>
+            @if (!string.IsNullOrWhiteSpace(application.DecisionNote))
+            {
+                <p class="lead zitat"><MentionDisplay Text="@application.DecisionNote" /></p>
+            }
+        }
+        @if (_viewer.Write && application.Status != BewerbungStatus.Geschlossen)
+        {
+            <MentionInput @bind-Text="_note" Label="@(open ? "Notiz (für Annahme, Ablehnung oder Schließen)" : "Notiz (für die Entscheidungsänderung)")"
+                          Lines="2" HelperText="@MentionInput.Hint" />
+        }
+        <div class="taten">
+            @if (next.Main is { } main)
+            {
+                @Button(main, "knopf")
+            }
+            @foreach (var action in DecisionActions(next))
+            {
+                @Button(action, "knopf zwei")
+            }
+        </div>
+        <BewerbungssperrePanel @ref="_sperre" ApplicantUserId="@application.ApplicantUserId" BewerbungId="@application.Id"
+                               ApplicantName="@application.Name" User="_user" />
+    };
+
+    private static string Heading(SectionLink link, Bewerbung application, ApplicationPicture picture)
+        => link.Slug == ApplicationSections.Decision && BewerbungStatusDisplay.IsTerminal(application.Status)
+            ? $"{picture.FirstName} wurde {BewerbungStatusDisplay.Name(application.Status).ToLowerInvariant()}"
+            : link.Question;
+
+    private Scene Picture(string slug, Bewerbung application, ApplicationPicture picture) => slug switch
+    {
+        ApplicationSections.Details => Scenes.Portrait(_draftLook ?? picture.Look),
+        ApplicationSections.Check => Scenes.Figure(application.SecurityCheckPassed == true ? "haken" : "lupe"),
+        ApplicationSections.Test => TestScene(),
+        ApplicationSections.Rating => RatingScene(),
+        ApplicationSections.Messages => Scenes.Figure("umschlag"),
+        ApplicationSections.Decision => DecisionScene(application),
+        _ => picture.Letter,
+    };
 
     private static RenderFragment Whose(ApplicationPicture picture) => __builder =>
     {
@@ -280,9 +346,9 @@ else
     private RenderFragment Button(ApplicationAction action, string? css) => __builder =>
     {
         var label = ApplicationSteps.Label(action);
-        if (action == ApplicationAction.Correct)
+        if (action is ApplicationAction.Correct or ApplicationAction.AssignTest)
         {
-            <a class="@css" href="/bewerbungen/korrektur">@label</a>
+            <a class="@css" href="@(action == ApplicationAction.Correct ? ApplicationProcess.CorrectionRoute : ApplicationSections.Address(Id, ApplicationSections.Test))">@label</a>
         }
         else
         {
@@ -290,29 +356,14 @@ else
         }
     };
 
-    // the decision chapter leaves the check to its own chapter
+    // the check has its own section
     private static IEnumerable<ApplicationAction> DecisionActions(ApplicationNext next)
         => next.Beside.Concat(next.More).Where(a => a is ApplicationAction.Reject or ApplicationAction.Close
             or ApplicationAction.OverrideReject or ApplicationAction.OverrideAccept or ApplicationAction.Reopen
             or ApplicationAction.Promote or ApplicationAction.Invite);
 
-    private IReadOnlyList<UrgentView> Urgent(Bewerbung application)
-    {
-        var keys = ApplicationChapters.For(_viewer);
-        var hints = _extras?.Hints ?? [];
-        var urgent = hints.Select(h => new UrgentView(h.Title, h.Sub, Anchor(keys[h.Chapter].Key), h.Pressing, h.Chapter)).ToList();
-        if (!BewerbungStatusDisplay.IsTerminal(application.Status) && string.IsNullOrEmpty(application.AssignedAgentId))
-        {
-            urgent.Insert(0, new UrgentView("Noch niemand bearbeitet diese Bewerbung", "Mit „Mir zuweisen“ übernimmst du sie", null, true));
-        }
-        return urgent;
-    }
-
-    private static Scene CheckScene(Bewerbung application)
-        => Scenes.Figure(application.SecurityCheckPassed == true ? "haken" : "lupe");
-
     private Scene TestScene()
-        => _attempts.LastOrDefault(a => a.FinalMaxPoints is > 0) is { } graded
+        => _topics.Attempts.LastOrDefault(a => a.FinalMaxPoints is > 0) is { } graded
             ? Ring((int)Math.Round(100.0 * (graded.FinalPoints ?? 0) / graded.FinalMaxPoints!.Value))
             : Scenes.Figure("frage");
 
@@ -320,24 +371,19 @@ else
 
     // the web knows five steps, the scale has ten
     private Scene RatingScene()
-        => _rating is { Revealed: true, Summary: { } summary }
+        => _topics.Rating is { Revealed: true, Summary: { } summary }
             ? Scenes.Ratings(summary.Categories.Where(c => !c.Archived).Select(c => (c.Name, (int)Math.Round(c.Average / 2))).ToList(), -1)
-            : Scenes.Ratings(_rating?.Categories.Where(c => !c.Archived).Select(c => (c.Name, 0)).ToList() ?? [], -1);
+            : Scenes.Ratings(_topics.Rating?.Categories.Where(c => !c.Archived).Select(c => (c.Name, 0)).ToList() ?? [], -1);
 
     private static Scene DecisionScene(Bewerbung application)
         => Scenes.Figure(application.Status == BewerbungStatus.Angenommen ? "haken"
             : BewerbungStatusDisplay.IsTerminal(application.Status) ? "schloss" : "unterschrift");
 
-    private static string DecisionQuestion(Bewerbung application, ApplicationPicture picture)
-        => BewerbungStatusDisplay.IsTerminal(application.Status)
-            ? $"{picture.FirstName} wurde {BewerbungStatusDisplay.Name(application.Status).ToLowerInvariant()}"
-            : $"Nehmen wir {picture.FirstName}?";
-
     private IReadOnlyList<FactView> DecisionFacts(Bewerbung application, ApplicationPicture picture) =>
     [
         new("Sicherheit", picture.Security, application.SecurityCheckPassed == false),
-        new("Test", ApplicationPicture.TestWord(application.Kind, _attempts, DateTime.UtcNow)),
-        new("Bewertung", ApplicationPicture.RatingWord(_rating)),
+        new("Test", ApplicationPicture.TestWord(application.Kind, _topics.Attempts, DateTime.UtcNow)),
+        new("Bewertung", ApplicationPicture.RatingWord(_topics.Rating)),
     ];
 
     private static string Decided(Bewerbung application)
@@ -395,7 +441,7 @@ else
         {
             await write();
             await LoadAsync();
-            if (_sperre is not null)
+            if (_sperre is not null && Section == ApplicationSections.Decision)
             {
                 await _sperre.RefreshAsync();
             }

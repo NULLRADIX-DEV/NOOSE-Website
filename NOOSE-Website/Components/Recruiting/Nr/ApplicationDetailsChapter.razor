@@ -1,13 +1,11 @@
-@* "Angaben": what the applicant sent, and what they look like (internal). *@
+@* "Angaben": what the applicant sent beside the letter, and what they look like (internal). *@
 @using NOOSE_Website.Components.People.Nr
 @inject IDialogService DialogService
 
 <FactGrid Facts="Facts" />
 
-<h3 class="klein">Anschreiben</h3>
-<p class="lead zitat" style="white-space:pre-wrap;">@Letter</p>
-
-@if (!string.IsNullOrWhiteSpace(Application.PriorExperience))
+@* an oral application has no letter page to hold it *@
+@if (Application.Kind == BewerbungKind.Muendlich && !string.IsNullOrWhiteSpace(Application.PriorExperience))
 {
     <h3 class="klein">Erfahrung</h3>
     <p class="lead" style="white-space:pre-wrap;">@Application.PriorExperience</p>
@@ -49,10 +47,6 @@
     private IReadOnlyList<EntryView> _references = [];
 
     private bool IsImage => Application.AttachmentContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
-
-    private string Letter => !string.IsNullOrWhiteSpace(Application.CoverLetter) ? Application.CoverLetter
-        : Application.Kind == BewerbungKind.Muendlich ? "Bei einer mündlichen Bewerbung gibt es kein Anschreiben."
-        : "Kein Anschreiben.";
 
     protected override void OnParametersSet()
     {

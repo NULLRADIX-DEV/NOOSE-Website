@@ -16,8 +16,15 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToBeVisibleOptions Shown = new() { Timeout = 15_000 };
     private static readonly LocatorAssertionsToHaveCountOptions Counted = new() { Timeout = 15_000 };
 
-    private static readonly string[] Chapters =
-        ["ueberblick", "angaben", "pruefung", "test", "bewertung", "nachrichten", "entscheidung"];
+    /// <summary>The sections of a written application with their questions.</summary>
+    private static readonly (string Slug, string Question)[] Sections =
+    [
+        ("anschreiben", "Was schreibt"), ("angaben", "Wer ist"), ("pruefung", "Können wir"), ("test", "Was kam im Test heraus?"),
+        ("bewertung", "Wie wirkt"), ("nachrichten", "Was wurde besprochen?"), ("entscheidung", ""), ("quellen", "Worauf stützen wir uns?"),
+        ("verknuepfungen", "Womit hängt das zusammen?"),
+    ];
+
+    private static readonly string[] Topics = ["Angaben", "Sicherheit", "Test", "Gespräche", "Verlauf"];
 
     private async Task<IPage> OpenAsync(string route, bool phone = false)
     {
@@ -102,30 +109,62 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
         }
     }
 
+    [E2ETheory]
+    [InlineData(Applicant, "bewerbung")]
+    [InlineData("Desmond Grant", "bewertet")]
+    [InlineData("Rosa Winter", "abgelehnt")]
+    public async Task One_screen_says_who_where_and_what_next(string applicant, string picture)
+    {
+        var page = await OpenAsync(Route);
+        try
+        {
+            await OpenRecordAsync(page, await RecordOfAsync(page, applicant));
+
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(applicant);
+            await Assertions.Expect(page.Locator("#inhalt .werdegang li")).ToHaveCountAsync(5);
+            await Assertions.Expect(page.Locator("#inhalt .werdegang [aria-current='step']")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator("#inhalt .kern")).ToHaveTextAsync(new Regex("\\w+"));
+            await Assertions.Expect(page.Locator("#inhalt .sichten [data-name]")).ToHaveTextAsync(Topics);
+            // the demo account only reads
+            await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
+            // the letter lies on the stage
+            await Assertions.Expect(page.Locator("#labels")).ToContainTextAsync("Anschreiben öffnen",
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            Assert.True(await page.EvaluateAsync<bool>("""
+                () => {
+                  const notice = document.querySelector('.hinweise');
+                  return document.documentElement.scrollHeight - (notice?.offsetHeight ?? 0) - 16 <= innerHeight;
+                }
+                """), "die Seite scrollt");
+            for (var i = 0; i < Topics.Length; i++)
+            {
+                await page.Locator("#inhalt .sichten [role='tab']").Nth(i).ClickAsync();
+                await Assertions.Expect(page.Locator("#inhalt .sichten [role='tab']").Nth(i)).ToHaveAttributeAsync("aria-selected", "true",
+                    new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
+                await KeepAsync(page, i == 0 ? picture : $"{picture}-{i + 1}");
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
-    public async Task The_record_shows_every_chapter_without_a_write_action()
+    public async Task The_letter_on_the_stage_opens_the_whole_letter()
     {
         var page = await OpenAsync(Route);
         try
         {
             await OpenRecordAsync(page, await RecordOfAsync(page));
 
-            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(Applicant);
-            foreach (var chapter in Chapters)
-            {
-                await Assertions.Expect(page.Locator($"#kapitel-{chapter}")).ToHaveCountAsync(1);
-            }
-            await Assertions.Expect(page.Locator("#register a[data-k]")).ToHaveCountAsync(Chapters.Length);
-            await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            await Assertions.Expect(page.Locator("#kapitel-nachrichten")).ToContainTextAsync("Nur intern sichtbar",
+            var open = page.Locator("#labels a").Filter(new LocatorFilterOptions { HasText = "Anschreiben öffnen" });
+            await Assertions.Expect(open).ToHaveCountAsync(1, Counted);
+            await open.ClickAsync();
+            await RecordLinks.AddressAsync(page, u => u.Contains("tab=anschreiben", StringComparison.Ordinal));
+            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Was schreibt",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            await KeepAsync(page, "bewerbung");
-
-            foreach (var chapter in Chapters.Skip(1))
-            {
-                await page.Locator($"#kapitel-{chapter}").ScrollIntoViewIfNeededAsync();
-                await KeepAsync(page, chapter);
-            }
+            await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync("schwere Kriminalität");
         }
         finally
         {
@@ -134,46 +173,31 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     }
 
     [E2ETheory]
-    [InlineData("Desmond Grant", "bewertet", "Bestanden")]
-    [InlineData("Rosa Winter", "abgelehnt", "Die Referenzen")]
-    public async Task A_graded_and_a_rejected_application_fill_their_chapters(string applicant, string picture, string says)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Every_section_has_its_own_address(bool phone)
     {
-        var page = await OpenAsync(Route);
+        var page = await OpenAsync(Route, phone);
         try
         {
-            await OpenRecordAsync(page, await RecordOfAsync(page, applicant));
-
-            await Assertions.Expect(page.Locator("#inhalt")).ToContainTextAsync(says,
-                new LocatorAssertionsToContainTextOptions { Timeout = 15_000, IgnoreCase = true });
-            await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            foreach (var chapter in Chapters)
+            var path = await RecordOfAsync(page, "Desmond Grant");
+            foreach (var (slug, question) in Sections)
             {
-                await page.Locator($"#kapitel-{chapter}").ScrollIntoViewIfNeededAsync();
-                await KeepAsync(page, $"{picture}-{chapter}");
+                await RecordLinks.OpenAsync(page, $"{path}?tab={slug}");
+                await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync(question,
+                    new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+                await Assertions.Expect(page.Locator($"#register a[href='{path}?tab={slug}']")).ToHaveAttributeAsync("aria-current", "page",
+                    new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
+                await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
+                if (phone)
+                {
+                    await AssertFitsAsync(page, $"handy-{slug}");
+                }
+                else
+                {
+                    await KeepAsync(page, slug);
+                }
             }
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [E2EFact]
-    public async Task The_sections_have_their_own_address()
-    {
-        var page = await OpenAsync(Route);
-        try
-        {
-            var path = await RecordOfAsync(page);
-            await OpenRecordAsync(page, path);
-
-            await page.Locator("#register a").Filter(new LocatorFilterOptions { HasText = "Verknüpfungen" }).ClickAsync();
-            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToHaveTextAsync("Womit hängt das zusammen?",
-                new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
-            await KeepAsync(page, "verknuepfungen");
-
-            await page.GoBackAsync();
-            await Assertions.Expect(page.Locator(Loaded)).ToHaveCountAsync(1, Counted);
         }
         finally
         {
@@ -191,11 +215,6 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
 
             await OpenRecordAsync(page, await RecordOfAsync(page));
             await AssertFitsAsync(page, "handy-bewerbung");
-            foreach (var chapter in Chapters.Skip(1))
-            {
-                await page.Locator($"#kapitel-{chapter}").ScrollIntoViewIfNeededAsync();
-                await AssertFitsAsync(page, $"handy-{chapter}");
-            }
         }
         finally
         {

@@ -1,0 +1,30 @@
+@* Where an application stands: a dot per step with what came of it. *@
+
+<ol class="werdegang" aria-label="Stand der Bewerbung">
+    @foreach (var step in Steps)
+    {
+        <li @key="step.Name" class="@Css(step.State)" aria-current="@(step.State == CourseState.Now ? "step" : null)">
+            <i aria-hidden="true"></i>
+            <b>@step.Name</b>
+            @if (step.State == CourseState.Done)
+            {
+                <span class="visually-hidden">erledigt</span>
+            }
+            @if (step.Word is not null)
+            {
+                <span>@step.Word</span>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CourseStep> Steps { get; set; } = [];
+
+    private static string? Css(CourseState state) => state switch
+    {
+        CourseState.Done => "war",
+        CourseState.Now => "jetzt",
+        _ => null,
+    };
+}

@@ -40,9 +40,58 @@ public sealed class ApplicationRulesTests
     [InlineData(BewerbungStatus.ImVorstellungsgespraech, BewerbungKind.Muendlich, null, false, ApplicationAction.StartCheck)]
     [InlineData(BewerbungStatus.ImVorstellungsgespraech, BewerbungKind.Muendlich, true, false, ApplicationAction.Accept)]
     [InlineData(BewerbungStatus.Abgelehnt, BewerbungKind.Schriftlich, false, false, ApplicationAction.Reopen)]
+    [InlineData(BewerbungStatus.Eingereicht, BewerbungKind.Muendlich, null, false, ApplicationAction.StartCheck)]
     public void Next_action_follows_the_step(BewerbungStatus status, BewerbungKind kind, bool? passed, bool toGrade,
         ApplicationAction expected)
         => Assert.Equal(expected, ApplicationSteps.Next(Step(status, kind, passed, toGrade: toGrade), Writer).Main);
+
+    [Fact]
+    public void In_the_test_step_the_button_does_what_the_sentence_says()
+    {
+        var assign = Step(BewerbungStatus.ImTest) with { NeedsTest = true };
+        var waiting = Step(BewerbungStatus.ImTest) with { TestOut = true };
+
+        Assert.Equal(ApplicationAction.AssignTest, ApplicationSteps.Next(assign, Writer).Main);
+        Assert.Contains("zuweisen", ApplicationSteps.Sentence(assign, Writer), StringComparison.Ordinal);
+        Assert.Null(ApplicationSteps.Next(waiting, Writer).Main);
+        Assert.Contains("Warten", ApplicationSteps.Sentence(waiting, Writer), StringComparison.Ordinal);
+        // the test may be skipped
+        Assert.Contains(ApplicationAction.Invite, ApplicationSteps.Next(assign, Writer).More);
+        Assert.Contains(ApplicationAction.Invite, ApplicationSteps.Next(waiting, Writer).More);
+    }
+
+    [Fact]
+    public void The_step_reads_the_attempts()
+    {
+        var b = B("1", BewerbungStatus.ImTest, "me");
+        var none = ApplicationStep.Of(b, [], true, false, Now);
+        var assigned = ApplicationStep.Of(b, [new BewerbungTestAssignment()], true, false, Now);
+        var handedIn = ApplicationStep.Of(b, [new BewerbungTestAssignment { StartedAt = Now.AddHours(-2), CompletedAt = Now.AddHours(-1) }],
+            true, false, Now);
+
+        Assert.True(none is { NeedsTest: true, TestOut: false, ToGrade: false });
+        Assert.True(assigned is { NeedsTest: false, TestOut: true, ToGrade: false });
+        Assert.True(handedIn is { NeedsTest: false, TestOut: false, ToGrade: true });
+    }
+
+    [Theory]
+    [InlineData(BewerbungKind.Muendlich, BewerbungStatus.Eingereicht, null, "Sicherheitsüberprüfung")]
+    [InlineData(BewerbungKind.Schriftlich, BewerbungStatus.Eingereicht, null, "Sicherheitsüberprüfung")]
+    [InlineData(BewerbungKind.Muendlich, BewerbungStatus.InSicherheitspruefung, true, "Gespräch einladen")]
+    [InlineData(BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech, null, "Sicherheitsüberprüfung")]
+    [InlineData(BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech, true, "annehmen")]
+    [InlineData(BewerbungKind.Schriftlich, BewerbungStatus.Abgelehnt, null, "abgelehnt")]
+    [InlineData(BewerbungKind.Schriftlich, BewerbungStatus.Geschlossen, null, "geschlossen")]
+    public void The_sentence_follows_kind_and_step(BewerbungKind kind, BewerbungStatus status, bool? passed, string says)
+        => Assert.Contains(says, ApplicationSteps.Sentence(Step(status, kind, passed), Writer), StringComparison.Ordinal);
+
+    [Fact]
+    public void After_the_acceptance_the_sentence_knows_who_promotes()
+    {
+        Assert.Contains("Jetzt", ApplicationSteps.Sentence(Step(BewerbungStatus.Angenommen), Leader), StringComparison.Ordinal);
+        Assert.Contains("Die Führung", ApplicationSteps.Sentence(Step(BewerbungStatus.Angenommen), Writer), StringComparison.Ordinal);
+        Assert.Contains("Ist jetzt Agent", ApplicationSteps.Sentence(Step(BewerbungStatus.Angenommen, promoted: true), Writer), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Only_leadership_promotes_and_only_once()
@@ -79,15 +128,15 @@ public sealed class ApplicationRulesTests
     [InlineData("leadership", true, true, true)]
     [InlineData("demo", true, false, true)]
     [InlineData("partner", false, false, false)]
-    public void Chapters_and_sections_follow_the_rights(string who, bool staff, bool write, bool leadership)
+    public void Sections_follow_the_rights(string who, bool staff, bool write, bool leadership)
     {
         var viewer = ApplicationViewer.From(Principal(who));
 
         Assert.Equal(staff, viewer.Staff);
         Assert.Equal(write, viewer.Write);
         Assert.Equal(leadership, viewer.Leadership);
-        Assert.Equal(staff ? 7 : 0, ApplicationChapters.For(viewer).Count);
-        Assert.Equal(staff ? 2 : 0, ApplicationChapters.SectionsFor(viewer, "b1").Count);
+        Assert.Equal(staff ? 9 : 0, ApplicationSections.For(viewer, "b1").Count);
+        Assert.Equal(staff ? 7 : 0, ApplicationSections.For(viewer, "b1", BewerbungKind.Muendlich).Count);
         Assert.Equal(staff, ApplicationPicture.For(B("1", BewerbungStatus.Eingereicht), viewer) is not null);
     }
 

@@ -31,7 +31,7 @@ else
 {
     <EntryList Items="_sources" From="_answers.Count" Empty="Noch keine Unterlagen." />
 }
-<p class="weiter"><a href="@($"/bewerbungen/{Application.Id}?tab={ApplicationChapters.Sources}")">Alle Unterlagen</a></p>
+<p class="weiter"><a href="@ApplicationSections.Address(Application.Id, ApplicationSections.Sources)">Alle Unterlagen</a></p>
 
 @code {
     [Parameter, EditorRequired] public Bewerbung Application { get; set; } = default!;

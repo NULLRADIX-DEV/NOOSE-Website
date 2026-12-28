@@ -470,10 +470,15 @@ internal static class PersonnelChapter
                 <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und dem Board. Es gibt einen
                 Schriftwechsel mit dem Bewerber; er sieht dabei nie den Namen des Agenten, der ihm schreibt -
                 die Anschreiben sind so gebaut, dass der Name automatisch geschwärzt wird.</p>
-                <p>Oben auf der Bewerbung zeigt eine Leiste, in welcher Stufe sie steht. Darunter steht der
-                <strong>nächste Schritt</strong> mit den passenden Knöpfen, der Notiz und <em>Ablehnen</em> oder
-                <em>Schließen</em>. Rechts liegen die Nachrichten in zwei Reitern: <em>Bewerber</em> für den
-                Schriftwechsel und <em>Intern</em> für Administration Division und Board.</p>
+                <p>Oben auf der Bewerbung siehst du, in welchem Schritt sie steht und was bei den Schritten davor
+                herauskam. Darunter steht der <strong>nächste Schritt</strong> mit genau dem Knopf dafür, alles Seltenere
+                liegt unter <em>Mehr</em>. Rechts liegt das Anschreiben in Kurzform, ein Klick öffnet es ganz. Links
+                findest du alles Übrige: Angaben, Sicherheitsüberprüfung, Test, Bewertung, Nachrichten und unter
+                <em>Entscheidung</em> die Notiz und die Bewerbungssperre. Bei den Nachrichten wählst du, ob sie an den
+                Bewerber geht oder intern bei Administration Division und Board bleibt.</p>
+                <p>Gehört zu einer Bewerbung noch ein <strong>Vorgang</strong>, schließt er sich mit der Entscheidung von
+                selbst. In seinem Zeitstrahl steht dann nur, dass entschieden ist, nicht wie. Nimmst du die Entscheidung
+                zurück, geht auch der Vorgang wieder auf, außer jemand hat ihn inzwischen von Hand geändert.</p>
                 <p>Der Bewerber sieht außerdem einen <strong>vergröberten Status</strong>: Test und
                 Vorstellungsgespräch erscheinen ihm als eine Stufe. Sonst wüsste er nach dem Weiterrücken,
                 dass er den Test bestanden hat, bevor die Entscheidung gefallen ist.</p>

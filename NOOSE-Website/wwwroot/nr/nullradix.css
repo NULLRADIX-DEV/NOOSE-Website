@@ -193,6 +193,27 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
     :where(.nr) .start .sichten, :where(.nr) .start:has(.sichten) .taten { margin-top: 1rem; }
     :where(.nr) .knapp .eintrag { min-height: 2.625rem; }
 }
+/* the course of a procedure: a dot per step on a dotted line */
+:where(.nr) ol.werdegang { display: flex; margin: 1.5rem 0 0; padding: 0; list-style: none; }
+:where(.nr) .werdegang li { position: relative; flex: 1 1 0; min-width: 0; padding: 1.6rem 0.5rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
+:where(.nr) .werdegang li:last-child { flex: 0 0 auto; padding-right: 0; }
+:where(.nr) .werdegang li:not(:last-child)::before { content: ""; position: absolute; top: 0.55rem; left: 1.35rem; right: 0.5rem; height: 4px; background: radial-gradient(circle, var(--far) 1.2px, transparent 1.7px) 0 0 / 8px 4px repeat-x; }
+:where(.nr) .werdegang .war:not(:last-child)::before { background-image: radial-gradient(circle, var(--near) 1.2px, transparent 1.7px); }
+:where(.nr) .werdegang i { position: absolute; top: 0.3rem; left: 0; width: 0.75rem; height: 0.75rem; border: 1px solid var(--mid); border-radius: 50%; }
+:where(.nr) .werdegang .war i { border-color: var(--near); background: var(--near); }
+:where(.nr) .werdegang .jetzt i { top: 0.1rem; width: 1.125rem; height: 1.125rem; border-color: var(--near); background: radial-gradient(circle, var(--near) 0 0.25rem, transparent 0.32rem); }
+:where(.nr) .werdegang b { display: block; font: 500 1rem/1.35 var(--display); }
+:where(.nr) .werdegang .war b { color: var(--near); }
+:where(.nr) .werdegang .jetzt b { color: var(--near); font-weight: 740; }
+@media (max-width: 40rem) {
+    :where(.nr) .werdegang li { padding-right: 0.25rem; font-size: 0.75rem; }
+    :where(.nr) .werdegang b { font-size: 0.75rem; }
+}
+:where(.nr) .start:has(.werdegang) .taten, :where(.nr) .start:has(.werdegang) .sichten { margin-top: 1.25rem; }
+@media (min-width: 56.0625rem) and (min-height: 53.01rem) { :where(.nr) .start:has(.werdegang) h1.lang { font-size: 2.75rem; line-height: 1; } }
+/* low windows */
+@media (max-height: 53rem) { :where(.nr) ol.werdegang { margin-top: 1rem; } }
+
 :where(.nr) #vorschau .dazu { max-width: 34rem; margin-top: 0.5rem; color: var(--muted); font: 400 1rem/1.5 var(--body); letter-spacing: 0; }
 
 /* ---------- inputs ---------- */

@@ -155,9 +155,7 @@
         var now = DateTime.UtcNow;
         var terminal = BewerbungStatusDisplay.IsTerminal(b.Status);
         var handler = extras?.Handler;
-        var next = ApplicationSteps.Next(new ApplicationStep(b.Kind, b.Status, b.SecurityCheckPassed,
-                !string.IsNullOrEmpty(b.AssignedAgentId), extras?.Mine == true,
-                ApplicationOverview.AnyToGrade(TestsOf(b.Id), now), extras?.Promoted == true),
+        var next = ApplicationSteps.Next(ApplicationStep.Of(b, TestsOf(b.Id), extras?.Mine == true, extras?.Promoted == true, now),
             // the sentence says what comes next, whoever reads it
             _viewer with { Staff = true, Write = true });
         var place = extras?.Hint
