@@ -15,43 +15,24 @@
              Description="@_view?.Html" />
 
 <PublicModuleGate Module="@PublicModules.SituationReports" Title="Lageberichte">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    @if (_view is null)
-    {
-        <MudStack Spacing="3" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" Color="Color.Default" />
-            <MudText Typo="Typo.h6">Lagebericht nicht gefunden</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Dieser Bericht ist nicht veröffentlicht oder wurde zurückgezogen.
-            </MudText>
-            <MudButton Href="/berichte" Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Assessment">Zur Übersicht</MudButton>
-        </MudStack>
-    }
-    else
-    {
-        <MudStack Spacing="4">
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                    @ReportPeriod.Label(_view.Year, _view.Month)
-                </MudChip>
-                @if (_view.PublishedAt is { } at)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                    </MudText>
-                }
-            </MudStack>
-            <MudText Typo="Typo.h4">@_view.Title</MudText>
-            <MudDivider />
-            @* raw markup, not RichHtml: that component resolves @{Typ:GUID} mentions and would print internal record names outside *@
-            <div class="dokument-html">@((MarkupString)_view.Html)</div>
-            <MudDivider />
-            <MudButton Href="/berichte" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.ArrowBack">Alle Lageberichte</MudButton>
-        </MudStack>
-    }
-</MudPaper>
+@if (_view is null)
+{
+    <SectionPage Key="fehlt" Name="Lagebericht" Heading="Lagebericht nicht gefunden" Scene="@Scenes.Figure("lupe")"
+                 Lead="Dieser Bericht ist nicht veröffentlicht oder wurde zurückgezogen.">
+        <div class="taten"><a class="knopf" href="/berichte">Alle Lageberichte</a></div>
+    </SectionPage>
+}
+else
+{
+    <SectionPage Key="bericht" Name="@_view.Title" Scene="@PublicScenes.Page("Lagebericht", _view.Title, ReportPeriod.Label(_view.Year, _view.Month), _view.Html)">
+        <article class="lesen">
+            <h1 class="mittel">@_view.Title</h1>
+            <p class="stand">@(_view.PublishedAt is { } at ? $"{ReportPeriod.Label(_view.Year, _view.Month)}, veröffentlicht am {at.ToLocalTime():dd.MM.yyyy HH:mm}" : ReportPeriod.Label(_view.Year, _view.Month))</p>
+            <PublicText Html="@_view.Html" />
+        </article>
+        <p class="weiter"><a href="/berichte">Alle Lageberichte</a></p>
+    </SectionPage>
+}
 </PublicModuleGate>
 
 @code {

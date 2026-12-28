@@ -11,66 +11,30 @@
              Description="Aktuelle Warnungen des Federal Investigation Bureau. Abgelaufene Warnungen werden nicht mehr angezeigt." />
 
 <PublicModuleGate Module="@PublicModules.Warnings" Title="Warnungen">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudText Typo="Typo.h4">Amtliche Warnungen</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">
-            Aktuelle Warnungen des Federal Investigation Bureau. Abgelaufene Warnungen werden nicht mehr
-            angezeigt.
-        </MudText>
-
-        @if (_cards.Count == 0)
-        {
-            @* Info, not Success, and worded as a publication state: the read path answers an unreachable
-               database with an empty list too, and a green all-clear would then claim safety nobody checked *@
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Derzeit sind keine Warnungen veröffentlicht.
-            </MudAlert>
-        }
-        else
-        {
-            <MudDivider />
-            <MudStack Spacing="3">
-                @foreach (var card in _cards)
-                {
-                    <MudPaper Outlined="true" Class="pa-4">
-                        <MudStack Spacing="2">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                <MudIcon Icon="@Icons.Material.Filled.Campaign" Color="Color.Warning" Size="Size.Small" />
-                                <MudText Typo="Typo.h6">@card.Title</MudText>
-                            </MudStack>
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                @if (card.PublishedAt is { } at)
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        Veröffentlicht am @at.ToLocalTime().ToString("dd.MM.yyyy")
-                                    </MudText>
-                                }
-                                @if (card.ValidUntil is { } until)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                                        gültig bis @until.ToLocalTime().ToString("dd.MM.yyyy")
-                                    </MudChip>
-                                }
-                            </MudStack>
-                            <MudDivider />
-                            @* raw markup, not RichHtml: that component resolves @{Typ:GUID} mentions and would print internal record names outside *@
-                            <div class="dokument-html">@((MarkupString)card.Html)</div>
-                        </MudStack>
-                    </MudPaper>
-                }
-            </MudStack>
-
-            @* a silent cut reads like completeness *@
-            @if (_cards.Count >= WarningRules.HubLimit)
+<SectionPage Key="warnungen" Name="Warnungen" Heading="Wovor warnen wir gerade?" Scene="@Scenes.Figure("glocke")">
+    @if (_cards.Count == 0)
+    {
+        @* worded as a publication state: the read path answers an unreachable database with an empty list too, and an
+           all-clear would then claim safety nobody checked *@
+        <p class="lead muted">Derzeit sind keine Warnungen veröffentlicht.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < _cards.Count; i++)
             {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Gezeigt werden die @WarningRules.HubLimit jüngsten Warnungen.
-                </MudText>
+                var card = _cards[i];
+                <Fold Title="@card.Title" Index="i" Open="@(i == 0)" Scene="@Scenes.Figure("glocke")"
+                      Meta="@(card.ValidUntil is { } until ? $"bis {PublicRows.Day(until)}" : null)"
+                      Sub="@(card.PublishedAt is { } at ? $"Veröffentlicht am {PublicRows.Day(at)}" : null)">
+                    <PublicText Html="@card.Html" />
+                </Fold>
             }
-        }
-    </MudStack>
-</MudPaper>
+        </ul>
+    }
+    @* a silent cut reads like completeness *@
+    <p class="fuss">Abgelaufene Warnungen stehen hier nicht mehr.@(_cards.Count >= WarningRules.HubLimit ? $" Sie sehen die {WarningRules.HubLimit} jüngsten." : string.Empty)</p>
+</SectionPage>
 </PublicModuleGate>
 
 @code {
