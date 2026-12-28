@@ -29,7 +29,7 @@
 else
 {
     <Chapter View="@(new ChapterView("steckbrief", _entry.DisplayName, Scene: PublicScenes.Notice(_entry.Kind, _entry.CaseNumber, _entry.DisplayName, _entry.HasPhoto)))" Number="0" Start="true">
-        <h1 class="@(WantedKinds.IsItem(_entry.Kind) ? "anker schildtext" : "anker")">@_entry.DisplayName</h1>
+        <h1 class="@(_entry.DisplayName.Length > 20 ? "anker lang" : "anker")">@_entry.DisplayName</h1>
         @if (!string.IsNullOrWhiteSpace(_entry.AliasText))
         {
             <p class="alias">@(WantedKinds.IsItem(_entry.Kind) ? "Auch bezeichnet als" : "Auch bekannt als") @_entry.AliasText</p>

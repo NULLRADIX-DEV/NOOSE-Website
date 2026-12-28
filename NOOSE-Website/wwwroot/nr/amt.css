@@ -42,8 +42,8 @@ html:has(.nr[data-amt]) body { background: none; }
 :where(.nr)[data-amt] .falte { scroll-margin-top: calc(var(--head) + 1rem); }
 :where(.nr)[data-amt] .eintrag .s, :where(.nr)[data-amt] .eintrag .mehr, :where(.nr)[data-amt] .eintrag .t { min-width: 0; overflow-wrap: anywhere; }
 :where(.nr)[data-amt] div.eintrag { cursor: default; }
-/* a plate or a serial number */
-:where(.nr)[data-amt] .schildtext { letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+/* a long name or the words for a thing */
+:where(.nr)[data-amt] .start h1.lang { font-size: clamp(2.25rem, 1.25rem + 2.6vw, 3.75rem); line-height: 0.96; }
 
 /* published texts */
 :where(.nr)[data-amt] .dokument-html {
