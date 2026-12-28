@@ -1275,10 +1275,10 @@ html:has(.nr) .mud-popover .namenzeile { display: flex; align-items: baseline; j
 html:has(.nr) .mud-popover .namenzeile small { color: var(--mid); font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 html:has(.nr) .mud-popover .namenzeile.leer { margin: 0; padding: 0.625rem 1.125rem; color: var(--muted); }
 /* picked names, a press takes one out again */
-:where(.nr) .namen { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; }
-:where(.nr) .namen button { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--far); border-radius: 40px; background: none; color: var(--near); font-weight: 560; transition: border-color var(--fast) var(--ease); }
-:where(.nr) .namen button::after { content: ""; flex: none; width: 0.6875rem; height: 0.6875rem; background: linear-gradient(45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%); }
-:where(.nr) .namen button:hover { border-color: var(--near); }
+:where(.nr) .gewaehlte { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; }
+:where(.nr) .gewaehlte button { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--far); border-radius: 40px; background: none; color: var(--near); font-weight: 560; transition: border-color var(--fast) var(--ease); }
+:where(.nr) .gewaehlte button::after { content: ""; flex: none; width: 0.6875rem; height: 0.6875rem; background: linear-gradient(45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%); }
+:where(.nr) .gewaehlte button:hover { border-color: var(--near); }
 /* days and clocks */
 html:has(.nr) .mud-picker-popover-paper .mud-picker-toolbar { background: none !important; color: var(--near) !important; }
 html:has(.nr) .mud-picker-calendar-header-switch :is(button, p) { color: var(--near); }

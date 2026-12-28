@@ -14,7 +14,7 @@
     }
     @if (Picked.Count > 0)
     {
-        <ul class="namen" aria-label="Gewählt">
+        <ul class="gewaehlte" aria-label="Gewählt">
             @foreach (var key in Picked)
             {
                 var name = Choices.FirstOrDefault(c => c.Key == key)?.Name ?? "Nicht mehr vorhanden";
