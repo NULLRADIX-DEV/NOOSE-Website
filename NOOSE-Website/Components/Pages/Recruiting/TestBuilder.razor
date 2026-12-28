@@ -10,110 +10,139 @@
 
 <RecordSide Links="Links" />
 
+<WideClaim />
+
 @if (_model is not { } model)
 {
-    <section class="kapitel start seite" aria-busy="@(_loaded ? null : "true")">
+    <div class="testseite" aria-busy="@(_loaded ? null : "true")">
         @if (_loaded)
         {
             <p class="lead" role="alert">Test nicht gefunden.</p>
         }
         else
         {
-            <h1 class="anker">&nbsp;</h1>
+            <h1 class="mittel">&nbsp;</h1>
             <BlankLines Count="4" />
         }
-    </section>
+    </div>
 }
 else
 {
     var found = Found;
     var start = Math.Min(_from, Math.Max(0, found.Count - 1));
     var shown = found.Skip(start).Take(_size).ToList();
-    // under a long list nobody would find them
-    var longPool = model.Questions.Count > ShortPool;
-    <SectionPage Key="fragen" Name="Fragen" Heading="Welche Fragen stellen wir?" Scene="ApplicationProcess.Question">
-        <div data-geladen="true">
-            <p class="alias">@_savedTitle</p>
-            @if (!string.IsNullOrWhiteSpace(model.Test.Description))
-            {
-                <p class="lead">@model.Test.Description</p>
-            }
-            @if (!_canWrite)
-            {
-                <p class="lead muted">Nur lesen: Du kannst diesen Test ansehen, aber nicht ändern.</p>
-            }
-            <FactGrid Facts="ApplicationProcess.TestFacts(model, ModuleName)" />
-            @if (!IsInternal)
-            {
-                <p class="muted">Bewerber bekommen immer alle Fragen. Eine Zufallsauswahl gibt es nur, wenn der Test nur intern verwendet wird.</p>
-            }
-
-            @if (longPool)
-            {
-                @Actions
-            }
-            <h2 class="klein">Fragenpool</h2>
-            @if (model.Questions.Count == 0)
-            {
-                <p class="lead muted">Noch keine Fragen. Lege die erste an.</p>
-            }
-            else
-            {
-                <div class="suche">
-                    <label class="visually-hidden" for="q">Suche in Fragen und Antworten</label>
-                    <input class="feld" id="q" type="search" autocomplete="off" placeholder="Suche in Fragen und Antworten"
-                           value="@_search" @oninput="Typed" />
-                </div>
-                <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind" ValueChanged="PickKind" />
-                @if (_categories.Count > 0)
+    <div class="testseite" data-geladen="true">
+        <h1 class="mittel">@_savedTitle</h1>
+        @if (!string.IsNullOrWhiteSpace(model.Test.Description))
+        {
+            <p class="lead">@model.Test.Description</p>
+        }
+        @if (!_canWrite)
+        {
+            <p class="lead muted">Nur lesen: Du kannst diesen Test ansehen, aber nicht ändern.</p>
+        }
+        <div class="zweispaltig">
+            <div>
+                <h2 class="testteil">
+                    <span>Fragen</span> <b>@model.Questions.Count</b>
+                    @if (_canWrite)
+                    {
+                        <button type="button" class="knopf" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
+                    }
+                </h2>
+                @if (model.Questions.Count == 0)
                 {
-                    <label class="zeig" for="kategorie">Kategorie</label>
-                    <select class="feld" id="kategorie" @onchange="PickCategory">
-                        <option value="@EveryCategory" selected="@(_category is null)">Alle Kategorien</option>
-                        @foreach (var c in _categories)
-                        {
-                            <option value="@c" selected="@(_category == c)">@c (@CountIn(c))</option>
-                        }
-                        <option value="" selected="@(_category == string.Empty)">Ohne Kategorie (@CountIn(string.Empty))</option>
-                    </select>
-                }
-                @if (_incomplete > 0)
-                {
-                    <ChoiceChips Label="Zustand" Multiple="true" Choices="IncompleteChoice"
-                                 Values="@(_onlyIncomplete ? new[] { "offen" } : [])" Toggled="PickIncomplete" />
-                }
-                <p class="muted" role="status">@found.Count von @model.Questions.Count Fragen</p>
-                @if (found.Count == 0)
-                {
-                    <p class="lead muted">Keine Frage passt zum Filter.</p>
+                    <p class="lead muted">Noch keine Fragen. Lege die erste an.</p>
                 }
                 else
                 {
-                    @if (start > 0)
-                    {
-                        <p class="weiter"><button type="button" class="leise" @onclick="ShowEarlier">Frühere zeigen (@start)</button></p>
-                    }
-                    <ul class="eintraege">
-                        @for (var i = 0; i < shown.Count; i++)
+                    <div class="testwahl">
+                        <input class="feld" id="q" type="search" autocomplete="off" aria-label="Suche in Fragen und Antworten" placeholder="Suche in Fragen und Antworten"
+                               value="@_search" @oninput="Typed" />
+                        <select class="feld" id="art" aria-label="Art" @onchange="PickKind">
+                            @foreach (var (key, label) in Kinds)
+                            {
+                                <option value="@key" selected="@(_kind == key)">@label</option>
+                            }
+                        </select>
+                        @if (_categories.Count > 0)
                         {
-                            var (question, number) = shown[i];
-                            <Entry @key="question.Question.Id" Item="ApplicationProcess.PoolQuestion(question, number)" Index="i"
-                                   Still="!_canWrite" OnPick="() => EditAsync(question, number)" Below="Key(question)"
-                                   Tools="@(_canWrite ? Tools(question, number) : null)" />
+                            <select class="feld" id="kategorie" aria-label="Kategorie" @onchange="PickCategory">
+                                <option value="@EveryCategory" selected="@(_category is null)">Alle Kategorien</option>
+                                @foreach (var c in _categories)
+                                {
+                                    <option value="@c" selected="@(_category == c)">@c (@CountIn(c))</option>
+                                }
+                                <option value="" selected="@(_category == string.Empty)">Ohne Kategorie (@CountIn(string.Empty))</option>
+                            </select>
                         }
-                    </ul>
-                    @if (found.Count > start + shown.Count)
+                        @if (_incomplete > 0)
+                        {
+                            <ChoiceChips Label="Zustand" Multiple="true" Choices="IncompleteChoice"
+                                         Values="@(_onlyIncomplete ? new[] { "offen" } : [])" Toggled="PickIncomplete" />
+                        }
+                    </div>
+                    @if (found.Count < model.Questions.Count)
                     {
-                        <p class="weiter"><button type="button" class="leise" @onclick="ShowMore">Mehr zeigen (@(found.Count - start - shown.Count))</button></p>
+                        <p class="muted" role="status">@found.Count von @model.Questions.Count Fragen</p>
+                    }
+                    @if (found.Count == 0)
+                    {
+                        <p class="lead muted">Keine Frage passt zum Filter.</p>
+                    }
+                    else
+                    {
+                        @if (start > 0)
+                        {
+                            <p class="weiter"><button type="button" class="leise" @onclick="ShowEarlier">Frühere zeigen (@start)</button></p>
+                        }
+                        <div class="fragenliste">
+                            @foreach (var (question, number) in shown)
+                            {
+                                <PoolQuestionCard @key="question.Question.Id" Question="question" Number="number" Tools="@(_canWrite ? Tools(question, number) : null)" />
+                            }
+                        </div>
+                        @if (found.Count > start + shown.Count)
+                        {
+                            <p class="weiter"><button type="button" class="leise" @onclick="ShowMore">Mehr zeigen (@(found.Count - start - shown.Count))</button></p>
+                        }
+                        @if (_canWrite)
+                        {
+                            <div class="taten">
+                                <button type="button" class="knopf zwei" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
+                            </div>
+                        }
                     }
                 }
-            }
-            @if (!longPool)
-            {
-                @Actions
-            }
+            </div>
+            <div class="seitlich">
+                <section class="testfeld">
+                    <h2>Einstellungen</h2>
+                    <FactGrid Facts="ApplicationProcess.TestFacts(model, ModuleName)" />
+                    @if (_canWrite)
+                    {
+                        <div class="taten">
+                            <button type="button" class="knopf zwei" disabled="@_busy" @onclick="SettingsAsync">Einstellungen ändern</button>
+                        </div>
+                    }
+                </section>
+                <section class="testfeld">
+                    <h2>Fragen je Versuch</h2>
+                    <FactGrid Facts="ApplicationProcess.DrawFacts(model)" />
+                    @if (!IsInternal)
+                    {
+                        <p class="muted">Bewerber bekommen immer alle Fragen. Eine Zufallsauswahl gibt es nur, wenn der Test nur intern verwendet wird.</p>
+                    }
+                    else if (_canWrite)
+                    {
+                        <div class="taten">
+                            <button type="button" class="knopf zwei" disabled="@_busy" @onclick="DrawAsync">Auswahl ändern</button>
+                        </div>
+                    }
+                </section>
+            </div>
         </div>
-    </SectionPage>
+    </div>
 }
 
 @code {
@@ -124,12 +153,9 @@ else
 
     private const string EveryCategory = "__alle__";
 
-    // as many as the page shows without scrolling far
-    private const int ShortPool = 8;
-
     private static readonly (string Key, string Label)[] Kinds =
     [
-        ("alle", "Alle"), ("auswahl", "Auswahl"), ("janein", "Ja oder Nein"), ("freitext", "Freitext"),
+        ("alle", "Alle Arten"), ("auswahl", "Auswahl"), ("janein", "Ja oder Nein"), ("freitext", "Freitext"),
     ];
 
     private ClaimsPrincipal _user = default!;
@@ -222,9 +248,9 @@ else
         Reset();
     }
 
-    private void PickKind(string kind)
+    private void PickKind(ChangeEventArgs e)
     {
-        _kind = kind;
+        _kind = e.Value as string ?? "alle";
         Reset();
     }
 
@@ -250,37 +276,10 @@ else
         _size += back;
     }
 
-    private RenderFragment Actions => __builder =>
-    {
-        @if (_canWrite)
-        {
-            <div class="taten">
-                <button type="button" class="knopf" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
-                <button type="button" class="knopf zwei" disabled="@_busy" @onclick="SettingsAsync">Einstellungen</button>
-                @if (IsInternal)
-                {
-                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="DrawAsync">Fragen je Versuch</button>
-                }
-            </div>
-        }
-    };
-
-    // the right answer shows without a click
-    private static RenderFragment? Key(TestQuestionEdit question)
-    {
-        var marks = AnswerMarks.Of(question);
-        return marks.Count == 0 ? null : Marked(marks);
-    }
-
-    private static RenderFragment Marked(IReadOnlyList<AnswerMark> marks) => __builder =>
-    {
-        <AnswerKey Marks="marks" Flat="true" />
-    };
-
     private RenderFragment Tools(TestQuestionEdit question, int number) => __builder =>
     {
-        <MoreMenu Down="true">
-            <button type="button" disabled="@_busy" @onclick="() => EditAsync(question, number)">Bearbeiten</button>
+        <button type="button" class="leise" disabled="@_busy" aria-label="@($"Frage {number} bearbeiten")" @onclick="() => EditAsync(question, number)">Bearbeiten</button>
+        <MoreMenu Down="true" Label="@($"Mehr zu Frage {number}")">
             <button type="button" disabled="@_busy" @onclick="() => DuplicateAsync(question, number)">Duplizieren</button>
             <button type="button" disabled="@(_busy || number == 1)" @onclick="() => MoveAsync(question, -1)">Nach oben</button>
             <button type="button" disabled="@(_busy || number == _model!.Questions.Count)" @onclick="() => MoveAsync(question, 1)">Nach unten</button>

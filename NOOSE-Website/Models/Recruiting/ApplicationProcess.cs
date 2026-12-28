@@ -1,4 +1,5 @@
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
@@ -115,28 +116,22 @@ public static class ApplicationProcess
         _ => "Freitext",
     };
 
-    /// <summary>One question of the pool; its possible answers stand below it as <see cref="AnswerMarks"/>.</summary>
-    public static EntryView PoolQuestion(TestQuestionEdit edit, int number)
-    {
-        var q = edit.Question;
-        var problem = TestQuestionChecks.Problem(edit);
-        var sub = string.Join(", ", new[]
-        {
-            $"Nr. {number}",
-            KindWord(q.Type, q.AllowMultiple),
-            string.IsNullOrWhiteSpace(q.Category) ? null : $"Kategorie {q.Category.Trim()}",
-            string.IsNullOrWhiteSpace(q.Section) ? null : q.Section.Trim(),
-            q.Required ? null : "freiwillig",
-            q.Type == TestQuestionType.MultipleChoice && q.AllowMultiple && q.PartialCredit ? "Teilpunkte" : null,
-            q.Type == TestQuestionType.MultipleChoice && q.KeepOptionOrder ? "feste Reihenfolge" : null,
-        }.Where(x => x is not null));
-        var more = string.Join(" ", new[] { Solution(edit), problem }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        var points = Count(q.Points, "Punkt", "Punkte");
-        return new EntryView(string.IsNullOrWhiteSpace(q.Prompt) ? "(ohne Fragetext)" : q.Prompt,
-            problem is null ? points : $"{points}, unvollständig", sub, more, Urgent: problem is not null, Scene: Question);
-    }
+    /// <summary>What stands in the head of a question of the pool, beside its number and its points.</summary>
+    public static IReadOnlyList<string> PoolNotes(BewerbungTestQuestion q)
+        => new[]
+            {
+                KindWord(q.Type, q.AllowMultiple),
+                string.IsNullOrWhiteSpace(q.Category) ? null : q.Category.Trim(),
+                string.IsNullOrWhiteSpace(q.Section) ? null : q.Section.Trim(),
+                q.Required ? null : "Freiwillig",
+                q.Type == TestQuestionType.MultipleChoice && q.AllowMultiple && q.PartialCredit ? "Teilpunkte" : null,
+                q.Type == TestQuestionType.MultipleChoice && q.KeepOptionOrder ? "Feste Reihenfolge" : null,
+            }
+            .OfType<string>()
+            .ToList();
 
-    private static string Solution(TestQuestionEdit edit)
+    /// <summary>How a question without answers to pick is scored; empty for the others.</summary>
+    public static string Solution(TestQuestionEdit edit)
     {
         var q = edit.Question;
         switch (q.Type)
@@ -201,26 +196,33 @@ public static class ApplicationProcess
     public static DrawWorth Worth(IReadOnlyList<DrawRuleSpec> rules, IReadOnlyList<TestQuestionEdit> questions)
         => TestQuestionDraw.Worth(TestQuestionChecks.Candidates(questions).Zip(questions, (c, q) => (c, q.Question.Points)).ToList(), rules);
 
-    /// <summary>The facts above the question pool.</summary>
+    /// <summary>Which questions one attempt gets and what they bring.</summary>
+    public static IReadOnlyList<FactView> DrawFacts(TestEditModel model)
+    {
+        var total = model.Questions.Count;
+        var specs = model.DrawRules.Select(r => new DrawRuleSpec(r.Category, r.DrawCount)).ToList();
+        var worth = Worth(specs, model.Questions);
+        return
+        [
+            new("Gezogen", specs.Count == 0 ? "Alle Fragen" : specs is [{ IsAny: true }] ? "Zufällig" : "Zufällig je Kategorie"),
+            new("Fragen", model.IsPool ? $"{worth.Count} von {total}" : $"{total}"),
+            new("Punkte je Versuch", TestWords.Attainable(worth.Least, worth.Most)),
+        ];
+    }
+
+    /// <summary>The settings beside the question pool.</summary>
     public static IReadOnlyList<FactView> TestFacts(TestEditModel model, string? module)
     {
         var test = model.Test;
-        var total = model.Questions.Count;
-        var specs = model.DrawRules.Select(r => new DrawRuleSpec(r.Category, r.DrawCount)).ToList();
         var locked = TestLockRules.Labels(TestLockRules.Parse(test.BlockedPages));
-        var worth = Worth(specs, model.Questions);
-        var drawn = specs.Count == 0 ? "Alle Fragen" : specs is [{ IsAny: true }] ? "Zufällig" : "Zufällig je Kategorie";
         return
         [
-            new("Fragen je Versuch", model.IsPool ? $"{worth.Count} von {total}" : $"{total}"),
             new("Zeit", test.TimeLimitMinutes is { } minutes ? $"{minutes} Minuten" : "Unbegrenzt"),
             new("Bestanden ab", test.PassPercent is { } percent ? $"{percent} %" : "Ohne Grenze"),
-            new("Gezogen", drawn),
             new("Verwendung", TestUsageDisplay.Name(test.Usage)),
             new("Gesperrt im Test", TestUsageDisplay.ForAgents(test.Usage) ? (locked.Count == 0 ? "Nichts" : string.Join(", ", locked)) : null),
-            new("Punkte je Versuch", TestWords.Attainable(worth.Least, worth.Most)),
             new("Vergabe", test.IsActive ? "Aktiv" : "Inaktiv"),
-            new("Ausbildungsmodul", TestUsageDisplay.ForAgents(test.Usage) ? module : null),
+            new("Modul", TestUsageDisplay.ForAgents(test.Usage) ? module : null),
         ];
     }
 }
