@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Models.LeadDesk;
 using NOOSE_Website.Navigation.Shell;
 
 namespace NOOSE_Website.Navigation;
@@ -9,7 +10,7 @@ namespace NOOSE_Website.Navigation;
 /// <param name="Elsewhere">Address of a page that lives in another area.</param>
 public sealed record AreaPage(string Tab, string Label, Func<ClaimsPrincipal, bool>? Open = null, string? Elsewhere = null);
 
-/// <summary>The sibling pages of cash, requests and absences: their addresses and who gets them.</summary>
+/// <summary>The sibling pages of cash, requests, absences, accounts and tickets: their addresses and who gets them.</summary>
 /// <remarks>The same answers as <see cref="SectionPolicies"/>, a test holds both together.</remarks>
 public sealed class AreaPages(string address, string first, IReadOnlyList<AreaPage> pages)
 {
@@ -30,6 +31,9 @@ public sealed class AreaPages(string address, string first, IReadOnlyList<AreaPa
 
     // read-only supervision reads along
     private static readonly Func<ClaimsPrincipal, bool> Leadership = u => u.MayClassifiedRead();
+
+    // the Administration reads the desk too
+    private static readonly Func<ClaimsPrincipal, bool> TicketDesk = u => u.MayTicketRead();
 
     // supervision has neither budget nor limit
     private static readonly Func<ClaimsPrincipal, bool> Requesters = u => !u.IsTeamLead();
@@ -71,6 +75,25 @@ public sealed class AreaPages(string address, string first, IReadOnlyList<AreaPa
         new(Filed, "Zur Kenntnis", Leadership),
         new(Attendance, "Anwesenheit", Leadership),
         new(Trash, "Papierkorb", Leadership, "/papierkorb?tab=abmeldungen"),
+    ]);
+
+    public static AreaPages Accounts { get; } = new(AccountRows.Address, AccountRows.Active,
+    [
+        new(AccountRows.Active, "Im Dienst", Leadership),
+        new(AccountRows.Blocked, "Gesperrt", Leadership),
+        new(AccountRows.TeamLeads, "Teamleitung", Leadership),
+        new(AccountRows.Partners, "Partner", Leadership),
+        new(AccountRows.Dismissed, "Gekündigt", Leadership),
+    ]);
+
+    public static AreaPages Tickets { get; } = new("/tickets", TicketTabs.Waiting,
+    [
+        new(TicketTabs.Waiting, "Alles Laufende", TicketDesk),
+        new(TicketTabs.Open, "Offen", TicketDesk),
+        new(TicketTabs.Working, "In Bearbeitung", TicketDesk),
+        new(TicketTabs.Citizen, "Wartet auf Bürger", TicketDesk),
+        new(TicketTabs.Closed, "Geschlossen", TicketDesk),
+        new(TicketTabs.Attached, "Beteiligt"),
     ]);
 
     public string Address { get; } = address;

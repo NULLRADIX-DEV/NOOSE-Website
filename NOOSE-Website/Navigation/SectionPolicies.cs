@@ -25,8 +25,9 @@ public static class SectionPolicies
             ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "anwesenheit", "papierkorb")),
             ["/tests"] = Sections(Group(Policies.Staffing, "korrektur", "katalog")),
             ["/tickets"] = Sections(
-                Group(Policies.TicketDesk, "offen", "bearbeitung", "wartet", "geschlossen"),
+                Group(Policies.TicketDesk, "antwort", "offen", "bearbeitung", "wartet", "geschlossen"),
                 Group(Policies.InternalAgent, "beteiligt")),
+            ["/admin/agenten"] = Sections(Group(Policies.LeadershipPage, "aktiv", "gesperrt", "teamleitung", "partner", "gekuendigt")),
             ["/dienstverordnung"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
             ["/statistik"] = Sections(
                 Group(Policies.LeadershipPage, "kasse", "finanzierung", "verpflegung", "dienststelle", "lageberichte"),

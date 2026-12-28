@@ -74,7 +74,9 @@ public static class MergedPageSections
 
     public static readonly string[] Tests = ["meine", "korrektur", "katalog"];
 
-    public static readonly string[] Tickets = ["offen", "bearbeitung", "wartet", "geschlossen", "beteiligt"];
+    public static readonly string[] Tickets = ["antwort", "offen", "bearbeitung", "wartet", "geschlossen", "beteiligt"];
+
+    public static readonly string[] Accounts = ["aktiv", "gesperrt", "teamleitung", "partner", "gekuendigt"];
 
     public static readonly string[] Feedback = ["melden", "meine", "eingang"];
 
@@ -100,9 +102,7 @@ public static class MergedPageSections
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             ["/einstellungen"] = Settings,
-            ["/papierkorb"] = Trash,
             ["/bewerbungen"] = Recruiting,
-            ["/tickets"] = Tickets,
             ["/feedback"] = Feedback,
             ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
@@ -125,6 +125,9 @@ public static class MergedPageSections
             ["/finanzierungen"] = Financing,
             ["/verpflegung"] = Food,
             ["/abmeldungen"] = Absences,
+            ["/admin/agenten"] = Accounts,
+            ["/tickets"] = Tickets,
+            ["/papierkorb"] = Trash,
         };
 
     /// <summary>Every page a <c>?tab=</c> value may point into.</summary>
