@@ -41,7 +41,7 @@ else
     {
         <div class="satzname">
             <RecordOverview @key="@($"{request.Id}:ueberblick")" Name="@FoodRecord.Title(request)" Summary="@FoodRecord.Sentence(request, Own ? null : _codename, DateTime.UtcNow)"
-                            Facts="FoodRecord.Facts(request, _codename, _limit)" Topics="FoodRecord.Topics(request, _stock, _mayOpenEvidence, _entryNumber, _texts, _timeline, Links)"
+                            Facts="FoodRecord.Facts(request, _codename, _limit)" Topics="FoodRecord.Topics(request, _stock, _mayOpenEvidence, _entryNumber, _timeline, Links)"
                             Scene="FoodRecord.Picture(request)" Loaded="@(_timeline is not null)" Notices="@Notices" Actions="@Actions" />
         </div>
     }
@@ -85,7 +85,8 @@ else
     private IReadOnlyDictionary<string, int>? _stock;
     private bool _mayOpenEvidence;
     private string? _entryNumber;
-    private IReadOnlyList<string?>? _texts;
+    // reason, overrun and note with their names
+    private IReadOnlyList<IReadOnlyList<MentionSegment>>? _texts;
     private IReadOnlyList<TimelineEntry>? _timeline;
     private string? _loadedId;
     private RecordPhases _phases = default!;
@@ -102,6 +103,12 @@ else
 
     private RenderFragment Notices => __builder =>
     {
+        if (_request is { } written)
+        {
+            <ReasonText Text="@written.Justification" Segments="_texts?[0]" />
+            <ReasonText Text="@written.OverrunReason" Segments="_texts?[1]" Label="Warum über dem Limit" />
+            <ReasonText Text="@written.DecisionNote" Segments="_texts?[2]" Label="Zur Entscheidung" />
+        }
         // why the main button does nothing yet
         if (_request is { } request && Step == RequestStep.Fulfil && _stock is not null && FoodRecord.IssueProblem(request, _stock) is { } problem)
         {
@@ -125,6 +132,10 @@ else
                 break;
             case RequestStep.Fulfil:
                 <button class="knopf" type="button" disabled="@(FoodRecord.IssueProblem(request, _stock) is not null)" @onclick="IssueAsync">Ausgeben</button>
+                @if (FoodRecord.Shelf(request, _stock) is { Count: > 0 } shelf)
+                {
+                    <p class="vorrat" data-i="lager" data-szene="@MoneyScenes.Issued(shelf).ToAttribute()">@FoodRecord.ShelfSentence(shelf)</p>
+                }
                 break;
             case RequestStep.AddNote:
                 <button class="knopf" type="button" @onclick="AddNoteAsync">Etwas nachreichen</button>
@@ -210,7 +221,7 @@ else
         StateHasChanged();
         var parts = new List<RecordPart>
         {
-            RecordPart.Of(c => MentionWords.ReadAsync(Mentions, [loaded.Justification, loaded.OverrunReason, loaded.DecisionNote], ViewerScope.From(_user), c),
+            RecordPart.Of(c => Mentions.ResolveManyAsync([loaded.Justification, loaded.OverrunReason, loaded.DecisionNote], ViewerScope.From(_user), c),
                 texts => _texts = texts),
             RecordPart.Of(c => TimelineService.GetNewestAsync(nameof(FoodRequest), id, _user, OverviewTopics.RowLimit, cancellationToken: c),
                 timeline => _timeline = timeline),
@@ -246,6 +257,8 @@ else
         {
             { x => x.Title, again ? "Doch genehmigen?" : $"Was bekommt {_codename}?" },
             { x => x.Lines, FoodRecord.Asked(request) },
+            { x => x.Purpose, request.Justification },
+            { x => x.PurposeSegments, _texts?[0] },
             { x => x.Judge, quantities => FoodRecord.Judge(request, limit, quantities) },
             { x => x.Decide, draft => SettleAsync(request.Id, draft) },
             { x => x.MayReject, !again },
@@ -303,12 +316,17 @@ else
 
     private async Task IssueAsync()
     {
-        if (_request is not { } request || FoodRecord.IssueProblem(request, _stock) is not null)
+        if (_request is not { } request || FoodRecord.Shelf(request, _stock) is not { Count: > 0 } shelf)
         {
             return;
         }
-        if (await ConfirmDialog.ShowAsync(DialogService, "Jetzt ausgeben?",
-                $"{NumberWords.Start(FoodRecord.Pieces(request.FoodApproved ?? 0, request.DrinkApproved ?? 0))} werden als Herausnahme aus dem Bestand der Asservatenkammer gebucht.", "Ausgeben"))
+        if (await FulfilSheet.ShowAsync(DialogService, new DialogParameters<FulfilSheet>
+            {
+                { x => x.Title, "Jetzt ausgeben?" },
+                { x => x.Verb, "Ausgeben" },
+                { x => x.Sentence, $"{NumberWords.Start(FoodRecord.Pieces(request.FoodApproved ?? 0, request.DrinkApproved ?? 0))} für {_codename} werden aus der Asservatenkammer gebucht." },
+                { x => x.Facts, shelf.Select(s => new FactView(s.Name, $"{s.Now} auf Lager, danach {s.After}")).ToList() },
+            }))
         {
             await RunAsync(() => FoodRequests.IssueAsync(Id, _user), "Verpflegung ausgegeben.");
         }

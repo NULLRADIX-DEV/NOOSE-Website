@@ -1,0 +1,32 @@
+@* The last look before money or food leaves: what goes out and what is there now and afterwards. *@
+
+<FormSheet Title="@Title" Verb="@Verb" Save="() => Task.FromResult(true)">
+    <p class="kern">@Sentence</p>
+    @if (Stock is not null)
+    {
+        <p class="vorrat">@Stock</p>
+    }
+    <FactGrid Facts="Facts" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;
+
+    /// <summary>What is booked.</summary>
+    [Parameter, EditorRequired] public string Sentence { get; set; } = string.Empty;
+
+    /// <summary>What is there now and what stays, in a sentence.</summary>
+    [Parameter] public string? Stock { get; set; }
+
+    /// <summary>The same as figures.</summary>
+    [Parameter] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Shows the sheet; true once it is confirmed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<FulfilSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<FulfilSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

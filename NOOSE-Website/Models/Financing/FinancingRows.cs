@@ -60,12 +60,16 @@ public static class FinancingRows
     public static RowView View(FinancingRequestDisplay row, string order, string? reason, DateTime nowUtc)
     {
         var r = row.Request;
-        return new RowView(r.Id, FinancingRecord.Address(r.Id), FinancingRecord.Title(r), row.AgentCodename,
-            $"{(FinancingStatusDisplay.IsOpen(r.Status) ? $"wartet {ListWording.Since(r.CreatedAt, nowUtc)}" : $"gestellt am {RecordEntries.Date(r.CreatedAt)}")}, {r.CaseNumber}",
+        var since = $"{(FinancingStatusDisplay.IsOpen(r.Status) ? $"wartet {ListWording.Since(r.CreatedAt, nowUtc)}" : $"gestellt am {RecordEntries.Date(r.CreatedAt)}")}, {r.CaseNumber}";
+        var purpose = ListWording.Summary(reason);
+        return new RowView(r.Id, FinancingRecord.Address(r.Id), FinancingRecord.Title(r), row.AgentCodename, purpose ?? since,
             new LevelView(Money.Format(FinancingRecord.Amount(r)), 0, 0), FinancingStatusDisplay.Name(r.Status), FinancingStatusDisplay.IsOpen(r.Status),
             order == OpenFirst ? Group(r.Status) : null, FinancingRecord.Picture(r),
-            new PreviewView(ListWording.Summary(reason), null,
-                [("Beantragt", Money.Format(r.RequestedSubsidy)), ("Genehmigt", r.ApprovedSubsidy is { } sum ? Money.Format(sum) : string.Empty), ("Warenwert", Money.Format(r.RequestedGross))]));
+            new PreviewView(reason, purpose is null ? null : NumberWords.Start(since),
+                [("Beantragt", Money.Format(r.RequestedSubsidy)), ("Genehmigt", r.ApprovedSubsidy is { } sum ? Money.Format(sum) : string.Empty), ("Warenwert", Money.Format(r.RequestedGross))]))
+        {
+            Short = purpose is null ? null : NumberWords.Start(since),
+        };
     }
 
     /// <summary>What waits, above the list.</summary>

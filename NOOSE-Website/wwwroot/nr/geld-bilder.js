@@ -68,6 +68,118 @@ export function stapel({ stapel: list, richtung = 0, current = -1, von = 0 }) {
     }, 'stapel', list.map(([text, , , value]) => ({ side: `${richtung ? 'u' : 'o'} wert${list.length === 1 ? ' gross' : ''}`, value, text }))];
 }
 
+/* ---------- food is an apple, drink a glass, both filled as far as something is left ---------- */
+// the way around an apple: 0 is the dent with the stalk, one side per sign; everything in units of its half width
+const around = a => 1 - 0.3 * Math.exp(-((a / 0.4) ** 2)) - 0.09 * Math.exp(-(((Math.PI - Math.abs(a)) / 0.3) ** 2));
+const rind = a => { const r = around(a); return [r * Math.sin(a) * (1 + 0.07 * Math.cos(a)), -r * Math.cos(a) * 0.94]; };
+const inApple = (x, y) => { const a = Math.atan2(x / (1 + 0.07 * -Math.sign(y) * Math.min(1, Math.abs(y))), -y / 0.94); const [ex, ey] = rind(a); return Math.hypot(x, y) < Math.hypot(ex, ey) * 0.94; };
+// what is left of an eaten apple: wide at both ends, thin in the middle
+const core = y => 0.13 + 0.5 * Math.abs(y / 0.8) ** 2.4;
+
+function apple(out, x, y, r, left, limit, light, seed, count, sway) {
+    const share = limit > 0 ? clamp(left / limit, 0, 1) : 0;
+    const empty = share === 0;
+    const rim = Math.round(clamp(r * 3.4, 90, 420));
+    for (let i = 0; i < rim; i++) {
+        const [px, py] = rind(-Math.PI + 2 * Math.PI * i / rim);
+        out.push([x + px * r, y + py * r, light * (empty ? 0.28 : 0.85), 1.7]);
+    }
+    // stalk and leaf
+    const [rootX, rootY] = [x, y - 0.62 * r];
+    for (let i = 0, n = Math.round(clamp(r * 0.7, 22, 70)); i < n; i++) {
+        const u = i / (n - 1);
+        out.push([rootX + (0.05 + 0.13 * u * u) * r, rootY - u * 0.58 * r, light * 0.95, 2]);
+    }
+    const turn = -0.5 + sway;
+    for (let i = 0, n = Math.round(clamp(r * 2.2, 60, 240)); i < n; i++) {
+        const u = noise(seed + i + 0.3);
+        const wide = Math.sin(Math.PI * u) * 0.15;
+        const v = i % 3 ? (i % 2 ? 1 : -1) * wide : (noise(seed + i + 0.7) * 2 - 1) * wide;
+        const [lx, ly] = [u * 0.62, v];
+        out.push([rootX + (0.1 + lx * Math.cos(turn) - ly * Math.sin(turn)) * r, rootY - 0.22 * r + (lx * Math.sin(turn) + ly * Math.cos(turn)) * r, light * (i % 3 ? 0.9 : 0.55), 1.6]);
+    }
+    if (empty) {
+        for (let i = 0, n = Math.round(count * 0.5); i < n; i++) {
+            const py = -0.8 + 1.6 * noise(seed + i + 0.1);
+            const half = core(py);
+            const px = i % 4 ? (i % 2 ? 1 : -1) * half : (noise(seed + i + 0.6) * 2 - 1) * half;
+            out.push([x + px * r, y + py * r * 0.94, light * (i % 4 ? 0.9 : 0.4), 1.7]);
+        }
+        // two pips
+        for (const side of [-1, 1]) for (let i = 0; i < 16; i++) out.push([x + side * 0.055 * r + Math.cos(i) * 0.03 * r, y + (noise(i) - 0.5) * 0.16 * r, light, 1.8]);
+    } else {
+        const top = mix(0.86, -0.92, share);
+        for (let i = 0, put = 0, want = Math.round(count * mix(0.25, 1, share)); put < want && i < want * 5; i++) {
+            const [px, py] = [noise(seed + i * 2 + 0.2) * 2 - 1, mix(top, 0.9, noise(seed + i * 2 + 1.2))];
+            if (!inApple(px, py)) continue;
+            put++;
+            out.push([x + px * r, y + py * r, light * (0.42 + 0.42 * noise(i + seed)), 1.8]);
+        }
+    }
+    if (left < 0) crumbs(out, x, y + 1.02 * r, r, light, seed);
+}
+
+// more than there was: it lies beside
+function crumbs(out, x, y, r, light, seed) {
+    for (let i = 0; i < 120; i++) {
+        const side = i % 2 ? 1 : -1;
+        const far = 0.55 + 0.75 * noise(seed + i);
+        out.push([x + side * far * r, y - noise(seed + i + 0.4) ** 2 * 0.3 * r * (1.4 - far), light, 2.1]);
+    }
+}
+
+function tumbler(out, x, y, r, left, limit, light, seed, count, t) {
+    const share = limit > 0 ? clamp(left / limit, 0, 1) : 0;
+    const [half, top, base] = [0.72 * r, y - 1.12 * r, y + 0.92 * r];
+    const wall = v => half * mix(0.8, 1, v);
+    const rim = Math.round(clamp(r * 1.2, 40, 150));
+    const edge = light * (share ? 0.85 : 0.5);
+    for (let i = 0; i < rim; i++) {
+        const v = i / (rim - 1);
+        for (const side of [-1, 1]) out.push([x + side * wall(v), mix(base, top, v), edge, 1.7]);
+    }
+    for (let i = 0; i < rim * 0.8; i++) out.push([mix(x - wall(0), x + wall(0), i / (rim * 0.8 - 1)), base, edge, 1.7]);
+    const level = share * 0.94;
+    for (let i = 0, want = Math.round(count * mix(0.2, 1, share) * (share ? 1 : 0)); i < want; i++) {
+        const v = level * noise(seed + i + 0.3);
+        const u = noise(seed + i + 0.9) * 2 - 1;
+        const wave = Math.sin(u * 4 + t * 1.6) * 0.03 * r * v;
+        out.push([x + u * (wall(v) - 5), mix(base - 4, top, v) + wave, light * (0.42 + 0.42 * noise(i + seed)), 1.8]);
+    }
+    // the last drop
+    if (!share) for (let i = 0; i < 26; i++) out.push([x + (noise(seed + i) - 0.5) * 0.3 * r, base - 4 - noise(i + 0.5) * 3, light, 1.8]);
+    if (left < 0) crumbs(out, x, base + 2, r, light, seed);
+}
+
+// speisen: name, what is left (below zero: too much), the limit and 1 for a drink
+export function speise({ speisen: list, current = -1 }) {
+    const n = list.length;
+    const plan = (w, h) => {
+        const box = room(w, h);
+        const wide = Math.min((box.r - box.l) / n, n <= 2 ? 360 : 210);
+        // name and figure stand above, the stalk too
+        const r = Math.min(wide * (n <= 2 ? 0.4 : 0.37), (box.b - box.t) / (box.low ? 3.4 : 3));
+        const y = box.low ? box.b - r * 1.05 : (box.t + box.b) / 2 + r * 0.3;
+        return list.map((_, k) => ({ x: (box.l + box.r) / 2 + (k - (n - 1) / 2) * wide, y, r, wide }));
+    };
+    const each = Math.floor(5200 / Math.max(1, n));
+    return [{
+        kind: 'statistik', current, lebendig: n <= 2,
+        punkte(w, h, t = 0) {
+            const out = [];
+            plan(w, h).forEach((c, k) => {
+                const [, left, limit, drink] = list[k];
+                const count = Math.min(1500, each * 0.6);
+                if (drink) tumbler(out, c.x, c.y, c.r, left, limit, lit(current, k), k * 331, count, t);
+                else apple(out, c.x, c.y, c.r, left, limit, lit(current, k), k * 331, count, Math.sin(t * 1.3) * 0.05);
+            });
+            return out;
+        },
+        orte: (w, h) => plan(w, h).map(c => [c.x, c.y - c.r * 1.28]),
+        treffer: (x, y, w, h) => plan(w, h).findIndex(c => Math.abs(x - c.x) < c.wide / 2 && Math.abs(y - c.y) < c.r * 1.4),
+    }, 'speise', list.map(([text, left, limit]) => ({ side: `o wert${n <= 2 ? ' gross' : ''}`, value: left < 0 ? `${-left} zu viel` : `${left} von ${limit}`, text }))];
+}
+
 /* ---------- absences: a month, a band for every gap ---------- */
 // start: weekday of the first, Monday is 0; reihen: name, first and last day counted from 0
 export function fehlband({ tage, start, heute = -1, reihen, current = -1 }) {
@@ -118,4 +230,4 @@ export function fehlband({ tage, start, heute = -1, reihen, current = -1 }) {
         ...(heute < 0 ? [] : [{ side: 'mittig grau', text: 'Heute' }])]];
 }
 
-export const GELD = { stapel, fehlband };
+export const GELD = { stapel, speise, fehlband };

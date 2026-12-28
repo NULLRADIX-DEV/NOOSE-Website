@@ -1,0 +1,43 @@
+@* What somebody wrote about a request, over the whole width; a long text unfolds after four lines. *@
+
+@if (!string.IsNullOrWhiteSpace(Text))
+{
+    <div class="wofuer">
+        @if (Shown is { } segments)
+        {
+            <p class="@(Folded ? "gefaltet" : null)">
+                @if (Label is not null)
+                {
+                    <span class="muted">@($"{Label}: ")</span>
+                }
+                <MentionText Segments="segments" />
+            </p>
+            @if (ReasonWords.Long(Text))
+            {
+                <button class="leise" type="button" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">@(_open ? "Weniger zeigen" : "Alles lesen")</button>
+            }
+        }
+        else
+        {
+            <BlankLines Count="1" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>The text with its names as this viewer reads them; null while they load.</summary>
+    [Parameter] public IReadOnlyList<MentionSegment>? Segments { get; set; }
+
+    /// <summary>Words in front of a text that is not the reason itself.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    private bool _open;
+
+    private bool Folded => !_open && ReasonWords.Long(Text);
+
+    // without a mention there is nothing to wait for
+    private IReadOnlyList<MentionSegment>? Shown
+        => Segments ?? (MentionParser.Parse(Text).Count == 0 ? [new MentionSegment(false, Text!)] : null);
+}

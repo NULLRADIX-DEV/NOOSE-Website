@@ -1,6 +1,7 @@
 @* The decision on a request: yes or no, how much of each position, and why when it goes beyond what is left. *@
 
 <FormSheet Title="@Title" Verb="@(_approve ? "Genehmigen" : "Ablehnen")" Save="SaveAsync" Dirty="@Changed" Class="noose-dialog-lang">
+    <ReasonText Text="@Purpose" Segments="PurposeSegments" />
     @if (MayReject)
     {
         <ChoiceChips Label="Entscheidung" Choices="Answers" Value="@(_approve ? "ja" : "nein")" ValueChanged="Answer" />
@@ -39,6 +40,12 @@
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public IReadOnlyList<DecisionLine> Lines { get; set; } = [];
+
+    /// <summary>What it is asked for.</summary>
+    [Parameter] public string? Purpose { get; set; }
+
+    /// <summary>The same with its names.</summary>
+    [Parameter] public IReadOnlyList<MentionSegment>? PurposeSegments { get; set; }
 
     /// <summary>What the chosen quantities would mean.</summary>
     [Parameter, EditorRequired] public Func<IReadOnlyDictionary<string, int>, DecisionVerdict> Judge { get; set; } = default!;

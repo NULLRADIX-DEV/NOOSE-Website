@@ -1,3 +1,4 @@
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Scenes;
 
 namespace NOOSE_Website.Models.Nr;
@@ -14,7 +15,11 @@ public sealed record ShelfLine(string Id, EntryView Entry, IReadOnlyList<FactVie
 /// <param name="Figure">What is left, in front of the name.</param>
 /// <param name="End">A short remark behind the name.</param>
 public sealed record GlassLine(string AgentId, string Name, string Figure, string End, double Used, double Limit, bool Urgent, string Href,
-    PreviewView Preview);
+    PreviewView Preview)
+{
+    /// <summary>Set for food and drink: an apple or a glass of whole pieces.</summary>
+    public FoodKind? Kind { get; init; }
+}
 
 /// <summary>One kind of glass, each with its own rows.</summary>
 public sealed record GlassTopic(string Key, string Name, IReadOnlyList<GlassLine> Lines);
@@ -33,7 +38,10 @@ public static class GlassPaging
 
     /// <summary>The glasses of one page, the chosen one lit.</summary>
     public static Scene Draw(IReadOnlyList<GlassLine> page, int current = -1)
-        => page.Count == 0 ? AnalysisScenes.Quiet : AnalysisScenes.Left(page.Select(l => (l.Name, l.Used, l.Limit)).ToList(), current);
+        => page.Count == 0 ? AnalysisScenes.Quiet
+            : page.All(l => l.Kind is not null)
+                ? MoneyScenes.Larder(page.Select(l => new LarderPart(l.Name, (int)(l.Limit - l.Used), (int)l.Limit, l.Kind == FoodKind.Drink)).ToList(), current)
+            : AnalysisScenes.Left(page.Select(l => (l.Name, l.Used, l.Limit)).ToList(), current);
 }
 
 /// <summary>One line of a request while it is decided.</summary>

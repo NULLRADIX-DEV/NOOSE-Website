@@ -30,7 +30,7 @@ else if (_isTeamLead || _items.Count == 0)
 }
 else
 {
-    <SectionPage Key="anforderung" Name="Neue Anforderung" Heading="@(_step == 1 ? "Was brauchst du?" : "Möchtest du etwas dazu sagen?")" Scene="FoodRecord.Glass(_limit, TotalFood, TotalDrink)">
+    <SectionPage Key="anforderung" Name="Neue Anforderung" Heading="@(_step == 1 ? "Was brauchst du?" : "Möchtest du etwas dazu sagen?")" Scene="FoodRecord.Larder(_limit, TotalFood, TotalDrink)">
         <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
         @* hidden steps stay alive: the draft keeps listening *@

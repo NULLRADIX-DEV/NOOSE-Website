@@ -116,12 +116,69 @@ public sealed class FinancingRecordTests
         var paid = Request(FinancingStatus.Paid, 1);
         (paid.PaidAt, paid.KassenBuchungId) = (Now, "kb1");
         IReadOnlyList<EntryView> Profile(ClaimsPrincipal viewer)
-            => FinancingRecord.Topics(paid, FinancingRights.Of(paid, viewer), [], [], FinancingRecord.Sections("f1", false)).Single(t => t.Key == OverviewTopics.Profile).Entries!;
+            => FinancingRecord.Topics(paid, FinancingRights.Of(paid, viewer), [], FinancingRecord.Sections("f1", false)).Single(t => t.Key == OverviewTopics.Profile).Entries!;
 
         Assert.Contains(Profile(Leader), e => e.Href == "/kasse/buchung/kb1");
         Assert.DoesNotContain(Profile(Requester), e => e.Href is not null);
         Assert.DoesNotContain(Profile(Supervision), e => e.Href is not null);
     }
+
+    [Fact]
+    public void The_payout_says_what_the_cash_holds_now_and_afterwards()
+    {
+        var approved = Request(FinancingStatus.Approved, 1);
+        var basis = new FinancingBasis(Budget(0m), 954_920m);
+
+        Assert.Equal((954_920m, 950_120m), FinancingRecord.Payout(approved, basis));
+        Assert.Equal($"Im Grüngeld liegen {Money.Format(954_920m)}, danach {Money.Format(950_120m)}.", FinancingRecord.PayoutSentence(approved, basis));
+        var picture = FinancingRecord.PayoutPicture(approved, basis)!.ToAttribute();
+        Assert.Contains("\"richtung\":-1", picture, StringComparison.Ordinal);
+        Assert.Equal(picture, FinancingRecord.Topics(approved, FinancingRights.Of(approved, Leader), [], [], FinancingRecord.PayoutPicture(approved, basis))[0].Scene.ToAttribute());
+
+        // paid already, or the money is missing
+        Assert.Null(FinancingRecord.Payout(Request(FinancingStatus.Paid, 1), basis));
+        Assert.Null(FinancingRecord.PayoutSentence(approved, new FinancingBasis(Budget(0m), 4_799m)));
+    }
+
+    /// <summary>The page reads the basis for deciders only; without it no word and no picture tells the balance.</summary>
+    [Theory]
+    [InlineData(nameof(Requester))]
+    [InlineData(nameof(Colleague))]
+    [InlineData(nameof(Supervision))]
+    [InlineData(nameof(Demo))]
+    [InlineData(nameof(Partner))]
+    public void The_balance_stays_with_who_decides(string viewer)
+    {
+        var approved = Request(FinancingStatus.Approved, 1);
+
+        Assert.False(FinancingRights.Of(approved, Viewer(viewer)).Decide);
+        Assert.Null(FinancingRecord.PayoutSentence(approved, null));
+        Assert.Null(FinancingRecord.PayoutPicture(approved, null));
+    }
+
+    [Fact]
+    public void A_row_says_what_the_money_is_for()
+    {
+        var row = new FinancingRequestDisplay(Request(FinancingStatus.Requested), "Luchs");
+
+        var view = FinancingRows.View(row, FinancingRows.OpenFirst, "Für den Hafen. Dort fehlt uns alles.", Now);
+        Assert.Equal("Für den Hafen.", view.Place);
+        Assert.Equal("Für den Hafen. Dort fehlt uns alles.", view.Preview.Summary);
+        Assert.Contains("FIN-1", view.Preview.Hint, StringComparison.Ordinal);
+
+        // without a word about it the row says since when it waits
+        Assert.Contains("FIN-1", FinancingRows.View(row, FinancingRows.OpenFirst, null, Now).Place, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Für den Hafen.", false)]
+    [InlineData("eins\nzwei\ndrei\nvier", false)]
+    [InlineData("eins\nzwei\ndrei\nvier\nfünf", true)]
+    [InlineData(null, false)]
+    public void Only_a_reason_over_four_lines_unfolds(string? text, bool folds) => Assert.Equal(folds, ReasonWords.Long(text));
+
+    [Fact]
+    public void A_long_reason_in_one_piece_unfolds() => Assert.True(ReasonWords.Long(new string('a', 300)));
 
     [Theory]
     [InlineData(4_800, null)]

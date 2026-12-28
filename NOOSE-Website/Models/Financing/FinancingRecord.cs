@@ -36,7 +36,6 @@ public static class FinancingRecord
     public const string History = OrgSections.Timeline;
 
     public const string Positions = "positionen";
-    public const string Reasons = "begruendung";
 
     private const string Group = "Antrag";
 
@@ -108,6 +107,20 @@ public static class FinancingRecord
             : null;
     }
 
+    /// <summary>The cash now and after the payout; null for who does not decide, and while the money cannot go out.</summary>
+    public static (decimal Now, decimal After)? Payout(FinancingRequest request, FinancingBasis? basis)
+        => basis is not null && request.Status == FinancingStatus.Approved && PayoutProblem(request, basis) is null
+            ? (basis.Balance, basis.Balance - (request.ApprovedSubsidy ?? 0m))
+            : null;
+
+    /// <summary>"Im Grüngeld liegen 954.920 $, danach 874.920 $."</summary>
+    public static string? PayoutSentence(FinancingRequest request, FinancingBasis? basis)
+        => Payout(request, basis) is { } cash ? $"Im Grüngeld liegen {Money.Format(cash.Now)}, danach {Money.Format(cash.After)}." : null;
+
+    /// <summary>The cash losing its coins; null without a payout to show.</summary>
+    public static Scene? PayoutPicture(FinancingRequest request, FinancingBasis? basis)
+        => Payout(request, basis) is { } cash ? MoneyScenes.Booked(cash.After - cash.Now, cash.After) : null;
+
     /// <param name="basis">Set for deciders only.</param>
     public static IReadOnlyList<FactView> Facts(FinancingRequest request, string who, FinancingBasis? basis)
     {
@@ -160,30 +173,22 @@ public static class FinancingRecord
         new("Akte", request.CaseNumber),
     ];
 
-    /// <param name="texts">Justification, reason of the overrun and note, names resolved for this viewer; null while loading.</param>
     /// <param name="timeline">Null while it loads.</param>
-    public static IReadOnlyList<OverviewTopic> Topics(FinancingRequest request, FinancingRights rights, IReadOnlyList<string?>? texts,
-        IReadOnlyList<TimelineEntry>? timeline, IReadOnlyList<SectionLink> links)
+    /// <param name="payout">Stands on the stage while the money waits to go out.</param>
+    public static IReadOnlyList<OverviewTopic> Topics(FinancingRequest request, FinancingRights rights,
+        IReadOnlyList<TimelineEntry>? timeline, IReadOnlyList<SectionLink> links, Scene? payout = null)
     {
         SectionLink? Way(string slug, string name) => links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
         var picture = Picture(request);
-        var script = Scenes.Scenes.Figure("schrift");
         return
         [
-            new(Positions, "Positionen", Lines(request), "Der Antrag ist leer.", picture, Way(Request, "Ganzer Antrag"),
+            new(Positions, "Positionen", Lines(request), "Der Antrag ist leer.", payout ?? picture, Way(Request, "Ganzer Antrag"),
                 Lead: request.OverrunAmount is { } over ? $"Das liegt {Money.Format(over)} über dem Budget." : null),
-            new(Reasons, "Begründung", texts is null ? null : Written(texts, script), "Ohne Begründung.", script, Way(Request, "Ganzer Antrag"), Latest: true),
             OverviewTopics.Happened(timeline is null ? null : RecordEntries.Recent(timeline), "Noch nichts passiert.", picture, Way(History, "Ganzer Zeitstrahl")),
             new(OverviewTopics.Profile, "Eckdaten", OverviewTopics.Lines(Sums(request).Concat(Course(request, rights.Decide)).Where(f => f.Value is not null)).ToList(),
                 string.Empty, picture),
         ];
     }
-
-    private static IReadOnlyList<EntryView> Written(IReadOnlyList<string?> texts, Scene scene)
-        => new[] { "Wofür", "Über dem Budget", "Entscheidung" }.Zip(texts)
-            .Where(t => !string.IsNullOrWhiteSpace(t.Second))
-            .Select(t => new EntryView(t.First, More: t.Second, Scene: scene))
-            .ToList();
 
     // ---------- the decision ----------
 

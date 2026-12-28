@@ -34,7 +34,6 @@ public static class FoodRecord
     public const string History = OrgSections.Timeline;
 
     public const string Positions = "positionen";
-    public const string Reasons = "begruendung";
 
     private const string Group = "Anforderung";
 
@@ -135,6 +134,27 @@ public static class FoodRecord
         return missing.Count == 0 ? null : $"In der Asservatenkammer liegt nicht genug: {NumberWords.Join(missing)}.";
     }
 
+    /// <summary>Each granted position on the shelf now and after the hand-out; empty for who may not hand out, and while it cannot happen.</summary>
+    public static IReadOnlyList<(string Name, int Now, int After)> Shelf(FoodRequest request, IReadOnlyDictionary<string, int>? stock)
+        => stock is null || request.Status != FoodRequestStatus.Approved || IssueProblem(request, stock) is not null ? []
+            : request.Lines.Where(l => FoodService.EffectiveQuantity(l) > 0)
+                // two lines may take the same item
+                .GroupBy(l => l.EvidenceItemId, StringComparer.Ordinal)
+                .Select(g => (g.First().ItemName, StockOf(g.First(), stock), StockOf(g.First(), stock) - g.Sum(FoodService.EffectiveQuantity)))
+                .ToList();
+
+    // more names would not be a short line
+    private const int NamedLimit = 3;
+
+    /// <summary>"Von „Burger“ sind 12 auf Lager, danach 10."; many positions are summed.</summary>
+    public static string? ShelfSentence(IReadOnlyList<(string Name, int Now, int After)> shelf) => shelf.Count switch
+    {
+        0 => null,
+        1 => $"Von „{shelf[0].Name}“ sind {shelf[0].Now} auf Lager, danach {shelf[0].After}.",
+        <= NamedLimit => $"Danach bleiben auf Lager: {NumberWords.Join(shelf.Select(s => $"„{s.Name}“ {s.After} statt {s.Now}").ToList())}.",
+        _ => $"Auf Lager sind davon {shelf.Sum(s => s.Now)} Stück, danach {shelf.Sum(s => s.After)}.",
+    };
+
     /// <param name="limit">Set for deciders only.</param>
     public static IReadOnlyList<FactView> Facts(FoodRequest request, string who, FoodLimitStatus? limit)
     {
@@ -217,30 +237,23 @@ public static class FoodRecord
         return parts.Count == 0 ? null : NumberWords.Join(parts);
     }
 
-    /// <param name="texts">Justification, reason of the overrun and note, names resolved for this viewer; null while loading.</param>
     /// <param name="timeline">Null while it loads.</param>
     public static IReadOnlyList<OverviewTopic> Topics(FoodRequest request, IReadOnlyDictionary<string, int>? stock, bool evidence, string? entryNumber,
-        IReadOnlyList<string?>? texts, IReadOnlyList<TimelineEntry>? timeline, IReadOnlyList<SectionLink> links)
+        IReadOnlyList<TimelineEntry>? timeline, IReadOnlyList<SectionLink> links)
     {
         SectionLink? Way(string slug, string name) => links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
         var picture = Picture(request);
-        var script = Scenes.Scenes.Figure("schrift");
+        // the shelf loses what goes out
+        var shelf = Shelf(request, stock);
         return
         [
-            new(Positions, "Positionen", Lines(request, stock), "Die Anforderung ist leer.", picture, Way(Request, "Ganze Anforderung"),
+            new(Positions, "Positionen", Lines(request, stock), "Die Anforderung ist leer.", shelf.Count > 0 ? MoneyScenes.Issued(shelf) : picture, Way(Request, "Ganze Anforderung"),
                 Lead: Overrun(request.OverrunFood, request.OverrunDrink) is { } over ? $"Über dem Wochenlimit: {over}." : null),
-            new(Reasons, "Begründung", texts is null ? null : Written(texts, script), "Ohne Begründung.", script, Way(Request, "Ganze Anforderung"), Latest: true),
             OverviewTopics.Happened(timeline is null ? null : RecordEntries.Recent(timeline), "Noch nichts passiert.", picture, Way(History, "Ganzer Zeitstrahl")),
             new(OverviewTopics.Profile, "Eckdaten", OverviewTopics.Lines(Sums(request).Concat(Course(request, evidence, entryNumber)).Where(f => f.Value is not null)).ToList(),
                 string.Empty, picture),
         ];
     }
-
-    private static IReadOnlyList<EntryView> Written(IReadOnlyList<string?> texts, Scene scene)
-        => new[] { "Wofür", "Über dem Limit", "Entscheidung" }.Zip(texts)
-            .Where(t => !string.IsNullOrWhiteSpace(t.Second))
-            .Select(t => new EntryView(t.First, More: t.Second, Scene: scene))
-            .ToList();
 
     // ---------- the decision ----------
 
@@ -284,7 +297,7 @@ public static class FoodRecord
     public static string StandingLimit(FoodLimitStatus limit)
         => $"Bis Sonntag stehen dir noch {Math.Max(0, limit.FoodRemaining)} von {limit.FoodLimit} Essen und {Math.Max(0, limit.DrinkRemaining)} von {limit.DrinkLimit} Getränken zu.";
 
-    /// <summary>Both glasses, filled further by the basket.</summary>
-    public static Scene Glass(FoodLimitStatus limit, int food = 0, int drink = 0)
-        => AnalysisScenes.Left([("Essen", limit.FoodConsumed + food, limit.FoodLimit), ("Trinken", limit.DrinkConsumed + drink, limit.DrinkLimit)]);
+    /// <summary>The apple and the glass, emptied further by the basket.</summary>
+    public static Scene Larder(FoodLimitStatus limit, int food = 0, int drink = 0)
+        => MoneyScenes.Larder([new("Essen", limit.FoodRemaining - food, limit.FoodLimit, false), new("Trinken", limit.DrinkRemaining - drink, limit.DrinkLimit, true)]);
 }

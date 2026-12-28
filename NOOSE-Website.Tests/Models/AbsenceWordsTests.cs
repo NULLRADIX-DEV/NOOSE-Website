@@ -88,7 +88,7 @@ public sealed class AbsenceWordsTests
     [Fact]
     public void The_stage_knows_both_drawings()
     {
-        Assert.Contains("export const GELD = { stapel, fehlband };", Script("geld-bilder.js"), StringComparison.Ordinal);
+        Assert.Contains("export const GELD = { stapel, speise, fehlband };", Script("geld-bilder.js"), StringComparison.Ordinal);
         Assert.Contains("...GELD,", Script("buehne.js"), StringComparison.Ordinal);
     }
 

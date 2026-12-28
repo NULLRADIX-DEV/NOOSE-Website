@@ -8,7 +8,7 @@
 
 <StaffSide Pages="Pages" Column="true" />
 
-<SectionPage Key="meine" Name="Meine Anforderungen" Heading="Was steht dir noch zu?" Scene="@(_limit is null ? null : FoodRecord.Glass(_limit))">
+<SectionPage Key="meine" Name="Meine Anforderungen" Heading="Was steht dir noch zu?" Scene="@(_limit is null ? null : FoodRecord.Larder(_limit))">
     @if (_limit is not { } limit || _own is not { } own)
     {
         <BlankLines Count="5" />

@@ -4,7 +4,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_limit is null ? null : StaffEntries.Food(_limit))" Scene="@(_limit is null ? null : StaffScenes.Left(_limit.FoodRemaining, _limit.FoodLimit))">
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_limit is null ? null : StaffEntries.Food(_limit))" Scene="@(_limit is null ? null : FoodRecord.Larder(_limit))">
     @if (_limit is not { } limit)
     {
         <BlankLines Count="3" />

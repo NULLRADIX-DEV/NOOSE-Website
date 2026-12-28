@@ -8,6 +8,9 @@ public sealed record CoinStack(string Name, decimal Amount, decimal Counted);
 /// <summary>One gap in a month: who, from which day to which, both inclusive.</summary>
 public sealed record GapRow(string Name, DateOnly From, DateOnly To);
 
+/// <summary>What is left of a limit of food or drink; below zero too much was taken.</summary>
+public sealed record LarderPart(string Name, int Left, int Limit, bool Drink);
+
 /// <summary>Pictures of cash, requests and absences; only of figures the viewer reads beside them.</summary>
 public static class MoneyScenes
 {
@@ -69,6 +72,16 @@ public static class MoneyScenes
         return Draw("stapel", ("stapel", new List<object[]> { new object[] { "danach in der Kasse", whole, delta < 0 ? after : Math.Min(delta, whole), Money.Format(after) } }),
             ("richtung", Math.Sign(delta)));
     }
+
+    /// <summary>What a hand-out takes from the shelf, a stack per position.</summary>
+    public static Scene Issued(IReadOnlyList<(string Name, int Now, int After)> stock)
+        => stock.Count == 0 ? Nothing : Draw("stapel", ("stapel", stock.Take(StackLimit)
+            .Select(s => new object[] { s.Name, s.Now, s.After, $"{s.Now}, danach {s.After}" }).ToList()), ("richtung", -1));
+
+    /// <summary>An apple per limit of food and a glass per limit of drink, filled as far as something is left.</summary>
+    public static Scene Larder(IReadOnlyList<LarderPart> parts, int current = -1)
+        => parts.Count == 0 ? Nothing : Draw("speise",
+            ("speisen", parts.Select(p => new object[] { p.Name, p.Left, p.Limit, p.Drink ? 1 : 0 }).ToList()), ("current", current));
 
     /// <summary>A month with a band per gap; <paramref name="today"/> is null in another month.</summary>
     public static Scene Gaps(DateOnly month, IReadOnlyList<GapRow> rows, DateOnly? today, int current = -1)

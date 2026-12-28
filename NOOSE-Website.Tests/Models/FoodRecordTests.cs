@@ -75,6 +75,25 @@ public sealed class FoodRecordTests
         Assert.Contains("„Kaffee“ gehört zu keinem Gegenstand mehr", FoodRecord.IssueProblem(approved, new Dictionary<string, int> { ["burger"] = 9 }), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_hand_out_says_what_the_shelf_holds_now_and_afterwards()
+    {
+        var approved = Request(FoodRequestStatus.Approved, true);
+        var stock = new Dictionary<string, int> { ["burger"] = 12, ["kaffee"] = 1 };
+
+        var shelf = FoodRecord.Shelf(approved, stock);
+        Assert.Equal([("Burger", 12, 10), ("Kaffee", 1, 0)], shelf);
+        Assert.Equal("Danach bleiben auf Lager: „Burger“ 10 statt 12 und „Kaffee“ 0 statt 1.", FoodRecord.ShelfSentence(shelf));
+        Assert.Equal("Von „Burger“ sind 12 auf Lager, danach 10.", FoodRecord.ShelfSentence([("Burger", 12, 10)]));
+        Assert.Contains("12, danach 10", FoodRecord.Topics(approved, stock, true, null, [], FoodRecord.Sections("v1", false))[0].Scene.ToAttribute(), StringComparison.Ordinal);
+
+        // the page reads the stock for who may hand out only
+        Assert.Empty(FoodRecord.Shelf(approved, null));
+        Assert.Null(FoodRecord.ShelfSentence([]));
+        Assert.Empty(FoodRecord.Shelf(approved, new Dictionary<string, int> { ["burger"] = 1, ["kaffee"] = 1 }));
+        Assert.Empty(FoodRecord.Shelf(Request(FoodRequestStatus.Issued, true), stock));
+    }
+
     [Theory]
     [InlineData(3, 1, 3, 1, false)]
     [InlineData(2, 1, 3, 1, true)]
@@ -97,6 +116,21 @@ public sealed class FoodRecordTests
         Assert.Contains(FoodRecord.Course(issued, true, "ASS-1"), f => f is { Label: "Herausnahme", Value: "ASS-1", Href: "/asservatenkammer/eintrag/e1" });
         Assert.Contains(FoodRecord.Course(issued, true, null), f => f is { Label: "Herausnahme", Value: "Eintrag öffnen" });
         Assert.Contains(FoodRecord.Course(issued, false, "ASS-1"), f => f is { Label: "Herausnahme", Value: null });
+    }
+
+    [Fact]
+    public void Food_is_an_apple_and_drink_a_glass_of_what_is_left()
+    {
+        var own = FoodRecord.Larder(Limit(3, 1), 1, 2).ToAttribute();
+        Assert.Contains("\"bild\":\"speise\"", own, StringComparison.Ordinal);
+        // name, left, limit, drink
+        Assert.Contains("[\"Essen\",2,5,0],[\"Trinken\",-1,5,1]", own, StringComparison.Ordinal);
+
+        var topics = FoodRows.Limits([Limit(5, 0)]);
+        Assert.Contains("[\"Luchs\",5,5,0]", GlassPaging.Draw(topics[0].Lines).ToAttribute(), StringComparison.Ordinal);
+        Assert.Contains("[\"Luchs\",0,5,1]", GlassPaging.Draw(topics[1].Lines).ToAttribute(), StringComparison.Ordinal);
+        // budgets stay glasses
+        Assert.DoesNotContain("speise", GlassPaging.Draw([topics[0].Lines[0] with { Kind = null }]).ToAttribute(), StringComparison.Ordinal);
     }
 
     [Fact]

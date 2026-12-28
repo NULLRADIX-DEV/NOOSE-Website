@@ -86,9 +86,9 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
     }
 
     [E2ETheory]
-    [InlineData("/finanzierungen?tab=alle", "Luchs", "Positionen,Begründung,Zuletzt passiert,Eckdaten", "auf eine Entscheidung", "antrag")]
-    [InlineData("/verpflegung?tab=alle", "Wolf", "Positionen,Begründung,Zuletzt passiert,Eckdaten", "auf eine Entscheidung", "anforderung")]
-    public async Task A_request_shows_one_topic_at_a_time(string list, string agent, string topics, string sentence, string picture)
+    [InlineData("/finanzierungen?tab=alle", "Luchs", "Positionen,Zuletzt passiert,Eckdaten", "auf eine Entscheidung", "antrag")]
+    [InlineData("/verpflegung?tab=alle", "Wolf", "Positionen,Zuletzt passiert,Eckdaten", "auf eine Entscheidung", "anforderung")]
+    public async Task A_request_says_what_it_is_for_without_a_click(string list, string agent, string topics, string sentence, string picture)
     {
         var page = await fixture.NewPageAsync(1440, 900);
         try
@@ -100,14 +100,12 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToContainTextAsync(sentence, Holds);
             var tabs = page.Locator("#inhalt .sichten button");
             await Assertions.Expect(tabs).ToHaveCountAsync(topics.Split(',').Length, Counted);
+            // the whole reason stands there, nothing of it hidden
+            Assert.True(await page.Locator("#inhalt .wofuer p").First.EvaluateAsync<bool>("e => e.innerText.trim().length > 10 && e.scrollHeight <= e.clientHeight + 1"),
+                "Die Begründung ist abgeschnitten.");
             await StillAsync(page);
             await UnfocusedAsync(page);
             await KeepAsync(page, picture);
-
-            await tabs.Filter(new LocatorFilterOptions { HasText = "Begründung" }).ClickAsync();
-            await Assertions.Expect(page.Locator("#sicht")).ToContainTextAsync("Wofür", Holds);
-            await StillAsync(page);
-            await KeepAsync(page, $"{picture}-begruendung");
 
             // reading along decides nothing
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Entscheiden" })).ToHaveCountAsync(0, Counted);
