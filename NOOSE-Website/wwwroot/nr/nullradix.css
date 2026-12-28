@@ -557,6 +557,15 @@ html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .auswahl-akti
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
 
+/* field work: a citizen's words and the thread of a tip */
+:where(.nr) .brief { white-space: pre-wrap; overflow-wrap: anywhere; }
+:where(.nr) p.brief { max-height: 30vh; overflow: auto; }
+:where(.nr) .faden { display: grid; gap: 1.25rem; max-height: 34vh; overflow: auto; margin-block: 1rem; }
+:where(.nr) .faden .wer { display: block; color: var(--muted); }
+:where(.nr) .faden .fremd { border-left: 1px solid var(--far); padding-left: 1rem; }
+:where(.nr) .faden .leise { margin-top: 0.25rem; }
+:where(.nr) .auswahl { max-height: 30vh; overflow: auto; }
+
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
