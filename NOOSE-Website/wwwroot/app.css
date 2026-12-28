@@ -3443,110 +3443,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
         background: var(--mud-palette-success);
     }
 
-/* tip inbox */
-.noose-hinweisliste {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.noose-hinweis {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 14px;
-    color: inherit;
-    text-decoration: none;
-    transition: background-color var(--noose-dauer) ease;
-}
-
-    .noose-hinweis:hover {
-        background: var(--mud-palette-action-default-hover);
-    }
-
-.noose-prio {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border: 2px solid var(--mud-palette-lines-default);
-    border-radius: 50%;
-    color: var(--mud-palette-text-secondary);
-    font-weight: 700;
-}
-
-    .noose-prio.noose-prio-mittel {
-        border-color: var(--mud-palette-primary);
-        color: var(--mud-palette-primary-lighten);
-    }
-
-    .noose-prio.noose-prio-erhoeht {
-        border-color: var(--mud-palette-warning);
-        color: var(--mud-palette-warning-lighten);
-    }
-
-    .noose-prio.noose-prio-hoch {
-        border-color: var(--mud-palette-error);
-        background: color-mix(in srgb, var(--mud-palette-error) 18%, transparent);
-        color: var(--mud-palette-error-lighten);
-    }
-
-.noose-hinweis-inhalt {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-}
-
-.noose-hinweis-zeile {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
-.noose-hinweis-az {
-    white-space: nowrap;
-}
-
-.noose-hinweis-text {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    color: var(--mud-palette-text-secondary);
-    font-size: .875rem;
-}
-
-.noose-hinweis-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    color: var(--mud-palette-text-secondary);
-    font-size: .8125rem;
-}
-
-    .noose-hinweis-meta > span {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .noose-hinweis-meta .noose-hinweis-bezug {
-        color: var(--mud-palette-error-lighten);
-    }
-
-.noose-hinweis-stand {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-    color: var(--mud-palette-text-secondary);
-    font-size: .75rem;
-    white-space: nowrap;
-}
-
 /* application list head */
 .noose-bewerbung-kopf {
     display: grid;
@@ -4154,25 +4050,6 @@ button.noose-zeile {
     color: var(--mud-palette-text-secondary);
 }
 
-/* label value pairs */
-.noose-angaben {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 12px 20px;
-    margin: 0;
-}
-
-    .noose-angaben dt {
-        font-size: .75rem;
-        color: var(--mud-palette-text-secondary);
-        margin-bottom: 2px;
-    }
-
-    .noose-angaben dd {
-        margin: 0;
-        overflow-wrap: anywhere;
-    }
-
 .noose-textblock {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -4276,25 +4153,6 @@ button.noose-zeile {
     }
 
 /* application detail */
-.noose-bw-raster {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-}
-
-@media (min-width: 1280px) {
-    .noose-bw-raster {
-        grid-template-columns: minmax(0, 1fr) minmax(380px, 440px);
-    }
-}
-
-.noose-bw-aktionen {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
 .noose-bw-referenzen {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -5758,20 +5616,6 @@ button.noose-zeile {
 
     .noose-profilkopf-aktionen {
         grid-column: 1 / -1;
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: center;
-    }
-}
-
-@media screen and (max-width: 599.98px) {
-    .noose-hinweis {
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 10px;
-    }
-
-    .noose-hinweis-stand {
-        grid-column: 2;
         flex-direction: row;
         flex-wrap: wrap;
         align-items: center;

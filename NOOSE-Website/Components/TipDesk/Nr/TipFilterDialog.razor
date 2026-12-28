@@ -1,0 +1,38 @@
+@* The three switches of a tip tray together. *@
+@using NOOSE_Website.Models.TipDesk
+
+<FormSheet Title="Was willst du sehen?" Verb="Zeigen" Save="SaveAsync">
+    <SwitchRow Label="Nur meine" @bind-Value="_mine" />
+    <SwitchRow Label="Nur Ergreifungen" @bind-Value="_captures" />
+    <SwitchRow Label="Dubletten zusammenfassen" @bind-Value="_collapsed" />
+</FormSheet>
+
+@code {
+    [Parameter] public TipFilter Current { get; set; } = new();
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter] public Action<TipFilter> Given { get; set; } = default!;
+
+    private bool _mine;
+    private bool _captures;
+    private bool _collapsed;
+
+    protected override void OnInitialized() => (_mine, _captures, _collapsed) = (Current.Mine, Current.Captures, Current.Collapsed);
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new TipFilter(_mine, _captures, _collapsed));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<TipFilter?> ShowAsync(IDialogService dialog, TipFilter current)
+    {
+        TipFilter? picked = null;
+        Action<TipFilter> take = given => picked = given;
+        var parameters = new DialogParameters<TipFilterDialog> { { x => x.Current, current }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<TipFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

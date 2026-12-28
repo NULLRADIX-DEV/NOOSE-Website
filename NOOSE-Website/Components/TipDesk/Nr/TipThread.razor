@@ -1,3 +1,4 @@
+@* One thread of a tip: the correspondence with the citizen or the internal notes. *@
 @inject ITipService Tips
 @inject IPublicTemplateService Templates
 @inject ICitizenAssistService Assist
@@ -5,148 +6,107 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-@* one component, two threads. The citizen-facing rows carry no author at all, so nothing has to be hidden here *@
-<section class="@(IsInternal ? "noose-karte noose-karte-warnung" : "noose-karte noose-karte-akzent")">
-    <MudStack Spacing="3">
-        <SectionHeader Icon="@(IsInternal ? Icons.Material.Filled.Lock : Icons.Material.Filled.Forum)"
-                       IconColour="@(IsInternal ? Color.Warning : Color.Primary)"
-                       Title="@(IsInternal ? "Interne Notizen" : "Schriftwechsel mit dem Hinweisgeber")" Class="mb-n2" />
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            @(IsInternal
-                ? "Nur für Agenten sichtbar."
-                : "Der Hinweisgeber sieht diese Zeilen als Nachricht von „FIB“ — nie mit Codename.")
-        </MudText>
+@* One component, two threads. The citizen-facing rows carry no author at all, so nothing has to be hidden here *@
+<p class="muted">
+    @(IsInternal
+        ? "Nur für Agenten sichtbar."
+        : "Der Hinweisgeber sieht diese Zeilen als Nachricht von „FIB“, nie mit Codename.")
+</p>
 
-        @if (_load)
+@if (_load)
+{
+    <BlankLines Count="3" />
+}
+else if (_messages.Count == 0)
+{
+    <p class="lead muted">Noch keine Nachricht.</p>
+}
+else
+{
+    <div class="faden">
+        @foreach (var message in _messages)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else if (_messages.Count == 0)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Nachricht.</MudText>
-        }
-        else
-        {
-            <MudStack Spacing="2" Style="max-height:420px;overflow-y:auto;">
-                @foreach (var message in _messages)
+            <div @key="message.Id" class="@(message.FromCitizen ? "fremd" : "eigen")">
+                <span class="wer">
+                    @Author(message), @message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(message.EditedAt is null ? "" : ", bearbeitet")
+                </span>
+                @if (_editingId == message.Id)
                 {
-                    <MudPaper @key="message.Id" Outlined="true" Class="pa-3"
-                              Style="@(message.FromCitizen ? "margin-right:12%;" : "margin-left:12%;")">
-                        <MudStack Spacing="1">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudText Typo="Typo.caption" Color="@(message.FromCitizen ? Color.Default : Color.Primary)">
-                                    @Author(message) · @message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                </MudText>
-                                @if (message.EditedAt is not null)
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">· bearbeitet</MudText>
-                                }
-                                @if (CanEdit(message))
-                                {
-                                    <MudTooltip Text="Bearbeiten">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                                       Color="Color.Default" aria-label="Bearbeiten"
-                                                       OnClick="@(() => BeginEdit(message))" />
-                                    </MudTooltip>
-                                }
-                            </MudStack>
-                            @if (_editingId == message.Id)
-                            {
-                                @if (IsInternal)
-                                {
-                                    <MudTextField @bind-Value="_editText" Lines="3" Variant="Variant.Outlined"
-                                                  MaxLength="@TipRules.MaxMessageLength" AutoFocus="true" Label="Notiz" />
-                                }
-                                else
-                                {
-                                    @* no draft here *@
-                                    <div class="buerger-antwort-editor">
-                                        <RichTextEditor @key="message.Id" Value="@_editText" Compact="true"
-                                                        ValueChanged="@(v => _editText = v)" />
-                                    </div>
-                                }
-                                <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1">
-                                    <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                                               OnClick="CancelEdit">Abbrechen</MudButton>
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                               StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
-                                               Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">
-                                        Speichern
-                                    </MudButton>
-                                </MudStack>
-                            }
-                            else if (message.IsHtml)
-                            {
-                                @* sanitized on save *@
-                                <div class="dokument-html buerger-nachricht-html mud-typography-body2">@((MarkupString)message.Text)</div>
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@message.Text</MudText>
-                            }
-                        </MudStack>
-                    </MudPaper>
-                }
-            </MudStack>
-        }
-
-        @* a closed tip takes no new message, but an old one of your own stays correctable *@
-        @if (CanWrite && !Closed)
-        {
-            @if (IsInternal)
-            {
-                <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
-                    <MudTextField @bind-Value="_draft" Label="Notiz"
-                                  Lines="3" Variant="Variant.Outlined" MaxLength="@TipRules.MaxMessageLength" />
-                </TextDraft>
-            }
-            else
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary mb-n2">Nachricht an den Hinweisgeber</MudText>
-                <div class="buerger-antwort-editor">
-                    <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey"
-                                    ValueChanged="@(v => _draft = v)" />
-                </div>
-            }
-            @if (_suggestCost is { } cost)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    FIBI-Entwurf: @cost.ToString("N0") Token
-                    @if (_suggestQuota is { } quota)
+                    @if (IsInternal)
                     {
-                        <text> · Restkontingent: @quota.Remaining.ToString("N0")</text>
+                        <label class="visually-hidden" for="t-neu">Notiz</label>
+                        <textarea class="feld" id="t-neu" maxlength="@TipRules.MaxMessageLength" @bind="_editText" @bind:event="oninput"></textarea>
                     }
-                </MudText>
-            }
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-eintrag">
-                <MudButton OnClick="SendAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Send">
-                    @(IsInternal ? "Notiz speichern" : "Senden")
-                </MudButton>
-                @* same rule as the template menu: it fills the field, the agent sends *@
-                @if (!IsInternal && Assist.IsAvailable)
-                {
-                    <MudButton OnClick="SuggestAsync" Disabled="_busy" Variant="Variant.Outlined"
-                               Color="Color.Secondary" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.SmartToy">FIBI-Entwurf</MudButton>
+                    else
+                    {
+                        @* no draft here *@
+                        <div class="buerger-antwort-editor">
+                            <RichTextEditor @key="message.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
+                        </div>
+                    }
+                    <div class="taten">
+                        <button class="knopf" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
+                        <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
+                    </div>
                 }
-                @* the template only fills the field; sending stays a deliberate act *@
-                @if (_templates.Count > 0)
+                else if (message.IsHtml)
                 {
-                    <MudMenu Label="Vorlage" Variant="Variant.Outlined" Size="Size.Small"
-                             EndIcon="@Icons.Material.Filled.ArrowDropDown">
-                        @foreach (var template in _templates)
-                        {
-                            <MudMenuItem OnClick="@(() => Apply(template))">
-                                @PublicTemplateKindDisplay.Name(template.Kind) · @template.Title
-                            </MudMenuItem>
-                        }
-                    </MudMenu>
+                    @* sanitized on save *@
+                    <div class="dokument-html buerger-nachricht-html">@((MarkupString)message.Text)</div>
                 }
-            </MudStack>
+                else
+                {
+                    <span class="brief">@message.Text</span>
+                }
+                @if (CanEdit(message))
+                {
+                    <button class="leise" type="button" @onclick="() => BeginEdit(message)">Bearbeiten</button>
+                }
+            </div>
         }
-    </MudStack>
-</section>
+    </div>
+}
+
+@* a closed tip takes no new message, but an old one of your own stays correctable *@
+@if (CanWrite && !Closed)
+{
+    @if (IsInternal)
+    {
+        <label class="zeig" for="t-notiz">Notiz</label>
+        <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
+            <textarea class="feld" id="t-notiz" maxlength="@TipRules.MaxMessageLength" @bind="_draft" @bind:event="oninput"></textarea>
+        </TextDraft>
+    }
+    else
+    {
+        <p class="zeig">Nachricht an den Hinweisgeber</p>
+        <div class="buerger-antwort-editor">
+            <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey" ValueChanged="@(v => _draft = v)" />
+        </div>
+    }
+    @if (_suggestCost is { } cost)
+    {
+        <p class="muted">@($"FIBI-Entwurf: {cost:N0} Token" + (_suggestQuota is { } quota ? $", Restkontingent: {quota.Remaining:N0}" : ""))</p>
+    }
+    <div class="taten">
+        <button class="knopf" type="button" disabled="@_busy" @onclick="SendAsync">@(IsInternal ? "Notiz speichern" : "Senden")</button>
+        @* same rule as the template menu: it fills the field, the agent sends *@
+        @if (!IsInternal && Assist.IsAvailable)
+        {
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="SuggestAsync">FIBI-Entwurf</button>
+        }
+        @* the template only fills the field; sending stays a deliberate act *@
+        @if (_templates.Count > 0)
+        {
+            <MoreMenu Title="Vorlage">
+                @foreach (var template in _templates)
+                {
+                    <button type="button" @onclick="() => Apply(template)">@PublicTemplateKindDisplay.Name(template.Kind): @template.Title</button>
+                }
+            </MoreMenu>
+        }
+    </div>
+}
 
 @code {
     [Parameter]

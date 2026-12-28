@@ -1,5 +1,9 @@
-﻿@page "/hinweise/{Id}"
+@page "/hinweise/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Components.TipDesk.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.TipDesk
 @inject ITipService Tips
 @inject ITipTakeoverService Takeover
 @inject IRewardService Reward
@@ -12,333 +16,196 @@
 
 <PageTitle>@(_tip?.CaseNumber ?? "Bürgerhinweis") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@(Active.Slug)" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_tip is null)
 {
-    <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Hinweis nicht gefunden"
-                Text="Der Hinweis existiert nicht oder wurde gelöscht." />
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Der Hinweis existiert nicht oder wurde gelöscht.</p>
+        <p class="weiter"><a href="/hinweise">Alle Hinweise</a></p>
+    </section>
 }
 else
 {
-    @* two headers rather than an empty ⋮ menu for a reader: whoever may not write gets no actions at all *@
-    @if (!_canWrite)
+    var tip = _tip;
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
     {
-        <PageHeader Icon="@Icons.Material.Filled.TipsAndUpdates"
-                    Title="@($"Bürgerhinweis {_tip.CaseNumber}")"
-                    Subtitle="@($"Eingegangen am {_tip.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}")"
-                    BackHref="/hinweise" />
+        <Chapter View="@(new ChapterView("ueberblick", "Hinweis", Scene: Paper(tip)))" Number="0" Start="true">
+            <h1 class="anker mittel">@tip.CaseNumber</h1>
+            <p class="alias">@TipRecord.Alias(tip)</p>
+            @* a citizen's words are text, never markup *@
+            <p class="kern brief">@tip.Text</p>
+            <FactGrid Facts="TipRecord.Facts(tip)" />
+            @if (tip.Kind == TipKind.Ergreifung)
+            {
+                <p class="lead">
+                    <span class="alarm">@TipRecord.Handover(tip)</span>
+                    @(string.IsNullOrWhiteSpace(tip.HandoverLocation) ? "" : $" Ort: {tip.HandoverLocation}.")
+                    Nach der Übergabe die Ausschreibung auf „gefasst“ setzen, erst dann lässt sich das Kopfgeld auszahlen.
+                </p>
+            }
+            @if (tip.WantedCaseNumber is not null)
+            {
+                <p class="lead">Zur Ausschreibung @tip.WantedDisplayName, <a href="@($"/gesucht/{tip.WantedCaseNumber}")" target="_blank">@tip.WantedCaseNumber</a></p>
+            }
+            @if (_rewards.Count > 0)
+            {
+                @* payer unnamed *@
+                <p class="lead">Belohnt: @Money.Format(_rewards.Sum(r => r.Amount)), Beleg @string.Join(", ", _rewards.Select(r => r.ReceiptNumber).Distinct())</p>
+            }
+            <p class="muted">@TipRecord.Progress(tip)</p>
+            @if (tip.HasAttachment)
+            {
+                <p class="weiter"><a href="@($"{TipPages.Record(Id)}?tab={TipPages.Attachment}")">Mit Anhang</a></p>
+            }
+            @if (_canWrite)
+            {
+                <div class="taten">
+                    @if (tip.HandlerId is null)
+                    {
+                        <button class="knopf" type="button" disabled="@_busy" @onclick="AssignAsync">Übernehmen</button>
+                    }
+                    @foreach (var target in TipRules.AllowedTargets(tip.Status))
+                    {
+                        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(target)">@TipRecord.TargetLabel(target)</button>
+                    }
+                    <MoreMenu>
+                        @if (MayPinNow)
+                        {
+                            <button type="button" @onclick="PinPriorityAsync">Priorität setzen</button>
+                            @if (tip.PriorityOverride is not null)
+                            {
+                                <button type="button" @onclick="ResetPriorityAsync">Priorität wieder errechnen</button>
+                            }
+                        }
+                        <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
+                    </MoreMenu>
+                </div>
+            }
+        </Chapter>
     }
     else
     {
-        <PageHeader Icon="@Icons.Material.Filled.TipsAndUpdates"
-                    Title="@($"Bürgerhinweis {_tip.CaseNumber}")"
-                    Subtitle="@($"Eingegangen am {_tip.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}")"
-                    BackHref="/hinweise" MoreActionsLast="true">
-            @* status in card *@
-            <MoreActions>
-                <MudButton OnClick="DeleteAsync" Variant="Variant.Text" Color="Color.Error"
-                           StartIcon="@Icons.Material.Filled.Delete">Löschen</MudButton>
-            </MoreActions>
-            <MoreActionsMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </MoreActionsMenu>
-        </PageHeader>
-    }
-
-    <ProcedureBar Steps="TipSteps.For(_tip.Status, _tip.HandlerId is not null)" Label="Bearbeitung" />
-
-    @if (_tip.WantedCaseNumber is not null)
-    {
-        @* filled, glanceable *@
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true" Class="mb-3"
-                  Icon="@Icons.Material.Filled.PersonSearch">
-            Hinweis zur Ausschreibung <b>@_tip.WantedDisplayName</b> —
-            <MudLink Href="@($"/gesucht/{_tip.WantedCaseNumber}")" Target="_blank"
-                     Color="Color.Inherit"><b>@_tip.WantedCaseNumber</b></MudLink>
-        </MudAlert>
-    }
-
-    @if (_tip.Kind == TipKind.Ergreifung)
-    {
-        <MudAlert Severity="@(CaptureRules.IsUrgent(_tip.Kind, _tip.Handover) ? Severity.Error : Severity.Warning)"
-                  Variant="Variant.Filled" Class="mb-3" Icon="@TipKindDisplay.Icon(TipKind.Ergreifung)">
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.subtitle2">
-                    @(_tip.Handover is { } state ? TipHandoverDisplay.Name(state) : TipKindDisplay.Name(TipKind.Ergreifung))
-                </MudText>
-                @if (!string.IsNullOrWhiteSpace(_tip.HandoverLocation))
-                {
-                    <MudText Typo="Typo.body2">Ort: <b>@_tip.HandoverLocation</b></MudText>
-                }
-                @* no shortcut *@
-                <MudText Typo="Typo.caption">
-                    Nach der Übergabe die Ausschreibung auf „gefasst" setzen — erst danach
-                    lässt sich das Kopfgeld auszahlen.
-                </MudText>
-            </MudStack>
-        </MudAlert>
-    }
-
-    <div class="noose-bw-raster">
-        <div class="noose-karte-stapel">
-            <section class="@($"noose-karte {DecisionStripe}")">
-                <SectionHeader Icon="@Icons.Material.Filled.Flag" Title="@(TipRules.IsClosed(_tip.Status) ? "Entscheidung" : "Nächster Schritt")">
-                    <Actions>
-                        <MudChip T="string" Size="Size.Small" Color="@StatusColour(_tip.Status)">@TipStatusDisplay.Name(_tip.Status)</MudChip>
-                    </Actions>
-                </SectionHeader>
-                @if (TipSteps.NextStep(_tip.Status, _tip.HandlerId is not null) is { } next)
-                {
-                    <MudText Typo="Typo.body1" Class="mb-3">@next</MudText>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body1" Class="mb-3">Der Hinweis ist entschieden: @TipStatusDisplay.Name(_tip.Status).</MudText>
-                }
-
-                <dl class="noose-angaben mb-3">
-                    <div>
-                        <dt>Bearbeiter</dt>
-                        <dd>@(string.IsNullOrWhiteSpace(_tip.HandlerCodename) ? "noch niemand" : _tip.HandlerCodename)</dd>
-                    </div>
-                    <div>
-                        <dt>Priorität</dt>
-                        <dd>
-                            @* pin rights only *@
-                            @if (MayPinNow)
-                            {
-                                <MudTooltip Text="@PriorityHint()">
-                                    <MudChip T="string" Size="Size.Small"
-                                             Variant="@(_tip.PriorityOverride is null ? Variant.Outlined : Variant.Filled)"
-                                             Color="@(_tip.PriorityOverride is null ? Color.Default : Color.Info)"
-                                             Icon="@Icons.Material.Filled.LowPriority" OnClick="PinPriorityAsync" Class="ma-0">
-                                        @_tip.Priority@(_tip.PriorityOverride is null ? "" : " (manuell)")
-                                    </MudChip>
-                                </MudTooltip>
-                                @if (_tip.PriorityOverride is not null)
-                                {
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
-                                               StartIcon="@Icons.Material.Filled.AutoFixHigh" OnClick="ResetPriorityAsync">automatisch</MudButton>
-                                }
-                            }
-                            else
-                            {
-                                <MudTooltip Text="@PriorityHint()">
-                                    <span class="noose-pille">@_tip.Priority@(_tip.PriorityOverride is null ? "" : " (manuell)")</span>
-                                </MudTooltip>
-                            }
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Vertrauen</dt>
-                        <dd><span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.Verified" Size="Size.Small" />@TipTrust.Label(_tip.TrustTier)</span></dd>
-                    </div>
-                    <div>
-                        <dt>Art</dt>
-                        <dd>
-                            @if (_tip.Kind == TipKind.Ergreifung)
-                            {
-                                <span class="noose-pille noose-pille-fehler">@TipKindDisplay.Name(TipKind.Ergreifung)</span>
-                            }
-                            else
-                            {
-                                <span>Hinweis</span>
-                            }
-                        </dd>
-                    </div>
-                </dl>
-
-                @if (_rewards.Count > 0)
-                {
-                    @* payer unnamed *@
-                    <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mb-3"
-                              Icon="@Icons.Material.Filled.Redeem">
-                        Belohnt: <b>@Money.Format(_rewards.Sum(r => r.Amount))</b> ·
-                        Beleg @string.Join(", ", _rewards.Select(r => r.ReceiptNumber).Distinct())
-                    </MudAlert>
-                }
-
-                @if (_canWrite)
-                {
-                    <div class="noose-bw-aktionen">
-                        @if (_tip.HandlerId is null)
-                        {
-                            <MudButton OnClick="AssignAsync" Variant="Variant.Filled" Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.AssignmentInd">Übernehmen</MudButton>
-                        }
-                        @foreach (var target in TipRules.AllowedTargets(_tip.Status))
-                        {
-                            <MudButton OnClick="@(() => SetStatusAsync(target))" Size="Size.Small"
-                                       Variant="Variant.Outlined" Color="@TargetColour(target)"
-                                       StartIcon="@TargetIcon(target)">@TargetLabel(target)</MudButton>
-                        }
-                    </div>
-                }
-            </section>
-
-            <section class="noose-karte">
-                <SectionHeader Icon="@Icons.Material.Filled.Notes" Title="Meldung">
-                    <Actions>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@_tip.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr</MudText>
-                    </Actions>
-                </SectionHeader>
-                <div class="noose-textblock">@_tip.Text</div>
-                @if (_tip.HasAttachment)
-                {
-                    <div class="noose-unterkopf">Anhang</div>
-                    <MudImage Src="@($"/dateien/hinweise/{_tip.Id}?inline=true")"
-                              Alt="Anhang" Fluid="true" Class="rounded" Style="max-width:100%;" />
-                    <MudButton Href="@($"/dateien/hinweise/{_tip.Id}")" Target="_blank" Class="mt-1"
-                               Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.Download">
-                        @(_tip.AttachmentName ?? "Herunterladen")
-                    </MudButton>
-                }
-            </section>
-
-            <section class="noose-karte">
-                <SectionHeader Icon="@(_tip.CitizenName is null ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Person)" Title="Hinweisgeber" />
-                @if (_tip.CitizenName is not null)
-                {
-                    <MudText Typo="Typo.body1">@_tip.CitizenName</MudText>
-                    @if (_tip.CitizenConfirmedTips is { } confirmed)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Bisher bestätigte Hinweise: @confirmed</MudText>
-                    }
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-                        Der Hinweisgeber hat um Anonymität gebeten. Für eine Belohnung muss die Führungsebene
-                        sie ausdrücklich aufheben.
-                    </MudText>
-                    <AuthorizeView Policy="@Policies.Leadership" Context="leadCtx">
-                        <MudTextField @bind-Value="_reason" Label="Begründung der Auflösung" Lines="2"
-                                      Variant="Variant.Outlined" />
-                        <MudButton OnClick="ResolveAsync" Disabled="_busy" Variant="Variant.Filled" Class="mt-2"
-                                   Color="Color.Warning" StartIcon="@Icons.Material.Filled.LockOpen">
-                            Anonymität aufheben
-                        </MudButton>
-                    </AuthorizeView>
-                }
-                @if (_tip.AnonymityResolved && _tip.AnonymityResolvedAt is { } resolvedAt)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                        Anonymität aufgehoben am @resolvedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                        @(_tip.AnonymityResolvedByCodename is null ? string.Empty : $" von {_tip.AnonymityResolvedByCodename}")
-                    </MudText>
-                }
-            </section>
-
-            @if (_canWrite)
+        <div @key="@($"{Id}:{link.Slug}")">
+            @switch (link.Slug)
             {
-                <section class="noose-karte">
-                    <SectionHeader Icon="@Icons.Material.Filled.DriveFileMove" Title="Übernahme in eine Akte" />
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-                        Aus dem Hinweis wird eine Akte. Jede Übernahme hinterlässt eine Verknüpfung, damit die
-                        Herkunft an der Akte sichtbar bleibt.
-                    </MudText>
-
-                    <div class="noose-unterkopf mt-0">Neue Akte</div>
-                    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
-                        <MudTextField @bind-Value="_newPersonName" Label="Name der neuen Personenakte"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
-                                      Style="min-width:240px;" Class="noose-breite-frei" />
-                        <MudButton OnClick="ToNewPersonAsync" Disabled="_busy" Variant="Variant.Filled"
-                                   Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd">
-                            Personenakte anlegen
-                        </MudButton>
-                        <MudButton OnClick="ToCaseAsync" Disabled="_busy" Variant="Variant.Outlined"
-                                   Color="Color.Default" StartIcon="@Icons.Material.Filled.FolderOpen">
-                            Vorgang anlegen
-                        </MudButton>
-                    </MudStack>
-
-                    <div class="noose-unterkopf">Bestehende Person</div>
-                    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
-                        <MudTextField @bind-Value="_personSearch" Label="Person suchen"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
-                                      Style="min-width:240px;" Class="noose-breite-frei" />
-                        <MudButton OnClick="SearchPeopleAsync" Disabled="_busy" Variant="Variant.Outlined"
-                                   StartIcon="@Icons.Material.Filled.Search">Suchen</MudButton>
-                    </MudStack>
-
-                    @if (_people.Count > 0)
-                    {
-                        <dl class="noose-vergleich mt-2">
-                            @foreach (var person in _people)
+                case TipPages.Messages:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)">
+                        <TipThread TipId="@tip.Id" User="_user" Audience="TipMessageAudience.Buerger" CaseNumber="@tip.CaseNumber"
+                                   CitizenName="@tip.CitizenName" CanWrite="_canWrite" Closed="@TipRules.IsClosed(tip.Status)" />
+                    </SectionPage>
+                    break;
+                case TipPages.Notes:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)">
+                        <TipThread TipId="@tip.Id" User="_user" Audience="TipMessageAudience.Intern" CanWrite="_canWrite" />
+                    </SectionPage>
+                    break;
+                case TipPages.Reporter:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Scenes.Figure("maske")">
+                        @if (tip.CitizenName is not null)
+                        {
+                            <p class="kern">@tip.CitizenName</p>
+                            @if (tip.CitizenConfirmedTips is { } confirmed)
                             {
-                                <div class="noose-vergleich-zweispaltig">
-                                    <dt><b>@person.Name</b><br /><span class="mud-text-secondary">@person.CaseNumber</span></dt>
-                                    <dd>
-                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                                                   StartIcon="@Icons.Material.Filled.Link"
-                                                   OnClick="@(() => AttachPersonAsync(person.Id))">Verknüpfen</MudButton>
-                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
-                                                   StartIcon="@Icons.Material.Filled.Visibility"
-                                                   OnClick="@(() => ToObservationAsync(person.Id))">Als Observation</MudButton>
-                                    </dd>
+                                <p class="muted">Bisher bestätigte Hinweise: @confirmed. @TipTrust.Label(tip.TrustTier)</p>
+                            }
+                        }
+                        else
+                        {
+                            <p class="lead">
+                                Der Hinweisgeber hat um Anonymität gebeten. Für eine Belohnung muss die Führungsebene sie
+                                ausdrücklich aufheben.
+                            </p>
+                            <p class="muted">@TipTrust.Label(tip.TrustTier)</p>
+                            <AuthorizeView Policy="@Policies.Leadership" Context="leadCtx">
+                                <label class="zeig" for="h-grund">Begründung der Auflösung</label>
+                                <textarea class="feld" id="h-grund" @bind="_reason" @bind:event="oninput"></textarea>
+                                <div class="taten">
+                                    <button class="knopf" type="button" disabled="@_busy" @onclick="ResolveAsync">Anonymität aufheben</button>
                                 </div>
-                            }
-                        </dl>
-                    }
-                </section>
-            }
-
-            @if (_duplicates.Count > 0)
-            {
-                <section class="noose-karte">
-                    <SectionHeader Icon="@Icons.Material.Filled.ContentCopy" Title="Dubletten">
-                        <TitleContent><span class="noose-pille">@(_duplicates.Count + 1)</span></TitleContent>
-                    </SectionHeader>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                        Diese Meldungen beschreiben nach Textvergleich denselben Vorfall.
-                    </MudText>
-                    <dl class="noose-vergleich">
-                        @foreach (var sibling in _duplicates)
-                        {
-                            <div class="noose-vergleich-zweispaltig">
-                                <dt>
-                                    <MudLink Href="@($"/hinweise/{sibling.Id}")">@sibling.CaseNumber</MudLink>
-                                    <MudChip T="string" Size="Size.Small" Color="@StatusColour(sibling.Status)">@TipStatusDisplay.Name(sibling.Status)</MudChip>
-                                </dt>
-                                <dd class="text-left mud-text-secondary">
-                                    @sibling.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @sibling.Excerpt
-                                </dd>
-                            </div>
+                            </AuthorizeView>
                         }
-                    </dl>
-                </section>
+                        @if (tip.AnonymityResolved && tip.AnonymityResolvedAt is { } resolvedAt)
+                        {
+                            <p class="muted">
+                                Anonymität aufgehoben am @resolvedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(tip.AnonymityResolvedByCodename is null ? "" : $" von {tip.AnonymityResolvedByCodename}")
+                            </p>
+                        }
+                    </SectionPage>
+                    break;
+                case TipPages.Attachment:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Picture(tip)">
+                        <img class="ausschnitt" src="@($"/dateien/hinweise/{tip.Id}?inline=true")" alt="Anhang" />
+                        <p class="weiter"><a href="@($"/dateien/hinweise/{tip.Id}")" target="_blank">@(tip.AttachmentName ?? "Herunterladen")</a></p>
+                    </SectionPage>
+                    break;
+                case TipPages.Takeover:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Scenes.Figure("klammer")">
+                        <p class="muted">Jede Übernahme hinterlässt eine Verknüpfung, damit die Herkunft an der Akte sichtbar bleibt.</p>
+                        <label class="zeig" for="h-neu">Name der neuen Personenakte</label>
+                        <div class="reihe">
+                            <input class="feld" id="h-neu" autocomplete="off" @bind="_newPersonName" @bind:event="oninput" />
+                        </div>
+                        <div class="taten">
+                            <button class="knopf" type="button" disabled="@_busy" @onclick="ToNewPersonAsync">Personenakte anlegen</button>
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="ToCaseAsync">Vorgang anlegen</button>
+                        </div>
+                        <h2 class="klein">Bestehende Person</h2>
+                        <form class="schreiben" @onsubmit="SearchPeopleAsync" @onsubmit:preventDefault>
+                            <label class="visually-hidden" for="h-suche">Person suchen</label>
+                            <input class="feld" id="h-suche" autocomplete="off" placeholder="Person suchen" @bind="_personSearch" @bind:event="oninput" />
+                            <button class="knopf zwei" type="submit" disabled="@_busy">Suchen</button>
+                        </form>
+                        @if (_people.Count > 0)
+                        {
+                            <ul class="eintraege">
+                                @foreach (var person in _people)
+                                {
+                                    <li class="mit-mehr" @key="person.Id">
+                                        <a class="eintrag" href="@($"/personen/{person.Id}")">
+                                            <span class="t">@person.Name</span>
+                                            <span class="m">@person.CaseNumber</span>
+                                        </a>
+                                        <MoreMenu Down="true" Title="Übernehmen" Label="@($"Hinweis zu {person.Name} übernehmen")">
+                                            <button type="button" @onclick="() => AttachPersonAsync(person.Id)">Verknüpfen</button>
+                                            <button type="button" @onclick="() => ToObservationAsync(person.Id)">Als Observation</button>
+                                        </MoreMenu>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </SectionPage>
+                    break;
+                case TipPages.Duplicates:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)"
+                                 Lead="Diese Meldungen beschreiben nach Textvergleich denselben Vorfall.">
+                        <EntryList Items="TipRecord.Duplicates(_duplicates)" Empty="Keine Dublette." />
+                    </SectionPage>
+                    break;
+                default:
+                    <RecordLinkedSection Link="link" EntityType="@nameof(Hinweis)" EntityId="@tip.Id" User="_user"
+                                         AddWord="Akte verknüpfen" Empty="Noch nichts verknüpft." />
+                    break;
             }
         </div>
-
-        <div class="noose-karte-stapel">
-            @* own lines editable *@
-            <TipMessagePanel TipId="@_tip.Id" User="_user" Audience="TipMessageAudience.Buerger"
-                             CaseNumber="@_tip.CaseNumber" CitizenName="@_tip.CitizenName"
-                             CanWrite="_canWrite" Closed="@TipRules.IsClosed(_tip.Status)" />
-            <TipMessagePanel TipId="@_tip.Id" User="_user" Audience="TipMessageAudience.Intern"
-                             CanWrite="_canWrite" />
-            @* origin for all *@
-            <section class="noose-karte">
-                <RecordLinksPanel @ref="_links" EntityType="@nameof(Hinweis)" EntityId="@Id" User="@_user" />
-            </section>
-        </div>
-    </div>
+    }
 }
 
 @code {
-    [Parameter]
-    public string Id { get; set; } = string.Empty;
-
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
-    private RecordLinksPanel? _links;
     private TipDetail? _tip;
     private IReadOnlyList<TipDuplicateRow> _duplicates = Array.Empty<TipDuplicateRow>();
     private List<Person> _people = new();
@@ -348,8 +215,31 @@ else
     private bool _load = true;
     private bool _busy;
     private bool _canWrite;
+    private bool _mayPin;
     private IReadOnlyList<RewardRow> _rewards = [];
     private string? _loadedId;
+
+    private IReadOnlyList<SectionLink> Links => _tip is { } tip
+        ? TipPages.For(tip.Id, _canWrite, _duplicates.Count > 0, tip.HasAttachment)
+        : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? TipPages.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Hinweis", string.Empty, string.Empty, TipPages.Record(Id));
+
+    private IReadOnlyDictionary<string, int> Counts => _duplicates.Count > 0
+        ? new Dictionary<string, int> { [TipPages.Duplicates] = _duplicates.Count + 1 }
+        : new Dictionary<string, int>();
+
+    /// <summary>Only while the tip still needs an order: a decided tip is never re-stamped, so releasing a pin
+    /// there would leave the pinned number standing with nothing to recompute it.</summary>
+    private bool MayPinNow => _mayPin && _tip is not null && !TipRules.IsClosed(_tip.Status);
+
+    private static Scene Paper(TipDetail tip)
+        => Scenes.Paper(tip.Kind == TipKind.Ergreifung ? "Ergreifung" : "Hinweis", tip.CaseNumber, TipRecord.Alias(tip), tip.Text, false, null);
+
+    private static Scene Picture(TipDetail tip)
+        => Scenes.Photo($"/dateien/hinweise/{tip.Id}?inline=true", "Anhang", tip.CaseNumber);
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;
 
@@ -364,21 +254,10 @@ else
             return;
         }
         _loadedId = Id;
+        _load = true;
+        _people = new();
         await LoadAsync();
     }
-
-    private bool _mayPin;
-
-    /// <summary>Only while the tip still needs an order: a decided tip is never re-stamped, so releasing a pin
-    /// there would leave the pinned number standing with nothing to recompute it.</summary>
-    private bool MayPinNow => _mayPin && _tip is not null && !TipRules.IsClosed(_tip.Status);
-
-    /// <summary>Why the number is what it is; the formula is not obvious from a bare figure.</summary>
-    private string PriorityHint()
-        => _tip?.PriorityOverride is not null
-            ? "Von Hand gesetzt" + (string.IsNullOrWhiteSpace(_tip.PriorityOverrideReason)
-                ? "." : $": {_tip.PriorityOverrideReason}")
-            : "Errechnet aus Kopfgeld, Gefahrenstufe und Vertrauensstufe des Hinweisgebers.";
 
     private async Task PinPriorityAsync()
     {
@@ -387,51 +266,24 @@ else
         {
             return;
         }
-        try
-        {
-            await Tips.SetPriorityAsync(Id, entered.Priority, entered.Reason, _user);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        await RunAsync(() => Tips.SetPriorityAsync(Id, entered.Priority, entered.Reason, _user));
     }
 
-    private async Task ResetPriorityAsync()
-    {
-        try
-        {
-            await Tips.SetPriorityAsync(Id, null, null, _user);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Task ResetPriorityAsync() => RunAsync(() => Tips.SetPriorityAsync(Id, null, null, _user));
 
     private async Task LoadAsync()
     {
-        _load = true;
         try
         {
             _tip = await Tips.GetAsync(Id, _user);
             _duplicates = _tip?.DuplicateGroupId is null
                 ? Array.Empty<TipDuplicateRow>()
                 : await Tips.GetDuplicatesAsync(Id, _user);
-            _rewards = _tip is null
-                ? Array.Empty<RewardRow>()
-                : await Reward.GetForTipAsync(Id, _user);
+            _rewards = _tip is null ? Array.Empty<RewardRow>() : await Reward.GetForTipAsync(Id, _user);
             if (_tip is not null)
             {
                 // opening it is what clears the inbox badge; the service ignores a repeat
                 await Tips.MarkAgentReadAsync(Id, _user);
-                // the takeover buttons write links the panel did not create, so it has to be told
-                if (_links is not null)
-                {
-                    await _links.RefreshAsync();
-                }
             }
         }
         catch (Exception ex)
@@ -544,47 +396,4 @@ else
     }
 
     public void Dispose() => Broadcaster.Modified -= OnModified;
-
-    private string DecisionStripe => _tip?.Status switch
-    {
-        TipStatus.Bestaetigt or TipStatus.FuehrteZurErgreifung => "noose-karte-erfolg",
-        TipStatus.Verworfen => "noose-karte-fehler",
-        TipStatus.Rueckfrage => "noose-karte-warnung",
-        _ => "noose-karte-akzent",
-    };
-
-    private static string TargetLabel(TipStatus target) => target switch
-    {
-        TipStatus.InPruefung => "In Prüfung nehmen",
-        TipStatus.Rueckfrage => "Rückfrage stellen",
-        TipStatus.Bestaetigt => "Bestätigen",
-        TipStatus.Verworfen => "Verwerfen",
-        _ => TipStatusDisplay.Name(target),
-    };
-
-    private static string TargetIcon(TipStatus target) => target switch
-    {
-        TipStatus.Rueckfrage => Icons.Material.Filled.HelpOutline,
-        TipStatus.Bestaetigt => Icons.Material.Filled.CheckCircle,
-        TipStatus.Verworfen => Icons.Material.Filled.Block,
-        _ => Icons.Material.Filled.ManageSearch,
-    };
-
-    private static Color TargetColour(TipStatus target) => target switch
-    {
-        TipStatus.Bestaetigt => Color.Success,
-        TipStatus.Verworfen => Color.Error,
-        TipStatus.Rueckfrage => Color.Warning,
-        _ => Color.Primary,
-    };
-
-    private static Color StatusColour(TipStatus status) => status switch
-    {
-        TipStatus.Neu => Color.Info,
-        TipStatus.InPruefung => Color.Primary,
-        TipStatus.Rueckfrage => Color.Warning,
-        TipStatus.Bestaetigt => Color.Success,
-        TipStatus.FuehrteZurErgreifung => Color.Success,
-        _ => Color.Default,
-    };
 }
