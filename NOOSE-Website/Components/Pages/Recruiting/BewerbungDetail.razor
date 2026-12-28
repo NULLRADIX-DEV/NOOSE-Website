@@ -229,23 +229,23 @@ else
     private static bool Ends(ApplicationAction action)
         => action is ApplicationAction.SecurityFailed or ApplicationAction.Close or ApplicationAction.OverrideReject;
 
-    private RenderFragment Open(SectionLink link, Bewerbung application, ApplicationPicture picture) => link.Slug switch
+    private RenderFragment Open(SectionLink link, Bewerbung application, ApplicationPicture picture) => __builder =>
     {
-        ApplicationSections.Sources => __builder =>
+        if (link.Slug == ApplicationSections.Sources)
         {
             <SourcesPanel Section="link" Notices="Whose(picture)" EntityType="@nameof(Bewerbung)" EntityId="@application.Id" User="_user" />
-        },
-        ApplicationSections.Links => __builder =>
+        }
+        else if (link.Slug == ApplicationSections.Links)
         {
             <ApplicationLinksSection Link="link" ApplicationId="@application.Id" User="_user" Notices="Whose(picture)" />
-        },
-        _ => __builder =>
+        }
+        else
         {
             <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@Heading(link, application, picture)" Notices="Whose(picture)"
                          Scene="@Picture(link.Slug, application, picture)">
                 @Content(link.Slug, application, picture)
             </SectionPage>
-        },
+        }
     };
 
     private RenderFragment Content(string slug, Bewerbung application, ApplicationPicture picture) => __builder =>
