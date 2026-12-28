@@ -179,14 +179,6 @@ public sealed class RecordPolishScanTests
     }
 
     [Fact]
-    public void Food_evidence_link_holds_its_place()
-    {
-        var text = Src("Pages", "Food", "FoodRequestDetail.razor");
-
-        Assert.Matches(@"zur Herausnahme[\s\S]*?</MudLink>\s*\}\s*else if \(_mayOpenEvidence && !string\.IsNullOrEmpty\(_request\.EvidenceEntryId\)\)\s*\{\s*<MudSkeleton SkeletonType=""SkeletonType\.Text"" Animation=""Animation\.False"" Width=""7rem""", text);
-    }
-
-    [Fact]
     public void Faction_stock_waits_only_for_body_and_routes()
     {
         var section = Src("Factions", "Nr", "FactionStockSection.razor");

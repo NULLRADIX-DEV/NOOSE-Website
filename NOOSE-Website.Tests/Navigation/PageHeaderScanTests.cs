@@ -220,20 +220,6 @@ public sealed class PageHeaderScanTests
             "Print | else von else von if (_load), if (_document is null)",
             "PushPin | else von else von if (_load), if (_document is null) > if (_isLeadership)",
         ],
-        ["Components/Pages/Financing/FinancingRequestDetail.razor"] =
-        [
-            "Close | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FinancingStatus.Requested)",
-            "Delete | else von else von if (_load), if (_request is null) > if (_mayDelete)",
-            "Undo | else von else von if (_load), if (_request is null) > if (_mayActAsOwner && _request.Status == FinancingStatus.Requested)",
-            "Undo | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FinancingStatus.Approved)",
-        ],
-        ["Components/Pages/Food/FoodRequestDetail.razor"] =
-        [
-            "Close | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FoodRequestStatus.Requested)",
-            "Delete | else von else von if (_load), if (_request is null) > if (_mayDelete)",
-            "Undo | else von else von if (_load), if (_request is null) > if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)",
-            "Undo | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FoodRequestStatus.Approved)",
-        ],
         ["Components/Pages/Notifications/NotificationInbox.razor"] =
         [
             "DoneAll | ",
