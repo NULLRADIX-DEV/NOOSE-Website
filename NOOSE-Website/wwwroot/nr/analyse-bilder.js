@@ -57,6 +57,12 @@ function fields(n, box, columns) {
     });
 }
 const within = (cells, x, y) => cells.findIndex(c => Math.abs(x - c.x) < c.w / 2 && y > c.t - 30 && y < c.b + 14);
+// the figure that shines brightest; one day far off does not darken all others
+const peak = list => {
+    const some = list.filter(n => n > 0).sort((a, b) => a - b);
+    const [top, usual] = [some.at(-1) ?? 1, some[Math.floor((some.length - 1) * 0.95)] ?? 1];
+    return Math.max(1, top > usual * 4 ? usual : top);
+};
 const named = (list, side = 'o wert') => list.map(([text, n]) => ({ side, value: zahl(n), text }));
 
 /* ---------- heaps: every record is a grain, a chosen heap keeps growing ---------- */
@@ -77,11 +83,13 @@ function haufen({ gruppen, current = -1 }) {
     const per = Math.max(1, Math.ceil(sum(counts) / 4600));
     const grains = counts.map(n => n && Math.max(1, Math.round(n / per)));
     const heaps = grains.map(heap);
-    const dots = clamp(Math.floor(4800 / Math.max(1, sum(grains))), 1, 70);
+    // few grains are large ones
+    const large = clamp(90 / Math.sqrt(Math.max(1, sum(grains))), 10, 26);
+    const dots = clamp(Math.floor(4800 / Math.max(1, sum(grains))), 1, Math.round(7 * large));
     const plan = (w, h) => {
         const cells = fields(gruppen.length, room(w, h));
         const space = h < 420 ? 26 : 62;
-        const r = Math.min(10, ...cells.flatMap((c, g) => [c.w * 0.92 / 2.04 / heaps[g].k, (c.h - space) / 1.74 / heaps[g].high]));
+        const r = Math.min(large, ...cells.flatMap((c, g) => [c.w * 0.92 / 2.04 / heaps[g].k, (c.h - space) / 1.74 / heaps[g].high]));
         return cells.map((c, g) => ({ ...c, r, top: c.b - (grains[g] ? heaps[g].high * 1.74 * r : 0) }));
     };
     return [{
@@ -99,7 +107,7 @@ function haufen({ gruppen, current = -1 }) {
                     const y = c.b - c.r - j * 1.74 * c.r;
                     // the second series lies on top and shines
                     const own = gruppen[g].length > 2 && i * per < gruppen[g][1] ? light * 0.5 : light;
-                    if (dots > 3) disc(out, x, y, c.r * 0.92, dots, own, Math.max(1.4, c.r * 0.13));
+                    if (dots > 3) disc(out, x, y, c.r * 0.92, dots, own, clamp(c.r * 0.13, 1.4, 2.2));
                     else out.push([x, y, own * (0.7 + 0.3 * noise(i)), Math.max(1.5, c.r * 1.7)]);
                 }
                 // sand still falling
@@ -293,7 +301,7 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
 // at.cube holds columns and figures when every row of a long list shares them
 function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, einheit = '', ...own }, at) {
     const { spalten, werte } = vorrat ? stock(at, { spalten: [''], werte: [Array(24).fill(0)] }) : own;
-    const max = Math.max(1, ...werte.flat());
+    const max = peak(werte.flat());
     const plan = (w, h) => {
         const box = room(w, h);
         const flat = box.low;
@@ -318,7 +326,7 @@ function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, ein
                 const [x, y] = spot(c, hour);
                 const light = lit(current, c, 0.95, 0.2) * (stunde >= 0 && c === current && hour !== stunde ? 0.45 : 1);
                 if (!n) return void out.push([x, y, current === c ? 0.3 : 0.16, 2]);
-                const v = Math.sqrt(n / max);
+                const v = Math.min(1, Math.sqrt(n / max));
                 // a lit window, wider the more light burns
                 const cols = Math.max(1, Math.round(across * (0.3 + 0.7 * v)));
                 for (let i = 0; i < cols * down; i++) out.push([x + (i % cols - (cols - 1) / 2) * gap, y + (Math.floor(i / cols) - (down - 1) / 2) * gap, light * (0.25 + 0.75 * v), Math.min(2.2, gap * 0.6)]);
@@ -345,7 +353,7 @@ function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, ein
 /* ---------- days: every month a sheet of the calendar, every day a lamp ---------- */
 // monate: [name, first weekday 0 to 6, figure per day]; stark: the days of the rows as [month, day]
 function tage({ monate, stark = [], current = -1 }) {
-    const max = Math.max(1, ...monate.flatMap(m => m[2]));
+    const max = peak(monate.flatMap(m => m[2]));
     const chosen = stark[current];
     const plan = (w, h) => {
         const box = room(w, h);
@@ -374,7 +382,7 @@ function tage({ monate, stark = [], current = -1 }) {
                 const on = chosen && chosen[0] === m && chosen[1] === d;
                 const light = !chosen ? 0.95 : on ? 1 : 0.28;
                 if (!n) return void out.push([x, y, 0.2, 1.9]);
-                const v = Math.sqrt(n / max);
+                const v = Math.min(1, Math.sqrt(n / max));
                 const r = 1.4 + (c.step * 0.46 - 1.4) * v;
                 if (most < 5) out.push([x, y, light * (0.3 + 0.7 * v), r * 2]);
                 else disc(out, x, y, r, Math.round(3 + (most - 3) * v), light * (0.35 + 0.65 * v), 1.8);
@@ -897,7 +905,7 @@ function becken({ rein, raus, schichten = [], texte, current = -1 }) {
         },
         orte(w, h) {
             const { box, r, b, top, l } = plan(w, h);
-            return [[Math.min(mix(l, r, 0.62), box.r - 60), box.t + 38], [box.r - 34, b - 44], [(l + r) / 2, (top + b) / 2]];
+            return [[Math.min(box.low ? mix(l, r, 0.32) + 64 : mix(l, r, 0.62), box.r - 60), box.t + 38], [box.r - 34, b - 44], [(l + r) / 2, (top + b) / 2]];
         },
         treffer(x, y, w, h) {
             const { l, r, t: rim, b, top } = plan(w, h);

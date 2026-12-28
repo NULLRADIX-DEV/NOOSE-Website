@@ -120,10 +120,11 @@ else
     private static RenderFragment Finding(Lead lead) => __builder =>
     {
         <span class="t">
-            @Record(lead.PrimaryName, lead.PrimaryHref)
+            @Record(LeadViews.Short(lead, lead.PrimaryName), lead.PrimaryHref)
             @if (!string.IsNullOrWhiteSpace(lead.SecondaryName))
             {
-                <text> @LeadViews.Between(lead.Kind) @Record(lead.SecondaryName, lead.SecondaryHref)</text>
+                @($" {LeadViews.Between(lead.Kind)} ")
+                @Record(LeadViews.Short(lead, lead.SecondaryName), lead.SecondaryHref)
             }
         </span>
         <span class="s">@LeadViews.Reason(lead)</span>

@@ -40,6 +40,13 @@ public static class LeadViews
     /// <summary>The word between the two names.</summary>
     public static string Between(LeadKind kind) => kind == LeadKind.NewConflict ? "gegen" : "und";
 
+    /// <summary>The name without its case number; two records that may be one keep it.</summary>
+    public static string Short(Lead lead, string name)
+        => lead.Kind != LeadKind.Duplicate && name.EndsWith(')') && name.LastIndexOf(" (", StringComparison.Ordinal) is > 0 and var at
+            && name[at..].Contains('-') && !name[(at + 2)..].Contains(' ')
+            ? name[..at]
+            : name;
+
     /// <summary>Why this is a lead; the names already stand above.</summary>
     public static string Reason(Lead lead) => lead.Kind switch
     {

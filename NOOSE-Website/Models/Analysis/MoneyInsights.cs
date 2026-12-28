@@ -113,7 +113,7 @@ public static class MoneyInsights
             (issued == 0
                 ? Insight.Nothing("ausgabe", "Ausgabe", $"{NumberWords.Start(period.Within)} wurde nichts ausgegeben.")
                 : RecordInsights.Counted("ausgabe", "Ausgabe",
-                    $"{NumberWords.Digits(data.IssuedFood)} Essen und {NumberWords.Digits(data.IssuedDrink)} Getränke gingen {period.Within} raus.",
+                    $"{NumberWords.Start(data.IssuedFood == 0 ? "kein Essen" : NumberWords.Count(data.IssuedFood, "ein Essen", "Essen"))} und {(data.IssuedDrink == 0 ? "kein Getränk" : NumberWords.Count(data.IssuedDrink, "ein Getränk", "Getränke"))} gingen {period.Within} raus.",
                     ["Essen", "Trinken"], [data.IssuedFood, data.IssuedDrink])) with { Way = way },
             (data.RequestCount == 0
                 ? Insight.Nothing("anforderungen", "Anforderungen", nothing)

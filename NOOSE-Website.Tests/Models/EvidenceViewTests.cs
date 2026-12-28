@@ -115,7 +115,7 @@ public class EvidenceViewTests
 
         var topic = CounterIntelInsights.Rules([Rule("an", true), Rule("aus", false)], new Dictionary<string, int> { ["an"] = 2, ["aus"] = 9 }, [null, null]).Topics[0];
 
-        Assert.Equal("Eine von 1 Regeln hat angeschlagen.", topic.Sentence);
+        Assert.Equal("Die eine eingeschaltete Regel hat angeschlagen.", topic.Sentence);
         Assert.Equal(["2", "aus"], topic.Rows.Select(r => r.Figure));
         Assert.DoesNotContain("9", topic.Rows[1].Scene!.ToAttribute());
         Assert.Contains("ab 15", topic.Rows[0].Preview!.Summary);
@@ -131,6 +131,9 @@ public class EvidenceViewTests
         Assert.Equal("Ein Paar kennt sich vielleicht und eine Einstufung ist veraltet.",
             LeadViews.Sentence([new LeadGroup(LeadKind.LinkPrediction, [pair]), new LeadGroup(LeadKind.StaleHighClassification, [old])]));
         Assert.Equal("Vier gemeinsame Kontakte, aber nicht verknüpft.", LeadViews.Reason(pair));
+        Assert.Equal("Dante Okafor", LeadViews.Short(pair, "Dante Okafor (FIB-P-2026-0002)"));
+        Assert.Equal("Milo (der Kleine)", LeadViews.Short(pair, "Milo (der Kleine)"));
+        Assert.Equal("Milo (FIB-P-2026-0003)", LeadViews.Short(pair with { Kind = LeadKind.Duplicate }, "Milo (FIB-P-2026-0003)"));
         Assert.Equal("Hoch eingestuft, aber seit 40 Tagen nicht angefasst.", LeadViews.Reason(old));
         Assert.Equal("Gerade gibt es keine neue Spur.", LeadViews.Sentence([]));
     }

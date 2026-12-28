@@ -19,6 +19,8 @@ public sealed class PrintPageScanTests
         (Path.Combine("Llm", "Tools", "ReadRecordTool.cs"), null),
         // no page calls
         ("CalendarFeedService.cs", null),
+        // seeds the demo log
+        ("DemoDataServiceAnalysis.cs", null),
         // reads the previous visit, writes nothing
         ("RecordUrgencyService.cs", null),
     ];

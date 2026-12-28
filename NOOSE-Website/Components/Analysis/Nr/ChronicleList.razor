@@ -18,7 +18,7 @@ else
         <Lead>
             @if (_state is { } state)
             {
-                <text>@Sentence(state.Density) </text>
+                @($"{Sentence(state.Density)} ")
                 @if (state.Density.DistinctAgents > 0)
                 {
                     <text>Dabei waren <a href="/personal">@NumberWords.Count(state.Density.DistinctAgents, "ein Agent", "Agenten")</a>. </text>
