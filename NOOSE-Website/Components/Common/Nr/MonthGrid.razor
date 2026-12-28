@@ -1,34 +1,61 @@
-@* A month from Monday; on phones weitere.css turns it into a list of its days. *@
+@* A month or one week from Monday; on phones weitere.css turns it into a list of its days. Arrow keys walk the days. *@
 @using System.Globalization
 
-<div class="monat">
+@{
+    var days = Week ? MonthDays.WeekOf(Month) : MonthDays.Of(Month);
+}
+
+<div class="monat @(Week ? "woche" : null)" data-wochen="@(days.Count / 7)" @onkeydown="EscapeAsync">
     @foreach (var (shortName, longName) in Weekdays)
     {
         <h2 @key="shortName"><span aria-hidden="true">@shortName</span><span class="visually-hidden">@longName</span></h2>
     }
-    @foreach (var day in MonthDays.Of(Month))
+    @for (var i = 0; i < days.Count; i++)
     {
-        var real = day.Month == Month.Month && day.Year == Month.Year;
+        var day = days[i];
+        var place = i;
+        var real = Holds(day);
         var today = day == Today;
         // neighbouring months stand empty
-        var items = real ? Items.Where(i => i.Day == day).OrderBy(i => i.Time).ToList() : [];
+        var items = real ? CalendarItemView.Ordered(Items.Where(item => item.Day == day)).ToList() : [];
         var open = _open.Contains(day);
         var shown = open || items.Count <= Limit ? items.Count : Limit - 1;
-        <div @key="day.DayNumber" class="tag @(real ? null : "fremd") @(today ? "heute" : null) @(items.Count == 0 ? "leer-tag" : null)">
-            <b aria-hidden="true">@day.Day</b><span class="visually-hidden" aria-current="@(today ? "date" : null)">@day.ToString("dddd, d. MMMM", German)</span>
-            @foreach (var item in items.Take(shown))
+        // where the clock stands between the entries of today
+        var mark = today && Now is { } clock ? items.FindIndex(item => item.Tone == CalendarTone.Quiet || item.Time is not { } time || time > clock) : -1;
+        <div @key="day.DayNumber" class="tag @(real ? null : "fremd") @(today ? "heute" : null) @(items.Count == 0 ? "leer-tag" : null) @(Today is { } now && day < now ? "vorbei" : null)">
+            <b aria-hidden="true">@day.Day</b><span class="nur-handy tagname" aria-hidden="true">@day.ToString("dddd", German)</span><span class="visually-hidden" aria-current="@(today ? "date" : null)">@day.ToString("dddd, d. MMMM", German)</span>
+            @if (real && OnDay.HasDelegate)
             {
-                <button @key="item.Id" type="button" @onclick="() => OnOpen.InvokeAsync(item)">
-                    @if (item.Time is { } time)
-                    {
-                        <time datetime="@time.ToString("HH:mm", CultureInfo.InvariantCulture)">@time.ToString("HH:mm", CultureInfo.InvariantCulture)</time>
-                    }
-                    @item.Title
-                </button>
+                <button type="button" class="tagtaste" @ref="_keys[day.DayNumber]" tabindex="@(day == _at ? "0" : "-1")" aria-expanded="@(day == Open ? "true" : "false")"
+                        aria-label="@DayLabel(day, items.Count)" @onclick="() => OpenAsync(day)" @onkeydown="args => StepAsync(args, day)"></button>
+            }
+            @for (var n = 0; n < shown; n++)
+            {
+                var item = items[n];
+                @if (n == mark && Now is { } moment)
+                {
+                    <span class="jetzt">Jetzt, @moment.ToString("HH:mm", CultureInfo.InvariantCulture)</span>
+                }
+                @Line(item, day)
+                @if (Told is not null && Open is null && _told == (item.Id, day))
+                {
+                    <div class="tagblatt nur-hinweis @(Side(place, days.Count))" role="status">@Told(item)</div>
+                }
             }
             @if (items.Count > Limit)
             {
-                <button type="button" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(day)">@(open ? "weniger" : $"noch {items.Count - shown}")</button>
+                @if (OnDay.HasDelegate)
+                {
+                    <button type="button" class="mehr-tage" tabindex="-1" @onclick="() => OpenAsync(day)">@(items.Count - shown) weitere</button>
+                }
+                else
+                {
+                    <button type="button" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(day)">@(open ? "weniger" : $"noch {items.Count - shown}")</button>
+                }
+            }
+            @if (day == Open && Sheet is not null)
+            {
+                <section class="tagblatt @(Side(place, days.Count))" tabindex="-1" @ref="_sheet" aria-label="@day.ToString("dddd, d. MMMM", German)">@Sheet(day)</section>
             }
         </div>
     }
@@ -43,8 +70,17 @@
         ("Sa", "Samstag"), ("So", "Sonntag"),
     ];
 
-    /// <summary>Any day of the month shown.</summary>
+    // passing over a line tells nothing yet
+    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(140);
+
+    /// <summary>Any day of the month or week shown.</summary>
     [Parameter, EditorRequired] public DateOnly Month { get; set; }
+
+    /// <summary>Only the week, its entries with their span.</summary>
+    [Parameter] public bool Week { get; set; }
+
+    /// <summary>The clock, marked among the entries of today.</summary>
+    [Parameter] public TimeOnly? Now { get; set; }
 
     [Parameter, EditorRequired] public IReadOnlyList<CalendarItemView> Items { get; set; } = [];
 
@@ -53,10 +89,172 @@
     /// <summary>The viewer's day, marked.</summary>
     [Parameter] public DateOnly? Today { get; set; }
 
-    /// <summary>Lines a day shows before "noch n" takes the last one.</summary>
+    /// <summary>Lines a day shows before the rest is only counted.</summary>
     [Parameter] public int Limit { get; set; } = 3;
 
+    /// <summary>The day whose sheet stands open.</summary>
+    [Parameter] public DateOnly? Open { get; set; }
+
+    /// <summary>A day is opened, or with null closed; without a listener a full day unfolds in place.</summary>
+    [Parameter] public EventCallback<DateOnly?> OnDay { get; set; }
+
+    /// <summary>What stands beside an open day.</summary>
+    [Parameter] public RenderFragment<DateOnly>? Sheet { get; set; }
+
+    /// <summary>What stands beside the entry pointed at.</summary>
+    [Parameter] public RenderFragment<CalendarItemView>? Told { get; set; }
+
+    /// <summary>An entry is pointed at, in time to load what it tells.</summary>
+    [Parameter] public EventCallback<CalendarItemView> OnPoint { get; set; }
+
+    /// <summary>The keyboard walked into another month.</summary>
+    [Parameter] public EventCallback<DateOnly> OnTurn { get; set; }
+
     private readonly HashSet<DateOnly> _open = [];
+    private readonly Dictionary<int, ElementReference> _keys = [];
+    private ElementReference _sheet;
+    // the one day the tab key reaches
+    private DateOnly _at;
+    private DateOnly? _focus;
+    private DateOnly? _opened;
+    private (string Id, DateOnly Day)? _told;
+    private int _pointing;
+
+    private bool Holds(DateOnly day)
+        => Week ? MonthDays.WeekOf(Month).Contains(day) : day.Month == Month.Month && day.Year == Month.Year;
+
+    protected override void OnParametersSet()
+    {
+        if (!Holds(_at))
+        {
+            _at = Today is { } today && Holds(today) ? today : Week ? MonthDays.WeekOf(Month)[0] : new DateOnly(Month.Year, Month.Month, 1);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var before = _opened;
+        _opened = Open;
+        ElementReference? target = Open is not null && Open != before ? _sheet
+            : Open is null && before is { } closed && _keys.TryGetValue(closed.DayNumber, out var back) ? back
+            : _focus is { } day && Holds(day) && _keys.TryGetValue(day.DayNumber, out var key) ? key
+            : null;
+        if (target is not { } element)
+        {
+            return;
+        }
+        _focus = null;
+        try
+        {
+            await element.FocusAsync(preventScroll: true);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* focus stays where it is */
+        }
+    }
+
+    // beside the day, on the side with room
+    private static string Side(int place, int count)
+        => $"{(place % 7 > 3 ? "nach-links" : "nach-rechts")} {(place / 7 * 2 >= count / 7 ? "nach-oben" : null)}";
+
+    private static string DayLabel(DateOnly day, int count)
+        => $"{day.ToString("dddd, d. MMMM", German)}, {count switch { 0 => "kein Eintrag", 1 => "ein Eintrag", _ => $"{count} Einträge" }}";
+
+    private static string Look(CalendarItemView item)
+        => $"{(item.Tone switch { CalendarTone.Strong => "stark", CalendarTone.Quiet => "matt", _ => null })} {(item.Over ? "hinfaellig" : null)}";
+
+    private RenderFragment Line(CalendarItemView item, DateOnly day) => __builder =>
+    {
+        if (Scene.LocalAddress(item.Href) is { } href)
+        {
+            <a @key="item.Id" class="@(Look(item))" href="@href" @attributes="Pointing(item, day)">@Words(item, Week)</a>
+        }
+        else
+        {
+            <button @key="item.Id" type="button" class="@(Look(item))" @onclick="() => OnOpen.InvokeAsync(item)" @attributes="Pointing(item, day)">@Words(item, Week)</button>
+        }
+    };
+
+    private static RenderFragment Words(CalendarItemView item, bool week) => __builder =>
+    {
+        if (week && item.Span is { } span)
+        {
+            <time>@span</time>
+        }
+        else if (item.Time is { } time)
+        {
+            <time datetime="@time.ToString("HH:mm", CultureInfo.InvariantCulture)">@time.ToString("HH:mm", CultureInfo.InvariantCulture)</time>
+        }
+        <text> @item.Title</text>
+        if (item.Over)
+        {
+            <span class="visually-hidden">, erledigt oder abgesagt</span>
+        }
+    };
+
+    // no listener, no round trip
+    private Dictionary<string, object>? Pointing(CalendarItemView item, DateOnly day)
+        => Told is null ? null : new Dictionary<string, object>
+        {
+            ["onmouseenter"] = EventCallback.Factory.Create<MouseEventArgs>(this, () => PointAsync(item, day)),
+            ["onmouseleave"] = EventCallback.Factory.Create<MouseEventArgs>(this, Leave),
+            ["onfocus"] = EventCallback.Factory.Create<FocusEventArgs>(this, () => PointAsync(item, day)),
+            ["onblur"] = EventCallback.Factory.Create<FocusEventArgs>(this, Leave),
+        };
+
+    private async Task PointAsync(CalendarItemView item, DateOnly day)
+    {
+        var token = ++_pointing;
+        await Task.Delay(Pause);
+        if (token != _pointing)
+        {
+            return;
+        }
+        _told = (item.Id, day);
+        await OnPoint.InvokeAsync(item);
+    }
+
+    private void Leave()
+    {
+        _pointing++;
+        _told = null;
+    }
+
+    private Task OpenAsync(DateOnly day)
+    {
+        _at = day;
+        Leave();
+        return OnDay.InvokeAsync(Open == day ? null : day);
+    }
+
+    private Task EscapeAsync(KeyboardEventArgs args)
+        => args.Key == "Escape" && Open is not null ? OnDay.InvokeAsync(null) : Task.CompletedTask;
+
+    private async Task StepAsync(KeyboardEventArgs args, DateOnly day)
+    {
+        DateOnly? to = args.Key switch
+        {
+            "ArrowRight" => day.AddDays(1),
+            "ArrowLeft" => day.AddDays(-1),
+            "ArrowDown" => day.AddDays(7),
+            "ArrowUp" => day.AddDays(-7),
+            "PageDown" => day.AddMonths(1),
+            "PageUp" => day.AddMonths(-1),
+            "Home" => day.AddDays(-(((int)day.DayOfWeek + 6) % 7)),
+            "End" => day.AddDays(6 - ((int)day.DayOfWeek + 6) % 7),
+            _ => null,
+        };
+        if (to is not { } next || (!Holds(next) && !OnTurn.HasDelegate))
+        {
+            return;
+        }
+        (_at, _focus) = (next, next);
+        if (!Holds(next))
+        {
+            await OnTurn.InvokeAsync(next);
+        }
+    }
 
     private void Toggle(DateOnly day)
     {

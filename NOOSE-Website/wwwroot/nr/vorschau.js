@@ -1,4 +1,4 @@
-// The pictures the swarm clips: photos from the protected addresses and dark sheets of paper.
+// The pictures the swarm clips: photos from the protected addresses, dark sheets of paper and written slides.
 const THUMB = 128;
 const LONG_SIDE = 1600;
 const KEEP = 24;
@@ -93,15 +93,60 @@ function sheet(kind, title, meta, text) {
     return canvas;
 }
 
+// a slide with its words, wide like the screen it is shown on
+function slide(foot, title, text) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1360, height: 765, folie: true });
+    const g = canvas.getContext('2d');
+    const [w, h, left] = [canvas.width, canvas.height, 96];
+    g.fillStyle = '#1b1b1e';
+    g.fillRect(0, 0, w, h);
+    const lines = (words, font, wide, limit) => {
+        g.font = font;
+        const rows = [''];
+        for (const word of words.split(/\s+/)) {
+            const longer = rows.at(-1) ? `${rows.at(-1)} ${word}` : word;
+            if (g.measureText(longer).width <= wide || !rows.at(-1)) rows[rows.length - 1] = longer;
+            else if (rows.length < limit) rows.push(word);
+            else {
+                rows[rows.length - 1] += ' …';
+                break;
+            }
+        }
+        return rows;
+    };
+    g.fillStyle = '#fafafb';
+    const head = lines(title, '640 72px "Roboto Flex", sans-serif', w - left * 2, 3);
+    const points = text.split('\n').filter(Boolean);
+    // only a title stands in the middle
+    let y = points.length ? 170 : h / 2 - (head.length - 1) * 40;
+    for (const row of head) {
+        g.fillText(row, left, y);
+        y += 80;
+    }
+    g.fillRect(left, y - 40, 120, 4);
+    y += 40;
+    g.fillStyle = '#c9c9cd';
+    for (const point of points) for (const row of lines(point, '400 36px Inter, sans-serif', w - left * 2, 2)) {
+        if (y > h - 110) break;
+        g.fillText(row, left, y);
+        y += 54;
+    }
+    g.fillStyle = '#84848b';
+    g.font = '500 24px Inter, sans-serif';
+    g.fillText(foot, left, h - 56);
+    return canvas;
+}
+
 const fonts = () => Promise.all(['800 34px "Roboto Flex"', '640 50px "Roboto Flex"', '500 20px Inter', '400 30px Inter']
     .map(font => document.fonts.load(font))).catch(() => { });
 
 // changed: called when the large photo arrived
 export function picture(shape, changed) {
     const { papier, url, art = '', title = '', meta = '', text = '' } = shape;
-    const key = papier ? JSON.stringify([art, title, meta, text]) : url;
+    const written = !papier && !url && !!shape.folie;
+    const key = papier || written ? JSON.stringify([art, title, meta, text, written]) : url;
     const known = cache.get(key);
     if (known) return remember(key, known);
-    return remember(key, papier ? fonts().then(() => sheet(art, title, meta, text))
+    return remember(key, written ? fonts().then(() => slide(art, title, text)) : papier ? fonts().then(() => sheet(art, title, meta, text))
         : photo(url, changed).then(canvas => Object.assign(canvas, { folie: !!shape.folie })));
 }

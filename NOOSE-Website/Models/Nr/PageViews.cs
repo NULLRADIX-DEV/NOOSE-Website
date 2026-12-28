@@ -22,8 +22,35 @@ public sealed record BoardCardView(string Id, string Title, IReadOnlyList<string
 /// <summary>A card someone wants in another column.</summary>
 public sealed record BoardMove<TCard>(TCard Card, string From, string To);
 
+/// <summary>How much an entry of the calendar stands out.</summary>
+public enum CalendarTone
+{
+    Plain,
+    Strong,
+    Quiet,
+}
+
 /// <summary>One entry of the month; day and time are already those of the viewer.</summary>
-public sealed record CalendarItemView(string Id, DateOnly Day, string Title, TimeOnly? Time = null);
+public sealed record CalendarItemView(string Id, DateOnly Day, string Title, TimeOnly? Time = null)
+{
+    /// <summary>Local address of the record; without one a click only raises the event.</summary>
+    public string? Href { get; init; }
+
+    public CalendarTone Tone { get; init; }
+
+    /// <summary>Called off or done.</summary>
+    public bool Over { get; init; }
+
+    /// <summary>The kind in a word.</summary>
+    public string? Word { get; init; }
+
+    /// <summary>From when to when, in words.</summary>
+    public string? Span { get; init; }
+
+    /// <summary>Timed ones by the clock, then those without a time, the quiet ones last.</summary>
+    public static IEnumerable<CalendarItemView> Ordered(IEnumerable<CalendarItemView> items)
+        => items.OrderBy(i => i.Tone == CalendarTone.Quiet ? 2 : i.Time is null ? 1 : 0).ThenBy(i => i.Time);
+}
 
 /// <summary>The days a month grid shows.</summary>
 public static class MonthDays
@@ -37,6 +64,10 @@ public static class MonthDays
         var end = last.AddDays(6 - FromMonday(last));
         return Enumerable.Range(0, end.DayNumber - start.DayNumber + 1).Select(start.AddDays).ToList();
     }
+
+    /// <summary>The seven days from Monday that hold a day.</summary>
+    public static IReadOnlyList<DateOnly> WeekOf(DateOnly day)
+        => Enumerable.Range(0, 7).Select(day.AddDays(-FromMonday(day)).AddDays).ToList();
 
     private static int FromMonday(DateOnly day) => ((int)day.DayOfWeek + 6) % 7;
 }

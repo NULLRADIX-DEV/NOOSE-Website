@@ -605,9 +605,9 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .sichten [aria-pressed="true"] span { font-weight: 740; }
 :where(.nr) .brettseite .brett li .menu div { position: static; width: auto; margin-bottom: 0.5rem; padding: 0 1rem; box-shadow: none; }
 @media screen and (min-width: 56.0625rem) {
-    :where(.nr) main:has(.brettseite) { display: flex; flex-direction: column; min-height: 100dvh; height: 100dvh; padding-bottom: calc(var(--fuss) + 1rem); }
-    :where(.nr) main:has(.brettseite) .noose-seite-inhalt { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-    :where(.nr) .brettseite { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    :where(.nr) main:has(.brettseite, .ganzseite:not([hidden])) { display: flex; flex-direction: column; min-height: 100dvh; height: 100dvh; padding-bottom: calc(var(--fuss) + 1rem); }
+    :where(.nr) main:has(.brettseite, .ganzseite:not([hidden])) .noose-seite-inhalt { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    :where(.nr) :is(.brettseite, .ganzseite:not([hidden])) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     :where(.nr) .brettseite .brett { flex: 1; grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 14rem; }
     :where(.nr) .brettseite .brett section { display: flex; flex-direction: column; min-height: 0; }
     :where(.nr) .brettseite .brett ul { flex: 1; min-height: 0; overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
@@ -669,6 +669,151 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr):has(.auswertung) .lab.wert.gross b { font-size: 1.75rem; }
     :where(.nr) li.mit-mehr:has(.handgriff) { grid-template-columns: minmax(0, 1fr); }
     :where(.nr) .funde .handgriff { padding-bottom: 0.5rem; }
+}
+
+/* a page that fills the window; inside it only long parts scroll */
+:where(.nr) .ganzseite[hidden] { display: none; }
+:where(.nr .ganzseite, .nr .kalenderseite) p { margin: 0 0 0.75rem; }
+:where(.nr) :is(.ganzseite, .kalenderseite) :is(.eintraege, .folge, .koepfe, .folienband, .tagblatt ul) { margin: 0; padding: 0; list-style: none; }
+:where(.nr) :is(.ganzseite, .tageliste) h2.klein { margin: 1.5rem 0 0.4rem; font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
+:where(.nr) :is(.ganzseite, .kalenderseite) :is(.leise, .knopf):disabled { opacity: 0.45; cursor: default; }
+/* lists that show everything, not only the first five */
+:where(.nr) .lange-liste.lange-liste li:nth-child(n+6) { display: list-item; }
+:where(.nr) .lange-liste.lange-liste li.mit-mehr:nth-child(n+6) { display: grid; }
+:where(.nr) .liste-rollt { max-height: 46vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .matt { color: var(--mid); }
+:where(.nr) .hinfaellig { color: var(--mid); text-decoration: line-through; }
+
+/* the calendar */
+:where(.nr) .monat .tag { position: relative; min-width: 0; }
+:where(.nr) .monat .tag > :where(a, button):not(.tagtaste) { position: relative; z-index: 1; display: block; width: fit-content; max-width: 100%; overflow: hidden; padding: 0.05rem 0; color: var(--muted); font-size: 0.875rem; line-height: 1.4; text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+:where(.nr) .monat .tag > .stark { color: var(--near); font-weight: 560; }
+:where(.nr) .monat .tag > .matt { color: var(--mid); }
+:where(.nr) .monat .tag > .hinfaellig { color: var(--mid); font-weight: 400; text-decoration: line-through; }
+:where(.nr) .monat .tag > .hinfaellig time { color: inherit; }
+:where(.nr) .monat .tag > :is(a, .mehr-tage):hover { color: var(--near); }
+:where(.nr) .monat .tag > .mehr-tage { font-weight: 500; }
+:where(.nr) .monat .tag .tagtaste { position: absolute; inset: 0; width: auto; min-height: 0; padding: 0; cursor: pointer; }
+:where(.nr) .monat .tag .tagtaste:focus-visible { outline: 2px solid var(--near); outline-offset: -2px; }
+:where(.nr) .monat .tag:has(.tagtaste:hover):not(.heute) > b { color: var(--near); }
+:where(.nr) .monat .tag:not(.heute, .fremd) > b { color: color-mix(in oklab, var(--near) 78%, var(--void)); }
+:where(.nr) .monat .tag.vorbei:not(.heute) > b { color: var(--mid); }
+:where(.nr) .monat .tag > b { position: relative; pointer-events: none; }
+:where(.nr) .tagblatt { position: absolute; z-index: 6; top: 0; width: 20rem; padding: 1rem 1.25rem; border: 1px solid color-mix(in oklab, var(--near) 28%, transparent); border-radius: 12px; background: var(--surface); box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5); outline: none; }
+:where(.nr) .tagblatt.nach-rechts { left: calc(100% + 0.25rem); }
+:where(.nr) .tagblatt.nach-links { right: calc(100% + 0.25rem); }
+:where(.nr) .tagblatt.nach-oben { top: auto; bottom: 0; }
+:where(.nr) .tagblatt.nur-hinweis { display: grid; gap: 0.15rem; padding: 0.75rem 1rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; pointer-events: none; }
+:where(.nr) .tagblatt.nur-hinweis strong { color: var(--near); font: 640 1.0625rem/1.3 var(--display); }
+:where(.nr) .tagblatt h3 { margin: 0 0 0.5rem; font: 640 1.1875rem/1.25 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .tagblatt ul { max-height: 38vh; overflow-y: auto; }
+:where(.nr) .tagblatt li { padding: 0.4rem 0; border-bottom: 1px solid var(--line); line-height: 1.35; }
+:where(.nr) .tagblatt li a { display: block; color: inherit; text-decoration: none; }
+:where(.nr) .tagblatt li a:hover { color: var(--near); text-decoration: underline; text-underline-offset: 0.25em; }
+:where(.nr) .tagblatt small { display: block; color: var(--muted); font-size: 0.875rem; }
+:where(.nr) .tagblatt .leise { display: inline-flex; width: auto; min-height: 2.75rem; color: var(--muted); font-size: 0.9375rem; }
+:where(.nr) .tagblatt .weiter { gap: 0 1.125rem; margin: 0.5rem 0 0; }
+:where(.nr) .monat.woche .tag > :where(a, button):not(.tagtaste) { max-height: 5.4em; margin-bottom: 0.6rem; white-space: normal; }
+:where(.nr) .monat.woche time { display: block; color: var(--muted); font-size: 0.8125rem; }
+:where(.nr) .monat .jetzt { position: relative; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; color: var(--near); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+:where(.nr) .monat .jetzt::after { content: ""; flex: 1; height: 1px; background: var(--near); }
+:where(.nr) .tageliste { max-width: 60rem; }
+:where(.nr) .tageliste section.vorbei { opacity: 0.6; }
+:where(.nr) .tageliste section:first-child h2.klein { margin-top: 0; }
+@media screen and (min-width: 56.0625rem) {
+    :where(.nr) .kalenderseite .raster { display: flex; flex: 1; min-height: 0; }
+    :where(.nr) .kalenderseite .monat { flex: 1; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); }
+    :where(.nr) .kalenderseite .tag { min-height: 0; padding: 0.35rem 0.75rem 0 0; }
+    :where(.nr) .kalenderseite .tageliste { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .raster.ab-heute .tag.vorbei { display: none; }
+    :where(.nr) .monat .tagname { margin-left: 0.5rem; font: 560 1.0625rem/1 var(--display); }
+    :where(.nr) .monat .tag > :where(a, button):not(.tagtaste) { display: block; width: 100%; min-height: 2.75rem; padding: 0.6rem 0; font-size: 1rem; white-space: normal; }
+    :where(.nr) .monat.woche .tag > :where(a, button):not(.tagtaste) { max-height: none; margin: 0; }
+    :where(.nr) .tagblatt { position: static; width: auto; margin-top: 0.5rem; }
+    :where(.nr) .tagblatt.nur-hinweis { display: none; }
+    :where(.nr) .kalenderseite .taten { gap: 0 1.25rem; }
+}
+
+/* a meeting at work: one item large, the rest beside it, below who is there */
+:where(.nr) .sitzung .stand { margin: 0; }
+:where(.nr) .sitzung h1 { margin: 0.35rem 0 1.25rem; font: 640 3rem/1 var(--display); font-variation-settings: "wdth" 84; letter-spacing: -0.03em; overflow-wrap: anywhere; text-wrap: balance; }
+:where(.nr) .sitzung h1.lang { font-size: 2rem; line-height: 1.1; }
+:where(.nr) .sitzung .taten { margin-top: 1.25rem; }
+:where(.nr) .sitzung .lesen { max-width: 65ch; line-height: 1.6; }
+:where(.nr) .folge li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; }
+:where(.nr) .folge li > button { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); align-items: baseline; min-height: 2.5rem; padding: 0.45rem 0; border: 0; background: none; color: var(--muted); font: 500 1rem/1.35 var(--body); text-align: left; }
+:where(.nr) .folge li > button:hover, :where(.nr) .folge [aria-current] { color: var(--near); }
+:where(.nr) .folge [aria-current] span { font-weight: 640; }
+:where(.nr) .folge b { color: inherit; font: 600 0.9375rem/1.35 var(--display); font-variant-numeric: tabular-nums; }
+:where(.nr) .folge .erledigt > button:not([aria-current]) { color: var(--mid); text-decoration: line-through; }
+:where(.nr) .folge .menu summary { min-height: 2.5rem; }
+:where(.nr) .ablauf .menu.runter div { width: 13rem; }
+:where(.nr) .neuer-punkt { display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem; }
+:where(.nr) .neuer-punkt .feld { flex: 1; min-width: 0; min-height: 2.75rem; }
+:where(.nr) .koepfe { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+:where(.nr) .koepfe :is(button, span) { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid var(--far); border-radius: 50%; background: none; color: var(--muted); font: 600 0.75rem/1 var(--display); transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+:where(.nr) .koepfe button:hover { border-color: var(--near); color: var(--near); }
+:where(.nr) .koepfe .da, :where(.nr) .koepfe .da:hover { border-color: var(--near); background: var(--near); color: var(--void); }
+:where(.nr) .koepfe .weg { border-style: dashed; color: var(--mid); }
+:where(.nr) .koepfe .fehlt { border-color: transparent; color: var(--mid); text-decoration: line-through; }
+@media screen and (min-width: 56.0625rem) {
+    :where(.nr) .sitzung.sitzung { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 0 3.5rem; }
+    :where(.nr) .sitzung > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+    :where(.nr) .sitzung .ablauf { padding-right: 0.5rem; }
+    :where(.nr) .sitzung .ablauf h2.klein:first-child { margin-top: 0; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .sitzung h1 { font-size: 2.25rem; }
+    :where(.nr) .koepfe :is(button, span) { width: 2.75rem; height: 2.75rem; }
+    :where(.nr) .folge li > button { min-height: 2.75rem; }
+}
+
+/* slides: the large one, beside it what belongs to it, the others small */
+:where(.nr) .vortrag { outline: none; }
+:where(.nr) .vortrag:focus-visible .praesentation-buehne { outline: 1px solid var(--far); outline-offset: 0.5rem; }
+:where(.nr) .vortrag h1.mittel { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+:where(.nr) .vortrag .kern { margin: 0; }
+:where(.nr) .vortrag .fakten { grid-template-columns: repeat(2, minmax(0, auto)); gap: 0.75rem 1.5rem; margin: 1.25rem 0; }
+:where(.nr) .vortrag .fakten dd { margin-left: 0; }
+:where(.nr) .vortrag .taten { margin-top: 1.25rem; }
+:where(.nr) .vortrag .arten { margin-block: 1.25rem 0.75rem; }
+:where(.nr) .vortrag .stand { margin: 0 0 0.5rem; }
+:where(.nr) .danach { width: 11rem; }
+:where(.nr) .vorn-folie { min-width: 0; }
+:where(.nr) .blaettern { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; margin-top: 0.5rem; }
+:where(.nr) .blaettern span { font-variant-numeric: tabular-nums; }
+:where(.nr) .folienband { display: flex; gap: 0.875rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+:where(.nr) .folienband li { position: relative; flex: 0 0 8rem; cursor: pointer; transition: opacity var(--fast) var(--ease); }
+:where(.nr) .folienband li:not(.an) > div { opacity: 0.55; }
+:where(.nr) .folienband li:hover > div { opacity: 1; }
+:where(.nr) .folienband li > button { width: 100%; min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--mid); font: 500 0.875rem/1 var(--display); font-variant-numeric: tabular-nums; }
+:where(.nr) .folienband .an > button { color: var(--near); font-weight: 740; }
+:where(.nr) .folienband li.zieht { opacity: 0.35; }
+:where(.nr) .folienband li.ziel::before { content: ""; position: absolute; z-index: 1; inset: -0.45rem 0 auto; height: 2px; background: var(--near); }
+:where(.nr) .folienwerk .kopfzeile .taten { align-items: center; }
+:where(.nr) .felder .zeig { margin: 1rem 0 0.4rem; }
+:where(.nr) .felder .zeig:first-child { margin-top: 0; }
+@media screen and (min-width: 56.0625rem) {
+    :where(.nr) .vortrag.vortrag { display: grid; grid-template-columns: 19rem minmax(0, 1fr); align-items: start; gap: 0 3rem; }
+    :where(.nr) .vortrag > * { max-height: 100%; min-height: 0; }
+    :where(.nr) .vortrag > .dazu { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+    :where(.nr) .vortrag:has(.menu[open]) > .dazu { overflow: visible; }
+    :where(.nr) .vortrag .menu.runter div { right: auto; left: 0; width: 13rem; }
+    :where(.nr) .ganzseite .praesentation-buehne:not(:fullscreen) { width: 100%; max-width: calc((100dvh - var(--head) - var(--fuss) - 14rem) * 16 / 9); margin: 0; }
+    :where(.nr) .live .praesentation-buehne:not(:fullscreen) { max-width: calc((100dvh - var(--head) - var(--fuss) - 6rem) * 16 / 9); }
+    :where(.nr) .werkbank { display: grid; flex: 1; grid-template-columns: 8.5rem minmax(0, 1fr) 21rem; grid-template-rows: minmax(0, 1fr); gap: 0 1.75rem; min-height: 0; }
+    :where(.nr) .werkbank > * { min-height: 0; }
+    :where(.nr) .werkbank .folienband { flex-direction: column; overflow: hidden auto; padding: 0.5rem 0.5rem 0 0; }
+    :where(.nr) .werkbank .folienband li { flex: none; }
+    :where(.nr) .werkbank .felder { overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .vortrag { display: flex; flex-direction: column; gap: 1.25rem; }
+    :where(.nr) .vortrag .vorn-folie { order: -1; }
+    :where(.nr) .folienband li > button { min-height: 2.75rem; }
+    :where(.nr) .werkbank { display: grid; gap: 1.25rem; }
 }
 
 @media print {

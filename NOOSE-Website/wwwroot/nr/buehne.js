@@ -5,6 +5,7 @@ import { picture } from './vorschau.js';
 import { uhr } from './uhr.js';
 import * as lage from './lage-bilder.js';
 import { BILDER } from './analyse-bilder.js';
+import { DIENST } from './dienst-bilder.js';
 import * as netz from './netz.js';
 
 const KNOT = '{"kind":"knoten"}';
@@ -54,6 +55,7 @@ const STATISTICS = {
     ring: s => relabel(lage.ring(s.massnahmen, s.current), t => s.current < 0 && t.value === '1' ? { ...t, text: 'Maßnahme' } : t),
     netz: (s, at) => [netz.net(at.graph, s.current, at.view), 'netz', []],
     ...BILDER,
+    ...DIENST,
 };
 
 function read(json) {

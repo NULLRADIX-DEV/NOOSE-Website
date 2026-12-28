@@ -40,6 +40,11 @@ public sealed record PresentationListItem(
     int SlideCount,
     DateTime UpdatedAt);
 
+/// <summary>The first slide of a presentation as a list shows it.</summary>
+/// <param name="Text">Its text, one line per paragraph.</param>
+/// <param name="ImageId">Its picture, only where the layout shows one.</param>
+public sealed record PresentationCover(string PresentationId, SlideLayout Layout, string? Title, string? Text, string? ImageId);
+
 /// <summary>A presentation with its slides in order, for viewing, presenting and editing.</summary>
 /// <param name="MayManage">Owner or leadership with write access: may edit, delete and present.</param>
 /// <param name="Files">The Google Slides decks imported into it, oldest first.</param>
