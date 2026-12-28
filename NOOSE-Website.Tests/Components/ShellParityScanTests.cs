@@ -86,6 +86,7 @@ public sealed class ShellParityScanTests
 
         Assert.Contains("@Assets[\"nr/huelle.js\"]", app);
         Assert.DoesNotContain("huelle.js?v=", app);
+        Assert.Contains("@Assets[\"nr/bedienung.js\"]", app);
     }
 
     [Fact]

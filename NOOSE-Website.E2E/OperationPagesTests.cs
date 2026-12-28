@@ -62,7 +62,7 @@ public sealed class OperationPagesTests(E2EFixture fixture)
         var page = await OpenAsync(Route);
         try
         {
-            var preset = Choice(page, "Alles Abgeschlossene");
+            var preset = Choice(page, "Abgeschlossen");
             await Assertions.Expect(preset.Locator("b")).ToHaveTextAsync(new Regex(@"^\d+$"),
                 new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
             var count = await preset.Locator("b").InnerTextAsync();
@@ -75,7 +75,7 @@ public sealed class OperationPagesTests(E2EFixture fixture)
             await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != Route);
             await page.GoBackAsync();
 
-            await Assertions.Expect(Choice(page, "Alles Abgeschlossene")).ToHaveAttributeAsync("aria-pressed", "true",
+            await Assertions.Expect(Choice(page, "Abgeschlossen")).ToHaveAttributeAsync("aria-pressed", "true",
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
         }
         finally

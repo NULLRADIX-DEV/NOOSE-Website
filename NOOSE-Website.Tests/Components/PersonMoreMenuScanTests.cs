@@ -36,14 +36,14 @@ public sealed class PersonMoreMenuScanTests
     [Fact]
     public void Following_tasks_and_sharing_stay_internal()
     {
-        var menu = Menu();
-        var start = menu.IndexOf("@if (!_isPartner)", StringComparison.Ordinal);
-        var end = menu.IndexOf("Context=\"freigabe\"", StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start);
-        var internalOnly = menu[start..end];
+        // one block for each group that has such an entry, up to its closing brace
+        var internalOnly = Regex.Matches(Menu(), @"(?m)^(?<in> *)@if \(!_isPartner\)\r?\n\k<in>\{[\s\S]*?^\k<in>\}").Select(m => m.Value).ToList();
+        Assert.Equal(2, internalOnly.Count);
 
         Assert.All(new[] { "<FollowButton ", "<JobCreateButton ", "<ChannelShareButton " },
-            tag => Assert.Contains(tag, internalOnly, StringComparison.Ordinal));
+            tag => Assert.Contains(tag, string.Concat(internalOnly), StringComparison.Ordinal));
+        Assert.All(new[] { "<FollowButton ", "<JobCreateButton ", "<ChannelShareButton " },
+            tag => Assert.Equal(Regex.Matches(string.Concat(internalOnly), tag).Count, Regex.Matches(Menu(), tag).Count));
     }
 
     [Fact]

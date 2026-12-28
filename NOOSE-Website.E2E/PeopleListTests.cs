@@ -183,6 +183,7 @@ public sealed class PeopleListTests(E2EFixture fixture)
             await sheet.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Anzeigen" }).ClickAsync();
 
             await Assertions.Expect(Choice(page, "Eigene Auswahl")).ToHaveAttributeAsync("aria-pressed", "true");
+            await Assertions.Expect(page.Locator("#register .genauer b")).ToContainTextAsync("2");
             Assert.Contains("aktualitaet=Fresh", page.Url);
         }
         finally
