@@ -224,6 +224,6 @@ public static class OrgLooks
 
     /// <summary>The house in one sentence.</summary>
     public static string Sentence(OrgChartData data)
-        => data.HasAgents ? $"{NumberWords.Start(NumberWords.Count(data.Agents.Count(), "ein Agent", "Agenten"))} im Dienst. Zeig auf einen Namen, und die Linie führt bis ganz nach oben."
+        => data.HasAgents ? $"{NumberWords.Start(NumberWords.Count(data.Agents.Count(), "ein Agent", "Agenten"))} im Dienst."
             : "Noch ist kein aktiver Agent erfasst.";
 }
