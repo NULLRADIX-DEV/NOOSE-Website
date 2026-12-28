@@ -25,225 +25,71 @@
 @* keyed: both routes bind the same component type, so Blazor reuses the instance and the gate - which decides in
    OnInitializedAsync - would keep answering for the module of the route we came from *@
 <PublicModuleGate @key="_module" Module="@_module" Title="@(_capture ? "Person gestellt melden" : "Hinweis geben")">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudStack Spacing="2">
-            <MudText Typo="Typo.h4">@(_capture ? "Person gestellt melden" : "Beobachtung melden")</MudText>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:680px;">
-                @if (_capture)
+<SectionPage Key="hinweis" Name="Hinweis" Heading="@Question" Scene="@Scenes.Figure("auge")">
+    @if (_caseNumber is not null)
+    {
+        <p class="kern">Wir haben @(_capture ? "Ihre Meldung" : "Ihren Hinweis") unter der Kennung <b>@_caseNumber</b> aufgenommen.</p>
+        <p class="lead">@(_capture
+            ? "Ein Agent meldet sich im Schriftwechsel. Bitte lassen Sie die Seite offen."
+            : "Den Stand und Rückfragen finden Sie in Ihrem Bereich.")</p>
+        <div class="taten"><a class="knopf" href="/buerger/hinweise">Meine Hinweise</a></div>
+    }
+    else
+    {
+        <p class="lead">
+            @if (_capture)
+            {
+                @* the standing advice is not repeated here: this form is the way in for a handover that has happened,
+                   and the caution belongs on the notice, not on the receipt *@
+                <text>Sie haben eine gesuchte Person gestellt? Das FIB übernimmt ab hier. Halten Sie sie nur fest, solange es für Sie sicher ist.</text>
+            }
+            else
+            {
+                <text>Jeden Hinweis liest ein Agent. Halten Sie Abstand, wenn jemand bewaffnet sein könnte.</text>
+            }
+        </p>
+        <AuthorizeView>
+            <NotAuthorized>
+                <p class="lead muted">Für einen Hinweis melden Sie sich mit Discord an. So können wir nachfragen, und Sie sehen den Stand.</p>
+                <form method="post" action="/Account/PerformExternalLogin" class="taten">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnUrl" value="@ReturnUrl()" />
+                    <input type="hidden" name="source" value="buerger" />
+                    <button type="submit" class="knopf">Mit Discord anmelden</button>
+                </form>
+            </NotAuthorized>
+            <Authorized Context="authCtx">
+                @if (!_ready)
                 {
-                    @* the standing advice is not repeated here: this form is the way in for a handover that has
-                       happened, and the caution belongs on the notice, not on the receipt *@
-                    <text>
-                        Hier meldest du, dass du eine gesuchte Person gestellt hast. Das FIB übernimmt ab hier —
-                        halte sie nur so lange fest, wie es für dich sicher ist.
-                    </text>
+                    <p class="muted" role="status">Einen Moment bitte.</p>
+                }
+                else if (_needsProfile)
+                {
+                    <p class="kern">Uns fehlen noch Ihr Vor- und Nachname.</p>
+                    <p class="lead">Ohne sie können wir weder nachfragen noch eine Belohnung auszahlen.</p>
+                    <div class="taten"><a class="knopf" href="/buerger/profil">Angaben ergänzen</a></div>
+                }
+                else if (_blocked)
+                {
+                    <p class="kern">Dieses Konto ist für Einreichungen gesperrt.</p>
+                    <p class="lead">Öffentliche Inhalte können Sie weiterhin ansehen.</p>
+                }
+                else if (_capture && _reference is null)
+                {
+                    @* no notice, nothing to report against: the way out is the board, not an empty form *@
+                    <p class="kern">Um wen geht es?</p>
+                    <p class="lead">Öffnen Sie die Person in der Fahndung und melden Sie sich von dort.</p>
+                    <div class="taten"><a class="knopf" href="/gesucht">Zur Fahndung</a></div>
                 }
                 else
                 {
-                    <text>
-                        Jeder Hinweis wird von einem Agenten gelesen und bewertet. Schätze das Risiko realistisch
-                        ein und halte Abstand, wenn eine Person bewaffnet sein könnte.
-                    </text>
+                    @Form
                 }
-            </MudText>
-        </MudStack>
-
-        @if (_caseNumber is not null)
-        {
-            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined">
-                <MudStack Spacing="2">
-                    <div>
-                        @(_capture ? "Deine Ergreifungsmeldung" : "Dein Hinweis") wurde unter dem Aktenzeichen
-                        <b>@_caseNumber</b> aufgenommen.
-                        @if (_capture)
-                        {
-                            <text>Ein Agent meldet sich im Schriftwechsel — lass die Seite offen.</text>
-                        }
-                    </div>
-                    <div>
-                        <MudButton Href="/buerger/hinweise" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.TipsAndUpdates">Meine Hinweise</MudButton>
-                    </div>
-                </MudStack>
-            </MudAlert>
-        }
-        else
-        {
-            <AuthorizeView>
-                <NotAuthorized>
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Melde dich mit Discord an, um einen Hinweis zu übermitteln und seinen Stand zu verfolgen.
-                    </MudAlert>
-                    <div>
-                        <form method="post" action="/Account/PerformExternalLogin">
-                            <AntiforgeryToken />
-                            <input type="hidden" name="returnUrl" value="@ReturnUrl()" />
-                            <input type="hidden" name="source" value="buerger" />
-                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.Login">
-                                Mit Discord anmelden
-                            </MudButton>
-                        </form>
-                    </div>
-                </NotAuthorized>
-                <Authorized Context="authCtx">
-                    @if (!_ready)
-                    {
-                        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-                    }
-                    else if (_needsProfile)
-                    {
-                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                            Für eine Einreichung brauchen wir deinen Vor- und Nachnamen — ohne ihn lässt sich weder
-                            eine Rückfrage noch eine Belohnung abwickeln.
-                        </MudAlert>
-                        <div>
-                            <MudButton Href="/buerger/profil" Variant="Variant.Filled" Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.Badge">Angaben ergänzen</MudButton>
-                        </div>
-                    }
-                    else if (_blocked)
-                    {
-                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-                            Dieses Konto ist für Einreichungen gesperrt. Öffentliche Inhalte kannst du weiterhin einsehen.
-                        </MudAlert>
-                    }
-                    else
-                    {
-                        @if (_reference is not null)
-                        {
-                            <MudAlert Severity="Severity.Normal" Variant="Variant.Filled" Dense="true"
-                                      Icon="@Icons.Material.Filled.PersonSearch">
-                                Bezug: <b>@_reference.DisplayName</b> (@_reference.CaseNumber)
-                            </MudAlert>
-                        }
-                        else if (_capture)
-                        {
-                            @* no notice, nothing to report against: the way out is the board, not an empty form *@
-                            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                                <MudStack Spacing="2">
-                                    <div>
-                                        Eine Ergreifungsmeldung braucht die Ausschreibung, um die es geht. Öffne die
-                                        Person auf der Fahndungsliste und melde von dort.
-                                    </div>
-                                    <div>
-                                        <MudButton Href="/gesucht" Variant="Variant.Filled" Color="Color.Primary"
-                                                   StartIcon="@Icons.Material.Filled.PersonSearch">Zur Fahndung</MudButton>
-                                    </div>
-                                </MudStack>
-                            </MudAlert>
-                        }
-                        else if (!string.IsNullOrWhiteSpace(Fahndung))
-                        {
-                            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                                Zu diesem Aktenzeichen läuft keine Ausschreibung. Dein Hinweis wird ohne Bezug aufgenommen.
-                            </MudAlert>
-                        }
-
-                        @if (_capture && _reference is not null)
-                        {
-                            <MudRadioGroup T="TipHandover?" @bind-Value="_input.Handover">
-                                @foreach (var state in TipHandoverDisplay.All)
-                                {
-                                    <MudRadio T="TipHandover?" Value="@((TipHandover?)state)" Color="Color.Primary">
-                                        @TipHandoverDisplay.Name(state)
-                                    </MudRadio>
-                                }
-                            </MudRadioGroup>
-                            <MudTextField @bind-Value="_input.HandoverLocation"
-                                          Label="@(_input.Handover is { } h
-                                              ? TipHandoverDisplay.LocationLabel(h)
-                                              : "Ort")"
-                                          Variant="Variant.Outlined" Immediate="true"
-                                          MaxLength="@CaptureRules.MaxLocationLength"
-                                          Counter="@CaptureRules.MaxLocationLength"
-                                          HelperText="Straße, Gebäude oder Wache — je genauer, desto schneller ist jemand da." />
-                        }
-
-                        <MudTextField @bind-Value="_input.Text"
-                                      Label="@(_capture ? "Was ist passiert?" : "Deine Beobachtung")" Lines="8"
-                                      Variant="Variant.Outlined" Immediate="true"
-                                      MaxLength="@TipRules.MaxLength" Counter="@TipRules.MaxLength"
-                                      HelperText="@($"Wann, wo, wer, was — mindestens {TipRules.MinLength} Zeichen.")" />
-
-                        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
-                            <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="TipUploadLimit"
-                                              IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
-                            @* Accept mirrors the server allowlist and MaxFileSize the server cap: with image/*
-                               a HEIC or SVG passed the dialog and was only refused after Send, and exceeding the
-                               limit surfaced the framework's untranslated English message *@
-                            <MudFileUpload T="IBrowserFile" FilesChanged="OnFileChanged"
-                                           Accept="image/jpeg,image/png,image/webp,image/gif"
-                                           MaxFileSize="@TipUploadLimit">
-                                <CustomContent>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                                               StartIcon="@Icons.Material.Filled.AddAPhoto"
-                                               OnClick="@context.OpenFilePickerAsync">Bild anhängen</MudButton>
-                                </CustomContent>
-                                <SelectedTemplate />
-                            </MudFileUpload>
-                            @if (_file is not null)
-                            {
-                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Class="noose-chip-umbruch"
-                                         OnClose="@(() => _file = null)">@_file.Name</MudChip>
-                            }
-                        </MudStack>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            Optional: ein Bild (JPG, PNG, WEBP, GIF), maximal @(TipUploadLimit / (1024 * 1024)) MB.
-                            @if (_capture)
-                            {
-                                <text>Du kannst @CaptureRules.PerDay Ergreifungsmeldungen in 24 Stunden abgeben.</text>
-                            }
-                            else if (_quota is { } quota)
-                            {
-                                <text>Du kannst @quota Hinweise in 24 Stunden einreichen.</text>
-                            }
-                        </MudText>
-
-                        @if (_capture)
-                        {
-                            @* no anonymity switch at all: the service refuses it on this path, and offering a
-                               choice that is then overruled reads as a broken promise *@
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="max-width:680px;">
-                                Diese Meldung ist nicht anonym — für die Übergabe und eine mögliche Belohnung müssen
-                                wir wissen, mit wem wir es zu tun haben.
-                            </MudText>
-                        }
-                        else
-                        {
-                            <MudCheckBox T="bool" @bind-Value="_input.WantsAnonymity" Color="Color.Primary"
-                                         Label="Meinen Namen gegenüber den Bearbeitern nicht anzeigen" />
-                            @if (_input.WantsAnonymity)
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="max-width:680px;">
-                                    Anonym heißt: die Bearbeiter sehen deinen Namen nicht. Für eine Belohnung muss die
-                                    Führungsebene die Anonymität später ausdrücklich aufheben — ohne diesen Schritt ist
-                                    keine Auszahlung möglich.
-                                </MudText>
-                            }
-                        }
-
-                        @if (!_capture || _reference is not null)
-                        {
-                            <div>
-                                <MudButton OnClick="SubmitAsync" Disabled="_busy" Variant="Variant.Filled"
-                                           Color="@(_capture ? Color.Error : Color.Primary)" Size="Size.Large"
-                                           StartIcon="@Icons.Material.Filled.Send">
-                                    @(_capture ? "Ergreifung melden" : "Hinweis absenden")
-                                </MudButton>
-                            </div>
-                        }
-                    }
-                </Authorized>
-            </AuthorizeView>
-        }
-
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            Falsche Angaben sind strafbar. Bei akuter Gefahr wähle den Notruf statt dieses Formulars.
-        </MudText>
-    </MudStack>
-</MudPaper>
+            </Authorized>
+        </AuthorizeView>
+    }
+    <p class="fuss">Falsche Angaben sind strafbar. Bei akuter Gefahr wählen Sie bitte den Notruf.</p>
+</SectionPage>
 </PublicModuleGate>
 
 @code {
@@ -254,6 +100,84 @@
 
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private string Question => _caseNumber is not null ? "Vielen Dank" : _capture ? "Wen haben Sie gestellt?" : "Was haben Sie gesehen?";
+
+    private RenderFragment Form => __builder =>
+    {
+        @if (_reference is not null)
+        {
+            <p class="kern">Es geht um @_reference.DisplayName, @_reference.CaseNumber.</p>
+        }
+        else if (!string.IsNullOrWhiteSpace(Fahndung))
+        {
+            <p class="lead">Zu dieser Kennung läuft keine Fahndung. Wir nehmen Ihren Hinweis ohne Bezug auf.</p>
+        }
+        <div class="meldung-form">
+            @if (_capture)
+            {
+                <div class="gruppe hoch" data-i="0" data-szene="@Eye(0)">
+                    <fieldset class="arten">
+                        <legend>Wo ist die Person jetzt?</legend>
+                        @foreach (var state in TipHandoverDisplay.All)
+                        {
+                            <label><input type="radio" name="uebergabe" checked="@(_input.Handover == state)" @onchange="@(() => _input.Handover = state)" />@TipHandoverDisplay.Name(state)</label>
+                        }
+                    </fieldset>
+                </div>
+                <div class="gruppe hoch" data-i="1" data-szene="@Eye(1)">
+                    <label for="ort">@(_input.Handover is { } handover ? TipHandoverDisplay.LocationLabel(handover) : "Ort")</label>
+                    <input class="feld" id="ort" autocomplete="off" maxlength="@CaptureRules.MaxLocationLength"
+                           placeholder="Straße, Gebäude oder Wache" @bind="_input.HandoverLocation" @bind:event="oninput" />
+                </div>
+            }
+            <div class="gruppe hoch" data-i="2" data-szene="@Eye(2)">
+                <label for="beobachtung"><span class="zaehler">@((_input.Text ?? string.Empty).Length) von @TipRules.MaxLength</span>@(_capture ? "Was ist passiert?" : "Ihre Beobachtung")</label>
+                <textarea class="feld" id="beobachtung" rows="6" maxlength="@TipRules.MaxLength"
+                          placeholder="Wo, wann, wer und was" @bind="_input.Text" @bind:event="oninput"></textarea>
+                <p class="muted small">Mindestens @TipRules.MinLength Zeichen.@(_capture
+                    ? $" Sie können {CaptureRules.PerDay} Meldungen in 24 Stunden abgeben."
+                    : _quota is { } quota ? $" Sie können {quota} Hinweise in 24 Stunden abgeben." : string.Empty)</p>
+            </div>
+            <div class="gruppe hoch" data-i="3" data-szene="@Eye(3)">
+                <div class="bildzeile" data-einfuegen-zone="1">
+                    @* accept mirrors the server allowlist: with image/* a HEIC or SVG passed the dialog and was only
+                       refused after sending *@
+                    <label>Bild anhängen<InputFile OnChange="@(e => OnFileChanged(e.File))" accept="image/jpeg,image/png,image/webp,image/gif" disabled="@_busy" /></label>
+                    <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="TipUploadLimit"
+                                      IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" AsPlain="true" />
+                    @if (_file is not null)
+                    {
+                        <span class="datei">@_file.Name</span>
+                        <button type="button" class="leise" @onclick="@(() => _file = null)">Entfernen</button>
+                    }
+                </div>
+                <p class="muted small">Freiwillig, ein Bild als JPG, PNG, WEBP oder GIF bis @(TipUploadLimit / (1024 * 1024)) MB.</p>
+            </div>
+            @if (_capture)
+            {
+                @* no anonymity switch at all: the service refuses it on this path, and offering a choice that is then
+                   overruled reads as a broken promise *@
+                <p class="fuss">Diese Meldung ist nicht anonym. Für die Übergabe und eine Belohnung müssen wir wissen, wer Sie sind.</p>
+            }
+            else
+            {
+                <label class="gruppe um" data-i="4" data-szene="@Eye(4)">
+                    <span class="t">Ohne meinen Namen</span>
+                    <input class="schalter" type="checkbox" role="switch" @bind="_input.WantsAnonymity" />
+                    <span class="s">@(_input.WantsAnonymity
+                        ? "Die Bearbeiter sehen Ihren Namen nicht. Eine Belohnung gibt es erst, wenn die Führung ihn aufdeckt."
+                        : "Die Bearbeiter sehen, von wem der Hinweis kommt.")</span>
+                </label>
+            }
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@_busy" @onclick="SubmitAsync">@(_capture ? "Ergreifung melden" : "Hinweis absenden")</button>
+            </div>
+        </div>
+    };
+
+    // the pupil follows the field being filled in
+    private static string Eye(int field) => Scenes.Figure("auge", field).ToAttribute();
 
     private readonly TipInput _input = new();
     private IBrowserFile? _file;
@@ -278,7 +202,7 @@
 
     /// <summary>Sentence of the preview card, in the words the page itself opens with.</summary>
     private string PreviewText => _capture
-        ? "Hier meldest du, dass du eine gesuchte Person gestellt hast. Das FIB übernimmt ab hier."
+        ? "Hier melden Sie, dass Sie eine gesuchte Person gestellt haben. Das FIB übernimmt ab hier."
         : "Jeder Hinweis wird von einem Agenten gelesen und bewertet.";
 
     protected override async Task OnParametersSetAsync()

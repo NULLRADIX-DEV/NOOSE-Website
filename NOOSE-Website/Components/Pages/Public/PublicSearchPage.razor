@@ -18,104 +18,43 @@
              Description="Durchsucht ausschließlich Veröffentlichtes: Fahndungen, Organisationen, Presse, Warnungen und Lageberichte." />
 
 <PublicModuleGate Module="@PublicModules.PublicSearch" Title="Suche">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <div>
-            <MudText Typo="Typo.h4">Suche</MudText>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary">
-                Durchsucht ausschließlich Veröffentlichtes: Fahndungen, Organisationsprofile, Pressemitteilungen,
-                Warnungen, Lageberichte, Informationsseiten, häufige Fragen und freigegebene Gesetzesauszüge.
-            </MudText>
-        </div>
+<SectionPage Key="suche" Name="Suche" Heading="Wonach suchen Sie?" Scene="@Scenes.Figure("lupe")">
+    @* a plain GET form: this page renders statically, so a bound field with a click handler would look like a search
+       box and do nothing *@
+    <form method="get" action="/suche-oeffentlich" class="suchzeile" role="search">
+        <input class="feld" type="search" name="q" value="@QueryText" maxlength="@PublicSearchRules.MaxQueryLength"
+               placeholder="Name, Ort oder Stichwort" aria-label="Suchbegriff" />
+        <button type="submit" class="knopf">Suchen</button>
+    </form>
 
-        @* a plain GET form: this page renders statically, so a bound field with a click handler would look like a
-           search box and do nothing — the same dead affordance as a print button on the wanted poster *@
-        <form method="get" action="/suche-oeffentlich" class="d-flex" style="gap:.75rem;flex-wrap:wrap;">
-            <input type="search" name="q" value="@QueryText" maxlength="@PublicSearchRules.MaxQueryLength"
-                   placeholder="Suchbegriff" aria-label="Suchbegriff"
-                   style="flex:1 1 260px;padding:.65rem .9rem;border-radius:6px;border:1px solid var(--mud-palette-lines-inputs);background:var(--mud-palette-surface);color:var(--mud-palette-text-primary);" />
-            <button type="submit"
-                    style="padding:.65rem 1.4rem;border-radius:6px;border:0;cursor:pointer;background:var(--mud-palette-primary);color:var(--mud-palette-primary-text);font-weight:600;">
-                Suchen
-            </button>
-        </form>
-
-        <MudDivider />
-
-        @if (string.IsNullOrWhiteSpace(QueryText))
+    @if (string.IsNullOrWhiteSpace(QueryText))
+    {
+        <p class="lead muted">Durchsucht wird alles, was veröffentlicht ist.</p>
+    }
+    else if (_tooShort)
+    {
+        @* said out loud rather than answered with "nothing found", which would be untrue *@
+        <p class="lead">Bitte geben Sie mindestens @PublicSearchRules.MinQueryLength Zeichen ein.</p>
+    }
+    else if (_results.Groups.Count == 0)
+    {
+        <p class="lead">Zu diesem Suchbegriff ist nichts veröffentlicht.</p>
+    }
+    else
+    {
+        <p class="stand">@(_results.Shown == 1 ? "1 Treffer" : $"{_results.Shown} Treffer")</p>
+        @foreach (var group in _results.Groups)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Gib einen Suchbegriff ein, um die veröffentlichten Inhalte zu durchsuchen.
-            </MudText>
+            <h2 class="klein">@PublicSearchAreaDisplay.Name(group.Area)</h2>
+            @* plain text, never markup: the snippet is cut mid-tag out of published markup *@
+            <EntryList Items="@(group.Hits.Select(Row).ToList())" />
         }
-        else if (_tooShort)
+        @if (_results.AnyCapped)
         {
-            @* said out loud rather than answered with "nothing found", which would be untrue *@
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Bitte mindestens @PublicSearchRules.MinQueryLength Zeichen eingeben.
-            </MudAlert>
+            <p class="fuss">Je Bereich sehen Sie höchstens @PublicSearchRules.PerAreaLimit Treffer.</p>
         }
-        else if (_results.Groups.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Zu diesem Suchbegriff ist nichts veröffentlicht.
-            </MudAlert>
-        }
-        else
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Angezeigt: @_results.Shown</MudText>
-
-            @foreach (var group in _results.Groups)
-            {
-                <MudStack Spacing="2">
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                        <MudIcon Icon="@PublicSearchAreaDisplay.Icon(group.Area)" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.h6">@PublicSearchAreaDisplay.Name(group.Area)</MudText>
-                    </MudStack>
-
-                    @foreach (var hit in group.Hits)
-                    {
-                        <MudPaper Outlined="true" Class="pa-4">
-                            <MudStack Spacing="1">
-                                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                    @if (!string.IsNullOrWhiteSpace(hit.Reference))
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                                            @hit.Reference
-                                        </MudChip>
-                                    }
-                                    @if (hit.PublishedAt is { } at)
-                                    {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                            @at.ToLocalTime().ToString("dd.MM.yyyy")
-                                        </MudText>
-                                    }
-                                </MudStack>
-                                @if (hit.Href is { Length: > 0 } href)
-                                {
-                                    <MudLink Href="@href" Typo="Typo.subtitle1" Underline="Underline.None">@hit.Title</MudLink>
-                                }
-                                else
-                                {
-                                    <MudText Typo="Typo.subtitle1">@hit.Title</MudText>
-                                }
-                                @* plain text, never MarkupString: the snippet is cut mid-tag out of published markup *@
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@hit.Snippet</MudText>
-                            </MudStack>
-                        </MudPaper>
-                    }
-                </MudStack>
-            }
-
-            @if (_results.AnyCapped)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Je Bereich werden höchstens @PublicSearchRules.PerAreaLimit Treffer gezeigt.
-                </MudText>
-            }
-        }
-    </MudStack>
-</MudPaper>
+    }
+</SectionPage>
 </PublicModuleGate>
 
 @code {
@@ -126,6 +65,10 @@
 
     private PublicSearchResults _results = PublicSearchResults.Empty;
     private bool _tooShort;
+
+    private static EntryView Row(PublicSearchHit hit)
+        => new(hit.Title, string.Join(", ", new[] { hit.Reference, hit.PublishedAt is { } at ? PublicRows.Day(at) : null }.Where(p => !string.IsNullOrWhiteSpace(p))),
+            hit.Snippet, Href: hit.Href);
     private string? _loadedQuery;
     private bool _loaded;
 
