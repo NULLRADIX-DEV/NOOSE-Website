@@ -36,12 +36,16 @@ public static class FollowupPlanRules
     public static DateOnly EndOfWeek(DateOnly day)
         => day.AddDays(6 - ((int)day.DayOfWeek + 6) % 7);
 
+    /// <summary>Last instant of the Berlin day.</summary>
+    public static DateTime EndOfToday(DateTime nowUtc)
+        => MeetingTime.ToUtc(MeetingTime.Day(nowUtc).AddDays(1).ToDateTime(TimeOnly.MinValue)).AddTicks(-10);
+
     /// <summary>The new due instant; an overdue one counts from today, so "+1 Tag" never stays in the past.</summary>
     public static DateTime Postponed(DateTime dueUtc, int days, DateTime nowUtc)
     {
         if (!PostponeDays.Contains(days))
         {
-            throw new InvalidOperationException("Eine Wiedervorlage lässt sich nur um einen Tag oder eine Woche verschieben.");
+            throw new InvalidOperationException("Ein Reminder lässt sich nur um einen Tag oder eine Woche verschieben.");
         }
         var local = MeetingTime.Local(dueUtc);
         var today = MeetingTime.Day(nowUtc);
@@ -59,5 +63,5 @@ public static class FollowupPlanRules
 
     /// <summary>Bell title of the escalation; names no record and no agent, the backlog page does that per viewer.</summary>
     public static string EscalationTitle
-        => $"Wiedervorlagen sind seit mindestens {EscalateAfterDays} Tagen überfällig. Der Rückstand zeigt, welche.";
+        => $"Reminder sind seit mindestens {EscalateAfterDays} Tagen überfällig. Der Rückstand zeigt, welche.";
 }

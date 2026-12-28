@@ -2777,9 +2777,17 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("EskaliertAm");
 
+                    b.Property<bool>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
+
+                    b.Property<int>("Lead")
+                        .HasColumnType("int")
+                        .HasColumnName("VorlaufMinuten");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")

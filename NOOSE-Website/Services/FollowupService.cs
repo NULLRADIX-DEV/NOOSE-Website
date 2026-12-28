@@ -12,7 +12,7 @@ namespace NOOSE_Website.Services;
 
 public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotificationService notifications) : IFollowupService
 {
-    private const string Mentioned = "einer Wiedervorlage";
+    private const string Mentioned = "einem Reminder";
 
     public async Task<List<FollowupItem>> GetForRecordAsync(string entityType, string entityId,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -30,7 +30,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             .OrderBy(w => w.Done).ThenBy(w => w.DueAt)
             .Select(w => new
             {
-                w.Id, w.DueAt, w.Note, w.ResponsibleAgentId, w.Done, w.DoneAt, w.CreatedById,
+                w.Id, w.DueAt, w.HasTime, w.Lead, w.Note, w.ResponsibleAgentId, w.Done, w.DoneAt, w.CreatedById, w.NotifiedAt,
             })
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
@@ -61,7 +61,10 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             DoneAt: r.DoneAt,
             Overdue: !r.Done && r.DueAt <= now,
             // Read-only supervision may not edit anything, even its own.
-            MayEdit: actor.MayWrite() && (isLeadership || r.CreatedById == meId || r.ResponsibleAgentId == meId))).ToList();
+            MayEdit: actor.MayWrite() && (isLeadership || r.CreatedById == meId || r.ResponsibleAgentId == meId),
+            HasTime: r.HasTime,
+            Lead: r.Lead,
+            Notified: r.NotifiedAt is not null)).ToList();
         if (actor.GetPartnerAgency() is { } agency)
         {
             items = await PartnerVisibility.FilterChildrenAsync(db, entityType, entityId, nameof(Followup), items, i => i.Id, agency, meId, cancellationToken);
@@ -76,17 +79,20 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
 
         if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, ViewerScope.From(actor), cancellationToken))
         {
-            throw new UnauthorizedAccessException("Für diese Akte darf keine Wiedervorlage angelegt werden.");
+            throw new UnauthorizedAccessException("Für diese Akte darf kein Reminder angelegt werden.");
         }
 
         var responsibleId = await DetermineResponsibleAsync(db, input.ResponsibleAgentId, current: null, actor, cancellationToken);
 
+        var (due, hasTime, lead) = TimeOf(input);
         var note = input.Note.TrimToNull();
         var followup = new Followup
         {
             EntityType = entityType,
             EntityId = entityId,
-            DueAt = input.DueAt.ToUniversalTime(),
+            DueAt = due,
+            HasTime = hasTime,
+            Lead = lead,
             Note = note,
             ResponsibleAgentId = responsibleId,
         };
@@ -104,18 +110,27 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         Permission.RequireWriteAccess(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
+            ?? throw new InvalidOperationException("Reminder nicht gefunden.");
         RequireEdit(w, actor);
         await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
-        var newDue = input.DueAt.ToUniversalTime();
+        var (newDue, hasTime, lead) = TimeOf(input);
+        // same whole day
+        if (!hasTime && !w.HasTime && MeetingTime.Day(newDue) == MeetingTime.Day(w.DueAt))
+        {
+            newDue = w.DueAt;
+        }
         // moved date notifies again
-        if (w.DueAt != newDue)
+        if (w.DueAt != newDue || w.HasTime != hasTime)
         {
             Rearm(db, w);
         }
+        else if (w.Lead != lead)
+        {
+            RearmMessage(db, w);
+        }
         var oldNote = w.Note;
-        w.DueAt = newDue;
+        (w.DueAt, w.HasTime, w.Lead) = (newDue, hasTime, lead);
         w.Note = input.Note.TrimToNull();
         w.ResponsibleAgentId = await DetermineResponsibleAsync(db, input.ResponsibleAgentId,
             w.ResponsibleAgentId, actor, cancellationToken);
@@ -130,7 +145,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         Permission.RequireWriteAccess(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
+            ?? throw new InvalidOperationException("Reminder nicht gefunden.");
         RequireEdit(w, actor);
         // own stay closable
         if (!IsResponsible(w.ResponsibleAgentId, actor))
@@ -152,7 +167,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         Permission.RequireWriteAccess(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
+            ?? throw new InvalidOperationException("Reminder nicht gefunden.");
         RequireEdit(w, actor);
         await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
@@ -172,7 +187,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         Permission.RequireWriteAccess(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
+            ?? throw new InvalidOperationException("Reminder nicht gefunden.");
         RequireDelete(w, actor);
         await RequireVisibleParentAsync(db, w, actor, cancellationToken);
         db.Followups.Remove(w);
@@ -200,7 +215,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
                 && (w.ResponsibleAgentId == meId
                     || db.Watchlists.Any(x => x.AgentId == meId && x.EntityType == w.EntityType && x.EntityId == w.EntityId)))
             .OrderBy(w => w.DueAt)
-            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.DueAt, w.Note })
+            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.DueAt, w.HasTime, w.Note })
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
@@ -223,7 +238,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             {
                 continue; // no level
             }
-            result.Add(new FollowupDashboardItem(r.Id, a.Display, a.Href, r.DueAt, r.Note));
+            result.Add(new FollowupDashboardItem(r.Id, a.Display, a.Href, r.DueAt, r.Note, r.HasTime));
         }
         return result;
     }
@@ -242,7 +257,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             .Where(w => !w.Done && w.ResponsibleAgentId == meId)
             .OrderBy(w => w.DueAt).ThenBy(w => w.Id)
             .Take(FollowupPlanRules.MaxRows + 1)
-            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.DueAt, w.Note })
+            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.DueAt, w.HasTime, w.Lead, w.Note })
             .ToListAsync(cancellationToken);
         var capped = rows.Count > FollowupPlanRules.MaxRows;
         if (capped)
@@ -270,7 +285,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             }
             items.Add(new FollowupPlanItem(r.Id, parent.Record.Display, parent.Record.Href,
                 RecordTypeDisplay.Name(r.EntityType), r.DueAt, r.Note,
-                FollowupPlanRules.Bucket(MeetingTime.Day(r.DueAt), today), r.EntityType, r.EntityId));
+                FollowupPlanRules.Bucket(MeetingTime.Day(r.DueAt), today), r.EntityType, r.EntityId, r.HasTime, r.Lead));
         }
         return new FollowupPlan(items, hidden, capped);
     }
@@ -280,16 +295,16 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         Permission.RequireWriteAccess(actor);
         if (!FollowupPlanRules.PostponeDays.Contains(days))
         {
-            throw new InvalidOperationException("Eine Wiedervorlage lässt sich nur um einen Tag oder eine Woche verschieben.");
+            throw new InvalidOperationException("Ein Reminder lässt sich nur um einen Tag oder eine Woche verschieben.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
+            ?? throw new InvalidOperationException("Reminder nicht gefunden.");
         RequireEdit(w, actor);
         if (w.Done)
         {
-            throw new InvalidOperationException("Eine erledigte Wiedervorlage lässt sich nicht verschieben.");
+            throw new InvalidOperationException("Ein erledigter Reminder lässt sich nicht verschieben.");
         }
         await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
@@ -308,7 +323,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             .Where(w => !w.Done)
             .OrderBy(w => w.DueAt).ThenBy(w => w.Id)
             .Take(FollowupPlanRules.MaxRows + 1)
-            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.DueAt, w.Note, w.ResponsibleAgentId, w.EscalatedAt })
+            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.DueAt, w.HasTime, w.Note, w.ResponsibleAgentId, w.EscalatedAt })
             .ToListAsync(cancellationToken);
         var capped = rows.Count > FollowupPlanRules.MaxRows;
         if (capped)
@@ -357,7 +372,8 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
                 r.ResponsibleAgentId,
                 r.ResponsibleAgentId is not null && codenames.TryGetValue(r.ResponsibleAgentId, out var cn) ? cn : null,
                 r.ResponsibleAgentId is not null && selectable.Contains(r.ResponsibleAgentId),
-                r.EscalatedAt));
+                r.EscalatedAt,
+                r.HasTime));
         }
         return new FollowupBacklog(items, capped);
     }
@@ -370,10 +386,10 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
+            ?? throw new InvalidOperationException("Reminder nicht gefunden.");
         if (w.Done)
         {
-            throw new InvalidOperationException("Eine erledigte Wiedervorlage lässt sich nicht umhängen.");
+            throw new InvalidOperationException("Ein erledigter Reminder lässt sich nicht umhängen.");
         }
         await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
@@ -390,7 +406,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         // same rule as reminders
         if ((await RecipientScopes.WhoMaySeeAsync(db, w.EntityType, w.EntityId, [target.Id], DateTime.UtcNow, cancellationToken)).Count == 0)
         {
-            throw new InvalidOperationException("Der gewählte Agent darf die Akte dieser Wiedervorlage nicht sehen.");
+            throw new InvalidOperationException("Der gewählte Agent darf die Akte dieses Reminders nicht sehen.");
         }
 
         w.ResponsibleAgentId = target.Id;
@@ -405,9 +421,9 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             var parent = await RecordsReference.ResolveAsync(db, [(w.EntityType, w.EntityId)], CancellationToken.None);
             if (parent.TryGetValue((w.EntityType, w.EntityId), out var record))
             {
-                var title = $"Wiedervorlage übertragen: „{record.Display}“, fällig {MeetingTime.Day(w.DueAt):dd.MM.yyyy}";
+                var title = $"Reminder übertragen: „{record.Display}“, fällig {ReminderTimes.Stamp(w.DueAt, w.HasTime)}";
                 await notifications.NotifyAsync(target.Id, NotificationType.Followup,
-                    title.Length > 300 ? title[..297] + "…" : title, record.Href, CancellationToken.None);
+                    ReminderTimes.Cut(title), record.Href, CancellationToken.None);
             }
         }
         catch { /* best effort */ }
@@ -469,11 +485,26 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
     /// <summary>Clears both stamps, written even if already null so a concurrent claim cannot survive.</summary>
     private static void Rearm(AppDbContext db, Followup w)
     {
-        w.NotifiedAt = null;
+        RearmMessage(db, w);
         w.EscalatedAt = null;
-        var entry = db.Entry(w);
-        entry.Property(x => x.NotifiedAt).IsModified = true;
-        entry.Property(x => x.EscalatedAt).IsModified = true;
+        db.Entry(w).Property(x => x.EscalatedAt).IsModified = true;
+    }
+
+    /// <summary>Only the message comes again; the escalation belongs to the due date.</summary>
+    private static void RearmMessage(AppDbContext db, Followup w)
+    {
+        w.NotifiedAt = null;
+        db.Entry(w).Property(x => x.NotifiedAt).IsModified = true;
+    }
+
+    /// <summary>The stored time of an input; a whole day has no lead.</summary>
+    private static (DateTime DueAt, bool HasTime, ReminderLead Lead) TimeOf(FollowupInput input)
+    {
+        if (!Enum.IsDefined(input.Lead))
+        {
+            throw new InvalidOperationException("Diesen Vorlauf gibt es nicht.");
+        }
+        return (input.DueAt.ToUniversalTime(), input.HasTime, input.HasTime ? input.Lead : ReminderLead.None);
     }
 
     private enum ParentState
@@ -513,7 +544,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
     {
         if (!await Visibility.IsRecordVisibleAsync(db, w.EntityType, w.EntityId, ViewerScope.From(actor), cancellationToken))
         {
-            throw new UnauthorizedAccessException("Diese Wiedervorlage hängt an einer Akte, die du nicht sehen darfst.");
+            throw new UnauthorizedAccessException("Dieser Reminder hängt an einer Akte, die du nicht sehen darfst.");
         }
     }
 
@@ -551,7 +582,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         {
             return;
         }
-        throw new UnauthorizedAccessException("Diese Wiedervorlage darf nur ihr Ersteller, der Zuständige oder die Führung bearbeiten.");
+        throw new UnauthorizedAccessException("Diesen Reminder darf nur sein Ersteller, der Zuständige oder die Führung bearbeiten.");
     }
 
     private static void RequireDelete(Followup w, ClaimsPrincipal actor)
@@ -565,6 +596,6 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         {
             return;
         }
-        throw new UnauthorizedAccessException("Eine Wiedervorlage darf nur ihr Ersteller oder die Führung löschen.");
+        throw new UnauthorizedAccessException("Einen Reminder darf nur sein Ersteller oder die Führung löschen.");
     }
 }

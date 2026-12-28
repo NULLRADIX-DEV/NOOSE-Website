@@ -329,12 +329,17 @@ public class NotificationService(
         string title, string? href, string? triggerId, CancellationToken cancellationToken = default)
         => NotifyManyCoreAsync(recipientIds, type, title, href, triggerId, toChannel: true, cancellationToken);
 
+    public Task NotifyReminderAsync(IReadOnlyCollection<string> recipientIds, string title, string notice, string? href,
+        CancellationToken cancellationToken = default)
+        => NotifyManyCoreAsync(recipientIds, NotificationType.Followup, title, href, triggerId: null, toChannel: true,
+            cancellationToken, notice);
+
     public Task NotifyManyInAppAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
         string title, string? href, string? triggerId, CancellationToken cancellationToken = default)
         => NotifyManyCoreAsync(recipientIds, type, title, href, triggerId, toChannel: false, cancellationToken);
 
     private async Task NotifyManyCoreAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
-        string title, string? href, string? triggerId, bool toChannel, CancellationToken cancellationToken)
+        string title, string? href, string? triggerId, bool toChannel, CancellationToken cancellationToken, string? notice = null)
     {
         // exclude trigger, dedupe, drop empties
         var targets = recipientIds
@@ -368,7 +373,7 @@ public class NotificationService(
         // the in-app title is forwarded as an optional headline (used only for header-eligible categories when enabled)
         if (toChannel)
         {
-            await PushAsync(db, type, href, targets, title, title, cancellationToken);
+            await PushAsync(db, type, href, targets, title, title, cancellationToken, notice: notice);
         }
         else
         {
@@ -441,10 +446,10 @@ public class NotificationService(
     }
 
     /// <summary>Channel post plus pings for who wants them now, as DM or in the channel, and as phone push.</summary>
-    /// <remarks>The caller already filtered recipients; toChannel adds channels.</remarks>
+    /// <remarks>The caller already filtered recipients; toChannel adds channels, notice replaces the text of a DM.</remarks>
     private async Task PushAsync(AppDbContext db, NotificationType type, string? href,
         IReadOnlyCollection<string> recipientIds, string? headline, string bellTitle, CancellationToken cancellationToken,
-        bool toChannel = true)
+        bool toChannel = true, string? notice = null)
     {
         var personalChannel = toChannel && DiscordPings.HasChannel(type);
         // role, fixed categories
@@ -474,7 +479,7 @@ public class NotificationService(
         if (await directMessages.PersonalActiveAsync(cancellationToken))
         {
             var direct = instant.Where(id => !(personalChannel && wantChannel.Contains(id))).ToList();
-            queued = await QueueDirectAsync(db, type, href, direct, personalChannel, cancellationToken);
+            queued = await QueueDirectAsync(db, type, href, direct, personalChannel, notice, cancellationToken);
         }
         if (personalChannel)
         {
@@ -540,7 +545,7 @@ public class NotificationService(
 
     /// <summary>Queues one DM per linked recipient; returns who was queued.</summary>
     private async Task<IReadOnlyCollection<string>> QueueDirectAsync(AppDbContext db, NotificationType type, string? href,
-        IReadOnlyCollection<string> recipientIds, bool channelFallback, CancellationToken cancellationToken)
+        IReadOnlyCollection<string> recipientIds, bool channelFallback, string? notice, CancellationToken cancellationToken)
     {
         if (recipientIds.Count == 0)
         {
@@ -560,7 +565,7 @@ public class NotificationService(
         }
 
         var baseUrl = (await discord.GetConfigAsync(cancellationToken)).SiteBaseUrl;
-        var text = DiscordWebhookService.PersonalText(type, baseUrl, href);
+        var text = DiscordWebhookService.PersonalText(type, baseUrl, href, notice);
         foreach (var user in linked)
         {
             // fallback needs channel

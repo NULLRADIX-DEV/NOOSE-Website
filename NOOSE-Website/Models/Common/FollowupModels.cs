@@ -1,7 +1,12 @@
+using NOOSE_Website.Models.Enums;
+
 namespace NOOSE_Website.Models.Common;
 
 /// <summary>Input for a followup.</summary>
-public sealed record FollowupInput(DateTime DueAt, string? Note, string? ResponsibleAgentId);
+/// <param name="HasTime">False means the whole day of <paramref name="DueAt"/>.</param>
+/// <param name="Lead">How long before its time it is announced; ignored for a whole day.</param>
+public sealed record FollowupInput(DateTime DueAt, string? Note, string? ResponsibleAgentId, bool HasTime = false,
+    ReminderLead Lead = ReminderLead.None);
 
 /// <summary>A followup prepared for the record panel.</summary>
 public sealed record FollowupItem(
@@ -13,7 +18,10 @@ public sealed record FollowupItem(
     bool Done,
     DateTime? DoneAt,
     bool Overdue,
-    bool MayEdit);
+    bool MayEdit,
+    bool HasTime = false,
+    ReminderLead Lead = ReminderLead.None,
+    bool Notified = false);
 
 /// <summary>A due followup resolved for the dashboard list.</summary>
 public sealed record FollowupDashboardItem(
@@ -21,7 +29,8 @@ public sealed record FollowupDashboardItem(
     string Display,
     string? Href,
     DateTime DueAt,
-    string? Note);
+    string? Note,
+    bool HasTime = false);
 
 /// <summary>Where a follow-up stands on the personal plan.</summary>
 public enum FollowupBucket
@@ -42,7 +51,9 @@ public sealed record FollowupPlanItem(
     string? Note,
     FollowupBucket Bucket,
     string EntityType = "",
-    string EntityId = "");
+    string EntityId = "",
+    bool HasTime = false,
+    ReminderLead Lead = ReminderLead.None);
 
 /// <summary>The caller's plan; follow-ups on records they may not see are only counted.</summary>
 public sealed record FollowupPlan(IReadOnlyList<FollowupPlanItem> Items, int Hidden, bool Capped);
@@ -60,7 +71,8 @@ public sealed record FollowupBacklogItem(
     string? ResponsibleAgentId,
     string? ResponsibleCodename,
     bool ResponsibleSelectable,
-    DateTime? EscalatedAt);
+    DateTime? EscalatedAt,
+    bool HasTime = false);
 
 /// <summary>The leadership backlog, oldest due first.</summary>
 public sealed record FollowupBacklog(IReadOnlyList<FollowupBacklogItem> Items, bool Capped);
