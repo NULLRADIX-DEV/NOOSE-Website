@@ -1,0 +1,109 @@
+@* The page of a template editor: name and text first, the details one topic further. *@
+@inject IPlaceholderService Placeholder
+
+<RecordSide Links="@([new SectionLink("zurueck", "Alle Vorlagen", string.Empty, string.Empty, Back)])" />
+
+@if (!Loaded)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker mittel">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else if (Missing)
+{
+    <section class="kapitel start seite">
+        <h1 class="anker mittel">Vorlage nicht gefunden</h1>
+        <p class="lead" role="alert">Vielleicht wurde sie gelöscht.</p>
+        <div class="taten"><a class="knopf" href="@Back">Alle Vorlagen</a></div>
+    </section>
+}
+else
+{
+    <SectionPage Key="vorlage" Name="Vorlage" Heading="@Title" Scene="@Scenes.Figure("schrift")">
+        <div class="einstellung" data-geladen="true">
+            <SettingsTopics Topics="Topics" Keep="true" Context="topic">
+                @if (topic == "text")
+                {
+                    <SettingsText Id="v-name" Label="Name" Value="@Name" ValueChanged="v => NameChanged.InvokeAsync(v ?? string.Empty)" />
+                    @if (_nameless)
+                    {
+                        <p class="muted" role="alert">Bitte einen Namen angeben.</p>
+                    }
+                    @Editor
+                    <details class="erklaerung">
+                        <summary>Platzhalter im Text</summary>
+                        <dl class="platzhalter">
+                            @foreach (var (token, description) in Placeholder.AvailablePlaceholder)
+                            {
+                                <div><dt>@token</dt><dd>@description</dd></div>
+                            }
+                        </dl>
+                        @if (Note is not null)
+                        {
+                            <p class="muted">@Note</p>
+                        }
+                    </details>
+                }
+                else
+                {
+                    @Details
+                    <SettingsText Id="v-kurz" Label="Kurz beschrieben" Lines="2" Value="@Description" ValueChanged="DescriptionChanged" Hint="Steht in der Liste der Vorlagen." />
+                    <SwitchRow Label="Zur Auswahl anbieten" Value="Active" ValueChanged="ActiveChanged" />
+                    <SettingsNumber TValue="int" Id="v-ordnung" Label="Reihenfolge" Min="0" Value="Sorting" ValueChanged="SortingChanged" Hint="Kleine Zahlen stehen oben." />
+                }
+            </SettingsTopics>
+            <SaveBar Verb="Speichern" Save="CheckAsync" Busy="Busy" CancelHref="@Back" />
+        </div>
+    </SectionPage>
+}
+
+@code {
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics = [("text", "Text"), ("angaben", "Angaben")];
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The list this template belongs to.</summary>
+    [Parameter, EditorRequired] public string Back { get; set; } = string.Empty;
+
+    [Parameter] public bool Loaded { get; set; }
+
+    [Parameter] public bool Missing { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Called once the name is there.</summary>
+    [Parameter, EditorRequired] public EventCallback Save { get; set; }
+
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> NameChanged { get; set; }
+
+    [Parameter] public string? Description { get; set; }
+
+    [Parameter] public EventCallback<string?> DescriptionChanged { get; set; }
+
+    [Parameter] public bool Active { get; set; }
+
+    [Parameter] public EventCallback<bool> ActiveChanged { get; set; }
+
+    [Parameter] public int Sorting { get; set; }
+
+    [Parameter] public EventCallback<int> SortingChanged { get; set; }
+
+    /// <summary>Which placeholder means whom, where that is not plain.</summary>
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>The kind or category.</summary>
+    [Parameter] public RenderFragment? Details { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment Editor { get; set; } = default!;
+
+    private bool _nameless;
+
+    private Task CheckAsync()
+    {
+        _nameless = string.IsNullOrWhiteSpace(Name);
+        return _nameless ? Task.CompletedTask : Save.InvokeAsync();
+    }
+}

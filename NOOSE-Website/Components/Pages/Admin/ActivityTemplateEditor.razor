@@ -1,93 +1,35 @@
-@* Full-text editor for an activity template (HTML body). *@
+@* Editor of a activity template: its name and text, the details one topic further. *@
 @page "/admin/vorlagen/aktivitaet-vorlage/neu"
 @page "/admin/vorlagen/aktivitaet-vorlage/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
-@using System.Security.Claims
 @inject IActivityTemplateService TemplateService
-@inject IPlaceholderService Placeholder
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
 <PageTitle>@(_edit ? "Vorlage bearbeiten" : "Neue Aktivitäts-Vorlage") · FIB</PageTitle>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_edit && !_found)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Vorlage nicht gefunden.</MudAlert>
-}
-else
-{
-    @* no help button: the hand-built header this replaces had none *@
-    <PageHeader Compact="true" BackTooltip="false" Icon="@Icons.Material.Filled.Dvr" Title="@(_edit ? "Aktivitäts-Vorlage bearbeiten" : "Neue Aktivitäts-Vorlage")"
-                BackHref="/einstellungen?tab=vorlagen-aktivitaet" ShowHelp="false">
-        <Actions>
-            @* from 960px up in the title row as before; below, the same buttons pin to the foot of the form *@
-            <div class="d-contents noose-schmal-aus">
-                <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
-                <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
-            </div>
-        </Actions>
-    </PageHeader>
-
-    <MudPaper Class="pa-4" Elevation="2">
-        <MudStack Spacing="3">
-            <MudGrid>
-                <MudItem xs="12" md="7">
-                    <MudTextField @bind-Value="_name" Label="Name der Vorlage" Variant="Variant.Outlined" Required="true"
-                                  RequiredError="Name ist erforderlich" AutoFocus="true" />
-                </MudItem>
-                <MudItem xs="12" md="5">
-                    <MudTextField @bind-Value="_kind" Label="Standard-Art (optional)" Variant="Variant.Outlined"
-                                  Placeholder="z. B. Streife, Ermittlung" />
-                </MudItem>
-            </MudGrid>
-            <MudTextField @bind-Value="_description" Label="Beschreibung (optional)" Lines="2" Variant="Variant.Outlined" />
-            <MudGrid>
-                <MudItem xs="6">
-                    <MudSwitch @bind-Value="_isActive" Color="Color.Primary" Label="Aktiv (im Picker auswählbar)" />
-                </MudItem>
-                <MudItem xs="6">
-                    <MudNumericField @bind-Value="_sorting" Label="Sortierung" Variant="Variant.Outlined" Min="0" />
-                </MudItem>
-            </MudGrid>
-
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                <MudText Typo="Typo.body2" Class="mb-1">Verfügbare Platzhalter (beim Anlegen einer Aktivität automatisch ersetzt):</MudText>
-                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                    @foreach (var (token, description) in Placeholder.AvailablePlaceholder)
-                    {
-                        <MudTooltip Text="@description">
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">@token</MudChip>
-                        </MudTooltip>
-                    }
-                </MudStack>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    {{Name}} und {{Aktenzeichen}} stammen aus der ersten verknüpften Fraktion / Personengruppe – ohne Verknüpfung bleiben sie leer.
-                </MudText>
-            </MudAlert>
-
-            <MudText Typo="Typo.subtitle2">Vorlagen-Inhalt</MudText>
-            <RichTextEditor @ref="_editor" Value="@_contentHtml" MinHeight="360px" Ai="TextAssistContext.ActivityTemplate" Mentions="true"
-                            DraftKey='@(_edit ? $"vorlage-aktivitaet:{Id}" : "vorlage-aktivitaet:neu")' />
-            <FormActions Busy="@_saves" Class="noose-nur-schmal">
-                <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
-                <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
-            </FormActions>
-        </MudStack>
-    </MudPaper>
-}
+<TemplateForm Title="@(_edit ? "Aktivitäts-Vorlage bearbeiten" : "Neue Aktivitäts-Vorlage")" Back="@Back" Loaded="!_load" Missing="@(_edit && !_found)" Busy="_saves" Save="SaveAsync"
+              @bind-Name="_name" @bind-Description="_description" @bind-Active="_isActive" @bind-Sorting="_sorting" Note="@Note">
+    <Details>
+            <SettingsText Id="v-art" Label="Übliche Art" @bind-Value="_kind" Placeholder="Streife, Ermittlung" Hint="Freiwillig." />
+    </Details>
+    <Editor>
+        <RichTextEditor @ref="_editor" Value="@_contentHtml" MinHeight="360px" Ai="TextAssistContext.ActivityTemplate" Mentions="true"
+                        DraftKey='@(_edit ? $"vorlage-aktivitaet:{Id}" : "vorlage-aktivitaet:neu")' />
+    </Editor>
+</TemplateForm>
 
 @code {
-    [Parameter] public string? Id { get; set; }
+    private const string Back = "/einstellungen?tab=vorlagen-aktivitaet";
 
-    private RichTextEditor _editor = default!;
-    private ClaimsPrincipal _user = default!;
+    private const string? Note = "{{Name}} und {{Aktenzeichen}} stammen aus der ersten verknüpften Fraktion oder Gruppe, ohne Verknüpfung bleiben sie leer.";
+
+    [Parameter] public string? Id { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private RichTextEditor _editor = default!;
+    private ClaimsPrincipal _user = default!;
     private bool _load = true;
     private bool _edit;
     private bool _found;
@@ -104,48 +46,34 @@ else
     {
         _user = (await AuthStateTask).User;
         _edit = !string.IsNullOrEmpty(Id);
-
-        if (_edit)
+        if (_edit && await TemplateService.GetAsync(Id!) is { } template)
         {
-            var template = await TemplateService.GetAsync(Id!);
-            if (template is not null)
-            {
-                _found = true;
-                _name = template.Name;
-                _description = template.Description;
-                _kind = template.Kind;
-                _isActive = template.IsActive;
-                _sorting = template.Sorting;
-                _contentHtml = template.ContentHtml;
-            }
+            _found = true;
+            _name = template.Name;
+            _description = template.Description;
+            _kind = template.Kind;
+            _isActive = template.IsActive;
+            _sorting = template.Sorting;
+            _contentHtml = template.ContentHtml;
         }
-
         _load = false;
     }
 
+    // the form has checked the name
     private async Task SaveAsync()
     {
-        var name = _name?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            Snackbar.Add("Bitte einen Namen angeben.", Severity.Warning);
-            return;
-        }
-
         _saves = true;
         try
         {
-            var html = await _editor.GetHtmlAsync();
             var input = new ActivityTemplateInput
             {
-                Name = name,
+                Name = _name.Trim(),
                 Description = _description,
                 Kind = _kind,
-                ContentHtml = html,
+                ContentHtml = await _editor.GetHtmlAsync(),
                 IsActive = _isActive,
                 Sorting = _sorting,
             };
-
             if (_edit)
             {
                 await TemplateService.RefreshAsync(Id!, input, _user);
@@ -154,10 +82,9 @@ else
             {
                 await TemplateService.CreateAsync(input, _user);
             }
-
             await _editor.MarkSavedAsync();
             Snackbar.Add("Vorlage gespeichert.", Severity.Success);
-            Nav.NavigateTo("/einstellungen?tab=vorlagen-aktivitaet");
+            Nav.NavigateTo(Back);
         }
         catch (Exception ex)
         {
@@ -168,6 +95,4 @@ else
             _saves = false;
         }
     }
-
-    private void Cancel() => Nav.NavigateTo("/einstellungen?tab=vorlagen-aktivitaet");
 }
