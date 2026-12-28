@@ -174,8 +174,6 @@ public class ThemeColourTests
         Assert.All(ChartPalette.Hazard, c => Assert.False(Hue(c) is >= 170 and <= 260, $"{c} is blue-ish"));
     }
 
-    // ---- mirrored literals ----
-
     // ---- leftovers of the old scheme ----
 
     private static readonly string[] OldLiterals =
