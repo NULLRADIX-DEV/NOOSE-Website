@@ -502,8 +502,9 @@ public sealed class StoredTextLeakTests
     [Fact]
     public void Opening_a_section_of_the_statistics_renews_the_scope()
     {
-        Assert.Contains("<RecordSectionRail Opening=\"Rebuild\">",
-            File.ReadAllText(Path.Combine(SourceRoot(), "Components/Pages/Statistics/Statistics.razor")));
+        var page = File.ReadAllText(Path.Combine(SourceRoot(), "Components/Pages/Statistics/Statistics.razor"));
+        Assert.Matches(@"private async Task OpenPageAsync\(\)[\s\S]{0,900}await LoadAsync\(\);", page);
+        Assert.Matches(@"private async Task LoadAsync\(\)[\s\S]{0,200}ViewerScope\.From\(_user\)", page);
         var rail = File.ReadAllText(Path.Combine(SourceRoot(), "Components/Common/Shared/RecordSectionRail.razor"));
         Assert.Equal(2, Regex.Matches(rail, @"await Opening\.InvokeAsync\(\);\s+SetActive\(").Count);
     }
