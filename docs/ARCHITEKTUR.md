@@ -22,7 +22,7 @@ Bis November 2026 hieß die Behörde NOOSE. Sichtbare Texte sagen seitdem FIB un
 
 EF Core und Identity bleiben bewusst auf der Linie 9.0.x. Pomelo 9.0.0 kann nur EF Core 9, ein Upgrade auf 10.0.x würde EF Core 10 ziehen und mit Pomelo kollidieren. Die Pakete 9.0.x laufen ohne Probleme auf der Runtime von .NET 10.
 
-Quill 1.3.7 und vis-network 9.1.9 liegen selbst gehostet unter `wwwroot/lib` und werden erst bei Bedarf über JS-Interop geladen. Dasselbe gilt für die Module unter `wwwroot/js`, etwa `graph.js`, `richtext.js` oder `entwurf.js`. Global geladen wird nur `wwwroot/app.js`.
+Quill 1.3.7 liegt selbst gehostet unter `wwwroot/lib` und wird erst bei Bedarf über JS-Interop geladen. Dasselbe gilt für die Module unter `wwwroot/js`, etwa `richtext.js` oder `entwurf.js`. Global geladen wird nur `wwwroot/app.js`.
 
 Lokal läuft die App gegen MariaDB oder MySQL, etwa aus XAMPP, in Produktion gegen MariaDB 10.11 im Container. Die Engine erkennt EF über `ServerVersion.AutoDetect()` selbst.
 
