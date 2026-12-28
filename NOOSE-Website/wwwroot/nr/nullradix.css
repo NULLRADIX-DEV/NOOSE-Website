@@ -1295,7 +1295,10 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) #register .wartende span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(.nr) .folge-satz { margin-top: 1.25rem; padding-left: 1rem; border-left: 1px solid var(--near); color: var(--near); }
 :where(.nr) .folgen .schwer { border-left: 3px solid var(--near); font-weight: 560; }
+:where(.nr) .kapitel.konto { padding-bottom: 1rem; }
 :where(.nr) .konto .fakten { margin: 1.25rem 0; }
+:where(.nr) .kapitel.konto h2.klein { margin-top: 1.5rem; }
+:where(.nr) .konto .taten { margin-top: 1.25rem; }
 :where(.nr) .konto .rechte .eintrag { grid-template-columns: 7rem minmax(0, 1fr); min-height: 2rem; padding: 0.2rem 0; }
 :where(.nr) .konto .rechte .t { overflow: visible; font-family: var(--body); font-size: 0.9375rem; line-height: 1.35; white-space: normal; }
 :where(.nr) .einheiten { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }

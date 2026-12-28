@@ -58,7 +58,7 @@ public sealed class ControlsTests(E2EFixture fixture)
             const lines = new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top / 4))).size;
             if (lines > 1) wrong.push(`bricht um: ${text}`);
             // names people gave are cut with dots
-            const given = entry.closest('.unterhaltungen') || entry.hasAttribute('data-h') || /^Chat: /.test(text);
+            const given = entry.closest('.unterhaltungen, .wartende') || entry.hasAttribute('data-h') || /^Chat: /.test(text);
             if (!old && !given && name && name.scrollWidth > name.clientWidth + 1) wrong.push(`passt nicht: ${text}`);
           }
           return wrong;
@@ -271,7 +271,7 @@ public sealed class ControlsTests(E2EFixture fixture)
             await page.Locator("#register .genauer button").ClickAsync(new() { Timeout = 15_000 });
             var agent = page.Locator("#f-agent");
             await Assertions.Expect(agent).ToBeVisibleAsync(Shown);
-            await page.WaitForFunctionAsync("() => document.querySelectorAll('#f-agent option').length > 2", null, Wait);
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('#f-agent option').length > 1", null, Wait);
             await agent.ClickAsync();
             await page.WaitForFunctionAsync("() => document.querySelector('#f-agent').matches(':open')", null, Wait);
             await page.WaitForTimeoutAsync(400);

@@ -26,7 +26,7 @@ public static class WantedBoardRules
     [
         new("alle", "Alle", new()),
         .. ClassificationDisplay.All.Where(c => c != Classification.Unknown)
-            .Select(c => new FilterPreset<WantedFilter>(c.ToString(), ClassificationDisplay.Name(c), new(c.ToString()))),
+            .Select(c => new FilterPreset<WantedFilter>(c.ToString(), c == Classification.SecuredStateThreatening ? "Gesichert" : ClassificationDisplay.Name(c), new(c.ToString()))),
         new(Fugitive, "Nur Flüchtige", new(Fugitive)),
         new(Manual, "Von Hand", new(Manual)),
     ];

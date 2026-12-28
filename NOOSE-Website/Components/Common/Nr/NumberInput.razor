@@ -2,7 +2,7 @@
 @typeparam TValue
 @using System.Globalization
 
-<span class="zahl @Class">
+<span class="zahl @(Class)">
     <input class="feld" id="@Id" type="text" role="spinbutton" autocomplete="off" inputmode="@(Places == 0 ? "numeric" : "decimal")"
            aria-label="@Label" aria-valuenow="@Plain(Read(Value))" aria-valuemin="@Plain(Min)" aria-valuemax="@Plain(Max)"
            data-schritt="@Plain(Step)" data-stellen="@Places" data-leer="@(Optional ? "" : null)" disabled="@Disabled"

@@ -78,6 +78,7 @@ else
                         @if (_rights.Handle)
                         {
                             <button type="button" disabled="@_busy" @onclick="ToCaseAsync">Vorgang anlegen</button>
+                            <hr />
                             <button type="button" @onclick="DeleteAsync">Löschen</button>
                         }
                     </MoreMenu>

@@ -116,7 +116,7 @@ public sealed class OperationEvidenceScanTests
     public void Cards_OfferEditingByRight()
     {
         Assert.Matches(@"@if \(protocol\.MayEdit\)\s*\{\s*<button [^\n]*EditAsync\(protocol\)", Panel);
-        Assert.Matches(@"@if \(protocol\.MayDelete\)\s*\{\s*<button [^\n]*DeleteAsync\(protocol\)", Panel);
+        Assert.Matches(@"@if \(protocol\.MayDelete\)\s*\{\s*<hr />\s*<button [^\n]*DeleteAsync\(protocol\)", Panel);
         Assert.Matches(@"@if \(MayCreate\)\s*\{\s*<div class=""taten"">\s*<button ", Panel);
         Assert.Matches(@"@if \(EvidenceProtocolText\.MayDeposit\(p\)\)\s*\{[\s\S]*?eintrag/neu\?protokoll=\{p\.Id\}", Panel);
     }

@@ -174,7 +174,7 @@ public class AnalysisInsightTests
         {
             cells[day][hour] = count;
         }
-        return new(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], [], cells.Select(c => (IReadOnlyList<int>)c).ToList(), cells.Max(c => c.Max()));
+        return new(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], Enumerable.Range(0, 24).Select(h => $"{h:00}").ToList(), cells.Select(c => (IReadOnlyList<int>)c).ToList(), cells.Max(c => c.Max()));
     }
 
     [Fact]

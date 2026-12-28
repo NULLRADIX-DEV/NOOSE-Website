@@ -15,11 +15,11 @@
 @inject Microsoft.Extensions.Logging.ILogger<CommandPalette> Logger
 @implements IAsyncDisposable
 
-@* opened and closed by app.js *@
+@* opened and closed by app.js; a plain text field, a search field would keep the first Escape for itself *@
 <dialog id="sprung" aria-label="Alles durchsuchen" @ref="_dialog">
     <canvas aria-hidden="true"></canvas>
     <label class="visually-hidden" for="sprung-q">Suchbegriff</label>
-    <input id="sprung-q" type="search" autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
+    <input id="sprung-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
            role="combobox" aria-autocomplete="list" aria-controls="sprung-liste"
            aria-expanded="@(_found.Count > 0 ? "true" : "false")"
            aria-activedescendant="@(_at < _found.Count ? OptionId(_at) : null)"
