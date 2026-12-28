@@ -132,7 +132,7 @@ public static class TicketRows
         }
         var reaction = TicketRules.Reaction(desk.Status, desk.WaitingSince, nowUtc);
         var status = reaction == TicketReaction.Keine ? TicketStatusDisplay.Name(desk.Status)
-            : $"{TicketReactionDisplay.Name(reaction)}, {Waited(desk.WaitingSince!.Value, nowUtc)}";
+            : $"Wartet seit {Waited(desk.WaitingSince!.Value, nowUtc)}";
         facts.Add(("Bearbeiter", string.IsNullOrWhiteSpace(desk.HandlerCodename) ? "noch niemand" : desk.HandlerCodename));
         facts.Add(("Priorität", desk.PriorityIsManual ? $"{desk.Priority}, von Hand" : $"{desk.Priority}, automatisch"));
         facts.Add(("Zuletzt", MonthWords.Moment(desk.LastActivityAt)));

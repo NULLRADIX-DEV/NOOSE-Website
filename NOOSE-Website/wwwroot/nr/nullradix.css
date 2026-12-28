@@ -1172,7 +1172,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .anstehend .gesuch a:hover { text-decoration-color: var(--near); }
 :where(.nr) .anstehend .fakten { margin: 1.25rem 0; }
 :where(.nr) .anstehend p.grund { max-height: 22vh; padding-left: 1rem; border-left: 1px solid var(--mid); }
-:where(.nr) .anstehend .grund + .lead { margin-top: 1rem; }
+:where(.nr) .anstehend .grund + :is(.lead, .muted) { margin-top: 1rem; }
 :where(.nr) .anstehend .wirkung { margin-top: 0.75rem; }
 :where(.nr) .anstehend .blaettern { margin-top: 2rem; }
 :where(.nr) .blaettern .leise:disabled { opacity: 0.45; cursor: default; }
@@ -1180,8 +1180,8 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .folge-satz { margin-top: 1.25rem; padding-left: 1rem; border-left: 1px solid var(--near); color: var(--near); }
 :where(.nr) .folgen .schwer { border-left: 3px solid var(--near); font-weight: 560; }
 :where(.nr) .konto .fakten { margin: 1.25rem 0; }
-:where(.nr) .konto .rechte .eintrag { grid-template-columns: 11rem minmax(0, 1fr); min-height: 2.5rem; padding: 0.3rem 0; }
-:where(.nr) .konto .rechte .t { overflow: visible; font-family: var(--body); font-size: 1rem; line-height: 1.4; white-space: normal; }
+:where(.nr) .konto .rechte .eintrag { grid-template-columns: 7rem minmax(0, 1fr); min-height: 2rem; padding: 0.2rem 0; }
+:where(.nr) .konto .rechte .t { overflow: visible; font-family: var(--body); font-size: 0.9375rem; line-height: 1.35; white-space: normal; }
 :where(.nr) .einheiten { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 :where(.nr) .einheiten .leise:disabled { opacity: 0.45; cursor: default; }
 /* bringing back stands on the row itself */
