@@ -19,24 +19,40 @@
                 <span class="ich-name">@DisplayName(auth.User)</span>
             </summary>
             <div id="ich">
-                <span>@DisplayName(auth.User)</span>
-                <span>@RankRow(auth.User)</span>
-                <span>Federal Investigation Bureau</span>
+                <p class="ich-wer">
+                    <span class="kopfbild" aria-hidden="true">
+                        @if (AvatarUrl is not null)
+                        {
+                            <img src="@AvatarUrl" alt="" />
+                        }
+                        else
+                        {
+                            @Initial(DisplayName(auth.User))
+                        }
+                    </span>
+                    <b>@DisplayName(auth.User)</b>
+                    <small>@RankRow(auth.User)</small>
+                </p>
+                <h3>Meine Seiten</h3>
                 @if (IsPartner)
                 {
                     <a href="/profil">Mein Profil</a>
                 }
                 <NavEntryMenu Area="NavArea.Ich" />
+                <h3>Einstellen</h3>
                 <button type="button" @onclick="OnCustomize">Navigation anpassen</button>
-                <a href="/"><img src="@(HasLogo ? "/system/logo" : "FibIcon-128.png")" alt="" />Öffentliche Seite</a>
-                <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
-                <a href="/datenschutz">Datenschutz</a>
-                <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>
-                <form method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
-                    <AntiforgeryToken />
-                    <button type="submit">Abmelden</button>
-                </form>
+                <h3>Behörde</h3>
+                <a href="/">Öffentliche Seite<img src="@(HasLogo ? "/system/logo" : "FibIcon-128.png")" alt="" /></a>
+                <p class="ich-recht">
+                    <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
+                    <a href="/datenschutz">Datenschutz</a>
+                    <a href="/nutzungsbedingungen">Nutzung</a>
+                </p>
+                <button type="submit" form="abmelden" class="ich-ende">Abmelden</button>
             </div>
+            <form id="abmelden" method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
+                <AntiforgeryToken />
+            </form>
         </details>
     </Authorized>
 </AuthorizeView>

@@ -1,36 +1,9 @@
-@* The overview of a file: name, one sentence, facts, what presses, the actions and its chapters. *@
+@* The overview of a file, its chapters as topics. *@
 @using NOOSE_Website.Models.Records
 
-<div data-geladen="@(Loaded ? "true" : "false")">
-    <Chapter View="@(new ChapterView("ueberblick", "Überblick", Scene: View.Scene))" Number="0" Start="true">
-        <h1 class="anker">@Name</h1>
-        <p class="alias">@View.Alias</p>
-        @if (View.Summary is { } summary)
-        {
-            <p class="kern">@summary</p>
-        }
-        @Notices
-        <FactGrid Facts="View.Facts" />
-        @if (Urgent is { Count: > 0 } urgent)
-        {
-            <UrgentList Items="urgent" />
-        }
-        @Actions
-        @if (NothingReleased)
-        {
-            <p class="lead muted">Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.</p>
-        }
-    </Chapter>
-
-    @for (var i = 0; i < Chapters.Count; i++)
-    {
-        var chapter = Chapters[i];
-        <Chapter @key="chapter.Key" Number="i + 1"
-                 View="@(new ChapterView(chapter.Key, chapter.Name, chapter.Heading, chapter.Scene))">
-            <ChapterEntries Entries="chapter.Entries" Lead="@chapter.Lead" Empty="@chapter.Empty" Links="chapter.Links" />
-        </Chapter>
-    }
-</div>
+<RecordOverview Name="@Name" Summary="@View.Summary" Facts="OverviewTopics.Split(View.Facts).Head" Scene="View.Scene"
+                Topics="@(NothingReleased ? [] : FileTopics.For(View, Chapters, Urgent, Loaded))" Loaded="Loaded"
+                NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
 @code {
     [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;

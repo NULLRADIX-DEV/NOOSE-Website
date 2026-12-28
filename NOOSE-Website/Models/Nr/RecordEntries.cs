@@ -82,6 +82,16 @@ public static class RecordEntries
             .ToList();
     }
 
+    /// <summary>The newest events for an overview: the kind at the end of the line, who did it on the stage.</summary>
+    public static List<EntryView> Recent(IReadOnlyList<TimelineEntry> entries, int take = OverviewTopics.RowLimit)
+        => Timeline(entries, take)
+            .Select((e, i) => e with
+            {
+                Sub = TimelineCategoryDisplay.Name(entries[i].Category),
+                More = OverviewTopics.Sentences(e.More, entries[i].ActorName),
+            })
+            .ToList();
+
     /// <summary>The path of a short list at one of its knots; none for a long one.</summary>
     public static Scene? Path(IReadOnlyList<string> dates, int current)
         => dates.Count > PathLimit ? null : Scenes.Scenes.Timeline(dates, current, still: false);

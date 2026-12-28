@@ -51,21 +51,10 @@ public sealed class OperationRecordTests(E2EFixture fixture)
         try
         {
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(Raid);
-            var order = await page.EvaluateAsync<string[]>("""
-                () => [...document.querySelectorAll('#inhalt h1, #inhalt .alias, #inhalt .kern, #inhalt .fakten, #inhalt .taten, #inhalt .kapitel[id]')]
-                  .map(e => e.id || e.className || e.tagName.toLowerCase())
-                """);
-            Assert.Equal(
-                [
-                    "kapitel-ueberblick", "anker", "alias", "kern", "fakten", "taten", "kapitel-ablauf", "kapitel-beteiligte",
-                    "kapitel-beweise", "kapitel-ergebnis",
-                ],
-                order);
-            await Assertions.Expect(page.Locator("#inhalt .fakten dt"))
-                .ToHaveTextAsync(new[] { "Status", "Beginn", "Ende", "Ort", "Leitung", "Freigabe", "Einstufung", "Geändert" });
-            await Assertions.Expect(page.Locator("#kapitel-beweise")).ToContainTextAsync("Protokoll 1");
+            await Assertions.Expect(page.Locator("#inhalt .fakten dt")).ToHaveTextAsync(new[] { "Status", "Beginn", "Leitung" });
+            await OverviewWalk.CheckAsync(page, ["Zuletzt passiert", "Zu tun", "Beteiligte", "Beweise", "Eckdaten"],
+                name => KeepAsync(page, name));
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            await KeepAsync(page, "ueberblick");
         }
         finally
         {

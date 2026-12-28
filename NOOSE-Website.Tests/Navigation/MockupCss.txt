@@ -175,6 +175,30 @@ h1.mittel { margin-bottom: 1.25rem; }
 .eintrag .mehr { margin-top: 0.25rem; }
 .vorschlag { margin-top: 1.75rem; }
 
+/* the overview of a record: one screen, one topic at a time */
+.sichten { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 2rem 0 0.25rem; }
+.sichten button { text-align: left; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font: 500 1.0625rem/1.2 var(--display); transition: color var(--fast) var(--ease); }
+.sichten [data-name]::after { content: attr(data-name); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 740; }
+.sichten button:hover, .sichten [aria-selected="true"] { color: var(--near); }
+.sichten [aria-selected="true"] span { font-weight: 740; }
+.sichten b { margin-left: 0.5rem; padding: 0 0.5rem; font: 600 0.8125rem/1.5 var(--body); }
+.knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: center; min-height: 3.125rem; padding: 0; }
+.knapp .d { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.knapp .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knapp .m { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+.taten .ganz { margin-left: auto; }
+.start:has(.sichten) { padding-bottom: 0; }
+main:has(.sichten) { padding-bottom: 4.5rem; }
+/* low windows: the same screen, closer together */
+@media (max-height: 53rem) {
+    .start:has(.sichten) h1 { font-size: 3.25rem; }
+    .start:has(.sichten) .kern { font-size: 1.125rem; }
+    .start:has(.sichten) .fakten { margin: 1rem 0; }
+    .start .sichten, .start:has(.sichten) .taten { margin-top: 1rem; }
+    .knapp .eintrag { min-height: 2.625rem; }
+}
+#vorschau .dazu { max-width: 34rem; margin-top: 0.5rem; color: var(--muted); font: 400 1rem/1.5 var(--body); letter-spacing: 0; }
+
 /* ---------- Eingaben ---------- */
 .feld { width: 100%; min-height: 3rem; padding: 0 1rem; border: 1px solid var(--far); border-radius: 6px; background: var(--surface); transition: border-color var(--fast) var(--ease); }
 .feld:hover, .feld:focus { border-color: var(--near); }
@@ -226,6 +250,19 @@ dialog .arten, .kapitel form > .arten { margin-top: 1.25rem; }
 .leiste > :is(a, button), .leiste summary, .kopf-rechts summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.9063rem; line-height: 1.2; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 .leiste > :is(a, button):hover, .leiste summary:hover, .kopf-rechts summary:hover, .menu[open] summary { color: var(--near); }
 .leiste .menu div { max-height: 70vh; overflow-y: auto; }
+/* wer man ist, wohin es geht und was etwas auslöst, sieht verschieden aus */
+#ich { padding: 1.25rem 0.75rem 0.75rem; }
+#ich .ich-wer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 0.875rem; margin-bottom: 0.25rem; padding: 0 0.75rem; }
+#ich .ich-wer .kopfbild { grid-row: span 2; width: 3rem; height: 3rem; margin: 0; font-size: 1.25rem; }
+#ich .ich-wer b { font: 640 1.25rem/1.2 var(--display); letter-spacing: -0.015em; color: var(--near); }
+#ich small { color: var(--muted); font-size: 0.875rem; }
+#ich h3 { min-height: 0; margin-top: 1rem; padding: 0 0.75rem 0.25rem; font: 600 0.7rem/1.4 var(--label); letter-spacing: 0.2em; text-transform: uppercase; color: var(--mid); }
+#ich > a, #ich > button { justify-content: space-between; min-height: 2.5rem; padding: 0 0.75rem; border-radius: 8px; color: var(--near); font-weight: 500; }
+#ich > a:hover, #ich > button:hover { background: color-mix(in oklab, var(--near) 9%, transparent); }
+#ich .ich-recht { display: flex; gap: 0.25rem 1.125rem; padding: 0 0.75rem; }
+#ich .ich-recht a { color: var(--muted); font-size: 0.875rem; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+#ich .ich-recht a:hover { color: var(--near); }
+#ich > .ich-ende { justify-content: center; margin-top: 0.75rem; border: 1px solid var(--far); border-radius: 40px; }
 .menu.runter div { top: calc(100% + 0.25rem); right: 0; bottom: auto; left: auto; width: 20rem; max-height: 70vh; overflow-y: auto; }
 .nur-handy { display: none !important; }
 #ruhe { position: fixed; z-index: 21; top: calc(var(--head) + 0.25rem); right: var(--edge); min-height: 2.75rem; padding: 0 1.25rem; border: 1px solid var(--near); border-radius: 40px; background: var(--void); }
@@ -312,6 +349,9 @@ button.lab { border: 0; cursor: pointer; }
 
 /* ---------- Handy: Bild oben, Verzeichnis auf Knopfdruck ---------- */
 @media (max-width: 56rem) {
+    .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); padding: 0.5rem 0; }
+    .knapp .m { grid-column: 2; max-width: none; text-align: left; white-space: normal; }
+    .taten .ganz { width: 100%; margin-left: 0; }
     :root { --edge: 1.25rem; --fuss: 3.75rem; --bild: min(290px, 34vh); }
     html { scroll-padding-top: calc(var(--head) + var(--bild)); }
     .kopf { grid-template-columns: 1fr auto; padding-block: 0.4rem; }

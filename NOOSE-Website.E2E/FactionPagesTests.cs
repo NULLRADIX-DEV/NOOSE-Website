@@ -105,20 +105,10 @@ public sealed class FactionPagesTests(E2EFixture fixture)
         try
         {
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(Gang);
-            var order = await page.EvaluateAsync<string[]>("""
-                () => [...document.querySelectorAll('#inhalt h1, #inhalt .alias, #inhalt .kern, #inhalt .fakten, #inhalt .taten, #inhalt .kapitel[id]')]
-                  .map(e => e.id || e.className || e.tagName.toLowerCase())
-                """);
-            Assert.Equal(
-                [
-                    "kapitel-ueberblick", "anker", "alias", "kern", "fakten", "taten", "kapitel-mitglieder", "kapitel-beziehungen",
-                    "kapitel-unterlagen", "kapitel-verlauf", "kapitel-profil",
-                ],
-                order);
             await Assertions.Expect(page.Locator("#inhalt .fakten dt").First).ToHaveTextAsync("Gefährdung");
-            await Assertions.Expect(page.Locator("#kapitel-mitglieder")).ToContainTextAsync("Carlos Rodriguez");
+            await OverviewWalk.CheckAsync(page, ["Zuletzt passiert", "Zu tun", "Mitglieder", "Umfeld", "Unterlagen", "Steckbrief"],
+                name => KeepAsync(page, name));
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            await KeepAsync(page, "ueberblick");
         }
         finally
         {

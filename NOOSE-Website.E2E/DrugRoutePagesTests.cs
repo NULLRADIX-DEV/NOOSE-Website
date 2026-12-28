@@ -20,7 +20,7 @@ public sealed class DrugRoutePagesTests(E2EFixture fixture)
         ])
     {
         Siblings = null,
-        Chapters = ["weg", "aktivitaet", "leute", "verknuepfungen", "verlauf", "profil"],
+        Topics = ["Zuletzt passiert", "Zu tun", "Weg", "Sichtungen", "Umfeld", "Eckdaten"],
         FirstFact = "Ware",
         Groups = ["Akte", "Route", "Struktur", "Verlauf"],
         HoverRow = 0,

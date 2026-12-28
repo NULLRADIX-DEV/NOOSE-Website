@@ -52,17 +52,9 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator(Name)).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator(Name)).ToContainTextAsync("Vinnie Moretti");
 
-            var order = await page.EvaluateAsync<string[]>("""
-                () => [...document.querySelectorAll('#inhalt h1, #inhalt .alias, #inhalt .kern, #inhalt .fakten, #inhalt .taten, #inhalt .kapitel[id]')]
-                  .map(e => e.id || e.className || e.tagName.toLowerCase())
-                """);
-            Assert.Equal(
-                [
-                    "kapitel-ueberblick", "anker", "alias", "kern", "fakten", "taten", "kapitel-steckbrief", "kapitel-gefahr",
-                    "kapitel-umfeld", "kapitel-orte", "kapitel-verlauf", "kapitel-unterlagen",
-                ],
-                order);
-            Assert.InRange(await page.Locator("#inhalt .fakten > div").CountAsync(), 1, 9);
+            await OverviewWalk.CheckAsync(page, ["Zuletzt passiert", "Zu tun", "Umfeld", "Unterlagen", "Steckbrief"],
+                name => KeepAsync(page, name));
+            await OverviewWalk.TopicsAsync(page);
         }
         finally
         {
@@ -103,8 +95,10 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         var (page, path) = await OpenAsync();
         try
         {
+            // the overview scrolls in a low window only
+            await page.SetViewportSizeAsync(1440, 480);
             await page.EvaluateAsync("() => window.scrollTo({ top: 1500, behavior: 'instant' })");
-            await page.WaitForFunctionAsync("() => window.scrollY > 400", null, Wait);
+            await page.WaitForFunctionAsync("() => window.scrollY > 100", null, Wait);
 
             await page.Locator($"#register a[href='{path}?tab=fotos']").ClickAsync();
 

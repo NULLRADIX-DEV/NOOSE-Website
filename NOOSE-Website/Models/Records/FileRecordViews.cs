@@ -20,7 +20,7 @@ public sealed record FileView(Scene Scene, string Alias, string? Summary, IReadO
 public static class FileRecordEntries
 {
     /// <summary>Entries a chapter lists before the rest is only named.</summary>
-    public const int ChapterLimit = 8;
+    public const int ChapterLimit = OverviewTopics.RowLimit;
 
     /// <summary>A chapter's entries; a failed load shows none instead of loading for ever.</summary>
     public static IReadOnlyList<EntryView>? Settled(IReadOnlyList<EntryView>? entries, bool failed)

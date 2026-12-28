@@ -171,6 +171,30 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 :where(.nr) .eintrag .mehr { margin-top: 0.25rem; }
 :where(.nr) .vorschlag { margin-top: 1.75rem; }
 
+/* the overview of a record: one screen, one topic at a time */
+:where(.nr) .sichten { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 2rem 0 0.25rem; }
+:where(.nr) .sichten button { text-align: left; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font: 500 1.0625rem/1.2 var(--display); transition: color var(--fast) var(--ease); }
+:where(.nr) .sichten [data-name]::after { content: attr(data-name); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 740; }
+:where(.nr) .sichten button:hover, :where(.nr) .sichten [aria-selected="true"] { color: var(--near); }
+:where(.nr) .sichten [aria-selected="true"] span { font-weight: 740; }
+:where(.nr) .sichten b { margin-left: 0.5rem; padding: 0 0.5rem; font: 600 0.8125rem/1.5 var(--body); }
+:where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: center; min-height: 3.125rem; padding: 0; }
+:where(.nr) .knapp .d { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+:where(.nr) .knapp .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.nr) .knapp .m { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+:where(.nr) .taten .ganz { margin-left: auto; }
+:where(.nr) .start:has(.sichten) { padding-bottom: 0; }
+:where(.nr) main:has(.sichten) { padding-bottom: 4.5rem; }
+/* low windows: the same screen, closer together */
+@media (max-height: 53rem) {
+    :where(.nr) .start:has(.sichten) h1 { font-size: 3.25rem; }
+    :where(.nr) .start:has(.sichten) .kern { font-size: 1.125rem; }
+    :where(.nr) .start:has(.sichten) .fakten { margin: 1rem 0; }
+    :where(.nr) .start .sichten, :where(.nr) .start:has(.sichten) .taten { margin-top: 1rem; }
+    :where(.nr) .knapp .eintrag { min-height: 2.625rem; }
+}
+:where(.nr) #vorschau .dazu { max-width: 34rem; margin-top: 0.5rem; color: var(--muted); font: 400 1rem/1.5 var(--body); letter-spacing: 0; }
+
 /* ---------- inputs ---------- */
 :where(.nr) .feld { width: 100%; min-height: 3rem; padding: 0 1rem; border: 1px solid var(--far); border-radius: 6px; background: var(--surface); transition: border-color var(--fast) var(--ease); }
 :where(.nr) .feld:hover, :where(.nr) .feld:focus { border-color: var(--near); }
@@ -222,6 +246,19 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 :where(.nr) .leiste > :is(a, button), :where(.nr) .leiste summary, :where(.nr) .kopf-rechts summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.9063rem; line-height: 1.2; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 :where(.nr) .leiste > :is(a, button):hover, :where(.nr) .leiste summary:hover, :where(.nr) .kopf-rechts summary:hover, :where(.nr) .menu[open] summary { color: var(--near); }
 :where(.nr) .leiste .menu div { max-height: 70vh; overflow-y: auto; }
+/* wer man ist, wohin es geht und was etwas auslöst, sieht verschieden aus */
+:where(.nr) #ich { padding: 1.25rem 0.75rem 0.75rem; }
+:where(.nr) #ich .ich-wer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 0.875rem; margin-bottom: 0.25rem; padding: 0 0.75rem; }
+:where(.nr) #ich .ich-wer .kopfbild { grid-row: span 2; width: 3rem; height: 3rem; margin: 0; font-size: 1.25rem; }
+:where(.nr) #ich .ich-wer b { font: 640 1.25rem/1.2 var(--display); letter-spacing: -0.015em; color: var(--near); }
+:where(.nr) #ich small { color: var(--muted); font-size: 0.875rem; }
+:where(.nr) #ich h3 { min-height: 0; margin-top: 1rem; padding: 0 0.75rem 0.25rem; font: 600 0.7rem/1.4 var(--label); letter-spacing: 0.2em; text-transform: uppercase; color: var(--mid); }
+:where(.nr) #ich > a, :where(.nr) #ich > button { justify-content: space-between; min-height: 2.5rem; padding: 0 0.75rem; border-radius: 8px; color: var(--near); font-weight: 500; }
+:where(.nr) #ich > a:hover, :where(.nr) #ich > button:hover { background: color-mix(in oklab, var(--near) 9%, transparent); }
+:where(.nr) #ich .ich-recht { display: flex; gap: 0.25rem 1.125rem; padding: 0 0.75rem; }
+:where(.nr) #ich .ich-recht a { color: var(--muted); font-size: 0.875rem; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) #ich .ich-recht a:hover { color: var(--near); }
+:where(.nr) #ich > .ich-ende { justify-content: center; margin-top: 0.75rem; border: 1px solid var(--far); border-radius: 40px; }
 :where(.nr) .menu.runter div { top: calc(100% + 0.25rem); right: 0; bottom: auto; left: auto; width: 20rem; max-height: 70vh; overflow-y: auto; }
 :where(.nr) .nur-handy { display: none !important; }
 :where(.nr) #ruhe { position: fixed; z-index: 21; top: calc(var(--head) + 0.25rem); right: var(--edge); min-height: 2.75rem; padding: 0 1.25rem; border: 1px solid var(--near); border-radius: 40px; background: var(--void); }
@@ -308,6 +345,9 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 
 /* ---------- phone ---------- */
 @media (max-width: 56rem) {
+    :where(.nr) .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); padding: 0.5rem 0; }
+    :where(.nr) .knapp .m { grid-column: 2; max-width: none; text-align: left; white-space: normal; }
+    :where(.nr) .taten .ganz { width: 100%; margin-left: 0; }
     html:has(.nr) { --edge: 1.25rem; --fuss: 3.75rem; --bild: min(290px, 34vh); }
     html:has(.nr) { scroll-padding-top: calc(var(--head) + var(--bild)); }
     :where(.nr) .kopf { grid-template-columns: 1fr auto; padding-block: 0.4rem; }
@@ -411,6 +451,15 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
 /* a long name around the network ends in dots until it is chosen */
 :where(.nr) .lab.neben:not(.aktiv) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 :where(.nr) .lab.neben.aktiv { width: max-content; max-width: min(20rem, 100% - 1rem); white-space: normal; }
+/* the lines of an overview: a mark in front, long words break inside their column */
+:where(.nr) .knapp .d { min-width: 0; hyphens: auto; overflow-wrap: anywhere; line-height: 1.25; }
+:where(.nr) .knapp .d.alarm { justify-self: start; padding: 0.15rem 0.6rem; color: var(--void); }
+:where(.nr) .start .taten .taten { margin-top: 0; }
+:where(.nr) .start .taten:not(:has(> *)) { display: none; }
+/* two more lines of the profile where the window is high enough */
+@media (min-width: 56.0625rem) and (max-height: 60rem) { :where(.nr) .knapp li:nth-child(n+6) { display: none; } }
+/* logout posts a form that stands beside the menu */
+:where(.nr) .menu.runter > form { display: none; }
 /* a notice under the one sentence of a record */
 :where(.nr) .kern + .lead { margin-top: 0.75rem; }
 /* an open area shows its counts inside */
@@ -421,6 +470,8 @@ html:has(.nr) body { background: none; }
 /* account, help and notices menus */
 :where(.nr) .kopfbild img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 :where(.nr) .menu div img { height: 1.25rem; margin-right: 0.6rem; }
+:where(.nr) #ich img { margin-right: 0; }
+:where(.nr) #ich .kopfbild img { height: 100%; }
 :where(.nr) .menu div > span { color: var(--mid); font-size: 0.8125rem; }
 :where(.nr) .menu div b, :where(.nr) .leiste summary b { margin-left: 0.4rem; color: var(--near); font-weight: 600; }
 :where(.nr) .menu form button { width: 100%; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); text-align: left; }

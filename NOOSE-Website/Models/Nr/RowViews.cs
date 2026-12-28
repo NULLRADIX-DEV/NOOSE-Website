@@ -26,7 +26,8 @@ public sealed record LevelView(string Word, int Filled, int Of = 4, bool Urgent 
 }
 
 /// <summary>What the chosen row shows below the picture; plain text only.</summary>
-public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(string Label, string Value)> Facts)
+/// <param name="More">Text under the summary.</param>
+public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(string Label, string Value)> Facts, string? More = null)
 {
     /// <summary>Facts the preview has room for.</summary>
     public const int FactLimit = 3;
@@ -46,9 +47,10 @@ public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(s
             .ToList();
         var summary = string.IsNullOrWhiteSpace(Summary) ? null : Summary;
         var hint = string.IsNullOrWhiteSpace(Hint) ? null : Hint;
-        return summary is null && hint is null && facts.Count == 0
+        var more = string.IsNullOrWhiteSpace(More) ? null : More;
+        return summary is null && more is null && hint is null && facts.Count == 0
             ? null
-            : JsonSerializer.Serialize(new { summary, hint, facts }, Json);
+            : JsonSerializer.Serialize(new { summary, more, hint, facts }, Json);
     }
 }
 

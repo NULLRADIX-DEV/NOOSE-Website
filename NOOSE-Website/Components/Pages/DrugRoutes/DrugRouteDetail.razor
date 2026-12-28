@@ -116,39 +116,30 @@
             var lead = seen is { Count: > 0 }
                 ? $"In den letzten {RouteEntries.SightingDays} Tagen {(seen.Count == 1 ? "eine Sichtung" : $"{seen.Count} Sichtungen")}, im Schnitt {seen.Average(s => s.PersonCount):0.#} Personen."
                 : null;
-            chapters.Add(new FileChapter("aktivitaet", "Aktivität", "Was ist auf der Route los?", Scenes.Figure("auge"),
+            chapters.Add(new FileChapter("aktivitaet", "Sichtungen", "Was ist auf der Route los?", Scenes.Figure("auge"),
                 seen is null ? null : RouteEntries.Sightings(seen, 5),
                 data.Failed.Contains("sightings") ? "Die Sichtungen ließen sich nicht laden."
                     : $"Keine Sichtung in den letzten {RouteEntries.SightingDays} Tagen.",
                 Only(links, "Route", RouteSections.Activity, 0, "Sichtungen"), lead));
         }
-        if (Shows(RouteSections.People))
+        if (Shows(RouteSections.People) || Shows(RouteSections.Links))
         {
-            var people = picture.People;
-            chapters.Add(new FileChapter("leute", "Leute", "Wer gehört dazu?", Scenes.Figure("gruppe"),
-                people is null ? null : RouteEntries.People(people, FileRecordEntries.ChapterLimit),
-                "Noch keine Person erfasst.",
-                Only(links, "Route", RouteSections.People, people?.Count ?? 0, "Personen")));
-        }
-        if (picture.Photos.Count > 0)
-        {
-            chapters.Add(new FileChapter("bilder", "Beweisbilder", "Was ist belegt?", picture.Image,
-                OrgEntries.Photos(picture.Photos.Take(FileRecordEntries.ChapterLimit).ToList(), nameof(DrugRoute)), "Noch kein Beweisbild.",
-                Only(links, "Route", RouteSections.Stations, 0, "Beweisbilder")));
-        }
-        if (Shows(RouteSections.Links))
-        {
-            var linked = picture.Links;
-            chapters.Add(new FileChapter("verknuepfungen", "Verknüpfungen", "Womit hängt die Route zusammen?",
-                linked is { Count: > 0 } ? FileRecordEntries.Web(linked, -1) : Scenes.Figure("knoten"),
-                FileRecordEntries.Settled(linked is null ? null : FileRecordEntries.Links(linked, FileRecordEntries.ChapterLimit),
-                    data.Failed.Contains("links")),
-                data.Failed.Contains("links") ? "Die Verknüpfungen ließen sich nicht laden." : "Noch nichts verknüpft.",
-                FileRecordEntries.Group(links, "Struktur")));
+            var linked = Shows(RouteSections.Links) ? picture.Links : [];
+            var people = Shows(RouteSections.People) ? picture.People : [];
+            var failed = data.Failed.Contains("links");
+            var known = people is null ? null : RouteEntries.People(people, FileRecordEntries.ChapterLimit);
+            var records = FileRecordEntries.Settled(linked is null ? null : FileRecordEntries.Links(linked, FileRecordEntries.ChapterLimit), failed);
+            var way = people is { Count: > 0 } || !Shows(RouteSections.Links)
+                ? Only(links, "Route", RouteSections.People, people?.Count ?? 0, "Personen")
+                : FileRecordEntries.Group(links, "Struktur");
+            chapters.Add(new FileChapter("umfeld", "Umfeld", "Wer und was gehört dazu?",
+                linked is { Count: > 0 } ? FileRecordEntries.Web(linked, -1) : Scenes.Figure("gruppe"),
+                known is null || records is null ? null : [.. known, .. records],
+                failed ? "Die Verknüpfungen ließen sich nicht laden." : "Noch niemand erfasst und nichts verknüpft.", way));
         }
         if (Shows(OrgSections.Timeline))
         {
-            var course = data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, FileRecordEntries.ChapterLimit) : null;
+            var course = data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null;
             chapters.Add(new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?",
                 course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), course, "Noch nichts passiert.",
                 FileRecordEntries.Group(links, "Verlauf")));

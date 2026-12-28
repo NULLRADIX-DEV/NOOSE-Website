@@ -65,7 +65,7 @@ public sealed class PersonPicture
 public static class PersonEntries
 {
     /// <summary>Entries a chapter lists before the rest is only named.</summary>
-    public const int ChapterLimit = 8;
+    public const int ChapterLimit = OverviewTopics.RowLimit;
 
     /// <summary>Contacts, pins and parts one picture draws at most.</summary>
     public const int DrawnLimit = RecordEntries.DrawnLimit;

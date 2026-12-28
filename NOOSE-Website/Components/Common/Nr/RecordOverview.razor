@@ -1,0 +1,147 @@
+@* The overview of a record on one screen: name, one sentence, three facts and one topic at a time. *@
+@using Microsoft.JSInterop
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@{
+    var topic = Topics.FirstOrDefault(t => t.Key == _chosen) ?? Topics.FirstOrDefault();
+    var rows = topic?.Entries?.Take(OverviewTopics.Limit(topic.Key)).Select(e => (Entry: e, Row: OverviewTopics.Row(e))).ToList();
+}
+
+<div data-geladen="@(Loaded ? "true" : "false")">
+    <Chapter View="@(new ChapterView("ueberblick", "Überblick", Scene: topic?.Scene ?? Scene))" Number="0" Start="true"
+             Preview="@(topic is { Latest: true } && rows is { Count: > 0 } ? rows[0].Row.Preview : null)">
+        <h1 class="anker">@Name</h1>
+        @if (!string.IsNullOrWhiteSpace(Summary))
+        {
+            <p class="kern">@Summary</p>
+        }
+        @Notices
+        <FactGrid Facts="Facts" Contents="Contents" />
+        @if (NothingReleased)
+        {
+            <p class="lead muted">Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.</p>
+        }
+        @if (topic is not null)
+        {
+            <div class="sichten" role="tablist" aria-label="Überblick" @onkeydown="StepAsync">
+                @foreach (var choice in Topics)
+                {
+                    <button type="button" role="tab" id="@($"sicht-{choice.Key}")" aria-controls="sicht" aria-selected="@(choice == topic ? "true" : "false")"
+                            @key="choice.Key" @ref="_tabs[choice.Key]" @onclick="() => ChooseAsync(choice.Key)">
+                        <span data-name="@choice.Name">@choice.Name</span>
+                        @if (choice.Pressing > 0)
+                        {
+                            <b class="alarm">@choice.Pressing<span class="visually-hidden"> dringend</span></b>
+                        }
+                    </button>
+                }
+            </div>
+            <div role="tabpanel" id="sicht" aria-labelledby="@($"sicht-{topic.Key}")">
+                @if (!string.IsNullOrWhiteSpace(topic.Lead))
+                {
+                    <p class="lead">@topic.Lead</p>
+                }
+                @if (rows is null)
+                {
+                    <BlankLines Count="4" />
+                }
+                else if (rows.Count > 0)
+                {
+                    <ul class="eintraege knapp" @key="topic.Key">
+                        @for (var i = 0; i < rows.Count; i++)
+                        {
+                            var (entry, row) = rows[i];
+                            <Entry Item="@(entry with { Scene = entry.Scene ?? topic.Scene })" Index="i" Preview="row.Preview"
+                                   Body="@Line(entry, row, topic.Key)" />
+                        }
+                    </ul>
+                }
+                else if (topic.Empty.Length > 0)
+                {
+                    <p class="lead muted">@topic.Empty</p>
+                }
+            </div>
+        }
+        <div class="taten">
+            @Actions
+            @if (topic?.Way is { } way)
+            {
+                <a class="leise ganz" href="@way.Href">@OverviewTopics.WayWords(way)</a>
+            }
+        </div>
+    </Chapter>
+</div>
+
+@code {
+    private const string Address = "thema";
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public string? Summary { get; set; }
+
+    /// <summary>The facts under the sentence, see <see cref="OverviewTopics.Split"/>.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>The topics in page order; the first one is open.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<OverviewTopic> Topics { get; set; } = [];
+
+    /// <summary>The picture of a record without topics.</summary>
+    [Parameter, EditorRequired] public Scene Scene { get; set; } = default!;
+
+    /// <summary>Own content in place of a fact's value, by its label.</summary>
+    [Parameter] public IReadOnlyDictionary<string, RenderFragment>? Contents { get; set; }
+
+    /// <summary>True once everything the overview shows has arrived.</summary>
+    [Parameter] public bool Loaded { get; set; }
+
+    /// <summary>True for a partner whose unit sees no section of this record.</summary>
+    [Parameter] public bool NothingReleased { get; set; }
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _tabs = new(StringComparer.Ordinal);
+    private string? _chosen;
+
+    // the way back from a section opens the same topic
+    protected override void OnInitialized() => _chosen = QueryState.Read(Nav, Address);
+
+    private Task ChooseAsync(string key)
+    {
+        _chosen = key;
+        return QueryState.WriteAsync(JS, Nav, (Address, Topics.Count > 0 && Topics[0].Key == key ? null : key));
+    }
+
+    private async Task StepAsync(KeyboardEventArgs args)
+    {
+        var by = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (by == 0 || Topics.Count < 2)
+        {
+            return;
+        }
+        var at = Math.Max(0, Topics.ToList().FindIndex(t => t.Key == _chosen));
+        var next = Topics[(at + by + Topics.Count) % Topics.Count].Key;
+        await ChooseAsync(next);
+        if (_tabs.TryGetValue(next, out var tab))
+        {
+            await tab.FocusAsync();
+        }
+    }
+
+    private RenderFragment Line(EntryView entry, OverviewRow row, string topic) => __builder =>
+    {
+        <span class="d @(entry.Urgent && row.Side is not null ? "alarm" : null)">@row.Side</span>
+        @if (topic == OverviewTopics.Profile && entry.Meta is { } label && Contents is not null && Contents.TryGetValue(label, out var content))
+        {
+            <span class="t">@content</span>
+        }
+        else
+        {
+            <span class="t">@row.Title</span>
+        }
+        <span class="m">@row.End</span>
+    };
+}

@@ -1,86 +1,11 @@
-@* The overview of an operation: name, one sentence, facts, what presses, the actions and its four chapters. *@
+@* The overview of an operation. *@
 
-<div data-geladen="@(Loaded ? "true" : "false")">
-    <Chapter View="@(new ChapterView("ueberblick", "Überblick", Scene: Picture.Figure))" Number="0" Start="true">
-        <h1 class="anker">@Operation.Title</h1>
-        <p class="alias">@Alias</p>
-        @if (Picture.Summary is { } summary)
-        {
-            <p class="kern">@summary</p>
-        }
-        @Notices
-        <FactGrid Facts="Facts" />
-        @if (Data.Urgent is { Count: > 0 } urgent)
-        {
-            <UrgentList Items="urgent" />
-        }
-        @Actions
-        @if (NothingReleased)
-        {
-            <p class="lead muted">Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.</p>
-        }
-    </Chapter>
-
-    @if (ShowsCourse)
-    {
-        var course = Course;
-        <Chapter View="@(View("ablauf", "Ablauf", CourseQuestion, course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift")))" Number="1">
-            <ChapterEntries Entries="course" Lead="@Picture.Course" Empty="@(Data.Failed.Contains(CourseKey) ? "Die Meldungen ließen sich nicht laden." : "Noch keine Meldung.")"
-                            Links="@(Group("Ablauf", (OperationSections.Log, Data.Log?.Count ?? 0, "Meldungen")))" />
-        </Chapter>
-    }
-    @if (Shows(OperationSections.Agents) || Shows(OperationSections.Involved))
-    {
-        var agents = Agents;
-        var involved = Involved;
-        <Chapter View="@(View("beteiligte", "Beteiligte", "Wer ist dabei?", Scenes.Figure("gruppe")))" Number="2">
-            @if (agents is null || involved is null)
-            {
-                <BlankLines Count="3" />
-            }
-            else
-            {
-                @if (Shows(OperationSections.Agents))
-                {
-                    <EntryList Items="agents" Empty="Noch niemand zugeteilt." />
-                }
-                @if (Shows(OperationSections.Involved))
-                {
-                    @if (Shows(OperationSections.Agents))
-                    {
-                        <h3 class="klein">Um wen geht es?</h3>
-                    }
-                    <EntryList Items="involved" From="agents.Count" Empty="Noch niemand verknüpft." />
-                }
-            }
-            <p class="weiter">
-                @foreach (var link in Group("Beteiligte", (OperationSections.Agents, Data.Agents?.Count ?? 0, "Agenten"),
-                    (OperationSections.Involved, Data.Links?.Count ?? 0, "Beziehungen")))
-                {
-                    <a href="@link.Href">@link.Name</a>
-                }
-            </p>
-        </Chapter>
-    }
-    @if (Shows(OperationSections.Protocols))
-    {
-        var protocols = Protocols;
-        <Chapter View="@(View("beweise", "Beweise", "Was wurde sichergestellt?", Scenes.Figure("kiste")))" Number="3">
-            <ChapterEntries Entries="protocols" Empty="@(Data.Failed.Contains("protocols") ? "Die Protokolle ließen sich nicht laden." : "Noch nichts sichergestellt.")"
-                            Links="@(Group("Beweise", (OperationSections.Protocols, Data.Protocols?.Count ?? 0, "Protokolle")))" />
-        </Chapter>
-    }
-    @if (Picture.Master || Tags.Count > 0)
-    {
-        <Chapter View="@(View("ergebnis", "Ergebnis", "Was kam dabei heraus?", Outcome))" Number="4">
-            <ChapterEntries Entries="@(BodyLoaded ? OperationEntries.Result(Picture, Tags) : null)" Links="@ResultLinks" />
-        </Chapter>
-    }
-</div>
+<RecordOverview Name="@Operation.Title" Summary="@Picture.Summary" Facts="_split.Head" Scene="Picture.Figure"
+                Topics="@(NothingReleased ? [] : Topics)" Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
 @code {
     /// <summary>Timeline entries the overview asks for.</summary>
-    public const int RecentShown = 5;
+    public const int RecentShown = OverviewTopics.RowLimit;
 
     [Parameter, EditorRequired] public Operation Operation { get; set; } = default!;
 
@@ -109,6 +34,10 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
 
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Rest) _split = ([], []);
+
+    protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts, "Status", "Beginn", "Leitung");
+
     private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
 
     private bool Loaded => BodyLoaded && Data.Urgent is not null
@@ -120,16 +49,42 @@
     private string Alias => string.Join(", ", new[] { "Operation", Picture.Type, Operation.CaseNumber }
         .Where(x => !string.IsNullOrWhiteSpace(x)));
 
-    private bool ShowsCourse => Shows(OperationSections.Log) || Shows(OperationSections.Timeline) || Picture.Course is not null;
-
-    private string CourseQuestion => Operation.Status switch
-    {
-        OperationStatus.Planned => "Wie läuft die Vorbereitung?",
-        OperationStatus.Running => "Was ist bisher passiert?",
-        _ => "Wie lief der Einsatz?",
-    };
+    private bool ShowsCourse => Shows(OperationSections.Log) || Shows(OperationSections.Timeline);
 
     private string CourseKey => IsPartner ? "timeline" : "log";
+
+    private List<OverviewTopic> Topics
+    {
+        get
+        {
+            var topics = new List<OverviewTopic>();
+            if (ShowsCourse)
+            {
+                topics.Add(OverviewTopics.Happened(Course,
+                    Data.Failed.Contains(CourseKey) ? "Die Meldungen ließen sich nicht laden." : "Noch keine Meldung.", Picture.Figure,
+                    Way(OperationSections.Log, "Ganzes Tagebuch") ?? Way(OperationSections.Timeline, "Ganzer Zeitstrahl")));
+            }
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Rest, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            if (Shows(OperationSections.Agents) || Shows(OperationSections.Involved))
+            {
+                topics.Add(new OverviewTopic("beteiligte", "Beteiligte", Taking,
+                    "Noch niemand zugeteilt und niemand verknüpft.", Scenes.Figure("gruppe"),
+                    Way(OperationSections.Agents, "Alle Agenten") ?? Way(OperationSections.Involved, "Alle Beziehungen")));
+            }
+            if (Shows(OperationSections.Protocols))
+            {
+                topics.Add(new OverviewTopic("beweise", "Beweise", Protocols,
+                    Data.Failed.Contains("protocols") ? "Die Protokolle ließen sich nicht laden." : "Noch nichts sichergestellt.",
+                    Scenes.Figure("kiste"), Way(OperationSections.Protocols, "Alle Protokolle")));
+            }
+            topics.Add(new OverviewTopic(OverviewTopics.Profile, "Eckdaten", Profile, "Noch nichts eingetragen.", Picture.Figure,
+                Way(OperationSections.Master, "Alle Angaben")));
+            return topics;
+        }
+    }
+
+    private SectionLink? Way(string slug, string name)
+        => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
 
     // the log internally, else the released timeline
     private List<EntryView>? Course
@@ -142,7 +97,7 @@
             }
             if (Shows(OperationSections.Timeline))
             {
-                return Data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, RecentShown) : null;
+                return Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null;
             }
             return [];
         }
@@ -151,6 +106,15 @@
     private List<EntryView>? Agents
         => !Shows(OperationSections.Agents) ? []
             : Data.Agents is { } agents ? OperationEntries.Agents(agents, OperationEntries.ChapterLimit) : null;
+
+    // room for both: who takes part and who it is about
+    private List<EntryView>? Taking
+        => Agents is { } agents && Involved is { } involved
+            ? agents.Take(Math.Max(3, OverviewTopics.RowLimit - involved.Count))
+                .Select(a => a with { Meta = a.Meta ?? "Agent" })
+                .Concat(involved)
+                .ToList()
+            : null;
 
     private List<EntryView>? Involved
         => !Shows(OperationSections.Involved) ? []
@@ -161,20 +125,24 @@
             ? OperationEntries.Protocols(Operation.Id, protocols, OperationEntries.ChapterLimit)
             : null;
 
-    private Scene Outcome => Scenes.Figure(string.IsNullOrWhiteSpace(Picture.Result) ? "frage" : "haken");
-
-    private static ChapterView View(string key, string name, string heading, Scene scene) => new(key, name, heading, scene);
-
-    // a section cut short says how much it holds
-    private List<SectionLink> Group(string group, params (string Slug, int Total, string Word)[] cut)
-        => Links.Where(l => l.Group == group && l.Slug != OperationSections.Edit)
-            .Select(l =>
+    // the outcome first, then the facts that no longer stand on top
+    private List<EntryView>? Profile
+    {
+        get
+        {
+            if (!BodyLoaded)
             {
-                var more = cut.FirstOrDefault(c => c.Slug == l.Slug && c.Total > OperationEntries.ChapterLimit);
-                return more.Slug is null ? l : l with { Name = $"Alle {more.Total} {more.Word}" };
-            })
-            .ToList();
-
-    private List<SectionLink> ResultLinks
-        => Links.Where(l => l.Slug == OperationSections.Master || l.Group == "Akte").ToList();
+                return null;
+            }
+            var result = Picture.Master || Tags.Count > 0 ? OperationEntries.Result(Picture, Tags) : [];
+            var told = !string.IsNullOrWhiteSpace(Picture.Result);
+            List<EntryView> entries = [.. told ? result.Take(1) : [], .. OverviewTopics.Lines(_split.Rest), new EntryView(Alias, "Akte")];
+            if (Picture.Course is { } course)
+            {
+                entries.Add(new EntryView("Ablauf", More: course));
+            }
+            entries.AddRange(told ? result.Skip(1) : result);
+            return entries;
+        }
+    }
 }

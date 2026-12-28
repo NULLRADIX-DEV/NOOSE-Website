@@ -26,7 +26,7 @@ public sealed class InvestigationPagesTests(E2EFixture fixture)
         ])
     {
         Siblings = ["Ermittlungen", "Infiltrationen"],
-        Chapters = ["vorwurf", "personen", "beweise", "vernehmungen", "aufgaben"],
+        Topics = ["Zuletzt passiert", "Zu tun", "Tatvorwurf", "Personen", "Beweismittel", "Vernehmungen", "Eckdaten"],
         FirstFact = "Status",
         Groups = ["Akte", "Struktur", "Ermittlung", "Verlauf"],
         HoverRow = 0,

@@ -131,7 +131,7 @@
         }
         if (Shows(OrgSections.Timeline))
         {
-            var course = data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, FileRecordEntries.ChapterLimit) : null;
+            var course = data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null;
             chapters.Add(new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?",
                 course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), course, "Noch nichts passiert.",
                 FileRecordEntries.Group(links, "Verlauf")));

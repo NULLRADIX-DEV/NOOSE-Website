@@ -1,68 +1,13 @@
-@* The overview of an organisation: name, one sentence, facts, what presses, the actions and its chapters. *@
+@* The overview of an organisation. *@
 @using NOOSE_Website.Data.Entities.Common
 @using NOOSE_Website.Models.Organisations
 
-<div data-geladen="@(Loaded ? "true" : "false")">
-    <Chapter View="@(new ChapterView("ueberblick", "Überblick", Scene: Picture.Image))" Number="0" Start="true">
-        <h1 class="anker">@Picture.Name</h1>
-        <p class="alias">@Alias</p>
-        @if (Picture.Summary is { } summary)
-        {
-            <p class="kern">@summary</p>
-        }
-        @Notices
-        <FactGrid Facts="Facts" Contents="Contents" />
-        @if (Data.Urgent is { Count: > 0 } urgent)
-        {
-            <UrgentList Items="urgent" />
-        }
-        @Actions
-        @if (NothingReleased)
-        {
-            <p class="lead muted">Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.</p>
-        }
-    </Chapter>
-
-    @if (Shows(OrgSections.Members))
-    {
-        <Chapter View="@(View("mitglieder", "Mitglieder", "Wer gehört dazu?", Scenes.Group(Picture.MemberCount)))" Number="1">
-            <ChapterEntries Entries="Members" Empty="@(Data.Failed.Contains("members") ? "Die Mitglieder ließen sich nicht laden." : "Noch keine Mitglieder erfasst.")"
-                            Links="@(Group("Struktur", (OrgSections.Members, Data.Members?.Count ?? 0, "Mitglieder")))" />
-        </Chapter>
-    }
-    @if (Shows(OrgSections.Relations))
-    {
-        var relations = Relations;
-        <Chapter View="@(View("beziehungen", "Beziehungen", "Mit wem im Streit, mit wem im Bund?", relations?.FirstOrDefault()?.Scene ?? Scenes.Figure("gruppe")))" Number="2">
-            <ChapterEntries Entries="relations" Empty="Keine Konflikte und keine Bündnisse erfasst." />
-        </Chapter>
-    }
-    @if (Shows(OrgSections.Docs))
-    {
-        var docs = Docs;
-        <Chapter View="@(View("unterlagen", "Unterlagen", "Was liegt in der Akte?", docs?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift")))" Number="3">
-            <ChapterEntries Entries="docs" Empty="@(Data.Failed.Contains("docs") ? "Die Doks ließen sich nicht laden." : "Noch keine Doks.")"
-                            Links="@(Group("Ermittlung", (OrgSections.Docs, Data.Docs?.Count ?? 0, "Doks")).Concat(Group("Anhänge")).ToList())" />
-        </Chapter>
-    }
-    @if (Shows(OrgSections.Timeline))
-    {
-        var course = Data.Timeline is { } timeline ? RecordEntries.Timeline(timeline, RecentShown) : null;
-        <Chapter View="@(View("verlauf", "Verlauf", "Was ist zuletzt passiert?", course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift")))" Number="4">
-            <ChapterEntries Entries="course" Empty="Noch nichts passiert." Links="@(Group("Verlauf"))" />
-        </Chapter>
-    }
-    @if (Picture.Master || Tags.Count > 0)
-    {
-        <Chapter View="@(View("profil", "Profil", "Was treibt sie?", Picture.Image))" Number="5">
-            <ChapterEntries Entries="@(BodyLoaded ? Profile : null)" Empty="Noch nichts beschrieben." Links="@(Group("Akte"))" />
-        </Chapter>
-    }
-</div>
+<RecordOverview Name="@Picture.Name" Summary="@Picture.Summary" Facts="_split.Head" Contents="Contents" Scene="Picture.Image"
+                Topics="@(NothingReleased ? [] : Topics)" Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
 @code {
     /// <summary>Timeline entries the overview asks for.</summary>
-    public const int RecentShown = 5;
+    public const int RecentShown = OverviewTopics.RowLimit;
 
     /// <summary>"Fraktion" and the like, first word under the name.</summary>
     [Parameter, EditorRequired] public string TypeWord { get; set; } = string.Empty;
@@ -92,6 +37,10 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
 
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Rest) _split = ([], []);
+
+    protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts);
+
     private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
 
     private bool Loaded => BodyLoaded && Data.Urgent is not null
@@ -118,6 +67,46 @@
         @($" {colour}")
     };
 
+    private List<OverviewTopic> Topics
+    {
+        get
+        {
+            var topics = new List<OverviewTopic>();
+            if (Shows(OrgSections.Timeline))
+            {
+                topics.Add(OverviewTopics.Happened(Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null,
+                    "Noch nichts passiert.", Picture.Image, Way(OrgSections.Timeline, "Ganzer Zeitstrahl")));
+            }
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Rest, Way("wiedervorlagen", "Alle Wiedervorlagen")));
+            if (Shows(OrgSections.Members))
+            {
+                topics.Add(new OverviewTopic("mitglieder", "Mitglieder", Members,
+                    Data.Failed.Contains("members") ? "Die Mitglieder ließen sich nicht laden." : "Noch keine Mitglieder erfasst.",
+                    Scenes.Group(Picture.MemberCount),
+                    Way(OrgSections.Members, Data.Members is { Count: > OverviewTopics.RowLimit } all ? $"Alle {all.Count} Mitglieder" : "Alle Mitglieder")));
+            }
+            if (Shows(OrgSections.Relations))
+            {
+                var relations = Relations;
+                topics.Add(new OverviewTopic(OverviewTopics.Around, "Umfeld", relations, "Keine Konflikte und keine Bündnisse erfasst.",
+                    relations?.FirstOrDefault()?.Scene ?? Scenes.Figure("gruppe"), Way(OrgSections.Relations, "Alle Beziehungen")));
+            }
+            if (Shows(OrgSections.Docs))
+            {
+                var docs = Docs;
+                topics.Add(new OverviewTopic(OverviewTopics.Papers, "Unterlagen", docs,
+                    Data.Failed.Contains("docs") ? "Die Doks ließen sich nicht laden." : "Noch keine Doks.",
+                    docs?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), Way(OrgSections.Docs, "Alle Doks")));
+            }
+            topics.Add(new OverviewTopic(OverviewTopics.Profile, "Steckbrief", BodyLoaded ? Profile : null, "Noch nichts beschrieben.",
+                Picture.Image, Way(OrgSections.Master, "Alle Angaben")));
+            return topics;
+        }
+    }
+
+    private SectionLink? Way(string slug, string name)
+        => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
+
     private List<EntryView>? Members
         => Data.Members is { } members
             ? MemberList.Entries(MemberList.Ordered(members), 0, OrgRecordEntries.ChapterLimit)
@@ -139,7 +128,7 @@
     {
         get
         {
-            var entries = Picture.MasterEntries();
+            List<EntryView> entries = [.. OverviewTopics.Lines(_split.Rest), new EntryView(Alias, "Akte"), .. Picture.MasterEntries()];
             if (Tags.Count > 0)
             {
                 entries.Add(new EntryView("Tags", More: string.Join(", ", Tags.Select(t => t.Name))));
@@ -147,16 +136,4 @@
             return entries;
         }
     }
-
-    private static ChapterView View(string key, string name, string heading, Scene scene) => new(key, name, heading, scene);
-
-    // a section cut short says how much it holds
-    private List<SectionLink> Group(string group, params (string Slug, int Total, string Word)[] cut)
-        => Links.Where(l => l.Group == group && l.Slug != OrgSections.Edit)
-            .Select(l =>
-            {
-                var more = cut.FirstOrDefault(c => c.Slug == l.Slug && c.Total > OrgRecordEntries.ChapterLimit);
-                return more.Slug is null ? l : l with { Name = $"Alle {more.Total} {more.Word}" };
-            })
-            .ToList();
 }

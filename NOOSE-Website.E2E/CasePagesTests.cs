@@ -25,7 +25,7 @@ public sealed class CasePagesTests(E2EFixture fixture)
         ])
     {
         Siblings = null,
-        Chapters = ["inhalt", "agenten", "stand", "verlauf"],
+        Topics = ["Zuletzt passiert", "Zu tun", "Inhalt", "Agenten", "Eckdaten"],
         FirstFact = "Status",
         Groups = ["Akte", "Struktur", "Anhänge", "Verlauf"],
         Folder = "vorgang",

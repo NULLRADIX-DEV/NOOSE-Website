@@ -19,8 +19,8 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
     /// <summary>Sibling pages above the filters; null where the area is not checked for them.</summary>
     public string[]? Siblings { get; init; } = ["Fraktionen", "Personengruppen", "Parteien"];
 
-    /// <summary>Chapters below the actions, in order.</summary>
-    public string[] Chapters { get; init; } = ["mitglieder", "beziehungen", "unterlagen", "verlauf", "profil"];
+    /// <summary>Topics of the overview, in order.</summary>
+    public string[] Topics { get; init; } = ["Zuletzt passiert", "Zu tun", "Mitglieder", "Umfeld", "Unterlagen", "Steckbrief"];
 
     public string FirstFact { get; init; } = "Einstufung";
 
@@ -32,7 +32,7 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
     /// <summary>Folder of the pictures.</summary>
     public string Folder { get; init; } = "organisation";
 
-    /// <summary>Sentence expected under "Jetzt wichtig".</summary>
+    /// <summary>Sentence expected under "Zu tun".</summary>
     public string? Urgent { get; init; }
 
     public async Task ListAsync(E2EFixture fixture)
@@ -72,21 +72,10 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
         try
         {
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(Record);
-            var order = await page.EvaluateAsync<string[]>("""
-                () => [...document.querySelectorAll('#inhalt h1, #inhalt .alias, #inhalt .kern, #inhalt .fakten, #inhalt .taten, #inhalt .kapitel[id]')]
-                  .map(e => e.id || e.className || e.tagName.toLowerCase())
-                """);
-            Assert.Equal(
-                ["kapitel-ueberblick", "anker", "alias", "kern", "fakten", "taten", .. Chapters.Select(c => $"kapitel-{c}")],
-                order);
             await Assertions.Expect(page.Locator("#inhalt .fakten dt").First).ToHaveTextAsync(FirstFact);
-            if (Urgent is not null)
-            {
-                await Assertions.Expect(page.Locator("#inhalt #kapitel-ueberblick")).ToContainTextAsync(Urgent, Holds);
-            }
+            await OverviewWalk.CheckAsync(page, Topics, name => KeepAsync(page, name), Urgent);
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("#register h2")).ToHaveTextAsync(Groups);
-            await KeepAsync(page, "ueberblick");
 
             foreach (var (slug, question, content) in Sections)
             {

@@ -64,8 +64,8 @@ else if (_person is null || view.Active is null || view.Context is null || view.
 else if (view.Active.Slug == PersonSections.Overview)
 {
     <PersonOverview @key="_person.Id" Person="_person" Context="view.Context" Links="view.Links" Data="_data"
-                    Affiliations="_affiliations" Detail="view.Detail" Tags="@(_isPartner ? [] : _header?.Tags ?? [])"
-                    ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" Facts="view.Head.Facts"
+                    Affiliations="_affiliations" Tags="@(_isPartner ? [] : _header?.Tags ?? [])"
+                    ProfileLoaded="_profileLoaded" Facts="view.Head.Facts"
                     Notices="@Notices(view.Head)" Actions="Actions" />
 }
 else if (view.Active.Slug == PersonSections.Search)

@@ -107,7 +107,7 @@ public sealed class OperationPicture
 public static class OperationEntries
 {
     /// <summary>Entries a chapter lists before the rest is only named.</summary>
-    public const int ChapterLimit = 8;
+    public const int ChapterLimit = OverviewTopics.RowLimit;
 
     /// <summary>Organisations first, then the accused, victims, everyone else.</summary>
     public static int Rank(LinkDisplay link) => link.OtherType != nameof(Person) ? 0

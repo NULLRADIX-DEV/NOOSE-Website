@@ -169,6 +169,21 @@ public static class InvestigationRecord
         return chapters;
     }
 
+    /// <summary>What happened last, only for who gets the history section; null rows are still loading.</summary>
+    public static FileChapter? Course(IReadOnlyList<InvestigationHistoryEntry>? rows, IReadOnlyList<SectionLink> links)
+    {
+        if (links.FirstOrDefault(l => l.Slug == InvestigationTabs.History) is not { } link)
+        {
+            return null;
+        }
+        var shown = rows?.Take(FileRecordEntries.ChapterLimit).ToList();
+        var dates = shown?.Select(r => RecordEntries.Date(r.At)).ToList() ?? [];
+        var entries = shown?.Select((r, i) => new EntryView(r.What, dates[i], r.Tab, r.Who ?? "System", Scene: RecordEntries.Path(dates, i)))
+            .ToList();
+        return new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?", Scenes.Scenes.Figure("schrift"), entries,
+            "Noch kein Verlauf.", [link with { Name = "Ganzer Verlauf" }]);
+    }
+
     /// <summary>Numbers behind the side list; only sections the viewer gets.</summary>
     public static Dictionary<string, int> Counts(InvestigationDetail detail, IReadOnlyList<SectionLink> links)
     {

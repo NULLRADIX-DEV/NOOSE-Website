@@ -38,8 +38,10 @@ else if (active.Slug == InvestigationSections.Overview)
 {
     var d = _detail;
     var partner = _user.IsPartner();
+    var course = InvestigationRecord.Course(_history, links);
+    var chapters = InvestigationRecord.Chapters(d, links, partner, DateTime.UtcNow);
     <FileOverview @key="@($"{d.Id}:ueberblick")" Name="@d.Title" View="Shown(d, partner)"
-                  Chapters="InvestigationRecord.Chapters(d, links, partner, DateTime.UtcNow)" Loaded="true"
+                  Chapters="@(course is null ? chapters : [course, .. chapters])" Loaded="@(course is null || _history is not null)"
                   Urgent="InvestigationRecord.Urgent(d, DateTime.UtcNow)" Notices="Notices" Actions="Actions" />
 }
 else if (active.Slug == InvestigationSections.Search)
@@ -67,6 +69,9 @@ else
     private string? _loadedId;
     private InvestigationDetail? _detail;
 
+    // the overview tells what happened last; null until loaded, dropped with every change
+    private List<InvestigationHistoryEntry>? _history;
+
     // ?eintrag= of a reference: the row to mark, kept only when the viewer's own detail holds it
     private string? _highlight;
     private string? _highlightTab;
@@ -91,9 +96,11 @@ else
         // circuit only
         if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
+            await CourseLoadAsync();
             return;
         }
         _loadedId = Id;
+        _history = null;
         _load = true;
         _detail = null;
         var id = Id;
@@ -114,6 +121,25 @@ else
         _detail = detail;
         ReadHighlight(scroll: true);
         _load = false;
+        await CourseLoadAsync();
+    }
+
+    // only for the overview, and only for who gets the history section
+    private async Task CourseLoadAsync()
+    {
+        if (_detail is not { } detail || _history is not null)
+        {
+            return;
+        }
+        var links = InvestigationSections.For(detail);
+        if (InvestigationSections.Find(links, Tab ?? _highlightTab)?.Slug != InvestigationSections.Overview
+            || links.All(l => l.Slug != InvestigationTabs.History))
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunLatestAsync("history", _run, RecordPart.BestEffort("history", new HashSet<string>(StringComparer.Ordinal),
+            c => Investigations.GetHistoryAsync(detail.Id, _user, c), rows => _history = rows, () => _history = []));
     }
 
     // a reference into the same file changes only the query
@@ -152,6 +178,7 @@ else
         await _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => Investigations.GetAsync(id, _user, c), detail =>
         {
             _detail = detail;
+            _history = null;
             // keep mark
             ReadHighlight(scroll: false);
         }));

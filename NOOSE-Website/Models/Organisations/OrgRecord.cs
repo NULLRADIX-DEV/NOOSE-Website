@@ -98,7 +98,7 @@ public abstract class OrgPicture
 public static class OrgRecordEntries
 {
     /// <summary>Entries a chapter lists before the rest is only named.</summary>
-    public const int ChapterLimit = 8;
+    public const int ChapterLimit = OverviewTopics.RowLimit;
 
     public static List<EntryView> Investigations(IReadOnlyList<InvestigationLinkView> rows)
         => rows.Select(v => new EntryView(v.Display, v.Label, Href: Scene.LocalAddress(v.Href),

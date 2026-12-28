@@ -142,6 +142,11 @@ function summary(json) {
     if (!data) return [];
     const box = write('div');
     if (data.summary) box.append(write('p', data.summary));
+    if (data.more) {
+        const more = write('p', data.more);
+        more.className = 'dazu';
+        box.append(more);
+    }
     if (data.hint) {
         const hint = write('p', data.hint);
         hint.className = 'hinweis';
@@ -382,9 +387,9 @@ function stageFor(root) {
             select(row);
             return row;
         }
-        preview(null);
         chapter = atChapter();
         if (hovered && !hovered.isConnected) hovered = null;
+        preview(hovered ?? chapter);
         return hovered ?? (chapter?.hasAttribute('data-szene') ? chapter : null);
     }
 
@@ -401,6 +406,7 @@ function stageFor(root) {
         if (hovered !== item) release();
         hovered = item;
         item.classList.add('aktiv');
+        preview(item);
         show(item);
     }
 
