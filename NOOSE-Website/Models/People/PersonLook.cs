@@ -6,7 +6,7 @@ namespace NOOSE_Website.Models.People;
 /// <summary>Hair style.</summary>
 public enum HairStyle { Bald, Shaved, Receding, Short, Quiff, Spiky, Mohawk, Curls, Afro, Bob, Long, Ponytail, Braid, Bun, Dreadlocks }
 
-/// <summary>Hair colour.</summary>
+/// <summary>Hair colour; kept in the data, not asked and not shown.</summary>
 public enum HairColour { Black, Brown, Red, Blond, Grey, White, Dyed }
 
 /// <summary>Beard.</summary>
@@ -108,18 +108,25 @@ public sealed record PersonLook
         new("ohrring", "Ohrring"), new("tattoo", "Tattoo am Hals"),
     ];
 
-    /// <summary>Every part with its choices, in description order and in the order of the enum values.</summary>
-    public static IReadOnlyList<(string Part, IReadOnlyList<Choice> Choices)> Vocabulary { get; } =
+    // stored, but asked and said no more
+    private const string Kept = "farbe";
+
+    // every stored part, in the order of Values
+    private static readonly (string Part, IReadOnlyList<Choice> Choices)[] Parts =
     [
         ("haar", HairChoices), ("farbe", ColourChoices), ("bart", BeardChoices), ("kopf", ShapeChoices),
         ("nase", NoseChoices), ("kinn", ChinChoices), ("brille", GlassesChoices), ("auf", HeadwearChoices),
         ("maske", CoverChoices), ("statur", BuildChoices),
     ];
 
+    /// <summary>Every part with its choices, in description order and in the order of the enum values.</summary>
+    public static IReadOnlyList<(string Part, IReadOnlyList<Choice> Choices)> Vocabulary { get; }
+        = Parts.Where(p => p.Part != Kept).ToArray();
+
     /// <summary>The marks, stored as a list under "merkmale".</summary>
     public static IReadOnlyList<Choice> MarkVocabulary => MarkChoices;
 
-    // enum value per part, in Vocabulary order
+    // enum value per part
     private int?[] Values() =>
     [
         (int?)Hair, (int?)Colour, (int?)Beard, (int?)Shape, (int?)Nose,
@@ -130,7 +137,7 @@ public sealed record PersonLook
     public string? KeyOf(string part)
     {
         var index = PartIndex(part);
-        return index >= 0 && Values()[index] is { } value ? Vocabulary[index].Choices[value].Key : null;
+        return index >= 0 && Values()[index] is { } value ? Parts[index].Choices[value].Key : null;
     }
 
     /// <summary>A copy with one part chosen; null or an unknown key leaves it open.</summary>
@@ -142,7 +149,7 @@ public sealed record PersonLook
             return this;
         }
 
-        var found = Vocabulary[index].Choices.ToList().FindIndex(c => c.Key == key);
+        var found = Parts[index].Choices.ToList().FindIndex(c => c.Key == key);
         int? value = found < 0 ? null : found;
         return index switch
         {
@@ -175,9 +182,9 @@ public sealed record PersonLook
 
     private static int PartIndex(string part)
     {
-        for (var i = 0; i < Vocabulary.Count; i++)
+        for (var i = 0; i < Parts.Length; i++)
         {
-            if (Vocabulary[i].Part == part)
+            if (Parts[i].Part == part && part != Kept)
             {
                 return i;
             }
@@ -186,11 +193,14 @@ public sealed record PersonLook
         return -1;
     }
 
+    /// <summary>Every part open again; what is only kept stays.</summary>
+    public PersonLook Cleared() => new() { Colour = Colour };
+
     /// <summary>The look in words, as gesicht.js says it.</summary>
     public string Describe()
     {
         var words = Values()
-            .Select((value, part) => value is { } v ? Vocabulary[part].Choices[v].Word : null)
+            .Select((value, part) => value is { } v && Parts[part].Part != Kept ? Parts[part].Choices[v].Word : null)
             .Concat(Marks.Select(m => MarkChoices[(int)m].Word))
             .OfType<string>();
         var text = string.Join(", ", words);
@@ -251,7 +261,7 @@ public sealed record PersonLook
         }
 
         int? Value(int part)
-            => root.TryGetProperty(Vocabulary[part].Part, out var entry) ? IndexOf(Vocabulary[part].Choices, entry) : null;
+            => root.TryGetProperty(Parts[part].Part, out var entry) ? IndexOf(Parts[part].Choices, entry) : null;
 
         var marks = root.TryGetProperty("merkmale", out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Select(e => IndexOf(MarkChoices, e)).OfType<int>().Distinct().Select(i => (BodyMark)i).ToList()
@@ -300,7 +310,7 @@ public sealed record PersonLook
         {
             if (values[part] is { } value)
             {
-                writer.WriteString(Vocabulary[part].Part, Vocabulary[part].Choices[value].Key);
+                writer.WriteString(Parts[part].Part, Parts[part].Choices[value].Key);
             }
         }
 

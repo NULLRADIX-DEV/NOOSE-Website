@@ -48,7 +48,7 @@ public sealed class LookDraft
     public void Mark(string key, bool on) => Look = Look.WithMark(key, on);
 
     /// <summary>"Alles zurücksetzen": every part open.</summary>
-    public void Clear() => Look = new PersonLook();
+    public void Clear() => Look = Look.Cleared();
 
     /// <summary>"Abbrechen": back to the stored look.</summary>
     public void Revert() => Look = _stored;

@@ -404,6 +404,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             var chapter = page.Locator("#kapitel-aussehen");
             var sentence = page.Locator("#inhalt form p.lead[role='status']");
             await Assertions.Expect(sentence).ToHaveCountAsync(1, Counted);
+            await Assertions.Expect(page.Locator("#inhalt form")).Not.ToContainTextAsync("Haarfarbe");
             var stored = await sentence.InnerTextAsync();
             var picture = await chapter.GetAttributeAsync("data-szene");
 

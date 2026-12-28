@@ -94,6 +94,29 @@ public sealed class PersonServiceTests
         Assert.Equal(PersonLook.Stored(draft.Look), PersonLook.Stored(PersonLook.Parse(stored.Look)));
     }
 
+    [Fact]
+    public async Task PatchFieldAsync_KeepsTheStoredHairColour()
+    {
+        const string before = """{"haar":"kurz","farbe":"rot"}""";
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", configure: p => p.Look = before));
+            db.SaveChanges();
+        }
+        var (svc, _, _, _, _) = Build(ctx);
+        var draft = new LookDraft();
+        draft.Load(PersonLook.Parse(before));
+        draft.Choose("bart", "voll");
+
+        var result = await svc.PatchFieldAsync("p1",
+            new FieldPatch<PersonField>(PersonField.Look, before, PersonLook.Stored(draft.Look)), null, Leader());
+
+        Assert.True(result.Saved);
+        using var db2 = ctx.NewContext();
+        Assert.Equal("""{"haar":"kurz","farbe":"rot","bart":"voll"}""", (await db2.People.FirstAsync(p => p.Id == "p1")).Look);
+    }
+
     // ---------- GetListAsync ----------
 
     [Fact]

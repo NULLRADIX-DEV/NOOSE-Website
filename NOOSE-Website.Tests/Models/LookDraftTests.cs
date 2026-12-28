@@ -104,6 +104,24 @@ public sealed class LookDraftTests
     }
 
     [Fact]
+    public void The_hair_colour_is_not_asked_and_survives_every_change()
+    {
+        var draft = Loaded(PersonLook.Parse("""{"haar":"kurz","farbe":"rot","bart":"voll"}"""));
+
+        Assert.DoesNotContain(PersonLook.Vocabulary, v => v.Part == "farbe");
+        Assert.Null(draft.Look.KeyOf("farbe"));
+        Assert.Equal("Kurze Haare, Vollbart.", draft.Sentence);
+
+        draft.Choose("haar", "lang");
+        draft.Choose("farbe", "blond");
+        Assert.Equal("""{"haar":"lang","farbe":"rot","bart":"voll"}""", PersonLook.Stored(draft.Look));
+
+        draft.Clear();
+        Assert.Equal("Noch keine Angabe.", draft.Sentence);
+        Assert.Equal("""{"farbe":"rot"}""", PersonLook.Stored(draft.Look));
+    }
+
+    [Fact]
     public void Chip_labels_equal_the_drawing_script()
     {
         var script = File.ReadAllText(Path.Combine(Project(), "wwwroot", "nr", "gesicht.js"));

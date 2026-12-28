@@ -270,6 +270,11 @@ public static class AuditDisplay
             }
             var alt = Clip(Neutral(values.Length > 0 ? Format(field, values[0], entityType) : "—"), maxValueLength);
             var @new = Clip(Neutral(values.Length > 1 ? Format(field, values[1], entityType) : "—"), maxValueLength);
+            // only a kept part differs
+            if (field == "Look" && alt == @new)
+            {
+                continue;
+            }
             list.Add(new FieldChange(LabelOf(field, entityType), alt, @new));
         }
         return list;

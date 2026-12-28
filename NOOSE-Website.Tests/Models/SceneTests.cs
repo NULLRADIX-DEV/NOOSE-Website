@@ -135,7 +135,7 @@ public class SceneTests
 
         Assert.NotNull(look);
         Assert.Equal("""{"haar":"zopf","farbe":"rot","brille":"keine","merkmale":["narbe"]}""", look.ToJson());
-        Assert.Equal("Pferdeschwanz, rothaarig, Narbe auf der Wange", look.Describe());
+        Assert.Equal("Pferdeschwanz, Narbe auf der Wange", look.Describe());
         var drawn = Parse(Scenes.Portrait(look)).GetProperty("data").GetProperty("look");
         Assert.Equal("zopf", drawn.GetProperty("haar").GetString());
     }
@@ -172,7 +172,7 @@ public class SceneTests
         Assert.Equal(
             new[]
             {
-                Enum.GetValues<HairStyle>().Length, Enum.GetValues<HairColour>().Length, Enum.GetValues<BeardStyle>().Length,
+                Enum.GetValues<HairStyle>().Length, Enum.GetValues<BeardStyle>().Length,
                 Enum.GetValues<HeadShape>().Length, Enum.GetValues<NoseShape>().Length, Enum.GetValues<ChinShape>().Length,
                 Enum.GetValues<Eyewear>().Length, Enum.GetValues<Headwear>().Length, Enum.GetValues<FaceCover>().Length,
                 Enum.GetValues<BodyBuild>().Length,

@@ -4,7 +4,6 @@ import { arc, curve, mix } from './linien.js';
 
 export const TEILE = {
     haar: ['Frisur', { glatze: 'Glatze', geschoren: 'Geschoren', halbglatze: 'Halbglatze', kurz: 'Kurz', tolle: 'Tolle', stacheln: 'Stacheln', irokese: 'Irokese', locken: 'Locken', afro: 'Afro', bob: 'Bob', lang: 'Lang', zopf: 'Pferdeschwanz', geflochten: 'Geflochtener Zopf', dutt: 'Dutt', dreads: 'Dreadlocks' }],
-    farbe: ['Haarfarbe', { schwarz: 'Schwarz', braun: 'Braun', rot: 'Rot', blond: 'Blond', grau: 'Grau', weiss: 'Weiß', gefaerbt: 'Bunt gefärbt' }],
     bart: ['Bart', { keiner: 'Kein Bart', stoppeln: 'Stoppeln', schnurrbart: 'Schnurrbart', kinnbart: 'Kinnbart', voll: 'Vollbart', lang: 'Langer Bart' }],
     kopf: ['Kopfform', { schmal: 'Schmal', rund: 'Rund', kantig: 'Kantig', lang: 'Länglich' }],
     nase: ['Nase', { klein: 'Klein', gerade: 'Gerade', gross: 'Groß', haken: 'Hakennase', stups: 'Stupsnase' }],
@@ -22,7 +21,6 @@ export const zeichenbar = look => !!look && (!!look.haar || (!!look.auf && look.
 
 const WORTE = {
     haar: { glatze: 'Glatze', geschoren: 'geschorener Kopf', halbglatze: 'Halbglatze', kurz: 'kurze Haare', tolle: 'Tolle', stacheln: 'abstehende Haare', irokese: 'Irokese', locken: 'Locken', afro: 'Afro', bob: 'Bob', lang: 'lange Haare', zopf: 'Pferdeschwanz', geflochten: 'geflochtener Zopf', dutt: 'Dutt', dreads: 'Dreadlocks' },
-    farbe: { schwarz: 'schwarzhaarig', braun: 'braunhaarig', rot: 'rothaarig', blond: 'blond', grau: 'grauhaarig', weiss: 'weißhaarig', gefaerbt: 'bunt gefärbt' },
     bart: { keiner: 'kein Bart', stoppeln: 'Stoppeln', schnurrbart: 'Schnurrbart', kinnbart: 'Kinnbart', voll: 'Vollbart', lang: 'langer Bart' },
     kopf: { schmal: 'schmaler Kopf', rund: 'runder Kopf', kantig: 'kantiger Kopf', lang: 'länglicher Kopf' },
     nase: { klein: 'kleine Nase', gerade: 'gerade Nase', gross: 'große Nase', haken: 'Hakennase', stups: 'Stupsnase' },

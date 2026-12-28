@@ -10,7 +10,6 @@ public static class LookLabels
             "Glatze", "Geschoren", "Halbglatze", "Kurz", "Tolle", "Stacheln", "Irokese", "Locken", "Afro", "Bob", "Lang",
             "Pferdeschwanz", "Geflochtener Zopf", "Dutt", "Dreadlocks",
         ]),
-        ["farbe"] = ("Haarfarbe", ["Schwarz", "Braun", "Rot", "Blond", "Grau", "Weiß", "Bunt gefärbt"]),
         ["bart"] = ("Bart", ["Kein Bart", "Stoppeln", "Schnurrbart", "Kinnbart", "Vollbart", "Langer Bart"]),
         ["kopf"] = ("Kopfform", ["Schmal", "Rund", "Kantig", "Länglich"]),
         ["nase"] = ("Nase", ["Klein", "Gerade", "Groß", "Hakennase", "Stupsnase"]),

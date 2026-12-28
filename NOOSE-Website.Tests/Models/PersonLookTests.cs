@@ -26,6 +26,9 @@ public sealed class PersonLookTests
     // key names are no words
     [Theory]
     [InlineData("maske")]
+    [InlineData("blond")]
+    [InlineData("rothaarig")]
+    [InlineData("gefärbt")]
     [InlineData("merkmale")]
     [InlineData("Alpha")]
     [InlineData("ab")]
@@ -51,6 +54,17 @@ public sealed class PersonLookTests
 
         Assert.Equal(text, PersonFieldFormat.Of(PersonField.Look, other));
         Assert.Equal("Aussehen", PersonFieldDisplay.Label(PersonField.Look));
+    }
+
+    [Fact]
+    public void The_history_never_says_the_hair_colour()
+    {
+        var change = Assert.Single(AuditDisplay.Parse(
+            """{"Look":["{\"farbe\":\"rot\"}","{\"farbe\":\"blond\",\"bart\":\"voll\"}"]}""", entityType: "Person"));
+
+        Assert.Equal("—", change.Alt);
+        Assert.Equal("Vollbart", change.New);
+        Assert.Empty(AuditDisplay.Parse("""{"Look":["{\"farbe\":\"rot\"}","{\"farbe\":\"blond\"}"]}""", entityType: "Person"));
     }
 
     [Fact]
