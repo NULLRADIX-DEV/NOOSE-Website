@@ -116,6 +116,73 @@ public sealed class OperationPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .eintraege")).ToContainTextAsync("Noch keine Antwort");
             await Assertions.Expect(page.Locator("#register .seiten a")).ToHaveTextAsync("Alle Alarme");
             await KeepAsync(page, "einsatzalarm");
+
+            // the demo has one finished alarm, so the share is put in here
+            foreach (var (coming, picture) in new[] { (1, "eine"), (4, "haelfte"), (8, "alle") })
+            {
+                await page.EvaluateAsync("""
+                    n => document.getElementById('kapitel-alarm').setAttribute('data-szene', JSON.stringify(
+                        { kind: 'ring', data: { percent: Math.round(n / 8 * 100), parts: [100], current: -1, middle: `${n}/8` }, labels: [] }))
+                    """, coming);
+                await Assertions.Expect(page.Locator("#zahl-gross")).ToHaveTextAsync($"{coming}/8", new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
+                await KeepAsync(page, $"einsatzalarm-{picture}");
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task The_arc_of_those_coming_moves_along_its_circle()
+    {
+        var page = await OpenAsync(Alarms);
+        try
+        {
+            // frames are counted out by hand, so the pace of the machine does not matter
+            var crossed = await page.EvaluateAsync<int[]>("""
+                async () => {
+                  const { schwarm } = await import('/nr/schwarm.js');
+                  const ask = window.requestAnimationFrame;
+                  let [waiting, now] = [[], 1000];
+                  window.requestAnimationFrame = f => waiting.push(f);
+                  const make = tag => {
+                    const box = document.createElement(tag);
+                    box.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:600px;visibility:hidden';
+                    document.body.append(box);
+                    return box;
+                  };
+                  const [stage, canvas] = [make('div'), make('canvas')];
+                  const swarm = schwarm(canvas, stage, () => false);
+                  const run = frames => { for (let k = 0; k < frames; k++) { now += 16; const list = waiting; waiting = []; list.forEach(f => f(now)); } };
+                  const ring = percent => ({ kind: 'ring', percent, parts: [100], current: -1, middle: '' });
+                  const inside = () => {
+                    const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+                    const scale = width / 600;
+                    let bright = 0;
+                    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++)
+                      if (data[(y * width + x) * 4 + 3] > 150 && Math.hypot(x / scale - 300, y / scale - 282) < 190) bright++;
+                    return bright;
+                  };
+                  const most = percent => { swarm.show(ring(percent)); let top = 0; for (let k = 0; k < 15; k++) { run(4); top = Math.max(top, inside()); } run(300); return top; };
+                  swarm.show(ring(12));
+                  run(400);
+                  const found = [most(100), most(12), most(50)];
+                  // any other picture still comes across, so the count sees it
+                  swarm.show({ kind: 'schrift', current: -1 });
+                  run(300);
+                  found.push(most(50));
+                  swarm.end();
+                  stage.remove();
+                  canvas.remove();
+                  window.requestAnimationFrame = ask;
+                  return found;
+                }
+                """);
+
+            Assert.All(crossed.Take(3), bright => Assert.True(bright < 40, $"{bright} Punkte quer durch den Kreis"));
+            Assert.True(crossed[3] > 400, "Die Messung sieht nichts.");
         }
         finally
         {

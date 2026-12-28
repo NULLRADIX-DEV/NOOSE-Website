@@ -133,7 +133,7 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             var outside = page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "Mit dem Bürger" });
             var inside = page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "Nur im Haus" });
             await outside.ClickAsync();
-            await Assertions.Expect(page.Locator("#gespraech-buerger .eintrag").First).ToBeVisibleAsync(Seen);
+            await Assertions.Expect(page.Locator("#gespraech-buerger .rede").Last).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#gespraech-intern")).ToBeHiddenAsync();
             // the demo account writes nowhere
             await Assertions.Expect(page.Locator("#inhalt .antwortfeld")).ToHaveCountAsync(0, Counted);

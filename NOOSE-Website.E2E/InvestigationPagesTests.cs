@@ -68,6 +68,12 @@ public sealed class InvestigationPagesTests(E2EFixture fixture)
             await Assertions.Expect(button).ToHaveAttributeAsync("aria-expanded", "true", Marked);
             await Assertions.Expect(page.Locator($"#{id}")).ToContainTextAsync("Wo standen Sie?",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator($"#{id} .wortwechsel")).ToHaveCountAsync(6, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+            await KeepAsync(page, "ermittlung-vernehmung");
+            await page.Locator($"#{id} [data-sprung]").Nth(3).ClickAsync();
+            await Assertions.Expect(page.Locator($"#{id} .wortwechsel").Nth(3)).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator($"#{id} [data-sprung]").Nth(3)).ToHaveAttributeAsync("aria-current", "true", Marked);
+            await KeepAsync(page, "ermittlung-vernehmung-frage-4");
         }
         finally
         {
@@ -86,13 +92,18 @@ public sealed class InvestigationPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, address);
             await Assertions.Expect(page.Locator("#inhalt .lead")).ToContainTextAsync(words,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "vorgang");
-            Directory.CreateDirectory(folder);
-            await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"ermittlung-{picture}.png") });
+            await KeepAsync(page, $"ermittlung-{picture}");
         }
         finally
         {
             await page.Context.CloseAsync();
         }
+    }
+
+    private static async Task KeepAsync(IPage page, string name)
+    {
+        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "vorgang");
+        Directory.CreateDirectory(folder);
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
     }
 }

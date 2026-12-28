@@ -60,14 +60,62 @@ public sealed class TaskforcePagesTests(E2EFixture fixture)
             Assert.False(string.IsNullOrEmpty(path), $"{Name}: nicht in den Demo-Daten");
 
             await RecordLinks.OpenAsync(page, $"{path}?tab=chat");
-            var newest = page.Locator("#inhalt .eintraege .eintrag").Last;
+            var newest = page.Locator("#inhalt .rede").Last;
             await Assertions.Expect(newest).ToContainTextAsync("Observation um drei Tage",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(newest).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Timeout = 15_000 });
+            await KeepAsync(page, width < 600 ? "taskforce-chat-handy" : "taskforce-chat-niedrig");
         }
         finally
         {
             await page.Context.CloseAsync();
         }
+    }
+
+    [E2ETheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_chat_divides_days_and_sides_and_shows_what_a_message_said_before(bool phone)
+    {
+        var page = phone ? await fixture.NewPhonePageAsync(390, 844) : await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, $"/taskforces?q={Uri.EscapeDataString(Name)}");
+            var path = await page.Locator("#inhalt .zeilen a.zeile").First
+                .GetAttributeAsync("href", new LocatorGetAttributeOptions { Timeout = 15_000 });
+            await RecordLinks.OpenAsync(page, $"{path}?tab=chat");
+
+            await Assertions.Expect(page.Locator("#inhalt .rede.eigen").First).ToContainTextAsync("Der Beschluss liegt", Holds);
+            await Assertions.Expect(page.Locator("#inhalt .teiler").Nth(1)).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
+            var (own, other) = (await page.Locator("#inhalt .eigen .gesagt").First.BoundingBoxAsync(), await page.Locator("#inhalt .fremd .gesagt").First.BoundingBoxAsync());
+            Assert.True(own!.X + own.Width > other!.X + other.Width - 1 && other.X < own.X, "Eigene Nachrichten stehen nicht rechts.");
+
+            // the demo account leads, so it may look at the wording before
+            var edited = page.Locator("#inhalt .rede").Filter(new LocatorFilterOptions { HasText = "bearbeitet" });
+            await Assertions.Expect(edited).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+            await edited.ScrollIntoViewIfNeededAsync();
+            await KeepAsync(page, phone ? "taskforce-chat-bearbeitet-handy" : "taskforce-chat-bearbeitet");
+            var before = page.Locator("#inhalt .rede .menu > div button").Filter(new LocatorFilterOptions { HasText = "Frühere Fassungen" });
+            await edited.Locator("summary").ClickAsync();
+            await before.ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator(".mud-dialog .fassungen li")).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator(".mud-dialog .fassungen li").Last).ToContainTextAsync("HRT steht für den Zugriff bereit.", Holds);
+            await KeepAsync(page, phone ? "taskforce-chat-fassungen-handy" : "taskforce-chat-fassungen");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    private static readonly LocatorAssertionsToContainTextOptions Holds = new() { Timeout = 15_000 };
+
+    private static async Task KeepAsync(IPage page, string name)
+    {
+        // the figure needs a moment to gather
+        await page.WaitForTimeoutAsync(1500);
+        var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "vorgang");
+        Directory.CreateDirectory(folder);
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
     }
 }
