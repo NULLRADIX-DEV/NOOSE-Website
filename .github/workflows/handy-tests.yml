@@ -48,7 +48,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          # built with SDK 11, run on the .NET 10 runtime the app targets
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Unit tests
         env:
           TEST_FILTER: ${{ matrix.filter }}
@@ -120,7 +123,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          # built with SDK 11, run on the .NET 10 runtime the app targets
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Publish app
         run: dotnet publish NOOSE-Website/NOOSE-Website.csproj -c Release -o "$RUNNER_TEMP/app"
       - name: Start app in demo mode
@@ -196,7 +202,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          # built with SDK 11, run on the .NET 10 runtime the app targets
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Create databases
         run: >-
           docker exec ${{ job.services.mariadb.id }} mariadb -uroot -p"$DB_PASSWORD"

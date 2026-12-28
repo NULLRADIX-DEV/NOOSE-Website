@@ -26,7 +26,7 @@ Live: **https://fibhq.com**. Eine Demo mit dem FIB-Stand gibt es nicht. `demo.no
 
 ## Lokal starten
 
-Du brauchst das .NET 10 SDK und eine lokale MariaDB oder MySQL 8.0, etwa aus XAMPP. Kopier zuerst `NOOSE-Website/appsettings.json.template` nach `NOOSE-Website/appsettings.json`. Die Datei ist gitignored und enthält nur leere Platzhalter, die echten Werte kommen in die User Secrets des Projekts. Alle Befehle laufen im Repo-Root:
+Du brauchst das .NET 11 SDK, die ASP.NET Core Runtime 10 und eine lokale MariaDB oder MySQL 8.0, etwa aus XAMPP. Kopier zuerst `NOOSE-Website/appsettings.json.template` nach `NOOSE-Website/appsettings.json`. Die Datei ist gitignored und enthält nur leere Platzhalter, die echten Werte kommen in die User Secrets des Projekts. Alle Befehle laufen im Repo-Root:
 
 ```powershell
 # Beispiel, Server, Datenbank und Zugang an die eigene Umgebung anpassen
