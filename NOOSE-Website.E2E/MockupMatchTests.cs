@@ -20,6 +20,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         "/ermittlungen", "/ermittlungen/{id}", "/taskforces", "/taskforces/{id}",
         "/asservatenkammer", "/anordnungen", "/anordnungen/{id}",
         "/fahndung", "/hinweise", "/informanten", "/informanten/{id}", "/entfuehrungen", "/entfuehrungen/{id}", "/schusswaffengebrauch",
+        "/meine-schicht", "/aufgaben", "/aufgaben/{id}", "/brett", "/brett/{id}", "/aktivitaeten", "/aktivitaeten/{id}",
     ];
 
     private static readonly (int Width, int Height)[] _sizes = [(Width, Height), (1280, 720), (375, 812)];

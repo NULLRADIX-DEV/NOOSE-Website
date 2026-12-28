@@ -62,9 +62,9 @@ public static class MockupValues
         new(Everywhere, ".marke", Flex, 28, "800", Near, Left: 32, Top: 12, Height: 40),
         new(Everywhere, "#zeile-1 .an", Flex, 17, "740", Near, Top: 12, Height: 40),
         new(Everywhere, "#zeile-1 button:not(.an)", Flex, 17, "500", Mid, Top: 12, Height: 40),
-        new(Everywhere, "#zeile-2 .an", Flex, 15, "740", Near, Top: 52, Height: 34) { NotOn = ["/dashboard", "/schusswaffengebrauch"] },
+        new(Everywhere, "#zeile-2 .an", Flex, 15, "740", Near, Top: 52, Height: 34) { NotOn = ["/dashboard", "/meine-schicht", "/schusswaffengebrauch"] },
         new(Everywhere, "#register > :first-child", Left: 32, Top: 124),
-        new(Everywhere, "#register li a", Inter, 15, "400", Left: 32, Height: 24) { NotOn = ["/operationen", "/einsatzalarme", "/informanten", "/schusswaffengebrauch", "/vorgaenge", "/taskforces", "/anordnungen", "/drogenrouten"] },
+        new(Everywhere, "#register li a", Inter, 15, "400", Left: 32, Height: 24) { NotOn = ["/operationen", "/einsatzalarme", "/informanten", "/schusswaffengebrauch", "/vorgaenge", "/taskforces", "/anordnungen", "/drogenrouten", "/aufgaben", "/aktivitaeten"] },
         new(Everywhere, "#register h2", Grotesk, 11.2, "600", Mid, Left: 32) { NotOn = ["/dashboard", "/bewerbungen/{id}"] },
         new(Everywhere, "main", Left: 296),
         new(Everywhere, ".leiste", Left: 0, Top: 848, Height: 52),
@@ -228,6 +228,32 @@ public static class MockupValues
         new("/schusswaffengebrauch", ".zeile .name", Flex, 33.44, Left: 296),
         new("/schusswaffengebrauch", ".zeile .wo", Inter, 15, "400"),
         new("/schusswaffengebrauch", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/brett", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/brett", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/brett", ".zeile .wo", Inter, 15, "400"),
+        new("/brett", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/aktivitaeten", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/aktivitaeten", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/aktivitaeten", ".zeile .wo", Inter, 15, "400"),
+        new("/aktivitaeten", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
+
+        new("/meine-schicht", "main h1", Flex, 64, Color: Near, Left: 296),
+        new("/meine-schicht", ".kern", Flex, 21, "500", Near, Left: 296),
+
+        new("/aufgaben", "main h1", Flex, 49.28, "500", Near, Left: 296),
+        new("/aufgaben", ".brett h2", Flex, 18, "640", Near, Left: 296),
+
+        new("/aufgaben/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/aufgaben/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/aufgaben/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+
+        new("/brett/{id}", "main h1", Flex, 49.28, "500", Near, Left: 296),
+
+        new("/aktivitaeten/{id}", "main h1", Flex, Color: Near, Left: 296, Top: 128),
+        new("/aktivitaeten/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/aktivitaeten/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
 
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),

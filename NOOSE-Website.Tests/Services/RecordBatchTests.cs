@@ -101,6 +101,12 @@ public sealed class RecordBatchTests
         Assert.Contains("FileRecordEntries.TagEntry(Tags)", File.ReadAllText(
             Path.Combine(SourceRoot(), "Components", "Pages", "Taskforces", "TaskforceDetail.razor")), StringComparison.Ordinal);
         showing.Add("Taskforce");
+        // tasks and activities build their entries in a model
+        Assert.Contains("FileRecordEntries.TagEntry(data.Tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Models", "Jobs", "JobRecord.cs")), StringComparison.Ordinal);
+        Assert.Contains("FileRecordEntries.TagEntry(tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Models", "Activities", "ActivityRecord.cs")), StringComparison.Ordinal);
+        showing.UnionWith(["Job", "AgentActivity"]);
         Assert.Subset(showing, RecordBatch.Taggable.ToHashSet());
     }
 
