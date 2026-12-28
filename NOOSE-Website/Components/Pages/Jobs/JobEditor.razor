@@ -167,7 +167,9 @@ else
     private bool Dirty() => !_load && _input is not null && Snapshot != _start;
 
     private IReadOnlyList<(string Key, string Label)> AgentChoices
-        => _agents.Select(a => (a.Id, AbsenceHint.For(_absent, a.Id, _reference) is { Length: > 0 } hint ? $"{a.Codename}, {hint}" : a.Codename)).ToList();
+        => _agents.Select(a => (a.Id, AbsenceHint.For(_absent, a.Id, _reference) is { Length: > 0 } hint
+            ? $"{a.Codename} ({DivisionRules.RankName(a)}), {hint}"
+            : $"{a.Codename} ({DivisionRules.RankName(a)})")).ToList();
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 

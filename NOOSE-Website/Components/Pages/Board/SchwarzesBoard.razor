@@ -3,6 +3,7 @@
 @using NOOSE_Website.Models.Lists
 @inject IAnnouncementService BoardService
 @inject IMentionService Mentions
+@inject ISnackbar Snackbar
 
 <PageTitle>Schwarzes Brett · FIB</PageTitle>
 
@@ -12,9 +13,15 @@
 }
 else
 {
-    <RecordListPage TRow="NoticeItem" TFilter="NoticeFilter" TExtras="NoticeItem" Kind="_kind" Title="Was gibt es Neues?"
+    <RecordListPage @key="_round" TRow="NoticeItem" TFilter="NoticeFilter" TExtras="NoticeItem" Kind="_kind" Title="Was gibt es Neues?"
                     Placeholder="Titel, Verfasser oder Aktenzeichen" FirstText="Neue Aushänge erscheinen hier für alle, die sie sehen dürfen.">
-        <Lead>@NoticeRules.Sentence(_items, DateTime.UtcNow)</Lead>
+        <Lead>
+            @NoticeRules.Sentence(_items, DateTime.UtcNow)
+            @if (_user.MayWrite() && NoticeRules.Ordered(_items, NoticeRules.DefaultOrder).FirstOrDefault() is { Row.MustAcknowledge: true } first)
+            {
+                <button type="button" class="leise" disabled="@_saves" @onclick="() => AcknowledgeAsync(first)">„@first.Row.Title“ zur Kenntnis nehmen</button>
+            }
+        </Lead>
         <Actions Context="list">
             <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
                 <a class="knopf zwei" href="/brett/neu">Neuer Aushang</a>
@@ -33,13 +40,17 @@ else
 
     private MemoryListKind<NoticeItem, NoticeFilter>? _kind;
     private List<NoticeItem> _items = [];
+    private ClaimsPrincipal _user = new();
+    private bool _saves;
+    // a new round draws rows and numbers again
+    private int _round;
     // texts of the rows shown, as this viewer reads them
     private readonly Dictionary<string, string?> _texts = new(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync()
     {
-        var user = (await AuthStateTask).User;
-        _items = NoticeRules.Items(await BoardService.GetBoardAsync(user), await BoardService.GetOverdueAcknowledgmentsAsync(user));
+        _user = (await AuthStateTask).User;
+        await LoadAsync();
         _kind = new MemoryListKind<NoticeItem, NoticeFilter>
         {
             EntityType = nameof(Announcement),
@@ -57,6 +68,33 @@ else
             Id = item => item.Row.Id,
             View = (item, order) => NoticeRules.View(item, order, _texts.GetValueOrDefault(item.Row.Id), DateTime.UtcNow),
         };
+    }
+
+    private async Task LoadAsync()
+        => _items = NoticeRules.Items(await BoardService.GetBoardAsync(_user), await BoardService.GetOverdueAcknowledgmentsAsync(_user));
+
+    private async Task AcknowledgeAsync(NoticeItem item)
+    {
+        if (_saves)
+        {
+            return;
+        }
+        _saves = true;
+        try
+        {
+            await BoardService.AcknowledgeAsync(item.Row.Id, _user);
+            Snackbar.Add("Kenntnis genommen.", Severity.Success);
+            await LoadAsync();
+            _round++;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saves = false;
+        }
     }
 
     private IReadOnlyDictionary<string, int> CountsOf()
