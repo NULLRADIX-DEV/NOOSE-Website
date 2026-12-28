@@ -23,6 +23,10 @@
                         {
                             <span class="t">@view.Title</span>
                         }
+                        @if (view.Alarm is not null)
+                        {
+                            <span class="s"><span class="alarm">@view.Alarm</span></span>
+                        }
                         @foreach (var line in view.Lines)
                         {
                             <span class="s">@line</span>

@@ -149,6 +149,17 @@ public sealed class NrPageBlocksTests
     }
 
     [Fact]
+    public async Task A_card_says_what_presses()
+    {
+        await using var context = Context();
+        Func<string, BoardCardView> view = card => new(card, card, ["Normal"], Alarm: card == "a" ? "Überfällig" : null);
+
+        var board = context.Render<Board<string>>(p => p.Add(b => b.Columns, Cards(["a", "b"], [])).Add(b => b.View, view));
+
+        Assert.Equal("Überfällig", Assert.Single(board.FindAll(".brett .alarm")).TextContent);
+    }
+
+    [Fact]
     public async Task Board_asks_the_same_when_a_card_is_dropped()
     {
         await using var context = Context();

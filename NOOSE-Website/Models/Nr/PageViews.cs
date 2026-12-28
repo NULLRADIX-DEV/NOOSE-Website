@@ -15,7 +15,9 @@ public sealed record BoardColumn<TCard>(string Key, string Name, IReadOnlyList<T
 
 /// <summary>What a card shows; <paramref name="Id"/> is unique on the board, <paramref name="Href"/> local.</summary>
 /// <param name="Movable">False where the viewer may not move this card.</param>
-public sealed record BoardCardView(string Id, string Title, IReadOnlyList<string> Lines, string? Href = null, bool Movable = true);
+/// <param name="Alarm">A word that stands out.</param>
+public sealed record BoardCardView(string Id, string Title, IReadOnlyList<string> Lines, string? Href = null, bool Movable = true,
+    string? Alarm = null);
 
 /// <summary>A card someone wants in another column.</summary>
 public sealed record BoardMove<TCard>(TCard Card, string From, string To);

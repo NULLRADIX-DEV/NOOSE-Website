@@ -1,0 +1,118 @@
+@* "Agenten" of a task: who does it; its creator and the leadership assign single agents or a whole unit. *@
+@using NOOSE_Website.Models.Organisations
+@inject IJobService JobService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("gruppe")">
+    <EntryList Items="_entries" Empty="Noch niemand zugeteilt." Tools="@(CanManage ? Tools : null)" />
+    @if (CanManage)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AssignAsync">Agent zuteilen</button>
+            <MoreMenu Title="Ganze Einheit zuteilen">
+                @foreach (var unit in DivisionRules.Seats)
+                {
+                    <button type="button" @onclick="() => UnitAssignAsync(unit)">@DivisionRules.LongLabel(unit)</button>
+                }
+            </MoreMenu>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string JobId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The assigned agents, loaded with the task.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<OrgAgent> Agents { get; set; } = [];
+
+    /// <summary>May the viewer assign and remove (creator or leadership)?</summary>
+    [Parameter] public bool CanManage { get; set; }
+
+    /// <summary>Due day of the task, so the picker can say who is signed off for it.</summary>
+    [Parameter] public DateOnly? DueDay { get; set; }
+
+    /// <summary>Runs after a change; the page reads the agents anew.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private List<EntryView> _entries = [];
+
+    protected override void OnParametersSet() => _entries = OrgEntries.Agents(Agents);
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var agent = Agents[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {agent.Name}")">
+            <button type="button" @onclick="() => RemoveAsync(agent)">Zuteilung aufheben</button>
+        </MoreMenu>
+    };
+
+    private async Task AssignAsync()
+    {
+        // without a due date the question is simply "around right now?"
+        var day = DueDay ?? DateOnly.FromDateTime(DateTime.Now);
+        var choice = await AgentAllocateDialog.ShowAsync(DialogService, Agents.Select(a => a.AgentId).ToList(), RealNameScope.For(User), false,
+            referenceDay: day);
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await JobService.AgentAssignAsync(JobId, choice.AgentId, User);
+            Snackbar.Add("Agent zugeteilt.", Severity.Success);
+        });
+    }
+
+    private async Task UnitAssignAsync(OrgUnit unit)
+    {
+        var name = DivisionRules.Label(unit);
+        var ok = await ConfirmDialog.ShowAsync(DialogService, $"{name} zuteilen?",
+            $"Alle heutigen Mitglieder der Einheit {name} werden zugeteilt und benachrichtigt. Wer später dazukommt, ist nicht dabei.",
+            "Zuteilen");
+        if (!ok)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            var added = await JobService.UnitAssignAsync(JobId, unit, User);
+            Snackbar.Add(added == 0
+                    ? $"Alle Mitglieder der Einheit {name} sind bereits zugeteilt."
+                    : $"{added} {(added == 1 ? "Agent" : "Agenten")} der Einheit {name} zugeteilt.",
+                added == 0 ? Severity.Info : Severity.Success);
+        });
+    }
+
+    private async Task RemoveAsync(OrgAgent agent)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Zuteilung aufheben?",
+            $"„{agent.Name}“ ist dieser Aufgabe nicht mehr zugeteilt.", "Entfernen");
+        if (!ok)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await JobService.AgentRemoveAsync(agent.Id, User);
+            Snackbar.Add("Zuteilung aufgehoben.", Severity.Success);
+        });
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}
