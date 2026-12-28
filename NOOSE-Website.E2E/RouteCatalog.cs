@@ -39,7 +39,6 @@ public static class RouteCatalog
         ("/praesentationen", "/praesentationen/"),
         ("/besprechungen", "/besprechungen/"),
         ("/aktivitaeten", "/aktivitaeten/"),
-        ("/gesetze", "/gesetze/"),
         ("/gesetze", "/gesetze/buch/"),
         ("/lageberichte/archiv", "/lageberichte/"), // /lageberichte itself only redirects
         ("/personal", "/personal/"),
@@ -49,7 +48,7 @@ public static class RouteCatalog
         ("/bewerbungen", "/bewerbungen/"),
         ("/einsatzalarme", "/einsatzalarme/"),
         ("/dienstverordnung", "/dienstverordnung/absatz/"),
-        ("/handbuch", "/handbuch/"),
+        ("/handbuch?tab=erste-schritte", "/handbuch/"),
         ("/gesucht", "/gesucht/"),
         ("/presse", "/presse/"),
     ];

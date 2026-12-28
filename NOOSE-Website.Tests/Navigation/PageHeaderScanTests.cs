@@ -39,10 +39,8 @@ public sealed class PageHeaderScanTests
         ["Components/Common/Shared/StatTile.razor"] = "Kennzahl einer Kachel, keine Überschrift",
         ["Components/Pages/Public/"] = "statisch gerenderte öffentliche Seiten mit eigenem Hero (Bauplan Task 17)",
         ["Components/Pages/Portal/"] = "Bürger- und Bewerberportal mit eigenem Layout (Bauplan Task 17)",
-        ["Components/Pages/Legal/"] = "Rechtstexte im LegalLayout, Überschrift des Dokuments",
         ["Components/Pages/Documents/DocumentView.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
         ["Components/Pages/Documents/DocumentEditor.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
-        ["Components/Pages/Laws/LawView.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
     };
 
     private static readonly Regex Policy = new(@"<AuthorizeView\b[^>]*?\b(Policy|Roles)=""([^""]+)""", RegexOptions.Compiled);

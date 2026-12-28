@@ -10,7 +10,7 @@ public sealed class SharedControlsScanTests
     private static readonly string[] MudNumbers =
     [
         "Components/Common/Shared/PublicTemplateDialog.razor", "Components/Common/Shared/WarnhinweisDialog.razor",
-        "Components/Pages/Admin/", "Components/Pages/Handbook/Shared/", "Components/Pages/Laws/Shared/",
+        "Components/Pages/Admin/",
     ];
 
     private static string Project([CallerFilePath] string here = "")

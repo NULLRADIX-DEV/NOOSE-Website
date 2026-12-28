@@ -79,6 +79,8 @@ jobs:
             filter: "FullyQualifiedName~.Taskforce|FullyQualifiedName~.Fieldwork"
           - part: store
             filter: "FullyQualifiedName~.StoreRoomTests"
+          - part: books
+            filter: "FullyQualifiedName~.BookPagesTests"
           - part: mockup
             filter: "FullyQualifiedName~.MockupMatchTests"
           - part: analysis
@@ -97,7 +99,7 @@ jobs:
             filter: "FullyQualifiedName~.ShellTests|FullyQualifiedName~.FluidTests|FullyQualifiedName~.StageTests|FullyQualifiedName~.HeaderTests|FullyQualifiedName~.MotionTests|FullyQualifiedName~.DashboardTests"
           # whatever no other part takes
           - part: other
-            filter: "FullyQualifiedName!~.ShellTests&FullyQualifiedName!~.FluidTests&FullyQualifiedName!~.StageTests&FullyQualifiedName!~.HeaderTests&FullyQualifiedName!~.MotionTests&FullyQualifiedName!~.DashboardTests&FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.StoreRoomTests&FullyQualifiedName!~.ControlsTests&FullyQualifiedName!~.MockupMatchTests&FullyQualifiedName!~.Analysis&FullyQualifiedName!~.Duty&FullyQualifiedName!~.Staff&FullyQualifiedName!~.MoneyPagesTests&FullyQualifiedName!~.LeadPagesTests&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation&FullyQualifiedName!~.DrugRoute&FullyQualifiedName!~.Case&FullyQualifiedName!~.Investigation&FullyQualifiedName!~.Taskforce&FullyQualifiedName!~.Fieldwork"
+            filter: "FullyQualifiedName!~.ShellTests&FullyQualifiedName!~.FluidTests&FullyQualifiedName!~.StageTests&FullyQualifiedName!~.HeaderTests&FullyQualifiedName!~.MotionTests&FullyQualifiedName!~.DashboardTests&FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.BookPagesTests&FullyQualifiedName!~.StoreRoomTests&FullyQualifiedName!~.ControlsTests&FullyQualifiedName!~.MockupMatchTests&FullyQualifiedName!~.Analysis&FullyQualifiedName!~.Duty&FullyQualifiedName!~.Staff&FullyQualifiedName!~.MoneyPagesTests&FullyQualifiedName!~.LeadPagesTests&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation&FullyQualifiedName!~.DrugRoute&FullyQualifiedName!~.Case&FullyQualifiedName!~.Investigation&FullyQualifiedName!~.Taskforce&FullyQualifiedName!~.Fieldwork"
     services:
       mariadb:
         image: mariadb:10.11
