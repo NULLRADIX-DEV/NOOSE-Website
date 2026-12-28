@@ -1,0 +1,149 @@
+@* Moves an active account between the house and a partner agency; what gets lost stands there before saving. *@
+
+<FormSheet Title="@($"Wohin gehört {Name}?")" Hint="In beiden Fällen muss sich der Agent neu anmelden." Verb="Übernehmen" Save="SaveAsync" Dirty="@_touched">
+    <ChoiceChips Label="Zugehörigkeit" Choices="Ways" Value="@(_partner ? Outside : Inside)" ValueChanged="PickWay" />
+    @if (_partner)
+    {
+        <label class="zeig" for="zg-einheit">Behörde und Einheit</label>
+        <select class="feld" id="zg-einheit" value="@(_unitId ?? string.Empty)" @onchange="e => PickUnit(e.Value as string)">
+            @foreach (var agency in Units.GroupBy(u => u.Agency))
+            {
+                <optgroup label="@PartnerAgencyDisplay.LongName(agency.Key)">
+                    @foreach (var unit in agency)
+                    {
+                        <option value="@unit.Id">@unit.Name</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        <SwitchRow Label="Leitet die Einheit" @bind-Value="_unitLead" />
+        <p class="lead folge-satz">
+            @(Agent.PartnerAgency is null
+                ? "Verliert Dienstgrad, Abteilung, Department, Administration Division, Teamleitung und Admin-Rechte und liest danach nur noch freigegebene Akten."
+                : "Liest danach, was für die neue Einheit freigegeben ist.")
+        </p>
+    }
+    else if (_ranks.Count == 0)
+    {
+        <p class="lead" role="alert">Mit deinem Dienstgrad kannst du hier keinen Dienstgrad vergeben.</p>
+    }
+    else
+    {
+        <label class="zeig" for="zg-grad">Dienstgrad</label>
+        <select class="feld" id="zg-grad" value="@_rank.ToString()" @onchange="e => PickRank(e.Value as string)">
+            @foreach (var rank in _ranks)
+            {
+                <option value="@rank.ToString()">@RankDisplay.Name(rank)</option>
+            }
+        </select>
+        @if (DepartmentOpen)
+        {
+            <label class="zeig" for="zg-department">Department</label>
+            <select class="feld" id="zg-department" value="@(_department?.ToString() ?? string.Empty)" @onchange="e => PickDepartment(e.Value as string)">
+                <option value="">Bitte wählen</option>
+                @foreach (var department in DepartmentDisplay.All)
+                {
+                    <option value="@department.ToString()">@DepartmentDisplay.Name(department)</option>
+                }
+            </select>
+        }
+        <p class="lead folge-satz">Die Zugehörigkeit zur Partnerbehörde endet, dafür gilt ab sofort der Dienstgrad.</p>
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    private const string Inside = "intern";
+    private const string Outside = "partner";
+
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<PartnerUnitView> Units { get; set; } = [];
+
+    /// <summary>Writes the change; words when it was refused, null when it is done.</summary>
+    [Parameter, EditorRequired] public Func<Affiliation, Task<string?>> Move { get; set; } = default!;
+
+    /// <summary>A unit of a partner agency, or a rank in the house.</summary>
+    public sealed record Affiliation(string? UnitId, bool UnitLead, Rank Rank, Department? Department);
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Ways = [(Inside, "Agent im FIB"), (Outside, "Partnerbehörde")];
+
+    private bool _partner;
+    private string? _unitId;
+    private bool _unitLead;
+    private Rank _rank;
+    private Department? _department;
+    private IReadOnlyList<Rank> _ranks = [];
+    private bool _mayAssignDepartment;
+    private bool _touched;
+    private string? _problem;
+
+    /// <summary>Only the Administration picks a department.</summary>
+    private bool DepartmentOpen => _mayAssignDepartment && DepartmentRules.MayHold(_rank);
+
+    protected override void OnInitialized()
+    {
+        // a first release into the actor's own division
+        var viewer = PromotionStanding.Of(User);
+        _mayAssignDepartment = User.MayStaffingWrite();
+        var division = PromotionRules.ReleaseDivision(viewer);
+        _ranks = PromotionRules.AssignableRanks(viewer, division, null).Where(r => DivisionRules.MayHold(division, r)).ToList();
+        _partner = Agent.PartnerAgency is not null;
+        _unitId = Units.Any(u => u.Id == Agent.PartnerUnitId) ? Agent.PartnerUnitId : Units.FirstOrDefault()?.Id;
+        _unitLead = Agent.IsPartnerUnitLead;
+        _rank = Agent.Rank is { } current && _ranks.Contains(current) ? current : _ranks.FirstOrDefault(Rank.Trainee);
+    }
+
+    private void Touch() => (_touched, _problem) = (true, null);
+
+    private void PickWay(string way)
+    {
+        Touch();
+        _partner = way == Outside;
+    }
+
+    private void PickUnit(string? value)
+    {
+        Touch();
+        _unitId = string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    private void PickRank(string? value)
+    {
+        if (Enum.TryParse<Rank>(value, out var rank))
+        {
+            Touch();
+            _rank = rank;
+        }
+    }
+
+    private void PickDepartment(string? value)
+    {
+        Touch();
+        _department = Enum.TryParse<Department>(value, out var department) ? department : null;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = _partner && _unitId is null ? "Wähle zuerst die Einheit."
+            : !_partner && _ranks.Count == 0 ? "Mit deinem Dienstgrad kannst du hier keinen Dienstgrad vergeben."
+            : !_partner && DepartmentOpen && _department is null ? "Zu diesem Dienstgrad gehört ein Department."
+            : await Move(new Affiliation(_partner ? _unitId : null, _unitLead, _rank, _partner || !DepartmentOpen ? null : _department));
+        StateHasChanged();
+        return _problem is null;
+    }
+
+    /// <summary>Shows the sheet; true once it is done.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<AffiliationSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<AffiliationSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

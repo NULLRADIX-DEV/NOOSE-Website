@@ -1,0 +1,79 @@
+@* One page of accounts: rank and reach on the row, what the account may do in the preview. *@
+@inject IDialogService DialogService
+@inject IMentionService Mentions
+
+<RecordListPage TRow="Agent" TFilter="AccountFilter" TExtras="Agent" Kind="_kind" Title="@AccountRows.Question(Tab)"
+                Placeholder="@(RealNames.Regular ? "Codename, Klarname, Nummer oder Discord" : "Codename, Nummer oder Discord")"
+                FirstText="Hier steht gerade niemand." Pages="Pages" Version="@Version">
+    <Lead>@AccountRows.Sentence(Tab, _rows)</Lead>
+    <Actions Context="list" />
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public string Tab { get; set; } = AccountRows.Active;
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>Every account the service returned.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Agents { get; set; } = [];
+
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    /// <summary>Single clearances, only for who may read them.</summary>
+    [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<ClearanceHoldingView>> Clearances { get; set; }
+        = new Dictionary<string, IReadOnlyList<ClearanceHoldingView>>();
+
+    [Parameter] public string? Version { get; set; }
+
+    private MemoryListKind<Agent, AccountFilter> _kind = default!;
+    // why the shown ones are closed, mentions as names
+    private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
+
+    private IReadOnlyList<Agent> _rows => AccountRows.On(Tab, Agents);
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<Agent, AccountFilter>
+    {
+        EntityType = nameof(Agent),
+        Plural = "Konten",
+        NoneFound = "Dazu gibt es kein Konto",
+        Orders = AccountRows.Orders(Tab),
+        Everything = new(),
+        Presets = AccountRows.Presets(Tab),
+        Pairs = filter =>
+        [
+            ("zeigen", filter.DepartmentOpen ? "offen" : filter.Administration ? "administration" : null),
+            ("behoerde", filter.Agency?.ToString()),
+            ("einheit", filter.UnitId),
+        ],
+        Read = query => Tab == AccountRows.Partners
+            ? new(Agency: QueryState.ReadEnum<PartnerAgency>(query, "behoerde"), UnitId: QueryState.Read(query, "einheit"))
+            : Tab == AccountRows.Active
+                ? new(DepartmentOpen: QueryState.Read(query, "zeigen") == "offen", Administration: QueryState.Read(query, "zeigen") == "administration")
+                : new(),
+        Pick = Tab == AccountRows.Partners ? PickUnitAsync : null,
+        Source = (filter, search, order, _) => Task.FromResult(AccountRows.Ordered(
+            _rows.Where(a => AccountRows.Matches(a, filter) && AccountRows.Found(a, search, RealNames)), order)),
+        Prepare = PrepareAsync,
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(AccountRows.Presets(Tab).ToDictionary(p => p.Key,
+            p => _rows.Count(a => AccountRows.Matches(a, p.Filter)), StringComparer.Ordinal)),
+        Id = agent => agent.Id,
+        View = (agent, order) => AccountRows.View(agent, order, RealNames, AccountWords.Clearances(Clearances.GetValueOrDefault(agent.Id)),
+            _reasons.GetValueOrDefault(agent.Id)),
+    };
+
+    private async Task<AccountFilter?> PickUnitAsync(AccountFilter current)
+        => await PartnerFilterSheet.ShowAsync(DialogService, new PartnerFilter(current.Agency, current.UnitId), _rows) is { } picked
+            ? new AccountFilter(Agency: picked.Agency, UnitId: picked.UnitId) : null;
+
+    private async Task PrepareAsync(IReadOnlyList<Agent> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var closed = page.Where(a => a.Status is AgentStatus.Blocked or AgentStatus.Terminated).ToList();
+        var words = await MentionWords.ReadAsync(Mentions, closed.Select(Reason).ToList(), scope, cancellationToken);
+        for (var i = 0; i < closed.Count; i++)
+        {
+            _reasons[closed[i].Id] = words[i];
+        }
+    }
+
+    private static string? Reason(Agent agent) => agent.Status == AgentStatus.Blocked ? agent.BlockedReason : agent.TerminationReason;
+}

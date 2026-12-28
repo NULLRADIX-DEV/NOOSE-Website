@@ -1,0 +1,185 @@
+@* Rank and rights of one account in short steps; the last one says what will change. *@
+
+<FormSheet Title="@($"Was darf {Name}?")" Hint="@Hint" Verb="@(_step < Steps.Count ? "Weiter" : "Speichern")" Save="SaveAsync"
+           Dirty="@(Planned.Count > 0)" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    @switch (Steps[_step - 1])
+    {
+        case UnitStep:
+            <label class="zeig" for="ko-einheit">Einheit</label>
+            <select class="feld" id="ko-einheit" value="@(_draft.UnitId ?? string.Empty)" @onchange="e => PickUnit(e.Value as string)">
+                @if (_draft.UnitId is null)
+                {
+                    <option value="">Bitte wählen</option>
+                }
+                @foreach (var unit in Units.Where(u => u.Agency == _account.PartnerAgency))
+                {
+                    <option value="@unit.Id">@unit.Name</option>
+                }
+            </select>
+            <SwitchRow Label="Leitet die Einheit" Value="_draft.UnitLead" Disabled="@(_draft.UnitId is null)" ValueChanged="on => Set(_draft with { UnitLead = on })" />
+            break;
+        case PlaceStep:
+            @if (Rights.Ranks.Count > 0)
+            {
+                <label class="zeig" for="ko-grad">Dienstgrad</label>
+                <select class="feld" id="ko-grad" value="@(_draft.Rank?.ToString() ?? string.Empty)" @onchange="e => PickRank(e.Value as string)">
+                    @foreach (var rank in Rights.Ranks)
+                    {
+                        <option value="@rank.ToString()">@RankDisplay.Name(rank, _draft.Home)</option>
+                    }
+                </select>
+            }
+            @if (Rights.Division)
+            {
+                <label class="zeig" for="ko-abteilung">Abteilung</label>
+                <select class="feld" id="ko-abteilung" value="@_draft.Home.ToString()" @onchange="e => PickDivision(e.Value as string)">
+                    @foreach (var division in DivisionDisplay.All)
+                    {
+                        <option value="@division.ToString()" disabled="@(!DivisionRules.MayHold(division, _draft.Rank))">@DivisionDisplay.Name(division)</option>
+                    }
+                </select>
+                @if (DivisionRules.PickerHint(_draft.Rank) is { } hint)
+                {
+                    <p class="muted">@hint</p>
+                }
+            }
+            @if (Rights.Department && DepartmentRules.MayHold(_draft.Rank))
+            {
+                <label class="zeig" for="ko-department">Department</label>
+                <select class="feld" id="ko-department" value="@(_draft.Department?.ToString() ?? string.Empty)" @onchange="e => PickDepartment(e.Value as string)">
+                    <option value="">Bitte wählen</option>
+                    @foreach (var department in DepartmentDisplay.All)
+                    {
+                        <option value="@department.ToString()">@DepartmentDisplay.Name(department)</option>
+                    }
+                </select>
+            }
+            break;
+        case RightsStep:
+            @if (Rights.Administration)
+            {
+                <SwitchRow Label="Administration Division" Hint="Betreut Personalakten, Bewerbungen und Tests."
+                           Value="_draft.Administration" ValueChanged="on => Set(_draft with { Administration = on })" />
+            }
+            @if (Rights.TeamLead)
+            {
+                <SwitchRow Label="Teamleitung" Hint="Schaut nur zu und steht in keiner Liste außer hier."
+                           Value="_draft.TeamLead" ValueChanged="on => Set(_draft with { TeamLead = on })" />
+            }
+            <SwitchRow Label="Admin-Rechte" Hint="@AdminHint" Value="_draft.Admin" Disabled="@(!Rights.Admin)" ValueChanged="on => Set(_draft with { Admin = on })" />
+            break;
+        default:
+            @if (Planned.Count == 0)
+            {
+                <p class="lead muted">Noch hat sich nichts geändert.</p>
+            }
+            else
+            {
+                <p class="lead">@($"Für {Name} gilt sofort:")</p>
+                <ul class="folgen">
+                    @foreach (var change in Planned)
+                    {
+                        <li class="@(change.Weighty ? "schwer" : null)">@change.Text</li>
+                    }
+                </ul>
+            }
+            break;
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    private const string UnitStep = "Einheit";
+    private const string PlaceStep = "Dienstgrad";
+    private const string RightsStep = "Rechte";
+    private const string CheckStep = "Prüfen";
+
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public AccountRights Rights { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<PartnerUnitView> Units { get; set; } = [];
+
+    /// <summary>Why the admin switch is out of reach.</summary>
+    [Parameter] public string? AdminRefused { get; set; }
+
+    /// <summary>Writes the changes one after the other and says what was refused.</summary>
+    [Parameter, EditorRequired] public Func<AccountDraft, Task<AccountOutcome>> Write { get; set; } = default!;
+
+    private Agent _account = default!;
+    private AccountDraft _draft = new();
+    private int _step = 1;
+    private string? _problem;
+
+    private IReadOnlyList<string> Steps => _account.PartnerAgency is not null ? [UnitStep, CheckStep]
+        : Rights.Ranks.Count > 0 || Rights.Division || Rights.Department ? [PlaceStep, RightsStep, CheckStep] : [RightsStep, CheckStep];
+
+    private IReadOnlyList<AccountStep> Planned => _draft.Steps(_account, Units);
+
+    private string? Hint => _step == Steps.Count ? null : AccountWords.Sentence(_account);
+
+    private string AdminHint => AdminRefused ?? "Darf danach alles, auch anderen Rechte geben.";
+
+    protected override void OnInitialized() => (_account, _draft) = (Agent, AccountDraft.Of(Agent));
+
+    private void Set(AccountDraft draft) => (_draft, _problem) = (draft, null);
+
+    private void PickUnit(string? value) => Set(_draft with { UnitId = string.IsNullOrEmpty(value) ? null : value });
+
+    private void PickRank(string? value)
+    {
+        if (Enum.TryParse<Rank>(value, out var rank))
+        {
+            Set(_draft.With(rank));
+        }
+    }
+
+    private void PickDivision(string? value)
+    {
+        if (Enum.TryParse<Division>(value, out var division) && DivisionRules.MayHold(division, _draft.Rank))
+        {
+            Set(_draft with { Home = division });
+        }
+    }
+
+    private void PickDepartment(string? value)
+        => Set(_draft with { Department = Enum.TryParse<Department>(value, out var department) ? department : null });
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = _draft.Missing(_account, Rights.Department);
+        if (_problem is null && _step < Steps.Count)
+        {
+            _step++;
+        }
+        else if (_problem is null)
+        {
+            if (Planned.Count == 0)
+            {
+                _problem = "Es gibt nichts zu speichern, noch hat sich nichts geändert.";
+            }
+            else
+            {
+                // what was written is no change any more
+                (_problem, _account) = await Write(_draft);
+            }
+            StateHasChanged();
+            return _problem is null;
+        }
+        StateHasChanged();
+        return false;
+    }
+
+    /// <summary>Shows the sheet; true once everything is saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<AccountSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<AccountSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}
