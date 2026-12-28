@@ -39,8 +39,6 @@ public sealed class PageHeaderScanTests
         ["Components/Common/Shared/StatTile.razor"] = "Kennzahl einer Kachel, keine Überschrift",
         ["Components/Pages/Public/"] = "statisch gerenderte öffentliche Seiten mit eigenem Hero (Bauplan Task 17)",
         ["Components/Pages/Portal/"] = "Bürger- und Bewerberportal mit eigenem Layout (Bauplan Task 17)",
-        ["Components/Pages/Documents/DocumentView.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
-        ["Components/Pages/Documents/DocumentEditor.razor"] = "Kopfzeile von Hand, damit der Desktop-Abstand bleibt; auf dem Handy umbrechend und ohne großes Symbol",
     };
 
     private static readonly Regex Policy = new(@"<AuthorizeView\b[^>]*?\b(Policy|Roles)=""([^""]+)""", RegexOptions.Compiled);
@@ -210,13 +208,6 @@ public sealed class PageHeaderScanTests
             "Delete | else von else von if (_load), if (_view is null) > if (_view.MayHandle)",
             "PlayArrow | else von else von if (_load), if (_view is null) > if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))",
             "Print | else von else von if (_load), if (_view is null) > if (DisciplinaryRules.IsClosed(row.Status))",
-        ],
-        ["Components/Pages/Documents/DocumentView.razor"] =
-        [
-            "Delete | else von else von if (_load), if (_document is null) > if (_mayDelete)",
-            "PartnerShareButton | else von else von if (_load), if (_document is null) > Policy @Policies.WriteAccess",
-            "Print | else von else von if (_load), if (_document is null)",
-            "PushPin | else von else von if (_load), if (_document is null) > if (_isLeadership)",
         ],
         ["Components/Pages/Notifications/NotificationInbox.razor"] =
         [

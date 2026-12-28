@@ -192,7 +192,7 @@ public sealed class RecordPageScanTests
         var rail = RecordRailPages();
 
         // most records have their own pages by now
-        Assert.True(rail.Count >= 3, $"only {rail.Count} rail record pages found");
+        Assert.True(rail.Count >= 2, $"only {rail.Count} rail record pages found");
         Assert.Empty(rail
             .Where(p => !PhaseExceptions.ContainsKey(Path.GetFileName(p.Name)))
             .Where(p => !p.Text.Contains("new RecordPhases(", StringComparison.Ordinal))

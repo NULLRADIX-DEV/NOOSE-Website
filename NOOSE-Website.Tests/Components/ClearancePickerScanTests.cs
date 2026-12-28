@@ -131,14 +131,17 @@ public sealed partial class ClearancePickerScanTests
     }
 
     [Theory]
-    [InlineData("Documents/Documents.razor")]
-    [InlineData("Documents/Shared/LibraryPanel.razor")]
-    public void The_library_lists_filter_their_loaded_rows(string list)
+    [InlineData("../Library/Nr/DocumentList.razor", "DocumentRules")]
+    [InlineData("Documents/Shared/LibraryPanel.razor", "FileRules")]
+    public void The_library_lists_filter_their_loaded_rows(string list, string rules)
     {
         var text = Page(list);
 
-        Assert.Single(Regex.Matches(text, "<ClearanceFilter "));
-        Assert.Contains("ClearanceFilter.Matches(_secrecy,", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), User)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", filter.Level?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(User).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains($"{rules}.Matches(", text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -176,7 +179,7 @@ public sealed partial class ClearancePickerScanTests
 
     [Fact]
     public void A_library_file_opens_its_list_only_on_sap()
-        => Assert.Matches(@"@if \(context\.SecrecyLevel == DocumentClassification\.Sap\)[\s\S]{0,300}OpenSapListAsync\(context\)",
+        => Assert.Matches(@"@if \(file\.SecrecyLevel == DocumentClassification\.Sap\)[\s\S]{0,300}OpenSapListAsync\(file\)",
             Page("Documents/Shared/LibraryPanel.razor"));
 
     [Fact]

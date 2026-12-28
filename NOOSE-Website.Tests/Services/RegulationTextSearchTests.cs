@@ -44,6 +44,23 @@ public sealed class RegulationTextSearchTests
     }
 
     [Fact]
+    public void A_snippet_shows_the_words_around_the_first_hit()
+    {
+        var long_ = string.Join(' ', Enumerable.Repeat("Vorher steht etwas anderes.", 12)) + " Auf der Straße gilt Ruhe. "
+            + string.Join(' ', Enumerable.Repeat("Danach geht es weiter.", 12));
+        var row = Row("p9", "s1", "Ruhe", $"<p>{long_}</p>");
+
+        var snippet = RegulationTextSearch.Snippet(row, RegulationTextSearch.Terms("STRASSE"));
+
+        Assert.Contains("Auf der Straße gilt Ruhe.", snippet, StringComparison.Ordinal);
+        Assert.StartsWith("… ", snippet, StringComparison.Ordinal);
+        Assert.EndsWith(" …", snippet, StringComparison.Ordinal);
+        Assert.True(snippet.Length < 200, snippet);
+        // only the heading matched
+        Assert.StartsWith("Vorher steht", RegulationTextSearch.Snippet(row, RegulationTextSearch.Terms("Funkdisziplin")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Terms_are_folded_distinct_and_capped()
     {
         Assert.Equal(["funk", "ausrustung", "strasse"], RegulationTextSearch.Terms("Funk  AUSRÜSTUNG funk Straße"));

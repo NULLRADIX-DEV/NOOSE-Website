@@ -162,7 +162,7 @@ public sealed class SectionPoliciesTests
         var pages = RailPages();
 
         // no empty scan
-        foreach (var route in new[] { "/einstellungen", "/dienstverordnung" })
+        foreach (var route in new[] { "/einstellungen" })
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }
@@ -179,9 +179,18 @@ public sealed class SectionPoliciesTests
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }
-        Assert.Contains(("kenntnisnahme", nameof(Policies.LeadershipPage)),
-            ProtectedSections(File.ReadAllText(pages["/dienstverordnung/absatz/{Id}"])));
         Assert.DoesNotContain("/dienstverordnung/absatz/{Id}", MergedPageSections.ByRoute.Keys);
+    }
+
+    [Theory]
+    [InlineData("/dienstverordnung/absatz/{Id}", "Active.Slug == RegulationPages.Receipts", "<RegulationQuotaPanel", "kenntnisnahme")]
+    [InlineData("/dienstverordnung", "_place.Show == RegulationShow.Trash", "<RegulationTrash", "papierkorb")]
+    public void The_closed_pages_of_the_regulation_are_guarded_like_their_links(string route, string shown, string part, string tab)
+    {
+        var text = File.ReadAllText(RoutePages().Pages.GetValueOrDefault(route) ?? Path.Combine(SourceRoot(), "Components", "Pages", "Regulation", "RegulationPage.razor"));
+
+        Assert.Matches(Regex.Escape($"else if ({shown})") + @"\s*\{\s*<AuthorizeView Policy=""@Policies\.LeadershipPage""[^>]*>\s*" + part, text);
+        Assert.Equal(Policies.LeadershipPage, SectionPolicies.For(Concrete(route), tab));
     }
 
     [Fact]
@@ -242,8 +251,8 @@ public sealed class SectionPoliciesTests
         var problems = new List<string>();
         foreach (var (route, sections) in SectionPolicies.ByRoute)
         {
-            // gated by their page model, tested below
-            if (MergedPageSections.BySiblings.ContainsKey(route))
+            // gated by their page model, tested on their own
+            if (MergedPageSections.BySiblings.ContainsKey(route) || route == "/dienstverordnung/absatz/{Id}")
             {
                 continue;
             }
