@@ -20,13 +20,13 @@ public sealed class PublicMenuTests
     private static IReadOnlyList<PublicArea> Menu(PublicModuleSnapshot snapshot, string path = "/")
         => PublicMenu.Build(snapshot, path, []);
 
-    private static List<string> Hrefs(IEnumerable<PublicArea> areas) => areas.SelectMany(a => a.Links).Select(l => l.Href).ToList();
+    private static IEnumerable<string> Hrefs(IEnumerable<PublicArea> areas) => areas.SelectMany(a => a.Links).Select(l => l.Href);
 
     [Fact]
     public void Every_module_with_a_page_is_reached_once()
     {
         var snapshot = Everything();
-        var hrefs = Hrefs(Menu(snapshot));
+        var hrefs = Hrefs(Menu(snapshot)).ToList();
 
         Assert.Equal(hrefs.Count, hrefs.Distinct().Count());
         foreach (var module in snapshot.NavEntries())
