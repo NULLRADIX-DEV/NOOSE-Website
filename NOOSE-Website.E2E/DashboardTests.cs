@@ -203,7 +203,7 @@ public sealed class DashboardTests(E2EFixture fixture)
         try
         {
             await Assertions.Expect(page.Locator("h1")).ToHaveCountAsync(1);
-            foreach (var chapter in new[] { "heute", "bestand", "gefahr", "puls", "antraege", "massnahmen", "pflege", "ehrungen" })
+            foreach (var chapter in new[] { "heute", "bestand", "gefahr", "puls", "antraege", "massnahmen", "pflege" })
             {
                 await ScrollToAsync(page, chapter);
                 await page.WaitForTimeoutAsync(200);

@@ -95,7 +95,7 @@ else
                 @foreach (var s in JobStatusDisplay.All)
                 {
                     <div class="@(s == _boardStatus ? "aufgaben-spalte" : "aufgaben-spalte aufgaben-spalte-zu")">
-                        <div class="aufgaben-spalte-kopf" style="@($"background-color:{Colour(s)};")">
+                        <div class="aufgaben-spalte-kopf">
                             <MudIcon Icon="@Symbol(s)" Size="Size.Small" />
                             <span>@JobStatusDisplay.Name(s)</span>
                             <MudSpacer />
@@ -312,15 +312,6 @@ else
     }
 
     private void Open(JobRow z) => Nav.NavigateTo($"/aufgaben/{z.Id}");
-
-    private static string Colour(JobStatus s) => s switch
-    {
-        JobStatus.Open => "var(--mud-palette-info)",
-        JobStatus.InProcessing => "var(--mud-palette-warning)",
-        JobStatus.Done => "var(--mud-palette-success)",
-        JobStatus.Aborted => "var(--mud-palette-dark)",
-        _ => "var(--mud-palette-surface)",
-    };
 
     private static string Symbol(JobStatus s) => s switch
     {

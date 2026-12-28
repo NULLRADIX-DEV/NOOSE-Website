@@ -272,7 +272,6 @@ else
     private void Show()
     {
         _load = false;
-        _focus = () => _titleField.FocusAsync(preventScroll: true).AsTask();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

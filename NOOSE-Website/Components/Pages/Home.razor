@@ -5,7 +5,6 @@
 @implements IDisposable
 @inject DashboardLoader Loader
 @inject INavPreferencesService NavPrefs
-@inject IDecorationService Decorations
 @inject IAuthorizationService Access
 
 <PageTitle>Dashboard · FIB</PageTitle>
@@ -55,9 +54,6 @@
                                    Stale="S.UpdateNeed" StaleFailed="S.IsFailed(DashboardSection.UpdateNeed)"
                                    Ages="@_orders.First(o => o.Key == "alter").Groups" />
                     break;
-                case "ehrungen":
-                    <HonoursChapter Awards="_awards" Failed="_awardsFailed" />
-                    break;
             }
         }
         @if (chapter.Key == "heute")
@@ -73,20 +69,18 @@
 
     // page order
     private static readonly string[] Keys =
-        ["heute", "bestand", "gefahr", "puls", "antraege", "massnahmen", "pflege", "ehrungen"];
+        ["heute", "bestand", "gefahr", "puls", "antraege", "massnahmen", "pflege"];
 
     private bool _ready;
     private bool _partner;
     private bool _leadership;
     private bool _mayOpenInbox;
     private bool _mayDecide;
-    private bool _awardsFailed;
     private bool _disposed;
     private CancellationTokenSource? _cts;
     private string _greeting = string.Empty;
     private string _order = DashboardScenes.DefaultOrder;
     private IReadOnlyList<Onboarding.Step> _steps = [];
-    private IReadOnlyList<RecentDecorationView>? _awards;
 
     // rebuilt each render
     private IReadOnlyList<ChapterView> _chapters = [];
@@ -116,7 +110,7 @@
         }
         _mayOpenInbox = (await Access.AuthorizeAsync(user, Policies.HighestClassificationPage)).Succeeded;
         _mayDecide = _mayOpenInbox && user.MayWrite();
-        await Task.WhenAll(LoadStepsAsync(user), LoadAwardsAsync(user));
+        await LoadStepsAsync(user);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -154,18 +148,6 @@
         catch
         {
             /* best effort */
-        }
-    }
-
-    private async Task LoadAwardsAsync(ClaimsPrincipal user)
-    {
-        try
-        {
-            _awards = await Decorations.GetRecentAsync(user);
-        }
-        catch
-        {
-            _awardsFailed = true;
         }
     }
 
@@ -222,7 +204,6 @@
                 measures > 0 ? DashboardScenes.Outcomes(S.Distributions!.MeasureOutcomes) : Scenes.Figure("haken")),
             new(Keys[6], "Pflege", "Welche Akten verstauben?",
                 total > 0 ? DashboardScenes.Upkeep() : Scenes.Figure("klammer")),
-            new(Keys[7], "Ehrungen", "Wer wurde zuletzt geehrt?", Scenes.Figure("schild")),
         ];
     }
 

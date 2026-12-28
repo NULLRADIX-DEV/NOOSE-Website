@@ -396,6 +396,14 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 :where(.nr) .fakten dd { hyphens: auto; }
 /* chips right under a line of text or a field, and what follows them */
 :where(.nr) :where(.muted, .feld) + .arten, :where(.nr) .arten + :where(p, .feld) { margin-top: 1rem; }
+/* a name that wraps grows without getting wider, so its lines never break anew */
+:where(.nr) .zeile .name.fest { font-variation-settings: "wght" 380, "wdth" 80; -webkit-text-stroke: calc(0.75px * var(--n)) currentColor; }
+:where(.nr) :is(.eintrag, .gruppe).aktiv .t.fest { font-variation-settings: "wght" 560, "wdth" 100; -webkit-text-stroke: 0.4px currentColor; }
+:where(.nr) .messen .zeile .name { font-variation-settings: "wght" 780, "wdth" 114; }
+:where(.nr) .messen :is(.eintrag, .gruppe) .t { font-variation-settings: "wght" 780, "wdth" 110; }
+:where(.nr) .still :is(.name, .t) { transition: none; }
+/* the border alone shows the focus of a field, not a second frame around it */
+:where(.nr) .feld:focus-visible { outline: none; }
 /* a long name around the network ends in dots until it is chosen */
 :where(.nr) .lab.neben:not(.aktiv) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 :where(.nr) .lab.neben.aktiv { width: max-content; max-width: min(20rem, 100% - 1rem); white-space: normal; }

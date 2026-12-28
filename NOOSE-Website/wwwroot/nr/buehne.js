@@ -337,6 +337,26 @@ function stageFor(root) {
         return at;
     }
 
+    // names that wrap at their widest keep their width, else the lines break anew under the pointer
+    const measured = new WeakMap();
+    function steady() {
+        const names = [...main.querySelectorAll('.zeile .name, .eintrag .t, .gruppe .t')]
+            .map(element => [element, `${element.clientWidth}\n${element.textContent}`])
+            .filter(([element, state]) => measured.get(element) !== state);
+        if (!names.length) return;
+        main.classList.add('still', 'messen');
+        for (const [element] of names) element.classList.remove('fest');
+        const wraps = names.map(([element]) => element.offsetHeight > parseFloat(getComputedStyle(element).lineHeight) * 1.5);
+        names.forEach(([element, state], i) => {
+            element.classList.toggle('fest', wraps[i]);
+            measured.set(element, state);
+        });
+        main.classList.remove('messen');
+        // settled before it may move again
+        void main.offsetHeight;
+        main.classList.remove('still');
+    }
+
     // the chosen row grows, its neighbours follow
     function select(row) {
         const all = [...main.querySelectorAll('.zeile')];
@@ -477,6 +497,7 @@ function stageFor(root) {
             swarm.wake();
         }
         watchClock();
+        steady();
         mark(atChapter());
         network();
         if (stage.offsetWidth) {
@@ -743,6 +764,7 @@ function stageFor(root) {
     });
     resized.observe(stage);
     on(phone, 'change', schedule);
+    on(window, 'resize', schedule);
     on(window, 'popstate', schedule);
     schedule();
 

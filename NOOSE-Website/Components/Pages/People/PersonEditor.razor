@@ -258,7 +258,6 @@ else
         _aliasAsRows = !AliasLine.Fits(input.Aliases);
         _aliasText = AliasLine.Join(input.Aliases);
         _load = false;
-        _focus = () => _nameField.FocusAsync(preventScroll: true).AsTask();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -159,7 +159,6 @@ else
         Kind.Opened(input);
         _input = input;
         _load = false;
-        _focus = () => _nameField.FocusAsync(preventScroll: true).AsTask();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
