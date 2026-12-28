@@ -2,20 +2,27 @@
 @inject IAgentManagementService AgentService
 @inject IAbsenceService AbsenceService
 
-<FormSheet Title="Was ist beschlossen?" Verb="Festhalten" Save="SaveAsync" Dirty="@(_note.Length > 0 || _title != _start || _agent is not null)" Class="noose-dialog-lang">
-    <ChoiceChips Label="Daraus wird" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<MeetingMeasureKind>(v)" />
+<FormSheet Title="Was ist beschlossen?" Verb="Festhalten" Save="SaveAsync" Dirty="@(_note.Length > 0 || _title != _start || _agent is not null || _due is not null || _when != _tomorrow)" Class="noose-dialog-lang">
+    <ChoiceChips Label="Daraus wird" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKindAsync" />
     <p class="muted">
-        @(_kind == MeetingMeasureKind.Aufgabe ? "Sie steht danach auf dem Aufgaben-Board." : "Sie hängt an der Besprechung und erinnert zum Termin.")
+        @(_kind == MeetingMeasureKind.Aufgabe ? "Sie steht danach auf dem Aufgaben-Board." : "Er hängt an der Besprechung und meldet sich zur gewählten Zeit.")
     </p>
     @if (_kind == MeetingMeasureKind.Aufgabe)
     {
         <label class="zeig" for="m-titel">Titel der Aufgabe</label>
         <input class="feld" id="m-titel" autocomplete="off" maxlength="@MeetingMeasureService.MaxTitleLength" @bind="_title" @bind:event="oninput" />
     }
-    <div class="paar">
+    else
+    {
+        <ReminderFields Id="m-wann" Value="_when" ValueChanged="MoveAsync" />
+    }
+    <div class="@(_kind == MeetingMeasureKind.Aufgabe ? "paar" : null)">
         @* the sign-offs are read for the due date, so moving it has to move them too *@
-        <MudDatePicker @bind-Date="_due" @bind-Date:after="ReloadAbsencesAsync" Label="@(_kind == MeetingMeasureKind.Aufgabe ? "Fällig am (optional)" : "Fällig am")"
-                       Editable="true" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" Clearable="true" />
+        @if (_kind == MeetingMeasureKind.Aufgabe)
+        {
+            <MudDatePicker @bind-Date="_due" @bind-Date:after="ReloadAbsencesAsync" Label="Fällig am (optional)"
+                           Editable="true" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" Clearable="true" />
+        }
         <MudAutocomplete T="Agent" Label="Wer macht es? (leer: du)" @bind-Value="_agent" SearchFunc="@SearchAgents"
                          ToStringFunc="@(a => a is null ? string.Empty : a.Codename)" Variant="Variant.Outlined" Clearable="true" CoerceText="false"
                          CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
@@ -58,6 +65,8 @@
     private string _title = string.Empty;
     private string _start = string.Empty;
     private DateTime? _due;
+    private readonly ReminderMoment _tomorrow = ReminderMoment.Tomorrow(DateTime.UtcNow);
+    private ReminderMoment _when = ReminderMoment.Tomorrow(DateTime.UtcNow);
     private string _note = string.Empty;
     private string? _problem;
     private Agent? _agent;
@@ -75,10 +84,22 @@
         _all = await AgentService.GetSelectableAsync();
     }
 
+    private Task PickKindAsync(string kind)
+    {
+        (_kind, _problem) = (Enum.Parse<MeetingMeasureKind>(kind), null);
+        return ReloadAbsencesAsync();
+    }
+
+    private Task MoveAsync(ReminderMoment moment)
+    {
+        (_when, _problem) = (moment, null);
+        return ReloadAbsencesAsync();
+    }
+
     /// <summary>Reads the sign-offs for the due date, or for today while no date is set.</summary>
     private async Task ReloadAbsencesAsync()
     {
-        _reference = _due is { } due
+        _reference = (_kind == MeetingMeasureKind.Aufgabe ? _due : _when.Local) is { } due
             ? DateOnly.FromDateTime(due)
             : DateOnly.FromDateTime(DateTime.Now);
         try
@@ -119,7 +140,7 @@
         _problem = _kind switch
         {
             MeetingMeasureKind.Aufgabe when string.IsNullOrWhiteSpace(_title) => "Die Aufgabe braucht einen Titel.",
-            MeetingMeasureKind.Wiedervorlage when _due is null => "Eine Wiedervorlage braucht einen Tag.",
+            MeetingMeasureKind.Wiedervorlage when _when.DueUtc is null => "Ein Reminder braucht einen Tag.",
             _ => null,
         };
         if (_problem is null)
@@ -131,7 +152,9 @@
                 Title = _kind == MeetingMeasureKind.Aufgabe ? _title : string.Empty,
                 Note = _note,
                 ResponsibleAgentId = _agent?.Id,
-                DueAt = _due,
+                DueAt = _kind == MeetingMeasureKind.Aufgabe ? _due : _when.DueUtc,
+                HasTime = _kind == MeetingMeasureKind.Wiedervorlage && _when.HasTime,
+                Lead = _kind == MeetingMeasureKind.Wiedervorlage ? _when.Lead : ReminderLead.None,
             }));
         }
         return Task.FromResult(false);

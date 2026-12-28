@@ -22,6 +22,9 @@
     /// <summary>With a time of day.</summary>
     [Parameter] public bool Clock { get; set; }
 
+    /// <summary>The time of day may stay empty; the text is then the day alone.</summary>
+    [Parameter] public bool ClockOptional { get; set; }
+
     /// <summary>May be emptied.</summary>
     [Parameter] public bool Optional { get; set; }
 
@@ -45,10 +48,11 @@
             return;
         }
         _known = Value;
-        _day = null;
+        (_day, _clock) = (null, string.Empty);
         if (DateTime.TryParse(Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var moment))
         {
-            (_day, _clock) = (moment.Date, moment.ToString(ClockField, CultureInfo.InvariantCulture));
+            _day = moment.Date;
+            _clock = ClockOptional && !Value!.Contains('T') ? string.Empty : moment.ToString(ClockField, CultureInfo.InvariantCulture);
         }
     }
 
@@ -64,11 +68,11 @@
         return PushAsync();
     }
 
-    // a day without a clock starts at midnight
+    // midnight unless optional
     private Task PushAsync()
     {
         var day = _day?.ToString(DayField, CultureInfo.InvariantCulture) ?? string.Empty;
-        _known = Clock && day.Length > 0 ? $"{day}T{(_clock.Length == 0 ? "00:00" : _clock)}" : day;
+        _known = Clock && day.Length > 0 && (_clock.Length > 0 || !ClockOptional) ? $"{day}T{(_clock.Length == 0 ? "00:00" : _clock)}" : day;
         return ValueChanged.InvokeAsync(_known);
     }
 }

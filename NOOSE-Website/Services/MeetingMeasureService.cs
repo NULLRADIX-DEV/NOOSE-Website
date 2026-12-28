@@ -66,7 +66,7 @@ public sealed class MeetingMeasureService(
         }
         if (input.Kind == MeetingMeasureKind.Wiedervorlage && input.DueAt is null)
         {
-            throw new InvalidOperationException("Eine Wiedervorlage braucht ein Fälligkeitsdatum.");
+            throw new InvalidOperationException("Ein Reminder braucht einen Tag.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -108,7 +108,7 @@ public sealed class MeetingMeasureService(
                 note = note[..MaxFollowupNoteLength].TrimEnd();
             }
             targetId = await followups.CreateAsync(nameof(Meeting), item.MeetingId,
-                new FollowupInput(input.DueAt!.Value, note, input.ResponsibleAgentId), actor, cancellationToken);
+                new FollowupInput(input.DueAt!.Value, note, input.ResponsibleAgentId, input.HasTime, input.Lead), actor, cancellationToken);
         }
 
         var measure = new MeetingMeasure { AgendaItemId = item.Id, Kind = input.Kind, TargetId = targetId };
@@ -193,6 +193,7 @@ public sealed class MeetingMeasureService(
                     f.Note,
                     f.Done,
                     f.DueAt,
+                    f.HasTime,
                     f.ResponsibleAgentId,
                     Responsible = db.Users.Where(u => u.Id == f.ResponsibleAgentId).Select(u => u.Codename)
                         .FirstOrDefault(),
@@ -214,9 +215,9 @@ public sealed class MeetingMeasureService(
             else if (measure.Kind == MeetingMeasureKind.Wiedervorlage
                 && followupRows.FirstOrDefault(f => f.Id == measure.TargetId) is { } followup)
             {
-                rows.Add(new MeetingMeasureRow(measure.Id, measure.Kind, followup.Note ?? "Wiedervorlage",
-                    followup.Done, followup.Done ? "Erledigt" : "Offen", followup.DueAt.ToLocalTime(),
-                    followup.Responsible, $"/besprechungen/{meetingId}") { Responsible = NamedAgent.Of(followup.ResponsibleAgentId, followup.Responsible) });
+                rows.Add(new MeetingMeasureRow(measure.Id, measure.Kind, followup.Note ?? "Reminder",
+                    followup.Done, followup.Done ? "Erledigt" : "Offen", MeetingTime.Local(followup.DueAt),
+                    followup.Responsible, $"/besprechungen/{meetingId}") { Responsible = NamedAgent.Of(followup.ResponsibleAgentId, followup.Responsible), HasTime = followup.HasTime });
             }
         }
         return rows;

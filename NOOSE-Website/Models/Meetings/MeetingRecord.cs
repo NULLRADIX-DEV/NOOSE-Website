@@ -317,7 +317,7 @@ public static class MeetingRecord
             string.Join(", ", new[]
             {
                 MeetingMeasureKindDisplay.Name(measure.Kind), measure.ResponsibleCodename,
-                measure is { Done: false, DueAt: { } until } ? $"bis {WhenWords.Short(until)}" : null,
+                measure is { Done: false, DueAt: { } until } ? $"bis {WhenWords.Short(until)}{(measure.HasTime ? $", {WhenWords.Clock(until)}" : null)}" : null,
             }.Where(p => !string.IsNullOrWhiteSpace(p))),
             Href: measure.Href, Urgent: late) { Agents = measure.Responsible };
     }

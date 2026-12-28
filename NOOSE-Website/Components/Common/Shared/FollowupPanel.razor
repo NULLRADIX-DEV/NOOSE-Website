@@ -47,7 +47,7 @@
         @if (MayPlan)
         {
             <div class="taten">
-                <button class="knopf" type="button" @onclick="NewAsync">Erinnerung anlegen</button>
+                <button class="knopf" type="button" @onclick="NewAsync">Reminder setzen</button>
             </div>
         }
     </SectionPage>
@@ -59,11 +59,11 @@ else
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
                 <span class="noose-unterkopf ma-0">
                     <MudIcon Icon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" />
-                    Wiedervorlagen
+                    Reminder
                     <span class="noose-pille">@_open.Count</span>
                 </span>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" OnClick="NewAsync">
-                    Wiedervorlage planen
+                    Reminder setzen
                 </MudButton>
             </MudStack>
 
@@ -75,7 +75,7 @@ else
             {
                 @if (_open.Count == 0)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine offenen Wiedervorlagen.</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine offenen Reminder.</MudText>
                 }
                 else
                 {
@@ -86,7 +86,7 @@ else
                                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">
                                     <MudIcon Icon="@(w.Overdue ? Icons.Material.Filled.EventBusy : Icons.Material.Filled.Event)"
                                              Color="@(w.Overdue ? Color.Error : Color.Primary)" Size="Size.Small" />
-                                    <MudText Typo="Typo.body2"><b>@w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</b></MudText>
+                                    <MudText Typo="Typo.body2"><b>@ReminderTimes.Stamp(w.DueAt, w.HasTime)</b></MudText>
                                     @if (w.Overdue)
                                     {
                                         <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">überfällig</MudChip>
@@ -145,7 +145,7 @@ else
                                         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
                                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">
                                                 <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
-                                                <MudText Typo="Typo.body2">@w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
+                                                <MudText Typo="Typo.body2">@ReminderTimes.Stamp(w.DueAt, w.HasTime)</MudText>
                                                 @if (w.DoneAt is { } done)
                                                 {
                                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">erledigt @done.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
@@ -212,7 +212,7 @@ else
                     }
                     else if (parts.Rest.Count == 0)
                     {
-                        @:Wiedervorlage
+                        @:Reminder
                     }
                 </span>
                 <span class="m @(entry.Urgent ? "alarm" : null)">@entry.Meta</span>
@@ -287,18 +287,18 @@ else
             return;
         }
         await ExecuteAsync(() => FollowupService.CreateAsync(EntityType, EntityId, input, User),
-            "Wiedervorlage geplant.");
+            "Reminder gesetzt.");
     }
 
     private async Task EditAsync(FollowupItem w)
     {
         var input = await FollowupDialog.ShowAsync(DialogService, RealNameScope.For(User),
-            "Was soll sich ändern?", w.DueAt, w.Note, w.ResponsibleAgentId);
+            "Was soll sich ändern?", w);
         if (input is null)
         {
             return;
         }
-        await ExecuteAsync(() => FollowupService.RefreshAsync(w.Id, input, User), "Wiedervorlage aktualisiert.");
+        await ExecuteAsync(() => FollowupService.RefreshAsync(w.Id, input, User), "Reminder geändert.");
     }
 
     private Task CompleteAsync(FollowupItem w)
@@ -309,13 +309,13 @@ else
 
     private async Task DeleteAsync(FollowupItem w)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Wiedervorlage löschen?",
-            "Die Wiedervorlage wird in den Papierkorb verschoben.");
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Reminder löschen?",
+            "Der Reminder wird in den Papierkorb verschoben.");
         if (!ok)
         {
             return;
         }
-        await ExecuteAsync(() => FollowupService.DeleteAsync(w.Id, User), "Wiedervorlage gelöscht.");
+        await ExecuteAsync(() => FollowupService.DeleteAsync(w.Id, User), "Reminder gelöscht.");
     }
 
     private async Task ExecuteAsync(Func<Task> action, string success)

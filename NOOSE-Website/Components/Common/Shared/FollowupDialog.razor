@@ -1,17 +1,20 @@
 @inject IAgentManagementService AgentService
 @inject IAbsenceService AbsenceService
 
-<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync">
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_when != _start || _note != (Note ?? string.Empty) || _agent?.Id != _known)">
     @* the sign-offs are read for the due date, so moving it has to move them too *@
-    <MudDatePicker @bind-Date="_due" @bind-Date:after="ReloadAbsencesAsync" Label="Fällig am" Editable="true"
-                   Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
+    <ReminderFields Value="_when" ValueChanged="MoveAsync" Told="Notified" />
+    @if (_problem is not null)
+    {
+        <p role="alert">@_problem</p>
+    }
     <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="3" MaxLength="500"
-                  HelperText="@($"Worum geht es bei dieser Wiedervorlage? {MentionInput.Hint}")" />
+                  HelperText="@($"Worum geht es bei diesem Reminder? {MentionInput.Hint}")" />
     <MudAutocomplete T="Agent" Label="Zuständig (optional)" @bind-Value="_agent"
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                     HelperText="Leer = du selbst. Zuständiger und Follower der Akte werden bei Fälligkeit erinnert.">
+                     HelperText="Leer = du selbst. Zuständiger und Follower der Akte bekommen die Meldung.">
         <ItemTemplate Context="a">
             <span>
                 @a.Codename
@@ -40,7 +43,11 @@
     /// <summary>The sheet's question.</summary>
     [Parameter] public string Title { get; set; } = "Was steht an?";
 
-    [Parameter] public DateTime? DueAt { get; set; }
+    /// <summary>The stored moment; tomorrow for a new one.</summary>
+    [Parameter] public ReminderMoment? When { get; set; }
+
+    /// <summary>Its message is already out.</summary>
+    [Parameter] public bool Notified { get; set; }
     [Parameter] public string? Note { get; set; }
     [Parameter] public string? ResponsibleAgentId { get; set; }
 
@@ -49,7 +56,10 @@
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private DateTime? _due;
+    private ReminderMoment _when = ReminderMoment.Tomorrow(DateTime.UtcNow);
+    private ReminderMoment? _start;
+    private string? _problem;
+    private string? _known;
     private string _note = string.Empty;
     private Agent? _agent;
     private List<Agent> _all = new();
@@ -58,7 +68,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _due = (DueAt ?? DateTime.UtcNow.AddDays(1)).ToLocalTime().Date;
+        _when = When ?? _when;
+        _start = _when;
         _note = Note ?? string.Empty;
         await ReloadAbsencesAsync();
 
@@ -71,13 +82,20 @@
             // Resolved outside _all on purpose, so nobody can newly pick them.
             _agent = _all.FirstOrDefault(a => a.Id == ResponsibleAgentId)
                 ?? await AgentService.FindAsync(ResponsibleAgentId);
+            _known = _agent?.Id;
         }
     }
 
-    /// <summary>Reads the sign-offs for the due date, which is always set in this dialog.</summary>
+    private Task MoveAsync(ReminderMoment moment)
+    {
+        (_when, _problem) = (moment, null);
+        return ReloadAbsencesAsync();
+    }
+
+    /// <summary>Reads the sign-offs for the due date, or for today while no day is set.</summary>
     private async Task ReloadAbsencesAsync()
     {
-        _reference = _due is { } due
+        _reference = _when.Local is { } due
             ? DateOnly.FromDateTime(due)
             : DateOnly.FromDateTime(DateTime.Now);
         try
@@ -109,25 +127,30 @@
 
     private Task<bool> SaveAsync()
     {
-        if (_due is not null)
+        if (_when.DueUtc is { } due)
         {
             // the sheet closes with the input, the caller stores it
-            MudDialog.Close(DialogResult.Ok(new FollowupInput(_due.Value, _note, _agent?.Id)));
+            MudDialog.Close(DialogResult.Ok(new FollowupInput(due, _note, _agent?.Id, _when.HasTime, _when.Lead)));
+        }
+        else
+        {
+            _problem = "Ein Reminder braucht einen Tag.";
         }
         return Task.FromResult(false);
     }
 
     /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
     public static async Task<FollowupInput?> ShowAsync(IDialogService dialog, RealNameScope realNames,
-        string title = "Was steht an?", DateTime? dueAt = null, string? note = null, string? responsibleAgentId = null)
+        string title = "Was steht an?", FollowupItem? current = null)
     {
         var parameters = new DialogParameters<FollowupDialog>
         {
             { x => x.Title, title },
             { x => x.RealNames, realNames },
-            { x => x.DueAt, dueAt },
-            { x => x.Note, note },
-            { x => x.ResponsibleAgentId, responsibleAgentId },
+            { x => x.When, current is null ? null : ReminderMoment.Of(current.DueAt, current.HasTime, current.Lead) },
+            { x => x.Notified, current is { Notified: true, Done: false } },
+            { x => x.Note, current?.Note },
+            { x => x.ResponsibleAgentId, current?.ResponsibleAgentId },
         };
         var reference = await dialog.ShowAsync<FollowupDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;

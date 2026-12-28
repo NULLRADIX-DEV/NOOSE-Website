@@ -1,0 +1,44 @@
+@* When a reminder is due and when its message comes: quick choices, day and time, lead, one sentence. *@
+
+<ChoiceChips Label="Wann?" Choices="_quick.Select(q => (Key(q.Local), q.Label)).ToList()" Value="@Value.Text" ValueChanged="PickAsync" />
+<WhenInput Id="@Id" Label="Tag" Clock="true" ClockOptional="true" Value="@Value.Text" ValueChanged="text => ChangeAsync(Value with { Text = text })" />
+@if (Value.HasTime)
+{
+    <label class="zeig" for="@($"{Id}-vorlauf")">Wann kommt die Meldung?</label>
+    <select class="feld" id="@($"{Id}-vorlauf")" value="@Value.Lead" @onchange="LeadAsync">
+        @foreach (var lead in ReminderLeadDisplay.All)
+        {
+            <option value="@lead">@ReminderLeadDisplay.Name(lead)</option>
+        }
+    </select>
+}
+<p class="muted" role="status">@(Told && Value == _start ? "Gemeldet ist er schon. Mit neuem Tag, neuer Uhrzeit oder neuem Vorlauf kommt die Meldung noch einmal."
+    : ReminderTimes.Announcement(Value.DueUtc, Value.HasTime, Value.Lead, DateTime.UtcNow))</p>
+
+@code {
+    [Parameter, EditorRequired] public ReminderMoment Value { get; set; } = default!;
+
+    [Parameter] public EventCallback<ReminderMoment> ValueChanged { get; set; }
+
+    /// <summary>Id of the day field.</summary>
+    [Parameter] public string Id { get; set; } = "r-wann";
+
+    /// <summary>The message for the given moment is already out.</summary>
+    [Parameter] public bool Told { get; set; }
+
+    private readonly IReadOnlyList<(string Label, DateTime Local)> _quick = ReminderTimes.Quick(DateTime.UtcNow);
+    private ReminderMoment? _start;
+
+    protected override void OnInitialized() => _start = Value;
+
+    private static string Key(DateTime local) => ReminderMoment.At(local, ReminderLead.None).Text;
+
+    private Task PickAsync(string text) => ChangeAsync(Value with { Text = text });
+
+    private Task LeadAsync(ChangeEventArgs e)
+        => Enum.TryParse<ReminderLead>(e.Value as string, out var lead) ? ChangeAsync(Value with { Lead = lead }) : Task.CompletedTask;
+
+    // needs a time
+    private Task ChangeAsync(ReminderMoment value)
+        => ValueChanged.InvokeAsync(value.HasTime ? value : value with { Lead = ReminderLead.None });
+}
