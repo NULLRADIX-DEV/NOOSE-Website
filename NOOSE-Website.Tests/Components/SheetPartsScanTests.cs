@@ -72,13 +72,24 @@ public sealed class SheetPartsScanTests
         var pickers = Directory.EnumerateFiles(Root(), "*.razor", SearchOption.AllDirectories)
             .Select(f => (Name: Path.GetFileName(f), Text: File.ReadAllText(f)))
             .Where(f => f.Text.Contains("<FormSheet", StringComparison.Ordinal) || f.Name is "PickNames.razor" or "QuickRecordPicker.razor")
-            // free text may submit
+            // free text submits
             .SelectMany(f => Picker.Matches(f.Text).Where(m => !m.Value.Contains("CoerceValue=\"true\"", StringComparison.Ordinal))
                 .Select(m => (f.Name, Tag: m.Value)))
             .ToList();
 
         Assert.True(pickers.Count > 20, $"only {pickers.Count} pickers found");
         Assert.Empty(pickers.Where(p => !p.Tag.Contains("form=\"kein\"", StringComparison.Ordinal)).Select(p => p.Name));
+    }
+
+    [Fact]
+    public void The_menu_settings_fall_back_to_what_is_stored()
+    {
+        var text = File.ReadAllText(Path.Combine(Root(), "Common", "Navigation", "NavCustomizeDialog.razor"));
+
+        Assert.Contains("@bind:get=\"@(!IsHidden(context))\"", text, StringComparison.Ordinal);
+        Assert.Contains("@bind:get=\"@(_prefs.StartRoute ?? \"/dashboard\")\"", text, StringComparison.Ordinal);
+        // redraws the row
+        Assert.Matches(@"catch \(Exception ex\)\s*\{\s*Snackbar\.Add\(ex\.Message, Severity\.Error\);[^}]*_menuContainer\?\.Refresh\(\);", text);
     }
 
     [Fact]
