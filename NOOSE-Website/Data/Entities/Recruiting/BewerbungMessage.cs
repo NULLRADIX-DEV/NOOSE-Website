@@ -6,7 +6,7 @@ namespace NOOSE_Website.Data.Entities.Recruiting;
 
 /// <summary>A recruiting message; either the HRB-internal thread or the applicant-facing conversation (by audience).</summary>
 [Table("BewerbungNachrichten")]
-public class BewerbungMessage : IAuditable, ISoftDelete
+public class BewerbungMessage : IEditableMessage, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -25,6 +25,13 @@ public class BewerbungMessage : IAuditable, ISoftDelete
     /// <summary>True when posted by the applicant (only valid for the Bewerber audience).</summary>
     [Column("VonBewerber")]
     public bool AuthorIsApplicant { get; set; }
+
+    /// <summary>Written by the system, not by the account it is stamped with; nobody changes it.</summary>
+    [Column("IstAutomatisch")]
+    public bool IsAutomatic { get; set; }
+
+    // applicant thread only
+    bool IEditableMessage.IsHtml => Audience == BewerbungMessageAudience.Bewerber;
 
     [Column("ErstelltAm")]
     public DateTime CreatedAt { get; set; }

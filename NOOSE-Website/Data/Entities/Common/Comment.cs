@@ -5,7 +5,7 @@ namespace NOOSE_Website.Data.Entities.Common;
 
 /// <summary>Generic comment on any record, polymorphic over EntityType + EntityId.</summary>
 [Table("Kommentare")]
-public class Comment : IAuditable, ISoftDelete
+public class Comment : IEditableMessage, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

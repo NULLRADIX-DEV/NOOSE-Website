@@ -103,6 +103,7 @@ public static class WatchlistRecordRollup
             case RegulationParagraph:
             case RegulationParagraphVersion:
             case TaskforceMessageVersion:
+            case MessageVersion:
             case RegulationAcknowledgment:
             case Request:
             case Tag:

@@ -6,7 +6,7 @@ namespace NOOSE_Website.Data.Entities.Feedback;
 
 /// <summary>Agent feedback about the website itself.</summary>
 [Table("FeedbackMeldungen")]
-public sealed class Feedback : IAuditable, ISoftDelete
+public sealed class Feedback : IEditableMessage, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

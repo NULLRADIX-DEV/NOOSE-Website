@@ -3183,6 +3183,67 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("Verknuepfungen");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.MessageVersion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AdministrationMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("AdminChatId");
+
+                    b.Property<string>("ApplicationMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("BewerbungNachrichtId");
+
+                    b.Property<string>("CommentId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("KommentarId");
+
+                    b.Property<string>("FeedbackId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("IsHtml")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstHtml");
+
+                    b.Property<DateTime>("ReplacedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErsetztAm");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("TicketMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("TicketNachrichtId");
+
+                    b.Property<string>("TipMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("HinweisNachrichtId");
+
+                    b.Property<DateTime>("WrittenAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VerfasstAm");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministrationMessageId");
+
+                    b.HasIndex("ApplicationMessageId");
+
+                    b.HasIndex("CommentId");
+
+                    b.HasIndex("FeedbackId");
+
+                    b.HasIndex("TicketMessageId");
+
+                    b.HasIndex("TipMessageId");
+
+                    b.ToTable("NachrichtFassungen");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.PartnerAgencyProfile", b =>
                 {
                     b.Property<int>("Agency")
@@ -12796,6 +12857,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(64)")
                         .HasColumnName("HinweisId");
 
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstAutomatisch");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
@@ -14000,6 +14065,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
 
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstAutomatisch");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
@@ -14512,6 +14581,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("DeletedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstAutomatisch");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
@@ -16689,6 +16762,39 @@ namespace NOOSE_Website.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ResponsibleAgentId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.MessageVersion", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Administration.AdministrationMessage", null)
+                        .WithMany()
+                        .HasForeignKey("AdministrationMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.BewerbungMessage", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Common.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Feedback.Feedback", null)
+                        .WithMany()
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Public.TicketNachricht", null)
+                        .WithMany()
+                        .HasForeignKey("TicketMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Public.HinweisNachricht", null)
+                        .WithMany()
+                        .HasForeignKey("TipMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.PartnerUnitReleaseRule", b =>

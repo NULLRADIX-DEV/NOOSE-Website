@@ -40,6 +40,7 @@ public class ReadOnlyBarrierInterceptor(ICurrentUserService currentUserService) 
         typeof(Document),
         typeof(Source),
         typeof(TaskforceMessage),
+        typeof(TaskforceMessageVersion),
         // only parliament accounts get past the service guard
         typeof(Data.Entities.Administration.ParliamentaryInquiry),
     ];
@@ -53,6 +54,8 @@ public class ReadOnlyBarrierInterceptor(ICurrentUserService currentUserService) 
         typeof(TicketNachricht),
         typeof(Hinweis),
         typeof(HinweisNachricht),
+        // earlier wordings
+        typeof(MessageVersion),
     ];
 
     // What the private person behind a PARTNER account files about JOINING: the application, its replies and the
@@ -63,6 +66,8 @@ public class ReadOnlyBarrierInterceptor(ICurrentUserService currentUserService) 
         typeof(Bewerbung),
         typeof(BewerbungMessage),
         typeof(BewerbungTestAnswer),
+        // earlier wordings
+        typeof(MessageVersion),
     ];
 
     // A partner's law chat: the conversation and its messages, the quota booking and the weekly close. Without it
@@ -97,15 +102,18 @@ public class ReadOnlyBarrierInterceptor(ICurrentUserService currentUserService) 
     ];
 
     // Rows either side may change again afterwards — their own only; the create side is handled above.
-    private static readonly HashSet<Type> PartnerEditableOwn = [typeof(Document)];
+    private static readonly HashSet<Type> PartnerEditableOwn = [typeof(Document), typeof(TaskforceMessage)];
 
     // a saved draft is written again on every autosave until the attempt is handed in
-    private static readonly HashSet<Type> PartnerApplicationEditableOwn = [typeof(BewerbungTestAnswer)];
+    private static readonly HashSet<Type> PartnerApplicationEditableOwn = [typeof(BewerbungTestAnswer), typeof(BewerbungMessage)];
 
     private static readonly HashSet<Type> CitizenEditableOwn =
     [
         // a reply in the citizen thread moves the status and the activity stamp of the ticket carrying it
         typeof(Ticket),
+        // own corrections
+        typeof(TicketNachricht),
+        typeof(HinweisNachricht),
         // only the insert race in SaveOwnAsync lands here; from the first save the name is locked
         typeof(BuergerProfil),
     ];

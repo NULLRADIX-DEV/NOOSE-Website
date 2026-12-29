@@ -87,6 +87,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey> SearchPhoneticKeys => Set<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey>();
     public DbSet<NOOSE_Website.Data.Entities.Search.SearchStemToken> SearchStemTokens => Set<NOOSE_Website.Data.Entities.Search.SearchStemToken>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<MessageVersion> MessageVersions => Set<MessageVersion>();
     public DbSet<EnumLabelOverride> EnumLabelOverrides => Set<EnumLabelOverride>();
 
     // ---- links and relations ----
@@ -891,6 +892,18 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(k => k.EntityId).HasMaxLength(64);
             b.Property(k => k.AuthorName).HasMaxLength(128);
             b.HasIndex(k => new { k.EntityType, k.EntityId });
+        });
+
+        modelBuilder.Entity<MessageVersion>(b =>
+        {
+            b.Property(v => v.Text).HasColumnType("longtext").IsRequired();
+            // purged along
+            b.HasOne<BewerbungMessage>().WithMany().HasForeignKey(v => v.ApplicationMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<TicketNachricht>().WithMany().HasForeignKey(v => v.TicketMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<HinweisNachricht>().WithMany().HasForeignKey(v => v.TipMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<AdministrationMessage>().WithMany().HasForeignKey(v => v.AdministrationMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Comment>().WithMany().HasForeignKey(v => v.CommentId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Feedback>().WithMany().HasForeignKey(v => v.FeedbackId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey>(b =>

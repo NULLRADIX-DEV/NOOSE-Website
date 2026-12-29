@@ -179,6 +179,7 @@ public static class PublicVisibility
             ["TaskforceAgent"] = Assignment,
             ["TaskforceMessage"] = "Interner Einheiten-Chat; nach außen nie.",
             ["TaskforceMessageVersion"] = "Frühere Fassung einer Nachricht im Einheiten-Chat; nach außen nie.",
+            ["MessageVersion"] = "Frühere Fassung einer Nachricht; nach außen sieht sie nur, wer sie selbst geschrieben hat.",
             ["TaskforcePartnerAgency"] = "Welche Behörde an einer Taskforce mitarbeitet; Zugangssteuerung, nach außen nie.",
             ["Investigation"] = "Ermittlungsakte mit der DoJ; nur für Beteiligte, nach außen nie.",
             ["InvestigationParticipant"] = Assignment,

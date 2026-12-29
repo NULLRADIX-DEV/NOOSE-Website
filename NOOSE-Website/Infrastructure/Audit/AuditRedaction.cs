@@ -25,6 +25,7 @@ public static class AuditRedaction
         $"{nameof(TicketNachricht)}.{nameof(TicketNachricht.Text)}",
         // separate reader check
         $"{nameof(TaskforceMessage)}.{nameof(TaskforceMessage.Text)}",
+        $"{nameof(BewerbungMessage)}.{nameof(BewerbungMessage.Text)}",
         // the closing note names what the desk thought of a concern
         $"{nameof(Ticket)}.{nameof(Ticket.ClosingNote)}",
         // one agent's private phrasing, the panel promises "Sie gehören dir allein."
