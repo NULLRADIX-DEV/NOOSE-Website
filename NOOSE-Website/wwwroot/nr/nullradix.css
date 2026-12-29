@@ -2078,16 +2078,9 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .begriffe .weiter { margin: 0; font-size: 0.9375rem; }
 :where(.nr) .begriffe .weiter :is(a, button) { min-height: 2rem; }
 
-/* imprint, privacy, terms: open to everyone, without the shell */
-html:has(.nr):has(.recht) { scroll-padding-top: 5.5rem; }
-:where(.nr) .rechtskopf { position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 2.5rem; padding: 0.875rem var(--edge); background: linear-gradient(var(--void) 84%, transparent); }
-:where(.nr) .rechtskopf .marke { gap: 0.75rem; min-height: 2.75rem; }
-:where(.nr) .rechtskopf small { display: block; margin-top: 0.15rem; color: var(--muted); font: 400 0.8125rem/1.2 var(--body); letter-spacing: 0; }
-:where(.nr) .rechtskopf nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-right: auto; }
-:where(.nr) .rechtskopf nav a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); text-decoration: none; }
-:where(.nr) .rechtskopf nav a:hover, :where(.nr) .rechtskopf nav [aria-current] { color: var(--near); }
-:where(.nr) .rechtskopf nav [aria-current] { font-weight: 640; }
-:where(.nr) .rechtstext { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0 4rem; max-width: 70rem; padding: 2rem var(--edge) 6rem; }
+/* privacy and terms: the text with its sections beside it */
+html:has(.nr):has(.rechtstext) { scroll-padding-top: calc(var(--head) + 1rem); }
+:where(.nr) .rechtstext { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0 4rem; max-width: 70rem; }
 :where(.nr) .rechtstext aside { position: sticky; top: 5.5rem; align-self: start; max-height: calc(100dvh - 7rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 :where(.nr) .rechtstext summary { min-height: 1.75rem; color: var(--mid); font: 600 0.7rem/1.75rem var(--label); letter-spacing: 0.2em; list-style: none; text-transform: uppercase; }
 :where(.nr) .rechtstext summary::-webkit-details-marker { display: none; }
@@ -2095,12 +2088,12 @@ html:has(.nr):has(.recht) { scroll-padding-top: 5.5rem; }
 :where(.nr) .rechtstext aside a { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); padding: 0.28rem 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; text-decoration: none; counter-increment: teil; }
 :where(.nr) .rechtstext aside a::before { content: counter(teil); color: var(--mid); font-variant-numeric: tabular-nums; }
 :where(.nr) .rechtstext aside a:hover { color: var(--near); }
-:where(.nr) .rechtstext main { width: auto; margin: 0; padding: 0; font-size: 1.0625rem; line-height: 1.7; }
+:where(.nr) .rechtstext .lesen { width: auto; margin: 0; padding: 0; font-size: 1.0625rem; line-height: 1.7; }
 :where(.nr) .rechtstext .lead { font-size: 1.1875rem; line-height: 1.55; }
 :where(.nr) .rechtstext h2 { margin: 2.75rem 0 0.75rem; font-size: 1.625rem; line-height: 1.2; }
-:where(.nr) .rechtstext main ul { margin: 0 0 1rem; padding-left: 1.25rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); list-style: disc; }
-:where(.nr) .rechtstext main :is(p, li) { overflow-wrap: anywhere; }
-:where(.nr) .rechtstext main a { text-decoration-color: var(--mid); text-underline-offset: 0.25em; }
+:where(.nr) .rechtstext .lesen ul { margin: 0 0 1rem; padding-left: 1.25rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); list-style: disc; }
+:where(.nr) .rechtstext .lesen :is(p, li) { overflow-wrap: anywhere; }
+:where(.nr) .rechtstext .lesen a { text-decoration-color: var(--mid); text-underline-offset: 0.25em; }
 @media (min-width: 56.0625rem) {
     :where(.nr) .rechtstext details::details-content { display: block; height: auto; content-visibility: visible; }
     :where(.nr) .rechtstext summary { pointer-events: none; }
@@ -2111,16 +2104,12 @@ html:has(.nr):has(.recht) { scroll-padding-top: 5.5rem; }
     :where(.nr) .handbuch .regalkopf { margin-bottom: 0.75rem; }
     :where(.nr) .begriffe > div { grid-template-columns: 1fr; }
     :where(.nr) .begriffe .weiter :is(a, button) { min-height: 2.75rem; }
-    html:has(.nr):has(.recht) { scroll-padding-top: 1rem; }
-    :where(.nr) .rechtskopf { position: static; gap: 0.25rem 1.25rem; }
-    :where(.nr) .rechtskopf .marke { margin-right: auto; }
-    :where(.nr) .rechtskopf nav { order: 3; width: 100%; gap: 0 1.25rem; }
-    :where(.nr) .rechtstext { grid-template-columns: minmax(0, 1fr); padding-top: 1rem; }
+    :where(.nr) .rechtstext { grid-template-columns: minmax(0, 1fr); }
     :where(.nr) .rechtstext aside { position: static; max-height: none; margin-bottom: 1.5rem; }
     :where(.nr) .rechtstext aside a { align-items: center; min-height: 2.75rem; }
     :where(.nr) .rechtstext summary { min-height: 2.75rem; color: var(--near); font: 500 1.0625rem/2.75rem var(--display); letter-spacing: 0; text-decoration: underline; text-decoration-color: var(--far); text-transform: none; text-underline-offset: 0.3em; cursor: pointer; }
 }
-@media print { :where(.nr) .rechtskopf, :where(.nr) .rechtstext aside { display: none; } }
+@media print { :where(.nr) .rechtstext aside { display: none; } }
 
 /* the library and the service regulation: a text beside its sheet, a section at a time */
 :where(.nr) button.zeile { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: zoom-in; }

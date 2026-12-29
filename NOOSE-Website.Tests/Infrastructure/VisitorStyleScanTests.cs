@@ -110,6 +110,7 @@ public sealed class VisitorStyleScanTests
         var css = Asset("nr/amt-grund.css") + Asset("nr/amt.css");
         var folders = Directory.GetFiles(Path.Combine(Web(), "Components", "Pages", "Public"), "*.razor", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) != "WantedPoster.razor")
+            .Concat(Directory.GetFiles(Path.Combine(Web(), "Components", "Account", "Pages"), "*.razor"))
             .Append(Path.Combine(Web(), "Components", "Layout", "Shell", "PublicFrame.razor"));
 
         var missing = folders
@@ -130,7 +131,7 @@ public sealed class VisitorStyleScanTests
     public void Every_public_page_and_no_other_gets_the_small_set()
     {
         var pages = typeof(VisitorLook).Assembly.GetTypes().Where(t => t.IsDefined(typeof(RouteAttribute), inherit: false)).ToList();
-        var publicPages = pages.Where(t => t.Namespace == "NOOSE_Website.Components.Pages.Public" && t.Name != "WantedPoster").ToList();
+        var publicPages = pages.Where(t => t.Namespace is "NOOSE_Website.Components.Pages.Public" or "NOOSE_Website.Components.Account.Pages" && t.Name != "WantedPoster").ToList();
 
         Assert.True(publicPages.Count > 20, $"only {publicPages.Count} pages found");
         Assert.All(publicPages, page => Assert.True(VisitorLook.IsPublicPage(page), page.Name));

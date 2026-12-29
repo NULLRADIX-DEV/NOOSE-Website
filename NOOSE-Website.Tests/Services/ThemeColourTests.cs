@@ -192,7 +192,6 @@ public class ThemeColourTests
     [InlineData("Components/Layout/LegalLayout.razor")]
     [InlineData("Components/Layout/BuergerLayout.razor")]
     [InlineData("Components/Layout/ApplicantPortalLayout.razor")]
-    [InlineData("Components/Account/Shared/AccountLayout.razor")]
     [InlineData("Components/Pages/Home.razor")]
     public void Colour_sources_hold_no_literal_of_the_old_blue_scheme(string path)
     {
