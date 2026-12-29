@@ -189,7 +189,8 @@ const scenes = {
         }
         const line = even(points);
         const nodes = Array.from({ length: steps }, (_, i) => steps === 1 ? 0.92 : forward ? mix(0.08, 0.95, i / (steps - 1)) : mix(0.92, 0.1, i / (steps - 1)));
-        clearCrossing(line, nodes, size * 0.12);
+        // a timeline keeps its even gaps, its dates need them
+        if (forward) clearCrossing(line, nodes, size * 0.12);
         const [x, y] = line[Math.round((nodes[Math.max(0, current)] ?? 0.92) * (BODY - 1))];
         return { line, nodes, done, current: Math.max(0, current), dot: [x, y], field: [x, y - size * 0.03, size * 0.24], color, pulse: true };
     },

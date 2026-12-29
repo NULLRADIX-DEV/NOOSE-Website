@@ -335,7 +335,7 @@ public sealed class BewerbungServiceTests
         var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max" };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.SubmitAsync(model, null, null, null, Junior("me")));
+            () => svc.SubmitAsync(model, null, null, null, ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
 
         using var db = ctx.NewContext();
         Assert.Empty(db.Bewerbungen.ToList());
@@ -1287,7 +1287,7 @@ public sealed class BewerbungServiceTests
         var (svc, _, _, _, _, _) = Build(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.PostAsApplicantAsync("b1", "hallo", Junior("me")));
+            () => svc.PostAsApplicantAsync("b1", "hallo", ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
     }
 
     [Fact]

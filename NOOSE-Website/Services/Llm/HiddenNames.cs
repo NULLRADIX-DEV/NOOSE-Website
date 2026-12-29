@@ -37,7 +37,7 @@ public sealed class HiddenNames
         "Freigelassen", "Funk", "Fällig", "Führender Agent", "Ganze Route", "Ganztägig", "Gebucht von", "Geburtsdatum",
         "Gefahrenstufe", "Gegenaufklärung", "Gegenaufklärungs-Regel", "Gekündigt", "Geltungsbereich", "Gemeldet am",
         "Gemeldet von", "Gesamtbetrag", "Geschätzte Mitgliederzahl", "Gesetz", "Gesetzbuch", "Geändert am", "Glossar",
-        "Grund", "Größe", "Hochgeladen", "Höchstwert", "Informantenakte", "Informationsabfluss", "Infos", "Inhalt", "Kasse",
+        "Grund", "Größe", "Hochgeladen", "Höchstwert", "Informantenakte", "Informationsabfluss", "Infos", "Inhalt", "Intern", "Stelle", "Kasse",
         "Kassenbuchung", "Kategorie", "Klarname", "Kommentare", "Kompromittierungen", "Kontakt", "Konto", "Kurzbrief",
         "Kündigungsgrund", "Lagebericht", "Lagerbestände", "Laufende Tickets", "Lebensstatus", "Legitimation",
         "Leitung", "Limitwoche", "Meldung", "Mindest-Dienstgrad", "Mitglieder", "Name", "Neueste", "Notizen",

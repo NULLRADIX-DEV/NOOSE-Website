@@ -118,7 +118,7 @@ public sealed class CitizenPagesTests
     [Theory]
     [InlineData("citizen", false)]
     [InlineData("applicant", true)]
-    [InlineData("agent", false)]
+    [InlineData("agent", true)]
     [InlineData("partner", true)]
     [InlineData("reader", false)]
     [InlineData("demo", false)]
@@ -342,7 +342,6 @@ public sealed class CitizenPagesTests
 
     [Theory]
     [InlineData("citizen")]
-    [InlineData("agent")]
     [InlineData("reader")]
     [InlineData("demo")]
     public async Task The_application_status_is_closed_to_who_may_not_apply(string who)

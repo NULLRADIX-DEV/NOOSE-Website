@@ -131,9 +131,11 @@ public sealed class JobPostingServiceTests
         await service.RemoveAsync(id, Hrb());
 
         await using var read = ctx.NewContext();
-        var kept = await read.Bewerbungen.SingleAsync();
-        Assert.Null(kept.PostingId);
-        Assert.Equal("Ausbildung", kept.PostingTitle);
+        Assert.Empty(await read.JobPostings.ToListAsync());
+        Assert.Equal("Ausbildung", (await read.Bewerbungen.SingleAsync()).PostingTitle);
+        // the database clears the reference; foreign keys are off in here
+        var reference = read.Model.FindEntityType(typeof(Bewerbung))!.GetForeignKeys().Single(k => k.PrincipalEntityType.ClrType == typeof(JobPosting));
+        Assert.Equal(DeleteBehavior.SetNull, reference.DeleteBehavior);
     }
 
     [Fact]

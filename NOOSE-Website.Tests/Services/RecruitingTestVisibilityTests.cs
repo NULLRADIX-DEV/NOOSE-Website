@@ -55,6 +55,7 @@ public class RecruitingTestVisibilityTests
     private static readonly string[] DeclaredSurface =
     [
         Path.Combine("Layout", "ApplicantPortalLayout.razor"),
+        Path.Combine("Pages", "Public", "Shared", "RequirementPoints.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungssperreCard.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungMessagePanel.razor"),
         // the countdown bar of a running attempt: it renders the remaining time and the save state, both of

@@ -31,6 +31,7 @@ public sealed class TextDraftScanTests
         ["Pages/Tickets/Shared/InternalTicketOpenDialog.razor#_text"] = "also opened from the citizen portal, which keeps nothing in the browser",
         ["Staff/Nr/TerminationSheet.razor#_reason"] = "decision reason",
         ["Pages/Recruiting/Shared/BewerbungMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
+        ["Pages/Recruiting/StellenEditor.razor#value"] = "lists of a posting; leaving the page unsaved asks first",
         ["LeadDesk/Nr/TicketCloseSheet.razor#_note"] = "decision note",
         ["LeadDesk/Nr/TicketThread.razor#_editText"] = "correction of a sent message that stays in the thread",
     };

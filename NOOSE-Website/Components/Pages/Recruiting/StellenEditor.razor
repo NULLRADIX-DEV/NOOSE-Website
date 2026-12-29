@@ -124,14 +124,14 @@ else
     {
         <FieldRow Index="index" Label="@label" For="@id">
             <input class="feld" id="@id" autocomplete="off" maxlength="@JobPostingRules.MaxFact" placeholder="@example" disabled="@(!_mayWrite)"
-                   value="@value" @oninput="e => set(e.Value as string)" />
+                   @bind:get="value" @bind:set="set" @bind:event="oninput" />
         </FieldRow>
     };
 
     private RenderFragment List(int index, string id, string label, string? value, Action<string?> set) => __builder =>
     {
         <FieldRow Index="index" Label="@label" For="@id">
-            <textarea class="feld" id="@id" rows="6" disabled="@(!_mayWrite)" value="@value" @oninput="e => set(e.Value as string)"></textarea>
+            <textarea class="feld" id="@id" rows="6" disabled="@(!_mayWrite)" @bind:get="value" @bind:set="set" @bind:event="oninput"></textarea>
         </FieldRow>
     };
 
