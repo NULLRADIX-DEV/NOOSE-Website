@@ -25,8 +25,8 @@ else if (_ready && _detail is { } tip)
         <p class="stand">@Standing(tip)</p>
         @foreach (var reward in _rewards.Where(r => r.TipCaseNumber == tip.CaseNumber))
         {
-            <p class="kern belohnung">Belohnung: @Money.Format(reward.Amount), ausgezahlt am @PublicRows.Day(reward.PaidAt)
-                <a class="leise" href="@($"/buerger/belohnung/{reward.ReceiptNumber}/druck")" target="_blank" rel="noopener">Beleg @reward.ReceiptNumber drucken</a></p>
+            <p class="kern">Belohnung: @Money.Format(reward.Amount), ausgezahlt am @PublicRows.Day(reward.PaidAt)</p>
+            <p class="weiter"><a class="leise" href="@($"/buerger/belohnung/{reward.ReceiptNumber}/druck")" target="_blank" rel="noopener">Beleg @reward.ReceiptNumber drucken</a></p>
         }
         @if (tip.Kind == TipKind.Ergreifung && tip.Handover is { } handover)
         {

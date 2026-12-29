@@ -44,7 +44,7 @@ else if (_notices is not null)
 
 @code {
     // the page has to stay short
-    private const int Shown = 4;
+    private const int Shown = 2;
 
     private const int Newest = 20;
 
@@ -58,10 +58,15 @@ else if (_notices is not null)
 
     private IReadOnlyList<Notification> Unread => _notices?.Where(n => n.ReadAt is null).ToList() ?? [];
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    // circuit only
+    protected override void OnAfterRender(bool firstRender)
     {
-        Broadcaster.Received += OnReceived;
-        await LoadAsync();
+        if (firstRender)
+        {
+            Broadcaster.Received += OnReceived;
+        }
     }
 
     private async Task LoadAsync()

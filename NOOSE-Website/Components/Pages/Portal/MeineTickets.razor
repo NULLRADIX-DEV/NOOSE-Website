@@ -261,17 +261,24 @@ else if (_ready)
         }
         InvokeAsync(async () =>
         {
-            if (string.IsNullOrWhiteSpace(CaseNumber))
+            try
             {
-                _rows = await Tickets.GetOwnAsync(_user);
+                if (string.IsNullOrWhiteSpace(CaseNumber))
+                {
+                    _rows = await Tickets.GetOwnAsync(_user);
+                }
+                else
+                {
+                    _detail = await Tickets.GetOwnDetailAsync(CaseNumber, _user);
+                    // an answer arriving while the thread is open has been read
+                    await Tickets.MarkCitizenReadAsync(CaseNumber, _user);
+                }
+                StateHasChanged();
             }
-            else
+            catch
             {
-                _detail = await Tickets.GetOwnDetailAsync(CaseNumber, _user);
-                // an answer arriving while the thread is open has been read
-                await Tickets.MarkCitizenReadAsync(CaseNumber, _user);
+                /* best effort */
             }
-            StateHasChanged();
         });
     }
 
