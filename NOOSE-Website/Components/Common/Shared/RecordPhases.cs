@@ -161,6 +161,8 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
         await _slots.WaitAsync(ct);
         try
         {
+            // slot beat cancellation
+            ct.ThrowIfCancellationRequested();
             return await part.Run(ct);
         }
         finally
