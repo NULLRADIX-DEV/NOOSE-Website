@@ -10,6 +10,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 
 namespace NOOSE_Website.Services.Public;
@@ -1668,12 +1669,12 @@ public class PublicWantedService(
             // as the cards, so a notice and its searchable text can never describe different rows.
             var searchText = byCaseNumber.ToDictionary(
                 e => e.Key,
-                e => string.Join(", ", new[]
+                e => new[]
                     {
                         e.Value.DisplayName, e.Value.AliasText, e.Value.LastArea, e.Value.VehicleText,
                         HtmlCleanup.PlainText(e.Value.ChargeHtml),
                     }
-                    .Where(part => !string.IsNullOrWhiteSpace(part))),
+                    .OfType<string>().Where(part => !string.IsNullOrWhiteSpace(part)).Aggregate(string.Empty, PageText.Then),
                 StringComparer.OrdinalIgnoreCase);
 
             board = new PublicWantedBoard(cards, byCaseNumber, archive, capturedByCaseNumber, bountyByCaseNumber,

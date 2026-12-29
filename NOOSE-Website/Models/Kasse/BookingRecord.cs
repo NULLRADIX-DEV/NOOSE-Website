@@ -44,12 +44,12 @@ public static class BookingRecord
     public static string Sentence(KassenBuchungDisplay row)
     {
         var account = KassenKontoDisplay.Name(row.Buchung.Account);
-        var reason = ListWording.Summary(row.Buchung.Reason)?.TrimEnd('.');
+        var reason = ListWording.Summary(row.Buchung.Reason);
         return row.Buchung.Kind switch
         {
-            KassenBuchungArt.Auszahlung => reason is null ? $"Aus dem {account} bezahlt, ohne Angabe wofür." : $"{reason}, bezahlt aus dem {account}.",
-            KassenBuchungArt.Einzahlung => reason is null ? $"In das {account} eingezahlt, ohne Angabe woher." : $"{reason}, eingezahlt in das {account}.",
-            _ => reason is null ? $"Der Stand vom {account} wurde von Hand gesetzt." : $"Der Stand vom {account} wurde von Hand gesetzt: {reason}.",
+            KassenBuchungArt.Auszahlung => reason is null ? $"Aus dem {account} bezahlt, ohne Angabe wofür." : PageText.Then(reason, $"bezahlt aus dem {account}."),
+            KassenBuchungArt.Einzahlung => reason is null ? $"In das {account} eingezahlt, ohne Angabe woher." : PageText.Then(reason, $"eingezahlt in das {account}."),
+            _ => reason is null ? $"Der Stand vom {account} wurde von Hand gesetzt." : $"Der Stand vom {account} wurde von Hand gesetzt: {reason.TrimEnd('.')}{(reason[^1] is '!' or '?' or '…' ? null : ".")}",
         };
     }
 

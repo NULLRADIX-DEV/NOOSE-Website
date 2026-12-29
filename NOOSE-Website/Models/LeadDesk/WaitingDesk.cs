@@ -151,7 +151,7 @@ public static class WaitingDesk
             StaffWords.Picture(agent))
         {
             Href = StaffPages.File(agent.Id),
-            Facts = changes.Select(c => new FactView(c.Label, $"{c.After}, bisher {c.Before}")).ToList(),
+            Facts = changes.Select(c => new FactView(c.Label, PageText.Then(c.After, $"bisher {c.Before}"))).ToList(),
         };
     }
 

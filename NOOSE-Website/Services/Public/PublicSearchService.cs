@@ -1,4 +1,5 @@
 ﻿using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 using NOOSE_Website.Services.Search;
 
@@ -230,7 +231,7 @@ public class PublicSearchService(
     }
 
     private static string Join(params string?[] parts)
-        => string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+        => parts.OfType<string>().Where(p => !string.IsNullOrWhiteSpace(p)).Aggregate(string.Empty, PageText.Then);
 
     /// <summary>The precomputed plain text of a body, or the markup stripped here when a snapshot carries none.</summary>
     /// <remarks>

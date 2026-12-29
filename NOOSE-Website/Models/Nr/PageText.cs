@@ -35,5 +35,25 @@ public static class PageText
     }
 
     /// <summary>Commas where a composed label joins with a dot.</summary>
-    public static string Commas(string text) => text.Replace(" · ", ", ", StringComparison.Ordinal);
+    public static string Commas(string text) => text.Split(" · ").Aggregate(Then);
+
+    /// <summary>A text without its closing full stop, for a join that goes on.</summary>
+    public static string Open(string text)
+    {
+        var trimmed = text.TrimEnd();
+        var last = trimmed[(trimmed.LastIndexOfAny(Gaps) + 1)..];
+        // dates and abbreviations
+        return last.Length > 1 && last[^1] == '.' && last.IndexOf('.') == last.Length - 1 && !last[..^1].All(char.IsDigit)
+            ? trimmed[..^1]
+            : trimmed;
+    }
+
+    /// <summary>Joins with a comma; two sentences where the first already asks or exclaims.</summary>
+    public static string Then(string words, string rest)
+    {
+        var open = Open(words);
+        return open.Length == 0 ? rest
+            : open[^1] is '!' or '?' or '…' && rest.Length > 0 ? $"{open} {char.ToUpperInvariant(rest[0])}{rest[1..]}"
+            : $"{open}, {rest}";
+    }
 }

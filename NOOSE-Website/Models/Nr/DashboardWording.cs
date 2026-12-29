@@ -82,7 +82,7 @@ public static class DashboardWording
                     : f.HasTime ? f.DueAt > nowUtc ? $"heute{clock}" : $"{ReminderTimes.Since(f.DueAt, nowUtc)} fällig"
                     : "heute fällig";
                 var note = f.Note?.Trim();
-                var sub = string.IsNullOrEmpty(note) ? $"{char.ToUpper(when[0], Culture)}{when[1..]}" : $"{note}, {when}";
+                var sub = string.IsNullOrEmpty(note) ? $"{char.ToUpper(when[0], Culture)}{when[1..]}" : PageText.Then(note, when);
                 return new UrgentView(f.Display, sub, f.Href ?? FollowupPlanRules.Route, overdue);
             })
             .ToList();

@@ -138,7 +138,7 @@ public static class ChronicleViews
         var fresh = lastSeen is { } seen && local > seen;
         var facts = new List<(string, string)> { ("Wer", actor), ("Wann", local.ToString("dd.MM.yyyy HH:mm")), ("Art", TimelineCategoryDisplay.Name(e.Category)) };
         return new RowView(row.Key, e.RecordDeleted || string.IsNullOrEmpty(e.Href) ? own : e.Href, e.Name, RecordTypeDisplay.Name(e.EntityType),
-            RecordEntries.Plain($"{e.Title}, {actor}", PlaceLimit) ?? e.Title, null, e.RecordDeleted ? "im Papierkorb" : $"{local:HH:mm}", false,
+            RecordEntries.Plain(PageText.Then(e.Title, actor), PlaceLimit) ?? e.Title, null, e.RecordDeleted ? "im Papierkorb" : $"{local:HH:mm}", false,
             fresh ? $"Neu, {DayName(local, today)}" : DayName(local, today),
             density.Total == 0 ? AnalysisScenes.Quiet : AnalysisScenes.Thread(Place(density, local), local.Date == today.Date ? $"{local:HH:mm}" : local.ToString("d. MMM", NumberWords.German)),
             new PreviewView(string.IsNullOrWhiteSpace(e.Detail) ? e.Title : RecordEntries.Plain(e.Detail, 240), null, facts, Changes(e.Changes)) { Agents = NamedAgent.Of(e.ActorId, e.ActorName) });
@@ -151,7 +151,7 @@ public static class ChronicleViews
         {
             return null;
         }
-        var text = string.Join("; ", changes.Take(ChangeLimit).Select(c => $"{c.Field}: {Value(c.Alt)}, jetzt {Value(c.New)}"));
+        var text = string.Join("; ", changes.Take(ChangeLimit).Select(c => $"{c.Field}: {PageText.Then(Value(c.Alt), $"jetzt {PageText.Open(Value(c.New))}")}"));
         return changes.Count > ChangeLimit ? $"{text} und {changes.Count - ChangeLimit} weitere" : text;
     }
 

@@ -22,6 +22,21 @@ public class PageTextTests
     public void Commas_replace_the_joining_dot()
         => Assert.Equal("Bestanden, 85 %", PageText.Commas("Bestanden · 85 %"));
 
+    [Theory]
+    [InlineData("Nachfragen.", "Nachfragen, seit 27.12.")]
+    [InlineData("Nachfragen", "Nachfragen, seit 27.12.")]
+    [InlineData("Nachfragen?", "Nachfragen? Seit 27.12.")]
+    [InlineData("Los!", "Los! Seit 27.12.")]
+    [InlineData("Treffen am 3.12.", "Treffen am 3.12., seit 27.12.")]
+    [InlineData("Waffen u.a.", "Waffen u.a., seit 27.12.")]
+    [InlineData("", "seit 27.12.")]
+    public void Joined_words_lose_their_full_stop(string words, string expected)
+        => Assert.Equal(expected, PageText.Then(words, "seit 27.12."));
+
+    [Fact]
+    public void A_full_stop_does_not_meet_a_comma_at_a_joining_dot()
+        => Assert.Equal("Melden, erledigt", PageText.Commas("Melden. · erledigt"));
+
     [Fact]
     public void A_search_window_starts_and_ends_on_whole_words()
     {
