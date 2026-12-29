@@ -2150,7 +2150,8 @@ public sealed class TicketServiceTests
         await host.Service.SetStatusAsync(id, TicketStatus.Geschlossen, Leader(), TicketAbschlussgrund.Erledigt);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditMessageAsync(lines.Single(m => m.IsHtml).Id, "Anders", Leader()));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditOwnMessageAsync(caseNumber, OwnIndex(await host.Service.GetOwnDetailAsync(caseNumber, Citizen())), "Anders", Citizen()));
+        var own = OwnIndex(await host.Service.GetOwnDetailAsync(caseNumber, Citizen()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditOwnMessageAsync(caseNumber, own, "Anders", Citizen()));
         await using var db = ctx.NewContext();
         Assert.False(await db.MessageVersions.AnyAsync());
     }
