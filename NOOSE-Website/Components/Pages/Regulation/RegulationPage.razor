@@ -58,33 +58,27 @@
                 <RegulationTrash User="_user" MayRestore="_restorable.Contains" Restored="LoadAsync" />
             </AuthorizeView>
         }
-        else if (_place.Section is { Paragraphs.Count: 0 })
-        {
-            <p class="lead muted">Dieser Abschnitt hat noch keine Absätze.</p>
-        }
     </section>
-    @if (Shown is { } shown)
+    @if (Whole)
     {
-        @for (var i = 0; i < shown.Count; i++)
+        var number = 0;
+        @foreach (var section in _doc!.Sections)
         {
-            var paragraph = shown[i];
-            <RegulationText @key="paragraph.Id" Row="paragraph" User="_user" Number="@(i + 1)" Scene="RegulationPages.Cards(shown, i)" First="@(i == 0)" Last="@(i == shown.Count - 1)"
-                            Busy="@(_busy || _acknowledging)" Acknowledge="() => AcknowledgeAsync(paragraph)" Move="by => MoveParagraphAsync(paragraph, by)" />
-        }
-        @if (_place.Section is { } section)
-        {
-            var (before, after) = RegulationPages.Neighbours(_doc!, section);
-            <nav class="weiter dvo-weiter" aria-label="Weiterlesen">
-                @if (before is not null)
+            <div class="abschnittskopf" id="@RegulationPages.Slug(section.Id)" tabindex="-1" @key="section.Id">
+                <h2>@RegulationPages.Name(section)</h2>
+                @SectionActions(_doc, section)
+                @if (section.Paragraphs.Count == 0)
                 {
-                    <a href="@RegulationPages.OfSection(before.Id)" rel="prev">Davor: @before.Title</a>
+                    <p class="lead muted">Dieser Abschnitt hat noch keine Absätze.</p>
                 }
-                @if (after is not null)
-                {
-                    <a href="@RegulationPages.OfSection(after.Id)" rel="next">Danach: @after.Title</a>
-                }
-            </nav>
+            </div>
+            @Paragraphs(section.Paragraphs, number)
+            number += section.Paragraphs.Count;
         }
+    }
+    else if (Shown is { } repealed)
+    {
+        @Paragraphs(repealed, 0)
     }
 </div>
 
@@ -113,6 +107,7 @@
     private bool _opened;
     private (string? Tab, string? Section, string? Paragraph, string? Search) _query;
     private bool _read;
+    private bool _arrives;
 
     private ElementReference _marked;
     private string? _highlighted;
@@ -122,16 +117,19 @@
 
     private bool Searching => _terms.Count > 0 && !_opened;
 
+    /// <summary>All sections in one go, to read on from one into the next.</summary>
+    private bool Whole => _doc is not null && !Searching && _place.Show == RegulationShow.Section;
+
     private IReadOnlyList<RegulationParagraphRow>? Shown => _doc is null || Searching ? null : _place.Show switch
     {
-        RegulationShow.Section => _place.Section!.Paragraphs,
+        RegulationShow.Section => _doc.Sections.SelectMany(s => s.Paragraphs).ToList(),
         RegulationShow.Repealed => _doc.Repealed,
         _ => null,
     };
 
     private string Heading => Searching ? "Wo steht das?" : _place.Show switch
     {
-        RegulationShow.Section => RegulationPages.Name(_place.Section!),
+        RegulationShow.Section => "Dienstverordnung",
         RegulationShow.Repealed => "Was gilt nicht mehr?",
         RegulationShow.Trash => "Was wurde gelöscht?",
         _ => "Wie arbeiten wir?",
@@ -193,16 +191,24 @@
         _search = _query.Search ?? string.Empty;
         _opened = _query.Paragraph is not null;
         _scrollTo = _query.Paragraph is { } paragraph ? RegulationPages.Anchor(paragraph) : null;
+        _arrives = true;
         RunSearch();
         Settle();
     }
 
     private void Settle()
     {
-        if (_doc is not null)
+        if (_doc is null)
         {
-            _place = RegulationPages.Find(_doc, _query.Tab, _query.Section, _query.Paragraph, _mayTrash);
+            return;
         }
+        _place = RegulationPages.Find(_doc, _query.Tab, _query.Section, _query.Paragraph, _mayTrash);
+        // reload keeps the place
+        if (_arrives && _scrollTo is null && _place.Section is { } section && section.Id != _doc.Sections[0].Id)
+        {
+            _scrollTo = RegulationPages.Slug(section.Id);
+        }
+        _arrives = false;
     }
 
     private async Task LoadAsync()
@@ -277,41 +283,21 @@
         <span class="m @(row.Urgent ? "alarm" : null)">@row.Sub</span>
     };
 
+    private RenderFragment Paragraphs(IReadOnlyList<RegulationParagraphRow> rows, int before) => __builder =>
+    {
+        @for (var i = 0; i < rows.Count; i++)
+        {
+            var paragraph = rows[i];
+            <RegulationText @key="paragraph.Id" Row="paragraph" User="_user" Number="@(before + i + 1)" Scene="RegulationPages.Cards(rows, i)" First="@(i == 0)" Last="@(i == rows.Count - 1)"
+                            Busy="@(_busy || _acknowledging)" Acknowledge="() => AcknowledgeAsync(paragraph)" Move="by => MoveParagraphAsync(paragraph, by)" />
+        }
+    };
+
     private RenderFragment Actions => __builder =>
     {
         @if (_doc is { } doc && !Searching)
         {
-            @if (_place.Section is { } section)
-            {
-                <AuthorizeView Policy="@Policies.LeadershipWrite" Context="sectionWrite">
-                    @if (doc.MayAddParagraphs)
-                    {
-                        <a class="knopf zwei" href="@($"{RegulationPages.Route}/absatz/neu?abschnitt={Uri.EscapeDataString(section.Id)}")">Neuer Absatz</a>
-                    }
-                    @if (doc.MayManageSections)
-                    {
-                        var numbered = doc.Sections.Where(s => !s.IsPreamble).ToList();
-                        var at = numbered.FindIndex(s => s.Id == section.Id);
-                        <MoreMenu Down="true" Label="Mehr zum Abschnitt">
-                            <button type="button" disabled="@_busy" @onclick="() => RenameSectionAsync(section)">Abschnitt umbenennen</button>
-                            @if (at > 0)
-                            {
-                                <button type="button" disabled="@_busy" @onclick="() => MoveSectionAsync(section, -1)">Weiter nach vorn</button>
-                            }
-                            @if (at >= 0 && at < numbered.Count - 1)
-                            {
-                                <button type="button" disabled="@_busy" @onclick="() => MoveSectionAsync(section, 1)">Weiter nach hinten</button>
-                            }
-                            @if (!section.IsPreamble && section.Paragraphs.Count == 0 && !doc.Repealed.Any(r => r.SectionId == section.Id))
-                            {
-                                <hr />
-                                <button type="button" disabled="@_busy" @onclick="() => DeleteSectionAsync(section)">Abschnitt löschen</button>
-                            }
-                        </MoreMenu>
-                    }
-                </AuthorizeView>
-            }
-            else if (_place.Show == RegulationShow.Overview)
+            @if (_place.Show == RegulationShow.Overview)
             {
                 @if (doc.MayManageSections)
                 {
@@ -322,6 +308,37 @@
                 <a class="leise" href="@($"{RegulationPages.Route}/druck")" target="_blank">Druckansicht</a>
             }
         }
+    };
+
+    private RenderFragment SectionActions(RegulationDocument doc, RegulationSectionView section) => __builder =>
+    {
+        <AuthorizeView Policy="@Policies.LeadershipWrite" Context="sectionWrite">
+            @if (doc.MayAddParagraphs)
+            {
+                <a class="knopf zwei" href="@($"{RegulationPages.Route}/absatz/neu?abschnitt={Uri.EscapeDataString(section.Id)}")">Neuer Absatz</a>
+            }
+            @if (doc.MayManageSections)
+            {
+                var numbered = doc.Sections.Where(s => !s.IsPreamble).ToList();
+                var at = numbered.FindIndex(s => s.Id == section.Id);
+                <MoreMenu Down="true" Label="Mehr zum Abschnitt">
+                    <button type="button" disabled="@_busy" @onclick="() => RenameSectionAsync(section)">Abschnitt umbenennen</button>
+                    @if (at > 0)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => MoveSectionAsync(section, -1)">Weiter nach vorn</button>
+                    }
+                    @if (at >= 0 && at < numbered.Count - 1)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => MoveSectionAsync(section, 1)">Weiter nach hinten</button>
+                    }
+                    @if (!section.IsPreamble && section.Paragraphs.Count == 0 && !doc.Repealed.Any(r => r.SectionId == section.Id))
+                    {
+                        <hr />
+                        <button type="button" disabled="@_busy" @onclick="() => DeleteSectionAsync(section)">Abschnitt löschen</button>
+                    }
+                </MoreMenu>
+            }
+        </AuthorizeView>
     };
 
     private async Task SearchAsync(string value)

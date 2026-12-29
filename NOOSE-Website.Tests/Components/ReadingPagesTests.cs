@@ -118,17 +118,19 @@ public sealed class ReadingPagesTests
     }
 
     [Fact]
-    public async Task A_section_shows_its_paragraphs_and_takes_the_version_on_show()
+    public async Task A_section_opens_inside_the_whole_text_and_takes_the_version_on_show()
     {
         await using var stage = new Stage(Policies.WriteAccess);
         stage.Rules.GetDocumentAsync(default!, default).ReturnsForAnyArgs(Regulation());
 
         var page = stage.Regulation("/dienstverordnung?abschnitt=a-22222222", Agent);
 
-        Assert.Equal("1.\u00a0Im Dienst", page.Find("h1").TextContent);
-        Assert.Equal(["Regel p2", "Regel p3"], page.FindAll(".vorschrift h2").Select(h => h.TextContent));
-        Assert.Equal("/dienstverordnung?abschnitt=a-11111111", page.Find("a[rel='prev']").GetAttribute("href"));
-        Assert.Equal(["absatz-p2", "absatz-p3"], stage.Side("a[data-h]").Select(a => a.GetAttribute("data-h")));
+        // one page to read on
+        Assert.Equal(["Vorwort", "1.\u00a0Im Dienst"], page.FindAll(".abschnittskopf h2").Select(h => h.TextContent));
+        Assert.Equal(["Regel p1", "Regel p2", "Regel p3"], page.FindAll(".vorschrift h2").Select(h => h.TextContent));
+        Assert.Equal(["1", "2", "3"], page.FindAll(".vorschrift").Select(p => p.GetAttribute("data-k")));
+        Assert.Equal(["absatz-p1", "absatz-p2", "absatz-p3"], stage.Side("a[data-h]").Select(a => a.GetAttribute("data-h")));
+        Assert.Contains(stage.Context.JSInterop.Invocations, i => i.Identifier == "scrollToId" && "a-22222222".Equals(i.Arguments[0]));
 
         await page.FindAll("button").Single(b => b.TextContent == "Zur Kenntnis genommen").ClickAsync(new MouseEventArgs());
         await stage.Rules.Received(1).AcknowledgeAsync("p2", 3, Agent, Arg.Any<CancellationToken>());

@@ -87,13 +87,6 @@ public static class RegulationPages
         };
     }
 
-    /// <summary>The sections before and after one.</summary>
-    public static (RegulationSectionView? Before, RegulationSectionView? After) Neighbours(RegulationDocument document, RegulationSectionView section)
-    {
-        var at = document.Sections.ToList().FindIndex(s => s.Id == section.Id);
-        return (at > 0 ? document.Sections[at - 1] : null, at >= 0 && at < document.Sections.Count - 1 ? document.Sections[at + 1] : null);
-    }
-
     /// <summary>What waits for the reader, in one sentence.</summary>
     public static string Waiting(int open) => open switch
     {

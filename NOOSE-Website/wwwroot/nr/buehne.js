@@ -396,6 +396,11 @@ function stageFor(root, { modus, sichern } = {}) {
             if (i === at) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');
         });
+        // the list opens where the reader is
+        const fold = links[at].closest('details');
+        if (!fold || fold.open) return;
+        for (const other of new Set(links.map(link => link.closest('details')))) if (other) other.open = other === fold;
+        links[at].scrollIntoView({ block: 'nearest' });
     }
 
     const searched = () => main.querySelector('.zeilen[data-suche], .zeilen[data-geladen]');

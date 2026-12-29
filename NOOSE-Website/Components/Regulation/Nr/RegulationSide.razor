@@ -69,7 +69,7 @@
                             @foreach (var paragraph in section.Paragraphs)
                             {
                                 <li>
-                                    <a href="@RegulationPages.InPlace(paragraph)" data-h="@(open ? RegulationPages.Anchor(paragraph.Id) : null)">
+                                    <a href="@RegulationPages.InPlace(paragraph)" data-h="@(Place?.Show == RegulationShow.Section ? RegulationPages.Anchor(paragraph.Id) : null)">
                                         <span>@paragraph.Heading</span>
                                         @if (paragraph.MustAcknowledge)
                                         {
