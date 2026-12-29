@@ -53,7 +53,7 @@ public static class FibiInsights
         var spans = weeks.Select(w => $"KW {w.Week}").ToList();
         SceneSeries[] series = [new("Verbraucht", weeks.Select(w => (double)w.Consumed).ToList()), new("Verfügbar", weeks.Select(w => (double)w.Available).ToList())];
         var most = weeks.MaxBy(w => w.Consumed)!;
-        var rows = series.Select(s => new InsightRow(NumberWords.Digits(s.Values.Average()), s.Name, "im Schnitt je Woche")).ToList();
+        var rows = series.Select(s => new InsightRow(NumberWords.Digits(Math.Round(s.Values.Average())), s.Name, "im Schnitt je Woche")).ToList();
         return Insight.Whole(key, name, most.Consumed == 0 ? "Bisher hast du nichts verbraucht."
                 : $"Am meisten hast du in KW {most.Week} gefragt: {NumberWords.Digits(most.Consumed)} Token.",
             rows, current => AnalysisScenes.River(spans, series, current)) with { Wide = true };

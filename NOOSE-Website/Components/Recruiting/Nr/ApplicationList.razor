@@ -146,7 +146,7 @@
         var rejected = all.Count(b => b.Status == BewerbungStatus.Abgelehnt);
         var rate = all.Count > 0 ? (double)rejected / all.Count : 0d;
         return $"{open} offen, {(toGrade == 0 ? "keine" : toGrade.ToString())} zu korrigieren, {accepted} angenommen, "
-            + $"Ablehnungsquote {rate.ToString("P2", German)} ({rejected} von {all.Count})";
+            + $"Ablehnungsquote {rate.ToString("P0", German)} ({rejected} von {all.Count})";
     }
 
     private RowView ToView(Bewerbung b)

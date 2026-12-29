@@ -49,8 +49,8 @@ public static class RecordInsights
             Preview = new PreviewView("Jedes Korn ist ein Teil der bewerteten Akten.", null,
             [
                 ("Ab 75 Punkten", NumberWords.Digits(threat.Critical)),
-                ("Im Schnitt", $"{NumberWords.Digits(threat.AverageScore)} Punkte"),
-                ("Konfidenz", $"{NumberWords.Digits(threat.AverageConfidence)}\u00a0%"),
+                ("Im Schnitt", $"{NumberWords.Digits(Math.Round(threat.AverageScore))} Punkte"),
+                ("Konfidenz", $"{NumberWords.Digits(Math.Round(threat.AverageConfidence))}\u00a0%"),
             ]),
         };
     }
