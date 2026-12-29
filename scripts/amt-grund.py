@@ -23,7 +23,7 @@ ql-align-center ql-align-right ql-align-justify ql-table-wrapper ql-table-cell-i
 noose-toc-2 noose-toc-3
 mud-overlay mud-overlay-dialog mud-overlay-scrim mud-dialog mud-dialog-fullscreen mud-dialog-title mud-dialog-content
 mud-dialog-actions mud-typography mud-snackbar mud-snackbar-content-message mud-dialog-no-side-padding mud-button-close
-noose-palette noose-nachbild noose-dialog-lang mud-dialog-width-full mud-dialog-width-md mud-dialog-width-lg
+noose-nachbild noose-dialog-lang mud-dialog-width-full mud-dialog-width-md mud-dialog-width-lg
 mud-dialog-width-xl mud-dialog-width-xxl mud-snackbar-location-bottom-left mud-snackbar-location-bottom-center
 mud-snackbar-location-bottom-right
 """.split()) | {f"ql-indent-{i}" for i in range(1, 9)}

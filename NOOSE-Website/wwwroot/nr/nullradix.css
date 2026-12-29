@@ -387,15 +387,15 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 html:has(.nr) .mud-overlay.mud-overlay-dialog .mud-overlay-scrim { background-color: rgba(12, 12, 13, 0.78); backdrop-filter: none; }
 html:has(.nr) .mud-dialog:not(.mud-dialog-fullscreen) { border: 1px solid color-mix(in oklab, var(--near) 28%, transparent); border-radius: 12px; background-color: var(--surface); color: var(--near); box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.5); }
 /* explicit wide sizes stay */
-html:has(.nr) .mud-dialog:not(.mud-dialog-fullscreen, .noose-palette, .noose-dialog-lang, .mud-dialog-width-full, .mud-dialog-width-md, .mud-dialog-width-lg, .mud-dialog-width-xl, .mud-dialog-width-xxl) { width: min(34rem, calc(100vw - 2rem)); }
+html:has(.nr) .mud-dialog:not(.mud-dialog-fullscreen, .noose-dialog-lang, .mud-dialog-width-full, .mud-dialog-width-md, .mud-dialog-width-lg, .mud-dialog-width-xl, .mud-dialog-width-xxl) { width: min(34rem, calc(100vw - 2rem)); }
 html:has(.nr) .mud-dialog:not(.noose-nachbild) { animation: auf 420ms var(--ease); }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-title { padding-block: 1.75rem 0; padding-inline-start: 2rem; margin-bottom: 0.5rem; }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-title:not(:has(.mud-button-close)) { padding-inline-end: 2rem; }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-title .mud-typography { font: 500 clamp(1.6rem, 1.1rem + 1.4vw, 2.4rem)/1.05 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-content:not(.mud-dialog-no-side-padding) { padding-inline: 2rem; }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-content:first-child { padding-top: 1.75rem; }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-content:last-child { padding-bottom: 2rem; }
-html:has(.nr) .mud-dialog:not(.noose-palette) .mud-dialog-actions { gap: 0.75rem 1.25rem; padding: 1.75rem 2rem 2rem; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-title { padding-block: 1.75rem 0; padding-inline-start: 2rem; margin-bottom: 0.5rem; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-title:not(:has(.mud-button-close)) { padding-inline-end: 2rem; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-title .mud-typography { font: 500 clamp(1.6rem, 1.1rem + 1.4vw, 2.4rem)/1.05 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-content:not(.mud-dialog-no-side-padding) { padding-inline: 2rem; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-content:first-child { padding-top: 1.75rem; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-content:last-child { padding-bottom: 2rem; }
+html:has(.nr) .mud-dialog.mud-dialog .mud-dialog-actions { gap: 0.75rem 1.25rem; padding: 1.75rem 2rem 2rem; }
 
 /* menus: mockup .menu div */
 html:has(.nr) .mud-popover:has(.mud-list) { padding: 0.5rem 1.125rem; border: 1px solid color-mix(in oklab, var(--near) 28%, transparent); border-radius: 12px; background: var(--surface); box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5); }
@@ -421,10 +421,6 @@ html:has(.nr) .mud-picker-popover-paper { border: 1px solid color-mix(in oklab, 
 html:has(.nr) .mud-snackbar { padding: 0.7rem 1.25rem; border: 0; border-radius: 40px; background: var(--near); color: var(--void); box-shadow: none; font-weight: 600; }
 html:has(.nr) .mud-snackbar .mud-snackbar-content-message { padding: 0; }
 html:has(.nr) .mud-snackbar:not(.noose-nachbild) { animation: auf var(--dur) var(--ease); }
-
-@media (max-width: 599.98px) {
-    html:has(.nr) .mud-dialog.noose-palette { border: 0; border-radius: 0; }
-}
 
 /* === App === */
 /* the header script corrects the height */
@@ -600,7 +596,6 @@ html:has(.nr) body { background: none; }
 :where(.nr) .restzeit { display: inline-block; min-width: 10ch; font-variant-numeric: tabular-nums; }
 
 /* pinned bars stay above the tool bar */
-html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste) { bottom: var(--fuss); }
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
 
@@ -2285,7 +2280,6 @@ html:has(.nr) .mud-dialog .nr form > p.endgueltig { margin-top: 1.5rem; font-wei
 :where(.nr) .abstand { margin-top: 1.5rem; }
 :where(.nr) .haken { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
 :where(.nr) .haken input { width: 1.125rem; height: 1.125rem; margin: 0; }
-:where(.nr) .zwei-spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
 html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
 /* words to read out */
 :where(.nr) .vorlesen { display: grid; gap: 0.875rem; margin-top: 1rem; font-size: 1.125rem; line-height: 1.5; }
@@ -2353,7 +2347,6 @@ html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
 @keyframes laeuft-2 { 0%, 20%, 80%, 100% { opacity: 0.25; } 45% { opacity: 1; } }
 @keyframes laeuft-3 { 0%, 45%, 100% { opacity: 0.25; } 75% { opacity: 1; } }
 @media (max-width: 56rem) {
-    :where(.nr) .zwei-spalten { grid-template-columns: minmax(0, 1fr); }
     :where(.nr) .kuerzel { grid-template-columns: 5rem minmax(0, 1fr); }
     :where(.nr) .freigabe .genau .haken { margin-top: 0; }
     :where(.nr) .fundliste button { flex-direction: column; gap: 0; }
