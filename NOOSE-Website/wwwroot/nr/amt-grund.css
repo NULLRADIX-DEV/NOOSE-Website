@@ -325,7 +325,6 @@ html:has(.nr) body { background: none; }
 :where(.nr) .wichtig li > div { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr); align-items: baseline; min-height: 2.75rem; padding: 0.4rem 0; line-height: 1.4; }
 :where(.nr) div.eintrag { cursor: default; }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
-:where(.nr)[data-voll] #buehne, :where(.nr)[data-voll] .vorn { inset: 0; height: auto; }
 :where(.nr) mark { background: none; color: inherit; font-weight: 700; }
 :where(.nr) dialog { margin: auto; }
 :where(.nr) select.feld { padding-right: 2.75rem; overflow: hidden; appearance: none; background: linear-gradient(to bottom left, var(--muted) 50%, transparent 51%) right 1.375rem center / 0.3125rem 0.3125rem no-repeat, linear-gradient(to bottom right, var(--muted) 50%, transparent 51%) right 1.0625rem center / 0.3125rem 0.3125rem no-repeat, var(--surface); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

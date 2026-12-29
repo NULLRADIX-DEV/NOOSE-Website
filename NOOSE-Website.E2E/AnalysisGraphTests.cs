@@ -80,8 +80,8 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
             // node field order
             await page.EvaluateAsync("""
                 () => document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({
-                  k: [['a', 'Eins', 'Person', 'kreis', 2, 0, 0, 0, 0, 0], ['b', '<img src=x>', 'Person', 'kreis', 1, 0, 0, 220, 0, 0],
-                    ['c', 'Drei', 'Person', 'kreis', 1, 0, 0, -220, 0, 0]],
+                  k: [['a', 'Eins', 'Person', 'kreis', 2, 0, 0, 0, null, 0, 0], ['b', '<img src=x>', 'Person', 'kreis', 1, 0, 0, 0, null, 220, 0],
+                    ['c', 'Drei', 'Person', 'kreis', 1, 0, 0, 0, null, null, null]],
                   f: [[0, 1, 0, 0, ''], [0, 2, 0, 0, '']],
                 }))
                 """);
@@ -90,12 +90,12 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
 
             await page.EvaluateAsync("""
                 () => document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({
-                  k: Array.from({ length: 500 }, (_, i) => [`p${i}`, `P${i}`, 'Person', 'kreis', 3, 0, 0, i % 25 * 60, Math.floor(i / 25) * 60, 0]),
+                  k: Array.from({ length: 500 }, (_, i) => [`p${i}`, `P${i}`, 'Person', 'kreis', 3, 0, 0, 0, null, i % 25 * 60, Math.floor(i / 25) * 60]),
                   f: Array.from({ length: 700 }, (_, i) => [i % 500, (i * 7 + 1) % 500, 0, 0, '']),
                 }))
                 """);
             await page.WaitForFunctionAsync(
-                "() => { const all = [...document.querySelectorAll('#labels .lab.knoten')]; return all.length > 0 && all.length <= 70 && all.every(l => /^P/.test(l.textContent)); }",
+                "() => { const all = [...document.querySelectorAll('#labels .lab.knoten')]; return all.length > 0 && all.length <= 150 && all.every(l => /^P/.test(l.textContent)); }",
                 null, Soon);
         }
         finally
@@ -104,62 +104,35 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         }
     }
 
-    private const string ThreeIslands = """
+    private const string ThreeFactions = """
         () => {
-          const k = [], f = [], centres = [[-420, 0], [420, 0], [0, 640]];
-          centres.forEach(([x, y], isle) => k.push([`f${isle}`, `Insel ${isle + 1}`, 'Fraktion', 'eck', 20, 0, 0, x, y, 0, isle]));
-          centres.forEach(([x, y], isle) => { for (let i = 0; i < 20; i++) {
-            f.push([k.length, isle, 0, 1, '']);
-            k.push([`p${isle}-${i}`, `Mitglied ${isle}-${i}`, 'Person', 'kreis', 1, 0, 0, x + Math.cos(i * Math.PI / 10) * 130, y + Math.sin(i * Math.PI / 10) * 130, 0, isle]);
-          } });
-          f.push([k.length, 0, 0, 1, ''], [k.length, 1, 0, 1, '']);
-          k.push(['z', 'Zwischen Zweien', 'Person', 'kreis', 2, 0, 0, 0, 0, 0, -1]);
-          document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({ k, f, inseln: [0, 1, 2] }));
-        }
-        """;
-
-    private const string FindMiddle = """
-        async () => {
-          const stage = document.querySelector('#buehne');
-          const box = stage.getBoundingClientRect();
-          for (let y = 20; y < box.height - 60; y += 6) for (let x = 20; x < box.width - 20; x += 6) {
-            stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: box.left + x, clientY: box.top + y, pointerId: 77, pointerType: 'mouse' }));
-            if (stage.style.cursor !== 'pointer') continue;
-            await new Promise(next => setTimeout(next, 60));
-            if (document.querySelector('#labels .lab.aktiv')?.dataset.t === 'Insel 1') return [box.left + x + 3, box.top + y + 3];
+          const k = [], f = [];
+          for (let hub = 0; hub < 3; hub++) k.push([`f${hub}`, `Fraktion ${hub + 1}`, 'Fraktion', 'eck', 32, 0, 0, 0, null, null, null]);
+          for (let hub = 0; hub < 3; hub++) for (let i = 0; i < 32; i++) {
+            f.push([k.length, hub, 0, 1, '']);
+            k.push([`p${hub}-${i}`, `Mitglied ${hub}-${i}`, 'Person', 'kreis', 1, 0, 0, 0, null, null, null]);
           }
-          return [];
+          f.push([0, 1, 1, 0, 'Revier'], [1, 2, 2, 0, 'Pakt']);
+          document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({ k, f }));
         }
         """;
 
     [E2EFact]
-    public async Task Every_faction_is_an_island_whose_name_stands_clear_of_the_others()
+    public async Task Every_faction_is_named_and_no_name_stands_on_another()
     {
         var page = await OpenAsync("/graph");
         try
         {
-            await page.EvaluateAsync(ThreeIslands);
+            await page.EvaluateAsync(ThreeFactions);
 
-            await Assertions.Expect(page.Locator("#labels .lab.insel")).ToHaveCountAsync(3, new() { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#labels .lab.haupt")).ToHaveCountAsync(3, new() { Timeout = 15_000 });
             await page.WaitForFunctionAsync("""
                 () => {
-                  const all = [...document.querySelectorAll('#labels .lab.insel')].map(l => l.getBoundingClientRect());
-                  return all.every((a, i) => all.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+                  const all = [...document.querySelectorAll('#labels .lab')].map(l => l.getBoundingClientRect());
+                  return all.length > 6 && all.every((a, i) => all.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
                 }
                 """, null, Soon);
-            await KeepAsync(page, "graph-inseln");
-
-            await MoreAsync(page, "Frei anordnen");
-            await page.WaitForFunctionAsync("() => JSON.parse(document.querySelector('[data-stand]').dataset.stand).frei === true", null, Soon);
-            var middle = await page.EvaluateAsync<float[]>(FindMiddle);
-            Assert.Equal(2, middle.Length);
-            await page.Mouse.MoveAsync(middle[0], middle[1]);
-            await page.Mouse.DownAsync();
-            await page.Mouse.MoveAsync(middle[0] + 40, middle[1] + 60, new MouseMoveOptions { Steps = 8 });
-            await page.Mouse.UpAsync();
-            // itself plus members
-            await page.WaitForFunctionAsync(
-                "() => { const said = document.querySelector('[data-netz-ruf]').value; return said.startsWith('platz ') && JSON.parse(said.slice(6)).length === 21; }", null, Soon);
+            await KeepAsync(page, "graph-fraktionen");
         }
         finally
         {
@@ -305,41 +278,15 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
             await page.Mouse.MoveAsync(spot[0] + 90, spot[1] + 60, new MouseMoveOptions { Steps = 8 });
             await page.Mouse.UpAsync();
 
-            await page.WaitForFunctionAsync("() => document.querySelector('[data-netz-ruf]').value.startsWith('platz [[')", null, Soon);
-            await KeepAsync(page, "graph-frei");
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [E2EFact]
-    public async Task A_second_finger_drops_the_dragged_record()
-    {
-        var page = await OpenAsync("/graph");
-        try
-        {
-            var spot = await page.EvaluateAsync<float[]>(FindNode);
-            Assert.Equal(2, spot.Length);
-            // the page needs doubles
-            var point = new double[] { spot[0], spot[1] };
-
-            await page.Mouse.MoveAsync(spot[0], spot[1]);
-            await page.Mouse.DownAsync();
-            await page.Mouse.MoveAsync(spot[0] + 90, spot[1] + 60, new MouseMoveOptions { Steps = 8 });
-            await page.EvaluateAsync("([x, y]) => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerId: 78, pointerType: 'touch', button: 0 }))", point);
-            await page.Mouse.UpAsync();
-            await page.EvaluateAsync("() => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 78, pointerType: 'touch' }))");
-
             await page.WaitForFunctionAsync("""
                 ([x, y]) => {
                   const stage = document.querySelector('#buehne');
-                  stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 0, clientY: 0, pointerId: 77, pointerType: 'mouse' }));
-                  stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 77, pointerType: 'mouse' }));
+                  for (const [clientX, clientY] of [[0, 0], [x, y]])
+                    stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX, clientY, pointerId: 77, pointerType: 'mouse' }));
                   return stage.style.cursor === 'pointer';
                 }
-                """, point, Soon);
+                """, new double[] { spot[0] + 90, spot[1] + 60 }, Soon);
+            await KeepAsync(page, "graph-frei");
         }
         finally
         {

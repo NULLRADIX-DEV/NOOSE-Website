@@ -72,10 +72,11 @@ public sealed class AssetFingerprintScanTests
     }
 
     [Theory]
-    [InlineData("richtext.js")]
-    public void Script_loaders_resolve_libraries_through_the_asset_map(string file)
+    [InlineData("js", "richtext.js")]
+    [InlineData("nr", "netz.js")]
+    public void Script_loaders_resolve_libraries_through_the_asset_map(string folder, string file)
     {
-        var text = File.ReadAllText(Path.Combine(SourceRoot(), "wwwroot", "js", file));
+        var text = File.ReadAllText(Path.Combine(SourceRoot(), "wwwroot", folder, file));
 
         Assert.Contains("src = window.nooseAsset(", text);
         Assert.DoesNotMatch(@"\.src = '", text);

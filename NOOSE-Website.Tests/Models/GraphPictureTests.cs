@@ -31,61 +31,20 @@ public sealed class GraphPictureTests
     private static string Script([CallerFilePath] string here = "")
         => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", "wwwroot", "nr", "netz.js"));
 
-    // ---- places ----
-
-    private static (List<GraphNode> Nodes, List<GraphEdge> Edges) Large(int count)
-    {
-        var random = new Random(7);
-        var edges = Enumerable.Range(1, count - 1).Select(i => Edge($"{i}", $"{random.Next(0, Math.Max(1, i / 4))}")).ToList();
-        var degrees = edges.SelectMany(e => new[] { e.Source, e.Target }).CountBy(id => id).ToDictionary();
-        return (Enumerable.Range(0, count).Select(i => Person($"{i}", $"Akte {i}", degrees.GetValueOrDefault($"Person:{i}"))).ToList(), edges);
-    }
-
-    [Theory]
-    [InlineData(40, false)]
-    [InlineData(90, true)]
-    public void The_same_net_always_looks_the_same_whatever_order_it_arrives_in(int count, bool groups)
-    {
-        var (nodes, edges) = Large(count);
-
-        var first = GraphLayout.Arrange(nodes, edges, groups);
-        var again = GraphLayout.Arrange(Enumerable.Reverse(nodes).ToList(), edges, groups);
-
-        Assert.Equal(first.OrderBy(s => s.Key, StringComparer.Ordinal), again.OrderBy(s => s.Key, StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public void Nobody_lies_on_anybody()
-    {
-        var (nodes, edges) = Large(70);
-
-        var spots = GraphLayout.Arrange(nodes, edges);
-
-        for (var i = 0; i < nodes.Count; i++)
-        {
-            for (var j = i + 1; j < nodes.Count; j++)
-            {
-                var (a, b) = (spots[nodes[i].Id], spots[nodes[j].Id]);
-                Assert.True(Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2)) >= GraphLayout.Radius(nodes[i].Degree) + GraphLayout.Radius(nodes[j].Degree),
-                    $"{nodes[i].Id} and {nodes[j].Id}");
-            }
-        }
-    }
-
-    [Fact]
-    public void The_middle_stays_in_the_middle_and_every_place_is_a_number()
-    {
-        var (nodes, edges) = Large(60);
-        nodes[5] = nodes[5] with { IsFocus = true };
-
-        var spots = GraphLayout.Arrange(nodes, edges);
-
-        Assert.Equal(new GraphSpot(0, 0), spots[nodes[5].Id]);
-        Assert.All(spots.Values, s => Assert.True(double.IsFinite(s.X) && double.IsFinite(s.Y)));
-        Assert.Empty(GraphLayout.Arrange([], []));
-    }
-
     // ---- content ----
+
+    [Fact]
+    public void A_record_brings_its_line_and_only_a_photo_of_this_site()
+    {
+        var net = GraphPicture.Net(new GraphData(
+            [Person("a", "Anna", 1) with { Subtitle = "P-0012", PhotoUrl = "/dateien/personen/foto/f" }, Person("b", "Berta", 1) with { PhotoUrl = "//fremd.example/b" }],
+            [Edge("a", "b")], false));
+
+        var records = Attribute(net).GetProperty("k");
+
+        Assert.Equal(("Person, P-0012", "/dateien/personen/foto/f"), (records[0][2].GetString(), records[0][8].GetString()));
+        Assert.Equal(JsonValueKind.Null, records[1][8].ValueKind);
+    }
 
     [Fact]
     public void The_busiest_come_first_and_names_break_the_tie()
@@ -97,7 +56,6 @@ public sealed class GraphPictureTests
         var net = GraphPicture.Net(new GraphData([Person("a", "Anna", 1), Person("b", "Berta", 1), Person("x", "Xaver")], [Edge("a", "b")], false));
 
         Assert.DoesNotContain("Xaver", net.ToAttribute());
-        Assert.DoesNotContain("Xaver", net.Places());
         Assert.Equal("Zwei Akten hängen zusammen, die meisten Verbindungen hat Anna.", GraphWords.Whole(net));
         Assert.Single(GraphPicture.Net(new GraphData([Person("x", "Xaver", focus: true)], [], false)).Nodes);
     }
@@ -111,7 +69,7 @@ public sealed class GraphPictureTests
         Assert.Equal(5, known.Count);
         Assert.Equal(known.Order(), GraphWords.Kinds.Select(k => k.Outline).Distinct().Order());
         Assert.Equal(GraphService.NodeTypes.Order(), GraphWords.Kinds.Select(k => k.Type).Order());
-        Assert.Equal(["#0c0c0d", "#46464b", "#84848b", "#fafafb"], Regex.Matches(Script(), "#[0-9a-fA-F]{6}").Select(m => m.Value).Distinct().Order());
+        Assert.Equal(["#0c0c0d", "#131315", "#84848b", "#fafafb"], Regex.Matches(Script(), "#[0-9a-fA-F]{6}").Select(m => m.Value).Distinct().Order());
     }
 
     [Fact]
@@ -133,15 +91,14 @@ public sealed class GraphPictureTests
     }
 
     [Fact]
-    public void A_way_keeps_its_steps_in_order_and_runs_from_left_to_right()
+    public void A_way_keeps_its_steps_in_order()
     {
         var way = GraphPicture.Way(new PathResult(true, [Person("z", "Zora"), Person("a", "Anna"), Person("k", "Karl")], [Edge("z", "a"), Edge("a", "k")]));
 
         Assert.True(way.IsPath);
         Assert.Equal(["Zora", "Anna", "Karl"], way.Nodes.Select(n => n.Designation));
         Assert.Equal([1, 2, 1], way.Nodes.Select(n => n.Degree));
-        var across = Attribute(way).GetProperty("k").EnumerateArray().Select(n => n[7].GetDouble()).ToList();
-        Assert.Equal(across.Order(), across);
+        Assert.Equal(["Zora", "Anna", "Karl"], Attribute(way).GetProperty("k").EnumerateArray().Select(n => n[1].GetString()));
         Assert.Equal("Zwei Schritte liegen zwischen Zora und Karl.", GraphWords.Way(way.Nodes));
         Assert.Equal("Zora und Anna sind direkt verbunden.", GraphWords.Way(way.Nodes.Take(2).ToList()));
     }
@@ -168,9 +125,12 @@ public sealed class GraphPictureTests
         Assert.Equal(new GraphSpot(10, -20.5), kept["Person:a"]);
         Assert.False(kept.ContainsKey("Person:b"));
         Assert.False(kept.ContainsKey("Person:c"));
-        var places = GraphPicture.ReadPlaces(Friends().Placed(kept).Places());
-        Assert.Equal(new GraphSpot(10, -20.5), places["Person:a"]);
-        Assert.DoesNotContain("Person:weg", places.Keys);
+        var net = Friends();
+        Assert.Equal("{\"Person:a\":{\"x\":10,\"y\":-20.5}}", net.Keep("{\"Person:a\":{\"x\":10,\"y\":-20.5},\"Person:weg\":{\"x\":1,\"y\":2}}"));
+        Assert.Equal("{}", net.Keep("kaputt"));
+        var drawn = Attribute(net.Placed("{\"Person:a\":{\"x\":10,\"y\":-20.5}}")).GetProperty("k").EnumerateArray().ToDictionary(n => n[0].GetString()!);
+        Assert.Equal((10, -20.5), (drawn["Person:a"][9].GetDouble(), drawn["Person:a"][10].GetDouble()));
+        Assert.Equal(JsonValueKind.Null, drawn["Person:m"][9].ValueKind);
         Assert.Empty(GraphPicture.ReadPlaces("kaputt"));
         Assert.Empty(GraphPicture.ReadPlaces("[1]"));
     }

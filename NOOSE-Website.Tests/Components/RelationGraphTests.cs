@@ -119,7 +119,7 @@ public sealed class RelationGraphTests
         var page = stage.Open(Writer);
         var here = stage.Context.Services.GetRequiredService<NavigationManager>().Uri;
 
-        foreach (var words in new[] { "wahl Person:geheim", "akte Person:geheim", "faden [\"Person:m\",\"Person:geheim\"]", "faden kaputt", "platz [[1,2]]", "platz kaputt", "" })
+        foreach (var words in new[] { "wahl Person:geheim", "akte Person:geheim", "faden [\"Person:m\",\"Person:geheim\"]", "faden kaputt", "" })
         {
             await SayAsync(page, words);
         }
@@ -139,6 +139,7 @@ public sealed class RelationGraphTests
 
         var page = stage.Open(Reader);
         await SayAsync(page, "faden [\"Person:m\",\"Person:d\"]");
+        await SayAsync(page, "merken {}");
 
         var tools = page.FindAll(".netz-griffe button").Select(b => b.TextContent.Trim()).ToList();
         Assert.DoesNotContain("Verknüpfen", tools);
@@ -159,6 +160,34 @@ public sealed class RelationGraphTests
 
         await SayAsync(page, "wahl Person:m");
         Assert.Equal("Milo Varga", page.Find(".netz-tafel h2").TextContent);
+    }
+
+    [Fact]
+    public async Task A_view_keeps_the_places_of_its_own_records_only()
+    {
+        await using var stage = new Stage(Pair);
+        var page = stage.Open(Writer);
+
+        await SayAsync(page, "merken {\"Person:m\":{\"x\":5,\"y\":-6},\"Person:geheim\":{\"x\":1,\"y\":2}}");
+
+        var asked = Assert.Single(stage.Dialogs.ReceivedCalls()).GetArguments().OfType<DialogParameters>().Single();
+        var payload = asked.Get<string>("Payload");
+        Assert.Contains("\"Person:m\":{\"x\":5,\"y\":-6}", payload);
+        Assert.DoesNotContain("geheim", payload);
+    }
+
+    [Fact]
+    public async Task A_drawing_that_does_not_load_says_so_and_can_be_tried_again()
+    {
+        await using var stage = new Stage(Pair);
+        var page = stage.Open(Reader);
+
+        await SayAsync(page, "fehlt ");
+        Assert.Equal("Das Netz ließ sich nicht laden.", page.Find(".kern").TextContent);
+        Assert.Null(page.Find(".netzseite").GetAttribute("data-netz"));
+
+        await page.Find(".netzseite .taten .knopf").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => Assert.NotNull(page.Find(".netzseite").GetAttribute("data-netz")));
     }
 
     [Fact]
@@ -210,7 +239,7 @@ public sealed class RelationGraphTests
 
         Assert.Equal(["Anna", "Berta"], net.Nodes.Select(n => n.Designation));
         Assert.All(net.Nodes, n => Assert.Equal(1, n.Degree));
-        var drawn = net.ToAttribute() + net.Places() + GraphWords.Whole(net);
+        var drawn = net.ToAttribute() + net.Keep("{\"Person:s\":{\"x\":1,\"y\":2},\"Person:a\":{\"x\":3,\"y\":4}}") + GraphWords.Whole(net);
         Assert.DoesNotContain("Sperber", drawn);
         Assert.DoesNotContain("Person:s", drawn);
         Assert.DoesNotContain("Clara", drawn);

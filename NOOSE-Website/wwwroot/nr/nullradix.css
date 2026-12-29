@@ -882,7 +882,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .netzseite .blaettern { display: flex; justify-content: space-between; gap: 1.25rem; }
 :where(.nr) .netz-fuss { position: fixed; z-index: 5; right: var(--edge); bottom: var(--fuss); left: calc(var(--edge) + var(--rail) + 22rem); pointer-events: none; }
 :where(.nr) .netz-fuss > * { pointer-events: auto; }
-:where(.nr) .netz-tafel { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 2rem; padding-top: 2.5rem; background: linear-gradient(transparent, color-mix(in oklab, var(--void) 92%, transparent) 2.5rem); }
+:where(.nr) .netz-tafel { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 2rem; margin-right: calc(-1 * var(--edge)); padding: 2.5rem var(--edge) 0 0; background: linear-gradient(transparent, var(--void) 2.5rem); }
 :where(.nr) .netz-tafel h2 { font: 640 1.75rem/1.1 var(--display); letter-spacing: -0.025em; overflow-wrap: anywhere; }
 :where(.nr) .netz-tafel .wen { flex: 1 1 10rem; display: flex; align-items: end; gap: 1rem; min-width: 0; }
 :where(.nr) .netz-tafel img { flex: none; width: 3.75rem; height: 3.75rem; border-radius: 50%; object-fit: cover; }
@@ -906,10 +906,17 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) #register .schritte ul { display: flex; gap: 1.25rem; }
 :where(.nr) #register .schritte li button { width: auto; }
 /* names and threads on the stage */
-:where(.nr) .lab.knoten { top: 0; left: 0; pointer-events: none; }
-:where(.nr) .lab.knoten.insel { font-weight: 600; }
-:where(.nr) .lab.knoten small { margin-left: 0.5rem; color: var(--far); font-size: 0.8125rem; font-weight: 400; }
-:where(.nr) .lab.wort { top: 0; left: 0; background: rgba(12, 12, 13, 0.86); color: var(--mid); font-size: 0.8125rem; pointer-events: none; }
+:where(.nr) :is(.lab.knoten, .lab.wort) { top: 0; left: 0; padding: 0 2px; line-height: 1.25; pointer-events: none; }
+:where(.nr) .lab.knoten { font-weight: 500; }
+:where(.nr) .lab.knoten.blass { color: color-mix(in oklab, var(--near) 74%, var(--void)); }
+:where(.nr) .lab.knoten.haupt { font-weight: 600; }
+:where(.nr) .lab.knoten.aktiv { z-index: 1; max-width: 20rem; text-align: center; }
+:where(.nr) #labels:has(.aktiv:not(.wert)) .lab.knoten.nah { color: var(--near); }
+:where(.nr) .lab.knoten small { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 400; white-space: normal; }
+:where(.nr) .lab.wort { color: var(--mid); font-size: 0.75rem; }
+:where(.nr) .netz-flaeche { position: absolute; inset: 0; opacity: 0; }
+:where(.nr) .netz-flaeche.da { opacity: 1; transition: opacity var(--slow) var(--ease); }
+:where(.nr) .netz-flaeche :is(.vis-network, canvas) { outline: none; }
 :where(.nr) .netz-paar { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
 /* what the picture means */
 :where(.nr) .zeichen { display: grid; max-height: 56vh; overflow-y: auto; margin: 1rem 0; grid-template-columns: 3.5rem minmax(0, 1fr); align-items: center; gap: 0 1rem; }
@@ -921,9 +928,11 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr):not([data-voll]) .netz-voll-aus, :where(.nr)[data-voll] .netz-voll-an { display: none; }
 /* full screen: only the net and its foot */
 :where(.nr)[data-voll] :is(.kopf, #register, #baum, .leiste, .geist, .hinweise, .netzseite, #ruhe) { visibility: hidden; }
-:where(.nr)[data-voll] #buehne, :where(.nr)[data-voll] .vorn { inset: 0; height: auto; }
+:where(.nr)[data-voll]:has(.netzseite) :is(#buehne, .vorn) { inset: 0 0 3.5rem; height: auto; }
 :where(.nr)[data-voll] .netz-fuss { bottom: 0.75rem; left: var(--edge); }
 @media (min-width: 56.0625rem) {
+    /* the tools keep their own line */
+    :where(.nr):not([data-voll]):has(.netzseite) :is(#buehne, .vorn) { bottom: calc(var(--fuss) + 3rem); }
     :where(.nr) main:has(.netzseite) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--fuss) + 0.25rem); }
     :where(.nr) main:has(.netzseite) .noose-seite-inhalt, :where(.nr) .netzseite { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     :where(.nr) .netzseite .eintraege { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--far) transparent; }
@@ -933,13 +942,15 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     /* net, chosen record, tools, names */
     :where(.nr) main:has(.netzseite) .noose-seite-inhalt { display: flex; flex-direction: column; }
     :where(.nr) .netz-fuss { display: contents; }
-    :where(.nr) .netz-tafel { position: sticky; z-index: 3; top: calc(var(--head) + var(--bild)); order: -2; gap: 0.75rem 1.5rem; padding: 0.5rem 0 0.75rem; background: var(--void); }
+    :where(.nr) .netz-tafel { position: sticky; z-index: 3; top: calc(var(--head) + var(--bild)); order: -2; gap: 0.75rem 1.5rem; margin-right: 0; padding: 0.5rem 0 0.75rem; background: var(--void); }
     :where(.nr) .netz-tafel .zeit { flex-wrap: wrap; gap: 0 1.25rem; }
     :where(.nr) .netz-griffe { order: -1; justify-content: flex-start; gap: 0 1.25rem; margin-bottom: 0.5rem; }
     :where(.nr) .netz-griffe > :first-child { margin-right: 0; }
+    :where(.nr) .netz-griffe .netz-lupe { display: none; }
     :where(.nr) .netz-griffe .menu div { right: auto; left: 0; }
     :where(.nr)[data-voll] .netz-fuss { display: block; position: fixed; z-index: 5; right: var(--edge); left: var(--edge); }
     :where(.nr)[data-voll] .netz-tafel { position: static; background: none; }
+    :where(.nr)[data-voll]:has(.netzseite) :is(#buehne, .vorn) { inset: 0 0 6.5rem; }
 }
 
 /* the evidence room: the picture is a room, the names of its shelves and things stand beside it */

@@ -273,7 +273,7 @@ function stageFor(root, { modus, sichern } = {}) {
     let [title, titleText] = [null, ''];
     const cipher = decoder(calm);
     let [series, spot] = [[], 0];
-    const net = network({ root, stage, labels, main, swarm, calm, phone });
+    const net = network({ root, stage, labels, main, calm, phone });
     const room = chamber({ stage, labels, main, calm, phone });
     const marks = markierer(gross, { modus, sichern, geaendert: swarm.wake });
     kennzeichne();

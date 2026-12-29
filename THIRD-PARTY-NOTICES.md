@@ -167,3 +167,31 @@ als WOFF2. Alle drei stehen unter der SIL Open Font License 1.1; der Lizenztext 
 - Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)
 - Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 - Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+
+## vis-network
+
+`NOOSE-Website/wwwroot/lib/vis-network` enthält vis-network 9.1.9 (https://github.com/visjs/vis-network), das den
+Beziehungsgraph anordnet. Es steht wahlweise unter der Apache-Lizenz 2.0 oder der MIT-Lizenz, hier gilt die MIT-Lizenz:
+
+```
+Copyright (c) 2011-2017 Almende B.V.
+Copyright (c) 2017-2019 visjs contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

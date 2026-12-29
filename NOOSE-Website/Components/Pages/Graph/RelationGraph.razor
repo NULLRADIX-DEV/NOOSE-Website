@@ -66,6 +66,8 @@
     }
     <div class="netz-griffe">
         <button type="button" class="leise" @onclick="FindWayAsync">Weg finden</button>
+        <button type="button" class="leise netz-lupe" data-netz-tu="weiter">Kleiner</button>
+        <button type="button" class="leise netz-lupe" data-netz-tu="naeher">Größer</button>
         <button type="button" class="leise" data-netz-tu="passen">Einpassen</button>
         @if (Marked is not null)
         {
@@ -97,7 +99,7 @@
             }
             @if (_mayWrite)
             {
-                <button type="button" disabled="@(_net is null || _net.IsPath)" @onclick="SaveViewAsync">Ansicht speichern</button>
+                <button type="button" disabled="@(_net is null || _net.IsPath)" data-netz-tu="merken">Ansicht speichern</button>
             }
         </MoreMenu>
     </div>
@@ -141,7 +143,6 @@
     private bool _failed;
     private int _round;
 
-    private readonly Dictionary<string, GraphSpot> _moved = new(StringComparer.Ordinal);
     private GraphNode? _chosen;
     private GraphNode? _first;
     private bool _byKey;
@@ -207,9 +208,7 @@
                     _around ? _middle!.Category : null, _around ? _middle!.TargetId : null, _depth,
                     _picked.Count > 0 ? _picked : null, GraphFilters.Thread(_threads), _keyFigures, _groups,
                     MarkType: _middle?.Category, MarkId: _middle?.TargetId), _user);
-                var groups = _groups;
-                // large nets lag
-                net = await Task.Run(() => GraphPicture.Net(data, groups));
+                net = GraphPicture.Net(data, _groups);
             }
             // later choice wins
             if (round == _round)
@@ -237,7 +236,6 @@
     {
         _net = net;
         (_chosen, _first, _until, _timeOpen) = (null, null, null, false);
-        _moved.Clear();
         _span = net?.Span();
         _counts = net?.Nodes.CountBy(n => n.Type).ToDictionary() ?? new Dictionary<string, int>();
         // link lacks name
@@ -305,25 +303,22 @@
             case "akte" when _net?.Find(value)?.Href is { } href:
                 Nav.NavigateTo(href);
                 break;
-            case "faden" when Read<string[]>(value) is [var from, var to] && _net?.Find(from) is { } a && _net.Find(to) is { } b:
+            case "faden" when Pair(value) is [var from, var to] && _net?.Find(from) is { } a && _net.Find(to) is { } b:
                 await TieAsync(a, b);
                 break;
-            case "platz":
-                foreach (var spot in Read<JsonElement[][]>(value) ?? [])
-                {
-                    if (spot is [{ ValueKind: JsonValueKind.String } id, var x, var y] && _net?.Find(id.GetString()) is { } moved
-                        && GraphPicture.Spot(x, y) is { } at)
-                    {
-                        _moved[moved.Id] = at;
-                    }
-                }
+            case "merken" when _mayWrite && _net is { IsPath: false } net:
+                await SaveViewAsync(net.Keep(value));
+                break;
+            case "fehlt":
+                Show(null);
+                _failed = true;
                 break;
         }
     }
 
-    private static T? Read<T>(string json) where T : class
+    private static string[]? Pair(string json)
     {
-        try { return JsonSerializer.Deserialize<T>(json); }
+        try { return JsonSerializer.Deserialize<string[]>(json); }
         catch (JsonException) { return null; }
     }
 
@@ -413,13 +408,9 @@
         }
     }
 
-    private async Task SaveViewAsync()
+    private async Task SaveViewAsync(string places)
     {
-        if (_net is null)
-        {
-            return;
-        }
-        var payload = GraphViewPayload.Wrap(_net.Placed(_moved).Places(), new GraphViewState(_keyFigures, _groups, _around, _middle?.Category,
+        var payload = GraphViewPayload.Wrap(places, new GraphViewState(_keyFigures, _groups, _around, _middle?.Category,
             _middle?.TargetId, _middle is { Name.Length: > 0 } ? _middle.Name : null, _depth, _picked.Count > 0 ? _picked.ToList() : null, _threads));
         if (await GraphSaveSheet.ShowAsync(DialogService, payload))
         {
@@ -447,7 +438,7 @@
             return;
         }
         _free = true;
-        _net = _net.Placed(GraphPicture.ReadPlaces(places));
+        _net = _net.Placed(places);
         Draw();
     }
 
