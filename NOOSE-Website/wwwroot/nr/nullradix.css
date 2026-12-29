@@ -1138,12 +1138,12 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .beitrag > .antwort + .eintraege { margin-top: 1rem; }
 :where(.nr) .antwort-fuss { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; font-size: 0.875rem; }
 :where(.nr) .antwort-fuss .leise { min-height: 2.25rem; }
-:where(.nr) .schrittfolge { color: var(--muted); font-size: 0.875rem; }
-:where(.nr) .schrittfolge[open] { flex-basis: 100%; }
-:where(.nr) .schrittfolge summary { display: inline-flex; align-items: center; min-height: 2.25rem; list-style: none; cursor: pointer; font-variant-numeric: tabular-nums; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
-:where(.nr) .schrittfolge summary::-webkit-details-marker { display: none; }
-:where(.nr) .schrittfolge summary:hover { color: var(--near); }
-:where(.nr) .schrittfolge li { padding: 0.15rem 0; }
+:where(.nr) details.schrittfolge { color: var(--muted); font-size: 0.875rem; }
+:where(.nr) details.schrittfolge[open] { flex-basis: 100%; }
+:where(.nr) details.schrittfolge summary { display: inline-flex; align-items: center; min-height: 2.25rem; list-style: none; cursor: pointer; font-variant-numeric: tabular-nums; text-decoration: underline; text-decoration-color: var(--far); text-underline-offset: 0.3em; }
+:where(.nr) details.schrittfolge summary::-webkit-details-marker { display: none; }
+:where(.nr) details.schrittfolge summary:hover { color: var(--near); }
+:where(.nr) details.schrittfolge li { padding: 0.15rem 0; }
 /* what would be written, line by line */
 :where(.nr) .vorhaben { padding: 1rem 0; border-block: 1px solid var(--line); }
 :where(.nr) .vorhaben + .vorhaben { margin-top: -0.75rem; border-top: 0; }
@@ -1177,7 +1177,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .frageleiste .schreiben { align-items: flex-end; }
     :where(.nr) main:has(.fibi) { padding-bottom: calc(var(--fuss) + 0.5rem); }
     :where(.nr) .beitrag .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); min-height: 2.75rem; }
-    :where(.nr) .antwort-fuss .leise, :where(.nr) .nachfragen .leise, :where(.nr) .schrittfolge summary { min-height: 2.75rem; }
+    :where(.nr) .antwort-fuss .leise, :where(.nr) .nachfragen .leise, :where(.nr) details.schrittfolge summary { min-height: 2.75rem; }
 }
 
 /* cash, requests and absences: amounts, quantities, a month to turn */
@@ -1388,8 +1388,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .antwortzeile.gilt > .feld { border-color: var(--near); background: var(--near); color: var(--void); font-weight: 600; }
 :where(.nr) .urteilssatz { margin-bottom: 0.5rem; font: 640 1.0625rem/1.4 var(--display); }
 
-/* a row of the list with something to do: a menu beside it, or a line of actions below */
-:where(.nr) .zeilen li:has(> .menu) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1.25rem; }
+/* a row of the list with a line of actions below */
 :where(.nr) .zeilen li:has(> .handgriffe) { padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); transition: border-color var(--dur) var(--ease); }
 :where(.nr) .zeilen li:has(> .handgriffe) > .zeile { padding-bottom: 0.15rem; border-bottom: 0; }
 :where(.nr) .zeilen li:has(> .handgriffe):has(> .aktiv) { border-color: var(--near); }
@@ -2064,11 +2063,11 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .handbuch-bild { --mud-palette-lines-default: var(--far); --mud-palette-text-secondary: color-mix(in oklab, var(--near) 76%, var(--void)); --mud-palette-surface: var(--surface); --mud-palette-background: var(--void); --mud-palette-primary: var(--near); --mud-palette-warning: var(--near); width: min(52rem, 100cqw); margin: 1.75rem 0 2.25rem; }
 :where(.nr) .handbuch { container-type: inline-size; }
 :where(.nr) .handbuch-bild .handbuch-diagramm-rahmen > svg { max-width: 100% !important; font-family: var(--body); }
-:where(.nr) .schrittfolge { margin: 0; padding: 0; list-style: none; }
-:where(.nr) .schrittfolge li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
-:where(.nr) .schrittfolge li > b { font: 640 1.75rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
-:where(.nr) .schrittfolge h3 { font: 640 1.125rem/1.35 var(--display); letter-spacing: -0.01em; }
-:where(.nr) .schrittfolge p { margin: 0.2rem 0 0; }
+:where(.nr) ol.schrittfolge { margin: 0; padding: 0; list-style: none; }
+:where(.nr) ol.schrittfolge li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+:where(.nr) ol.schrittfolge li > b { font: 640 1.75rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+:where(.nr) ol.schrittfolge h3 { font: 640 1.125rem/1.35 var(--display); letter-spacing: -0.01em; }
+:where(.nr) ol.schrittfolge p { margin: 0.2rem 0 0; }
 :where(.nr) .rollenspiel { margin-top: 2.5rem; padding-left: 1.5rem; border-left: 1px solid var(--far); }
 :where(.nr) .handbuch .lesen .rollenspiel h2 { margin-top: 0; font-size: 1.25rem; }
 :where(.nr) .handbuch .weiter { max-width: 62ch; justify-content: space-between; margin-top: 2rem; }
@@ -2282,8 +2281,8 @@ html:has(.nr) .mud-dialog .nr .leise { text-align: left; }
 /* what cannot be undone, right above the button */
 html:has(.nr) .mud-dialog .nr form > p.endgueltig { margin-top: 1.5rem; font-weight: 560; }
 :where(.nr) .taten.eng { margin-top: 1rem; }
-:where(.nr) .felder { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
-:where(.nr) .felder > * { min-width: 0; margin: 0; }
+:where(.nr) .felder:where(div) { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
+:where(.nr) .felder:where(div) > * { min-width: 0; margin: 0; }
 :where(.nr) .abstand { margin-top: 1.5rem; }
 :where(.nr) .haken { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
 :where(.nr) .haken input { width: 1.125rem; height: 1.125rem; margin: 0; }

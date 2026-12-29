@@ -135,6 +135,16 @@ public sealed class NullradixCssScanTests
     }
 
     [Fact]
+    public void A_name_two_parts_share_says_its_element()
+    {
+        var css = Sheet();
+
+        Assert.DoesNotMatch(@"(?<!ol|details)\.schrittfolge", css);
+        Assert.DoesNotMatch(@"\.felder \{ display: grid", css);
+        Assert.Single(Regex.Matches(css, @"\.zeilen li:has\(> \.menu\)"));
+    }
+
+    [Fact]
     public void Only_token_colours_appear()
     {
         var rules = Rules(Sheet()).Concat(Rules(Sheet("weitere.css"))).Concat(Rules(Sheet("amt.css"))).ToList();
