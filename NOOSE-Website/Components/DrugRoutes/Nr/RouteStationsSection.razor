@@ -23,7 +23,7 @@
             var photos = PhotosOf(s);
             <div @key="s.Id" data-einfuegen-zone="1">
                 <ul class="eintraege">
-                    <Entry Item="_entries[at]" Index="at" Still="true" Tools="@(_mayWrite ? StationTools(s, at) : null)" />
+                    <Entry Item="@(_entries[at] with { More = null })" Index="at" Still="true" Tools="@(_mayWrite ? StationTools(s, at) : null)" Below="Words(s.Description)" />
                 </ul>
                 @if (photos.Count > 0)
                 {
@@ -140,6 +140,8 @@
         }
         return from;
     }
+
+    private static RenderFragment? Words(string? text) => string.IsNullOrWhiteSpace(text) ? null : @<p class="muted umbruch">@text</p>;
 
     private RenderFragment StationTools(DrugRouteStation station, int at) => __builder =>
     {
