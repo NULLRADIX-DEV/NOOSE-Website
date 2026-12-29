@@ -127,6 +127,19 @@ public sealed class AccountModelTests
         Assert.All(AccountWords.Rights(agent), r => Assert.False(string.IsNullOrWhiteSpace(r.Matter) || string.IsNullOrWhiteSpace(r.Answer)));
     }
 
+    [Theory]
+    [InlineData(Rank.SectionChief, false)]
+    [InlineData(Rank.AssistantDirector, true)]
+    public void Only_the_board_is_said_to_read_every_restricted_record(Rank rank, bool all)
+    {
+        var agent = Account(rank);
+        var steps = AccountDraft.Of(Account()).With(rank).Steps(Account(), []);
+
+        Assert.Equal(all, AccountWords.Sentence(agent).Contains("liest auch eingestufte Akten", StringComparison.Ordinal));
+        Assert.Contains(AccountWords.Rights(agent), r => r.Matter == "Akten" && r.Answer.StartsWith("Alle", StringComparison.Ordinal) == all);
+        Assert.Equal(all, steps.Any(s => s.Text.Contains("alle eingestuften Akten", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void A_change_is_told_before_it_is_saved()
     {

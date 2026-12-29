@@ -128,7 +128,7 @@ public sealed record AccountDraft
         var (before, after) = (from >= RankRules.LeadershipFloor, to >= RankRules.LeadershipFloor);
         return (before, after) switch
         {
-            (false, true) => new(AccountStepKind.Rank, $"Wird {name} und gehört damit zur Führung: liest eingestufte Akten und verwaltet Konten.", true),
+            (false, true) => new(AccountStepKind.Rank, $"Wird {name} und gehört damit zur Führung: {(DivisionRules.IsBoard(to) ? "liest alle eingestuften Akten und " : string.Empty)}verwaltet Konten.", true),
             (true, false) => new(AccountStepKind.Rank, $"Wird {name} und verliert damit alle Rechte der Führung.", true),
             _ => new(AccountStepKind.Rank, $"Wird {name}.", PromotionRules.IsDemotion(from, to)),
         };
