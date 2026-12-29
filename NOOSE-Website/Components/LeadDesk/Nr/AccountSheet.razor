@@ -1,5 +1,3 @@
-@* Rank and rights of one account in short steps; the last one says what will change. *@
-
 <FormSheet Title="@($"Was darf {Name}?")" Hint="@Hint" Verb="@(_step < Steps.Count ? "Weiter" : "Speichern")" Save="SaveAsync"
            Dirty="@(Planned.Count > 0)" Class="noose-dialog-lang">
     <SheetSteps Names="Steps" @bind-Step="_step" />
@@ -166,7 +164,6 @@
             }
             else
             {
-                // what was written is no change any more
                 (_problem, _account) = await Write(_draft);
             }
             StateHasChanged();

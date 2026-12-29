@@ -57,7 +57,7 @@ public sealed class LawPagesTests
             Context.Services.AddSingleton(Substitute.For<IDialogService>());
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
             Context.AddAuthorization().SetAuthorized("me").SetPolicies(policies);
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Laws.GetBooksAsync(Arg.Any<CancellationToken>(), Arg.Any<PartnerAgency?>(), Arg.Any<string?>()).Returns(_ => [Book]);
             Laws.GetListAsync(Arg.Any<CancellationToken>(), Arg.Any<PartnerAgency?>(), Arg.Any<string?>()).Returns(_ => Paragraphs());
@@ -145,7 +145,6 @@ public sealed class LawPagesTests
         Assert.Equal(["I. Leben", "II. Eigentum"], page.FindAll(".para .teil").Select(t => t.TextContent));
         Assert.Contains("<b>stiehlt</b>", page.FindAll(".para .dokument-html")[1].InnerHtml, StringComparison.Ordinal);
         Assert.Contains("Geldstrafe", page.Find(".folge").TextContent, StringComparison.Ordinal);
-        // one read of this book, never of all laws
         await stage.Laws.ReceivedWithAnyArgs(1).GetBookAsync(default!, default, default, default);
         await stage.Laws.DidNotReceiveWithAnyArgs().GetListAsync(default, default, default);
         await stage.Mentions.ReceivedWithAnyArgs(1).ResolveHtmlManyAsync(default!, default, default);
@@ -166,7 +165,6 @@ public sealed class LawPagesTests
         Assert.Equal("p2", book.GetAttribute("data-p"));
         Assert.Equal("/gesetze/buch/StGB", book.GetAttribute("data-adresse"));
         Assert.Equal(3, page.FindAll(".para").Count);
-        // on to another paragraph of the open book: nothing is read again
         page.Render(p => p.Add(c => c.Id, "p3"));
         Assert.Equal("p3", page.Find(".buch").GetAttribute("data-p"));
         await stage.Laws.ReceivedWithAnyArgs(1).GetBookAsync(default!, default, default, default);
@@ -227,7 +225,6 @@ public sealed class LawPagesTests
     {
         await using var stage = new Stage();
         var dialog = Substitute.For<IMudDialogInstance>();
-        // the dialog's frame needs its provider, the content is what counts
         stage.Context.ComponentFactories.AddStub<MudDialog>(p => p.Get(d => d.DialogContent)!);
 
         var sheet = stage.Context.Render<LawRecordSheet>(p => p

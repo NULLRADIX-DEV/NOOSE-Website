@@ -1,5 +1,3 @@
-@* "Aussehen": the look builder; the portrait follows every choice. The demo visitor may try it out. *@
-
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
              Scene="@Scenes.Portrait(_draft ?? Picture.Look)">
     <LookBuilder RecordId="@Person.Id" Look="Picture.Look" ReadOnly="@(!User.MayWrite() && !User.IsDemo())" TryOnly="@User.IsDemo()"

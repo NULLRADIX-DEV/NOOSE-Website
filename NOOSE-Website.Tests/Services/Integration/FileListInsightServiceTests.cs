@@ -121,7 +121,6 @@ public sealed class FileListInsightServiceTests
 
         Assert.Equal(50, rows.Count);
         Assert.Equal(one, counter.Commands);
-        // records, leads, follow-ups, tasks
         Assert.InRange(counter.Commands, 1, 4);
     }
 }

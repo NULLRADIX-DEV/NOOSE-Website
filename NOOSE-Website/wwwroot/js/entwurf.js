@@ -261,7 +261,7 @@ export function feldAnhaengen(container, dotnetRef, schluessel) {
         id, feld, schluessel, dotnetRef,
         basis: feld.value, text: feld.value,
         schreiben: 0, tot: false, angeboten: null,
-        // shown name and token of every mention; the field itself only holds the names
+        // field shows names
         verweise: [], angebotenVerweise: null,
     };
 
@@ -416,7 +416,7 @@ export async function feldUmbenannt(id, text) {
             await feldBasis(id, text);
             return;
         }
-        // carried over from a field of the same key: still unsaved
+        // still unsaved
         zustand.basis = null;
         if (zustand.angeboten !== null && gleich(zustand.angeboten, text)) {
             zustand.angeboten = null;

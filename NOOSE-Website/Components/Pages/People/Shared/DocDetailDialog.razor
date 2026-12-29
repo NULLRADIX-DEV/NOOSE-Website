@@ -32,7 +32,6 @@
                 {
                     <button class="leise" type="button" @onclick="ToRecord">Zur Akte</button>
                 }
-                @* deletion is a leadership action *@
                 @if (User.IsLeadership())
                 {
                     <button class="leise" type="button" @onclick="DeleteAsync">Löschen</button>
@@ -52,7 +51,6 @@
         new FactView("Person", Doc.Person is { } person ? $"{person.Name} ({person.CaseNumber})" : null),
         new FactView("Zeitpunkt", Doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
         new FactView("Ausgang", MeasureOutcomeDisplay.Name(Doc.Outcome)),
-        // the linked record, else the free text
         new FactView("Fraktion", OrgRoute is null ? Doc.Faction : OrgName, Href: OrgRoute),
     ];
 

@@ -36,7 +36,6 @@ public static class FieldInsights
         var groups = AbductionOutcomeDisplay.All.Select((outcome, i) => (Outcome: outcome, Name: data.Outcomes.Labels[i], Count: (int)data.Outcomes.Series[0].Values[i]))
             .OrderByDescending(g => g.Count).ToList();
         var kinds = groups.Select(g => (g.Name, Fate(g.Outcome))).ToList();
-        // the lines and the figures share one order
         var series = groups.Select(g => data.OutcomesOverTime.Series.FirstOrDefault(s => s.Name == g.Name)?.Values ?? []).ToList();
         var counts = period.Labels.Select((_, i) => (IReadOnlyList<int>)series.Select(s => i < s.Count ? (int)s[i] : 0).ToList()).ToList();
         return Insight.Whole("ausgang", "Ausgang", Ending(data.Total, groups.Where(g => Fate(g.Outcome) == SceneFate.Held).Sum(g => g.Count),
@@ -57,7 +56,7 @@ public static class FieldInsights
         _ => SceneFate.Back,
     };
 
-    /// <summary>"14 Entführungen in den letzten zwölf Monaten: elf kamen zurück, zwei sind noch gefangen, eine Person wurde getötet."</summary>
+    /// <summary>How the kidnappings ended, in words.</summary>
     private static string Ending(int total, int held, int dead, PeriodWords period)
     {
         var back = total - held - dead;

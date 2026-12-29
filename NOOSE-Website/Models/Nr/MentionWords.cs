@@ -12,7 +12,7 @@ public static class MentionWords
     public static async Task<IReadOnlyList<string?>> ReadAsync(IMentionService mentions, IReadOnlyList<string?> texts,
         ViewerScope viewer, CancellationToken cancellationToken = default)
     {
-        // no token, no query
+        // skips the query
         if (!texts.Any(t => MentionParser.Parse(t).Count > 0))
         {
             return texts.Select(t => RecordEntries.Plain(t)).ToList();

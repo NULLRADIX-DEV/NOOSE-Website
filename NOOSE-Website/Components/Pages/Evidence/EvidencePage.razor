@@ -29,7 +29,7 @@ else
 }
 
 @code {
-    // 56rem, where the style sheet turns to the phone
+    // 56rem phone breakpoint
     private const int PhoneWidth = 896;
 
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
@@ -82,7 +82,7 @@ else
         {
             (_keepsList, _listNext) = (true, false);
         }
-        // the bin moved to the shared one, which checks its own rights
+        // bin moved there
         if (Tab == EvidenceRoomSections.TrashTab)
         {
             Nav.NavigateTo("/papierkorb?tab=asservate-items", replace: true);
@@ -103,7 +103,7 @@ else
 
     private async Task ToListAsync(VaultSpot at)
     {
-        // the list opens with its address: before that it would miss the search
+        // before the address
         _listNext = _phone != true;
         await KeepAsync(asList: true);
         Nav.NavigateTo(EvidenceVault.ListAddress(at), replace: true);
@@ -115,7 +115,7 @@ else
         Nav.NavigateTo(EvidenceVault.Address(new()), replace: true);
     }
 
-    // a phone starts with the list whatever was chosen, so a tap there changes nothing for the desk
+    // phones never persist
     private async Task KeepAsync(bool asList)
     {
         if (string.IsNullOrEmpty(_agentId) || _phone == true)

@@ -13,7 +13,6 @@ public static class ReferenceScenes
         {
             ["bild"] = "kartei",
             ["karten"] = Math.Clamp(cards, 1, CardLimit),
-            // a long index keeps the card in reach
             ["current"] = current < 0 ? -1 : Math.Min(current, Math.Clamp(cards, 1, CardLimit) - 1),
             ["offen"] = (open ?? []).Where(i => i is >= 0 and < CardLimit).ToArray(),
         });

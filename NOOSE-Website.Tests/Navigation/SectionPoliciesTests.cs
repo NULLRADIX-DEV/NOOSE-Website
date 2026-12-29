@@ -241,7 +241,6 @@ public sealed class SectionPoliciesTests
         var ordinary = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).Build();
         Assert.Equal(StaffPages.Tabs.Where(tab => !StaffPages.Offered(tab, ordinary)).Append(StaffPages.Ranking).Order(),
             SectionPolicies.ByRoute[StaffPages.Address].Keys.Order());
-        // the ranking is closed to who is no agent of the house
         Assert.False(StaffPages.Offered(StaffPages.Ranking, ClaimsPrincipalBuilder.Anonymous()));
     }
 
@@ -262,7 +261,7 @@ public sealed class SectionPoliciesTests
         var problems = new List<string>();
         foreach (var (route, sections) in SectionPolicies.ByRoute)
         {
-            // gated by their page model, tested on their own
+            // tested separately
             if (MergedPageSections.BySiblings.ContainsKey(route) || route == "/dienstverordnung/absatz/{Id}")
             {
                 continue;

@@ -1,5 +1,3 @@
-// The look kit: choices, the words for them and the line the head is drawn with.
-// Everything is a profile facing left; unknown parts are drawn neutral and not described.
 import { arc, curve, mix } from './linien.js';
 
 export const TEILE = {
@@ -16,7 +14,6 @@ export const TEILE = {
 export const MERKMALE = { narbe: 'Narbe auf der Wange', braue: 'Narbe an der Braue', ohrring: 'Ohrring', tattoo: 'Tattoo am Hals' };
 
 const covered = look => look.maske === 'haube';
-// no hair, no honest picture
 export const zeichenbar = look => !!look && (!!look.haar || (!!look.auf && look.auf !== 'nichts') || covered(look));
 
 const WORTE = {
@@ -37,12 +34,11 @@ export function beschreibe(look) {
     return text && text[0].toUpperCase() + text.slice(1);
 }
 
-/* ---------- hair and headwear: forehead to nape ---------- */
+/* ---------- hair and headwear ---------- */
 
 const NAPE = [0.31, 0.27];
 const skull = [[-0.25, -0.47], [-0.02, -0.575], [0.22, -0.53], [0.39, -0.36], [0.44, -0.12], [0.39, 0.1], NAPE];
 
-// curls along the skull
 function bumps(from, to, count, size, rx = 0.37, ry = 0.43, cx = 0.06, cy = -0.12) {
     const points = [];
     for (let i = 0; i < count; i++) for (let k = 0; k < 5; k++) {
@@ -72,7 +68,6 @@ const hairs = {
         [0.3, -0.52], [0.43, -0.34], [0.46, -0.1], [0.39, 0.12], NAPE],
     dreads: () => [[-0.3, -0.4], [-0.33, -0.56], [-0.12, -0.68], [0.16, -0.68], [0.4, -0.52], ...tails.dreads],
 };
-// what shows under headwear
 const tails = {
     lang: [[0.55, -0.1], [0.53, 0.2], [0.62, 0.46], [0.56, 0.66], [0.44, 0.6], [0.38, 0.4], [0.32, 0.22]],
     zopf: [[0.56, -0.44], [0.74, -0.34], [0.8, -0.08], [0.72, 0.2], [0.8, 0.42], [0.66, 0.3], [0.6, 0.04], [0.56, -0.2], [0.46, -0.28], [0.45, -0.08], [0.4, 0.1], NAPE],
@@ -92,7 +87,6 @@ const hats = {
     helm: rest => [[-0.4, -0.23], [-0.47, -0.3], [-0.43, -0.5], [-0.27, -0.72], [0.02, -0.82], [0.32, -0.76], [0.54, -0.54], [0.61, -0.22], [0.58, 0.04], [0.46, 0.06], ...rest.slice(-2)],
 };
 
-// ear, in and out
 const ear = [[0.22, 0.2], [0.12, 0.12], [0.05, 0.02], [0.05, -0.1], [0.13, -0.155], [0.2, -0.09], [0.17, 0.02], [0.1, 0.06], [0.11, 0.15], [0.19, 0.27], [0.23, 0.42]];
 
 /* ---------- face ---------- */
@@ -120,7 +114,6 @@ function lower(look) {
 const upperLip = look => look.bart === 'schnurrbart' ? [[-0.35, 0.23], [-0.33, 0.205], [-0.405, 0.185], [-0.39, 0.135]] : lips;
 const veil = [[-0.02, 0.68], [-0.2, 0.64], [-0.35, 0.52], [-0.42, 0.34], [-0.475, 0.16], [-0.465, 0.05], [-0.385, -0.05]];
 
-// head shape, neck stays
 const FORMS = { schmal: [0.86, 1.02], rund: [1.14, 0.95], kantig: [1.06, 0.98], lang: [0.94, 1.15] };
 function bend(look) {
     const [kx, ky] = FORMS[look.kopf] ?? [1, 1];
@@ -145,15 +138,13 @@ export function profile(look) {
     const front = [[-0.84, 1.03], [-0.74, 1.02], [-0.56, 0.97], [-0.28, 0.88], [-0.06, 0.74], ...face, [-0.325, -0.135]];
     const lens = look.brille === 'brille' || look.brille === 'sonne'
         ? [[-0.35, -0.15], ...arc(-0.225, -0.075, 0.125, 0.105, Math.PI * 1.1, Math.PI * 3.05, 14), [-0.36, -0.13]] : [];
-    // low headwear starts at the brow
     const forehead = ['kappe', 'hut', 'muetze', 'helm'].includes(look.auf) && !covered(look) ? [[-0.35, -0.2]] : [[-0.36, -0.2], [-0.345, -0.32]];
     const back = [[0.27, 0.58], [0.42, 0.76], [0.72, 0.88], [1.02, 0.98], [1.4, 1.0], [2.4, 0.86]];
     return curve([...front, ...lens, ...forehead, ...top(look), ...(covered(look) ? [] : ear), ...back].map(bend(look)));
 }
 
-/* ---------- second layer: strands, beard, glasses, scars ---------- */
+/* ---------- second layer ---------- */
 
-// lighter hair, denser strands
 const SHINE = { schwarz: 0.35, braun: 0.6, rot: 0.8, blond: 1.25, grau: 1, weiss: 1.6, gefaerbt: 1.1 };
 const STRANDS = ['kurz', 'tolle', 'stacheln', 'irokese', 'locken', 'afro', 'bob', 'lang', 'zopf', 'geflochten', 'dutt', 'dreads'];
 

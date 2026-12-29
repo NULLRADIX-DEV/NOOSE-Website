@@ -32,16 +32,13 @@ public static class OverviewTopics
     /// <summary>The profile also takes the facts that no longer stand on top.</summary>
     public const int ProfileLimit = 7;
 
-    // longer words at the end of a line are repeated on the stage
     private const int EndLimit = 26;
     private const int PreviewLimit = 280;
-    // a sentence at the end of a line is for phones only, the stage has it on a wide screen
+    // phones only
     private const int WordyLimit = 40;
 
-    // longer names are set smaller
     private const int NameLimit = 20;
 
-    // a longer word needs the wider column
     private const int SideLimit = 11;
 
     public static bool Long(string name) => name.Length > NameLimit;

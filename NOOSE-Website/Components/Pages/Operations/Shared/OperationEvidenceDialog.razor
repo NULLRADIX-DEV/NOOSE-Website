@@ -10,7 +10,7 @@
 @inject ILogger<OperationEvidenceDialog> Logger
 
 <NavigationLock OnBeforeInternalNavigation="BeforeLeaveAsync" />
-@* the sheet form without a form element: Enter in a field must not save *@
+@* Enter never saves *@
 <MudDialog Class="noose-dialog-lang" AriaLabelledBy="@_headingId">
     <DialogContent>
         <div class="nr">
@@ -226,8 +226,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> NameChoices =
         [(bool.FalseString, "Personenakte"), (bool.TrueString, "Name ohne Akte")];
 
-    // a number field keeps within its bounds
-    // cancelled, never disposed
+    // never disposed
     private readonly CancellationTokenSource _closed = new();
     private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(300));
     private EvidenceProtocolForm? _form;

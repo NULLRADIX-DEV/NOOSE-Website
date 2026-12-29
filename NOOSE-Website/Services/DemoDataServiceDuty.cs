@@ -14,13 +14,13 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Demo rows of the service area: internal tests, the radio plan, the demo agent's follow-ups and changed records.</summary>
+/// <summary>Demo rows of the service area: internal tests, radio plan, follow-ups and changed records.</summary>
 public partial class DemoDataService
 {
     private const string TestRadio = "Funk im Einsatz";
     private const string TestSources = "Umgang mit Quellen";
 
-    // invented for the demo, no question of the real catalogue
+    // invented questions only
     private static readonly QuestionSpec[] DutyRadioQuestions =
     [
         new("Was sagst du zuerst, wenn du den Kanal betrittst?", TestQuestionType.MultipleChoice, 2, "Funk", false, null,
@@ -54,7 +54,6 @@ public partial class DemoDataService
         if (radioAdded > 0)
         {
             radio.Usage = TestUsage.Intern;
-            // half of the right ticks is worth half of the points
             foreach (var several in await db.BewerbungTestQuestions.Where(q => q.TestId == radio.Id && q.AllowMultiple).ToListAsync(ct))
             {
                 several.PartialCredit = true;
@@ -65,7 +64,6 @@ public partial class DemoDataService
             sources.Usage = TestUsage.Intern;
         }
         var now = DateTime.UtcNow;
-        // states as an agent leaves them: waiting for points, not begun, overdue, running and graded
         var added = radioAdded + sourcesAdded;
         added += await EnsureAgentAttemptAsync(db, restamps, radio, Specht, 4, now.AddDays(3), now.AddHours(-20), graded: false,
             "Ich wechsle auf den Ausweichkanal, melde mich dort mit Codenamen und sage der Leitung, wer noch fehlt.", ct, mixed: true);
@@ -177,7 +175,6 @@ public partial class DemoDataService
         return added;
     }
 
-    // the demo agent's own list: one overdue, one today, one this week, one later
     private static async Task<int> SeedOwnFollowupsAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions,
         DemoRecords records, CancellationToken ct)
     {
@@ -197,7 +194,6 @@ public partial class DemoDataService
             {
                 continue;
             }
-            // the last minute of the day stays due today at any hour
             var due = MeetingTime.ToUtc(MeetingTime.Day(now).AddDays(dueInDays)
                 .ToDateTime(dueInDays == 0 ? new TimeOnly(23, 59) : lead is null ? TimeOnly.MinValue : new TimeOnly(18, 30)));
             db.Followups.Add(new Followup
@@ -218,7 +214,6 @@ public partial class DemoDataService
         return added;
     }
 
-    // what the fan-out writes for a changed record that is followed
     private static async Task<int> SeedChangedRecordsAsync(AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions,
         CancellationToken ct)
     {

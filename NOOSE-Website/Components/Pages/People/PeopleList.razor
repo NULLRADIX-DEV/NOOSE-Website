@@ -59,7 +59,6 @@
     private bool _leadership;
     private bool _mayMerge;
     private string? _meId;
-    // only the first load may take the prefetched page
     private bool _fresh = true;
 
     private IReadOnlyList<SideLink> Pages => PeoplePages.For(_leadership, _mayMerge)
@@ -117,7 +116,6 @@
         }
     }
 
-    // a list without numbers beats no list
     private async Task CountAsync()
     {
         try
@@ -143,7 +141,7 @@
             !_partner && QueryState.ReadFlag(query, "fahndung"));
     }
 
-    // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
+    // instance is reused
     private async Task ApplyViewAsync(string query)
     {
         ReadFilters(query);
@@ -180,7 +178,6 @@
             Scenes.Portrait(extras?.Look), preview);
     }
 
-    // the one thing worth saying, most pressing first
     private static (string? Status, bool Urgent) StatusOf(PersonListRow row, bool wanted)
     {
         if (wanted)
@@ -208,7 +205,6 @@
         return PersistAsync();
     }
 
-    // a preset starts over, without the search
     private Task PickAsync(string key)
     {
         if (PersonListPresets.For(_partner).FirstOrDefault(p => p.Key == key) is not { } preset)

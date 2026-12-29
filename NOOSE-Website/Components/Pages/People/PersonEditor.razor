@@ -238,7 +238,6 @@ else
             return;
         }
         var routes = await RouteService.GetForPersonAsync(p.Id, scope);
-        // the open page is listed even for who only reads
         var links = PersonSections.For(new PersonSectionContext(p.Id, p.Name, MayWrite: true, IsWanted: p.IsWanted,
             HasDrugRoutes: routes.Count > 0));
         var input = PersonInput.From(p);
@@ -252,7 +251,6 @@ else
         Show(input);
     }
 
-    // last step of a load, nothing awaits after it
     private void Show(PersonInput input)
     {
         _aliasAsRows = !AliasLine.Fits(input.Aliases);
@@ -273,7 +271,7 @@ else
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
-            /* the words stay without focus */
+            /* works without focus */
         }
     }
 

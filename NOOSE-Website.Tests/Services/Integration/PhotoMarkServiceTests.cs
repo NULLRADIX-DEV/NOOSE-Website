@@ -112,7 +112,6 @@ public sealed class PhotoMarkServiceTests : IDisposable
         Assert.Equal(("intern.png", "Hof.png", "image/png", 7L), (photo.FileNameSaved, photo.OriginalName, photo.ContentType, photo.SizeBytes));
         var mark = Assert.Single(PhotoMarkSet.Parse(photo.PhotoMarks).Marks);
         Assert.Equal(("junior", "Narbe"), (mark.AuthorId, mark.Text));
-        // no way to the files
         Assert.DoesNotContain(typeof(PhotoMarkService).GetConstructors().Single().GetParameters(), p => p.ParameterType.Name.Contains("Storage", StringComparison.Ordinal));
     }
 

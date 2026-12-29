@@ -10,7 +10,7 @@ using NOOSE_Website.Models.Food;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Demo data for cash, requests and absences: every state a request can be in, and days that hold more than one booking.</summary>
+/// <summary>Demo cash, requests and absences: every request state and days with several bookings.</summary>
 public partial class DemoDataService
 {
     private async Task<int> SeedMoneyAsync(AppDbContext db, List<Restamp> restamps, CancellationToken ct)
@@ -61,7 +61,6 @@ public partial class DemoDataService
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var existing = (await db.FinancingRequests.IgnoreQueryFilters().Select(r => r.Justification).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
-        // granted null: not decided or turned down
         (string Agent, string Justification, FinancingStatus Status, (string Name, int Quantity, int? Granted)[] Lines, string? Note, bool Over, int DaysAgo)[] requests =
         [
             (Luchs, "Für die Nachtstreife am Hafen fehlen uns Funk und Sicht.", FinancingStatus.Requested,
@@ -202,7 +201,6 @@ public partial class DemoDataService
         return added;
     }
 
-    // linked like a real issue
     private async Task<int> IssueAsync(AppDbContext db, FoodRequest request, DateTime at, CancellationToken ct)
     {
         var withdrawal = new EvidenceEntry
@@ -223,7 +221,6 @@ public partial class DemoDataService
         return 1 + request.Lines.Count;
     }
 
-    // enough gaps for a month that fills more than one page
     private static async Task<int> SeedMonthOfAbsencesAsync(AppDbContext db, CancellationToken ct)
     {
         (string Agent, int FromOffset, int Days, AbsenceCategory Category, string Reason)[] specs =

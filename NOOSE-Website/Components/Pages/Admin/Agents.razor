@@ -38,7 +38,6 @@ else
     private IReadOnlyList<PartnerUnitView> _units = [];
     private IReadOnlySet<string> _blacklisted = new HashSet<string>();
     private IReadOnlyDictionary<string, IReadOnlyList<ClearanceHoldingView>> _clearances = new Dictionary<string, IReadOnlyList<ClearanceHoldingView>>();
-    // a new value draws the rows again
     private int _round;
 
     protected override async Task OnInitializedAsync()
@@ -55,7 +54,7 @@ else
         {
             _clearances = await Clearances.GetForAgentsAsync(agents.Select(a => a.Id).ToList(), _user);
         }
-        // needed for deleting only, and refused to the read-only supervision
+        // supervision gets refused
         if (_user.IsLeadership())
         {
             _blacklisted = await AgentService.GetBlacklistedAgentIdsAsync(_user);

@@ -209,7 +209,7 @@ else
         var meetings = await Service.GetMeetingsAsync(detail.Id, _user);
         var contents = await MentionWords.ReadAsync(Mentions, meetings.Select(m => m.Content).ToList(), scope);
         PersonLook? look = null;
-        // only a person the service named
+        // service-named only
         if (detail.PersonId is { } person)
         {
             var extras = await Insights.GetExtrasAsync([person], scope);

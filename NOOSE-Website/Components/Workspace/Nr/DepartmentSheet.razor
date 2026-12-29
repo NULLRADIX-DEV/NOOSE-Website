@@ -1,5 +1,3 @@
-@* Picks the department of one agent. *@
-
 <FormSheet Title="@($"Wohin gehört {Codename}?")" Hint="Ab Special Agent gehört jeder Agent unterhalb des Boards zu einem Department." Verb="Festlegen" Save="SaveAsync">
     <ChoiceChips Label="Department" Choices="Departments" Value="@_picked?.ToString()" ValueChanged="key => _picked = Enum.Parse<Department>(key)" />
     @if (_problem is not null)

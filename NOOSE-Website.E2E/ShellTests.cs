@@ -22,7 +22,6 @@ public sealed class ShellTests(E2EFixture fixture)
 
     private static ILocator Tab(IPage page, int row, string name) => page.Locator($"#zeile-{row} [data-name='{name}']");
 
-    // left edge or top of every child
     private static Task<double[]> Edges(IPage page, string selector, string side) =>
         page.EvaluateAsync<double[]>(
             "([s, side]) => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect()[side])",
@@ -38,7 +37,6 @@ public sealed class ShellTests(E2EFixture fixture)
         return detail!;
     }
 
-    // hrefs of the current second row
     private static Task<string[]> Hrefs(IPage page, string selector) =>
         page.EvaluateAsync<string[]>(
             "s => [...document.querySelectorAll(s)].map(a => a.getAttribute('href'))", selector);
@@ -106,11 +104,10 @@ public sealed class ShellTests(E2EFixture fixture)
                 var top = await page.EvaluateAsync<double>("""
                     () => {
                       const side = document.querySelector('#register');
-                      // a page without topics hides it
                       return side?.getClientRects().length ? side.getBoundingClientRect().top + parseFloat(getComputedStyle(side).paddingTop) : -1;
                     }
                     """);
-                // redirects may leave the shell
+                // may leave shell
                 if (top < 0)
                     continue;
                 measured++;
@@ -126,7 +123,6 @@ public sealed class ShellTests(E2EFixture fixture)
         }
     }
 
-    // plain request, no script; record pages load in the circuit only
     [E2ETheory]
     [InlineData("/einstellungen?tab=tags", "/einstellungen?tab=tags")]
     [InlineData("/administration", "/administration")]
@@ -136,7 +132,7 @@ public sealed class ShellTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(Width, Height);
         try
         {
-            // signs the context in
+            // signs context in
             await RecordLinks.OpenAsync(page, "/dashboard");
             var response = await page.APIRequest.GetAsync(route);
             Assert.True(response.Ok, $"{route}: {response.Status}");
@@ -232,7 +228,7 @@ public sealed class ShellTests(E2EFixture fixture)
                 await Assertions.Expect(page.Locator("#sprung")).ToBeHiddenAsync();
 
                 await Assertions.Expect(page.Locator(".leiste [data-werk='rechte']")).ToBeVisibleAsync();
-                // read-only demo may lack the writing tools
+                // demo lacks some
                 foreach (var tool in new[] { "erfassen", "schuss", "rechte" })
                 {
                     var button = page.Locator($".leiste [data-werk='{tool}']");
@@ -375,7 +371,6 @@ public sealed class ShellTests(E2EFixture fixture)
         }
     }
 
-    // no grey block behind the content, no wider letters than the template
     [E2EFact]
     public async Task Header_page_and_footer_are_one_surface()
     {
@@ -479,7 +474,6 @@ public sealed class ShellTests(E2EFixture fixture)
         {
             Assert.True(await page.EvaluateAsync<bool>("() => matchMedia('(prefers-reduced-motion: reduce)').matches"),
                 "der Test läuft nicht mit angeforderter reduzierter Bewegung");
-            // a page with the section rail, which fades between its sections
             await RecordLinks.OpenAsync(page, "/bewerbungen");
             await page.Locator(SideTabs).First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 });
             await page.EvaluateAsync("""
@@ -494,7 +488,6 @@ public sealed class ShellTests(E2EFixture fixture)
 
             await Assertions.Expect(page).ToHaveURLAsync(new Regex("[?&]tab="), new PageAssertionsToHaveURLOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator($"#register a[href='{href}']")).ToHaveAttributeAsync("aria-current", "page");
-            // the page among its siblings above is marked as well
             await Assertions.Expect(page.Locator($"{SideTabs}[aria-current]")).ToHaveCountAsync(1);
             await page.WaitForFunctionAsync("() => window.__fade === 'noose-einblenden'", null, Wait);
         }
@@ -524,7 +517,6 @@ public sealed class ShellTests(E2EFixture fixture)
 
             await Assertions.Expect(page).ToHaveURLAsync(new Regex("[?&]tab="), new PageAssertionsToHaveURLOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator($"#register a[href='{href}']")).ToHaveAttributeAsync("aria-current", "page");
-            // the list folds away again
             await Assertions.Expect(page.Locator("#register")).ToBeHiddenAsync();
         }
         finally

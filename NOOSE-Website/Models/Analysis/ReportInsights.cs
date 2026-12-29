@@ -11,7 +11,7 @@ namespace NOOSE_Website.Models.Analysis;
 public sealed record ReportChapter(string Key, string Label, InsightView View);
 
 /// <summary>What a frozen situation report says, chapter by chapter.</summary>
-/// <remarks>Every member of a snapshot may be null: older ones miss later members, and a partner's copy has parts taken out.</remarks>
+/// <remarks>Any member may be null: old snapshots lack later ones, a partner copy has parts taken out.</remarks>
 public static class ReportInsights
 {
     private const string TitleStart = "Lagebericht ";
@@ -49,7 +49,6 @@ public static class ReportInsights
     /// <summary>The chapter of a <c>?teil=</c> value, else the first.</summary>
     public static ReportChapter Chapter(IReadOnlyList<ReportChapter> chapters, string? key) => chapters.FirstOrDefault(c => c.Key == key) ?? chapters[0];
 
-    // when it was made, by whom and who may have it
     private static string Origin(SituationReportDisplay report, bool partner)
         => partner
             ? $"Freigegebene Auswertung, Stand {MonthWords.Moment(report.GeneratedAt)}. Weitergabe nur nach Freigabe durch das FIB."
@@ -64,7 +63,7 @@ public static class ReportInsights
         (string Name, int Count)[] kinds =
         [
             ("Personen", metrics.People), ("Organisationen", metrics.FactionsAndGroups), ("Operationen", metrics.Operations), ("Offene Vorgänge", metrics.OpenCases),
-            // a partner's copy holds zeros here
+            // zeros for partners
             .. partner ? Array.Empty<(string, int)>() : [("Offene Anträge", metrics.OpenRequests), ("Veraltete Akten", metrics.StaleRecords)],
         ];
         var parts = kinds.Select(k => new ScenePart(k.Name, k.Count)).ToList();
@@ -77,7 +76,6 @@ public static class ReportInsights
 
     private static string Named(StatisticsMonth month) => new DateTime(month.Year, month.Month, 1).ToString("MMMM yyyy", NumberWords.German);
 
-    // newest month first, the river runs the other way
     private static InsightTopic Months(IReadOnlyList<StatisticsMonth>? months, bool partner)
     {
         const string key = "verlauf";

@@ -9,7 +9,6 @@ namespace NOOSE_Website.Models.Analysis;
 /// <summary>What the search page says; every figure is one the search returned to this viewer.</summary>
 public static class SearchWords
 {
-    // names before "und drei weitere"
     private const int NamedKinds = 4;
 
     /// <summary>How much was found and how much of it is new.</summary>
@@ -44,7 +43,6 @@ public static class SearchWords
         }
         var names = results.Incomplete.Select(c => SearchCatalog.Plural(c)).ToList();
         var left = names.Count - NamedKinds;
-        // a single one is named too
         var shown = left > 1 ? [.. names.Take(NamedKinds), $"{NumberWords.Of(left)} weitere Arten"] : names;
         return $"Die Zeit reichte nicht für {NumberWords.Join(shown)}. Dass dort nichts steht, heißt also nicht, dass es nichts gibt.";
     }
@@ -75,7 +73,7 @@ public static class SearchWords
         return words;
     }
 
-    // derived: a written list goes stale
+    // derived, stays current
     /// <summary>What a choice of tags leaves out.</summary>
     public static readonly string Tagless = "Tags wirken nur auf Arten, die Tags tragen. Ausgelassen werden dann: "
         + string.Join(", ", SearchCatalog.Categories.Where(c => !c.Has(SearchTraits.Tagged)).Select(c => c.Plural)) + ".";

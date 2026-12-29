@@ -1,4 +1,3 @@
-@* The way into the settings: a search over all sections, or the sections of one group. *@
 @using NOOSE_Website.Navigation
 @implements IDisposable
 @inject NavigationManager Nav
@@ -64,7 +63,6 @@
         _text = QueryState.Read(Nav, "suche") ?? string.Empty;
     }
 
-    // back from a section shows the same hits
     private Task KeepAsync() => QueryState.WriteAsync(JS, Nav, ("suche", string.IsNullOrWhiteSpace(_text) ? null : _text.Trim()));
 
     // the first hit

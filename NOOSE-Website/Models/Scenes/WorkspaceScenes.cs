@@ -2,7 +2,7 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Scenes;
 
-/// <summary>Pictures of the Administration: pigeonholes with what waits, a scale, the dome of the parliament. Figures only.</summary>
+/// <summary>Pictures of the Administration: pigeonholes, a scale and the dome, drawn from figures only.</summary>
 public static class WorkspaceScenes
 {
     /// <summary>Holes one drawing has room for.</summary>
@@ -13,7 +13,7 @@ public static class WorkspaceScenes
     public static Scene Pigeonholes(IReadOnlyList<int> counts, int current = -1)
         => Draw("faecher", ("zahlen", counts.Take(HoleLimit).ToArray()), ("current", current < HoleLimit ? current : -1));
 
-    /// <summary>The scale swings while a proceeding runs, rests while it is suspended and comes down on one side at its end.</summary>
+    /// <summary>Scale swinging while a proceeding runs, resting while suspended, tipped once it has ended.</summary>
     public static Scene Scale(DisciplinaryStatus status)
         => Draw("waage", ("stand", status switch
         {

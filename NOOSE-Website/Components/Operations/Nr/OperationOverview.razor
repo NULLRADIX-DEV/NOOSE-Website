@@ -1,5 +1,3 @@
-@* The overview of an operation. *@
-
 <RecordOverview Name="@Operation.Title" Summary="@Picture.Summary" Facts="_split.Head" Scene="Picture.Figure"
                 Topics="@(NothingReleased ? [] : Topics)" Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
@@ -86,7 +84,6 @@
     private SectionLink? Way(string slug, string name)
         => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
 
-    // the log internally, else the released timeline
     private List<EntryView>? Course
     {
         get
@@ -107,7 +104,6 @@
         => !Shows(OperationSections.Agents) ? []
             : Data.Agents is { } agents ? OperationEntries.Agents(agents, OperationEntries.ChapterLimit) : null;
 
-    // room for both: who takes part and who it is about
     private List<EntryView>? Taking
         => Agents is { } agents && Involved is { } involved
             ? agents.Take(Math.Max(3, OverviewTopics.RowLimit - involved.Count))
@@ -125,7 +121,6 @@
             ? OperationEntries.Protocols(Operation.Id, protocols, OperationEntries.ChapterLimit)
             : null;
 
-    // the outcome first, then the facts that no longer stand on top
     private List<EntryView>? Profile
     {
         get

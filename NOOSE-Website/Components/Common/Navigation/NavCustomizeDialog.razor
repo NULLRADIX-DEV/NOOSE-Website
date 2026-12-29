@@ -1,5 +1,3 @@
-@* Per-account navigation customizer: hide/show, drag-reorder, favorites, saved views, start page.
-   Two small buttons stand in for dragging, which a touch screen and a keyboard cannot do. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Models.Navigation
 @inject INavPreferencesService NavPrefs
@@ -34,7 +32,7 @@
                     }
                 </select>
             }
-            @* one area at a time, so a drag never leaves it *@
+            @* drag stays inside *@
             <MudDropContainer T="NavEntry" @key="_area" @ref="_menuContainer" Items="_menuItems"
                               ItemsSelector="@((item, zone) => item.Area.ToString() == zone)"
                               CanDrop="@((item, zone) => item.Area.ToString() == zone)"
@@ -130,7 +128,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> Levels =
         [(nameof(FluidLevel.Krass), "Krass"), (nameof(FluidLevel.Mittel), "Mittel"), (nameof(FluidLevel.Aus), "Aus")];
 
-    // demo visitors share one account and get no views
+    // demo account shared
     private IEnumerable<(Topic Topic, string Label)> Topics => new[]
     {
         (Topic.Menu, "Menü"), (Topic.Favorites, "Favoriten"), (Topic.Views, "Ansichten"), (Topic.Start, "Startseite"), (Topic.Reading, "Lesen"),
@@ -190,12 +188,11 @@
         }
         else
         {
-            // same per-policy snapshot the header takes, so the customizer never offers a hidden entry
+            // same as header
             foreach (var policy in NavAreaCatalog.DistinctPolicies)
             {
                 _policyOk[policy] = (await Authorization.AuthorizeAsync(_user, policy)).Succeeded;
             }
-            // Dashboard and Meine Schicht stay fixed
             _zones = NavAreaCatalog.Areas
                 .Concat(NavAreaCatalog.MenuAreas)
                 .Where(a => Permitted(a).Any())
@@ -215,11 +212,9 @@
         _favContainer?.Refresh();
     }
 
-    // only what rows and menus actually list can be hidden or moved there
     private IEnumerable<NavEntry> Permitted(NavArea area)
         => NavAreaCatalog.DrawerEntries(area, e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)));
 
-    // for touch and keyboard
     private RenderFragment Steps(string name, bool up, bool down, Func<int, Task> move) =>
         @<span class="schritte">
             <button type="button" class="hoch" disabled="@(!up)" aria-label="@($"{name} nach oben")" @onclick="@(() => move(-1))"></button>

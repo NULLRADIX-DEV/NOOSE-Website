@@ -15,7 +15,7 @@
 <PublicModuleGate Module="@PublicModules.Organisations" Title="Organisationen">
 <SectionPage Key="organisationen" Name="Organisationen" Heading="Wen beobachten wir?" Scene="@Scenes.Figure("gruppe")"
              Lead="Organisationen, die wir beobachten oder die verboten sind. Mitglieder nennen wir nicht namentlich.">
-    @* static render, no circuit: the filters are links that rewrite the query, not interactive controls *@
+    @* no circuit here *@
     <Choice Label="Einordnung" Items="StandingChoices" />
     @if (Filtered.Count == 0)
     {
@@ -69,7 +69,6 @@
 
     private bool _hazards;
 
-    // only what is published
     private IReadOnlyList<PublicLink> StandingChoices =>
     [
         new("Alle", "/organisationen", Standing is null),

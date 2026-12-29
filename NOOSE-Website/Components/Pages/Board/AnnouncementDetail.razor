@@ -102,7 +102,6 @@ else
 
     private IReadOnlyList<SectionLink> Links => _detail is { } detail ? NoticeRules.Sections(detail.Row) : [];
 
-    // only where the side list offers it
     private bool Receipts => Tab == NoticeRules.Receipts && Links.Any(l => l.Slug == NoticeRules.Receipts);
 
     private IReadOnlyDictionary<string, int> Counts => _detail is { } detail

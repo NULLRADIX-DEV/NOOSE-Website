@@ -1,4 +1,3 @@
-@* The decorations that can be awarded, and who signs the certificates. *@
 @inherits SettingsSection
 @inject IDecorationService Decorations
 @inject IJSRuntime JS
@@ -107,7 +106,7 @@
         {
             /* best effort */
         }
-        // the certificates keep what is typed there
+        // keep typed text
         _catalog = await Decorations.GetCatalogAsync(User);
     }, "Ehrenzeichen gespeichert.", reload: false);
 

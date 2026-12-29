@@ -1,4 +1,3 @@
-@* "Zeugen & Beschuldigte": role, phone, status and an optional person file. *@
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -74,7 +73,6 @@
 
     private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.People);
 
-    // one batch per loaded detail; a reload hands in a new instance
     protected override async Task OnParametersSetAsync()
     {
         _entries = InvestigationEntries.People(Detail, User.IsPartner()).Select(e => e with { Href = null }).ToList();

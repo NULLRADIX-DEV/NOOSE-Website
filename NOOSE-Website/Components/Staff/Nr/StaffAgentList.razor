@@ -1,4 +1,3 @@
-@* The agents of the house as a list. *@
 @using NOOSE_Website.Navigation.Shell
 @inject IDecorationService Decorations
 
@@ -23,7 +22,6 @@
     [Parameter] public EventCallback OnBoard { get; set; }
 
     private MemoryListKind<Agent, StaffFilter> _kind = default!;
-    // honours of the rows shown so far
     private readonly Dictionary<string, IReadOnlyList<DecorationPlaqueView>> _plaques = new(StringComparer.Ordinal);
 
     private int _house => Agents.Count(StaffRows.InHouse);

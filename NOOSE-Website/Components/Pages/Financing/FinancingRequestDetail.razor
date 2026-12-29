@@ -78,9 +78,7 @@ else
     private FinancingRequest? _request;
     private string _codename = string.Empty;
     private FinancingRights _rights = new(false, false, false, false);
-    // budget and cash for the decision; deciders only
     private FinancingBasis? _basis;
-    // reason, overrun and note with their names
     private IReadOnlyList<IReadOnlyList<MentionSegment>>? _texts;
     private IReadOnlyList<TimelineEntry>? _timeline;
     private string? _loadedId;
@@ -96,7 +94,6 @@ else
 
     private RequestStep Step => _request is { } request ? FinancingRecord.NextStep(request, _rights) : RequestStep.None;
 
-    // before the basis arrives there is none, and never for who does not decide
     private Scene? PayoutPicture => _request is { } request && Step == RequestStep.Fulfil ? FinancingRecord.PayoutPicture(request, _basis) : null;
 
     private RenderFragment Notices => __builder =>
@@ -107,7 +104,6 @@ else
             <ReasonText Text="@written.OverrunReason" Segments="_texts?[1]" Label="Warum über dem Budget" />
             <ReasonText Text="@written.DecisionNote" Segments="_texts?[2]" Label="Zur Entscheidung" />
         }
-        // why the main button does nothing yet
         if (_request is { } request && Step == RequestStep.Fulfil && _basis is not null && FinancingRecord.PayoutProblem(request, _basis) is { } problem)
         {
             <p class="lead">@problem</p>
@@ -167,7 +163,7 @@ else
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
-    // both routes bind the same component type, so loading belongs here with an id guard
+    // routes share instance
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
@@ -181,7 +177,7 @@ else
 
     private async Task ReloadAsync()
     {
-        // blank the view while the next record loads, so no action ever acts on a mix of two requests
+        // never mix requests
         _load = true;
         _request = null;
         (_basis, _texts, _timeline) = (null, null, null);

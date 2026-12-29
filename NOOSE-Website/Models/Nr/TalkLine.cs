@@ -55,7 +55,6 @@ public sealed record TalkRow(TalkLine Line, string? Day, bool New, bool Head);
 /// <summary>How a conversation is divided into days and runs.</summary>
 public static class TalkRuns
 {
-    // a longer pause names the sender again
     private static readonly TimeSpan Pause = TimeSpan.FromMinutes(5);
 
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
@@ -79,7 +78,7 @@ public static class TalkRuns
         return rows;
     }
 
-    /// <summary>Id of the first message the own side has not answered; null while nobody waits or nothing was ever answered.</summary>
+    /// <summary>Id of the first unanswered message; null if none waits or nothing was ever answered.</summary>
     public static string? Unanswered(IReadOnlyList<TalkLine> lines)
     {
         var at = lines.Count;

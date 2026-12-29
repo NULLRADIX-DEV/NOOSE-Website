@@ -14,11 +14,9 @@ public sealed record ThreatFigures(ChartMatrix Bands, ChartGrid Histogram, IRead
 /// <summary>Whether it is getting more dangerous, who moves and what drives the scores.</summary>
 public static class ThreatInsights
 {
-    // axis ends of the two score models
     private const int FactionMax = 55;
     private const int PersonMax = 40;
 
-    // a high score on thin knowledge
     private const int HighScore = 50;
     private const int ThinKnowledge = 50;
 
@@ -145,7 +143,6 @@ public static class ThreatInsights
 
     private static InsightTopic Knowledge(IReadOnlyList<(string Name, IReadOnlyList<ChartPoint> Points)> clouds)
     {
-        // high score on thin knowledge first
         var points = clouds.SelectMany(c => c.Points.Select(p => (Kind: c.Name == "Fraktionen" ? "Fraktion" : "Person", Point: p)))
             .OrderByDescending(x => x.Point.Y - x.Point.X).ThenBy(x => x.Point.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (points.Count == 0)

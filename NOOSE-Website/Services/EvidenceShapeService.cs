@@ -25,7 +25,6 @@ public sealed class EvidenceShapeService(
         List<ShapeSource> sources;
         await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
         {
-            // the same rows as the list, deleted ones stay out by the query filter
             sources = await db.EvidenceItems.AsNoTracking()
                 .Where(i => i.ImageFileName != null && i.ImageFileName != "" && i.ImageContentType != null)
                 .Select(i => new ShapeSource(i.Id, i.ImageFileName!, i.ImageContentType!))

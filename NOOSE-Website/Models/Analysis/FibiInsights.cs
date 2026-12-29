@@ -15,7 +15,6 @@ public static class FibiInsights
     private static InsightTopic Week(LlmQuotaStatus status)
     {
         var glasses = new List<(string Name, double Used, double Limit)> { (status.PeriodLabel, status.Consumed, status.Available) };
-        // the glasses come first, so pointing at one meets its line
         var rows = new List<InsightRow> { new(NumberWords.Digits(status.Consumed), "Diese Woche verbraucht", $"von {NumberWords.Digits(status.Available)}") };
         if (status.DailyLimit > 0)
         {

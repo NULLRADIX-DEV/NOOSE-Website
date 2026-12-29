@@ -41,7 +41,7 @@ public sealed class TaskforceChatEditTests : IDisposable
 
     private static ClaimsPrincipal Lead(string id = "lead") => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).Build();
 
-    // rank alone would make this one a leader
+    // outranks leadership
     private static ClaimsPrincipal Supervision(string id = "watch") => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.Director).AsTeamLead().Build();
 
     private static ClaimsPrincipal Partner(string id = "partner") => ClaimsPrincipalBuilder.Agent(id).AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build();

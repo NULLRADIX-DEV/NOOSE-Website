@@ -78,19 +78,15 @@ public sealed class RecordBatchTests
     public void Taggable_is_what_the_tag_filter_finds_again()
     {
         Assert.Equal(SearchCatalog.Clrs(SearchTraits.Tagged).Order(), RecordBatch.Taggable.Order());
-        // and every one of them can show its tags on its own page
-        // the person page lists them as an entry
         Assert.Contains("PersonEntries.Tags(Tags)",
             File.ReadAllText(Path.Combine(SourceRoot(), "Components", "People", "Nr", "PersonOverview.razor")), StringComparison.Ordinal);
         HashSet<string> showing = ["Person"];
         Assert.Contains("OperationEntries.Result(Picture, Tags)",
             File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Operations", "Nr", "OperationOverview.razor")), StringComparison.Ordinal);
         showing.Add("Operation");
-        // the organisation records as an entry of their shared overview
         Assert.Contains("new EntryView(\"Tags\"",
             File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgOverview.razor")), StringComparison.Ordinal);
         showing.UnionWith(["Faction", "PersonGroup", "Party"]);
-        // cases and drug routes the same way
         foreach (var page in new[] { Path.Combine("Cases", "CaseDetail.razor"), Path.Combine("DrugRoutes", "DrugRouteDetail.razor") })
         {
             Assert.Contains("FileRecordEntries.TagEntry(tags)",
@@ -100,7 +96,6 @@ public sealed class RecordBatchTests
         Assert.Contains("FileRecordEntries.TagEntry(Tags)", File.ReadAllText(
             Path.Combine(SourceRoot(), "Components", "Pages", "Taskforces", "TaskforceDetail.razor")), StringComparison.Ordinal);
         showing.Add("Taskforce");
-        // tasks and activities build their entries in a model
         Assert.Contains("FileRecordEntries.TagEntry(data.Tags)",
             File.ReadAllText(Path.Combine(SourceRoot(), "Models", "Jobs", "JobRecord.cs")), StringComparison.Ordinal);
         Assert.Contains("FileRecordEntries.TagEntry(tags)",

@@ -26,7 +26,7 @@
 </HeadContent>
 
 <CascadingValue Value="ShellState" IsFixed="true">
-    @* noose-intern: icon-only buttons in app.css *@
+    @* app.css hook *@
     <div class="nr noose-intern @(_fluid == FluidLevel.Aus ? "calm" : null)"
          data-view="@(ShellState.View ?? (CurrentLocation.Current.IsRecord ? ShellPageState.RecordView : ShellPageState.ListView))"
          data-breit="@(ShellState.Wide ? "" : null)"
@@ -36,7 +36,7 @@
         <ShellHeader Viewer="_viewer" AvatarUrl="@_avatarUrl" HasLogo="@(_configuration?.HasLogo == true)"
                      IsPartner="_isPartner" OnCustomize="CustomizeNavAsync" />
 
-        @* signed in is not enough: a citizen on an internal URL lands here, and most areas only shut out partners *@
+        @* citizens land here *@
         <AuthorizeView Policy="@Policies.ActiveAgent" Context="verzeichnis">
             <Authorized>
                 <ShellMenuTree Viewer="_viewer" Open="_menuOpen" OnClose="CloseMenu" />
@@ -49,7 +49,6 @@
                           PageOpen="@(!UnderMaintenance && GateFor(CurrentPath) == PartnerGate.Open)" />
 
             <div class="noose-seite-inhalt">
-                @* maintenance mode blocks content for everyone except admins *@
                 @if (UnderMaintenance)
                 {
                     <SectionPage Key="wartung" Name="Wartung" Heading="Gerade wird gewartet" Scene="@Scenes.Figure("schloss")"
@@ -61,7 +60,6 @@
                 }
                 else if (GateFor(CurrentPath) == PartnerGate.Blocked)
                 {
-                    @* partner read access: released areas only *@
                     <SectionPage Key="gesperrt" Name="Kein Zugriff" Heading="Kein Zugriff" Scene="@Scenes.Figure("schloss")"
                                  Lead="Dieser Bereich ist für Partnerbehörden nicht freigegeben. Sie sehen nur Akten, die für Ihre Behörde freigegeben sind.">
                         <div class="taten">
@@ -71,7 +69,7 @@
                 }
                 else if (GateFor(CurrentPath) == PartnerGate.Open)
                 {
-                    @* safety net: a single page error must not kill the whole circuit *@
+                    @* keeps circuit alive *@
                     <PageErrorBoundary @key="CurrentLocation.Path">
                         @Body
                     </PageErrorBoundary>
@@ -83,7 +81,6 @@
 
         <ShellTools Viewer="_viewer" MenuOpen="_menuOpen" OnMenu="ToggleMenu" OnSearch="OpenPaletteAsync" OnShortcuts="ShowShortcuts" />
 
-        @* command palette and keyboard shortcuts, only for active agents *@
         <AuthorizeView Policy="@Policies.ActiveAgent">
             <Authorized Context="cp">
                 <CommandPalette @ref="_palette" />
@@ -126,7 +123,6 @@
         }
     }
 
-    // the customizer saves within this circuit; the rows follow without a reload
     private void OnNavPrefsChanged()
         => _ = InvokeAsync(async () =>
         {
@@ -151,7 +147,6 @@
 
     private (bool Wide, bool LargeStage, bool Public, string? View) _shown = (true, false, false, null);
 
-    // only width and view concern the layout
     private void OnShellChanged()
     {
         var now = (ShellState.Wide, ShellState.LargeStage, ShellState.Public, ShellState.View);
@@ -184,7 +179,6 @@
     private SystemConfiguration? _configuration;
     private NavPreferences _prefs = new();
     private ShellViewer _viewer = ShellViewer.Closed;
-    // one answer per policy
     private readonly Dictionary<string, bool> _policyOk = new(StringComparer.Ordinal);
 
     private bool UnderMaintenance => _configuration?.MaintenanceModeActive == true && !_isAdmin;

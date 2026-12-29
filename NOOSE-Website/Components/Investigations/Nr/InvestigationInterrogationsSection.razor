@@ -1,4 +1,3 @@
-@* "Vernehmungen": each with its questions and answers, folded out by a click or a deep link. *@
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -56,13 +55,12 @@
 
     private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Interrogations);
 
-    // one batch per loaded detail; a reload hands in a new instance
     protected override async Task OnParametersSetAsync()
     {
         _entries = InvestigationEntries.Interrogations(Detail)
             .Select((e, i) => e with { Href = null, More = InvestigationEntries.LimitNote(Detail, Detail.Interrogations[i].Id) })
             .ToList();
-        // the viewer may still fold it, only following again opens it
+        // follow only once
         if (Highlight is { } id && _followed != (id, HighlightRound))
         {
             _followed = (id, HighlightRound);

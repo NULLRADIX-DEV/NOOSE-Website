@@ -46,7 +46,7 @@ public static class ApplicationCaseClosing
         var before = application.CaseStatusBefore ?? CaseStatus.Open;
         application.CaseClosedAt = null;
         application.CaseStatusBefore = null;
-        // a hand sets another time
+        // manual close stays
         if (application.LinkedCaseId is not { } caseId
             || await db.Cases.FirstOrDefaultAsync(c => c.Id == caseId && !c.IsArchived, cancellationToken) is not { } @case
             || @case.Status != CaseStatus.Completed || @case.CompletedAt != closedAt)
@@ -59,8 +59,7 @@ public static class ApplicationCaseClosing
     }
 
     /// <summary>Closes once the open cases of applications decided earlier; returns how many.</summary>
-    /// <remarks>Past the interceptors on purpose: no follower is told and no change stamp moves. The setting row
-    /// keeps it from ever running again, so a case reopened by hand stays open.</remarks>
+    /// <remarks>Past the interceptors, so nobody is told; runs once, so a case reopened by hand stays open.</remarks>
     public static async Task<int> CloseDecidedOnceAsync(AppDbContext db, CancellationToken cancellationToken = default)
     {
         if (await db.SystemSettings.AsNoTracking()

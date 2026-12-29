@@ -1,5 +1,3 @@
-@* The decision on a request: yes or no, how much of each position, and why when it goes beyond what is left. *@
-
 <FormSheet Title="@Title" Verb="@(_approve ? "Genehmigen" : "Ablehnen")" Save="SaveAsync" Dirty="@Changed" Class="noose-dialog-lang">
     <ReasonText Text="@Purpose" Segments="PurposeSegments" />
     @if (MayReject)
@@ -60,7 +58,6 @@
 
     private static readonly IReadOnlyList<(string Key, string Label)> Answers = [("ja", "Genehmigen"), ("nein", "Ablehnen")];
 
-    // an emptied field strikes the position
     private readonly Dictionary<string, int?> _typed = new(StringComparer.Ordinal);
     private bool _approve = true;
     private string _note = string.Empty;
@@ -83,7 +80,6 @@
 
     private void Answer(string key) => (_approve, _problem) = (key == "ja", null);
 
-    // the field takes more than was asked for
     private void Set(DecisionLine line, int? typed)
         => (_typed[line.Id], _problem) = (typed is { } value ? Math.Clamp(value, 0, line.Requested) : null, null);
 

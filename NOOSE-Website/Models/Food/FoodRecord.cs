@@ -102,7 +102,6 @@ public static class FoodRecord
 
     public static RequestStep NextStep(FoodRequest request, FoodRights rights) => request.Status switch
     {
-        // a request without its requester cannot be decided any more
         FoodRequestStatus.Requested when rights.Decide && request.AgentId is not null => RequestStep.Decide,
         FoodRequestStatus.Rejected when rights.Decide && request.AgentId is not null => RequestStep.DecideAgain,
         FoodRequestStatus.Approved when rights.Issue => RequestStep.Fulfil,
@@ -134,16 +133,15 @@ public static class FoodRecord
         return missing.Count == 0 ? null : $"In der Asservatenkammer liegt nicht genug: {NumberWords.Join(missing)}.";
     }
 
-    /// <summary>Each granted position on the shelf now and after the hand-out; empty for who may not hand out, and while it cannot happen.</summary>
+    /// <summary>Granted positions on the shelf now and after the hand-out; empty while it cannot happen.</summary>
     public static IReadOnlyList<(string Name, int Now, int After)> Shelf(FoodRequest request, IReadOnlyDictionary<string, int>? stock)
         => stock is null || request.Status != FoodRequestStatus.Approved || IssueProblem(request, stock) is not null ? []
             : request.Lines.Where(l => FoodService.EffectiveQuantity(l) > 0)
-                // two lines may take the same item
+                // items can repeat
                 .GroupBy(l => l.EvidenceItemId, StringComparer.Ordinal)
                 .Select(g => (g.First().ItemName, StockOf(g.First(), stock), StockOf(g.First(), stock) - g.Sum(FoodService.EffectiveQuantity)))
                 .ToList();
 
-    // more names would not be a short line
     private const int NamedLimit = 3;
 
     /// <summary>"Von „Burger“ sind 12 auf Lager, danach 10."; many positions are summed.</summary>
@@ -180,7 +178,6 @@ public static class FoodRecord
         {
             return AnalysisScenes.Quiet;
         }
-        // the page of heaps that holds the chosen one
         var from = current < 0 ? 0 : current / MoneyScenes.StackLimit * MoneyScenes.StackLimit;
         return AnalysisScenes.Heaps(request.Lines.Skip(from).Take(MoneyScenes.StackLimit).Select(l => new ScenePart(l.ItemName, FoodService.EffectiveQuantity(l))).ToList(),
             current < 0 ? -1 : current - from, from);
@@ -243,7 +240,6 @@ public static class FoodRecord
     {
         SectionLink? Way(string slug, string name) => links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
         var picture = Picture(request);
-        // the shelf loses what goes out
         var shelf = Shelf(request, stock);
         return
         [
@@ -254,8 +250,6 @@ public static class FoodRecord
                 string.Empty, picture),
         ];
     }
-
-    // ---------- the decision ----------
 
     public static IReadOnlyList<DecisionLine> Asked(FoodRequest request)
         => request.Lines.Select(l => new DecisionLine(l.Id, l.ItemName, FoodKindDisplay.Name(l.Kind), l.Quantity)).ToList();
@@ -278,8 +272,6 @@ public static class FoodRecord
             ? new($"{NumberWords.Start(Pieces(food, drink))}, das ist mehr, als {name} noch hat: {over} zu viel.", true, false)
             : new($"{NumberWords.Start(Pieces(food, drink))}. Danach bleiben {name} {limit.FoodRemaining - food} Essen und {limit.DrinkRemaining - drink} Trinken.", false, false);
     }
-
-    // ---------- a new request ----------
 
     /// <summary>What a basket uses of the week, while it is filled.</summary>
     public static string Basket(int food, int drink, FoodLimitStatus limit)

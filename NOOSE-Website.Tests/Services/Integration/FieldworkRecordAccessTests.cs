@@ -48,7 +48,7 @@ public sealed class FieldworkRecordAccessTests : IDisposable
 
     private static string EverythingShown(InformantDisplay row)
     {
-        // a drawable look, as if someone had passed one in
+        // forged default look
         var look = new PersonLook { Hair = default(HairStyle) };
         var view = InformantRules.View(row, look, null);
         var overview = InformantRules.Overview(row, look, null);

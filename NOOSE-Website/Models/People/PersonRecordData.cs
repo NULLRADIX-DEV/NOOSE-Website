@@ -30,7 +30,7 @@ public sealed class PersonRecordData
     public IReadOnlyList<EvidenceEntryDisplay>? Evidence { get; set; }
     public IReadOnlyList<WarrantView>? Warrants { get; set; }
     public IReadOnlyList<DrugRoute>? Routes { get; set; }
-    // read for the counts and the search only
+    // counts, search only
     public IReadOnlyList<AbductionDisplay>? Abductions { get; set; }
     public IReadOnlyList<TipHistoryRow>? Tips { get; set; }
     public IReadOnlyList<InvestigationListItem>? Investigations { get; set; }

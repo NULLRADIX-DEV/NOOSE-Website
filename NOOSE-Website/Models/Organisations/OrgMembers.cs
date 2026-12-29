@@ -3,7 +3,7 @@ using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Models.Organisations;
 
-/// <summary>One membership as the pages of an organisation show it; <paramref name="Rank"/> is the role elsewhere.</summary>
+/// <summary>One membership as the pages of an organisation show it; Rank is the role elsewhere.</summary>
 public sealed record OrgMember(string Id, string PersonId, string Name, string CaseNumber, string? Rank, bool IsLead,
     bool Suspected, DateTime Since);
 
@@ -30,7 +30,7 @@ public static class MemberList
             .ToList();
     }
 
-    /// <summary>"Alle", the ranks or roles in the order they appear, then <paramref name="none"/> where someone has none.</summary>
+    /// <summary>Filter choices: Alle, the ranks or roles as they appear, then a label for none.</summary>
     public static IReadOnlyList<(string Key, string Label)> Ranks(IReadOnlyList<OrgMember> members, string none = "Ohne Rang")
     {
         var choices = new List<(string Key, string Label)> { (string.Empty, "Alle") };

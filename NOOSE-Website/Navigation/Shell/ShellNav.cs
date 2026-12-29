@@ -52,7 +52,6 @@ public sealed class ShellNav(Func<NavEntry, bool> allowed, NavPreferences prefs,
                .MaxBy(e => e.Route.Length)
            ?? Listed(state.CurrentKey is { } key ? NavCatalog.ByKey(key) : null);
 
-    // sections mark the workspace entry
     private static NavEntry? Listed(NavEntry? entry)
         => entry?.Section == NavSection.Administration
             ? NavCatalog.ByKey(AdministrationSections.Key(AdministrationSections.All[0]))

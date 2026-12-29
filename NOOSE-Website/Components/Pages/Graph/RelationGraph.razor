@@ -40,7 +40,6 @@
         </div>
     }
     <GraphNames @ref="_names" Nodes="_shown" Chosen="@_chosen?.Id" OnPick="pick => PickAsync(pick.Node, pick.ByKey)" />
-    @* the picture speaks through this field *@
     <input type="hidden" data-netz-ruf="true" @onchange="HearAsync" />
 </section>
 
@@ -123,7 +122,6 @@
     private GraphNames? _names;
     private List<GraphCanvasLayout> _views = [];
 
-    // what is asked for
     private bool _around;
     private QuickHit? _middle;
     private int _depth = 2;
@@ -143,7 +141,6 @@
     private bool _failed;
     private int _round;
 
-    // what the hand does
     private readonly Dictionary<string, GraphSpot> _moved = new(StringComparer.Ordinal);
     private GraphNode? _chosen;
     private GraphNode? _first;
@@ -179,7 +176,6 @@
         _views = await LayoutService.GetForAgentAsync(_user.GetAgentId() ?? string.Empty);
     }
 
-    // a link from a record opens its surroundings
     protected override async Task OnParametersSetAsync()
     {
         var address = $"{FocusType}:{FocusId}";
@@ -192,7 +188,6 @@
         {
             (_around, _middle) = (true, new QuickHit(FocusType, FocusId, string.Empty, string.Empty));
         }
-        // once, in the circuit
         if (RendererInfo.IsInteractive)
         {
             await LoadAsync();
@@ -211,13 +206,12 @@
                 var data = await GraphService.GetGraphAsync(new GraphQuery(
                     _around ? _middle!.Category : null, _around ? _middle!.TargetId : null, _depth,
                     _picked.Count > 0 ? _picked : null, GraphFilters.Thread(_threads), _keyFigures, _groups,
-                    // the pick stays marked in both views
                     MarkType: _middle?.Category, MarkId: _middle?.TargetId), _user);
                 var groups = _groups;
-                // a large net takes a moment
+                // large nets lag
                 net = await Task.Run(() => GraphPicture.Net(data, groups));
             }
-            // a later choice wins
+            // later choice wins
             if (round == _round)
             {
                 Show(net);
@@ -246,7 +240,7 @@
         _moved.Clear();
         _span = net?.Span();
         _counts = net?.Nodes.CountBy(n => n.Type).ToDictionary() ?? new Dictionary<string, int>();
-        // a deep link carries no name
+        // link lacks name
         if (_middle is { Name.Length: 0 } && Marked is { } marked)
         {
             _middle = _middle with { Name = marked.Designation };
@@ -297,7 +291,7 @@
     /* ---------- the picture ---------- */
     private async Task HearAsync(ChangeEventArgs e)
     {
-        // only ids of this net count
+        // known ids only
         var said = (e.Value as string ?? string.Empty).Split(' ', 2);
         var value = said.Length > 1 ? said[1] : string.Empty;
         switch (said[0])
@@ -337,7 +331,6 @@
     {
         if (!_tying)
         {
-            // the same one again closes it
             (_chosen, _byKey) = (_chosen?.Id == node.Id ? null : node, byKey);
             return;
         }
@@ -426,7 +419,6 @@
         {
             return;
         }
-        // places and the choices that led to them
         var payload = GraphViewPayload.Wrap(_net.Placed(_moved).Places(), new GraphViewState(_keyFigures, _groups, _around, _middle?.Category,
             _middle?.TargetId, _middle is { Name.Length: > 0 } ? _middle.Name : null, _depth, _picked.Count > 0 ? _picked.ToList() : null, _threads));
         if (await GraphSaveSheet.ShowAsync(DialogService, payload))
@@ -445,7 +437,6 @@
             _picked = view.Types ?? [];
             _middle = view is { FocusType: { } type, FocusId: { } id } ? new QuickHit(type, id, view.FocusName ?? string.Empty, string.Empty) : null;
         }
-        // the kept places need the net they belong to
         if (view is not null || _net is { IsPath: true })
         {
             await LoadAsync();

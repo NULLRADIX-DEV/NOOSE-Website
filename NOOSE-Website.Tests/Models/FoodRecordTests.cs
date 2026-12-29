@@ -87,7 +87,6 @@ public sealed class FoodRecordTests
         Assert.Equal("Von „Burger“ sind 12 auf Lager, danach 10.", FoodRecord.ShelfSentence([("Burger", 12, 10)]));
         Assert.Contains("12, danach 10", FoodRecord.Topics(approved, stock, true, null, [], FoodRecord.Sections("v1", false))[0].Scene.ToAttribute(), StringComparison.Ordinal);
 
-        // the page reads the stock for who may hand out only
         Assert.Empty(FoodRecord.Shelf(approved, null));
         Assert.Null(FoodRecord.ShelfSentence([]));
         Assert.Empty(FoodRecord.Shelf(approved, new Dictionary<string, int> { ["burger"] = 1, ["kaffee"] = 1 }));
@@ -123,7 +122,6 @@ public sealed class FoodRecordTests
     {
         var own = FoodRecord.Larder(Limit(3, 1), 1, 2).ToAttribute();
         Assert.Contains("\"bild\":\"speise\"", own, StringComparison.Ordinal);
-        // name, left, limit, drink
         Assert.Contains("[\"Essen\",2,5,0],[\"Trinken\",-1,5,1]", own, StringComparison.Ordinal);
 
         var topics = FoodRows.Limits([Limit(5, 0)]);

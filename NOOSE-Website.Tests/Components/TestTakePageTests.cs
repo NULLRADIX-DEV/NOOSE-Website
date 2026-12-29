@@ -17,7 +17,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>Taking a test on the real service: all questions on one page, and nothing in the markup that helps to answer it.</summary>
+/// <summary>Taking a test on the real service, with nothing in the markup that helps to answer.</summary>
 public sealed class TestTakePageTests
 {
     private const string Secret = "geheimwort";
@@ -46,11 +46,10 @@ public sealed class TestTakePageTests
             Context.Services.AddSingleton<IAgentTestService>(Service);
             Context.Services.AddSingleton(broadcaster);
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         }
 
-        // a choice, a yes or no and a text a machine cannot grade
         private void Fill(int? minutes)
         {
             using var db = _db.NewContext();
@@ -102,10 +101,10 @@ public sealed class TestTakePageTests
     private static Task PressAsync(IRenderedComponent<TestTake> page, string label)
         => page.FindAll("button").First(b => b.TextContent.Trim() == label).ClickAsync(new MouseEventArgs());
 
-    // the watermark carries the time of day
+    // watermark shows time
     private static void HoldsNoKey(string markup)
     {
-        // two drawings are named after their dots
+        // names contain Punkt
         markup = markup.Replace("punktbalken", string.Empty, StringComparison.Ordinal).Replace("punktzeichen", string.Empty, StringComparison.Ordinal);
         foreach (var word in new[] { Secret, "Keyword", "Correct", "Punkt", "richtig", "falsch", "von Hand", "Lösung", ">7<", "antwortbild", "Kategorie" })
         {
@@ -153,7 +152,6 @@ public sealed class TestTakePageTests
         Assert.Equal("1 von 3 beantwortet", page.Find(".pruefleiste .zahl").TextContent);
         Assert.Equal(["Frage 1, beantwortet", "Frage 2, Pflicht, offen", "Frage 3, Pflicht, offen"],
             page.FindAll(".fragennavi button").Select(b => b.GetAttribute("aria-label")));
-        // each number leads to a question that is there
         Assert.All(page.FindAll("[data-zu]"), b => Assert.Single(page.FindAll($"#{b.GetAttribute("data-zu")}")));
         Assert.Equal("Zwei Pflichtfragen sind noch offen.", Closing(page).TextContent.Trim());
         Assert.Equal("Zu Frage 2", page.Find(".testschluss [data-zu]").TextContent);
@@ -176,7 +174,6 @@ public sealed class TestTakePageTests
     private static async Task AnswerAllAsync(IRenderedComponent<TestTake> page)
     {
         await page.FindAll(".antworten input")[0].ChangeAsync(new ChangeEventArgs { Value = "on" });
-        // the first answer of the second question
         await page.FindAll(".antworten input")[2].ChangeAsync(new ChangeEventArgs { Value = "on" });
         await page.Find(".pruefung textarea").InputAsync(new ChangeEventArgs { Value = "Ausweichkanal" });
     }
@@ -240,7 +237,7 @@ public sealed class TestTakePageTests
         Assert.Matches("Noch (29|30) Minuten", page.Find(".pruefleiste .uhr").TextContent);
     }
 
-    /// <summary>The test of somebody else, a reader and a partner get the same page as an address that does not exist.</summary>
+    /// <summary>Someone else's test, a reader and a partner get the same page as an unknown address.</summary>
     [Theory]
     [InlineData("other")]
     [InlineData("administration")]

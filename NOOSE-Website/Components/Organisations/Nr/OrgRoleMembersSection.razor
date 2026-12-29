@@ -1,4 +1,3 @@
-@* The members of a person group or party: the shared list with the role sheet behind its buttons. *@
 @using NOOSE_Website.Models.Organisations
 @inject IPersonService PersonService
 @inject IDialogService DialogService
@@ -61,7 +60,6 @@
         {
             return;
         }
-        // warn about same-name duplicates when creating a new person
         if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, ViewerScope.From(User)))
         {
             return;

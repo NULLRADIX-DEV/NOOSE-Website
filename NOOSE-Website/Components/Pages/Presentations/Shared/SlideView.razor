@@ -1,6 +1,3 @@
-@* One slide in a 16:9 frame. Sizes are container units, so the same slide reads alike as a thumbnail, in the editor and full
-   screen on a projector. The large one is drawn with dots that fly from slide to slide; thumbnails and paper stand still.
-   A Google slide is a page of the imported PDF, drawn by pdf.js at the size shown. *@
 @inject PresentationScript Script
 
 <div class="slide-frame @Class" @ref="_frame">
@@ -111,7 +108,6 @@
     private ElementReference _pdfHost;
     private string? _shown;
     private string? _drawn;
-    // the script failed, so the slide shows itself
     private bool _plain;
 
     private bool Dots => Living && !_plain;
@@ -132,11 +128,10 @@
         }
         catch (JSDisconnectedException)
         {
-            /* the circuit is gone */
+            /* circuit gone */
         }
     }
 
-    // everything the dots stand for; the same slide rendered again leaves them alone
     private async Task ShowDotsAsync()
     {
         var state = Dots && Slide is { } slide

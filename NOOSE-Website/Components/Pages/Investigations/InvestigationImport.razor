@@ -171,7 +171,6 @@ else
     private int _matchedLaws;
     private string? _created;
     private string _summary = string.Empty;
-    // person files chosen for listed names, by their place in the list
     private readonly Dictionary<int, QuickHit> _assigned = new();
 
     private Scene Way => Scenes.Process(Steps, _created is not null ? 2 : _draft is not null ? 1 : 0);

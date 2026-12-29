@@ -124,7 +124,7 @@ public sealed class ConversationNews
                 last = i;
             }
         }
-        // nothing left of what was known: another conversation
+        // different conversation
         var fresh = _primed && (last >= 0 || _known.Count == 0)
             ? lines.Skip(last + 1).Where(l => !l.Pending).ToList()
             : [];

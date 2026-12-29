@@ -1,5 +1,3 @@
-@* A citizen's name; their own form refuses a rename once the name stands, this is the only way back. *@
-
 <FormSheet Title="@($"Wie heißt {Name}?")" Hint="Der Bürger kann seinen Namen nicht selbst ändern. Die Änderung steht mit deinem Namen im Protokoll." Verb="Speichern" Save="SaveAsync"
            Dirty="@((_first, _last) != (First, Last))">
     <label class="zeig" for="bn-vor">Vorname</label>

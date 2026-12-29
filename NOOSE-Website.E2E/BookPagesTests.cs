@@ -6,7 +6,6 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class BookPagesTests(E2EFixture fixture)
 {
-    // the demo's longest paragraph runs over several pages
     private const string Book = "StPO";
     private const string Long = "§ 136";
     private const string Shelf = "#inhalt ul.regal a[data-buch]";
@@ -18,7 +17,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToContainTextOptions Told = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Soon = new() { Timeout = 15_000 };
 
-    // the words of the book by number: which stand in the window right now
     private const string InWindow = """
         () => {
           const w = document.querySelector('.buch .fenster').getBoundingClientRect(), seen = [];
@@ -45,7 +43,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
     {
         await RecordLinks.OpenAsync(page, address);
         await Assertions.Expect(page.Locator(Pages)).ToContainTextAsync("Seite", Told);
-        // the notice of the demo mode is no part of the page
         await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
     }
 
@@ -110,7 +107,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
                 }).map(a => a.dataset.buch)
                 """));
 
-            // where the case stands, and whether the sentence below it shows, in every picture while the hand moves over the books
             await page.EvaluateAsync("""
                 () => {
                   const [regal, satz] = [document.querySelector('.regal'), document.querySelector('.regalfuss > p')];
@@ -153,7 +149,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
             await page.WaitForFunctionAsync("() => document.querySelector('.buch').matches('[data-da]:not([data-flug])')", null, Soon);
             await page.Keyboard.PressAsync("ArrowRight");
             await page.WaitForFunctionAsync("() => document.querySelector('.zahl-l').textContent === '3' && !document.querySelector('.umblatt')", null, Soon);
-            // the page that stays, as text and as its copy under the leaf
             var moved = await page.EvaluateAsync<string[]>("""
                 () => {
                   const tops = root => {
@@ -189,7 +184,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
             await page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.NoPreference });
             await OpenAsync(page, $"/gesetze/buch/{Book}");
             await page.WaitForFunctionAsync("() => document.querySelector('.buch').matches('[data-da]:not([data-flug])')", null, Soon);
-            // counted in the same breath, the leaves are gone after a second
             var leaves = await page.EvaluateAsync<int>("""
                 () => {
                   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
@@ -204,7 +198,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
             await page.WaitForTimeoutAsync(300);
             Assert.StartsWith("/gesetze/buch/", Path(page.Url), StringComparison.Ordinal);
 
-            // below the list of chapters
             await page.Mouse.ClickAsync(120, book.Y + book.Height - 40);
             await RecordLinks.AddressAsync(page, u => Path(u) == "/gesetze");
         }
@@ -270,7 +263,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
             await RecordLinks.AddressAsync(page, u => !Query(u).Contains("p=", StringComparison.Ordinal));
             await OpenAsync(page, shared);
             await Assertions.Expect(page.Locator(Pages)).ToHaveTextAsync(stand!, Said);
-            // the address records, mentions and the search have always used
             await OpenAsync(page, $"/gesetze/{id}");
             await Assertions.Expect(page.Locator(Pages)).ToHaveTextAsync(stand!, Said);
         }
@@ -318,7 +310,6 @@ public sealed class BookPagesTests(E2EFixture fixture)
             var before = await page.Locator(Pages).TextContentAsync();
             await page.Keyboard.PressAsync("ArrowRight");
             await page.WaitForFunctionAsync("t => document.querySelector('[data-stand]').textContent !== t", before, Soon);
-            // the leaf is gone again and the text under it can be used
             await page.WaitForFunctionAsync("() => document.querySelector('.buch .blaetter').childElementCount === 0", null, Soon);
             await PictureAsync(page, "buch-geblaettert");
         }

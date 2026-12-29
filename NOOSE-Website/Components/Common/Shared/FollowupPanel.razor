@@ -69,7 +69,7 @@
 
     private bool _showDone;
 
-    // the service lets partners plan on records they see; the demo and the read-only supervision write nothing
+    // partners may plan
     private bool MayPlan => User.MayWrite() || User.IsPartner();
 
     private RenderFragment Row(FollowupItem w, int index) => __builder =>

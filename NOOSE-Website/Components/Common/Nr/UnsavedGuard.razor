@@ -1,4 +1,3 @@
-@* Asks before unsaved input is lost: on a link, on back and on closing the tab. *@
 @inject IDialogService DialogService
 
 <NavigationLock OnBeforeInternalNavigation="BeforeAsync" ConfirmExternalNavigation="@(!_released && IsDirty())" />

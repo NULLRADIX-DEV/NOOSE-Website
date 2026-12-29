@@ -94,7 +94,7 @@ else
 
     private RenderFragment<BacklogLine> Tools => line => __builder =>
     {
-        // hidden records stay put
+        // hidden records stay
         if (line.Item.RecordVisible)
         {
             var name = RecordNames.Short(line.Item.Display ?? string.Empty);

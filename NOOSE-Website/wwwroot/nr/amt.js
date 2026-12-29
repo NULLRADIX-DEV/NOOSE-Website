@@ -1,5 +1,3 @@
-// The public pages: one picture beside the section being read, the rows of the header, the menu and the clock.
-// Every page reads without this file; it only adds the drawing and saves clicks.
 import { schwarm } from './schwarm.js';
 import { sceneFor, spots } from './faden.js';
 import { picture } from './vorschau.js';
@@ -7,15 +5,12 @@ import { uhr } from './uhr.js';
 import { decoder } from './titel.js';
 import { ZEICHEN } from './amt-bilder.js';
 
-// room between a label and the edge of the screen
 const EDGE = 8;
-// the figure of the page before, so the swarm moves on instead of starting anew
 const BEFORE = 'amt-bild';
 
-// same origin paths only
+// same origin only
 const local = address => typeof address === 'string' && /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/.test(address) ? address : null;
 
-// anything that cannot be drawn becomes the question mark
 function resolve(json) {
     try {
         const { kind, data = {}, labels = [] } = JSON.parse(json);
@@ -37,7 +32,7 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
     if (act) [element.type, element.dataset.do] = ['button', act];
     if (to) element.setAttribute('href', to);
     if (act || to) element.tabIndex = -1;
-    // text only, never markup
+    // never markup
     if (value) {
         const big = document.createElement('b');
         big.textContent = value;
@@ -68,7 +63,6 @@ function page(root) {
         const places = spots(shape.kind === 'statistik' ? { kind: 'knoten' } : shape, width, height);
         const shownTexts = shape.bild?.failed ? texts.filter(t => !t.action) : texts;
         labels.replaceChildren(...shownTexts.map((text, i) => label(text, places[i] ?? [width / 2, height / 2], i === shape.current)));
-        // a name at the edge moves in instead of being cut
         for (const name of labels.children) {
             const { left, right } = name.getBoundingClientRect();
             const by = left === right ? 0 : right > innerWidth - EDGE ? innerWidth - EDGE - right : left < EDGE ? EDGE - left : 0;
@@ -85,7 +79,6 @@ function page(root) {
             const [x, y, radius] = scene.ring;
             number.textContent = scene.count;
             [number.style.left, number.style.top, number.style.fontSize] = [`${x}px`, `${y}px`, `${radius * 0.85}px`];
-            // a longer figure gets smaller and stays inside its ring
             const wide = number.offsetWidth;
             if (wide > radius * 1.55) number.style.fontSize = `${radius * 0.85 * radius * 1.55 / wide}px`;
         }
@@ -104,11 +97,10 @@ function page(root) {
         });
     }
 
-    /* ---------- what the page points at ---------- */
+    /* ---------- pointed-at parts ---------- */
     function atChapter() {
         const all = [...main.querySelectorAll('.kapitel')];
         const bottom = scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
-        // the very bottom counts as the last one
         return bottom ? all.at(-1) : all.findLast(box => box.getBoundingClientRect().top <= innerHeight * 0.45) ?? all[0] ?? null;
     }
     function choose(item) {
@@ -123,7 +115,6 @@ function page(root) {
         choose(item);
         show(item);
     }
-    // without a mouse, scrolling picks the row under the picture
     function passing() {
         if (!chapter || scrollY < 8 || !matchMedia('(hover: none), (max-width: 56rem)').matches) return null;
         const line = innerHeight * 0.55;
@@ -134,7 +125,6 @@ function page(root) {
     }
     function follow() {
         queued = 0;
-        // the circuit took away what was pointed at
         if (hovered && !hovered.isConnected) hovered = null;
         const next = atChapter();
         const moved = next !== chapter;
@@ -146,14 +136,12 @@ function page(root) {
         if (renewed) head();
         renewed = false;
     }
-    // a new question is deciphered once
     function head() {
         const heading = main.querySelector('h1');
         if (heading === said) return;
         said = heading;
         if (heading) title.show(heading);
     }
-    // a page with a circuit changes in place
     const swapped = new MutationObserver(() => {
         renewed = true;
         queued ||= requestAnimationFrame(follow);
@@ -163,14 +151,14 @@ function page(root) {
     on(main, 'focusin', event => { if (event.target.matches(':focus-visible, input, textarea')) touched(event.target); });
     on(main, 'pointerout', event => {
         const inside = event.target.closest?.('.eintraege, .werte');
-        // a photo or a sheet stays, else the pointer never reaches it
+        // pointer must reach
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch' || drawn?.shape.kind === 'vorschau') return;
         choose(null);
         show(chapter);
     });
     on(window, 'scroll', () => { queued ||= requestAnimationFrame(follow); }, { passive: true });
 
-    /* ---------- the photo on the whole screen ---------- */
+    /* ---------- whole-screen photo ---------- */
     function large() {
         const { url, title: name, bild } = drawn?.shape ?? {};
         if (!url || bild?.failed) return;
@@ -200,7 +188,7 @@ function page(root) {
         if (!calm()) swarm.stoss(event.clientX, event.clientY);
     });
 
-    /* ---------- header: an area opens its row in place ---------- */
+    /* ---------- header rows ---------- */
     const nav = $('nav');
     const groups = nav ? [...nav.querySelectorAll('[data-reihe]')] : [];
     const home = groups.find(group => !group.hidden)?.dataset.reihe ?? null;
@@ -216,7 +204,6 @@ function page(root) {
         link.setAttribute('role', 'button');
         link.setAttribute('aria-expanded', String(link.dataset.bereich === home));
         on(link, 'click', event => {
-            // a second click or a new tab follows the link
             if (event.ctrlKey || event.metaKey || event.shiftKey || link.getAttribute('aria-expanded') === 'true') return;
             event.preventDefault();
             open(link.dataset.bereich);
@@ -225,7 +212,6 @@ function page(root) {
     on(nav, 'keydown', event => { if (event.key === 'Escape') open(home); });
     const menu = root.querySelector('details[data-werk="menue"]');
     on(document, 'keydown', event => { if (event.key === 'Escape' && menu?.open) menu.open = false; });
-    // the account section stands on this page
     on(menu, 'click', event => { if (event.target.closest('a')) menu.open = false; });
 
     /* ---------- clock ---------- */
@@ -292,7 +278,7 @@ function page(root) {
     };
 }
 
-// a form page is drawn a second time when its circuit starts
+// circuit redraws forms
 let running = [null, null];
 function adopt() {
     const root = document.getElementById('buehne')?.closest('.nr[data-amt]') ?? null;

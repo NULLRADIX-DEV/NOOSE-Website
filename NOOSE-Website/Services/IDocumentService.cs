@@ -18,7 +18,7 @@ public interface IDocumentService
     /// <summary>Single document with HTML body, or null if missing/not visible; released-only when partnerAgency is set.</summary>
     Task<Document?> GetAsync(string id, DocumentViewerScope scope, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
 
-    /// <summary>The first part of the stored text of some documents, for the sheets of a list; what the caller may not see is missing.</summary>
+    /// <summary>Start of the stored text of some documents for list sheets; hidden ones are missing.</summary>
     Task<IReadOnlyDictionary<string, string>> GetOpeningsAsync(IReadOnlyCollection<string> ids, DocumentViewerScope scope, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
 
     Task<Document> CreateAsync(DocumentInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

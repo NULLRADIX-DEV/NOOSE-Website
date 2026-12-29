@@ -156,7 +156,6 @@ else
         _ => field.Value,
     };
 
-    // the box hands over the invariant form
     private static decimal? AsNumber(string? value)
         => decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : null;
 

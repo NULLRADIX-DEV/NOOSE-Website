@@ -30,7 +30,7 @@ using TestsPage = NOOSE_Website.Components.Pages.Tests.Tests;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>Who gets which page and which action on the tests, the radio plan, the follow-ups and the followed records.</summary>
+/// <summary>Page and action access for tests, radio plan, follow-ups and followed records.</summary>
 public sealed class DutyPageAccessTests
 {
     private static readonly DateTime Now = DateTime.UtcNow;
@@ -70,7 +70,7 @@ public sealed class DutyPageAccessTests
             Context.Services.AddSingleton(Substitute.For<IDialogService>());
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
             Context.Services.AddSingleton(new PrefetchCache(new PartnerReleaseGeneration(), TimeProvider.System));
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Tests.GetMineAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(new List<AgentTestRow>());
             Tests.GetOverviewAsync(Arg.Any<AgentTestFilter>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(new List<AgentTestRow>());
@@ -138,7 +138,6 @@ public sealed class DutyPageAccessTests
         var page = stage.Open<TestDeskPage>(Supervision, "/tests?tab=korrektur", ("Pages", TestPages.Pages(TestPages.Grading, Supervision)), ("User", Supervision));
 
         TableRows(page, 1);
-        // an account that takes no tests is not led to a page without any
         Assert.Equal(["/tests?tab=korrektur", "/tests?tab=katalog"], stage.SideLinks());
         Assert.Empty(page.FindAll(".knopf, .testtafel tbody button"));
         Assert.Equal("Ansehen", page.Find(".handgriff a").TextContent);
@@ -387,7 +386,6 @@ public sealed class DutyPageAccessTests
             Rows(page, 2);
             Assert.Equal(menus, page.FindAll(".zeilen .menu").Count);
             Assert.Equal(menus, page.FindAll(".knopf").Count(b => b.TextContent.Contains("Neuer Kanal", StringComparison.Ordinal)));
-            // the picker's taskforces are read for writers only
             await stage.Taskforces.Received(menus).GetListAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<ArchiveFilter>(), Arg.Any<CancellationToken>());
         }
     }
@@ -461,8 +459,6 @@ public sealed class DutyPageAccessTests
         Assert.Empty(page.FindAll(".zeile"));
     }
 
-    // ---------- followed records ----------
-
     private static List<FollowedRecord> Followed() =>
     [
         new(nameof(Person), "p", "Milo Varga (FIB-P-1)", "/personen/p", Now.AddDays(-9), true),
@@ -483,7 +479,6 @@ public sealed class DutyPageAccessTests
         Assert.Equal(["Milo Varga", "Nicht mehr zugänglich"], page.FindAll(".zeile .name").Select(n => n.TextContent.Trim()));
         await stage.Notifications.Received(1).GetInboxAsync(Arg.Any<ClaimsPrincipal>(),
             Arg.Is<NotificationInboxQuery>(q => q.OnlyUnread && q.Types.Single() == NotificationType.RecordModified), Arg.Any<CancellationToken>());
-        // a score only for a record the viewer may open
         await stage.Trends.Received(1).GetSparklinesAsync(nameof(Person), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         await stage.Trends.DidNotReceive().GetSparklinesAsync(nameof(Faction), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
 

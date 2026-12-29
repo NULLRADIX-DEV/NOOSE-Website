@@ -3,14 +3,14 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The shared controls: side list, menus, choices, numbers, sliders and the quick search. Pictures go to "bedienung".</summary>
+/// <summary>Shared controls: side list, menus, choices, numbers, sliders and quick search.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class ControlsTests(E2EFixture fixture)
 {
     private static readonly LocatorAssertionsToBeVisibleOptions Shown = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 15_000 };
 
-    // a field as NumberInput draws it, put in by the test because the demo account writes nothing
+    // demo cannot write
     private const string Field = """
         () => {
           const box = document.createElement('div');
@@ -43,7 +43,6 @@ public sealed class ControlsTests(E2EFixture fixture)
         return (page, path!);
     }
 
-    // entries that wrap (titles of the handbook may) or, on a rebuilt page, are cut; counts are taken as three digits
     private const string Crowded = """
         () => {
           for (const b of document.querySelectorAll('#register li b')) if (/^\d+$/.test(b.textContent.trim())) b.textContent = '888';
@@ -57,7 +56,6 @@ public sealed class ControlsTests(E2EFixture fixture)
             range.selectNodeContents(name ?? entry);
             const lines = new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top / 4))).size;
             if (lines > 1) wrong.push(`bricht um: ${text}`);
-            // names people gave are cut with dots
             const given = entry.closest('.unterhaltungen, .wartende') || entry.hasAttribute('data-h') || /^Chat: /.test(text);
             if (!old && !given && name && name.scrollWidth > name.clientWidth + 1) wrong.push(`passt nicht: ${text}`);
           }
@@ -82,7 +80,6 @@ public sealed class ControlsTests(E2EFixture fixture)
                     continue;
                 measured++;
                 wrong.AddRange((await page.EvaluateAsync<string[]>(Crowded)).Select(w => $"{route}: {w}"));
-                // the first record of each list as well
                 foreach (var seed in RouteCatalog.DetailSeeds.Where(s => s.ListRoute == route))
                 {
                     var hrefs = await page.EvaluateAsync<string[]>("() => [...document.querySelectorAll('#inhalt a[href]')].map(a => a.pathname)");
@@ -133,7 +130,6 @@ public sealed class ControlsTests(E2EFixture fixture)
         }
     }
 
-    // left, top, right and bottom room of the open panel, and the left edges of its words
     private const string Panel = """
         () => {
           const panel = document.querySelector('details.menu[open] > div');
@@ -304,7 +300,7 @@ public sealed class ControlsTests(E2EFixture fixture)
             var box = page.Locator(".zahl:has(#e2e-zahl)");
             await KeepAsync(page, "zahlenfeld");
 
-            // without the focus the wheel belongs to the page
+            // wheel needs focus
             await field.HoverAsync();
             await page.Mouse.WheelAsync(0, 120);
             await page.WaitForTimeoutAsync(400);
@@ -337,7 +333,6 @@ public sealed class ControlsTests(E2EFixture fixture)
             await page.Locator("#e2e-danach").FocusAsync();
             await Assertions.Expect(field).ToHaveValueAsync(new Regex("^7,2[56]$"));
 
-            // holding repeats and counts as one change
             await field.FillAsync("1");
             await page.Locator("#e2e-danach").FocusAsync();
             await page.WaitForTimeoutAsync(400);
@@ -374,7 +369,6 @@ public sealed class ControlsTests(E2EFixture fixture)
             await page.Mouse.MoveAsync(box.X + box.Width - 14, box.Y + box.Height / 2);
             await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(box.X + box.Width * 0.515f, box.Y + box.Height / 2 + 30);
-            // while the hand still holds it
             await Assertions.Expect(line).Not.ToHaveTextAsync(today);
             var held = await slider.EvaluateAsync<double[]>(place);
             Assert.InRange(held[0], 0.5, 0.53);
@@ -390,7 +384,6 @@ public sealed class ControlsTests(E2EFixture fixture)
             var stepped = await slider.EvaluateAsync<double[]>(place);
             Assert.True(stepped[0] > rested[0]);
             Assert.Equal(stepped[1], stepped[0], 3);
-            // a finger moves it, not the page
             Assert.Equal("none", await slider.EvaluateAsync<string>("e => getComputedStyle(e).touchAction"));
         }
         finally
@@ -421,7 +414,6 @@ public sealed class ControlsTests(E2EFixture fixture)
         }
     }
 
-    // dots on the globe, and a sum that changes when it turns
     private const string Globe = """
         () => {
           const canvas = document.querySelector('#sprung canvas');
@@ -455,13 +447,12 @@ public sealed class ControlsTests(E2EFixture fixture)
                 """);
             Assert.True(room[0] <= 16 && room[1] <= 2 && room[2] > 100, $"steht nicht in der Mitte: {string.Join(", ", room)}");
 
-            // reduced motion: it stands still
+            // reduced motion
             var still = await page.EvaluateAsync<long[]>(Globe);
             Assert.True(still[0] > 500, $"nur {still[0]} helle Punkte");
             await page.WaitForTimeoutAsync(500);
             Assert.Equal(still[1], (await page.EvaluateAsync<long[]>(Globe))[1]);
 
-            // typing never moves the window
             var top = await page.Locator("#sprung-q").EvaluateAsync<double>("e => e.getBoundingClientRect().top");
             await page.Locator("#sprung-q").FillAsync("zzzz");
             await page.WaitForTimeoutAsync(800);

@@ -20,7 +20,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>The shapes on the shelves: the items of the list, for whoever sees the room, and how the answer travels.</summary>
+/// <summary>Shelf shapes: who sees which items and how they are sent.</summary>
 public sealed class EvidenceShapeAccessTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();
@@ -75,7 +75,7 @@ public sealed class EvidenceShapeAccessTests : IDisposable
     {
         var sheet = await _shapes.GetSheetAsync(Inside[viewer]);
 
-        // no deleted one, none without a picture, none whose file is gone
+        // skips missing files
         Assert.Equal(["full"], ImageShapeServiceTests.Read(sheet.Packed).Select(s => s.Id));
         _storage.DidNotReceive().OpenRead("b.png");
     }
@@ -103,8 +103,6 @@ public sealed class EvidenceShapeAccessTests : IDisposable
         Assert.Empty(ImageShapeServiceTests.Read(after.Packed));
         Assert.NotEqual(before.Tag, after.Tag);
     }
-
-    // ---- the route ----
 
     private sealed class Route : IAsyncDisposable
     {
@@ -178,7 +176,7 @@ public sealed class EvidenceShapeAccessTests : IDisposable
         Assert.Equal(304, again.Response.StatusCode);
         Assert.Equal(0, again.Response.Body.Length);
         Assert.Equal("private, no-cache", again.Response.Headers.CacheControl.ToString());
-        // a look at the shelves is no look at a file
+        // no file access
         await route.Access.DidNotReceiveWithAnyArgs().LogViewAsync(default!, default!, default);
     }
 

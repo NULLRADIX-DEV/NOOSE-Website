@@ -129,7 +129,6 @@ public sealed class PersonEditorRulesTests
 
         bare.Photos = [new PersonPhoto { Id = "f1", OriginalName = "a.png" }];
         Assert.Equal("vorschau", PersonEditorRules.Picture(PersonPicture.For(bare, links, profileLoaded: true)).Kind);
-        // without the section the photo stays away
         Assert.Equal("stift", PersonEditorRules.Picture(PersonPicture.For(bare, [], profileLoaded: true)).Kind);
     }
 }

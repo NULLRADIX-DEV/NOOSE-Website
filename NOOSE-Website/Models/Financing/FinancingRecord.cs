@@ -22,7 +22,6 @@ public sealed record FinancingRights(bool Decide, bool OwnOpen, bool Delete, boo
     public static FinancingRights Of(FinancingRequest request, ClaimsPrincipal user)
     {
         var decide = user.IsLeadership() && user.MayWrite();
-        // the requester's own controls; read-only supervision and partners never get them
         var ownOpen = user.MayWrite() && request.AgentId is not null && request.AgentId == user.GetAgentId() && request.Status == FinancingStatus.Requested;
         return new(decide, ownOpen, request.Status != FinancingStatus.Paid && (decide || ownOpen), user.MayWrite());
     }
@@ -88,7 +87,6 @@ public static class FinancingRecord
 
     public static RequestStep NextStep(FinancingRequest request, FinancingRights rights) => request.Status switch
     {
-        // a request without its requester cannot be decided any more
         FinancingStatus.Requested when rights.Decide && request.AgentId is not null => RequestStep.Decide,
         FinancingStatus.Rejected when rights.Decide && request.AgentId is not null => RequestStep.DecideAgain,
         FinancingStatus.Approved when rights.Decide => RequestStep.Fulfil,
@@ -190,8 +188,6 @@ public static class FinancingRecord
         ];
     }
 
-    // ---------- the decision ----------
-
     public static IReadOnlyList<DecisionLine> Asked(FinancingRequest request)
         => request.Lines.Select(l => new DecisionLine(l.Id, l.ItemName, Price(l), l.Quantity)).ToList();
 
@@ -205,8 +201,6 @@ public static class FinancingRecord
             : over > 0 ? new($"{Money.Format(subsidy)} Zuschuss, das sind {Money.Format(over)} mehr, als {name} noch hat.", true, false)
             : new($"{Money.Format(subsidy)} Zuschuss. Danach bleiben {name} {Money.Format(-over)}.", false, false);
     }
-
-    // ---------- a new request ----------
 
     /// <summary>What a basket costs and what stays, while it is filled.</summary>
     public static string Basket(decimal gross, decimal subsidy, FinancingBudgetStatus budget)

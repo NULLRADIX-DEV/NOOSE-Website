@@ -137,7 +137,6 @@ public sealed class NrPageBlocksTests
         button.Click();
 
         Assert.Equal(new BoardMove<string>("a", "offen", "arbeit"), Assert.Single(moves));
-        // nothing moves until the page says so
         Assert.Single(board.FindAll("ul")[0].QuerySelectorAll("li"));
         Assert.Empty(board.Find("[role=status]").TextContent);
 
@@ -193,7 +192,6 @@ public sealed class NrPageBlocksTests
             .Add(b => b.Open, "arbeit")
             .Add(b => b.OnMove, (BoardMove<string> move) => moves.Add(move)));
 
-        // only the first card has somewhere to go
         Assert.Single(board.FindAll("details.menu"));
         Assert.Equal("2 von 1", board.Find("h2 b.alarm").TextContent);
         Assert.Equal("In Arbeit", board.Find("section[data-auf]").GetAttribute("aria-label"));

@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Internal tests, the radio plan, the own follow-ups and the followed records on the demo data; the demo account reads only.</summary>
+/// <summary>Internal tests, radio plan, follow-ups and followed records on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class DutyTestPagesTests(E2EFixture fixture)
 {
@@ -21,7 +21,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/tests");
-            // the demo account takes no tests
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was wartet auf Punkte?", Said);
             await Assertions.Expect(TableRow(page, "Specht")).ToHaveCountAsync(1, Counted);
             await Assertions.Expect(page.Locator("#register .seiten a[href^='/tests']")).ToHaveCountAsync(2, Counted);
@@ -44,7 +43,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await Assertions.Expect(TableRow(page, "Specht")).ToHaveCountAsync(1, Counted);
             Assert.Equal(["Agent", "Test", "Fällig", "Stand", "Ergebnis", "Aktion"],
                 await page.Locator("#inhalt .testtafel thead th").EvaluateAllAsync<string[]>("all => all.map(e => e.textContent.trim())"));
-            // the demo account reads only
             await Assertions.Expect(page.Locator("#inhalt .testtafel tbody button")).ToHaveCountAsync(0);
             await UnfocusedAsync(page);
             await KeepAsync(page, "tests-korrektur");
@@ -78,10 +76,8 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             Assert.Equal(["Falsch", "Offen", "Richtig", "Teilweise"],
                 (await page.Locator("#inhalt .frage .bogenkopf .standwort").AllInnerTextsAsync()).Select(t => t.Trim()).Order(StringComparer.Ordinal));
             Assert.Equal(["1", "2", "3", "4"], await page.Locator("#inhalt .fragennr").EvaluateAllAsync<string[]>("all => all.map(e => e.lastChild.textContent.trim())"));
-            // the head says points, percent and where it is passed
             await Assertions.Expect(page.Locator("#inhalt .erreicht")).ToContainTextAsync("2 von 9 Punkten", Holds);
             await Assertions.Expect(page.Locator("#inhalt .testfeld > .punktbalken i")).ToHaveCountAsync(1, Counted);
-            // no points for who only reads
             await Assertions.Expect(page.Locator("#inhalt .noten")).ToHaveCountAsync(0);
             await KeepAsync(page, "test-abgabe");
             await KeepAsync(page, "test-abgabe-ganz", true);
@@ -96,7 +92,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
         }
     }
 
-    // white and filled is right, a wrong tick is crossed out
     [E2EFact]
     public async Task The_right_answer_stands_out_from_the_wrong_tick()
     {
@@ -282,7 +277,7 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
         }
     }
 
-    // the demo account cannot take a test, so sheet and script get a questionnaire of their own
+    // demo takes none
     [E2ETheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -312,7 +307,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await KeepAsync(page, phone ? "handy-test-ablegen" : "test-ablegen");
 
             await page.Locator("#inhalt .fragennavi button").Nth(8).ClickAsync();
-            // below the bar and above the closing line, all three in view
             await page.WaitForFunctionAsync("""
                 () => {
                   const box = s => document.querySelector(s).getBoundingClientRect();
@@ -321,7 +315,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
                 }
                 """, null, new PageWaitForFunctionOptions { Timeout = 15_000 });
             Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth"), "Die Seite scrollt seitlich.");
-            // the name still lies over what is seen
             Assert.True(await page.EvaluateAsync<bool>("() => { const r = document.querySelector('.wasser').getBoundingClientRect(); return r.top <= 1 && r.bottom >= innerHeight - 1; }"), "Das Wasserzeichen bleibt zurück.");
             await KeepAsync(page, phone ? "handy-test-ablegen-mitte" : "test-ablegen-mitte");
         }
@@ -378,7 +371,6 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
 
     private static ILocator Row(IPage page, string text) => page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = text });
 
-    // the last cell leads to the correction, the first of the catalogue to its test
     private static async Task OpenCorrectionAsync(IPage page, string list, string text)
     {
         await RecordLinks.OpenAsync(page, list);
@@ -388,13 +380,13 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
         await Assertions.Expect(page.Locator("#inhalt [data-geladen=true]").First).ToBeVisibleAsync(Seen);
     }
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
     private static async Task KeepAsync(IPage page, string name, bool whole = false)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "dienst");
         Directory.CreateDirectory(folder);

@@ -1,5 +1,3 @@
-// The pictures of statistics, evidence log and leads as swarm shapes. A point is [x, y, brightness, size].
-// Each entry of BILDER takes the scene's data and gives [shape, name, labels]; the figures come from the page.
 import { profile } from './gesicht.js';
 import { zahl } from './lage-bilder.js';
 import { arc, clamp, curve, mix } from './linien.js';
@@ -9,28 +7,23 @@ const GOLD = 2.399963;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const sum = list => list.reduce((a, b) => a + b, 0);
 const ease = t => t * t * (3 - 2 * t);
-// brightness of part k while one is chosen
 const lit = (current, k, all = 0.8, rest = 0.2) => current < 0 ? all : k === current ? 1 : rest;
 
-// the short version stands below the picture and takes more lines where it is narrow, phones have none
 const room = (w, h) => h < 420 ? { l: 18, r: w - 18, t: 44, b: h - 26, foot: 12, low: true } : { l: 26, r: w - 30, t: 70, b: h - (w < 540 ? 200 : 165), foot: 22, low: false };
 
 function disc(out, cx, cy, r, count, light, size = 1.6) {
     for (let i = 0; i < count; i++) {
         const far = r * Math.sqrt((i + 0.5) / count);
         const [dx, dy] = [Math.cos(i * GOLD) * far, Math.sin(i * GOLD) * far];
-        // lit from top left
         out.push([cx + dx, cy + dy, clamp(light * (0.8 - (dx + dy) / r * 0.22), 0.05, 1), size]);
     }
 }
 
-// the figures a page shares; rows may still stand while the next ones load
 const stock = (at, none) => {
     const read = JSON.parse(at.cube || '[]');
     return !Array.isArray(read) || (read.length && Array.isArray(none)) ? read : none;
 };
 
-// evenly along the line, whatever its corners
 function thread(out, line, count, spread, light, size = 1.5, seed = 0) {
     const lengths = [0];
     for (let i = 1; i < line.length; i++) lengths.push(lengths[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
@@ -43,7 +36,6 @@ function thread(out, line, count, spread, light, size = 1.5, seed = 0) {
     }
 }
 
-// places side by side, the last row in the middle
 function fields(n, box, columns) {
     const wide = box.r - box.l;
     const cols = Math.min(n, columns ?? (box.low || wide > 620 ? Math.min(n, 7) : n <= 2 ? n : n <= 4 ? 2 : 3));
@@ -57,7 +49,6 @@ function fields(n, box, columns) {
     });
 }
 const within = (cells, x, y) => cells.findIndex(c => Math.abs(x - c.x) < c.w / 2 && y > c.t - 30 && y < c.b + 14);
-// the figure that shines brightest; one day far off does not darken all others
 const peak = list => {
     const some = list.filter(n => n > 0).sort((a, b) => a - b);
     const [top, usual] = [some.at(-1) ?? 1, some[Math.floor((some.length - 1) * 0.95)] ?? 1];
@@ -65,11 +56,9 @@ const peak = list => {
 };
 const named = (list, side = 'o wert') => list.map(([text, n]) => ({ side, value: zahl(n), text }));
 
-/* ---------- heaps: every record is a grain, a chosen heap keeps growing ---------- */
-// grains in layer j of a heap k wide
+/* ---------- heaps ---------- */
 const layer = (k, slope, j) => Math.max(1, Math.floor(k - slope * j));
 const holds = (k, slope) => { let n = 0; for (let j = 0; k - slope * j > 0; j++) n += layer(k, slope, j); return n; };
-// width and slope that end in a tip
 function heap(n) {
     let k = 1;
     while (holds(k, 1.75) < n) k++;
@@ -83,7 +72,6 @@ function haufen({ gruppen, current = -1 }) {
     const per = Math.max(1, Math.ceil(sum(counts) / 4600));
     const grains = counts.map(n => n && Math.max(1, Math.round(n / per)));
     const heaps = grains.map(heap);
-    // few grains are large ones
     const large = clamp(90 / Math.sqrt(Math.max(1, sum(grains))), 10, 26);
     const dots = clamp(Math.floor(4800 / Math.max(1, sum(grains))), 1, Math.round(7 * large));
     const plan = (w, h) => {
@@ -105,7 +93,6 @@ function haufen({ gruppen, current = -1 }) {
                     if (k >= layer(base, slope, j)) [j, k] = [j + 1, 0];
                     const x = c.x + (k++ - (layer(base, slope, j) - 1) / 2) * 2.04 * c.r + (noise(g * 991 + i) - 0.5) * c.r * 0.5;
                     const y = c.b - c.r - j * 1.74 * c.r;
-                    // the second series lies on top and shines
                     const own = gruppen[g].length > 2 && i * per < gruppen[g][1] ? light * 0.5 : light;
                     if (dots > 3) disc(out, x, y, c.r * 0.92, dots, own, clamp(c.r * 0.13, 1.4, 2.2));
                     else out.push([x, y, own * (0.7 + 0.3 * noise(i)), Math.max(1.5, c.r * 1.7)]);
@@ -123,7 +110,7 @@ function haufen({ gruppen, current = -1 }) {
     }, 'haufen', named(gruppen.map((g, i) => [g[0], counts[i]]))];
 }
 
-/* ---------- recency: what nobody touches turns to dust below its block ---------- */
+/* ---------- recency ---------- */
 function staub({ arten, current = -1 }) {
     const per = Math.max(1, Math.ceil(sum(arten.map(a => a[2])) / 4200));
     const grain = n => n && Math.max(1, Math.round(n / per));
@@ -143,7 +130,6 @@ function staub({ arten, current = -1 }) {
                 const side = clamp(Math.floor(c.s / 3), 1, 4);
                 const piece = (x, y, seed, bright, loose) => {
                     if (side === 1) return void out.push([x, y, bright, Math.max(1.5, c.s * 0.72)]);
-                    // a loose piece falls apart, a kept one stays square
                     for (let i = 0; i < side * side; i++) out.push([x + (i % side - (side - 1) / 2) * c.s * 0.8 / side + (loose ? (noise(seed + i * 7) - 0.5) * c.s : 0),
                         y + (Math.floor(i / side) - (side - 1) / 2) * c.s * 0.8 / side + (loose ? (noise(seed + i * 11 + 3) - 0.5) * c.s * 0.7 : 0), bright, Math.min(2.2, c.s * 0.6 / side)]);
                 };
@@ -163,7 +149,7 @@ function staub({ arten, current = -1 }) {
     }, 'staub', arten.map(([text, fresh, all]) => ({ side: 'o wert', value: `${Math.round(100 * fresh / Math.max(1, all))} %`, text }))];
 }
 
-/* ---------- growth: the inventory grows a ring per span, like a tree ---------- */
+/* ---------- growth ---------- */
 function ringe({ stufen, reihen, current = -1 }) {
     const totals = stufen.map((_, i) => sum(reihen.map(r => r[1][i])));
     const max = Math.max(1, ...totals);
@@ -197,7 +183,6 @@ function ringe({ stufen, reihen, current = -1 }) {
                     const f = wave(angle);
                     out.push([cx + Math.cos(angle) * r * f, cy + Math.sin(angle) * r * f, light, current >= 0 && kind === current ? 2.2 : 1.6]);
                 }
-                // the late wood closes every ring
                 for (let k = 0, all = Math.round(2600 * to / sum(rings.map(x => x[1]))); k < all; k++) {
                     const angle = TAU * (k + noise(k)) / all;
                     const r = (to - (to - from) * 0.08) * wave(angle);
@@ -222,7 +207,7 @@ function ringe({ stufen, reihen, current = -1 }) {
         { side: 'u still', text: stufen.at(-1) }, { side: 'u still', text: stufen[0] }]];
 }
 
-/* ---------- time: a river, wide where much happened ---------- */
+/* ---------- time river ---------- */
 function fluss({ stufen, reihen, current = -1, einheit = '' }) {
     const last = stufen.length - 1;
     const totals = stufen.map((_, i) => sum(reihen.map(r => r[1][i])));
@@ -260,10 +245,8 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
                     if (v <= below + share || kind === reihen.length - 1) break;
                     below += share;
                 }
-                // a dark seam between the layers
                 const seam = Math.min(v - below, below + share - v) * 2 * size < 1.1 && share < 1;
                 const bright = current < 0 ? shades[kind % shades.length] : kind === current ? 1 : 0.14;
-                // narrow parts carry fewer grains
                 const there = noise(i + 9000) < 0.04 + 0.96 * size / half(best / Math.max(1, last)) * (current < 0 ? 1 : 1.2);
                 out.push([x(u), middle + bend(u) + (v - 0.5) * 2 * size, there && !seam && total > 0 ? bright * (0.65 + 0.35 * noise(i + 3)) : 0.03, kind === current ? 2 : 1.7]);
             }
@@ -278,7 +261,6 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
             const u = best / Math.max(1, last);
             const foot = Math.min(box.b, middle + (box.b - box.t) * 0.46);
             const low = dry / Math.max(1, last);
-            // clear of the banks beside it
             const bank = Math.max(...[-2, -1, 0, 1, 2].map(k => clamp(low + k * 22 / (box.r - box.l), 0, 1)).map(v => middle + bend(v) + half(v)));
             return [[clamp(x(u), box.l + 44, box.r - 44), middle + bend(u) - half(u)], [box.l, foot], [box.r, foot],
                 [clamp(x(low), box.l + 44, box.r - 44), Math.min(bank, foot - 40)]];
@@ -303,16 +285,12 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
         named ? { side: 'u wert', value: `${zahl(least)}${einheit}`, text: stufen[dry] } : { side: 'still', text: '' }]];
 }
 
-/* ---------- hours: a pillar per day, wide and bright where much happens ---------- */
-// what "much" and "little" look like, the figures behind it come from the page
+/* ---------- hours ---------- */
 const little = (out, x, y) => { for (let i = 0; i < 4; i++) out.push([x + 14, y + (i - 1.5) * 4, 0.34, 2]); };
 const much = (out, x, y) => { for (let i = 0; i < 32; i++) out.push([x + (i % 8) * 4, y + (Math.floor(i / 8) - 1.5) * 4, 1, 2.2]); };
-// below each other where one line is too short
 const signs = (w, low) => low ? [[18, 12], [18, 32]] : w < 640 ? [[66, 20], [66, 42]] : [[66, 30], [306, 30]];
 const extremes = (hoch, tief) => [{ side: 'anfang', text: tief ?? 'wenig' }, { side: 'anfang', text: hoch ?? 'viel' }];
 
-// spalten: days or agents; werte: 24 figures each; hoch, tief: the strongest and the weakest in words
-// at.cube holds columns and figures when every row of a long list shares them
 function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, einzeln = false, einheit = '', hoch, tief, ...own }, at) {
     const { spalten, werte } = vorrat ? stock(at, { spalten: [''], werte: [Array(24).fill(0)] }) : own;
     const max = peak(werte.flat());
@@ -326,7 +304,6 @@ function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, ein
         const [l, t] = [box.l + (flat ? 26 : 40), box.t + (flat ? 0 : 34)];
         const r = box.r - (flat && counted ? 40 : 0);
         const [cw, ch] = flat ? [(r - l) / 24, (box.b - t) / spalten.length] : [(r - l) / spalten.length, (box.b - t) / 24];
-        // full length of a bar, from zero
         const [wide, high] = flat ? [cw * 0.8, ch * 0.86] : [Math.min(cw * 0.9, 150), ch * 0.78];
         return { flat, l, r, t, cw, ch, wide, high, spot: (c, hour) => flat ? [l + (hour + 0.5) * cw, t + (c + 0.5) * ch] : [l + (c + 0.5) * cw, t + (hour + 0.5) * ch] };
     };
@@ -349,7 +326,6 @@ function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, ein
                 const light = lit(current, c, 1, 0.24) * (stunde >= 0 && c === current && hour !== stunde ? 0.45 : 1);
                 if (!n) return void out.push([x, flat ? y + high / 2 : y, current === c ? 0.3 : 0.14, 1.8]);
                 const v = share(n);
-                // length and light grow alike
                 const [cols, rows] = flat ? [Math.max(1, Math.round(wide / gap)), Math.max(1, Math.round(high * v / gap))]
                     : [Math.max(1, Math.round(wide * v / gap)), Math.max(1, Math.round(high / gap))];
                 for (let i = 0; i < cols * rows; i++) {
@@ -387,8 +363,7 @@ function lichter({ vorrat = false, current = -1, stunde = -1, namen = false, ein
         ...extremes(hoch, tief), ...(counted ? totals.map((n, c) => ({ side: `mittig ${c === most ? 'viel' : c === least ? 'wenig' : 'grau'}`, text: zahl(n) })) : [])]];
 }
 
-/* ---------- days: every month a sheet of the calendar, every day a lamp ---------- */
-// monate: [name, first weekday 0 to 6, figure per day]; stark: the days of the rows as [month, day]; hoch, tief in words
+/* ---------- days ---------- */
 function tage({ monate, stark = [], current = -1, hoch, tief }) {
     const max = peak(monate.flatMap(m => m[2]));
     const chosen = stark[current];
@@ -416,12 +391,10 @@ function tage({ monate, stark = [], current = -1, hoch, tief }) {
             const out = [];
             plan(w, h).forEach((c, m) => monate[m][2].forEach((n, d) => {
                 const [x, y] = c.spot(d + monate[m][1]);
-                // unasked the strongest day wears the ring
                 const [a, b] = chosen ?? stark[0] ?? [];
                 const on = a === m && b === d;
                 const light = !chosen ? 1 : on ? 1 : 0.28;
                 if (!n) return void out.push([x, y, 0.16, 1.7]);
-                // the area counts, so twice as much is twice as large
                 const v = Math.min(1, n / max);
                 const r = Math.max(1.2, c.step * 0.47 * Math.sqrt(v));
                 out.push([x, y, light * (0.24 + 0.76 * v), r * 2]);
@@ -448,8 +421,7 @@ function tage({ monate, stark = [], current = -1, hoch, tief }) {
     }, 'tage', [...monate.map(m => ({ side: 'schwelle', text: m[0], value: zahl(sum(m[2])) })), ...extremes(hoch, tief)]];
 }
 
-/* ---------- threat: the higher, the denser and the more restless ---------- */
-// baender: figures per span from no danger to critical
+/* ---------- threat ---------- */
 const BAENDER = ['Keine', 'Niedrig', 'Mittel', 'Hoch', 'Kritisch'];
 function woge({ stufen, baender, current = -1 }) {
     const spans = stufen.length;
@@ -461,7 +433,6 @@ function woge({ stufen, baender, current = -1 }) {
         const box = room(w, h);
         return { box, x: i => mix(box.l + 10, box.r - (box.low ? 64 : 78), spans > 1 ? i / (spans - 1) : 0.5), y: k => mix(box.b - 14, box.t + 40, k / 4) };
     };
-    // rows run from critical down
     const level = current < 0 ? -1 : 4 - current;
     return [{
         kind: 'statistik', current: -1, lebendig: true,
@@ -471,7 +442,6 @@ function woge({ stufen, baender, current = -1 }) {
             const wide = (box.r - box.l) / spans;
             const each = 4300 / (max * spans);
             baender.forEach((band, k) => band.forEach((n, i) => {
-                // restless towards the top
                 const wild = [0.07, 0.08, 0.1, 0.13, 0.16][k];
                 const speed = [0.3, 0.6, 1.1, 2.2, 3.6][k];
                 for (let p = 0, all = Math.round(n * each * (0.7 + k * 0.22)); p < all; p++) {
@@ -504,8 +474,7 @@ function woge({ stufen, baender, current = -1 }) {
     }, 'woge', [{ side: 'schwelle', text: 'Hoch ab 50' }, { side: 'anfang', text: stufen[0] }, { side: 'schluss', text: stufen.at(-1) }, ...BAENDER.map(text => ({ side: 'schluss', text }))]];
 }
 
-/* ---------- score spread: a mountain over the scale ---------- */
-// werte: series of ten figures, one per ten points; rows cover twenty points, highest first
+/* ---------- score spread ---------- */
 function gebirge({ werte, namen, current = -1 }) {
     const totals = werte[0].map((_, i) => sum(werte.map(s => s[i])));
     const max = Math.max(1, ...totals);
@@ -526,7 +495,6 @@ function gebirge({ werte, namen, current = -1 }) {
             const out = [];
             const area = sum(totals) / 10 / max || 1;
             const count = 4700;
-            // both series stand on each other
             for (let i = 0, tries = 0; i < count && tries < count * 12; tries++) {
                 const [u, v] = [noise(tries), noise(tries + 0.37)];
                 const all = height(totals, u);
@@ -563,7 +531,7 @@ function gebirge({ werte, namen, current = -1 }) {
         { side: 'schwelle', text: 'Hoch' }, { side: 'schwelle', text: 'Kritisch' }, { side: 'anfang', text: '0' }, { side: 'schluss', text: '100' }]];
 }
 
-/* ---------- movers: comets from the old score to the new one ---------- */
+/* ---------- movers ---------- */
 function spruenge({ akten, current = -1 }) {
     const plan = (w, h) => {
         const box = room(w, h);
@@ -582,7 +550,6 @@ function spruenge({ akten, current = -1 }) {
                 const light = lit(current, k, 0.9);
                 const size = k === current ? 15 : 11;
                 for (let i = 0; i < many * 0.72; i++) {
-                    // thin at the old state, full at the new one
                     const f = Math.sqrt(noise(k * 3001 + i));
                     const wide = size * f;
                     out.push([x(k) + (noise(k * 1009 + i + 0.5) - 0.5) * 2 * wide, y(mix(from, to, f)), light * (0.08 + 0.75 * f * f), 1.7]);
@@ -604,7 +571,7 @@ function spruenge({ akten, current = -1 }) {
     }, 'spruenge', [...akten.map(([text, from, to], i) => ({ side: 'o wert', value: `${to > from ? '+' : ''}${to - from}`.replace('-', '\u2212'), text: i === current ? text : '' })), { side: 'schwelle', text: 'Hoch' }, { side: 'schwelle', text: 'Kritisch' }]];
 }
 
-/* ---------- what drives a score: one ray per part ---------- */
+/* ---------- score parts ---------- */
 function strahlen({ teile, max }) {
     const n = teile.length;
     const plan = (w, h) => {
@@ -638,8 +605,7 @@ function strahlen({ teile, max }) {
     }, 'strahlen', teile.map(([text, value]) => ({ side: 'mittig wert', value: zahl(value), text }))];
 }
 
-/* ---------- score against knowledge: a cloud, thin knowledge on the left ---------- */
-// at.cube: [confidence, score, name] of every record; zeilen: which of them the rows are
+/* ---------- score against knowledge ---------- */
 function wolke({ zeilen, current = -1 }, at) {
     const punkte = stock(at, [[0, 0, '']]);
     const many = clamp(Math.floor(4300 / Math.max(1, punkte.length)), 3, 60);
@@ -685,8 +651,7 @@ function wolke({ zeilen, current = -1 }, at) {
         { side: 'schwelle', text: 'Hoch ab 50' }, { side: 'anfang', text: 'Wenig belegt' }, { side: 'schluss', text: 'Gut belegt' }]];
 }
 
-/* ---------- abductions: a figure each, standing in the time it happened ---------- */
-// stufen: the spans; arten: [name, 0 came back, 1 still held, 2 killed]; werte: per span a figure per kind
+/* ---------- abductions ---------- */
 const ENDS = ['kam zurück', 'noch gefangen', 'getötet'];
 function person(out, x, foot, size, end, light, gap) {
     const inside = (px, py) => Math.hypot(px, py - 0.74) < 0.21 || (px / 0.37) ** 2 + (py / 0.46) ** 2 < 1;
@@ -694,7 +659,6 @@ function person(out, x, foot, size, end, light, gap) {
     const rim = [[0, step], [step, 0], [0, -step], [-step, 0]];
     for (let py = step / 2; py < 0.96; py += step) for (let px = -0.38 - (-0.38 % step); px < 0.4; px += step) {
         if (!inside(px, py)) continue;
-        // who was killed is only an outline
         if (end === 2 && py > step && rim.every(([a, b]) => inside(px + a, py + b))) continue;
         out.push([x + px * size, foot - py * size, light * [1, 0.34, 0.42][end], Math.min(2.4, gap * 0.66)]);
     }
@@ -706,7 +670,6 @@ function person(out, x, foot, size, end, light, gap) {
     if (end === 2) line(-0.4, 0.04, 0.4, 0.94);
 }
 function entfuehrt({ stufen, arten, werte, current = -1 }) {
-    // those who came back stand below
     const order = arten.map((_, a) => a).sort((a, b) => arten[a][1] - arten[b][1] || a - b);
     const crowd = werte.map(span => order.flatMap(a => Array(span[a]).fill(a)));
     const most = Math.max(1, ...crowd.map(c => c.length));
@@ -714,7 +677,6 @@ function entfuehrt({ stufen, arten, werte, current = -1 }) {
     const plan = (w, h) => {
         const box = room(w, h);
         const [t, foot, head] = [box.t + (box.low ? 2 : 10), 26, box.low ? 18 : 24];
-        // as many lanes and mates side by side as make the figures largest
         let best = { size: 0 };
         for (let lanes = 1; lanes < 4; lanes++) for (let per = 1; per < 7; per++) {
             const cols = Math.ceil(stufen.length / lanes);
@@ -742,7 +704,6 @@ function entfuehrt({ stufen, arten, werte, current = -1 }) {
         return [i, crowd[i].findIndex((_, k) => { const [px, py] = spot(i, k); return Math.abs(x - px) < size / 2 && y < py && y > py - size; })];
     };
     return [{
-        // the first labels are the legend, none of them is the chosen row
         kind: 'statistik', current: -1,
         punkte(w, h) {
             const { cw, size, x, ground, spot } = plan(w, h);
@@ -762,7 +723,6 @@ function entfuehrt({ stufen, arten, werte, current = -1 }) {
             const { cw, cols, size, x, ground, spot } = plan(w, h);
             const every = Math.ceil(54 / cw);
             const at = legend(w, h);
-            // what has no room leaves the stage upwards
             return [...ends.map((_, k) => [at.x[k] + at.size + 6, at.y - at.size / 2]),
                 ...stufen.map((_, i) => [x(i), i % cols % every ? -999 : ground(i) + 18]),
                 ...crowd.map((c, i) => [x(i), c.length && cw > 20 ? spot(i, c.length - 1)[1] - size - 8 : -999])];
@@ -782,7 +742,7 @@ function entfuehrt({ stufen, arten, werte, current = -1 }) {
         ...crowd.map(c => ({ side: 'mittig', text: zahl(c.length) }))]];
 }
 
-/* ---------- network of kinds: heavy where many ties run ---------- */
+/* ---------- network of kinds ---------- */
 function bund({ arten, kanten, current = -1 }) {
     const own = arten.map((_, k) => sum(kanten.filter(e => e[0] === k || e[1] === k).map(e => e[2])));
     const [most, heavy] = [Math.max(1, ...own), Math.max(1, ...kanten.map(e => e[2]))];
@@ -806,7 +766,6 @@ function bund({ arten, kanten, current = -1 }) {
                 for (let i = 0, count = Math.min(520, share * v); i < count; i++) {
                     const u = (noise(k * 401 + i) + t * 0.05) % 1;
                     let [x, y] = a === b
-                        // ties within one kind loop beside it
                         ? [p[0] + (p[0] < cx - 1 ? -1 : 1) * (p[2] + 12) + Math.cos(u * TAU) * 15, p[1] + Math.sin(u * TAU) * 15]
                         : [mix(p[0], q[0], u) + (cx - (p[0] + q[0]) / 2) * 0.5 * Math.sin(Math.PI * u), mix(p[1], q[1], u) + (cy - (p[1] + q[1]) / 2) * 0.5 * Math.sin(Math.PI * u)];
                     const wide = 1 + 5.5 * v;
@@ -821,7 +780,7 @@ function bund({ arten, kanten, current = -1 }) {
     }, 'bund', arten.map((text, i) => ({ side: 'o wert', value: zahl(current < 0 || i === current ? own[i] : sum(kanten.filter(e => (e[0] === current && e[1] === i) || (e[1] === current && e[0] === i)).map(e => e[2]))), text }))];
 }
 
-/* ---------- stars: as many rays as ties ---------- */
+/* ---------- stars ---------- */
 function sterne({ sterne: list, current = -1 }) {
     const total = Math.max(1, sum(list.map(s => s[1])));
     const per = Math.max(1, Math.ceil(total / 420));
@@ -853,7 +812,7 @@ function sterne({ sterne: list, current = -1 }) {
     }, 'sterne', named(list)];
 }
 
-/* ---------- moves between the levels: grains jump from step to step ---------- */
+/* ---------- level moves ---------- */
 function wechsel({ stufen, wege, current = -1 }) {
     const most = Math.max(1, ...wege.map(m => m[2]));
     const plan = (w, h) => {
@@ -900,8 +859,7 @@ function wechsel({ stufen, wege, current = -1 }) {
     }, 'wechsel', [wege.length ? { side: 'o wert gross', value: zahl(wege[Math.max(0, current)][2]), text: '' } : { side: 'still', text: '' }, ...stufen.map(text => ({ side: 'u wert', text }))]];
 }
 
-/* ---------- routes: grains on their way, thick where more is moved ---------- */
-// wege: [name, average, sightings]
+/* ---------- routes ---------- */
 function strassen({ wege, current = -1 }) {
     const [most, seen] = [Math.max(1, ...wege.map(r => r[1])), Math.max(1, ...wege.map(r => r[2]))];
     const plan = (w, h) => {
@@ -939,8 +897,7 @@ function strassen({ wege, current = -1 }) {
     }, 'strassen', wege.map(([text, average]) => ({ side: 'mittig wert', value: average.toLocaleString('de-DE', { maximumFractionDigits: 1 }), text }))];
 }
 
-/* ---------- money and food: one stream in, one out, one glass between ---------- */
-// schichten: what lies in the glass, bottom first; current 0 in, 1 out, from 2 on a layer
+/* ---------- money and food ---------- */
 function becken({ rein, raus, schichten = [], texte, current = -1 }) {
     const most = Math.max(1, rein, raus);
     const level = rein + raus > 0 ? clamp(rein / (rein + raus), 0.08, 0.94) : 0.06;
@@ -962,7 +919,6 @@ function becken({ rein, raus, schichten = [], texte, current = -1 }) {
             for (let i = 0; i < 2900; i++) {
                 const v = noise(i + 700);
                 const y = mix(b - 5, top, v);
-                // slow waves on the surface
                 const x = mix(l + 9, r - 9, noise(i));
                 let [below, k] = [v * held, 0];
                 while (k < schichten.length - 1 && below > schichten[k][1]) below -= schichten[k++][1];
@@ -996,7 +952,7 @@ function becken({ rein, raus, schichten = [], texte, current = -1 }) {
     }, 'becken', [{ side: 'mittig wert', value: texte[0][1], text: texte[0][0] }, texte[1][1] ? { side: 'mittig wert', value: texte[1][1], text: texte[1][0] } : { side: 'still', text: '' }, current >= 2 || (current === 1 && !raus) ? { side: 'mittig wert gross', value: texte[current][1], text: texte[current][0] } : { side: 'still', text: '' }]];
 }
 
-/* ---------- limits: a glass per rank, too much runs over ---------- */
+/* ---------- limits ---------- */
 function glaeser({ glaeser: list, current = -1 }) {
     const plan = (w, h) => fields(list.length, room(w, h)).map(c => {
         const wide = Math.min(c.w * 0.5, (c.h - 60) * 0.62, 90);
@@ -1029,7 +985,7 @@ function glaeser({ glaeser: list, current = -1 }) {
     }, 'glaeser', list.map(([text, used, limit]) => ({ side: 'o wert', value: limit > 0 ? `${Math.round(100 * used / limit)} %` : zahl(used), text }))];
 }
 
-/* ---------- people: heads, a row per rank or sized by their share ---------- */
+/* ---------- people ---------- */
 function head(out, x, y, s, count, light) {
     for (let i = 0; i < count; i++) {
         if (i % 5 < 2) {
@@ -1046,7 +1002,6 @@ function head(out, x, y, s, count, light) {
 function koepfe({ reihen, gross = false, current = -1 }) {
     const counts = reihen.map(r => r[1]);
     const most = Math.max(1, ...counts);
-    // one head for several when a row is long
     const per = Math.max(1, Math.ceil(most / 26));
     const heads = counts.map(n => n && Math.max(1, Math.round(n / per)));
     const plan = (w, h) => {
@@ -1076,8 +1031,7 @@ function koepfe({ reihen, gross = false, current = -1 }) {
     }, 'koepfe', reihen.map(([text, n]) => gross ? { side: 'o wert', value: zahl(n), text } : { side: 'schwelle rang', value: '', text: `${text} ${zahl(n)}` })];
 }
 
-/* ---------- usage: footprints wear a path ---------- */
-// stumm: paths without figures, for what hardly anybody uses
+/* ---------- usage ---------- */
 function pfade({ wege, stumm = false, current = -1 }) {
     const most = Math.max(stumm ? 24 : 1, ...wege.map(r => r[1]));
     const plan = (w, h) => {
@@ -1131,11 +1085,10 @@ function pfade({ wege, stumm = false, current = -1 }) {
     }, 'pfade', wege.map(([text, n], k) => ({ side: 'o wert', value: stumm ? '' : zahl(n), text: k === current || wege.length < 4 ? text : '' }))];
 }
 
-/* ---------- load times: runners, the fastest is already there ---------- */
-// bahnen: [name, milliseconds, text]
+/* ---------- load times ---------- */
 function laeufer({ bahnen, current = -1 }) {
     const first = Math.min(...bahnen.map(b => b[1]));
-    // log scale keeps slow ones on the track
+    // log scale
     const spread = Math.log(Math.max(5, Math.max(...bahnen.map(b => b[1])) / first));
     const place = ms => clamp(1 - 0.78 * Math.log(ms / first) / spread, 0.2, 1);
     const plan = (w, h) => {
@@ -1143,7 +1096,6 @@ function laeufer({ bahnen, current = -1 }) {
         const high = (box.b - box.t) / bahnen.length;
         return { box, high, goal: box.r - 34, x: ms => mix(box.l + 22, box.r - 34, place(ms)), y: k => box.t + (k + 0.86) * high, s: Math.min(high * 0.56, 44) };
     };
-    // a figure leaning forward, legs apart
     const body = [[[0.1, -0.84], [-0.06, -0.42]], [[-0.06, -0.42], [0.22, -0.26], [0.12, 0]], [[-0.06, -0.42], [-0.26, -0.22], [-0.5, -0.24]], [[0.07, -0.74], [0.32, -0.56], [0.46, -0.7]], [[0.07, -0.74], [-0.2, -0.64], [-0.26, -0.44]]];
     return [{
         kind: 'statistik', current, lebendig: true,
@@ -1178,7 +1130,7 @@ function laeufer({ bahnen, current = -1 }) {
     }, 'laeufer', bahnen.map(([, , text]) => ({ side: 'l bahn', text }))];
 }
 
-/* ---------- reports: sheets along a path, the newest in front ---------- */
+/* ---------- reports ---------- */
 function blaetter({ namen, current = 0 }) {
     const n = namen.length;
     const plan = (w, h) => {
@@ -1215,8 +1167,7 @@ function blaetter({ namen, current = 0 }) {
     }, 'blaetter', namen.map((text, i) => ({ side: i && n > 4 ? 'o still' : 'o', text }))];
 }
 
-/* ---------- chronicle: the thread of the window with a knot per span ---------- */
-// at.cube: { werte, namen, neu } with neu as the part of the window already seen; at: place of the row's event
+/* ---------- chronicle ---------- */
 function chronik({ at: event = -1, text = '' }, at) {
     const { werte, namen, neu = 1 } = stock(at, { werte: [0], namen: [''] });
     const max = Math.max(1, ...werte);
@@ -1236,7 +1187,6 @@ function chronik({ at: event = -1, text = '' }, at) {
         const lengths = [0];
         for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
         const total = lengths.at(-1);
-        // the newest end is on top
         const spot = u => {
             const far = (1 - clamp(u, 0, 1)) * total;
             let i = 1;
@@ -1291,7 +1241,7 @@ function chronik({ at: event = -1, text = '' }, at) {
     }, 'chronik', [event >= 0 ? { side: 'o', text } : { side: 'still', text: '' }, { side: 'still', text: '' }, { side: 'still', text: '' }]];
 }
 
-/* ---------- changes: the sheet turns from before to after ---------- */
+/* ---------- changes ---------- */
 function wende({ felder = 1 }) {
     const plan = (w, h) => {
         const box = room(w, h);
@@ -1304,7 +1254,6 @@ function wende({ felder = 1 }) {
             const { cx, cy, high, wide } = plan(w, h);
             const out = [];
             const rows = clamp(felder, 1, 7);
-            // three states of one sheet: flat on the left, upright, flat on the right
             const page = (turn, light, count, seed) => {
                 const side = Math.cos(turn);
                 const lift = Math.sin(turn) * high * 0.1;
@@ -1331,8 +1280,7 @@ function wende({ felder = 1 }) {
     }, 'wende', [{ side: 'u', text: 'Vorher' }, { side: 'u', text: 'Nachher' }]];
 }
 
-/* ---------- situation: a calm swarm, the conspicuous ones leave it ---------- */
-// current 1 agents, 3 the dark hours, 4 those who left
+/* ---------- situation ---------- */
 function ausbruch({ agenten, weg, nacht, current = -1 }) {
     const plan = (w, h) => {
         const box = room(w, h);
@@ -1340,7 +1288,6 @@ function ausbruch({ agenten, weg, nacht, current = -1 }) {
         return { cx: (box.l + box.r) / 2 - (weg ? size * 0.07 : 0), cy: (box.t + box.b) / 2 + size * 0.04, r: size * 0.36, size };
     };
     const shown = Math.min(weg, 9);
-    // they fly off to the upper right, one behind the other
     const flight = ({ cx, cy, r, size }, k) => { const a = -1.15 + (k % 5) * 0.36 + (k > 4 ? 0.18 : 0); const far = r + size * (0.12 + 0.05 * (k * 2 % 3)); return [cx + Math.cos(a) * far, cy + Math.sin(a) * far, a, far - r]; };
     return [{
         kind: 'statistik', current: current === 4 ? 0 : -1, lebendig: true,
@@ -1348,14 +1295,12 @@ function ausbruch({ agenten, weg, nacht, current = -1 }) {
             const at = plan(w, h);
             const { cx, cy, r } = at;
             const out = [];
-            // where the shadow ends so that it covers that share of the disc
             let shade = -1;
             while (shade < 1 && (Math.acos(-shade) + shade * Math.sqrt(1 - shade * shade)) / Math.PI < nacht) shade += 0.01;
             for (let i = 0; i < 4500; i++) {
                 const far = Math.sqrt(noise(i));
                 const angle = TAU * noise(i + 0.5) + t * 0.09 * (1.3 - far);
                 const [u, v] = [Math.cos(angle) * far, Math.sin(angle) * far * (0.94 + 0.04 * Math.sin(angle * 3 + t * 0.6))];
-                // the share of the night lies on the left side
                 const dark = current === 3 && u < shade;
                 const light = current === 3 ? dark ? 1 : 0.13 : current === 1 || current === 4 ? 0.14 : 0.22 + 0.4 * (1 - far) + 0.2 * noise(i + 3);
                 out.push([cx + u * r, cy + v * r, light, dark ? 2.1 : 1.6]);
@@ -1382,17 +1327,14 @@ function ausbruch({ agenten, weg, nacht, current = -1 }) {
     }, 'ausbruch', [{ side: weg ? 'o wert' : 'still', value: zahl(weg), text: weg === 1 ? 'fällt auf' : 'fallen auf' }]];
 }
 
-/* ---------- profile: a fingerprint, its ridges are habits ---------- */
-// arten: [name, count], one band of ridges each; bruch: share outside duty hours, breaks the ridges
+/* ---------- profile ---------- */
 const RIDGES = 17;
-// the whole print once, ridge by ridge; how large it is on a stage follows from its own edges
 const PRINT = (() => {
     const out = [];
     for (let r = 0; r < RIDGES; r++) {
         const f = (r + 0.6) / RIDGES;
         for (let i = 0, count = Math.floor(70 + 470 * f); i < count; i++) {
             const a = TAU * i / count;
-            // ovals that lean and swirl inside, longer towards the root of the finger
             const bend = 1 + 0.055 * Math.sin(2 * a + f * 6) + 0.03 * Math.sin(3 * a - f * 10);
             const long = Math.sin(a) > 0 ? 0.16 * f * Math.sin(a) ** 3 : 0;
             out.push([Math.cos(a) * f * bend * 0.7, (Math.sin(a) * f * bend + long) * 0.86, r, Math.floor(i / count * (6 + 16 * f)), noise(i), noise(i + 0.5)]);
@@ -1419,7 +1361,6 @@ function finger({ arten, bruch, current = -1 }) {
         punkte(w, h) {
             const { cx, cy, size } = plan(w, h);
             return PRINT.points.map(([x, y, r, part, a, b]) => {
-                // a break where the agent leaves the habit
                 const gap = noise(r * 71 + part) < bruch * 0.8;
                 return [cx + x * size + (a - 0.5) * 2.2, cy + y * size + (b - 0.5) * 2.2, gap ? 0.06 : lit(current, kinds[r], 0.5 + 0.45 * noise(r * 5), 0.15), current === kinds[r] ? 2.4 : 2];
             });
@@ -1433,7 +1374,7 @@ function finger({ arten, bruch, current = -1 }) {
     }, 'finger', []];
 }
 
-/* ---------- findings: all swim one way, one does not ---------- */
+/* ---------- findings ---------- */
 function gegenstrom({ grad = 1, platz = 0 }) {
     return [{
         kind: 'statistik', current: -1, lebendig: true,
@@ -1451,11 +1392,9 @@ function gegenstrom({ grad = 1, platz = 0 }) {
             };
             for (let k = 0; k < 205; k++) {
                 const u = (noise(k) + t * 0.035 * (0.8 + 0.4 * noise(k + 0.5))) % 1;
-                // they come and go at the edges, nobody is cut
                 const x = mix(box.l - 2, box.r + 4, u);
                 const there = clamp(Math.min(u, 1 - u) * 14, 0, 1);
                 let y = mix(box.t, box.b, noise(k + 0.25)) + Math.sin(u * 8 + k) * 5;
-                // they part around the one
                 const [dx, dy] = [x - cx, y - cy];
                 const near = Math.exp(-(dx * dx) / 5200 - (dy * dy) / 3600);
                 y += (dy < 0 ? -1 : 1) * near * 52;
@@ -1468,7 +1407,7 @@ function gegenstrom({ grad = 1, platz = 0 }) {
     }, 'gegenstrom', []];
 }
 
-/* ---------- rules: trip wires, a hit makes one vibrate ---------- */
+/* ---------- rules ---------- */
 // draehte: [active, hits]
 function draehte({ draehte: list, current = -1 }) {
     const plan = (w, h) => { const box = room(w, h); const gap = Math.min((box.b - box.t) / list.length, 92); const t = (box.t + box.b - gap * list.length) / 2; return { box, gap, y: k => t + (k + 0.6) * gap }; };
@@ -1486,7 +1425,6 @@ function draehte({ draehte: list, current = -1 }) {
                 const swing = on ? Math.min(gap * 0.3, hits ? 5 + 4 * Math.sqrt(hits) : 0) : 0;
                 for (let i = 0; i < each; i++) {
                     const u = noise(k * 131 + i);
-                    // several moments of the swing at once
                     const phase = Math.sin(t * 16 + (i % 5) * 1.26);
                     const wave = Math.sin(Math.PI * u * 3) * phase * swing;
                     const sag = on ? 0 : Math.sin(Math.PI * u) * gap * 0.3;
@@ -1503,7 +1441,6 @@ function draehte({ draehte: list, current = -1 }) {
 }
 
 /* ---------- leads ---------- */
-// two loose ends that nearly touch, tied by what they share
 function enden({ gemeinsam = 2 }) {
     return [{
         kind: 'statistik', current: -1, lebendig: true,
@@ -1521,7 +1458,6 @@ function enden({ gemeinsam = 2 }) {
                     const loose = Math.max(0, u - 0.72) / 0.28;
                     out.push([mix(knot[0], cx + side * 15 * breath, u) + (noise(i + 3) - 0.5) * (3 + 6 * loose), mix(knot[1], cy, u) + Math.sin(u * 7 + side) * high * 0.1 * (1 - u) + (noise(i + side * 77 + 0.4) - 0.5) * (3 + 46 * loose * loose), 1 - loose * 0.5, 1.8]);
                 }
-                // shared contacts, each tied to both
                 const many = Math.min(gemeinsam, 9);
                 for (let k = 0; k < many; k++) {
                     const up = k % 2 ? 1 : -1;
@@ -1536,13 +1472,11 @@ function enden({ gemeinsam = 2 }) {
     }, 'enden', []];
 }
 
-// two faces, closer the surer the double is
 function gesichter({ naehe = 0.5 }) {
     return [{
         kind: 'statistik', current: -1, lebendig: true,
         punkte(w, h, t = 0) {
             const box = room(w, h);
-            // both busts fit as a whole
             const s = Math.min((box.r - box.l) / 2.8, (box.b - box.t) / 1.84);
             const [cx, cy] = [(box.l + box.r) / 2 - s * 0.08, (box.t + box.b) / 2 - s * 0.185];
             const apart = s * mix(0.4, 0.1, naehe) * (1 + 0.14 * Math.sin(t * 1.3));
@@ -1551,7 +1485,6 @@ function gesichter({ naehe = 0.5 }) {
             for (const side of [-1, 1]) {
                 const own = [];
                 thread(own, face.map(([x, y]) => [cx + side * apart + x * s, cy + side * apart * 0.12 + y * s]), 2300, 1.4, side < 0 ? 1 : 0.6, 1.8, side * 900);
-                // the shoulders fade out
                 for (const [x, y, light, size] of own) out.push([x, y, light * clamp((cy + side * apart * 0.12 + s * 1.1 - y) / s * 4, 0.25, 1), size]);
             }
             return out;
@@ -1560,7 +1493,6 @@ function gesichter({ naehe = 0.5 }) {
     }, 'gesichter', []];
 }
 
-// a sheet that has lain too long: it curls, cracks and crumbles
 function vergilbt() {
     return [{
         kind: 'statistik', current: -1, lebendig: true,
@@ -1570,7 +1502,6 @@ function vergilbt() {
             const wide = high * 0.72;
             const [l, y0] = [(box.l + box.r - wide) / 2, (box.t + box.b - high) / 2 - 6];
             const out = [];
-            // how far the rot has come from the lower right
             const rot = (u, v) => clamp((u + v * 1.35 - 1.2) * 1.7 + 0.22 * Math.sin(u * 19 + v * 7) * v, 0, 1);
             const put = (u, v, light, seed) => {
                 const gone = rot(u, v);
@@ -1591,7 +1522,6 @@ function vergilbt() {
     }, 'vergilbt', []];
 }
 
-// two fronts run into each other
 function stoss() {
     return [{
         kind: 'statistik', current: -1, lebendig: true,
@@ -1602,7 +1532,6 @@ function stoss() {
             for (const side of [-1, 1]) for (let i = 0; i < 2100; i++) {
                 const u = (noise(i + side * 300) + t * 0.09) % 1;
                 const v = (noise(i + 0.5 + side) - 0.5) * 2;
-                // wedges that flatten at the front
                 const x = cx + side * mix(half, 9 + 12 * v * v, Math.pow(u, 0.7));
                 out.push([x, cy + v * high * mix(0.16, 0.62, u * u), 0.25 + (side < 0 ? 0.7 : 0.35) * u, 1.8]);
             }
@@ -1617,7 +1546,6 @@ function stoss() {
     }, 'stoss', []];
 }
 
-// von: place of the first row this picture shows, when a list is leafed through
 const from = draw => (s, at) => {
     const [shape, name, labels] = draw(s, at);
     const hit = shape.treffer;

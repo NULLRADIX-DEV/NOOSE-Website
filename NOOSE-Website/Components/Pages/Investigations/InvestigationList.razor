@@ -64,7 +64,7 @@ else
     {
         var user = (await AuthStateTask).User;
         _mayCreate = await Investigations.MayCreateAsync(user);
-        // the service lists only what this viewer takes part in; counts and filters stay within it
+        // own cases only
         _rows = await Investigations.GetListAsync(user);
     }
 

@@ -41,10 +41,8 @@ public static class FactionFacts
         => new(OrgFacts.Notices(input.Archived, input.ArchivedAt, input.ArchiveReason),
             FactSelection.Take(Candidates(input, nowUtc)));
 
-    // the order is the priority: what no longer fits drops from the end
     private static IEnumerable<FactView?> Candidates(FactionFactInput input, DateTime nowUtc)
     {
-        // state factions are not rated
         if (input.ShowsHazard && !input.State)
         {
             var level = LevelView.FromScore(input.Score);

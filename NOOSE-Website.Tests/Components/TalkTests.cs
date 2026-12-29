@@ -53,8 +53,7 @@ public sealed class TalkTests
     {
         await using var context = Page();
 
-        // closed, so the writing field stays away and the own line can still be corrected
-        // a codename the service should never send for this thread stays out all the same
+        // stray codename hidden
         var thread = Thread(context, TipMessageAudience.Buerger, true, true,
             Row("nachricht-1", true, false), Row("nachricht-2", false, true, "Habicht"), Row("nachricht-3", false, false, "Luchs"));
 
@@ -63,9 +62,8 @@ public sealed class TalkTests
         Assert.Equal(2, thread.FindAll(".rede.eigen").Count);
         Assert.DoesNotContain("Habicht", thread.Markup);
         Assert.DoesNotContain("Luchs", thread.Markup);
-        // ids stay in the circuit
+        // ids stay server-side
         Assert.DoesNotContain("nachricht-", thread.Markup);
-        // only the own line can be changed
         Assert.Single(thread.FindAll(".tun button"));
     }
 

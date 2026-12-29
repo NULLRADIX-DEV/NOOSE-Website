@@ -1,4 +1,3 @@
-@* What changed on this site, in the reader's language, one update at a time. *@
 @page "/neuerungen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using System.Reflection
@@ -131,7 +130,7 @@
         _load = false;
     }
 
-    // another update of the side list lands on the same instance
+    // instance gets reused
     protected override void OnParametersSet() => Apply();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -12,7 +12,7 @@ public static class AbductionSearch
         ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var term = value ?? string.Empty;
-        // a category without a reference would be stored and read back as a deleted record
+        // else reads deleted
         var records = (await search.QuickSearchAsync(term, user, 10, cancellationToken))
             .Where(h => LinkService.ReferenceTypes.Contains(h.Category, StringComparer.Ordinal))
             .ToList();
@@ -20,7 +20,6 @@ public static class AbductionSearch
         {
             return records;
         }
-        // agents first: a compromised colleague file is the common case
         return agents
             .Where(a => (a.Codename ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)
                         || (a.BadgeNumber ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase))

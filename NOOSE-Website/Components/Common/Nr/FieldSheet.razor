@@ -1,5 +1,3 @@
-@* One field of a record, saved against the value the sheet started with: a line, a choice, a moment or a long text. *@
-
 <FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_value != _start)" Class="@(Long ? "noose-dialog-lang" : null)">
     @if (Long)
     {
@@ -92,7 +90,7 @@
         }
         if (!outcome.Cancelled)
         {
-            // saving again overwrites knowingly
+            // next save overwrites
             _expected = outcome.Current;
             _error = "Jemand anderes hat den Wert gerade geändert. Speichere erneut, um ihn zu überschreiben.";
         }

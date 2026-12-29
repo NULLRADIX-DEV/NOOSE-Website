@@ -461,7 +461,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
         return await DashboardPulseQuery.DaysAsync(rows, today, cancellationToken);
     }
 
-    // partners have no figures
+    // partners: no figures
     private static bool IsInside(ViewerScope scope)
         => !scope.IsPartner && (scope.Clearance.IsInternal || scope.Clearance.SeesAll);
 

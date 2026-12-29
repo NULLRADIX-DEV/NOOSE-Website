@@ -22,8 +22,7 @@ else if (_row is null)
 }
 else
 {
-    @* every internal agent may open the notice of a file he can see; a rank 1-2 agent has to, or he could file
-       a draft and never reach the request that is the whole point of the rank switch *@
+    @* low ranks too *@
     <PublicWantedEditor Id="@_row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync">
         <HeaderContent>
             @if (_row.Status is PublicWantedStatus.Veroeffentlicht or PublicWantedStatus.Gefasst

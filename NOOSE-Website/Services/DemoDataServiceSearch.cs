@@ -58,14 +58,12 @@ public partial class DemoDataService
         var now = DateTime.UtcNow;
         var added = 0;
 
-        // sources, steps and a follow-up
         Talk($"Wer steht im Umfeld von {subject.Name}?", now.AddMinutes(-40),
             Turn($"Wer steht im Umfeld von {subject.Name}?",
                 $"In der Akte von **{subject.Name}** sind mehrere Kontakte belegt. Am häufigsten taucht **{groups[0].Name}** auf.\n\n"
                 + "- Die Zugehörigkeit steht in der Akte.\n- Zwei Beobachtungen nennen denselben Treffpunkt.\n\nOffen ist, wer die Treffen einberuft.",
                 [subject, .. groups, .. open.Skip(1)], ["suche_akten", "lies_akte", "lies_akte", "zeige_verbindungen"], 1240));
 
-        // one proposal of each state
         Talk("Reminder für die Woche", now.AddDays(-1),
             Turn($"Leg mir zu {subject.Name} einen Reminder und ein Stichwort an und gib die Akte zur Beobachtung.",
                 "Ich habe drei Vorschläge vorbereitet. Prüf die Angaben und übernimm, was stimmt.",
@@ -87,7 +85,6 @@ public partial class DemoDataService
                     },
                 ])));
 
-        // what the reader has to know about an answer
         Talk("Was weiß man über das Lagerhaus?", now.AddDays(-3),
             Turn("Was weiß man über das Lagerhaus am Hafen?",
                 "Zu dem Lagerhaus gibt es nur wenige Einträge. Genannt wird es im Vorgang FIB-V-2026-9999.",
@@ -100,7 +97,6 @@ public partial class DemoDataService
         SeedRequests();
         return added;
 
-        // question, tool rows and answer
         List<NooseiMessage> Turn(string question, string answer, IReadOnlyList<NooseiSource> sources, string[] tools, long tokens, Action<NooseiMessage>? more = null)
         {
             var last = new NooseiMessage
@@ -131,7 +127,6 @@ public partial class DemoDataService
             added += messages.Count + 1;
         }
 
-        // six weeks of use for the quota page
         void SeedRequests()
         {
             var weeks = new Dictionary<(int Year, int Week), long>();
@@ -150,7 +145,6 @@ public partial class DemoDataService
                 });
                 added++;
             }
-            // the running week stays open
             foreach (var ((year, week), consumed) in weeks.Where(w => w.Key != IsoWeekPeriod.Current()))
             {
                 db.LlmQuotaPeriods.Add(new LlmQuotaPeriod

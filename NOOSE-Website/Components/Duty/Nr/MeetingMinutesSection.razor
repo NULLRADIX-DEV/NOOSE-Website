@@ -1,4 +1,3 @@
-@* "Protokoll" of a meeting: leadership writes it, everyone with access to the agenda reads it. *@
 @inject IDialogService DialogService
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schrift")">
@@ -43,7 +42,6 @@
         _saves = true;
         try
         {
-            // the definitive text straight from the editor
             if (await Save(await _editor.GetHtmlAsync()))
             {
                 await _editor.MarkSavedAsync();
@@ -55,10 +53,10 @@
         }
     }
 
-    // the draft stays in the browser, but nobody should lose the thread
+    // keeps the draft
     private async Task BeforeAsync(LocationChangingContext context)
     {
-        // the editor writes the same text with other markup
+        // markup differs
         if (_editor is null || Words(await _editor.GetHtmlAsync()) == Words(Meeting.MinutesHtml))
         {
             return;

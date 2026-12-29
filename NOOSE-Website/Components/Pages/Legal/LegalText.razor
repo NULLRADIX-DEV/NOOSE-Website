@@ -1,9 +1,7 @@
-@* A legal text with the list of its sections beside it, or above it on phones. *@
 @inject NavigationManager Nav
 
 <div class="rechtstext">
     <aside aria-label="Abschnitte">
-        @* folded on phones, always open beside the text *@
         <details>
             <summary>Abschnitte</summary>
             <ol>
@@ -27,6 +25,6 @@
 
     private string _address = string.Empty;
 
-    // the base address is the start page, so a bare fragment would leave the text
+    // base href trap
     protected override void OnParametersSet() => _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
 }

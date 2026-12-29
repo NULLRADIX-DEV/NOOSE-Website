@@ -1,4 +1,3 @@
-@* The situation level the agency states on /lage: one level, one assessment, no draft step. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicSituationService Situation
@@ -15,7 +14,7 @@
             </label>
         }
     </div>
-    @* plain text, not a RichTextEditor: line breaks are the whole formatting, and the text goes out without HtmlCleanup *@
+    @* plain text only *@
     <TextDraft @ref="_noteDraft" DraftKey='@(_mayEdit ? "gefahrenlage:einschaetzung" : null)' OnRestore="@(t => _input.Note = t)">
         <MudTextField @bind-Value="_input.Note" Label="Einschätzung" Variant="Variant.Outlined" Lines="4" Immediate="true" MaxLength="@SituationRules.MaxNote"
                       Disabled="@(!_mayEdit)" Counter="@SituationRules.MaxNote" HelperText="Zeilenumbrüche bleiben erhalten, Formatierung gibt es nicht." />
@@ -42,12 +41,11 @@
 
     protected override string State => Shape(_input.Level, _input.Note);
 
-    // the emergency stop is named first and separately: the page has to say WHICH switch is the reason
     private string Sentence
     {
         get
         {
-            // no default on purpose: "DEFCON 5" would be a statement
+            // no default level
             var now = _state is null ? "Noch ist keine Stufe gesetzt, bis dahin sagt /lage nichts."
                 : $"Es gilt {PublicSituationLevelDisplay.Name(_state.Level)}{(_state.Since is { } since ? $" seit {since.ToLocalTime():dd.MM.yyyy HH:mm}" : string.Empty)}{(_state.Previous is { } previous ? $", davor {PublicSituationLevelDisplay.Name(previous)}" : string.Empty)}.";
             return _killSwitch ? $"{now} Gerade sieht es niemand, der Not-Aus ist gedrückt."
@@ -65,8 +63,7 @@
     protected override async Task ReadAsync()
     {
         _state = await Situation.GetForEditAsync(User);
-        // the stored choice and the emergency stop kept apart: IsEnabledAsync answers the EFFECTIVE value,
-        // so during a Not-Aus this panel blamed the module switch
+        // stored, not effective
         var snapshot = await Modules.GetAsync();
         _killSwitch = snapshot.KillSwitchActive;
         _moduleOn = snapshot.Find(PublicModules.HazardLevel)?.IsEnabled == true;
@@ -76,7 +73,7 @@
     private Task SaveAsync() => RunAsync(async () =>
     {
         await Situation.SetAsync(_input, User);
-        // before the reload unmounts the field, or its teardown writes the stored note back
+        // before field unmounts
         if (_noteDraft is not null)
         {
             await _noteDraft.MarkSavedAsync();

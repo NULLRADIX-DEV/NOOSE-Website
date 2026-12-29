@@ -1,4 +1,3 @@
-@* The overview of an organisation. *@
 @using NOOSE_Website.Data.Entities.Common
 @using NOOSE_Website.Models.Organisations
 
@@ -52,7 +51,6 @@
     private string Alias => string.Join(", ", new[] { TypeWord, Picture.Kind, CaseNumber }
         .Where(x => !string.IsNullOrWhiteSpace(x)));
 
-    // the colour is data of the record, drawn as a small square before its value
     private IReadOnlyDictionary<string, RenderFragment>? Contents
         => Picture.Colour is { } colour
             ? new Dictionary<string, RenderFragment>(StringComparer.Ordinal)

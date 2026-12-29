@@ -88,10 +88,8 @@ public sealed class DutyRecordModelTests
 
         Assert.Equal([10, 11], items.Where(i => i.Id == "n").Select(i => i.Day.Day));
         Assert.Equal(new TimeOnly(22, 0), items[0].Time);
-        // the second day has no start of its own
         Assert.Null(items[1].Time);
         Assert.Equal([12], items.Where(i => i.Id == "m").Select(i => i.Day.Day));
-        // nothing beyond the period
         Assert.Equal([30, 31], items.Where(i => i.Id == "a").Select(i => i.Day.Day));
         Assert.All(items.Where(i => i.Id == "a"), i => Assert.Equal(CalendarTone.Quiet, i.Tone));
     }
@@ -99,7 +97,6 @@ public sealed class DutyRecordModelTests
     [Fact]
     public void The_kind_is_told_by_word_and_weight()
     {
-        // a due date has no clock
         var due = Assert.Single(CalendarPlan.Items([Entry("0", CalendarSource.Job, Now.Date.AddHours(1), title: "Bericht")], new(2026, 12, 1), new(2026, 12, 31)));
         Assert.Null(due.Time);
         Assert.Equal("Als Nächstes heute: Fällig: Bericht.",
@@ -173,7 +170,7 @@ public sealed class DutyRecordModelTests
             Entry("weg", CalendarSource.Absence, Now.Date.AddDays(-1), Now.Date.AddDays(1), whole: true),
             Entry("abgesagt", CalendarSource.Appointment, Now.AddHours(2), obsolete: true),
             Entry("aufgabe", CalendarSource.Job, Now.AddHours(2)),
-            // the service counts the next midnight in
+            // next midnight included
             Entry("morgen", CalendarSource.Absence, Now.Date.AddDays(1), Now.Date.AddDays(2), whole: true),
         ], Now);
 
@@ -215,7 +212,6 @@ public sealed class DutyRecordModelTests
         Assert.Equal(AppointmentStep.Finish, AppointmentRecord.NextStep(over, true, Now));
         Assert.Equal(AppointmentStep.Reschedule, AppointmentRecord.NextStep(Appointment(Now, AppointmentStatus.Postponed), true, Now));
         Assert.Equal(AppointmentStep.None, AppointmentRecord.NextStep(over, false, Now));
-        // a whole day ends with it
         over.AllDay = true;
         over.Start = Utc(Now.Date);
         over.End = null;
@@ -303,7 +299,6 @@ public sealed class DutyRecordModelTests
         Assert.Equal(MeetingStep.WriteAgenda, MeetingRecord.NextStep(Meeting(), Leader, own, 0, false, before));
         Assert.Equal(MeetingStep.SignOff, MeetingRecord.NextStep(Meeting(), Leader, own, 4, false, before));
         Assert.Equal(MeetingStep.Join, MeetingRecord.NextStep(Meeting(), Reader, null, 4, false, during));
-        // the agenda is not open to everyone yet
         Assert.Equal(MeetingStep.None, MeetingRecord.NextStep(Meeting(), Agent, own, 0, false, during));
         Assert.Equal(MeetingStep.CloseAttendance, MeetingRecord.NextStep(Meeting(), Leader, own, 4, false, after));
 
@@ -337,11 +332,9 @@ public sealed class DutyRecordModelTests
         Assert.DoesNotContain(closed, l => l.Slug is MeetingRecord.Agenda or MeetingRecord.Minutes);
         Assert.Equal(string.Empty, MeetingRecord.Find(closed, MeetingRecord.Agenda, running: true).Slug);
         Assert.Equal(string.Empty, MeetingRecord.Find(closed, null, running: true).Slug);
-        // a running meeting opens on its agenda, the overview stays one click away
         Assert.Equal(MeetingRecord.Agenda, MeetingRecord.Find(open, null, running: true).Slug);
         Assert.Equal(string.Empty, MeetingRecord.Find(open, MeetingRecord.Overview, running: true).Slug);
         Assert.Equal(string.Empty, MeetingRecord.Find(open, null, running: false).Slug);
-        // the overview holds no topic about it either
         var chapters = MeetingRecord.Chapters(Meeting(), [Seat("a")], null, MeetingRecordData.Loading, closed, Start);
         Assert.DoesNotContain(chapters, c => c.Key == "punkte");
         Assert.DoesNotContain(MeetingRecord.Facts(Meeting(), null, null, Start), f => f.Label == "Punkte" && f.Value is not null);
@@ -401,7 +394,7 @@ public sealed class DutyRecordModelTests
         Assert.True(PresentationRules.View(rows[2], "neu", null).StatusUrgent);
     }
 
-    // the owner wants figures here and nowhere else
+    // figures only here
     [Fact]
     public void Every_number_of_the_presentations_is_a_figure()
     {
@@ -415,7 +408,6 @@ public sealed class DutyRecordModelTests
         Assert.Equal("12 Folien", PresentationRules.Slides(12));
         Assert.Equal("2 sehen zu", PresentationRules.Watching(2));
         Assert.Equal("A, B, C, D und 2 weitere", WhenWords.Names(["A", "B", "C", "D", "E", "F"], figures: true));
-        // other pages keep their words
         Assert.Equal("zwölf", WhenWords.Number(12));
     }
 

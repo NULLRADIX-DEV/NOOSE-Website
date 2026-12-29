@@ -1,4 +1,3 @@
-@* What one has done: points and what they come from, honours with their certificates, badges. One topic at a time. *@
 @using NOOSE_Website.Models.Gamification
 @inject IGamificationService Gamification
 @inject IDecorationService Decorations
@@ -83,7 +82,7 @@
         var id = User.GetAgentId() ?? string.Empty;
         try
         {
-            // revoked ones only show in the personnel file
+            // revoked: file only
             _awards = (await Decorations.GetForAgentAsync(id, User)).Where(a => !a.IsRevoked).ToList();
             _honours = StaffEntries.Awards(_awards);
         }

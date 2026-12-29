@@ -1,4 +1,3 @@
-@* Templates for every citizen-facing message: ticket confirmation and answer, tip confirmation, follow-up, refusal. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Enums
 @using NOOSE_Website.Models.Public
@@ -46,7 +45,7 @@
 
     private IReadOnlyList<PublicTemplateRow> Rows => _rows.Where(r => r.Kind == _kind).ToList();
 
-    // the one that goes out by itself
+    // the auto-sent one
     private string? First => PublicTemplateKindDisplay.IsAutomatic(_kind) ? Rows.FirstOrDefault(r => r.IsActive)?.Id : null;
 
     protected override Task PrepareAsync()

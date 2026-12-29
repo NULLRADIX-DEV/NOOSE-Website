@@ -1,4 +1,3 @@
-@* The applicant's tests on the record: every attempt and, for writers, one more assignment. *@
 @implements IDisposable
 @inject IBewerbungTestService TestService
 @inject BewerbungBroadcaster Broadcaster
@@ -71,7 +70,7 @@ else
         await LoadAsync();
     }
 
-    // nothing blanks on a refresh: a shorter page would scroll away under the grader's cursor
+    // no scroll jump
     private async Task LoadAsync()
     {
         _assignments = await TestService.GetAssignmentsAsync(BewerbungId, User);

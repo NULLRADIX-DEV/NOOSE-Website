@@ -28,7 +28,6 @@ public sealed class PhotoMarkTests
         {
             var dots = PhotoMarkGeometry.Dots(Mark(kind, 0.25, 0.4, 0.75, 0.9), width, height, 4);
 
-            // a dot may miss the outermost point by half a gap
             Assert.InRange(dots.Min(d => d.X) / width, 0.25 - 1e-9, 0.25 + 3 / width);
             Assert.InRange(dots.Max(d => d.X) / width, 0.75 - 3 / width, 0.75 + 1e-9);
             Assert.InRange(dots.Min(d => d.Y) / height, 0.4 - 1e-9, 0.4 + 3 / height);
@@ -62,12 +61,11 @@ public sealed class PhotoMarkTests
 
         Assert.Equal(0, dots.Min(Along), 6);
         Assert.Equal(length, dots.Max(Along), 6);
-        // two barbs, one on either side
         Assert.Equal(dots.Max(Beside), -dots.Min(Beside), 6);
         Assert.InRange(dots.Max(Beside), 15, 40);
     }
 
-    // taken from marken.js for the same mark, so print and screen agree
+    // values from marken.js
     [Theory]
     [InlineData(PhotoMarkKind.Circle, 110, 66, 141.1905, 142.4443, 62425.000)]
     [InlineData(PhotoMarkKind.Arrow, 61, 36, 425.6, 316.8, 38198.218)]
@@ -90,8 +88,6 @@ public sealed class PhotoMarkTests
         Assert.StartsWith("M0 0h.01", PhotoMarkGeometry.Path(set, 72, 48, 5.6), StringComparison.Ordinal);
     }
 
-    // ---- what is accepted ----
-
     [Fact]
     public void Kind_points_text_author_and_time_are_stored()
     {
@@ -110,7 +106,6 @@ public sealed class PhotoMarkTests
         { "rechteck", [0.1, 0.1, 1.01, 0.5] },
         { "kreis", [0.1, 0.1, double.NaN, 0.5] },
         { "pfeil", [0.1, 0.1, double.PositiveInfinity, 0.5] },
-        // turned round or without extent
         { "kreis", [0.5, 0.1, 0.1, 0.5] },
         { "rechteck", [0.1, 0.1, 0.5, 0.1] },
         { "pfeil", [0.1, 0.1, 0.1, 0.1] },
@@ -156,11 +151,8 @@ public sealed class PhotoMarkTests
 
         Assert.Equal(kept, after.Marks[0]);
         Assert.Equal((moved.Id, "adler", Now.AddDays(1)), (after.Marks[1].Id, after.Marks[1].AuthorId, after.Marks[1].At));
-        // a borrowed id names nobody twice
         Assert.Equal(3, after.Marks.Select(m => m.Id).Distinct().Count());
     }
-
-    // ---- stored, shown, told ----
 
     [Theory]
     [InlineData(null)]

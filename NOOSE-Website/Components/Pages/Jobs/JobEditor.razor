@@ -38,7 +38,7 @@ else
             <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
         }
 
-        @* hidden steps stay alive: their drafts keep listening *@
+        @* hidden keeps drafts *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0" Label="Titel" For="a-titel" Error="@_titleProblem">
                 <input class="feld" id="a-titel" autocomplete="off" @bind="input.Title" @bind:event="oninput" />
@@ -53,7 +53,6 @@ else
                              ValueChanged="v => input.Priority = Enum.Parse<JobPriority>(v)" />
             </FieldRow>
             <FieldRow Index="3">
-                @* the sign-offs are read for the due date, so moving it has to move them too *@
                 <MudDatePicker @bind-Date="input.DueDate" @bind-Date:after="ReloadAbsencesAsync" Label="Fällig am (optional)"
                                Variant="Variant.Outlined" Clearable="true" Editable="true" DateFormat="dd.MM.yyyy" />
             </FieldRow>
@@ -129,7 +128,7 @@ else
     private static readonly IReadOnlyList<(string Key, string Label)> States =
         JobStatusDisplay.All.Select(s => (s.ToString(), JobStatusDisplay.Name(s))).ToList();
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
+    // RouteView keeps Id
     private bool IsEdit { get; set; }
     private string BackHref => IsEdit ? JobRecord.Address(Id!) : JobBoardRules.Address;
 
@@ -147,7 +146,7 @@ else
     private IReadOnlyDictionary<string, DateOnly> _absent = new Dictionary<string, DateOnly>();
     private DateOnly _reference = DateOnly.FromDateTime(DateTime.Now);
 
-    // one scope for every text field of the form; dropped once the save went through
+    // dropped after saving
     private string DraftScope => IsEdit ? $"aufgabe:{Id}" : "aufgabe:neu";
     private bool _load = true;
     private bool _noAccess;
@@ -200,7 +199,7 @@ else
         if (!IsEdit)
         {
             var input = new JobInput();
-            // prefilled reference from a record's "create job" button; belongs to the create route only
+            // create route only
             if (!string.IsNullOrWhiteSpace(ReferenceType) && !string.IsNullOrWhiteSpace(ReferenceId))
             {
                 var name = await JobService.ReferenceDisplayAsync(ReferenceType, ReferenceId, _user);
@@ -209,7 +208,6 @@ else
                     _references.Add(new LinkInput { TargetType = ReferenceType, TargetId = ReferenceId, Display = name });
                 }
             }
-            // active agents without the TeamLead marker, sorted by codename
             _agents = await AgentService.GetSelectableAsync();
             _input = input;
             await ReloadAbsencesAsync();
@@ -266,7 +264,7 @@ else
         }
         catch (Exception)
         {
-            // a hint is never worth the form; without it the picker simply says nothing
+            // best effort
             _absent = new Dictionary<string, DateOnly>();
         }
     }
@@ -290,7 +288,6 @@ else
     private IEnumerable<string> UnitMembers(OrgUnit unit)
         => _agents.Where(a => DivisionRules.InSeat(a, unit)).Select(a => a.Id);
 
-    // today's members of the unit; later ones are not included
     private void AddUnit(OrgUnit unit) => _agentIds.UnionWith(UnitMembers(unit).ToList());
 
     private async Task ReferenceAddAsync()
@@ -334,7 +331,6 @@ else
             var job = await JobService.CreateAsync(_input, _agentIds.ToList(), _user);
             await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
 
-            // A failed individual link does not abort creation; errors are collected.
             var error = new List<string>();
             foreach (var b in _references)
             {

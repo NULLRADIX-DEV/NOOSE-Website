@@ -1,5 +1,3 @@
-@* The frame of a file record (case, drug route): loads it, then shows the overview, the search inside it or one section.
-   The page says what is special about its type. *@
 @typeparam TRecord where TRecord : class, IClassifiableRecord
 @typeparam TData where TData : FileRecordData
 @using NOOSE_Website.Data.Entities.Common
@@ -84,7 +82,6 @@ else
 @code {
     private const string SearchSlug = "suche";
 
-    // timeline entries the overview asks for
     private const int RecentShown = 5;
 
     /// <summary>What the page says about its record type.</summary>
@@ -109,14 +106,12 @@ else
     private List<ClassificationHistory> _classificationHistory = new();
     private bool _historyLoaded;
     private RecordHeaderState? _header;
-    // what overview, sections and search need beside the record
     private TData _data = default!;
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // section of the last load
     private string? _shownTab;
     // head-loaded, no pop-in
     private bool _headFollowed;
@@ -124,7 +119,7 @@ else
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
 
-    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
+    // null: unrestricted
     private IReadOnlySet<string>? _visibleTabs;
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
 
@@ -144,7 +139,6 @@ else
 
     private string Section => _record is { } record ? FindSection(Kind.Head(record)).Slug : string.Empty;
 
-    // overview and search read what only they load
     private bool ShowsRecord => _record is not null && Section is OrgSections.Overview or SearchSlug;
 
     private bool RecordLoaded => Kind.BodyLoaded && _data.Urgent is not null
@@ -169,14 +163,12 @@ else
             Changed = NewLoadAsync,
         };
 
-    // built only when the search asks
     private IReadOnlyList<SectionEntries> SearchSections(PageView view)
         => _record is { } record
             ? FileRecordEntries.BySection(_data, _historyLoaded ? _classificationHistory : null, view.Links,
                 Kind.SearchEntries(record, view.Links, _data, Tags))
             : [];
 
-    // never read for the search, or not read this time
     private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
         => links.Where(l => Kind.NeverSearched.Contains(l.Slug)
                 || (l.Slug == Kind.LinkSection && _data.Failed.Contains("links"))
@@ -184,7 +176,6 @@ else
             .Select(l => l.Name)
             .ToList();
 
-    // the load behind each section's entries
     private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
     {
         ["historie"] = "timeline", ["kommentare"] = "notes", ["wiedervorlagen"] = "followups", ["quellen"] = "sources",
@@ -214,7 +205,6 @@ else
         }
     };
 
-    // every action of the old head, each behind the same check
     private RenderFragment Actions => __builder =>
     {
         if (_record is null)
@@ -238,7 +228,7 @@ else
         _isPartner = _user.IsPartner();
     }
 
-    // the page is reused across ids, so OnInitializedAsync won't re-run; react to the id change here
+    // id changes too
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
@@ -299,7 +289,6 @@ else
         await ApplyInlineModeAsync((await settings).InlineEditing);
         if (_record is not null && TabOn("historie"))
         {
-            // the news stand with the head
             var fresh = await RecordVisits.PreloadNewAsync(TimelineService, type, id, _user, _since, run);
             if (run.IsCancellationRequested)
             {
@@ -318,7 +307,6 @@ else
         await _phases.RunAsync(run, parts);
     }
 
-    // entries may have changed in the section left behind
     private async Task EnterSectionAsync()
     {
         if (_load || _record is null || _shownTab == Tab)
@@ -342,7 +330,6 @@ else
         return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
     }
 
-    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_record is null)
@@ -397,7 +384,6 @@ else
         {
             RecordPart.Of(c => Recency.GetSettingsAsync(Kind.EntityType, c), recency => _data.Recency = recency),
         };
-        // the picture of some records is drawn from them
         if (links.Any(l => l.Slug == Kind.LinkSection))
         {
             parts.Add(Extra<IReadOnlyList<LinkDisplay>>("links",
@@ -421,7 +407,6 @@ else
         return [.. parts];
     }
 
-    // only what the viewer's sections show is asked for
     private List<RecordPart> RecordExtras(TRecord record, ViewerScope scope)
     {
         var data = _data;
@@ -458,7 +443,7 @@ else
                     data.TimelineComplete = search;
                 }));
         }
-        // a failed load leaves no count, never a false none
+        // failure isn't none
         if (Shows("kommentare"))
         {
             parts.Add(Extra<IReadOnlyList<Comment>>("notes",
@@ -480,7 +465,7 @@ else
         return parts;
     }
 
-    // a failed list never takes the page down
+    // failure stays local
     private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
         => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 
@@ -607,7 +592,7 @@ else
         }
     }
 
-    // a refused action says why, never takes the circuit down
+    // keep circuit alive
     private async Task<bool> TryAsync(Func<Task> action, string done)
     {
         try

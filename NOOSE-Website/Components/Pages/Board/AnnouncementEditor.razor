@@ -35,7 +35,7 @@ else
             <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
         }
 
-        @* the editor stays alive while its step is hidden *@
+        @* keeps editor alive *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0" Label="Titel" For="b-titel" Error="@_titleProblem">
                 <input class="feld" id="b-titel" autocomplete="off" @bind="input.Title" @bind:event="oninput" />
@@ -126,7 +126,6 @@ else
     private bool IsEdit { get; set; }
     private string BackHref => IsEdit ? NoticeRules.AddressOf(Id!) : NoticeRules.Address;
 
-    // audience, bell and confirmation are for the leadership and only on creating
     private bool Targeted => !IsEdit && _isLeadership;
 
     private string Question => IsEdit ? "Was hat sich geändert?" : _step == 1 ? "Was sollen alle wissen?" : "Wer liest es?";
@@ -147,7 +146,6 @@ else
     private string? _problem;
     private string? _loadedId;
     private UnsavedGuard? _guard;
-    // state at load; the text keeps its own draft
     private string _start = string.Empty;
 
     private string Snapshot => _input is not { } i ? string.Empty
@@ -185,7 +183,6 @@ else
         {
             if (_isLeadership)
             {
-                // leadership-only path: returns all taskforces
                 _taskforces = await TaskforceService.GetListAsync(_isLeadership, null);
             }
             _input = new AnnouncementInput();
@@ -265,7 +262,7 @@ else
             }
             if (_editor is not null)
             {
-                // only after the row is stored: a failed save must keep the draft
+                // only after save
                 await _editor.MarkSavedAsync();
             }
             _guard?.Release();

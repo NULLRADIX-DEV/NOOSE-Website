@@ -29,7 +29,6 @@ public sealed class NrListTests(E2EFixture fixture)
         }
         """;
 
-    // the rows still answer the empty search, the field already says more
     private const string StaleRows = """
         <input id="q" type="search" value="zwei">
         <ul class="zeilen" data-suche="">

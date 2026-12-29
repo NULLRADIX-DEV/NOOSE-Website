@@ -102,7 +102,6 @@ public static class TicketRows
         _ => rows.OrderBy(r => Turn(r)).ThenBy(r => r.Desk?.WaitingSince ?? DateTime.MaxValue),
     }).ThenByDescending(r => r.LastActivityAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
 
-    // whose move it is
     private static int Turn(TicketLine row)
         => row.Status == TicketStatus.Geschlossen ? 4 : row.Desk?.AwaitingAnswer == true ? 0 : row.Status switch
         {
@@ -154,7 +153,6 @@ public static class TicketRows
             : row.Status == TicketStatus.WartetAufBuerger ? Scenes.Scenes.Figure("umschlag")
             : Scenes.Scenes.Figure("schrift");
 
-    // phones have no preview
     private static string? Fresh(int unread) => unread == 0 ? null : $"{unread} neu";
 
     private static string? News(int unread) => unread == 0 ? null : unread == 1 ? "Eine neue Nachricht." : $"{NumberWords.Start(NumberWords.Of(unread))} neue Nachrichten.";

@@ -66,9 +66,7 @@ public sealed class MoneyPagesScanTests
 
         Assert.Matches(@"if \(_rights\.Decide\)\n\s*\{\n\s*parts\.Add\(RecordPart\.Of\(c => DecisionBasisAsync", page);
         Assert.Single(Regex.Matches(page, @"GetBalanceAsync\("));
-        // stock only while handing out is possible
         Assert.Contains("if (_rights.Issue && loaded.Status == FoodRequestStatus.Approved)", Read("Components/Pages/Food/FoodRequestDetail.razor"), StringComparison.Ordinal);
-        // the note of a colleague never reaches the sheet
         Assert.Contains("showReason: row.AgentId == User.GetAgentId()", Read("Components/Duty/Nr/AbsenceMonthPage.razor"), StringComparison.Ordinal);
         Assert.Contains("AbsenceViewScope.Team", Read("Components/Duty/Nr/AbsenceMonthPage.razor"), StringComparison.Ordinal);
     }

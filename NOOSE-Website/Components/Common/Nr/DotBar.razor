@@ -1,5 +1,3 @@
-@* A share as a row of round dots, with a mark where a limit lies. *@
-
 <span class="punktbalken @(Slim ? "schmal" : null)" role="@(Label is null ? null : "img")" aria-label="@Label" aria-hidden="@(Label is null ? "true" : null)" style="@Places">
     @if (Limit is not null)
     {
@@ -8,7 +6,6 @@
 </span>
 
 @code {
-    // whole dots at every width
     private const int Step = 2;
 
     [Parameter, EditorRequired] public int Percent { get; set; }

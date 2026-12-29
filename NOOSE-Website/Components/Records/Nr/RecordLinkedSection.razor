@@ -1,4 +1,3 @@
-@* The linked records of a file, with the investigations naming it: add, rename and remove for writers. *@
 @using NOOSE_Website.Models.Records
 @inject ILinkService LinkService
 @inject IDialogService DialogService
@@ -13,7 +12,7 @@
     {
         <EntryList Items="_entries" Empty="@(_files == 0 ? Empty : null)" Tools="@(_mayWrite ? Tools : null)" />
     }
-    @* files live apart from the link engine and are filtered by participation *@
+    @* participants only *@
     <RecordInvestigationLinks From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User"
                               MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
     @if (Suggest)
@@ -74,7 +73,6 @@
         await LoadAsync();
     }
 
-    // same order as the entries
     private async Task LoadAsync()
     {
         _links = FileRecordEntries.Ordered(await LinkService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User),

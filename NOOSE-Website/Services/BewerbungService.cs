@@ -222,7 +222,7 @@ public class BewerbungService(
         return isOwner || actor.MayStaffing() ? WithoutInternal(bewerbung) : null;
     }
 
-    // what the applicant must never get, even unread
+    // hidden from applicant
     private static Bewerbung? WithoutInternal(Bewerbung? bewerbung)
     {
         if (bewerbung is not null)
@@ -288,7 +288,7 @@ public class BewerbungService(
             bewerbung.DecidedByName = actor.GetCodename();
             bewerbung.DecidedAt = DateTime.UtcNow;
             bewerbung.DecisionNote = Trim(note);
-            // a changed decision leaves the case
+            // first decision only
             if (!BewerbungStatusDisplay.IsTerminal(previous))
             {
                 await ApplicationCaseClosing.CloseAsync(db, bewerbung, actor, cancellationToken);

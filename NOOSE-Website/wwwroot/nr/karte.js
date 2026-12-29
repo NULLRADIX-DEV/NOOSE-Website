@@ -1,11 +1,10 @@
-// What every drawing on the graphics card shares: sums with matrices, dots and faces.
 export const TAU = Math.PI * 2;
 export const VOID = [12 / 255, 12 / 255, 13 / 255];
 
 export const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 export const soft = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
-/* ---------- sums with matrices, column by column ---------- */
+/* ---------- matrices by column ---------- */
 export const product = (a, b) => {
     const out = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
@@ -26,7 +25,6 @@ export const facing = (eye, look) => {
     const y = cross(z, x);
     return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
 };
-// turned about the upright axis, then scaled
 export const stood = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     return new Float32Array([c * sx, 0, -s * sx, 0, 0, sy, 0, 0, s * sz, 0, c * sz, 0, x, y, z, 1]);
@@ -36,8 +34,8 @@ export const stood = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) => {
 export const DOTS = [`
 attribute vec4 a;
 uniform mat4 view, model;
-uniform vec4 look; // size, light, smallest, largest
-uniform vec4 torch; // place, strength, side ratio
+uniform vec4 look; // size, light, range
+uniform vec4 torch; // place, strength, ratio
 uniform vec2 mist;
 varying float light, size;
 void main() {
@@ -58,13 +56,13 @@ void main() {
     gl_FragColor = vec4(vec3(0.98, 0.98, 0.984) * a, a);
 }`];
 export const FACES = [`
-attribute vec4 a; // place across and up, place in the picture
+attribute vec4 a; // place, then picture
 uniform mat4 view, model;
 varying vec2 at;
 void main() { gl_Position = view * model * vec4(a.xy, 0.0, 1.0); at = a.zw; }`, `
 precision mediump float;
 uniform sampler2D words;
-uniform vec4 tone; // colour, or light of the words in the last place
+uniform vec4 tone; // w: word light
 uniform float written;
 varying vec2 at;
 void main() {

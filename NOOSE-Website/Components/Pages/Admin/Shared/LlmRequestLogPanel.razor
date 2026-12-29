@@ -1,4 +1,3 @@
-@* Every request to FIBI with its figures; words only where the viewer may read them. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmRequestLogService Log
@@ -48,7 +47,6 @@
     {
         _maySeeCost = User.IsAiOwner();
         _readsEveryText = ViewerScope.From(User).Clearance.SeesAll;
-        // a section is built anew on every switch, so the filter lives in the URL
         ReadUrlState();
         try
         {
@@ -59,7 +57,7 @@
 
     protected override async Task ReadAsync()
     {
-        // pickers are local dates; treat "Bis" as an inclusive whole day
+        // Bis is inclusive
         _filter.FromUtc = _from?.Date.ToUniversalTime();
         _filter.ToUtc = _to?.Date.AddDays(1).ToUniversalTime();
         _page = await Log.QueryAsync(_filter, User);

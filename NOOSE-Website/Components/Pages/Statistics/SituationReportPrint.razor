@@ -1,4 +1,3 @@
-@* A frozen situation report on paper; leadership, or a partner with the reports function (redacted). *@
 @page "/lageberichte/{Id}/druck"
 @layout PrintLayout
 @inject ISituationReportService SituationReports
@@ -69,7 +68,7 @@ else
         }
         catch (UnauthorizedAccessException)
         {
-            // same message as missing
+            // same as missing
             _display = null;
         }
         _load = false;

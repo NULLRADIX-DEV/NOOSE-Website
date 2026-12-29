@@ -76,7 +76,7 @@ public static class ApplicationProcess
             RecordEntries.Plain(Letter(template.ContentHtml), 200), $"/bewerbungs-vorlagen/{template.Id}/bearbeiten",
             Scene: Templates);
 
-    // every letter opens with the same letterhead
+    // skips the letterhead
     private static string? Letter(string? html)
     {
         var text = RecordEntries.Plain(html, int.MaxValue);

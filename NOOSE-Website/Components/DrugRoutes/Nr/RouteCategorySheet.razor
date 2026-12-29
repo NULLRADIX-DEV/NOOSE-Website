@@ -1,5 +1,3 @@
-@* The name of a route category, new or changed. *@
-
 <FormSheet Title="@(Name is null ? "Neue Kategorie" : "Kategorie umbenennen")" Verb="@(Name is null ? "Hinzufügen" : "Umbenennen")"
            Save="SaveAsync" Dirty="@(_name != (Name ?? string.Empty))">
     <label class="zeig" for="kategorie-name">Name</label>

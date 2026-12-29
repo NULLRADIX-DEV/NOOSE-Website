@@ -7,7 +7,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Records;
 
-/// <summary>What a file page (case, drug route) has loaded beside the record; null is still loading or never asked.</summary>
+/// <summary>What a case or route page has loaded beside the record; null is loading or never asked.</summary>
 public class FileRecordData
 {
     public IReadOnlyList<UrgentView>? Urgent { get; set; }

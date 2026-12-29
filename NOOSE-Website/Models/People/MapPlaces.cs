@@ -7,7 +7,7 @@ namespace NOOSE_Website.Models.People;
 /// <summary>Known places of the game map with their spot on the stage map.</summary>
 public static class MapPlaces
 {
-    // both axes from 0 to 1 inside the stage's coast
+    // relative to coast
     private static readonly MapPin[] Places =
     [
         new("Paleto Bay", 0.46, 0.10), new("Mount Chiliad", 0.52, 0.20), new("Grapeseed", 0.69, 0.20),
@@ -57,7 +57,7 @@ public static class MapPlaces
         return null;
     }
 
-    // " word word ", lower case, no accents, no street suffixes; the outer spaces keep matches to whole words
+    // padded for words
     private static string Normalize(string text)
     {
         var letters = new StringBuilder(text.Length);

@@ -1,4 +1,3 @@
-@* One listed person: with a person file or by name alone. *@
 <FormSheet Title="@(Initial is null ? "Person eintragen" : "Person bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
            Save="SaveAsync" Dirty="@_dirty">
     @if (!Partner)
@@ -36,7 +35,7 @@
     private QuickHit? _person;
     private string _name = string.Empty;
     private string _phone = string.Empty;
-    // empty, not "Zeuge": the field filters its suggestions by its text (saving empty stores "Zeuge")
+    // prefill would filter
     private string _role = string.Empty;
     private InvestigationPersonStatus _status;
     private string _note = string.Empty;
@@ -60,7 +59,7 @@
 
     private void PickPerson(QuickHit? hit)
     {
-        // the file's name replaces an empty field or the one the previous pick filled in
+        // keeps typed names
         if (hit is not null && (string.IsNullOrWhiteSpace(_name) || _name == _person?.Name))
         {
             _name = hit.Name;
@@ -69,7 +68,7 @@
         _dirty = true;
     }
 
-    // the stored role of an edited row shows the whole list too, only typing filters
+    // only typing filters
     private Task<IEnumerable<string>> Roles(string value, CancellationToken token)
         => Task.FromResult(string.IsNullOrWhiteSpace(value) || value == Initial?.Role
             ? RoleSuggestions.Append(value ?? string.Empty).Where(r => r.Length > 0).Distinct()

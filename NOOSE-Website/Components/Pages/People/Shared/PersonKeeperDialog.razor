@@ -1,4 +1,3 @@
-@* Who keeps a person record up to date, and who stands in. *@
 @inject IAgentManagementService AgentService
 
 <FormSheet Title="Wer führt die Akte?" Verb="Speichern" Save="@(() => Task.FromResult(Valid))" Blocked="@(!Valid)" Result="Chosen">
@@ -58,7 +57,7 @@
     private NameChoice Choice(Agent agent)
         => new(agent.Id, agent.Codename, string.Join(", ", new[] { RealNames.Of(agent), DivisionRules.RankName(agent) }.Where(p => !string.IsNullOrEmpty(p))));
 
-    // a deputy without a keeper is dropped, as the service would refuse it
+    // service refuses otherwise
     private object Chosen()
         => ((string?)_keeper.FirstOrDefault(), _keeper.Count == 0 ? null : _deputy.FirstOrDefault());
 

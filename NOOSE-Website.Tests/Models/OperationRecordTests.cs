@@ -19,7 +19,6 @@ public sealed class OperationRecordTests
         "wiedervorlagen", "agents", "beziehungen", "beweisprotokolle", "quellen", "ki-kurzbrief",
     ];
 
-    // what a unit can release
     private static readonly string[] Releasable =
         ["stammdaten", "beziehungen", "einstufung", "quellen", "wiedervorlagen", "kommentare", "zusatzfelder", "historie"];
 

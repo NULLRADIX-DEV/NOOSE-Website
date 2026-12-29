@@ -1,4 +1,3 @@
-@* The side list of a page that is no list: its sibling pages and the choices below them. *@
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 
@@ -29,7 +28,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the layout, so only on a change
+        // redraws the layout
         var state = $"{string.Join('|', Pages.Concat(Blocks.SelectMany(b => b.Links)))}\n{string.Join('|', Choices.Select(c => $"{c.Title}:{c.Choice}:{string.Join(',', c.Options)}"))}";
         if (state == _shown)
         {

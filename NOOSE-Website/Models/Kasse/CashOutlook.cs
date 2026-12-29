@@ -33,14 +33,12 @@ public sealed record CashOutlook(CashFate Fate, decimal Balance, int Days, decim
     /// <summary>Days a cash box needs before anything can be said.</summary>
     public const int LeastDays = 7;
 
-    // beyond that a day says nothing
     private const int Horizon = 36_500;
 
     /// <param name="bookings">Live bookings of one cash box, times in UTC.</param>
     public static CashOutlook Of(IReadOnlyList<(DateTime Timestamp, KassenBuchungArt Kind, decimal Amount)> bookings, decimal balance, DateTime nowUtc)
     {
         var past = bookings.Where(b => b.Timestamp <= nowUtc).ToList();
-        // the booking that opened it is no income
         var days = past.Count == 0 ? 0 : (int)Math.Min(Window, Math.Floor((nowUtc - past.Min(b => b.Timestamp)).TotalDays));
         var recent = past.Where(b => b.Timestamp > nowUtc.AddDays(-days)).ToList();
         return Judge(balance, days, Sum(KassenBuchungArt.Auszahlung), Sum(KassenBuchungArt.Einzahlung), nowUtc);

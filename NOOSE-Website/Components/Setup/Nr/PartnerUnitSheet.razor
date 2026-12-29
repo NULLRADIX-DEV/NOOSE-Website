@@ -1,5 +1,3 @@
-@* One unit of a partner agency: what its accounts may do, what they get in an investigation, what they see by themselves. *@
-
 <FormSheet Title="@(Start.Id is null ? "Neue Einheit" : Start.Name)" Verb="Speichern" Save="SaveAsync" Dirty="@(MayEdit && Shape() != _start)" Class="noose-dialog-lang">
     <div class="sichten" role="tablist" aria-label="Themen">
         @foreach (var (key, name) in Start.Id is null ? Topics.Take(2) : Topics)

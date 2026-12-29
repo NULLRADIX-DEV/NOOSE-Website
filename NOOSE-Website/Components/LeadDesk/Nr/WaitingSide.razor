@@ -1,4 +1,3 @@
-@* Everyone who waits, by kind, in the side list; a click puts one of them in the middle. *@
 @implements IDisposable
 
 @code {
@@ -19,7 +18,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the layout, so only on a change
+        // publishing redraws layout
         var state = $"{Current}\n{string.Join('|', Items.Select(i => $"{i.Key}:{i.Name}"))}";
         if (state == _shown)
         {

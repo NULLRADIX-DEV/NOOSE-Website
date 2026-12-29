@@ -1,4 +1,3 @@
-@* What is left of the week's food and drink and the last requests; offered to the agent and the readers of everything only. *@
 @inject IFoodLimitService Limits
 @inject IFoodService FoodRequests
 @inject IDialogService DialogService
@@ -36,7 +35,7 @@
 
     protected override Task OnInitializedAsync()
     {
-        // supervision sees the limits but must not get a control that always fails
+        // supervision can't write
         _mayManage = User.IsLeadership() && User.MayWrite();
         return LoadAsync();
     }

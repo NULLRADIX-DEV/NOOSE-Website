@@ -1,4 +1,3 @@
-@* Columns of cards. A card is dragged or moved through its menu; the page decides, the board shows what it gets back. *@
 @typeparam TCard
 
 <p class="visually-hidden" role="status">@_announcement</p>
@@ -94,12 +93,12 @@
         _focus = null;
         try
         {
-            // the card is a new element in its new column
+            // new element now
             await item.FocusAsync();
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* focus stays where it is */
+            /* focus stays */
         }
     }
 
@@ -138,7 +137,6 @@
         Arrived();
     }
 
-    // said once the page shows the card there
     private void Arrived()
     {
         if (_asked is not { } asked

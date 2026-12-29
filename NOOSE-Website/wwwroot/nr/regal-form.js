@@ -1,12 +1,9 @@
-// The bookcase in numbers and dots: how many boards, how thick every book, its bands, its covers.
-// One unit is a pixel of the screen, y goes down, z comes towards the reader; the spines stand at z = 0.
 import { TAU, clamp } from './karte.js';
 import { seeded } from './kammer-dinge.js';
 
 const name = text => [...text].reduce((sum, sign) => Math.imul(sum, 31) + sign.codePointAt(0) | 0, 7);
 
 /* ---------- where everything stands ---------- */
-// share of its height, by its number of paragraphs
 const thick = count => Math.min(0.5, 0.15 + 0.023 * Math.sqrt(Math.max(0, count)));
 
 /** Boards and places for books given as [key, paragraphs], as large as the room allows. */
@@ -37,7 +34,6 @@ export function shelve(books, wide, high, phone) {
     const h = Math.floor(low);
     const rows = pack(h);
     const sum = row => row.reduce((all, [, t]) => all + t, 0);
-    // a short row leaves room for the scales, a long one fills its board
     const longest = Math.max(...rows.map(sum));
     const room = rows.length === 1 ? Math.min(inner, longest + h * 1.15) : inner;
     const full = room + 2 * side;
@@ -91,19 +87,16 @@ export function bookcase(plan, gap) {
     const [l, r, back] = [left, left + wide, -deep];
     const [head, foot] = [start + cornice, floors.at(-1) + board];
     const ground = foot + plinth;
-    // uprights, outside and inside, front and back
     for (const x of [l, l + side, r - side, r]) {
         d.line([x, head, 5], [x, ground, 5], gap, 0.95);
         d.line([x, head, 1], [x, ground, 1], gap * 2, 0.4);
     }
     for (const x of [l + side, r - side]) d.line([x, head, back], [x, foot, back], gap * 1.6, 0.42);
-    // the back wall in panels
     const panels = Math.max(2, Math.round(wide / 92));
     for (let i = 1; i < panels; i++) {
         const x = l + side + (wide - 2 * side) * i / panels;
         d.line([x, head, back], [x, foot, back], gap * 2.6, 0.2);
     }
-    // boards: a thick front edge, the way into the depth, what lies behind
     for (const y of floors) {
         d.line([l + side, y, 5], [r - side, y, 5], gap, 1);
         d.line([l + side, y + board, 5], [r - side, y + board, 5], gap, 0.75);
@@ -115,7 +108,6 @@ export function bookcase(plan, gap) {
     // the ceiling
     for (let x = l + side; x <= r - side; x += gap * 6) d.line([x, head, 3], [x, head, back], gap * 3, 0.2, 0.06);
     d.line([l + side, head, back], [r - side, head, back], gap * 1.8, 0.35);
-    // cornice in three steps with a row of teeth
     const steps = [[0, 5, 0], [0.34, 13, 7], [0.72, 20, 12], [1, 24, 15]];
     for (const [t, z, out] of steps) {
         const y = head - cornice * t;
@@ -130,7 +122,7 @@ export function bookcase(plan, gap) {
     return d.done();
 }
 
-/* ---------- signs on spines and covers, in a circle of one ---------- */
+/* ---------- spine signs ---------- */
 const round = (n, radius, from = 0, to = TAU) => Array.from({ length: n + 1 }, (_, i) => {
     const a = from + (to - from) * i / n;
     return [Math.sin(a) * radius, -Math.cos(a) * radius];
@@ -144,7 +136,6 @@ const pan = x => [[[0, -0.62], [x - 0.27, 0.16]], [[0, -0.62], [x + 0.27, 0.16]]
 const SIGNS = [
     // scales
     [[[0, -0.86], [0, 0.8]], [[-0.62, -0.6], [0, -0.7], [0.62, -0.6]], ...pan(-0.62), ...pan(0.62), [[-0.34, 0.86], [0.34, 0.86]], [[-0.2, 0.76], [0.2, 0.76]], round(10, 0.07).map(([x, y]) => [x, y - 0.9])],
-    // star in a ring
     [star(5, 0.74, 0.29), round(44, 0.95)],
     // shield
     [[[0, -0.92], [0.72, -0.7], [0.72, 0.05], [0.5, 0.52], [0, 0.94], [-0.5, 0.52], [-0.72, 0.05], [-0.72, -0.7], [0, -0.92]], star(5, 0.42, 0.17), [[-0.72, -0.44], [-0.34, -0.44]], [[0.34, -0.44], [0.72, -0.44]]],
@@ -172,7 +163,6 @@ export function scales({ x, y, size }, gap) {
         for (let i = 0; i < n; i++) { const a = i * TAU / n; d.put(cx + Math.sin(a) * radius, cy, deep + Math.cos(a) * radius * squash, light); }
     };
     for (const [h, radius] of [[0, 0.44], [0.05, 0.44], [0.09, 0.32], [0.13, 0.14]]) ring(x, foot - h * size, radius * r, 0.95);
-    // the column is a turned one
     for (let a = 0; a < TAU; a += TAU / 7) d.path([[0.05, 0.13], [0.035, 0.4], [0.06, 0.5], [0.03, 0.6], [0.03, 0.86]].map(([radius, h]) => [x + Math.sin(a) * radius * size, foot - h * size, deep + Math.cos(a) * radius * size]), gap, 0.75);
     ring(x, foot - 0.93 * size, 0.05 * size, 1);
     d.path([[-0.43, 0.83], [-0.2, 0.89], [0, 0.86], [0.2, 0.89], [0.43, 0.83]].map(([a, h]) => [x + a * size, foot - h * size, deep]), gap * 0.7, 1);
@@ -184,11 +174,10 @@ export function scales({ x, y, size }, gap) {
     return d.done();
 }
 
-/* ---------- a book on its board: the middle of its foot is the origin ---------- */
+/* ---------- origin: foot middle ---------- */
 const BANDS = [[0.1, 0.17, 0.76, 0.83], [0.06, 0.08, 0.2, 0.22, 0.8, 0.82], [0.12, 0.8], [0.05, 0.19, 0.21, 0.78, 0.8, 0.94], [0.09, 0.11, 0.13, 0.84, 0.86, 0.88]];
 const swell = (x, t) => t * 0.1 * (1 - (2 * x / t) ** 2);
 
-// spine at x from -t/2 to t/2, y from -h to 0; the same dots on the board and in the air
 function spine(d, t, h, seed, gap) {
     const w = t / 2;
     const across = (y, light, out = 0) => {
@@ -202,7 +191,6 @@ function spine(d, t, h, seed, gap) {
     for (const at of BANDS[Math.abs(seed) % BANDS.length]) across(-h * (1 - at), 0.95, 2);
     // the cloth
     for (let i = 0; i < t * h / 70; i++) { const x = (d.r() - 0.5) * t; d.put(x, -h * d.r(), swell(x, t), 0.16); }
-    // a small sign in its foot, a dotted weave on the thick ones
     const size = Math.min(t * 0.27, h * 0.055);
     if (size > 5.5) sign(d, signOf(seed), 0, -h * 0.11 + (Math.abs(seed) % BANDS.length === 2 ? h * 0.02 : 0), size, 2, 0.95, (x, y) => [x, y, swell(x, t) + 1]);
 }
@@ -210,7 +198,6 @@ function block(d, t, h, deep, gap) {
     const w = t / 2;
     for (const y of [-h, 0]) {
         for (const x of [-w, w]) d.line([x, y, 0], [x, y, -deep], gap * 1.2, 0.75, 0.3);
-        // the pages between the covers
         const inset = y ? y + 4 : y - 3;
         for (let x = -w + 3; x < w - 2; x += 3.2) d.line([x, inset, -3], [x, inset, -deep + 5], gap * 1.7, 0.42, 0.12);
     }
@@ -223,8 +210,8 @@ export function volume({ t, h, seed }, deep, gap) {
     return d.done();
 }
 
-/* ---------- the book in the hand: the middle of its spine is the origin, its covers go back ---------- */
-/** Dots of every part of a book with pages of this size; the front cover and the leaves turn about their left edge. */
+/* ---------- origin: spine middle ---------- */
+/** Dots of every part of a book; the front cover and the leaves turn about their left edge. */
 export function flying({ t, wide, high, seed }, gap) {
     const h = high;
     const part = make => { const d = dots(seed); make(d); return d.done(); };
@@ -245,7 +232,6 @@ export function flying({ t, wide, high, seed }, gap) {
             frame(wide * 0.055, 0.85);
             frame(wide * 0.055 + 7, 0.4, gap * 1.6);
             d.line([wide * 0.03, -h / 2, 0], [wide * 0.03, h / 2, 0], gap * 1.5, 0.5);
-            // flourishes in the corners
             const inset = wide * 0.055 + 7;
             for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
                 const [cx, cy] = [wide / 2 + sx * (wide / 2 - inset), sy * (h / 2 - inset)];
@@ -259,7 +245,6 @@ export function flying({ t, wide, high, seed }, gap) {
         blatt: part(d => {
             const [r, top, foot] = [wide - 9, -h / 2 + 9, h / 2 - 9];
             d.path([[0, top, 0], [r, top, 0], [r, foot, 0], [0, foot, 0]], gap, 0.7);
-            // lines one cannot read yet
             for (let y = top + h * 0.1; y < foot - h * 0.07; y += h * 0.036) d.line([wide * 0.1, y, 0], [wide * (0.62 + 0.28 * d.r()), y, 0], gap * 1.5, 0.26);
         }),
         schnitt: part(d => {
@@ -272,9 +257,8 @@ export function flying({ t, wide, high, seed }, gap) {
     };
 }
 
-/* ---------- the open book at rest: the middle of its fold is the origin ---------- */
+/* ---------- origin: fold middle ---------- */
 export const SHEETS = 9;
-// from one sheet to the next, so that a rim of cover stays free
 export const sheetGap = margin => (margin - 5) / SHEETS;
 /** Cover, the edges of the pages on both sides, sheet by sheet, and the dust around it. */
 export function opened({ page, high, pages, margin }, gap) {
@@ -286,7 +270,6 @@ export function opened({ page, high, pages, margin }, gap) {
         for (const [i, light, step] of [[out, 1, 1], [out - 3, 0.45, 1.6]]) {
             d.path([[l - i, -h - i, 0], [r + i, -h - i, 0], [r + i, h + i, 0], [l - i, h + i, 0], [l - i, -h - i, 0]], gap * step, light);
         }
-        // the spine shows at head and foot
         if (pages === 2) for (const s of [-1, 1]) for (const x of [-9, 9]) d.line([x, s * h, 0], [x, s * (h + out), 0], gap * 0.8, 0.8);
         // corners of leather
         for (const x of [l - out, r + out]) for (const y of [-h - out, h + out]) {
@@ -294,7 +277,6 @@ export function opened({ page, high, pages, margin }, gap) {
             for (let i = 16; i <= 40; i += 4) d.line([x - sx * i, y, 0], [x, y - sy * i, 0], gap, i < 40 ? 0.3 : 0.8);
         }
     });
-    // the edges of the sheets run down the side and along the foot to the fold
     const sheets = side => part(d => {
         const [edge, fold] = [side < 0 ? l : r, pages === 2 ? 0 : l];
         const count = Math.round((2 * h + Math.abs(edge - fold)) / gap);
@@ -302,7 +284,7 @@ export function opened({ page, high, pages, margin }, gap) {
             const by = 1.5 + i * sheetGap(out);
             const [x, foot] = [edge + side * by, h + by];
             const [down, along] = [foot + h, Math.abs(x - fold)];
-            // each sheet has the same number of dots, so a part of the list is a part of the book
+            // equal dot counts
             for (let k = 0; k <= count; k++) {
                 const way = k / count * (down + along);
                 if (way <= down) d.put(x, -h + way, 0, 0.62 - i * 0.045);
@@ -317,7 +299,6 @@ export function opened({ page, high, pages, margin }, gap) {
             const [dx, dy] = [Math.max(l - out - x, x - r - out, 0), Math.max(-h - out - y, y - h - out, 0)];
             const far = Math.hypot(dx, dy);
             if (far < 3) continue;
-            // its shadow falls down and to the right
             const shade = Math.max(0, Math.min(1, (x - r + 26) / 40, 1)) * clamp((y + h - 20) / 40, 0, 1) + clamp((y - h) / 20, 0, 1) * clamp((x - l + 10) / 60, 0, 1);
             const under = shade > 0 && far < 34 ? 0.12 + far / 40 : 1;
             d.put(x, y, -14, 0.3 * Math.max(0, 1 - far / reach) ** 1.6 * under);

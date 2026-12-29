@@ -1,4 +1,3 @@
-@* "Gefährdung" of a faction: the ring with one share per reason, the course of the score and how sure it is. *@
 @using System.Text.Json
 @inject IThreatTrendService Trends
 
@@ -58,7 +57,7 @@
     private IReadOnlyList<ThreatScorePoint> _history = [];
     private string? _historyKey;
 
-    // the caller has already gated visibility
+    // caller gates visibility
     protected override async Task OnParametersSetAsync()
     {
         if (_parsed != DetailJson)
@@ -95,7 +94,7 @@
         }
         catch (JsonException)
         {
-            // corrupt legacy data reads as not computed
+            // legacy data
             return null;
         }
     }

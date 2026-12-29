@@ -125,7 +125,6 @@ public static class GraphWords
         return said.Count == 0 ? null : string.Join(' ', said);
     }
 
-    // most threads to the middle, then most friends in common
     private static GraphNode Closest(GraphPicture net, GraphNode middle)
     {
         var threads = new Dictionary<string, int>(StringComparer.Ordinal);

@@ -1,4 +1,3 @@
-@* The Administration's side of one personnel file: closed proceedings, transfers and service references, one at a time. *@
 @using NOOSE_Website.Components.Pages.Administration.Shared
 @using NOOSE_Website.Models.Administration
 @using NOOSE_Website.Services.Administration
@@ -116,7 +115,6 @@
         return LoadAsync();
     }
 
-    // only what is open; the services answer for this viewer
     private async Task LoadAsync()
     {
         if (_view == Transfers)

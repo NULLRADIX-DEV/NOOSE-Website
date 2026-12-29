@@ -33,10 +33,9 @@ public sealed class ApplicationPicture
     /// <summary>Kind of the application, for the line under the name.</summary>
     public string KindWord => _b.Kind == BewerbungKind.Muendlich ? "Mündliche Bewerbung" : "Schriftliche Bewerbung";
 
-    // what a sheet shows before one has to open it
     private const int LetterLimit = 420;
 
-    /// <summary>The short letter: who applies for what, when, and the first of their own words; a click opens all of it.</summary>
+    /// <summary>The short letter: who applies for what and when, plus the first of their own words.</summary>
     public Scene Letter
     {
         get

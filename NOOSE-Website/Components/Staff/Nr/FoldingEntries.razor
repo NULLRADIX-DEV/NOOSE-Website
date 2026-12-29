@@ -1,5 +1,3 @@
-@* Entries whose text unfolds below them, one at a time in view instead of all texts at once. *@
-
 @if (Items.Count == 0)
 {
     <p class="lead muted">@Empty</p>
@@ -27,7 +25,6 @@ else
 
     [Parameter] public RenderFragment<int>? Tools { get; set; }
 
-    // the newest one is open
     private int _open;
     private IReadOnlyList<EntryView>? _seen;
 

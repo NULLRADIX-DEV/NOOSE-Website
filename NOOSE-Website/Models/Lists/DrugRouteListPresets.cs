@@ -76,7 +76,6 @@ public static class DrugRouteListOrders
         "laenge" => [new ListSort("stationen", true)],
         "neu" => [],
         "ware" => [new ListSort(GroupedKey, false)],
-        // the name parts two categories with one place
         _ => [new ListSort(CategoryKey, false), new ListSort("kategoriename", false), new ListSort(GroupedKey, false),
             new ListSort("bezeichnung", false)],
     };

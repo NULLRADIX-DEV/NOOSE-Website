@@ -1,4 +1,3 @@
-@* Released situation reports for partner agencies; whoever has the statistics reads them there. *@
 @page "/lageberichte/archiv"
 @using NOOSE_Website.Components.Analysis.Nr
 @using NOOSE_Website.Models.Analysis
@@ -25,7 +24,6 @@ else
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
-        // the same list with more to do
         if (!user.IsPartner() && (await Authorization.AuthorizeAsync(user, Policies.LeadershipPage)).Succeeded)
         {
             Nav.NavigateTo(AnalysisPages.Address(AnalysisPages.Statistics, AnalysisPages.Reports), replace: true);

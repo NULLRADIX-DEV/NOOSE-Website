@@ -14,7 +14,6 @@ public sealed class PersonRecordTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToHaveCountOptions Counted = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 15_000 };
 
-    // the values of ?tab= the record has had before the rebuild
     private static readonly string[] OldSlugs =
     [
         "steckbrief", "doks", "ueberwachung", "entfuehrungen", "asservate", "oeffentlich", "sachfahndung", "hinweisgeber",
@@ -94,7 +93,6 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         var (page, path) = await OpenAsync();
         try
         {
-            // the overview scrolls in a low window only
             await page.SetViewportSizeAsync(1440, 480);
             await page.EvaluateAsync("() => window.scrollTo({ top: 1500, behavior: 'instant' })");
             await page.WaitForFunctionAsync("() => window.scrollY > 100", null, Wait);
@@ -140,7 +138,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         }
     }
 
-    // the demo account may not upload, so the page gets a photo of its own
+    // demo cannot upload
     [E2EFact]
     public async Task A_photo_opens_full_screen()
     {
@@ -224,7 +222,6 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         }
     }
 
-    // the demo account reads only
     [E2ETheory]
     [InlineData("steckbrief", "Was wissen wir über Carlos?", "Declasse Tornado")]
     [InlineData("aussehen", "Wie sieht Carlos aus?", "Gespeichert wird nichts")]
@@ -260,7 +257,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            // the figure needs a moment to gather
+            // particles gather first
             await page.WaitForTimeoutAsync(1500);
             await KeepAsync(page, slug);
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
@@ -271,7 +268,6 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         }
     }
 
-    // pictures for the comparison with the mockup
     private static async Task KeepAsync(IPage page, string name)
     {
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "akte");
@@ -302,7 +298,6 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await KeepAsync(page, "dok");
             await Assertions.Expect(page.Locator("#inhalt .taten .knopf")).ToHaveCountAsync(0);
 
-            // unknown, and a dok of somebody else
             var other = await FindAsync(page, "Vinnie Moretti");
             var id = address![(address.IndexOf("dok=", StringComparison.Ordinal) + 4)..];
             foreach (var refused in new[] { $"{path}?tab=doks&dok=gibt-es-nicht", $"{other}?tab=doks&dok={id}" })
@@ -393,7 +388,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         }
     }
 
-    // drafting only: the demo account stores nothing
+    // demo stores nothing
     [E2EFact]
     public async Task The_portrait_follows_a_choice_and_the_page_stays()
     {

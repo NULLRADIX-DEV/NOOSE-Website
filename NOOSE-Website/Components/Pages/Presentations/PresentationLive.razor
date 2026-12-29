@@ -25,7 +25,7 @@
 }
 else if (_view is null)
 {
-    @* an invitation ends with the session: the invited keep nothing of the deck *@
+    @* invites end too *@
     <section class="kapitel start seite">
         @if (_ended)
         {
@@ -73,7 +73,7 @@ else if (_role != LiveRole.None && _session is not null)
                 {
                     <div class="danach" inert aria-hidden="true"><SlideView Slide="next" Chapter="SlideLook.Chapter(_view.Slides, shown + 1)" /></div>
                 }
-                @* arrow keys change the answer here, not the slide *@
+                @* keys stay here *@
                 <div @onkeydown:stopPropagation="true">
                     <ChoiceChips Label="Wer blättert?" Choices="Modes" Value="@_session.Mode.ToString()" ValueChanged="v => SetModeAsync(Enum.Parse<PresentationFollowMode>(v))" />
                 </div>
@@ -179,7 +179,7 @@ else
     private static readonly IReadOnlyList<(string Key, string Label)> Modes =
         [(nameof(PresentationFollowMode.Strict), "Alle folgen mir"), (nameof(PresentationFollowMode.Free), "Frei blättern")];
 
-    // an invited viewer may open the session only
+    // invitees: session only
     private IReadOnlyList<SectionLink> Links => _view is null || LiveOnly
         ? [new(OrgSections.List, "Alle Präsentationen", string.Empty, string.Empty, PresentationRules.Address)]
         : [new(OrgSections.List, "Zur Präsentation", string.Empty, string.Empty, PresentationRules.AddressOf(Id))];
@@ -378,7 +378,6 @@ else
         return Task.CompletedTask;
     }
 
-    // before the start the choice waits for it, later it counts at once
     private async Task InviteAsync()
     {
         var before = _session is { } session ? session.InvitedIds.ToList() : _toInvite;
@@ -430,7 +429,7 @@ else
 
     private async Task OnKey(KeyboardEventArgs e)
     {
-        // on a button the space bar presses the button
+        // space presses button
         var forward = e.Key is "ArrowRight" or "PageDown" || (e.Key == " " && _here);
         var back = e.Key is "ArrowLeft" or "PageUp";
         if (e.Key is "f" or "F")

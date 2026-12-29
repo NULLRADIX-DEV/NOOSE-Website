@@ -1,4 +1,3 @@
-@* The one real table: sortable, fifty rows at a time, the place is remembered. weitere.css turns it into a list on phones. *@
 @typeparam TRow
 @using NOOSE_Website.Services.Lists
 @implements IAsyncDisposable
@@ -143,7 +142,6 @@
     private ListSort? _order;
     private ListSort? _seen;
     private string _announcement = string.Empty;
-    // query of the newest load
     private string? _asked;
     private bool _sorted;
     private bool _arm;
@@ -201,7 +199,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException)
         {
-            /* the button still loads */
+            /* button still loads */
         }
     }
 
@@ -230,7 +228,7 @@
             await ReleaseAsync();
             return;
         }
-        // a changed query may have loaded meanwhile
+        // query may change
         if (_asked is null)
         {
             await FillAsync(RowPaging.Target(remembered));

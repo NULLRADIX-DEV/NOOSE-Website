@@ -1,10 +1,8 @@
-// A heading is deciphered when its page comes in.
 const GLYPHS = 'ABCDEFGHKLMNPRSTUVXYZ0123456789/+()il1!|';
 
 export function decoder(calm) {
     let [decoding, cover] = [0, null];
 
-    // The real text stays invisible and keeps its room, the changing characters sit on the final letters.
     function uncover() {
         cancelAnimationFrame(decoding);
         cover?.();
@@ -19,7 +17,6 @@ export function decoder(calm) {
         const layer = document.createElement('span');
         [layer.className, layer.ariaHidden] = ['schleier', 'true'];
         element.append(layer);
-        // only glyphs that fit the gap, else they overlap
         const widths = [...GLYPHS].map(glyph => {
             const probe = document.createElement('span');
             probe.textContent = glyph;

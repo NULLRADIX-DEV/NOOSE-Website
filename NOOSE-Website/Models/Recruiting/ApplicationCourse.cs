@@ -22,7 +22,6 @@ public static class ApplicationCourse
     {
         var ended = BewerbungStatusDisplay.IsTerminal(b.Status);
         var at = ApplicationSteps.Index(b.Status);
-        // a rejected one keeps only what really happened
         CourseState State(int step, bool happened) => ended
             ? b.Status == BewerbungStatus.Angenommen || happened ? CourseState.Done : CourseState.Ahead
             : step < at ? CourseState.Done : step == at ? CourseState.Now : CourseState.Ahead;

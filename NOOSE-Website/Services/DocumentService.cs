@@ -54,7 +54,6 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         return await db.Documents.OnlyVisible(db, scope).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
     }
 
-    // characters of markup, more than one sheet holds
     private const int OpeningLength = 4000;
 
     public async Task<IReadOnlyDictionary<string, string>> GetOpeningsAsync(IReadOnlyCollection<string> ids, DocumentViewerScope scope, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null)
@@ -64,7 +63,7 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
             return new Dictionary<string, string>();
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // same filter as the list
+        // same as list
         var visible = partnerAgency is { } agency
             ? db.Documents.OnlyPartnerVisible(db, agency, partnerAgentId)
             : db.Documents.OnlyVisible(db, scope);

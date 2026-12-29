@@ -13,8 +13,6 @@ public sealed class WorkspaceModelTests
 {
     private static readonly DateTime Now = new(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
 
-    // ---------- side list ----------
-
     [Fact]
     public void Every_section_is_one_click_or_two_away_and_marked_once()
     {

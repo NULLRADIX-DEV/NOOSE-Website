@@ -99,7 +99,6 @@ public static class CaseFacts
         bool partner, DateTime nowUtc)
         => FactSelection.Take(Candidates(record, picture, data, freshness, partner, nowUtc));
 
-    // the order is the priority: what no longer fits drops from the end
     private static IEnumerable<FactView?> Candidates(Case record, CasePicture picture, CaseRecordData data,
         OrgFreshness? freshness, bool partner, DateTime nowUtc)
     {
@@ -109,7 +108,7 @@ public static class CaseFacts
             yield return new FactView("Einstufung", ClassificationDisplay.Name(picture.Classification));
         }
         yield return new FactView("Typ", picture.Type);
-        // partners never learn who leads or how much is in it
+        // hidden from partners
         if (!partner)
         {
             yield return FactView.Of("Vorgangsleitung", data.Leads ?? []);

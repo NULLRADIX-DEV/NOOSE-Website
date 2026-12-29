@@ -67,7 +67,6 @@
         }
     }
 
-    // the published photo, else the shield
     private static Scene Picture(PublicLeadershipCard card)
         => card.PhotoUrl is { } photo ? Scenes.Photo(photo, card.Name) : Scenes.Figure("schild");
 }

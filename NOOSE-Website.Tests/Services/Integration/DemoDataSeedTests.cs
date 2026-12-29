@@ -141,7 +141,6 @@ public sealed class DemoDataSeedTests
         Assert.All(activeInternal.Where(u => !DepartmentRules.MayHold(u.Rank)), u => Assert.Null(u.Department));
         Assert.DoesNotContain(activeInternal, u => DepartmentRules.IsPending(u));
         Assert.Equal(3, activeInternal.Select(u => u.Department).Where(d => d is not null).Distinct().Count());
-        // the personnel area has partners and a probation about to end
         Assert.Equal(5, await db.Users.CountAsync(u => u.PartnerAgency != null && u.Rank == null));
         var probations = await db.AgentProbations.Where(p => p.ClosedAt == null).ToListAsync();
         Assert.Equal(2, probations.Count);
@@ -165,12 +164,10 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.Announcements.AnyAsync());
         Assert.True(await db.Documents.AnyAsync());
         Assert.True(await db.Bewerbungen.AnyAsync());
-        // the process pages have something to show
         var attempts = await db.BewerbungTestAssignments.ToListAsync();
         Assert.Equal(2, attempts.Count);
         Assert.Single(attempts, x => x.CompletedAt != null && x.GradedAt == null);
         Assert.Single(attempts, x => x.GradedAt != null && x.FinalPoints * 100 >= x.FinalMaxPoints * x.FinalPassPercent);
-        // and so has the service area, for who corrects, listens or has to think of something
         var internalTests = await db.AgentTestAssignments.ToListAsync();
         Assert.Equal(2, internalTests.Count(x => x.CompletedAt != null && x.GradedAt == null));
         Assert.Equal(2, internalTests.Count(x => x.CompletedAt == null));
@@ -187,7 +184,6 @@ public sealed class DemoDataSeedTests
         Assert.Equal(1, await db.Bewerbungen.CountAsync(x => x.Status == BewerbungStatus.Abgelehnt));
         Assert.True(await db.Warrants.CountAsync() >= 4);
         Assert.True(await db.Requests.AnyAsync());
-        // one deck shows every layout an author can pick
         var layouts = await db.PresentationSlides.Select(s => s.Layout).Distinct().ToListAsync();
         Assert.Equal(PresentationDisplay.EditableLayouts.Order(), layouts.Order());
         Assert.True(await db.DisciplinaryProceedings.AnyAsync());
@@ -197,7 +193,6 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.MeetingMeasures.AnyAsync());
         Assert.True(await db.AgentRankHistories.AnyAsync(h => h.AgentId == "demo-agent-wolf"));
 
-        // the search and FIBI, for a visitor who may store neither
         var searches = await db.SavedSearch.Where(s => s.AgentId == DemoIdentity.AgentId).ToListAsync();
         Assert.Equal(3, searches.Count);
         Assert.All(searches, s => Assert.NotNull(SavedSearchRules.Parse(s.SearchParameterJson)));
@@ -207,7 +202,6 @@ public sealed class DemoDataSeedTests
         var answers = await db.NooseiMessages.Where(m => m.Role == "assistant").ToListAsync();
         Assert.Equal(new[] { NooseiProposalState.Open, NooseiProposalState.Executed, NooseiProposalState.Dismissed }.Order(),
             answers.SelectMany(m => NooseiProposalJson.Read(m.ProposalsJson)).Select(p => p.State).Order());
-        // only open records are named
         var named = answers.SelectMany(m => NooseiSources.Parse(m.SourcesJson).Chips).Where(c => c.Type == "Person").Select(c => c.Id).Distinct().ToList();
         Assert.False(await db.People.AnyAsync(p => named.Contains(p.Id) && p.SecrecyLevel != DocumentClassification.None));
 
@@ -231,7 +225,6 @@ public sealed class DemoDataSeedTests
         Assert.True(comment.CreatedAt < DateTime.UtcNow.AddDays(-3));
     }
 
-    // facts of an overview whose value is an agent
     private static readonly string[] NamesAnAgent =
         ["Leitung", "Ermittlungsleitung", "Aktenf\u00fchrung", "F\u00fchrung", "Bearbeiter", "Beantragt von", "Angefordert von", "Gebucht von", "Agent", "Von"];
 
@@ -248,7 +241,6 @@ public sealed class DemoDataSeedTests
         {
             facts = (await OverviewFactsAsync(db)).Where(f => NamesAnAgent.Contains(f.Label) && !string.IsNullOrWhiteSpace(f.Value)).ToList();
         }
-        // every kind of record is there
         Assert.Equal(NamesAnAgent.Order(), facts.Select(f => f.Label).Distinct().Order());
         Assert.All(facts, f => Assert.NotEmpty(f.Agents));
 

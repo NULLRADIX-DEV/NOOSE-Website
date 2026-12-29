@@ -126,7 +126,6 @@ public sealed class ShiftPlan
 
     private static ShiftThing FromJob(JobRow job, DateOnly today)
     {
-        // a due date is a plain day
         DateOnly? day = job.DueDate is { } due ? DateOnly.FromDateTime(due) : null;
         var (pressure, when) = Press(day, today);
         return new ShiftThing(ShiftThingKind.Task, job.Id, job.Title, $"/aufgaben/{job.Id}", pressure, day, when,
@@ -188,7 +187,7 @@ public sealed class ShiftPlan
 
     private static string Until(DateOnly day, DateOnly today) => ListWording.Until(Noon(day), Noon(today));
 
-    // noon is the same day in every zone
+    // zone-safe noon
     private static DateTime Noon(DateOnly day) => day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
 
     /// <summary>Day and month.</summary>

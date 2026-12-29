@@ -38,7 +38,6 @@ public class BewerbungTestService(
         var tests = await db.BewerbungTests.AsNoTracking()
             .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
             .ToListAsync(cancellationToken);
-        // the draw decides what an attempt can bring
         var questions = (await db.BewerbungTestQuestions.AsNoTracking()
                 .Select(q => new
                 {

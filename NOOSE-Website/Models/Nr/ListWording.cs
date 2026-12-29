@@ -10,7 +10,6 @@ public static partial class ListWording
     /// <summary>Longest summary.</summary>
     public const int SummaryLimit = 160;
 
-    // longer text is a note, not a place
     private const int PlaceLimit = 40;
 
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
@@ -135,7 +134,7 @@ public static partial class ListWording
         return $"{preposition} {name}";
     }
 
-    // no dot of a date, an initial or an abbreviation
+    // skips dates, abbreviations
     private static bool ClosesSentence(string text, int dot)
     {
         var start = dot;
@@ -150,7 +149,6 @@ public static partial class ListWording
     private static DateOnly Local(DateTime utc)
         => DateOnly.FromDateTime(DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime());
 
-    // day and month stay on one line
     private static string Date(DateOnly day, DateOnly today)
         => $"{day.Day}.\u00a0{day.ToString(day.Year == today.Year ? "MMMM" : "MMMM yyyy", German)}";
 }

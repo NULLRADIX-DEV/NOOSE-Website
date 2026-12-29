@@ -76,7 +76,6 @@ public partial class DemoDataService
             added++;
         }
 
-        // a person nobody searches for yet
         var searched = notices.Select(n => n.Person.Id).ToHashSet();
         if (!open.Contains(RequestType.Veroeffentlichung)
             && people.Values.Where(p => !searched.Contains(p.Id) && p.SecrecyLevel == DocumentClassification.None).MinBy(p => p.Name, StringComparer.Ordinal) is { } person)

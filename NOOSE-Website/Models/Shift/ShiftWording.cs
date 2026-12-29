@@ -80,7 +80,6 @@ public static class ShiftWording
 
     private static string Nouns(IReadOnlyList<ShiftThing> things)
     {
-        // notices and paragraphs are both a confirmation
         var parts = things.GroupBy(t => t.Acknowledgment ? ShiftThingKind.Notice : t.Kind)
             .OrderBy(g => g.Key)
             .Select(g => Noun(g.Key, g.Count()))

@@ -6,7 +6,6 @@ public static class EvidenceSymbols
     /// <summary>The box for everything else.</summary>
     public const string Box = "kiste";
 
-    // first match wins, so the narrow words stand before the wide ones
     private static readonly (string Symbol, string[] Stems)[] Words =
     [
         ("munition", ["munition", "patrone", "magazin", "kaliber", "schrotkugel", "ammo"]),
@@ -51,7 +50,7 @@ public static class EvidenceSymbols
         return null;
     }
 
-    // short stems only at the start or end of a word, else "Bringdienst" holds a ring
+    // avoids mid-word matches
     private static bool Holds(string text, string stem)
     {
         for (var at = text.IndexOf(stem, StringComparison.OrdinalIgnoreCase); at >= 0;

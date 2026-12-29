@@ -44,7 +44,7 @@ public sealed class PromotionDesk(IDialogService dialog, ISnackbar snackbar, IPe
         try
         {
             request = await files.PromotionRequestAsync(agent.Id, choice.TargetRank, choice.Justification, user);
-            // the sheet closed before this write, so its draft is dropped here, by key and only on success
+            // only on success
             await RichTextEditor.DiscardDraftAsync(js, user.GetAgentId(), $"beforderung:{agent.Id}");
         }
         catch (Exception ex)

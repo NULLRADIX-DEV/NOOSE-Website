@@ -56,7 +56,6 @@ public sealed class ApplicationProcessTests
         Assert.Equal([1, 4], Places(new PoolFilter(Category: "Funk")));
         Assert.Equal([3], Places(new PoolFilter(Category: "")));
         Assert.Equal([4], Places(new PoolFilter(OnlyIncomplete: true)));
-        // answers are searched too
         Assert.Equal([2], Places(new PoolFilter(Search: " richterin ")));
         Assert.Equal(["Funk", "Recht"], ApplicationProcess.PoolCategories(Pool));
     }
@@ -77,7 +76,6 @@ public sealed class ApplicationProcessTests
     [Fact]
     public void Draw_rules_count_categories_first()
     {
-        // one of Funk, the rest from what is left
         Assert.Equal(3, ApplicationProcess.Drawn([new DrawRuleSpec("Funk", 1), new DrawRuleSpec(string.Empty, 10)], Pool));
         Assert.Equal(4, ApplicationProcess.Drawn([], Pool));
     }
@@ -89,7 +87,6 @@ public sealed class ApplicationProcessTests
             => ApplicationProcess.DrawFacts(new TestEditModel(new BewerbungTest { Title = "Eignung" }, Pool, rules))
                 .Single(f => f.Label == "Punkte je Versuch").Value;
 
-        // without a draw everything counts, the open one too
         Assert.Equal("8", Points());
         Assert.Equal("1", Points(new BewerbungTestDrawRule { Category = "Funk", DrawCount = 1 }));
         Assert.Equal("3 bis 6, je nach Ziehung", Points(new BewerbungTestDrawRule { Category = string.Empty, DrawCount = 2 }));
@@ -112,7 +109,7 @@ public sealed class ApplicationProcessTests
         Assert.Equal("Alle Fragen", draw.Single(f => f.Label == "Gezogen").Value);
         Assert.Equal("60 Minuten", facts.Single(f => f.Label == "Zeit").Value);
         Assert.Equal("70 %", facts.Single(f => f.Label == "Bestanden ab").Value);
-        // applicants are never locked out of pages
+        // applicants never locked
         Assert.Null(facts.Single(f => f.Label == "Gesperrt im Test").Value);
     }
 

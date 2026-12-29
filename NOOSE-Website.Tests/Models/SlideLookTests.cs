@@ -33,7 +33,6 @@ public sealed class SlideLookTests
         Assert.Equal((4.2, 1), (little.Body, little.Columns));
         Assert.Equal(2, much.Columns);
         Assert.InRange(much.Body, 1, SlideLook.Comfortable);
-        // beside a picture there is no second column
         Assert.Equal(1, SlideLook.Of(Slide(SlideLayout.TextImageLeft, "Funk", Paragraphs(9, 200))).Columns);
     }
 
@@ -61,7 +60,7 @@ public sealed class SlideLookTests
         Assert.Null(SlideLook.Chapter(deck, 9));
     }
 
-    // stored as numbers, so the old ones never move
+    // numbers are stored
     [Fact]
     public void The_layouts_keep_their_numbers_and_every_one_has_a_name()
     {

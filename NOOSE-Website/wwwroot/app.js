@@ -10,11 +10,9 @@ export function registerCommandPalette(dotnetRef) {
             dotnetRef.invokeMethodAsync('Open');
             return;
         }
-        // not under an open dialog
         if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)
             && !document.querySelector('.mud-dialog, dialog[open]')) {
             e.preventDefault();
-            // the search page, or its field when it is open already
             const field = document.querySelector('[data-suchfeld]');
             if (field) { field.focus(); } else { dotnetRef.invokeMethodAsync('OpenSearch'); }
         }
@@ -43,7 +41,6 @@ export function openSearch(dialog) {
     input.focus();
 }
 
-// runs while the dialog is open
 async function turnGlobe(dialog) {
     const canvas = dialog.querySelector('canvas');
     if (!canvas) { return; }
@@ -60,13 +57,12 @@ export function showActiveHit(dialog) {
     requestAnimationFrame(() => dialog?.querySelector('a.an')?.scrollIntoView({ block: 'nearest' }));
 }
 
-// scrolls an element into view (smooth, below the fixed app bar via scroll-margin)
 export function scrollToElement(element) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.nr.calm');
     element?.scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' });
 }
 
-// keyboard shortcuts; the browser only recognises the sequence, C# decides what it means
+// C# decides meaning
 let shortcutHandler = null;
 let chordTimer = null;
 

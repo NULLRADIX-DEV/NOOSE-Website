@@ -1,4 +1,3 @@
-@* What a partner unit may see of the released records; the page picks the agency. *@
 @inherits SettingsSection
 @inject IPartnerUnitService Units
 
@@ -78,7 +77,7 @@ else
                 StateHasChanged();
             });
 
-    // null entry = "sees all" → every box checked (starting point when the admin enables restriction)
+    // null sees all
     private void BuildState(PartnerUnitVisibility? entry)
     {
         _typeChecked = new();

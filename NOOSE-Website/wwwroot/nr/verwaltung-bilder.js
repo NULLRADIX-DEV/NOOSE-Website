@@ -1,10 +1,8 @@
-// The pictures of the Administration: pigeonholes with what waits, a scale, the dome of the parliament. A point is [x, y, brightness, size].
 import { clamp, mix } from './linien.js';
 
 const TAU = Math.PI * 2;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const smooth = v => { const t = clamp(v, 0, 1); return t * t * (3 - 2 * t); };
-// phones have no short version below the picture
 const room = (w, h) => h < 420 ? { l: 20, r: w - 20, t: 18, b: h - 20, low: true } : { l: 60, r: w - 60, t: 90, b: h - 140, low: false };
 const line = (out, [ax, ay], [bx, by], count, light, size = 1.5) => {
     for (let i = 0; i < count; i++) {
@@ -20,7 +18,7 @@ const frame = (out, x, y, wide, high, count, light, size) => {
     line(out, [x + wide, y], [x + wide, y + high], down, light, size);
 };
 
-/* ---------- a shelf of holes, one per section, a sheet for each open item ---------- */
+/* ---------- shelf of holes ---------- */
 export function faecher({ zahlen, current = -1 }) {
     const SHEETS = 9;
     const count = Math.max(1, zahlen.length);
@@ -42,7 +40,6 @@ export function faecher({ zahlen, current = -1 }) {
                 const [x, y] = [p.x + (k % p.columns) * p.wide, p.y + Math.floor(k / p.columns) * p.high];
                 const on = k === current;
                 frame(out, x, y, p.wide, p.high, wood * 0.62, on ? 1 : 0.42, on ? 1.9 : 1.5);
-                // the back of the hole
                 const inset = p.wide * 0.09;
                 frame(out, x + inset, y + inset * 0.6, p.wide - 2 * inset, p.high - 1.5 * inset, wood * 0.3, on ? 0.4 : 0.18, 1.4);
                 for (let s = 0; s < Math.min(zahlen[k] ?? 0, SHEETS); s++) {
@@ -60,7 +57,7 @@ export function faecher({ zahlen, current = -1 }) {
     }, 'faecher', []];
 }
 
-/* ---------- the scale: it swings while a proceeding runs ---------- */
+/* ---------- the scale ---------- */
 export function waage({ stand }) {
     const lean = { ruht: 0, leicht: -0.24, schwer: 0.24 }[stand];
     return [{
@@ -72,7 +69,6 @@ export function waage({ stand }) {
             const arm = high * 0.42;
             const tilt = lean ?? Math.sin(t * 0.8 + 0.7) * 0.17;
             const out = [];
-            // post, foot and knob
             for (const side of [-1, 1]) line(out, [cx + side * high * 0.012, top], [cx + side * high * 0.02, foot - high * 0.06], 320, 0.8, 1.7);
             for (const [y, wide, light] of [[foot - high * 0.06, 0.1, 0.7], [foot - high * 0.03, 0.17, 0.85], [foot, 0.24, 1]])
                 line(out, [cx - high * wide, y], [cx + high * wide, y], Math.round(high * wide * 2), light, 1.9);
@@ -92,7 +88,6 @@ export function waage({ stand }) {
                     out.push([px + Math.cos(angle) * wide * deep, py + Math.sin(angle) * wide * 0.42 * deep, 0.3 + 0.5 * deep, 1.5]);
                 }
             });
-            // the weight that decided it, a heavy stone or a feather
             if (stand === 'schwer') {
                 const [x, y] = ends[1];
                 const r = high * 0.075;
@@ -115,7 +110,7 @@ export function waage({ stand }) {
     }, 'waage', []];
 }
 
-/* ---------- the parliament: its columns fill up while the time for an answer runs out ---------- */
+/* ---------- the parliament ---------- */
 export function kuppel({ anteil, fertig }) {
     const COLUMNS = 8;
     const share = clamp(anteil / 100, 0, 1);
@@ -132,7 +127,6 @@ export function kuppel({ anteil, fertig }) {
             const [ground, roof] = [foot - wide * 0.075, foot - wide * 0.33];
             for (let k = 0; k < COLUMNS; k++) {
                 const x = cx + wide * 0.4 * (k / (COLUMNS - 1) * 2 - 1);
-                // one after the other from the left
                 const full = smooth(share * COLUMNS - k);
                 for (const edge of [-1, -0.35, 0.35, 1]) line(out, [x + edge * wide * 0.016, ground], [x + edge * wide * 0.014, roof], 44, 0.34, 1.4);
                 for (let i = 0, count = Math.round(140 * full); i < count; i++)
@@ -140,7 +134,6 @@ export function kuppel({ anteil, fertig }) {
                 line(out, [x - wide * 0.026, roof], [x + wide * 0.026, roof], 26, 0.8, 1.7);
                 line(out, [x - wide * 0.026, ground], [x + wide * 0.026, ground], 26, 0.8, 1.7);
             }
-            // beam above the columns
             for (const [y, light] of [[roof - wide * 0.012, 0.95], [roof - wide * 0.05, 0.6], [roof - wide * 0.062, 0.95]])
                 line(out, [cx - wide * 0.45, y], [cx + wide * 0.45, y], 300, light, 1.7);
             // drum with windows
@@ -148,7 +141,6 @@ export function kuppel({ anteil, fertig }) {
             for (const side of [-1, 1]) line(out, [cx + side * wide * 0.25, drum], [cx + side * wide * 0.25, top], 60, 0.7, 1.6);
             for (let k = 0; k < 9; k++) line(out, [cx + (k - 4) * wide * 0.052, drum - wide * 0.012], [cx + (k - 4) * wide * 0.052, top + wide * 0.012], 30, 0.7, 2);
             line(out, [cx - wide * 0.27, top], [cx + wide * 0.27, top], 280, 0.95, 1.8);
-            // the dome turns slowly
             const [r, rise] = [wide * 0.24, wide * 0.25];
             for (let k = 0; k < 14; k++) {
                 const turn = Math.cos(TAU * k / 28 + (t * 0.05) % (TAU / 28));

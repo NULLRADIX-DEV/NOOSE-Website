@@ -1,4 +1,3 @@
-@* What happened to the records, newest first; the drawing is the thread of the period with a knot per span. *@
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Navigation.Shell
@@ -42,7 +41,7 @@ else
             {
                 <button class="knopf zwei" type="button" @onclick="() => list.ApplyViewAsync(With(list, null))">Ganze Zeit zeigen</button>
             }
-            @* a knot of the drawing clicks one of these *@
+            @* drawing clicks these *@
             <span hidden>
                 @if (_state is { } shown)
                 {
@@ -95,7 +94,7 @@ else
         _state = state;
         _stock = ChronicleViews.Stock(state.Density, LastSeenUtc?.ToLocalTime());
         await InvokeAsync(StateHasChanged);
-        // rows load after the first interactive render only, so a prerender never stamps
+        // prerender never stamps
         if (!_opened)
         {
             _opened = true;

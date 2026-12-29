@@ -90,7 +90,7 @@ public sealed class LibraryRulesTests
         Assert.Equal("/dateien/bibliothek/b?inline=true", picture.Picture);
         Assert.Null(paper.Picture);
         Assert.Equal("/dateien/bibliothek/p", paper.Href);
-        // a look at the file is on record, so pointing at a row must not load it
+        // file views logged
         Assert.All(new[] { picture, paper }, row => Assert.DoesNotContain("/dateien/", row.Scene.ToAttribute(), StringComparison.Ordinal));
     }
 

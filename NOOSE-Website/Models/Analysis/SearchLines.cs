@@ -42,7 +42,6 @@ public sealed record SearchLine(string Id, SearchHit Hit, string Kind, string Te
             new PreviewView(said ?? record?.Summary, Href is null ? "Dieser Eintrag hat keine eigene Seite." : record?.Urgent,
                 [("Aktenzeichen", Hit.CaseNumber), ("Gruppe", record?.Group ?? string.Empty), ("Wann", When ?? string.Empty), ("Von", Hit.Actor ?? string.Empty)]))
         {
-            // the row has it
             Short = said is null ? null : string.Empty,
         };
     }

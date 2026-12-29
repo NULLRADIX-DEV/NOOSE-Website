@@ -79,7 +79,7 @@ public static class TaskforceEditRules
     private static bool Changed(TaskforceField field, TaskforceInput a, TaskforceInput b)
         => !string.Equals(Of(field, a), Of(field, b), StringComparison.Ordinal);
 
-    // line endings differ between browser and store
+    // CRLF from browser
     private static string Text(string? text) => (text ?? string.Empty).ReplaceLineEndings("\n").Trim();
 
     private static void Take(TaskforceField field, TaskforceInput target, TaskforceInput source)

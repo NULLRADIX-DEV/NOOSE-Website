@@ -56,7 +56,6 @@
 
     private sealed record Note(Comment K, IReadOnlyList<MentionSegment> Segments);
 
-    // the sheet keeps the composer's draft key
     private async Task WriteAsync()
     {
         var parameters = new DialogParameters<NoteSheet>
@@ -72,7 +71,7 @@
         }
     }
 
-    // one field for both forms, so its draft is dropped in one place
+    // one draft key
     private RenderFragment EditField => __builder =>
     {
         <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"

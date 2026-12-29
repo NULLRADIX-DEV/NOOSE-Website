@@ -1,23 +1,19 @@
-// The library: a bookcase of dots whose books are the links of the page, and the flight that opens one of them.
-// The picture lies behind the page and takes every place from it, so text, links and keys stay those of the page.
 import { TAU, VOID, clamp, soft, product, DOTS, FACES, build } from './karte.js';
 import { shelve, bookcase, scales, volume, flying, opened, SHEETS, sheetGap } from './regal-form.js';
 import { reader } from './buch.js';
 
 const LETTERS = '"Roboto Flex", system-ui, sans-serif';
-// the paper, as --blatt in the style sheet, and the cloth of the cover
+// mirrors --blatt
 const PAPER = [27 / 255, 27 / 255, 29 / 255];
 const CLOTH = 0.03;
-// seconds from the board to the first page, and back
 const [OUT, SHORT, HOME] = [1.15, 0.6, 0.55];
-// the moment the cover starts to open; before it the page may still be on its way
 const COVER = 0.56;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const part = (t, from, to) => clamp((t - from) / (to - from), 0, 1);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// turned about the upright axis, then tilted, then put in its place; the size comes first
+// scale applies first
 const posed = (x, y, z, turn = 0, tilt = 0, roll = 0, sx = 1, sy = sx, sz = sx) => {
     const [cy, si, ct, st, cr, sr] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.sin(roll)];
     const about = (a, b, c) => {
@@ -28,7 +24,6 @@ const posed = (x, y, z, turn = 0, tilt = 0, roll = 0, sx = 1, sy = sx, sz = sx) 
     const [u, v, w] = [about(sx, 0, 0), about(0, sy, 0), about(0, 0, sz)];
     return new Float32Array([...u, 0, ...v, 0, ...w, 0, x, y, z, 1]);
 };
-// a face of one by one between two directions
 const pane = ([x, y, z], [ux, uy, uz], [vx, vy, vz]) => new Float32Array([ux, uy, uz, 0, vx, vy, vz, 0, 0, 0, 0, 0, x, y, z, 1]);
 
 /** The library of the page: shelf, flight and the open book. */
@@ -41,16 +36,12 @@ export function library({ root, main, calm, phone }) {
     let [canvas, gl, ink, sheet, quad] = [null, null, null, null, null];
     let [width, height, density] = [0, 0, 1];
     let [request, last, slow] = [0, 0, 0];
-    // the shelf on show: its element, its places, its buffer
     let [box, plan, shelf, told] = [null, null, null, ''];
     let near = null;
     let hits = null;
-    // the book in the air: what flies, from where, which way, how far
     let flight = null;
-    // the open book: dots, and whether the page moved below them
     let [rest, fresh, known] = [null, false, ''];
     let glow = 0;
-    // the shelf remembers which book was out
     let outside = null;
     let broken = false;
 
@@ -84,7 +75,6 @@ export function library({ root, main, calm, phone }) {
         gl.bindBuffer(gl.ARRAY_BUFFER, quad);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 0.5, -0.5, 1, 0, -0.5, 0.5, 0, 1, -0.5, 0.5, 0, 1, 0.5, -0.5, 1, 0, 0.5, 0.5, 1, 1]), gl.STATIC_DRAW);
     }
-    // several drawings in one buffer, each by its first dot and its count
     function store(parts) {
         const all = new Float32Array(Object.values(parts).reduce((sum, data) => sum + data.length, 0));
         const places = {};
@@ -128,7 +118,6 @@ export function library({ root, main, calm, phone }) {
         do { g.font = `${weight} ${px}px ${LETTERS}`; px -= 1; } while (px >= to && g.measureText(text).width > room);
         return px + 1;
     };
-    // a spine: the short name along it, as large as it fits
     function spineText(g, { t, h, key }) {
         const [top, foot] = [h * 0.238, h * 0.765];
         const px = size(g, key, foot - top, Math.min(64, t * 0.62), 10, 720);
@@ -140,7 +129,6 @@ export function library({ root, main, calm, phone }) {
         g.fillText(cut(g, key, foot - top), 0, px * 0.05);
         g.restore();
     }
-    // every spine has its own field in one picture
     function lettered(places) {
         const most = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
         let scale = density * 1.5;
@@ -199,7 +187,7 @@ export function library({ root, main, calm, phone }) {
         return picture(canvas);
     }
 
-    /* ---------- the shelf of the page ---------- */
+    /* ---------- shelf ---------- */
     const links = () => box ? [...box.querySelectorAll('a[data-buch]')] : [];
     function furnish(force) {
         const rows = links();
@@ -224,28 +212,26 @@ export function library({ root, main, calm, phone }) {
         shelf.corners = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, shelf.corners);
         gl.bufferData(gl.ARRAY_BUFFER, text.corners, gl.STATIC_DRAW);
-        // the links lie where their books stand
         rows.forEach((a, i) => {
             const b = plan.books[i];
             Object.assign(a.style, { left: `${b.x - b.t / 2}px`, top: `${b.y - b.h}px`, width: `${b.t}px`, height: `${b.h}px` });
         });
         box.setAttribute('data-da', '');
     }
-    // a shelf that has left the page is drawn where it stood
     let stood = [0, 0];
     const origin = () => {
         if (box?.isConnected) { const r = box.getBoundingClientRect(); stood = [r.left, r.top]; }
         return stood;
     };
 
-    /* ---------- the plate below the case ---------- */
+    /* ---------- plate ---------- */
     let said = '';
     function describe() {
         const plate = main.querySelector('.regal-schild');
         if (!plate) return;
         const link = near && links().find(a => a.dataset.buch === near);
         const now = link && !flight ? `${near} ${plate.parentElement.clientWidth} ${link.textContent}` : '';
-        // written once, else the page would see a change and ask again
+        // avoid mutation loop
         if (said === now) return;
         said = now;
         plate.toggleAttribute('data-an', !!now);
@@ -275,7 +261,6 @@ export function library({ root, main, calm, phone }) {
     }
 
     /* ---------- the flight ---------- */
-    // where the open book lies, or will lie once its page is here
     let lastPage = null;
     function goal() {
         const at = book.rect();
@@ -290,7 +275,6 @@ export function library({ root, main, calm, phone }) {
         const page = pages === 2 ? Math.min(640, (r - l) / 2 - 24) : Math.min(640, r - l - 12);
         return { x: (l + r) / 2, y: (top + foot) / 2, page, high: foot - top, pages, margin: 14 };
     }
-    // takes a book from its place, or lets a book of the open page open where it lies
     function fly(from, { way, key, name }) {
         const to = goal();
         const wide = to.page + to.margin;
@@ -325,7 +309,6 @@ export function library({ root, main, calm, phone }) {
         return true;
     }
 
-    // the whole movement as a function of one number, so it runs both ways and stops anywhere
     function pose(u) {
         const { from, t, wide, high, to } = flight;
         const [ox, oy] = origin();
@@ -335,7 +318,6 @@ export function library({ root, main, calm, phone }) {
         const open = soft(part(u, COVER, 0.98));
         const shift = soft(part(u, COVER - 0.03, 0.94));
         const arc = Math.sin(Math.PI * part(u, 0.12, 0.74));
-        // a page alone lies in the middle, two pages open around their fold
         const fold = to.pages === 2 ? to.x - wide / 2 * (1 - shift) : to.x - to.page / 2;
         const start = from ? [ox + from.x, oy + from.y - from.h / 2] : [fold, to.y + 40];
         const small = from ? [from.t / t, from.h / high, plan ? plan.deep / wide : 0.4] : [1, 1, 1];
@@ -355,7 +337,6 @@ export function library({ root, main, calm, phone }) {
     /* ---------- a picture ---------- */
     let view = null;
     function look() {
-        // a window into the case: what lies at z = 0 keeps its pixel wherever the eye goes
         const far = flight ? 1500 : Math.max(900, height * 1.25);
         const [ex, ey] = [width / 2, box && plan ? origin()[1] + plan.start + plan.high * 0.42 : height / 2];
         const [a, b] = [1.069, -0.2069];
@@ -379,14 +360,12 @@ export function library({ root, main, calm, phone }) {
         if (flight) {
             moving = true;
             const { way, out } = flight;
-            // the page may come out a little different from what was guessed
             const aim = goal();
             const near1 = flight.at > 0.9 ? 1 : 1 - Math.exp(-14 * dt);
             for (const key of ['x', 'y', 'page', 'high']) flight.to[key] = lerp(flight.to[key], aim[key], near1);
             flight.to.pages = aim.pages;
             const speed = way === 'flug' ? 1 / OUT : way === 'kurz' ? 0.5 / SHORT : -0.97 / HOME;
             flight.at += dt * speed * (flight.hurry ? 6 : 1);
-            // the cover stays closed until its page is there
             if (out && !book.ready && flight.at > COVER) {
                 flight.at = COVER;
                 flight.wait = (flight.wait ?? 0) + dt;
@@ -444,7 +423,7 @@ export function library({ root, main, calm, phone }) {
         };
         const lit = v => VOID.map(c => c + v);
 
-        /* the case with its books */
+        /* case with books */
         if (shelf && plan) {
             const [ox, oy] = origin();
             const here = posed(ox, oy, 0);
@@ -491,16 +470,14 @@ export function library({ root, main, calm, phone }) {
             gl.depthMask(true);
         }
 
-        /* the open book below its page */
+        /* open book */
         const there = book.rect();
-        // once it has left its place a book hides behind nothing
         if (at?.free) gl.clear(gl.DEPTH_BUFFER_BIT);
         if (rest && there) {
             const light = at ? at.dust : 1;
             const here = posed(there.x, there.y, 0);
             gl.depthMask(false);
             const lies = !at || light > 0.98;
-            // some paper always lies on both sides, so the pages rest on the cover
             const [read, two] = [book.share(), there.pages === 2];
             const sheets = share => 3 + Math.round(share * (SHEETS - 3));
             const [left, right] = [sheets(read), sheets(1 - read)];
@@ -524,7 +501,7 @@ export function library({ root, main, calm, phone }) {
             gl.depthMask(true);
         }
 
-        /* the book in the air */
+        /* flying book */
         if (at) {
             const { body, t, wide, high } = flight;
             const { book: frame, open, light } = at;
@@ -537,13 +514,11 @@ export function library({ root, main, calm, phone }) {
             const dark = lit(CLOTH);
             wall(own(pane([0, 0, 0], [t, 0, 0], [0, high, 0])), lit(0.05), light);
             wall(own(pane([-t / 2, 0, -wide / 2], [0, 0, wide], [0, high, 0])), dark, light);
-            // the pages between the covers
             const inner = [t - 6, high - 18, wide - 9];
             wall(own(pane([t / 2 - 3, 0, -inner[2] / 2], [0, 0, inner[2]], [0, inner[1], 0])), PAPER, light);
             wall(own(pane([0, 0, -inner[2]], [inner[0], 0, 0], [0, inner[1], 0])), PAPER, light);
             for (const y of [-inner[1] / 2, inner[1] / 2]) wall(own(pane([0, y, -inner[2] / 2], [inner[0], 0, 0], [0, 0, inner[2]])), PAPER, light);
             wall(product(front, pane([wide / 2, 0, 0], [wide, 0, 0], [0, high, 0])), dark, light);
-            // leaves follow the cover, each a little later
             const leaves = [0.16, 0.3, 0.44].map(late => soft(part(open, late, late + 0.5)));
             const sheets = leaves.map((turned, i) => hinge(turned * Math.PI * 0.985, t / 2 - 1.2 - i * 0.8));
             if (open > 0) sheets.forEach((m, i) => { if (leaves[i] > 0) wall(product(m, pane([(wide - 9) / 2, 0, 0], [wide - 9, 0, 0], [0, high - 18, 0])), PAPER, light); });
@@ -586,14 +561,13 @@ export function library({ root, main, calm, phone }) {
         fit();
         if (!width) return;
         const passed = last ? now - last : 1000 / 60;
-        // a weak card gets fewer pixels
         slow = passed > 26 && passed < 400 ? slow + 1 : Math.max(0, slow - 1);
         if (slow > 24 && density > 1) { slow = 0; size1(); }
         const moving = advance(Math.min(0.05, passed / 1000));
         if (!canvas) return;
         if (fresh) { fresh = false; bind(); }
         paint();
-        // tells a test that the picture stands
+        // test hook
         canvas.toggleAttribute('data-ruht', !moving);
         if (moving) {
             last = now;
@@ -613,13 +587,12 @@ export function library({ root, main, calm, phone }) {
         fresh = true;
     }
 
-    /* ---------- what the page says ---------- */
+    /* ---------- page state ---------- */
     function read() {
         const nextBox = main.querySelector('.regal');
         const nextBook = main.querySelector('.buch');
         if (!nextBox && !nextBook) {
             book.read(null);
-            // a book in the air waits for its page
             if (flight?.out) return true;
             return leave();
         }
@@ -650,7 +623,6 @@ export function library({ root, main, calm, phone }) {
                     for (const b of plan.books) b.light = 0;
                     glow = 0;
                 }
-                // back at the book one came from
                 if (from) links().find(a => a.dataset.buch === from)?.focus({ preventScroll: true });
             }
             describe();
@@ -669,14 +641,13 @@ export function library({ root, main, calm, phone }) {
         return true;
     }
 
-    /* ---------- hand and keys on the shelf ---------- */
+    /* ---------- shelf input ---------- */
     const bookOf = target => target instanceof Element ? target.closest('.regal a[data-buch]') : null;
     on(main, 'pointerover', event => { if (event.pointerType !== 'touch') { const a = bookOf(event.target); if (a) point(a.dataset.buch); } });
-    // between two books the last one stays; it goes back once the hand has left the case
     on(main, 'pointerout', event => { if (event.pointerType !== 'touch' && box?.contains(event.target) && !box.contains(event.relatedTarget)) point(null); });
     on(main, 'focusin', event => { const a = bookOf(event.target); if (a?.matches(':focus-visible')) point(a.dataset.buch); });
     on(main, 'focusout', event => { if (bookOf(event.target) && !bookOf(event.relatedTarget)) point(null); });
-    // the link itself opens the page; the book leaves its place meanwhile
+    // link still navigates
     on(main, 'click', event => {
         const a = bookOf(event.target);
         if (!a || !plan || still() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
@@ -684,7 +655,7 @@ export function library({ root, main, calm, phone }) {
         const place = plan.books.find(b => b.key === a.dataset.buch);
         if (place) fly(place, { way: 'flug', key: place.key, name: place.name });
     });
-    // whatever one does during the flight ends it
+    // skips opening click
     let begun = 0;
     on(window, 'click', event => {
         if (!flight?.out || event.timeStamp - begun < 30) return;

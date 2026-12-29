@@ -1,5 +1,3 @@
-@* A section of the public questions, new or changed. *@
-
 <FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)">
     <label class="zeig" for="fr-titel">Titel</label>
     <input class="feld" id="fr-titel" autocomplete="off" maxlength="@PublicFaqRules.MaxTitle" @bind="_title" @bind:event="oninput" />

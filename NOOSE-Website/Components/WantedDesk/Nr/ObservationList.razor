@@ -1,4 +1,3 @@
-@* Every observation of every person the viewer may open; a row opens the entry. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Models.WantedDesk
 @using NOOSE_Website.Navigation.Shell
@@ -32,7 +31,6 @@ else
     private MemoryListKind<ObservationDisplay, NoFilter>? _kind;
     private readonly Dictionary<string, string?> _words = new(StringComparer.Ordinal);
     private string? _opened;
-    // a change draws the list anew
     private int _round;
 
     protected override async Task OnInitializedAsync()
@@ -79,7 +77,6 @@ else
             return;
         }
         _opened = Entry;
-        // only what the list returned
         var display = _rows.FirstOrDefault(r => r.Obs.Id == Entry);
         var modified = display is not null && await ObservationDetailDialog.ShowAsync(DialogService, display, User, showToRecord: true);
         Nav.NavigateTo(WantedPages.Of(WantedPages.Observations), replace: true);

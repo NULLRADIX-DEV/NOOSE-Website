@@ -70,15 +70,14 @@ public static partial class RegulationTextSearch
     public static string FoldedText(RegulationParagraphRow paragraph)
         => Fold(HtmlCleanup.PlainText(InlineTag().Replace(paragraph.ShownHtml ?? string.Empty, string.Empty)));
 
-    // words around a hit
     private const int SnippetBefore = 50;
     private const int SnippetLength = 170;
 
-    /// <summary>The words around the first hit in the shown wording; its start where only heading or section matched.</summary>
+    /// <summary>Words around the first hit in the shown wording, or its start if only the heading matched.</summary>
     public static string Snippet(RegulationParagraphRow paragraph, IReadOnlyList<string> terms)
     {
         var text = MentionParser.Strip(HtmlCleanup.PlainText(InlineTag().Replace(paragraph.ShownHtml ?? string.Empty, string.Empty)));
-        // one letter may fold to two, so every folded sign remembers where it came from
+        // folding may expand
         var folded = new StringBuilder(text.Length);
         var from = new List<int>(text.Length);
         for (var i = 0; i < text.Length; i++)
@@ -92,7 +91,6 @@ public static partial class RegulationTextSearch
         var words = folded.ToString();
         var first = terms.Select(t => words.IndexOf(t, StringComparison.Ordinal)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
         var start = first < 0 ? 0 : Math.Max(0, from[first] - SnippetBefore);
-        // whole words at both ends
         if (start > 0 && text.IndexOf(' ', start) is var gap && gap >= 0 && gap < from[first])
         {
             start = gap + 1;

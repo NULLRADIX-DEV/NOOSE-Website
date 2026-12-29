@@ -4,7 +4,7 @@ using NOOSE_Website.Services.Public;
 namespace NOOSE_Website.Components.Setup.Nr;
 
 /// <summary>One public module while it is edited.</summary>
-/// <remarks>Display values come from the catalog, edit values from the stored row; mixing them would turn a default into a stored override on the first save.</remarks>
+/// <remarks>Defaults stay out of the edit values, else the first save stores them as overrides.</remarks>
 public sealed record PublicModuleRow(string DefaultLabel, string DefaultOfflineText, string Description, string? NavRoute, PublicModuleGroup Group, bool Available, PublicModuleInput Input)
 {
     public string Label => string.IsNullOrWhiteSpace(Input.LabelOverride) ? DefaultLabel : Input.LabelOverride;

@@ -1,17 +1,14 @@
-// The pictures of the leadership pages: a glass that runs out, a bin with its sheets, balls that pile up, an evening without work. A point is [x, y, brightness, size].
 import { clamp, mix } from './linien.js';
 
 const TAU = Math.PI * 2;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-// the short version stands below the picture, phones have none
 const room = (w, h) => h < 420 ? { l: 20, r: w - 20, t: 26, b: h - 26, low: true } : { l: 44, r: w - 48, t: 84, b: h - 150, low: false };
 const line = ([ax, ay], [bx, by], count, light, spread = 0, size = 1.5) => Array.from({ length: count }, (_, i) => {
     const f = count < 2 ? 0 : i / (count - 1);
     return [mix(ax, bx, f) + (noise(i + ax) - 0.5) * spread, mix(ay, by, f) + (noise(i + by) - 0.5) * spread, light, size];
 });
 
-/* ---------- the time someone waits: sand runs from above to below ---------- */
-// anteil: percent of the time an answer may take
+/* ---------- waiting time ---------- */
 export function sanduhr({ anteil }) {
     const gone = clamp(anteil / 100, 0, 1);
     const form = (w, h) => {
@@ -19,9 +16,7 @@ export function sanduhr({ anteil }) {
         const high = Math.min((box.b - box.t) / 2, box.low ? 116 : 215);
         return { x: w / 2, y: (box.t + box.b) / 2, high, wide: high * 0.62 };
     };
-    // half the width of the glass, u from the neck (0) to the end (1)
     const half = (f, u) => f.wide * (0.05 + 0.95 * Math.sin(Math.min(1, u * 1.12) * Math.PI / 2) ** 1.5);
-    // filled part of one half: area grows with the height
     const level = share => Math.pow(clamp(share, 0, 1), 0.55);
     return [{
         kind: 'statistik', current: -1, lebendig: gone < 1,
@@ -39,14 +34,12 @@ export function sanduhr({ anteil }) {
                     ...line([f.x - f.wide * 1.12, end + side * 7], [f.x + f.wide * 1.12, end + side * 7], 200, 0.5, 2, 1.6));
             }
             const [above, below] = [level(1 - gone) * 0.86, level(gone) * 0.8];
-            // what is left, its surface sinks in the middle
             for (let i = 0, count = Math.round(2000 * (1 - gone)); i < count; i++) {
                 const u = above * Math.sqrt(noise(i * 3 + 1));
                 const across = (noise(i * 3 + 2) - 0.5) * 2;
                 const dip = 0.1 * (1 - Math.abs(across)) * (u / Math.max(0.01, above)) ** 6;
                 out.push([f.x + across * half(f, u) * 0.93, f.y - (u - dip * above) * f.high, 0.5 + 0.4 * noise(i + 9), 1.6]);
             }
-            // what has run, a heap with a point
             for (let i = 0, count = Math.round(2300 * gone); i < count; i++) {
                 const across = (noise(i * 5 + 3) - 0.5) * 2;
                 const top = below * (1 - 0.42 * Math.abs(across));
@@ -63,7 +56,7 @@ export function sanduhr({ anteil }) {
     }, 'sanduhr', []];
 }
 
-/* ---------- the bin: a sheet per record, the one pointed at flies out ---------- */
+/* ---------- bin ---------- */
 export function blattkorb({ blaetter, current = -1 }) {
     const form = (w, h) => {
         const box = room(w, h);
@@ -71,7 +64,6 @@ export function blattkorb({ blaetter, current = -1 }) {
         return { x: w / 2, t: box.b - high, b: box.b, high, wide: high * 0.46, roof: box.t };
     };
     const across = (f, u) => f.wide * mix(0.78, 1, u);
-    // a sheet as a turned rectangle with lines of text
     function sheet(out, x, y, s, turn, light, count) {
         const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
         const put = (px, py, b, size) => out.push([x + (px * cos - py * sin) * s, y + (px * sin + py * cos) * s, b, size]);
@@ -88,7 +80,6 @@ export function blattkorb({ blaetter, current = -1 }) {
         punkte(w, h, t = 0) {
             const f = form(w, h);
             const out = [];
-            // the wire of the basket
             for (let k = 0; k <= 12; k++) for (let i = 0; i < 74; i++) {
                 const u = i / 73;
                 const far = across(f, 1 - u);
@@ -118,8 +109,7 @@ export function blattkorb({ blaetter, current = -1 }) {
     }, 'blattkorb', []];
 }
 
-/* ---------- what waits: a ball per reminder, piled up by the time it is late ---------- */
-// baender: name and number per span, the longest wait last
+/* ---------- reminders ---------- */
 export function rueckstand({ baender, current = -1 }) {
     const FULL = 72;
     const most = Math.max(1, ...baender.map(b => b[1]));
@@ -131,12 +121,10 @@ export function rueckstand({ baender, current = -1 }) {
         const wide = (box.r - box.l) / baender.length;
         const ground = box.b - (box.low ? 62 : 20);
         const high = ground - box.t;
-        // the largest balls that still fit
         const across = clamp(Math.ceil(Math.sqrt(Math.max(...balls, 1) * wide * 0.84 / high)), 1, 12);
         const r = wide * 0.84 / across / 2;
         return { wide, ground, across, r, x: k => box.l + wide * (k + 0.5) };
     };
-    // rows shift by half a ball, each lies in the gap below
     const place = (p, k, i) => {
         const [row, left] = [Math.floor(i / p.across), i % p.across];
         const last = row === Math.floor((balls[k] - 1) / p.across) ? (balls[k] - 1) % p.across + 1 : p.across;
@@ -149,7 +137,6 @@ export function rueckstand({ baender, current = -1 }) {
             const p = plan(w, h);
             const out = [];
             baender.forEach((_, k) => {
-                // the longer it waits, the brighter
                 const light = current < 0 ? mix(0.34, 1, k / Math.max(1, baender.length - 1)) : k === current ? 1 : 0.24;
                 out.push(...line([p.x(k) - p.wide * 0.42, p.ground + 4], [p.x(k) + p.wide * 0.42, p.ground + 4], Math.round(p.wide * 0.9), light * 0.6, 0, 1.4));
                 for (let i = 0; i < balls[k]; i++) {
@@ -172,7 +159,7 @@ export function rueckstand({ baender, current = -1 }) {
     }, 'rueckstand', [...baender.map(([, count]) => ({ side: 'u wert', value: String(count), text: '' })), ...baender.map(([text]) => ({ side: 'u grau', text })), { side: 'u', text: 'überfällig' }]];
 }
 
-/* ---------- nothing to decide: the sun over the sea, a palm, slow waves ---------- */
+/* ---------- nothing to decide ---------- */
 export function feierabend() {
     const form = (w, h) => {
         const box = room(w, h);
@@ -184,7 +171,6 @@ export function feierabend() {
         punkte(w, h, t = 0) {
             const { box, sea, x, r } = form(w, h);
             const out = [];
-            // half a sun behind the line, cut by thin clouds
             for (let i = 0; i < 2300; i++) {
                 const angle = Math.PI * noise(i * 2 + 1);
                 const far = r * Math.sqrt(noise(i * 2 + 2));
@@ -207,7 +193,6 @@ export function feierabend() {
                     out.push([px, sea + u * deep + Math.sin(px * 0.028 * (1.5 - u) + t * (0.7 + 0.5 * u) + row * 1.7) * (1.5 + 5 * u), 0.2 + 0.75 * near, 1.5]);
                 }
             }
-            // the palm stands on the left and leans to the light
             const [px, py] = [mix(box.l, box.r, 0.16), box.b - deep * 0.12];
             const tall = (py - box.t) * 0.8;
             const top = [px + tall * 0.2, py - tall];

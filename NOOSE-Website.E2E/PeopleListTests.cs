@@ -14,7 +14,6 @@ public sealed class PeopleListTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToBeVisibleOptions Shown = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 15_000 };
 
-    // every new non-empty text of the list's status line
     private const string Listen = """
         () => {
           window.__said = [];
@@ -78,7 +77,6 @@ public sealed class PeopleListTests(E2EFixture fixture)
         }
     }
 
-    // Enter is pressed while the rows still answer the empty search
     [E2EFact]
     public async Task Enter_right_after_typing_opens_the_searched_record()
     {

@@ -1,5 +1,3 @@
-// The thread: a line, a dot, a colour field. Physics and curves come from thread.js by Edvaniq.
-// The swarm takes its shapes and label spots from here.
 import { AUGE, profile, zusatz } from './gesicht.js';
 import { arc, clamp, curve, mix } from './linien.js';
 
@@ -67,7 +65,7 @@ const things = {
     },
 };
 
-/* ---------- map: rough coast, 0 to 1 ---------- */
+/* ---------- rough coast map ---------- */
 
 const COAST = [[0.4, 0.03], [0.55, 0.02], [0.68, 0.09], [0.76, 0.2], [0.8, 0.33], [0.77, 0.46], [0.8, 0.6], [0.75, 0.73], [0.69, 0.82], [0.66, 0.93], [0.56, 0.985],
     [0.48, 0.93], [0.42, 0.86], [0.31, 0.83], [0.25, 0.74], [0.29, 0.63], [0.21, 0.54], [0.22, 0.41], [0.29, 0.33], [0.27, 0.22], [0.33, 0.12]];
@@ -79,7 +77,6 @@ const onMap = ([x, y], w, h) => {
 
 const spin = ([x, y], angle) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
 
-// figures span about -1 to 1
 function frameOf(w, h) {
     const s = Math.min(w * 0.4, h * 0.5);
     return { s, unit: ([x, y]) => [w * 0.52 + x * s, h * 0.46 + y * s] };
@@ -89,7 +86,7 @@ function figure(points, dot, w, h, color, radius = 0.6, middle = [0, 0]) {
     return { line: even(points.map(unit)), dot: unit(dot), field: [...unit(middle), s * radius], color };
 }
 
-/* ---------- scenes: line, dot, field (x, y, radius), colour ---------- */
+/* ---------- scenes ---------- */
 
 const scenes = {
     profil({ look, color, scale = 1 }, w, h) {
@@ -112,7 +109,6 @@ const scenes = {
         return { line: even(points), dot, field: [w / 2, h * 0.46, s * 0.62], color };
     },
 
-    // ring split by reasons
     ring({ percent, parts, current, color, middle }, w, h, seconds, calm) {
         const size = Math.min(w, h);
         const [cx, cy, radius] = [w / 2, h * 0.47, size * 0.36];
@@ -125,7 +121,6 @@ const scenes = {
             line: even(arc(cx, cy, radius, radius, -Math.PI / 2, angleOf(percent), 200)),
             dot: on(current >= 0 ? ends[current] : percent),
             field: [cx, cy, size * mix(0.14, 0.29, grown)],
-            // from one share to another the grains travel round this centre
             bahn: [cx, cy, angleOf(percent) + TAU / 4],
             color, stiff: true, ring: [cx, cy, radius], count: middle ?? Math.round(percent * grown),
             marks: ends.slice(0, -1).map(on),
@@ -133,7 +128,6 @@ const scenes = {
         };
     },
 
-    // visit each contact and return
     netz({ nodes, current, color }, w, h) {
         const [cx, cy] = [w / 2, h * 0.48];
         const spots = webSpots(nodes, w, h);
@@ -150,7 +144,6 @@ const scenes = {
         };
     },
 
-    // route over the island
     karte({ places, current, color }, w, h) {
         const spots = places.map(place => onMap(place, w, h));
         const points = [[w * 0.12, h * 0.55]];
@@ -166,7 +159,6 @@ const scenes = {
         };
     },
 
-    // path with loop, one knot per entry
     weg({ steps, current, color, forward, done = 0 }, w, h) {
         const size = Math.min(w, h);
         const loop = size * 0.17;
@@ -198,9 +190,7 @@ const scenes = {
         return { line: even([...lead, ...flip]), dot: [cx, cy - high * 0.66], field: [cx, cy, size * 0.31], color };
     },
 
-    // preview: the line frames the picture, upright or wide after it
     vorschau({ bild, papier, turned, marken }, w, h) {
-        // slides keep their own ratio
         const ratio = papier ? 0.75 : bild.folie ? bild.width / bild.height : bild.width >= bild.height ? 1.36 : 0.8;
         const wide = Math.min(w * (bild.folie ? 0.94 : 0.84), h * 0.8 * ratio) / 2;
         const high = wide / ratio;
@@ -217,7 +207,6 @@ const scenes = {
 
     lupe: ({ color }, w, h) => figure([...curve([[-1.0, 0.82], [-0.8, 0.86], [-0.55, 0.68], [-0.27, 0.36]]), ...arc(0.12, -0.08, 0.55, 0.55, Math.PI * 0.73, Math.PI * 2.75, 60)], [0.12, -0.08], w, h, color),
 
-    // the pupil follows the reader
     auge({ color, current }, w, h) {
         const lid = curve([[-1.1, 0.12], [-0.98, 0.08], [-0.55, 0.38], [0, 0.5], [0.55, 0.38], [0.98, 0.02], [0.6, -0.31], [0.28, -0.42], [0, -0.45]]);
         const rest = curve([[0, -0.45], [-0.28, -0.42], [-0.6, -0.31], [-0.94, 0]]);
@@ -251,7 +240,6 @@ const scenes = {
             [0.24, 0.08], [0.38, -0.16], [0.46, 0.08], [0.66, -0.04], [0.92, 0.02], [0.6, 0.3], [-0.2, 0.42], [-0.72, 0.5], [0.1, 0.42], end]), end, w, h, color);
     },
 
-    // arrow back, it returns
     wieder({ color }, w, h) {
         const ring = arc(0, 0, 0.6, 0.6, Math.PI, Math.PI * 2.72, 80);
         const [x, y] = ring[80];
@@ -267,7 +255,6 @@ const scenes = {
         return figure([...curve([[-1.05, 0.55], [-0.85, 0.72], [-0.6, 0.6], turned[0]]), ...turned], turned[turned.length - 1], w, h, color);
     },
 
-    // text rows, the dot reads along
     zeilen({ color, rows, current, knots }, w, h) {
         const gap = 1.1 / Math.max(1, rows - 1);
         const points = [];
@@ -295,7 +282,6 @@ const scenes = {
         return figure([...curve([[-1.15, 0.5], [-1.0, 0.44], [-0.92, 0.58], [-0.82, 0.46], [-0.74, 0.58], [-0.64, 0.46], [-0.56, 0.56], tip]), ...pen], tip, w, h, color);
     },
 
-    // four stairs, dot on the current
     treppe({ color, current }, w, h) {
         const points = [[-1.05, 0.56]];
         const spots = [];
@@ -308,7 +294,6 @@ const scenes = {
         return { ...figure(points, spots[clamp(current, 0, 3)], w, h, color, 0.42, spots[clamp(current, 0, 3)]), spots: spots.map(unit) };
     },
 
-    // one to nine heads, from four on in two rows
     gruppe({ color, heads = 3 }, w, h) {
         const one = (x, k, y = 0.6) => [...curve([[x - 0.42 * k, y], [x - 0.36 * k, y - 0.3 * k], [x - 0.1 * k, y - 0.42 * k]]), ...arc(x, y - 0.72 * k, 0.27 * k, 0.29 * k, Math.PI * 0.64, Math.PI * 2.36, 36),
             ...curve([[x + 0.1 * k, y - 0.42 * k], [x + 0.36 * k, y - 0.3 * k], [x + 0.42 * k, y]])];
@@ -340,7 +325,6 @@ const scenes = {
         const at = spots[current] ?? last;
         const scene = { line: even(curve(spots)), dot: at, field: [...at, Math.min(w, h) * 0.2], color, pins: spots, spots, floor: h * 0.9 };
         if (!leer) return scene;
-        // on to the day it is empty, dot by dot fainter
         const end = [w * 0.88, h * 0.84];
         const ahead = Array.from({ length: 15 }, (_, k) => (k + 1) / 15).map(t => {
             const [x, y, glow] = [mix(last[0], end[0], t), mix(last[1], end[1], t), 0.95 - 0.72 * t];
@@ -349,7 +333,6 @@ const scenes = {
         return { ...scene, spots: [...spots, end], zusatz: ahead };
     },
 
-    // framed poster, photo or printout
     rahmen({ inner, look, color, wide = false }, w, h) {
         const [x, y] = wide ? [0.92, 0.6] : [0.62, 0.86];
         const start = y * 0.62;
@@ -365,7 +348,6 @@ const scenes = {
         return figure([[-1.08, start + 0.08], ...edge, ...content], eye, w, h, color);
     },
 
-    // two records merge, one line
     zwei({ left, right, color }, w, h) {
         const s = Math.min(w * 0.235, h * 0.42);
         const cy = h * 0.44;
@@ -398,7 +380,6 @@ const scenes = {
         return figure(points, [0, 0], w, h, color);
     },
 
-    // one corner per category, further out is better
     netzwert({ color, values, current }, w, h) {
         const spots = values.map((value, i) => {
             const angle = -Math.PI / 2 + TAU * i / values.length;
@@ -430,7 +411,6 @@ function webSpots(count, w, h) {
     });
 }
 
-// label spots, relative to the stage
 export function spots(shape, w, h) {
     const scene = scenes[shape.kind](shape, w, h, 99, true);
     if (shape.kind === 'karte') return shape.places.map(place => onMap(place, w, h));

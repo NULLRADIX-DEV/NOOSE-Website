@@ -3,15 +3,7 @@ using System.Runtime.CompilerServices;
 namespace NOOSE_Website.Tests.Services;
 
 /// <summary>Structural guard that the way of a score is actually shown somewhere.</summary>
-/// <remarks>
-/// The defect this pins is not a crash but a silence: the curve and
-/// <c>IThreatTrendService.GetSparklinesAsync</c> were both built, tested and then referenced by no view at all -
-/// for months, with nothing red. A component nobody renders is indistinguishable from a component that works.
-/// <para>
-/// Removing a curve from one of these views is a decision, not an accident: take the file out of this list and
-/// say why in the commit.
-/// </para>
-/// </remarks>
+/// <remarks>The curve was once built, tested and shown nowhere for months, with nothing red.</remarks>
 public class ScoreTrendWiringTests
 {
     /// <summary>The views that carry a score and therefore owe the reader its direction.</summary>
@@ -34,7 +26,6 @@ public class ScoreTrendWiringTests
             + string.Join(", ", missing.Order(StringComparer.Ordinal)));
     }
 
-    // the stage draws the curve, the preview says it in words
     [Fact]
     public void Every_drawn_curve_is_also_told_in_words()
     {
@@ -44,7 +35,6 @@ public class ScoreTrendWiringTests
         Assert.Contains("Trend(line.Trend)", rows, StringComparison.Ordinal);
     }
 
-    // the rebuilt faction list draws no curve: its preview says the score before in words
     [Fact]
     public void The_faction_list_says_the_direction_in_words()
         => Assert.Contains("vorher {before}", File.ReadAllText(Path.Combine(Root(), "Pages", "Factions", "FactionsList.razor")),

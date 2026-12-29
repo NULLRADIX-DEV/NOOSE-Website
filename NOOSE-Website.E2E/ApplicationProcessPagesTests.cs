@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The process pages, the test builder and the blind correction on the demo data, seen by the demo reader.</summary>
+/// <summary>Process pages, test builder and blind correction on the demo data, seen by the demo reader.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
 {
@@ -31,7 +31,6 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
         return page;
     }
 
-    // pictures for the comparison with the mockup
     private static async Task KeepAsync(IPage page, string name)
     {
         await page.WaitForTimeoutAsync(1500);
@@ -40,7 +39,6 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
     }
 
-    // the questions of a test, every one a sheet of its own
     private static async Task ShowsPoolAsync(IPage page)
     {
         await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Eignungstest Agent", Worded);
@@ -145,7 +143,6 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
         }
     }
 
-    // text, attributes, side list and addresses alike
     private static async Task AssertNamesNobodyAsync(IPage page)
     {
         var markup = await page.EvaluateAsync<string>(

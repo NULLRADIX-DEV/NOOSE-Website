@@ -1,4 +1,3 @@
-@* A month or one week from Monday; on phones weitere.css turns it into a list of its days. Arrow keys walk the days. *@
 @using System.Globalization
 
 @{
@@ -16,11 +15,9 @@
         var place = i;
         var real = Holds(day);
         var today = day == Today;
-        // neighbouring months stand empty
         var items = real ? CalendarItemView.Ordered(Items.Where(item => item.Day == day)).ToList() : [];
         var open = _open.Contains(day);
         var shown = open || items.Count <= Limit ? items.Count : Limit - 1;
-        // where the clock stands between the entries of today
         var mark = today && Now is { } clock ? items.FindIndex(item => item.Tone == CalendarTone.Quiet || item.Time is not { } time || time > clock) : -1;
         <div @key="day.DayNumber" class="tag @(real ? null : "fremd") @(today ? "heute" : null) @(items.Count == 0 ? "leer-tag" : null) @(Today is { } now && day < now ? "vorbei" : null)">
             <b aria-hidden="true">@day.Day</b><span class="nur-handy tagname" aria-hidden="true">@day.ToString("dddd", German)</span><span class="visually-hidden" aria-current="@(today ? "date" : null)">@day.ToString("dddd, d. MMMM", German)</span>
@@ -70,7 +67,6 @@
         ("Sa", "Samstag"), ("So", "Sonntag"),
     ];
 
-    // passing over a line tells nothing yet
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(140);
 
     /// <summary>Any day of the month or week shown.</summary>
@@ -113,7 +109,6 @@
     private readonly HashSet<DateOnly> _open = [];
     private readonly Dictionary<int, ElementReference> _keys = [];
     private ElementReference _sheet;
-    // the one day the tab key reaches
     private DateOnly _at;
     private DateOnly? _focus;
     private DateOnly? _opened;
@@ -150,11 +145,10 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* focus stays where it is */
+            /* focus stays */
         }
     }
 
-    // beside the day, on the side with room
     private static string Side(int place, int count)
         => $"{(place % 7 > 3 ? "nach-links" : "nach-rechts")} {(place / 7 * 2 >= count / 7 ? "nach-oben" : null)}";
 
@@ -193,7 +187,7 @@
         }
     };
 
-    // no listener, no round trip
+    // avoids round trips
     private Dictionary<string, object>? Pointing(CalendarItemView item, DateOnly day)
         => Told is null ? null : new Dictionary<string, object>
         {

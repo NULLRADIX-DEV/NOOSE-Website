@@ -1,4 +1,3 @@
-@* "Stammdaten": the short values as entries, the long texts below; writers change one at a time. *@
 @inject IDialogService DialogService
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Picture.Figure">
@@ -65,7 +64,7 @@
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
-    // the fields behind the entries, same order
+    // matches _entries order
     private List<OperationField> _fields = [];
     private List<EntryView> _entries = [];
 
@@ -81,7 +80,7 @@
 
     protected override void OnParametersSet()
     {
-        // partners never read the grounds
+        // partners: no grounds
         var rows = new List<(OperationField Field, string? Value)>
         {
             (OperationField.Title, Operation.Title),
@@ -91,7 +90,6 @@
             (OperationField.Start, OperationFacts.Moment(Picture.Start)),
             (OperationField.End, OperationFacts.Moment(Picture.End)),
         };
-        // writers see the empty ones too, to fill them in
         rows = rows.Where(r => MayInline || (r.Field != OperationField.Title && !string.IsNullOrWhiteSpace(r.Value))).ToList();
         _fields = rows.Select(r => r.Field).ToList();
         _entries = rows.Select(r => new EntryView(OperationFieldDisplay.Label(r.Field), r.Value ?? "Offen", Scene: Picture.Figure))
@@ -140,7 +138,6 @@
         };
     }
 
-    // long texts live apart from the head
     private Operation Stored() => new()
     {
         Title = Operation.Title,

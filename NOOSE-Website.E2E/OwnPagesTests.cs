@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The Administration and the personal pages on the demo data; the demo account reads everything and changes nothing.</summary>
+/// <summary>Administration and personal pages on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class OwnPagesTests(E2EFixture fixture)
 {
@@ -53,7 +53,6 @@ public sealed class OwnPagesTests(E2EFixture fixture)
                 await UnfocusedAsync(page);
                 if (!phone)
                 {
-                    // exactly one place in the side list
                     Assert.True(await page.Locator("#register .seiten [aria-current=page]").CountAsync() <= 1, "Seitenliste markiert mehrere");
                 }
                 await KeepAsync(page, phone ? $"{picture}-handy" : picture);
@@ -100,7 +99,6 @@ public sealed class OwnPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, address!);
             await Assertions.Expect(page.Locator("#inhalt .werdegang li")).ToHaveCountAsync(3, Counted);
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToBeVisibleAsync(Seen);
-            // reading along changes nothing
             await Assertions.Expect(page.Locator("#inhalt button.knopf")).ToHaveCountAsync(0, Counted);
             await KeepAsync(page, picture);
         }
@@ -118,7 +116,6 @@ public sealed class OwnPagesTests(E2EFixture fixture)
         {
             await RecordLinks.OpenAsync(page, "/benachrichtigungen");
             await Assertions.Expect(page.Locator("#inhalt .meldungen h2").First).ToBeVisibleAsync(Seen);
-            // the demo account has some, or it has read them all
             if (await page.Locator("#inhalt .meldungen .neu").CountAsync() > 0)
             {
                 await Assertions.Expect(page.Locator("#inhalt .meldungen h2").First).ToHaveTextAsync("Neu", Said);
@@ -145,7 +142,7 @@ public sealed class OwnPagesTests(E2EFixture fixture)
 
             await page.Locator("#inhalt .sichten button:has-text('Arbeit')").ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt .meldewahl li").First).ToBeVisibleAsync(Seen);
-            // everyone shares the demo account
+            // shared demo account
             Assert.Equal(0, await page.Locator("#inhalt .meldewahl :is(input, select):not([disabled])").CountAsync());
             await KeepAsync(page, "profil-meldewahl");
         }
@@ -155,13 +152,13 @@ public sealed class OwnPagesTests(E2EFixture fixture)
         }
     }
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "eigenes");
         Directory.CreateDirectory(folder);

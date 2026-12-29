@@ -1,4 +1,3 @@
-@* The channels of the bot, one per purpose; each is saved on its own. Admins edit, leadership reads. *@
 @inherits SettingsSection
 @using NOOSE_Website.Services.Discord.Bot
 @inject IDiscordBotSettingsService BotSettings
@@ -44,7 +43,7 @@ else
 
     private const string Regulation = "Änderungen der Dienstverordnung";
 
-    // twin of the service guards (write access, then admin)
+    // mirrors service guards
     private bool _mayEdit;
     private DiscordBotSettings _settings = default!;
 
@@ -66,7 +65,7 @@ else
 
     private Task EditAsync(Channel channel)
         => ChannelSheet.ShowAsync(DialogService, channel.Name, channel.Hint, channel.Read(_settings), channel.Max, async text => _mayEdit && await RunAsync(async () =>
-            // read again, the switches may have changed meanwhile
+            // may have changed
             await BotSettings.SaveAsync(channel.Write(await BotSettings.GetAsync(), text), User), "Gespeichert."));
 
     private Task SendSampleAsync() => !_mayEdit ? Task.CompletedTask : RunAsync(async () =>

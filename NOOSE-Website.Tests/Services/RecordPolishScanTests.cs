@@ -42,7 +42,6 @@ public sealed class RecordPolishScanTests
         return data;
     }
 
-    // the shared frames are no pages of their own
     private static bool IsFrame(string page) => page is "Organisations/OrgRecordFrame" or "Records/FileRecordFrame";
 
     private static string Page(string page)
@@ -68,7 +67,6 @@ public sealed class RecordPolishScanTests
         var preload = Regex.Match(load, @"RecordVisits\.PreloadNewAsync\(");
         Assert.True(preload.Success, "bar data not loaded with the head");
         Assert.True(preload.Index < load.IndexOf("_load = false;", StringComparison.Ordinal), "bar data loaded after _load = false");
-        // the rebuilt records say the news in "Jetzt wichtig"
         var news = page switch
         {
             "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, _since, c)",
@@ -87,13 +85,11 @@ public sealed class RecordPolishScanTests
     public void Header_buttons_hold_their_place_while_loading(string page)
     {
         var text = Page(page);
-        // the frames hand their state to the shared head actions
         var buttons = text;
         var (user, followed, header, channels) = ("_user", "_headFollowed", "_header", "_hasChannels");
         if (text.Contains("<RecordActions ", StringComparison.Ordinal))
         {
             Assert.Matches(@"Followed=""_headFollowed""\s+Header=""_header""", text);
-            // only a record with a level can be shared to Discord
             if (IsFrame(page))
             {
                 Assert.Contains("HasChannels=\"_hasChannels\"", text, StringComparison.Ordinal);

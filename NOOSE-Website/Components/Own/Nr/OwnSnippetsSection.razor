@@ -1,4 +1,3 @@
-@* One's own phrases; they belong to nobody else. *@
 @inject ITextSnippetService Snippets
 @inject IPlaceholderService Placeholders
 @inject IDialogService DialogService
@@ -63,7 +62,6 @@
         }
         finally
         {
-            // a failed load must not leave blank lines
             _load = false;
         }
     }

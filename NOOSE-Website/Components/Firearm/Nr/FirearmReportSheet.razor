@@ -1,4 +1,3 @@
-@* One report in full, with its deletion for who may. *@
 @inject IFirearmUseService FirearmUses
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -11,7 +10,7 @@
             <p class="lead brief">@Row.Reason</p>
             <div class="taten">
                 <a class="knopf zwei" href="@($"/personal/{Row.AgentId}")">Zur Personalakte</a>
-                @* write access, leadership and never one's own report: the row says so *@
+                @* never own report *@
                 @if (Row.MayDelete)
                 {
                     <button class="leise" type="button" @onclick="DeleteAsync">Löschen</button>

@@ -85,7 +85,7 @@ public static class FileRules
             ("Freigabe", FilterChoices.LevelName(file.SecrecyLevel)),
             ("Geändert", MonthWords.Moment(Changed(file))),
         ]);
-        // the sheet shows words only: every look at the file itself is on record
+        // views get logged
         return new RowView(file.Id, picture ? string.Empty : AddressOf(file.Id), file.Title, MonthWords.Day(Changed(file)),
             $"{Word(file)}, {Size(file.SizeBytes)}", null, DocumentRules.Level(file.SecrecyLevel, partner: false), false,
             order switch

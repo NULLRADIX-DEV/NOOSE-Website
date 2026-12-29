@@ -1,4 +1,3 @@
-@* Text field with @-mention picker; shows names and hands out @{Type:Id} tokens, Ctrl+Enter submits. *@
 @using System.Text.RegularExpressions
 @inject IMentionService MentionService
 @inject ITextImageService TextImages
@@ -56,7 +55,7 @@
     [Parameter] public string? Placeholder { get; set; }
     /// <summary>Raised on Ctrl+Enter.</summary>
     [Parameter] public EventCallback OnSubmit { get; set; }
-    /// <summary>Enter alone submits, Shift+Enter breaks the line; the page script keeps the break out (gespraech.js).</summary>
+    /// <summary>Enter submits and Shift+Enter breaks the line.</summary>
     [Parameter] public bool EnterSubmits { get; set; }
     /// <summary>Raised on Escape while no picker is open.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
@@ -134,12 +133,11 @@
         }
     }
 
-    // the stored text; the field shows its names
     private string _text = string.Empty;
     private readonly MentionFieldText _field = new();
     private readonly Dictionary<(string Type, string Id), string> _labels = new();
 
-    // a token is longer than the name in its place, the limit is that of the stored text
+    // limit counts tokens
     private int Room => Math.Max(_field.Shown.Length, MaxLength - Math.Max(0, _field.Stored.Length - _field.Shown.Length));
 
     private bool _pickerOpen;
@@ -167,8 +165,7 @@
         {
             _text = Text ?? string.Empty;
             ShowNames();
-            // set from outside - a record that loaded late, a reset after sending, a template; typing never
-            // lands here, because OnTextChanged already holds the same text when the owner hands it back
+            // set from outside
             if (fromOutside && _draft is not null)
             {
                 await _draft.SetBaselineAsync(_field.Shown);
@@ -332,7 +329,6 @@
 
     private Task NoteReferencesAsync() => _draft?.NoteReferencesAsync(_field.References) ?? Task.CompletedTask;
 
-    // unknown names stand open until they are looked up
     private void ShowNames() => _field.Load(_text, t => _labels.GetValueOrDefault((t.Type, t.Id)));
 
     /// <summary>Call after a successful save or send; the browser drops the draft. Safe to call always.</summary>
@@ -357,7 +353,7 @@
             return;
         }
         var asked = MentionParser.Parse(_text);
-        // whoever may not see a target gets the neutral name from the service
+        // hidden targets masked
         var segments = await MentionService.ResolveAsync(_text, _user is null ? default : ViewerScope.From(_user));
         var found = segments.Where(s => s.IsReference).ToList();
         for (var i = 0; i < Math.Min(asked.Count, found.Count); i++)
@@ -366,7 +362,6 @@
         }
         if (sig == _referenceSignature)
         {
-            // no picker, no chips to take a reference out again
             _references = PickerOff ? new() : found;
         }
         var before = _field.Shown;
@@ -391,7 +386,6 @@
             await OnCancel.InvokeAsync();
             return;
         }
-        // half a name is finished before the line is
         if (EnterSubmits && e.Key == "Enter" && !e.ShiftKey && !e.CtrlKey && _pickerOpen && _candidates.Count > 0)
         {
             await InsertAsync(_candidates[0]);
@@ -415,7 +409,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // not firstRender-only: the auth state may still be pending then, which would leave the module unattached
+        // auth still pending
         if (!ImagePasteEnabled || _attaching || _disposed)
         {
             return;
@@ -470,7 +464,6 @@
             return;
         }
 
-        // the caret sat in the shown text; -1 means the field never reported one
         var at = caret >= 0 && caret <= _field.Shown.Length ? _field.StoredIndex(caret) : _field.Stored.Length;
         _text = _field.Stored.Insert(at, token + " ");
         ShowNames();

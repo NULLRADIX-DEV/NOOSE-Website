@@ -135,7 +135,6 @@ public sealed class FinancingRecordTests
         Assert.Contains("\"richtung\":-1", picture, StringComparison.Ordinal);
         Assert.Equal(picture, FinancingRecord.Topics(approved, FinancingRights.Of(approved, Leader), [], [], FinancingRecord.PayoutPicture(approved, basis))[0].Scene.ToAttribute());
 
-        // paid already, or the money is missing
         Assert.Null(FinancingRecord.Payout(Request(FinancingStatus.Paid, 1), basis));
         Assert.Null(FinancingRecord.PayoutSentence(approved, new FinancingBasis(Budget(0m), 4_799m)));
     }
@@ -166,7 +165,6 @@ public sealed class FinancingRecordTests
         Assert.Equal("Für den Hafen. Dort fehlt uns alles.", view.Preview.Summary);
         Assert.Contains("FIN-1", view.Preview.Hint, StringComparison.Ordinal);
 
-        // without a word about it the row says since when it waits
         Assert.Contains("FIN-1", FinancingRows.View(row, FinancingRows.OpenFirst, null, Now).Place, StringComparison.Ordinal);
     }
 
@@ -250,7 +248,6 @@ public sealed class FinancingRecordTests
     {
         Assert.Equal("/finanzierungen?tab=alle", FinancingRecord.Sections("f1", true)[0].Href);
         Assert.Equal("/finanzierungen", FinancingRecord.Sections("f1", false)[0].Href);
-        // the old name of the overview
         Assert.Equal(OrgSections.Overview, FinancingRecord.Find(FinancingRecord.Sections("f1", true), "uebersicht").Slug);
         Assert.Equal(FinancingRecord.Comments, FinancingRecord.Find(FinancingRecord.Sections("f1", true), "kommentare").Slug);
     }

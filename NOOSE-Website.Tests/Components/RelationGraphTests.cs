@@ -47,7 +47,7 @@ public sealed class RelationGraphTests
             Context.Services.AddSingleton(Views);
             Context.Services.AddSingleton(Dialogs);
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Graph.GetGraphAsync(Arg.Any<GraphQuery>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(data);
             Views.GetForAgentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
@@ -177,8 +177,6 @@ public sealed class RelationGraphTests
         Assert.Contains("\"frei\":true", page.Find("[data-stand]").GetAttribute("data-stand"));
     }
 
-    // ---- with the real service ----
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -193,7 +191,6 @@ public sealed class RelationGraphTests
             db.People.Add(Seed.Person("s", "Sperber", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Links.Add(new Link { SourceType = nameof(Person), SourceId = "a", TargetType = nameof(Person), TargetId = "b" });
             db.Links.Add(new Link { SourceType = nameof(Person), SourceId = "a", TargetType = nameof(Person), TargetId = "s" });
-            // her only thread leads to the hidden one
             db.Links.Add(new Link { SourceType = nameof(Person), SourceId = "c", TargetType = nameof(Person), TargetId = "s" });
             if (partner)
             {

@@ -442,7 +442,6 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             .Where(a => alarmIds.Contains(a.Id))
             .Select(a => new { a.Id, a.Location, a.Reason, a.Expiry })
             .ToListAsync(cancellationToken);
-        // recipients of the readable ones only
         var readable = alarms.Select(a => a.Id).ToList();
         var rows = (await db.EmergencyAlarmRecipients.AsNoTracking()
                 .Where(r => readable.Contains(r.AlarmId))

@@ -1,5 +1,3 @@
-@* The points of one answer: a button each while they are few, else a number. *@
-
 <span class="noten" role="group" aria-label="Punkte für Frage @Number">
     @if (Item.Points <= ButtonLimit)
     {
@@ -32,7 +30,6 @@
 </span>
 
 @code {
-    // more points than this and buttons stop being quicker than typing
     private const int ButtonLimit = 10;
 
     [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;

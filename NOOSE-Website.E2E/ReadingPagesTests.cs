@@ -6,9 +6,8 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class ReadingPagesTests(E2EFixture fixture)
 {
-    // a demo document with headings
     private const string Guide = "Leitfaden Vernehmung";
-    // the demo agent still owes this paragraph
+    // demo owes this
     private const string Radio = "Funkdisziplin";
 
     private static readonly LocatorAssertionsToBeVisibleOptions Seen = new() { Timeout = 15_000 };
@@ -24,7 +23,6 @@ public sealed class ReadingPagesTests(E2EFixture fixture)
     private static async Task OpenAsync(IPage page, string address)
     {
         await RecordLinks.OpenAsync(page, address);
-        // the notice of the demo mode is no part of the page
         await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
     }
 
@@ -79,7 +77,7 @@ public sealed class ReadingPagesTests(E2EFixture fixture)
     [E2EFact]
     public async Task A_heading_in_the_side_list_leads_to_its_place()
     {
-        // low enough that every text scrolls
+        // forces text scroll
         var page = await fixture.NewPageAsync(1440, 500);
         try
         {
@@ -89,7 +87,6 @@ public sealed class ReadingPagesTests(E2EFixture fixture)
             var last = await heads.CountAsync() - 1;
             Assert.True(last > 0, "the demo document has no headings");
 
-            // a jump scrolls and stays on the page
             var before = page.Url;
             await heads.Nth(last).ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
             await Assertions.Expect(heads.Nth(last)).ToHaveAttributeAsync("aria-current", "location", new() { Timeout = 15_000 });
@@ -111,7 +108,6 @@ public sealed class ReadingPagesTests(E2EFixture fixture)
         try
         {
             await OpenAsync(page, $"{await GuideAsync(page)}?tab={tab}");
-            // without the right the text stands there
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(
                 heading ?? await page.Locator("#inhalt h1").InnerTextAsync(), Said);
             await FitsAsync(page);

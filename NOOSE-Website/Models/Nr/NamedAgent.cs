@@ -35,7 +35,7 @@ public static class AgentLinks
             return [];
         }
         var found = new List<(int At, int Length, string Href)>();
-        // the longest name first, so "Bär Nord" is not cut to "Bär"
+        // longest name first
         foreach (var agent in agents.Where(a => !string.IsNullOrWhiteSpace(a.Name)).OrderByDescending(a => a.Name!.Length))
         {
             if (Href(agent.Id, viewer) is { } href && Find(text, agent.Name!, found) is var at and >= 0)
@@ -61,7 +61,7 @@ public static class AgentLinks
         return parts;
     }
 
-    // whole words only, and never inside a name already found
+    // skips found names
     private static int Find(string text, string name, List<(int At, int Length, string Href)> taken)
     {
         for (var at = text.IndexOf(name, StringComparison.Ordinal); at >= 0; at = text.IndexOf(name, at + 1, StringComparison.Ordinal))

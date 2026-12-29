@@ -22,8 +22,7 @@
         <p class="kern">@Sentence(_state)</p>
         @if (_state.Note.Length > 0)
         {
-            @* plain text, deliberately not markup: the assessment never goes through HtmlCleanup, so rendering it as
-               HTML would be an anonymously reachable, unfiltered markup surface *@
+            @* unsanitized, keep plain *@
             <p class="lead klartext">@_state.Note</p>
         }
         <h2 class="klein">Was die Stufen bedeuten</h2>
@@ -45,7 +44,6 @@
     private static string Sentence(PublicSituationState state)
         => PublicSituationLevelDisplay.Name(state.Level) + (state.Since is { } since ? $", seit dem {PublicRows.Day(since)}." : ".");
 
-    // the trend it can honestly carry: what stood before this
     private string? Mark(PublicSituationLevel level)
         => level == _state?.Level ? "Jetzt" : level == _state?.Previous ? "Davor" : null;
 

@@ -64,7 +64,6 @@
 }
 else if (_lastCost is { } cost)
 {
-    @* discarding does not refund, so say why the counter moved without the text changing *@
     <p class="schreibstand">@($"FIBI hat zuletzt {cost:N0} Token verbraucht{(_lastDiscarded ? " (verworfen)" : string.Empty)}.{(_lastQuota is { } quota ? $" {quota.Remaining:N0} bleiben dir." : string.Empty)}")</p>
 }
 

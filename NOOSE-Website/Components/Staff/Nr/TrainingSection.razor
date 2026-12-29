@@ -1,4 +1,3 @@
-@* Probation and modules; the Administration ticks and extends, leadership closes. *@
 @inject IProbationService ProbationService
 @inject ITrainingModuleService ModuleService
 @inject IDialogService DialogService
@@ -66,12 +65,11 @@
     private bool _mayTick;
     private bool _mayManage;
     private bool _mayClose;
-    // the training catalogue is for the house: no new entry for partners and those who left
     private bool _mayStart;
 
     protected override async Task OnInitializedAsync()
     {
-        // mirror the service guards
+        // mirror service guards
         _mayTick = User.MayModuleMark() && (User.MayStaffingWrite() || Agent.Id != User.GetAgentId());
         _mayManage = User.MayStaffingWrite();
         _mayClose = User.MayWrite() && User.IsLeadership();
@@ -95,7 +93,7 @@
         _modules = modules;
     }
 
-    // an existing entry stays correctable
+    // ticked stays correctable
     private bool MayTick(AgentModuleStatus status) => _mayTick && (_mayStart || status.IsCompleted);
 
     private bool HasMore(AgentModuleStatus status)

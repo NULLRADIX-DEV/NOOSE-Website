@@ -1,4 +1,3 @@
-// The stage: reads data-szene from the page and drives swarm, labels, full screen view, heading and clock.
 import { schwarm } from './schwarm.js';
 import { sceneFor, spots } from './faden.js';
 import { picture } from './vorschau.js';
@@ -23,10 +22,10 @@ import { decoder } from './titel.js';
 import { library } from './buecherei.js';
 
 const KNOT = '{"kind":"knoten"}';
-// room between a label and the edge of the screen
+// label screen margin
 const EDGE = 8;
 
-// same origin paths only
+// same origin only
 const local = address => typeof address === 'string' && /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/.test(address) ? address : null;
 const rowKey = row => row.getAttribute('data-id') ?? row.getAttribute('href');
 
@@ -43,7 +42,7 @@ function stock(json) {
     return { records, count };
 }
 
-// labels say true figures
+// labels stay truthful
 const relabel = ([shape, name, texts], label) => [shape, name, texts.map(label)];
 const STATISTICS = {
     bestand: (s, at) => {
@@ -86,7 +85,6 @@ function read(json) {
     return { shape: { ...data, kind, href: local(data.href), url: local(data.url) }, texts: labels };
 }
 
-// knots of a long path around the chosen entry
 const WINDOW = 8;
 function trail(chosen, dates) {
     const from = Math.max(0, Math.min(chosen - WINDOW / 2, dates.length - WINDOW));
@@ -98,7 +96,6 @@ function trail(chosen, dates) {
     };
 }
 
-// anything the scripts cannot draw becomes the question mark
 function resolve(json, at = { cube: '[]' }) {
     try {
         const { shape, texts } = read(json);
@@ -123,7 +120,7 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
     if (act) [element.type, element.dataset.do] = ['button', act];
     if (to) element.setAttribute('href', to);
     if (act || to) element.tabIndex = -1;
-    // text only, never markup
+    // no markup, XSS
     if (value) {
         const big = document.createElement('b');
         big.textContent = value;
@@ -132,16 +129,14 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
     return element;
 }
 
-// names around the network stay on the stage and off each other, the chosen one goes first
 function settle(names, from, to, roof, middle, chosen) {
     const outside = ({ left, right }) => left < from || right > to;
     for (const name of names) {
-        // no room beside its knot: above or below
+        // above or below
         if (!outside(name.getBoundingClientRect())) continue;
         const up = parseFloat(name.style.top) < middle;
         name.className = name.className.replace(/ [lr](?= |$)/, up ? ' o' : ' u');
     }
-    // never under the header
     for (const name of names) {
         if (name.getBoundingClientRect().top >= roof) continue;
         name.className = name.className.replace(/ o(?= |$)/, ' u');
@@ -161,18 +156,15 @@ function settle(names, from, to, roof, middle, chosen) {
     }
 }
 
-/* ---------- a sheet that follows its text ---------- */
-// words one sheet has room for
+/* ---------- following sheet ---------- */
 const SHEET = 620;
 const words = element => element.textContent.replace(/\s+/g, ' ').trim();
-// paragraphs, points and table rows in reading order
 function parts(element) {
     if (element.matches('ul, ol')) return [...element.children].map(item => ({ element: item, text: words(item) }));
     const rows = element.matches('table, .ql-table-wrapper') ? [...element.querySelectorAll('tr')] : [];
     if (rows.length) return rows.map(row => ({ element: row, text: [...row.children].map(words).filter(Boolean).join(', ') }));
     return [{ element, text: words(element), head: element.matches('h1, h2, h3') }];
 }
-// a heading or a full sheet begins the next one
 function sheets(root) {
     const all = [];
     for (const part of [...root.children].flatMap(parts)) {
@@ -188,14 +180,13 @@ function sheets(root) {
     return all;
 }
 
-// text only, never markup
+// no markup, XSS
 function write(tag, text) {
     const element = document.createElement(tag);
     if (text) element.textContent = text;
     return element;
 }
 
-// a text with its names as links, whole words only
 function linked(element, text, agents) {
     let rest = String(text);
     const known = [...agents].sort((a, b) => b[0].length - a[0].length);
@@ -225,7 +216,7 @@ function summary(json) {
     } catch { /* no preview */ }
     if (!data) return [];
     const box = write('div');
-    // names of agents lead to their files, sent only to who may open them
+    // server checks access
     const agents = Array.isArray(data.agents) ? data.agents.filter(([name, href]) => name && local(href)) : [];
     if (data.summary) box.append(linked(write('p'), data.summary, agents));
     if (data.more) {
@@ -251,7 +242,7 @@ function summary(json) {
 }
 
 function stageFor(root, { modus, sichern } = {}) {
-    // a heading inside a document may carry the same id
+    // documents reuse ids
     const $ = id => [...root.querySelectorAll(`#${id}`)].find(e => !e.closest('.dokument-html, .google-import')) ?? null;
     const headed = id => main.querySelector(`#${CSS.escape(id)}`);
     const [stage, labels, number, main, gross] = ['buehne', 'labels', 'zahl-gross', 'inhalt', 'gross'].map($);
@@ -276,16 +267,13 @@ function stageFor(root, { modus, sichern } = {}) {
     kennzeichne();
     const books = library({ root, main, calm, phone });
     let told = '';
-    // the sheets of the text on this page, read once
     let leaves = null;
     let typed = 0;
-    // Enter pressed before its rows were there
     let waiting = null;
 
     /* ---------- picture ---------- */
     function place() {
         names();
-        // the swarm leaves the names free
         swarm.frei([...labels.children].flatMap(name => {
             const { left, top, right, bottom, width } = name.getBoundingClientRect();
             return width && !drawn?.shape.net ? [[left, top, right, bottom]] : [];
@@ -296,9 +284,7 @@ function stageFor(root, { modus, sichern } = {}) {
         if (!drawn) return;
         const { shape } = drawn;
         const { width, height, left: start, top: roof } = stage.getBoundingClientRect();
-        // the network names its records itself
         if (shape.net) return;
-        // a drawing whose words depend on the room it has
         const [texts, where] = shape.worte && width ? shape.worte(width, height)
             : [shape.bild?.failed ? drawn.texts.filter(t => !t.action) : drawn.texts, null];
         if (!width || !texts.length) return void labels.replaceChildren();
@@ -306,12 +292,10 @@ function stageFor(root, { modus, sichern } = {}) {
         const narrow = shape.kind === 'netz' && phone.matches;
         labels.replaceChildren(...texts.map((text, i) => {
             const at = places[i] ?? [width / 2, height / 2];
-            // no room left and right on phones
             const side = narrow ? text.side.replace(/ [lr]$/, at[1] < height / 2 ? ' o' : ' u') : text.side;
             return label({ ...text, side }, at, i === shape.current);
         }));
         if (shape.kind === 'netz') return void settle([...labels.children], Math.max(EDGE, start), innerWidth - EDGE, roof, height / 2, shape.current);
-        // a long name at the edge moves in instead of being cut
         const moves = [...labels.children].map(element => {
             const { left, right } = element.getBoundingClientRect();
             return left === right ? 0 : right > innerWidth - EDGE ? innerWidth - EDGE - right : left < EDGE ? EDGE - left : 0;
@@ -323,14 +307,13 @@ function stageFor(root, { modus, sichern } = {}) {
         const scene = swarm.show(shape, snap);
         drawn = { shape, texts, scene };
         stage.style.cursor = '';
-        // fingers move the network, not the page
+        // no page scroll
         stage.style.touchAction = shape.net ? 'none' : '';
         number.hidden = !scene?.ring;
         if (scene?.ring) {
             number.textContent = scene.count;
             const [x, y, radius] = scene.ring;
             [number.style.left, number.style.top, number.style.fontSize] = [`${x}px`, `${y}px`, `${radius * 0.85}px`];
-            // a longer figure gets smaller and stays inside its ring
             const wide = number.offsetWidth;
             if (wide > radius * 1.55) number.style.fontSize = `${radius * 0.85 * radius * 1.55 / wide}px`;
         }
@@ -343,14 +326,12 @@ function stageFor(root, { modus, sichern } = {}) {
         return { cube: main.querySelector('[data-bestand]')?.getAttribute('data-bestand') ?? '[]', day: slider ? +slider.value : null };
     }
 
-    // the sheet at the reading line
     function leaf() {
         const text = main.querySelector('[data-mitlesen]')?.querySelector('.ql-editor, .dokument-html');
         leaves ??= text ? sheets(text) : [];
         if (!leaves.length) return { text: '' };
         const line = innerHeight * (phone.matches ? 0.62 : 0.45);
         let at = leaves.findLastIndex(sheet => sheet.element.getBoundingClientRect().top <= line);
-        // the very bottom counts as the last one
         if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = leaves.length - 1;
         at = Math.max(0, at);
         const { title, text: lines } = leaves[at];
@@ -377,7 +358,6 @@ function stageFor(root, { modus, sichern } = {}) {
         });
     }
 
-    // the chosen row's short version
     function preview(row) {
         const json = row?.getAttribute('data-vorschau') ?? '';
         if (json === told) return;
@@ -385,7 +365,6 @@ function stageFor(root, { modus, sichern } = {}) {
         $('vorschau')?.replaceChildren(...summary(json));
     }
 
-    // the side list follows the chapter
     function mark(box) {
         for (const link of root.querySelectorAll('#register a[data-k]')) {
             if (link.dataset.k === box?.dataset.k) link.setAttribute('aria-current', 'page');
@@ -394,7 +373,6 @@ function stageFor(root, { modus, sichern } = {}) {
         markHeading();
     }
 
-    // and the heading being read
     function markHeading() {
         const links = [...root.querySelectorAll('#register a[data-h]')];
         if (!links.length) return;
@@ -408,16 +386,13 @@ function stageFor(root, { modus, sichern } = {}) {
         });
     }
 
-    // a list that says which search its rows answer
     const searched = () => main.querySelector('.zeilen[data-suche], .zeilen[data-geladen]');
 
-    // opens a row once the rows belong to the field's text
     function answer() {
         if (!waiting) return;
         const { field, text } = waiting;
         const list = searched();
         const stale = !field.isConnected || document.activeElement !== field || field.value !== text;
-        // a failed load ends the wait
         if (stale || list?.querySelector('[role="alert"]')) {
             waiting = null;
             return;
@@ -439,17 +414,15 @@ function stageFor(root, { modus, sichern } = {}) {
         number.hidden = true;
     }
 
-    /* ---------- what the page points at ---------- */
+    /* ---------- pointed-at parts ---------- */
     function atChapter() {
         const all = [...main.querySelectorAll('.kapitel')];
         let at = all[0] ?? null;
         for (const box of all) if (box.getBoundingClientRect().top <= innerHeight * 0.45) at = box;
-        // the very bottom counts as the last one
         if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = all.at(-1) ?? null;
         return at;
     }
 
-    // names that wrap at their widest keep their width, else the lines break anew under the pointer
     const measured = new WeakMap();
     function steady() {
         const names = [...main.querySelectorAll('.zeile .name, .eintrag .t, .gruppe .t')]
@@ -464,12 +437,10 @@ function stageFor(root, { modus, sichern } = {}) {
             measured.set(element, state);
         });
         main.classList.remove('messen');
-        // settled before it may move again
         void main.offsetHeight;
         main.classList.remove('still');
     }
 
-    // the chosen row grows, its neighbours follow
     function select(row) {
         const all = [...main.querySelectorAll('.zeile')];
         const at = all.indexOf(row);
@@ -490,7 +461,6 @@ function stageFor(root, { modus, sichern } = {}) {
         const rows = [...main.querySelectorAll('.zeile[data-szene]')];
         listed = rows.length > 0;
         if (listed) {
-            // a chapter of the page before
             chapter = null;
             const row = rows.find(r => rowKey(r) === picked) ?? rows[0];
             select(row);
@@ -533,7 +503,6 @@ function stageFor(root, { modus, sichern } = {}) {
         clock?.button.removeAttribute('data-partikel');
         clock = null;
     }
-    // without it the shell writes plain digits
     function watchClock() {
         const button = $('uhr');
         const wished = !!button && !phone.matches && !calm();
@@ -565,7 +534,6 @@ function stageFor(root, { modus, sichern } = {}) {
         steady();
         mark(atChapter());
         net.read();
-        // the evidence room draws itself
         const inRoom = room.read();
         books.read();
         if (stage.offsetWidth && inRoom) {
@@ -580,7 +548,6 @@ function stageFor(root, { modus, sichern } = {}) {
     const schedule = () => { queued ||= requestAnimationFrame(sync); };
 
     /* ---------- full screen ---------- */
-    // a row may name a picture its sheet does not show
     function photo(element) {
         const url = local(element.getAttribute('data-gross'));
         return url ? { kind: 'vorschau', url, title: element.querySelector('.name')?.textContent } : resolve(element.getAttribute('data-szene')).shape;
@@ -628,7 +595,7 @@ function stageFor(root, { modus, sichern } = {}) {
     on($('gross-bild'), 'click', () => { if (!marks.zeichnet()) gross.close(); });
     on(gross, 'keydown', event => { if (!marks.taste(event)) step({ ArrowLeft: -1, ArrowRight: 1 }[event.key] ?? 0); });
 
-    /* ---------- events of the page ---------- */
+    /* ---------- page events ---------- */
     on(root, 'pointerover', event => { if (event.pointerType !== 'touch') touched(event.target); });
     on(root, 'focusin', event => {
         if (event.target.matches(':focus-visible, input, textarea, select')) touched(event.target);
@@ -636,7 +603,7 @@ function stageFor(root, { modus, sichern } = {}) {
     on(root, 'pointerout', event => {
         const inside = event.target.closest?.('.eintraege, .stufen, .faecher, .hausbaum');
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
-        // photos, sheets, names in the web and links in the preview stay, else the pointer never reaches them
+        // keeps them hoverable
         if (asked === 'vorschau' || asked === 'netz' || $('vorschau')?.querySelector('a')) return;
         release();
         show(source());
@@ -647,7 +614,7 @@ function stageFor(root, { modus, sichern } = {}) {
         if (jump && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
             const box = jump.dataset.h ? headed(jump.dataset.h)
                 : main.querySelector(`.kapitel[data-k="${CSS.escape(jump.dataset.k)}"]`);
-            // scroll without a history entry
+            // no history entry
             if (box) {
                 event.preventDefault();
                 box.scrollIntoView({ behavior: calm() ? 'instant' : 'smooth' });
@@ -657,7 +624,6 @@ function stageFor(root, { modus, sichern } = {}) {
         if (target.closest('[data-do="gross"]')) return openLarge(drawn?.shape);
         const opener = target.closest('[data-gross][data-szene]');
         if (opener) return openLarge(photo(opener));
-        // a picture inside a text
         const image = target.closest('.lesen .dokument-html img');
         if (image && !image.closest('a')) {
             const all = [...main.querySelectorAll('.lesen .dokument-html img')].filter(other => !other.closest('a'));
@@ -667,14 +633,12 @@ function stageFor(root, { modus, sichern } = {}) {
         }
         touched(target);
     });
-    // the sheet waits for a pause in the typing
     on(root, 'input', event => {
         if (!event.target.closest?.('[data-mitlesen]')) return;
         clearTimeout(typed);
         typed = setTimeout(schedule, 400);
     });
     /* ---------- the day slider ---------- */
-    // no round trip, and the words of the days are read once
     let days = ['', []];
     on(root, 'input', event => {
         const slider = event.target.closest?.('.regler');
@@ -698,7 +662,6 @@ function stageFor(root, { modus, sichern } = {}) {
         const { target, key } = event;
         if (event.shiftKey) return;
         const search = target.id === 'q';
-        // on a row the link does it
         if (key === 'Enter') {
             if (!search || !(listed || searched())) return;
             event.preventDefault();
@@ -707,7 +670,6 @@ function stageFor(root, { modus, sichern } = {}) {
         }
         if (!listed) return;
         const inList = !!target.closest?.('.zeilen');
-        // a field that asks on Enter only: down into the hits, back with Escape
         const asks = main.querySelector('[data-suchfeld]');
         const asking = !!asks && target === asks;
         if (!search && !asking && !inList && target !== document.body && target !== main) return;
@@ -719,7 +681,6 @@ function stageFor(root, { modus, sichern } = {}) {
             return;
         }
         if (asking && key !== 'ArrowDown') return;
-        // the field keeps its caret keys, the page its ends
         const to = {
             ArrowDown: asking ? Math.max(0, at) : at + 1,
             ArrowUp: at - 1,
@@ -737,7 +698,6 @@ function stageFor(root, { modus, sichern } = {}) {
         row.scrollIntoView({ block: 'nearest', behavior: calm() ? 'instant' : 'smooth' });
     });
 
-    // new text or leaving the field drops the wait
     for (const type of ['input', 'focusout']) {
         on(root, type, event => { if (event.target === waiting?.field) waiting = null; });
     }
@@ -748,7 +708,6 @@ function stageFor(root, { modus, sichern } = {}) {
             if (!listed) mark(atChapter());
             if (!stage.offsetWidth) return;
             if (listed) {
-                // without a mouse, scrolling picks the row
                 if (!matchMedia('(hover: none), (max-width: 56rem)').matches) return;
                 const row = scrollY < 8 ? main.querySelector('.zeile[data-szene]')
                     : [...main.querySelectorAll('.zeile[data-szene]')].find(r => r.getBoundingClientRect().bottom > innerHeight * 0.5);
@@ -765,12 +724,11 @@ function stageFor(root, { modus, sichern } = {}) {
         });
     }, { passive: true });
 
-    /* ---------- events of the stage ---------- */
+    /* ---------- stage events ---------- */
     const inStage = event => {
         const box = stage.getBoundingClientRect();
         return [event.clientX - box.left, event.clientY - box.top, box.width, box.height];
     };
-    // the exact figure under the pointer
     let tip = null;
     function hint(found) {
         tip?.remove();
@@ -783,7 +741,6 @@ function stageFor(root, { modus, sichern } = {}) {
         const by = right > innerWidth - EDGE ? innerWidth - EDGE - right : left < EDGE ? EDGE - left : 0;
         if (by) tip.style.marginLeft = `${by}px`;
     }
-    // the same events as on the row, so text and picture agree
     function point(i) {
         if (i === pointed) return;
         const at = i >= 0 ? i : pointed;
@@ -812,7 +769,6 @@ function stageFor(root, { modus, sichern } = {}) {
             stage.style.cursor = hit >= 0 ? 'pointer' : '';
             point(hit);
         }
-        // the row may have changed the picture
         if (drawn.shape.zeiger) hint(drawn.shape.zeiger(x, y, w, h));
     }, { passive: true });
     on(stage, 'pointerleave', () => {
@@ -832,12 +788,11 @@ function stageFor(root, { modus, sichern } = {}) {
         else if (!calm()) swarm.stoss(event.clientX, event.clientY);
     });
 
-    // cell updates of the heading are ours
+    // skip own updates
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
     observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche', 'data-bestand', 'data-netz', 'data-kammer', 'data-stand', 'data-buch', 'data-p', 'data-treffer'] });
-    // chapter names may arrive later
     const side = $('register');
     if (side) observer.observe(side, { childList: true, subtree: true });
     observer.observe(root, { attributes: true, attributeFilter: ['class', 'data-breit', 'data-gross', 'data-view'] });
@@ -879,7 +834,7 @@ let running = null;
 /** Exactly one stage, swarm and clock per tab. */
 export function start(helper, modus) {
     running?.dispose();
-    // dialogs carry the scope class too
+    // dialogs share class
     const root = document.getElementById('buehne')?.closest('.nr');
     running = root ? stageFor(root, { modus, sichern: (photo, marks, ratio) => helper.invokeMethodAsync('SaveMarksAsync', photo.foto, photo.stand ?? null, ratio, marks) }) : { dispose() { } };
     return running;

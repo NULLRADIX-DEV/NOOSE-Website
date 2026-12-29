@@ -1,5 +1,3 @@
-@* Gives a test back to its agent as not begun; the reason stays with the attempt. *@
-
 <FormSheet Title="Test neu freigeben?" Verb="Neu freigeben" Save="SaveAsync" Dirty="@(_reason.Length > 0)"
            Hint="Die bisherigen Antworten werden verworfen. Der Test gilt wieder als nicht begonnen, die Zeit startet erneut, sobald der Agent ihn beginnt.">
     <label class="zeig" for="n-grund">Warum?</label>

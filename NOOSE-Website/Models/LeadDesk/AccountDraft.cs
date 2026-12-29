@@ -89,14 +89,12 @@ public sealed record AccountDraft
         {
             steps.Add(RankStep(agent.Rank, Rank!.Value, Home));
         }
-        // a lower rank already moved it
         var home = ranked ? DivisionRules.Normalize(Rank, AccountRights.Home(agent)) : AccountRights.Home(agent);
         if (Home != home)
         {
             steps.Add(new(AccountStepKind.Division, $"Wechselt in die Abteilung {DivisionDisplay.Short(Home)}.", false));
         }
         var department = ranked ? DepartmentRules.Normalize(Rank, agent.Department) : agent.Department;
-        // a department picked with a rank travels with it
         if (Department != department && !(ranked && Department is not null))
         {
             steps.Add(new(AccountStepKind.Department, Department is { } picked ? $"Gehört danach zum Department {DepartmentDisplay.Short(picked)}." : "Verliert das Department.", false));

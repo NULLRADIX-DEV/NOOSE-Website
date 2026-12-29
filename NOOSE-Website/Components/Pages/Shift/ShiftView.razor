@@ -1,4 +1,3 @@
-@* The shift on one screen: what comes next in large, everything else one topic at a time, the path on the stage. *@
 @using NOOSE_Website.Models.Shift
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -131,7 +130,6 @@
     private readonly Dictionary<string, ElementReference> _tabs = new(StringComparer.Ordinal);
     private string? _chosen;
 
-    // the way back opens the same topic
     protected override void OnInitialized() => _chosen = QueryState.Read(Nav, Address);
 
     private Task ChooseAsync(string key)
@@ -183,7 +181,6 @@
                 <a class="leise" href="@thing.Href">Erst lesen</a>
                 break;
             default:
-                // only what was shown
                 <a class="knopf" href="@thing.Href">@(MayWrite ? "Lesen und bestätigen" : "Lesen")</a>
                 break;
         }

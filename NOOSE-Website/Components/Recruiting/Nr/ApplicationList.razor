@@ -1,4 +1,3 @@
-@* The incoming applications: who waits on whom, searched, filtered and ordered in memory. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
 @implements IDisposable
@@ -34,7 +33,6 @@
     private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
     private IReadOnlyDictionary<string, ApplicationScoreCell> _scores = new Dictionary<string, ApplicationScoreCell>();
     private Dictionary<string, List<BewerbungTestAssignment>> _tests = [];
-    // one read serves every page of the list until something changes
     private List<Bewerbung>? _all;
     private RecordRows<Bewerbung>? _rows;
     private ApplicationListFilter _filter = new();
@@ -46,7 +44,6 @@
     private string? _meId;
     private bool _disposed;
 
-    // a new order loads anew
     private IReadOnlyList<ListSort> Sorts => [new ListSort(_order, false)];
 
     private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(ApplicationListRules.Presets, _counts);
@@ -140,7 +137,7 @@
     private string StandOf(List<Bewerbung> all, DateTime now)
     {
         var open = all.Count(b => !BewerbungStatusDisplay.IsTerminal(b.Status));
-        // same rule as the blind queue: handed in, ungraded, application still open
+        // matches blind queue
         var toGrade = all.Count(b => !BewerbungStatusDisplay.IsTerminal(b.Status) && ApplicationOverview.AnyToGrade(TestsOf(b.Id), now));
         var accepted = all.Count(b => b.Status == BewerbungStatus.Angenommen);
         var rejected = all.Count(b => b.Status == BewerbungStatus.Abgelehnt);
@@ -156,7 +153,6 @@
         var terminal = BewerbungStatusDisplay.IsTerminal(b.Status);
         var handler = extras?.Handler;
         var next = ApplicationSteps.Next(ApplicationStep.Of(b, TestsOf(b.Id), extras?.Mine == true, extras?.Promoted == true, now),
-            // the sentence says what comes next, whoever reads it
             _viewer with { Staff = true, Write = true });
         var place = extras?.Hint
             ?? (next.Main is { } main && !terminal ? $"Als Nächstes: {ApplicationSteps.Label(main)}"
@@ -184,7 +180,6 @@
         };
     }
 
-    // a list without numbers beats no list
     private async Task CountAsync()
     {
         try
@@ -203,7 +198,6 @@
         return PersistAsync();
     }
 
-    // a preset starts over, without the search
     private Task PickAsync(string key)
     {
         if (ApplicationListRules.Presets.FirstOrDefault(p => p.Key == key) is not { } preset)

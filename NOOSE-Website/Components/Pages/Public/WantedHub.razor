@@ -15,7 +15,7 @@
 <PublicModuleGate Module="@PublicModules.Wanted" Title="Gesucht">
 <SectionPage Key="gesucht" Name="Gesucht" Heading="Wer wird gesucht?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("lupe"))"
              Lead="Vorsicht ist geboten. Melden Sie uns, was Sie gesehen haben.">
-    @* static render, no circuit: the filters are links that rewrite the query, not interactive controls *@
+    @* no circuit here *@
     <Choice Label="Art der Ausschreibung" Items="KindChoices" />
     <Choice Label="Gefahrenstufe" Items="LevelChoices" />
     <EntryList Items="_rows" Empty="@(Cards.Count == 0
@@ -48,7 +48,6 @@
 
     private IReadOnlyList<PublicWantedCard> Cards => _board.Cards;
 
-    // only what the board holds
     private IReadOnlyList<PublicLink> KindChoices =>
     [
         new("Alle", Query(null, Level), Kind is null),

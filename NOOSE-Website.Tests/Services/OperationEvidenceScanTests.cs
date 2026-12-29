@@ -17,7 +17,7 @@ public sealed class OperationEvidenceScanTests
     {
         var partner = OperationSections.For(new OperationSectionContext("op", "Zugriff", IsPartner: true));
         Assert.DoesNotContain(partner, l => l.Slug == OperationSections.Protocols);
-        // a partner's page never asks for protocols
+        // partners get none
         Assert.Matches(@"if \(_isPartner\)\s*\{\s*return parts;\s*\}[\s\S]*Evidence\.GetAsync", Detail);
         Assert.Single(Regex.Matches(Detail, @"Evidence\.GetAsync"));
     }

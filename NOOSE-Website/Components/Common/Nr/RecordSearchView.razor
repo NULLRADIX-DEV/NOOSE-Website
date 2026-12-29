@@ -1,5 +1,3 @@
-@* "In dieser Akte suchen": filters what a record page has loaded, section by section. *@
-
 @{
     var hits = Loading || string.IsNullOrWhiteSpace(_search) ? null : Hits;
 }
@@ -21,7 +19,7 @@
     {
         <p class="fuss">Nicht durchsucht: @(string.Join(", ", Unsearched)).</p>
     }
-    @* there before it speaks *@
+    @* live region first *@
     <p class="visually-hidden" role="status">@(hits is null ? null : $"{hits.Count} Treffer")</p>
 </Chapter>
 
@@ -42,7 +40,6 @@
     private string? _search;
     private IReadOnlyList<SectionEntries>? _built;
 
-    // the page draws again when its data changed
     protected override void OnParametersSet() => _built = null;
 
     private ChapterView View => new("suche", "In dieser Akte suchen", Scene: Scene);

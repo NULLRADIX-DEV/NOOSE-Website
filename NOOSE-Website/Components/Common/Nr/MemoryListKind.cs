@@ -6,7 +6,7 @@ using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Components.Common.Nr;
 
-/// <summary>A list whose rows a page holds: it says where they come from, how they are filtered and what a row shows.</summary>
+/// <summary>Record list over rows a page already holds.</summary>
 public sealed class MemoryListKind<TRow, TFilter> : IRecordListKind<TRow, TFilter, TRow>
     where TRow : class where TFilter : class, IEquatable<TFilter>
 {

@@ -42,9 +42,7 @@ else
     private List<NoticeItem> _items = [];
     private ClaimsPrincipal _user = new();
     private bool _saves;
-    // a new round draws rows and numbers again
     private int _round;
-    // texts of the rows shown, as this viewer reads them
     private readonly Dictionary<string, string?> _texts = new(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync()

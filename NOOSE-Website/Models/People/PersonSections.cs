@@ -21,7 +21,6 @@ public static class PersonSections
     /// <summary>Sections whose content the search inside a record never reads.</summary>
     public static IReadOnlyList<string> NeverSearched { get; } = ["zusatzfelder", "oeffentlich", "sachfahndung", "ki-kurzbrief"];
 
-    // first words that are no name of their own
     private static readonly HashSet<string> Leading = new(StringComparer.OrdinalIgnoreCase)
     {
         "der", "die", "das", "herr", "frau", "dr.", "mr.", "mrs.", "unbekannt", "unbekannte", "unbekannter",
@@ -53,7 +52,6 @@ public static class PersonSections
 
         new("orte", "Bekannte Orte", "Orte", c => Released(c, "steckbrief"), c => $"Wo trifft man {Short(c)} an?"),
         new("ueberwachung", "Überwachung", "Orte", c => Released(c, "ueberwachung"), _ => "Was haben wir beobachtet?"),
-        // routes stand with the memberships on the record
         new("drogenrouten", "Routen", "Orte", c => c.HasDrugRoutes && Released(c, "zugehoerigkeit"),
             c => $"Auf welchen Routen taucht {Short(c)} auf?"),
 
@@ -105,7 +103,6 @@ public static class PersonSections
         {
             AllPeople => "/personen",
             Overview => record,
-            // the editor has its own page
             Edit => $"{record}/bearbeiten",
             _ => $"{record}?tab={section.Slug}",
         };

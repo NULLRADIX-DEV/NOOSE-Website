@@ -49,7 +49,6 @@ public static class CounterIntelInsights
             new(NumberWords.Digits(overview.OffHoursAccesses), "Außerhalb der Dienstzeit", NumberWords.Share(overview.OffHoursAccesses, overview.TotalAccesses),
                 Preview: new PreviewView("Zugriffe zwischen 22 und 6 Uhr.", null, [])),
         ];
-        // rows in the order of the drawing's parts
         int[] parts = [4, 1, 0, 2, 3];
         return Insight.Whole("lage", "Lage",
             flags.Count == 0

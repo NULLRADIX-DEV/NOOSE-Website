@@ -1,4 +1,3 @@
-@* The value lists behind the record forms, one at a time: learned suggestions (changes reach the records) and lists fixed in code (names only). *@
 @inherits SettingsSection
 @inject IProfileSuggestionService SuggestionService
 @inject IValueListLabelService LabelService
@@ -118,7 +117,6 @@
         }
     };
 
-    // only the list that changed is read again
     private async Task<bool> WriteAsync(SuggestionType? type, Func<Task> write, string done)
     {
         if (!await RunAsync(write, done, reload: false))
@@ -180,7 +178,7 @@
     private async Task<bool> LabelAsync(CodeRow row, string value)
     {
         var key = _list;
-        // entering the default name again clears the override instead of storing it
+        // default means reset
         var back = string.Equals(value, row.DefaultName, StringComparison.Ordinal);
         var saved = await RunAsync(() => back ? LabelService.ResetAsync(key, row.Key, User) : LabelService.SetAsync(key, row.Key, value, User),
             back ? "Bezeichnung zurückgesetzt." : "Bezeichnung gespeichert.", reload: false);

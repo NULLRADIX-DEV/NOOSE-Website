@@ -90,7 +90,6 @@ public sealed class TaskforcePagesTests(E2EFixture fixture)
             var (own, other) = (await page.Locator("#inhalt .eigen .gesagt").First.BoundingBoxAsync(), await page.Locator("#inhalt .fremd .gesagt").First.BoundingBoxAsync());
             Assert.True(own!.X + own.Width > other!.X + other.Width - 1 && other.X < own.X, "Eigene Nachrichten stehen nicht rechts.");
 
-            // the demo account leads, so it may look at the wording before
             var edited = page.Locator("#inhalt .rede").Filter(new LocatorFilterOptions { HasText = "bearbeitet" });
             await Assertions.Expect(edited).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
             await edited.ScrollIntoViewIfNeededAsync();
@@ -112,7 +111,7 @@ public sealed class TaskforcePagesTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "vorgang");
         Directory.CreateDirectory(folder);

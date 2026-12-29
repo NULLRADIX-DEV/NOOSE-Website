@@ -39,8 +39,6 @@
         <p class="lead">
             @if (_capture)
             {
-                @* the standing advice is not repeated here: this form is the way in for a handover that has happened,
-                   and the caution belongs on the notice, not on the receipt *@
                 <text>Sie haben eine gesuchte Person gestellt? Das FIB übernimmt ab hier. Halten Sie sie nur fest, solange es für Sie sicher ist.</text>
             }
             else
@@ -76,7 +74,6 @@
                 }
                 else if (_capture && _reference is null)
                 {
-                    @* no notice, nothing to report against: the way out is the board, not an empty form *@
                     <p class="kern">Um wen geht es?</p>
                     <p class="lead">Öffnen Sie die Person in der Fahndung und melden Sie sich von dort.</p>
                     <div class="taten"><a class="knopf" href="/gesucht">Zur Fahndung</a></div>
@@ -141,8 +138,7 @@
             </div>
             <div class="gruppe hoch" data-i="3" data-szene="@Eye(3)">
                 <div class="bildzeile" data-einfuegen-zone="1">
-                    @* accept mirrors the server allowlist: with image/* a HEIC or SVG passed the dialog and was only
-                       refused after sending *@
+                    @* mirrors server allowlist *@
                     <label>Bild anhängen<InputFile OnChange="@(e => OnFileChanged(e.File))" accept="image/jpeg,image/png,image/webp,image/gif" disabled="@_busy" /></label>
                     <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="TipUploadLimit"
                                       IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
@@ -156,8 +152,7 @@
             </div>
             @if (_capture)
             {
-                @* no anonymity switch at all: the service refuses it on this path, and offering a choice that is then
-                   overruled reads as a broken promise *@
+                @* service refuses anonymity *@
                 <p class="fuss">Diese Meldung ist nicht anonym. Für die Übergabe und eine Belohnung müssen wir wissen, wer Sie sind.</p>
             }
             else
@@ -176,7 +171,6 @@
         </div>
     };
 
-    // the pupil follows the field being filled in
     private static string Eye(int field) => Scenes.Figure("auge", field).ToAttribute();
 
     private readonly TipInput _input = new();

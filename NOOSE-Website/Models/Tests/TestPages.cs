@@ -15,9 +15,7 @@ public static class TestPages
 
     private static readonly (string Tab, string Label, Func<ClaimsPrincipal, bool> Open)[] All =
     [
-        // who takes none and corrects none still gets a page that says so
         (Mine, "Meine Tests", u => Takes(u) || !u.MayStaffing()),
-        // the services answer the Administration and the supervision only
         (Grading, "Zuweisungen & Korrektur", u => u.MayStaffing()),
         (Catalog, "Katalog", u => u.MayStaffing()),
     ];
@@ -37,13 +35,13 @@ public static class TestPages
     public static bool Offered(string tab, ClaimsPrincipal user)
         => !user.IsPartner() && All.Any(p => p.Tab == tab && p.Open(user));
 
-    /// <summary>The page of a <c>?tab=</c> value; without a known one the first page this account can do something on.</summary>
+    /// <summary>Page for a tab value; unknown ones fall back to the first page this account can use.</summary>
     public static string Known(string? tab, ClaimsPrincipal user)
         => tab is not null && Offered(tab, user) ? tab : Offered(Mine, user) || user.IsPartner() ? Mine : Grading;
 
     public static IReadOnlyList<SideLink> Pages(string current, ClaimsPrincipal user, IReadOnlyDictionary<string, int>? counts = null)
         => All.Where(p => Offered(p.Tab, user))
-            .Select(p => new SideLink(p.Label, Of(p.Tab), // the open part shows its numbers itself
+            .Select(p => new SideLink(p.Label, Of(p.Tab),
                 p.Tab != current && counts is not null && counts.TryGetValue(p.Tab, out var n) ? n : null, p.Tab == current, p.Tab))
             .ToList();
 

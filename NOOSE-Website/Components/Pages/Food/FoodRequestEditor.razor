@@ -33,7 +33,7 @@ else
     <SectionPage Key="anforderung" Name="Neue Anforderung" Heading="@(_step == 1 ? "Was brauchst du?" : "Möchtest du etwas dazu sagen?")" Scene="FoodRecord.Larder(_limit, TotalFood, TotalDrink)">
         <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-        @* hidden steps stay alive: the draft keeps listening *@
+        @* hidden keeps drafts *@
         <div hidden="@(_step != 1)">
             <MudAutocomplete T="FoodItemDisplay" @ref="_picker" Label="Essen oder Trinken suchen und hinzufügen"
                              Value="_pick" ValueChanged="OnPickAsync" SearchFunc="SearchItemsAsync"
@@ -98,7 +98,6 @@ else
     private const string NothingChosen = "Wähle zuerst mindestens eine Position.";
     private const int MaxSuggestions = 20;
 
-    // the page only ever creates, so one draft per agent
     private const string DraftKey = "verpflegung:neu:begruendung";
 
     private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Was"), ("2", "2. Begründung")];
@@ -133,7 +132,6 @@ else
 
     private int Total(FoodKind kind) => _cart.Where(l => l.Item.Item.Kind == kind).Sum(l => l.Quantity);
 
-    // the text has its draft, the basket has none
     private bool Dirty() => _cart.Count > 0;
 
     protected override async Task OnInitializedAsync()
@@ -190,7 +188,7 @@ else
         await _picker.ClearAsync();
     }
 
-    // the numeric field also accepts a typed value outside its bounds, which the service would reject
+    // typing ignores bounds
     private static void SetQuantity(CartLine line, int value)
         => line.Quantity = Math.Clamp(value, 1, Math.Max(1, line.Item.Item.MaxQuantity));
 

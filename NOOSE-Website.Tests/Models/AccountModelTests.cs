@@ -48,7 +48,6 @@ public sealed class AccountModelTests
     }
 
     [Theory]
-    // rank picker, division, department, admin
     [InlineData("director", true, true, false)]
     [InlineData("admin", true, true, true)]
     [InlineData("deputy", true, false, false)]
@@ -58,7 +57,6 @@ public sealed class AccountModelTests
 
         Assert.Equal((ranks, division, admin), (rights.Ranks.Count > 0, rights.Division, rights.Admin));
         Assert.True(rights.Names && rights.Block && rights.Delete);
-        // the held rank is always among them
         Assert.Contains(Rank.SpecialAgent, rights.Ranks);
     }
 
@@ -123,7 +121,6 @@ public sealed class AccountModelTests
 
         Assert.Equal(reach, AccountWords.Reach(agent));
         Assert.NotEmpty(AccountWords.Rights(agent));
-        // no word without an answer
         Assert.All(AccountWords.Rights(agent), r => Assert.False(string.IsNullOrWhiteSpace(r.Matter) || string.IsNullOrWhiteSpace(r.Answer)));
     }
 
@@ -152,7 +149,6 @@ public sealed class AccountModelTests
 
         Assert.Equal(new[] { AccountStepKind.Rank, AccountStepKind.Admin }, steps.Select(s => s.Kind));
         Assert.All(steps, s => Assert.True(s.Weighty));
-        // the leadership holds no department, and the rank change drops it by itself
         Assert.Null(risen.Department);
     }
 

@@ -136,7 +136,6 @@
     private bool _failed;
     private int _generation;
 
-    // a sixth row leaves room for two lines
     private int LineLimit => _view == CalendarView.Week ? 8 : MonthDays.Of(_day).Count > 35 ? 2 : 3;
 
     private bool Current
@@ -166,7 +165,7 @@
 
     private async Task LoadAsync()
     {
-        // fast paging overlaps loads, only the newest counts
+        // newest load wins
         var generation = ++_generation;
         _failed = false;
         _open = null;
@@ -190,7 +189,7 @@
         }
     }
 
-    // the service shows server time
+    // server-local time
     private static DateTime Utc(DateOnly day) => DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local).ToUniversalTime();
 
     private void Arrange()
@@ -213,7 +212,6 @@
             return;
         }
         _mode = mode;
-        // the other calendar holds other kinds
         _hidden = [];
         await PersistAsync();
         await LoadAsync();
@@ -259,7 +257,7 @@
         return PersistAsync();
     }
 
-    // the records' own services decide what is told
+    // services check access
     private async Task TellAsync(CalendarItemView item)
     {
         if (_told.ContainsKey(item.Id) || _entries?.FirstOrDefault(e => e.Id == item.Id) is not { EntityId: { } id } entry)
@@ -280,7 +278,6 @@
         }
         catch (Exception ex)
         {
-            // time and title stay
             Logger.LogDebug(ex, "Kalender: Einzelheiten ließen sich nicht laden.");
         }
     }

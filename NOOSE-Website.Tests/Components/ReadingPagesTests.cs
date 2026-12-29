@@ -63,7 +63,7 @@ public sealed class ReadingPagesTests
             Context.Services.AddSingleton(Substitute.For<IDialogService>());
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
             Context.AddAuthorization().SetAuthorized("me").SetPolicies(policies);
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Rules.GetTrashAsync(Arg.Any<CancellationToken>()).Returns(_ => []);
             Tags.GetForRecordAsync(default!, default!, default).ReturnsForAnyArgs(_ => []);
@@ -159,7 +159,6 @@ public sealed class ReadingPagesTests
         Assert.DoesNotContain(page.FindAll("button"), b => b.TextContent.Contains("Kenntnis", StringComparison.Ordinal)
             || b.TextContent.StartsWith("Nach ", StringComparison.Ordinal) || b.TextContent.StartsWith("Abschnitt", StringComparison.Ordinal));
         Assert.DoesNotContain(page.FindAll("a"), a => a.GetAttribute("href")!.EndsWith("neue-fassung", StringComparison.Ordinal));
-        // the trash is open to them, as before
         Assert.Contains(stage.Side("a"), a => a.TextContent == "Papierkorb");
     }
 
@@ -202,7 +201,6 @@ public sealed class ReadingPagesTests
         await using var stage = new Stage();
         stage.Documents.GetAsync(default!, default, default, default, default).ReturnsForAnyArgs(Guide());
 
-        // the closed pages show the text instead
         foreach (var tab in new[] { "", "?tab=akten", "?tab=einsicht", "?tab=kurzbrief" })
         {
             var page = stage.Document("/dokumente/d1" + tab, Partner);

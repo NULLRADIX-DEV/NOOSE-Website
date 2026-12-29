@@ -1,4 +1,3 @@
-@* Who is wanted: the most urgent first, the portrait on the stage. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Models.WantedDesk
 @using NOOSE_Website.Navigation.Shell
@@ -28,7 +27,6 @@ else
     private IReadOnlyList<WantedRow>? _rows;
     private MemoryListKind<WantedRow, WantedFilter>? _kind;
     private HazardLevel _threshold = HazardLevel.Critical;
-    // details of the rows shown so far
     private readonly Dictionary<string, PersonRowExtras> _extras = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
 

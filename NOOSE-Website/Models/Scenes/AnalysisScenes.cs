@@ -73,7 +73,7 @@ public static class AnalysisScenes
     public static string WindowStock(IReadOnlyList<string> columns, IReadOnlyList<IReadOnlyList<int>> hours)
         => JsonSerializer.Serialize(new { spalten = columns, werte = hours });
 
-    /// <summary>A sheet per month; <paramref name="strong"/> are the days of the rows as month and day, from 0, the strongest first.</summary>
+    /// <summary>A sheet per month with the strong days marked, strongest first.</summary>
     public static Scene Days(IReadOnlyList<SceneMonth> months, IReadOnlyList<(int Month, int Day)> strong, int current = -1, SceneEnds? ends = null)
         => Draw("tage", ("monate", months.Select(m => new object[] { m.Name, m.Offset, m.Days, m.From }).ToList()),
             ("stark", strong.Select(d => new[] { d.Month, d.Day }).ToList()), ("current", current), ("hoch", ends?.High), ("tief", ends?.Low));

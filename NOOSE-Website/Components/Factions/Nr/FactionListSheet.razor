@@ -1,5 +1,3 @@
-@* The ranks or one stock list of a faction, edited as a whole and saved as one field. *@
-
 <FormSheet Title="@($"{Label} ändern")" Verb="Speichern" Save="SaveAsync" Class="noose-dialog-lang" Dirty="@(Packed() != _start)">
     @for (var i = 0; i < _rows.Count; i++)
     {
@@ -64,7 +62,7 @@
         _expected = Current;
     }
 
-    // the same form the service compares
+    // service compares this
     private string? Packed()
     {
         var input = new FactionInput();
@@ -105,7 +103,7 @@
         }
         if (!outcome.Cancelled)
         {
-            // saving again overwrites knowingly
+            // next save overwrites
             _expected = outcome.Current;
             _error = "Jemand anderes hat den Wert gerade geändert. Speichere erneut, um ihn zu überschreiben.";
         }

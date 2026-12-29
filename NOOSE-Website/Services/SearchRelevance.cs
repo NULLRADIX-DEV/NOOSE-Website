@@ -35,8 +35,7 @@ public static class SearchRelevance
     }
 
     /// <summary>The hits of several categories in one order, the best first; without a text the order stays.</summary>
-    /// <remarks>A content hit carries the title of its parent, so only its text counts, else every note would rank with
-    /// its record. Logs and the viewer's own entries follow the records they mention.</remarks>
+    /// <remarks>Only the text of a content hit counts; its parent's title would lift every note.</remarks>
     public static List<SearchHit> Across(string? query, IEnumerable<SearchHit> hits)
     {
         var all = hits.ToList();
@@ -46,7 +45,6 @@ public static class SearchRelevance
         }
         var q = query.Trim().ToLowerInvariant();
         var tokens = TextSimilarity.Tokens(query);
-        // stable sort: equal scores keep the given order
         return all
             .Select(h => (h, s: SearchCatalog.Shape(h.Category) switch
             {

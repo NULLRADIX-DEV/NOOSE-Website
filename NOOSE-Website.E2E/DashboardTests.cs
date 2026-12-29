@@ -15,7 +15,6 @@ public sealed class DashboardTests(E2EFixture fixture)
 
     private static readonly Regex Current = new("page");
 
-    // top of a circle
     private const string LabelPoint = """
         index => {
           const stage = document.getElementById('buehne').getBoundingClientRect();

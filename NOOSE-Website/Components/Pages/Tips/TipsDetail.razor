@@ -42,7 +42,7 @@ else
         <Chapter View="@(new ChapterView("ueberblick", "Hinweis", Scene: Paper(tip)))" Number="0" Start="true">
             <h1 class="anker mittel">@tip.CaseNumber</h1>
             <p class="alias">@TipRecord.Alias(tip)</p>
-            @* a citizen's words are text, never markup *@
+            @* never as markup *@
             <p class="kern brief">@tip.Text</p>
             <FactGrid Facts="TipRecord.Facts(tip)" />
             @if (tip.Kind == TipKind.Ergreifung)
@@ -232,8 +232,7 @@ else
         ? new Dictionary<string, int> { [TipPages.Duplicates] = _duplicates.Count + 1 }
         : new Dictionary<string, int>();
 
-    /// <summary>Only while the tip still needs an order: a decided tip is never re-stamped, so releasing a pin
-    /// there would leave the pinned number standing with nothing to recompute it.</summary>
+    /// <summary>Open tips only: a decided one is never re-ranked, so its pinned number would stay.</summary>
     private bool MayPinNow => _mayPin && _tip is not null && !TipRules.IsClosed(_tip.Status);
 
     private static Scene Paper(TipDetail tip)

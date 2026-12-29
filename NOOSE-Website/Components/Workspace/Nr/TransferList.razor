@@ -1,4 +1,3 @@
-@* Transfer requests and the changes that already happened; one request in full with its hearing and decision. *@
 @inject ITransferService TransferService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -90,7 +89,7 @@ else
             ? AdministrationListFilter.Matches(request, terms) : AdministrationListFilter.Matches(r.Move!, terms));
     }
 
-    // the service answers for this viewer, the list has it or it is not theirs
+    // service decides visibility
     private async Task ReadAsync()
     {
         _row = (await TransferService.GetRequestsAsync(User)).FirstOrDefault(r => r.Id == Open);

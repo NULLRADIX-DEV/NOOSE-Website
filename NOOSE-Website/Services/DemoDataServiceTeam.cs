@@ -749,7 +749,6 @@ public partial class DemoDataService
         return (test, added);
     }
 
-    // written holds the free texts; the other questions are ticked here
     private static async Task<int> EnsureAttemptAsync(AppDbContext db, Bewerbung application, BewerbungTest test, int completedDaysAgo,
         int? gradedDaysAgo, string[] written, CancellationToken ct)
     {
@@ -771,7 +770,6 @@ public partial class DemoDataService
             CompletedAt = completed,
             GradedAt = gradedDaysAgo is { } days ? DateTime.UtcNow.AddDays(-days) : null,
             GradedByName = graded ? CodenameOf(Kranich) : null,
-            // two, two, one, four and three
             FinalPoints = graded ? 12 : null,
             FinalMaxPoints = graded ? 13 : null,
             FinalPassPercent = graded ? test.PassPercent : null,
@@ -791,7 +789,6 @@ public partial class DemoDataService
             {
                 case TestQuestionType.MultipleChoice:
                     var own = options.Where(o => o.QuestionId == question.Id).ToList();
-                    // the open attempt misses the first one
                     var ticked = !graded && !question.AllowMultiple
                         ? own.Where(o => !o.IsCorrect).Take(1).ToList()
                         : own.Where(o => o.IsCorrect).ToList();

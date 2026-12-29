@@ -1,4 +1,3 @@
-@* A new parliamentary inquiry: filed by parliament, or recorded on its behalf with a deadline. *@
 @inject IParliamentService Parliament
 
 <FormSheet Title="@(Partner ? "Was möchten Sie wissen?" : "Was will das Parlament wissen?")" Verb="@(Partner ? "Anfrage stellen" : "Erfassen")" Save="SaveAsync"
@@ -41,7 +40,7 @@
             StateHasChanged();
             return false;
         }
-        // the last day counts whole
+        // end of day
         var due = _due is { } day ? day.Date.AddDays(1).AddSeconds(-1).ToUniversalTime() : (DateTime?)null;
         var id = await Parliament.FileAsync(new ParliamentInput { Title = _title!, Question = _question!, DueAt = due }, (await AuthStateTask).User);
         if (_draft is not null)

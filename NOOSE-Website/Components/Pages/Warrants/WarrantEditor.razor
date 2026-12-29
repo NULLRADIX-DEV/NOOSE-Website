@@ -39,7 +39,7 @@ else
     <SectionPage Key="neu" Name="Beantragen" Heading="@(_step == 1 ? "Wen trifft es, und was?" : "Warum, und wie lange?")" Scene="Preview">
         <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="PickStep" />
 
-        @* hidden steps stay alive: their drafts keep listening *@
+        @* drafts keep listening *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0" Scene="Preview">
                 <ChoiceChips Label="Art der Anordnung" Choices="Types" Value="@_input.Type.ToString()" ValueChanged="PickType" />
@@ -178,7 +178,6 @@ else
         ? [new(OrgSections.List, "Zur Ermittlung", string.Empty, string.Empty, $"/ermittlungen/{Uri.EscapeDataString(inv)}?tab=anordnungen")]
         : [new(OrgSections.List, "Alle Anordnungen", string.Empty, string.Empty, WarrantSections.ListAddress)];
 
-    // the paper as it will read
     private Scene Preview
     {
         get

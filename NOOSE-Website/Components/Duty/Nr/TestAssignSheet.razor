@@ -1,4 +1,3 @@
-@* Hands a test to agents and groups: which one, who, until when. The service leaves out who still has it. *@
 @inject IAgentTestService AgentTests
 @inject IAgentManagementService Agents
 @inject ITaskforceService TaskforceService
@@ -108,7 +107,7 @@
             StateHasChanged();
             return false;
         }
-        // the end of the chosen local day, stored in UTC like every other instant
+        // stored as UTC
         DateTime? dueAt = _due is { } d
             ? new DateTime(d.Year, d.Month, d.Day, 23, 59, 0, DateTimeKind.Local).ToUniversalTime()
             : null;
@@ -125,7 +124,6 @@
         }
         catch (Exception ex)
         {
-            // stays open and says why
             _problem = ex.Message;
             StateHasChanged();
             return false;

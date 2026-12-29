@@ -10,7 +10,6 @@
             <span class="namenzeile"><span>@a.Codename</span><small>@About(a)</small></span>
         </ItemTemplate>
     </MudAutocomplete>
-    @* a hint you lose by picking the entry is a hint nobody acted on *@
     @if (SelectedAbsenceNote() is { Length: > 0 } note)
     {
         <p class="muted" role="alert">@note</p>
@@ -79,7 +78,6 @@
         }
     }
 
-    // name, unit or rank, absence
     private string About(Agent a) => string.Join(", ", new[]
     {
         RealNames.Of(a),
@@ -102,7 +100,6 @@
         return Task.FromResult(hit);
     }
 
-    // closes itself to hand the choice back
     private Task<bool> SaveAsync()
     {
         _missing = _agent is null;

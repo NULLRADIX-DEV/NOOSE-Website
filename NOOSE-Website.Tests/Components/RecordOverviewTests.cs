@@ -57,7 +57,6 @@ public sealed class RecordOverviewTests
 
         await overview.Find(".sichten").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
         Assert.Equal("Unterlagen", overview.Find("[aria-selected=true]").TextContent.Trim());
-        // still loading: no sentence that nothing is there
         Assert.Empty(overview.FindAll("#sicht .lead"));
 
         await overview.Find(".sichten").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });

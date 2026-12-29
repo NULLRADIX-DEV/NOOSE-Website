@@ -1,5 +1,3 @@
-@* Start and end of an appointment or a meeting: two days, two clocks, all of it local. *@
-
 <div class="paar">
     <MudDatePicker Date="_startDay" DateChanged="d => StartDayAsync(d)" Label="Beginn" Editable="true" DateFormat="dd.MM.yyyy"
                    Variant="Variant.Outlined" />
@@ -51,7 +49,6 @@
             return;
         }
         _wholeDay = WholeDay;
-        // a whole day has no clock
         if (WholeDay)
         {
             (_startClock, _endClock) = (null, null);
@@ -72,13 +69,11 @@
         return PushAsync();
     }
 
-    // an end without its own day is on the day of the start
     private async Task PushAsync()
     {
         await StartChanged.InvokeAsync(Join(_startDay, _startClock));
         await EndChanged.InvokeAsync(Join(_endDay ?? (_endClock is null ? null : _startDay), _endClock));
     }
 
-    // a day without a clock starts at midnight
     private static DateTime? Join(DateTime? day, TimeSpan? clock) => day is { } d ? d.Date + (clock ?? TimeSpan.Zero) : null;
 }

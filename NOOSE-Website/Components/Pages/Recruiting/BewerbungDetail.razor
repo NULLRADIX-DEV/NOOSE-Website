@@ -14,9 +14,7 @@
 @inject IDialogService DialogService
 @implements IDisposable
 
-@* one application: who, where it stands and the next step on one screen, everything else behind its own address *@
-
-@* no name: the tab title outlives the page in the history *@
+@* history keeps titles *@
 <PageTitle>Bewerbung · FIB</PageTitle>
 
 <ApplicationSide Id="@Id" Active="@Section" Viewer="_viewer" Kind="_b?.Kind" />
@@ -71,7 +69,6 @@ else
     private IReadOnlyList<SectionLink> Links
         => ApplicationSections.For(_viewer, Id, _b?.Kind, _picture?.FirstName ?? "der Bewerber");
 
-    // unknown values show the overview
     private string Section => Links.Any(l => l.Slug == Tab) ? Tab! : string.Empty;
 
     private ApplicationStep Step => ApplicationStep.Of(_b!, _topics.Attempts,
@@ -102,7 +99,6 @@ else
         await LoadAsync();
     }
 
-    // blank lines only on the first load: a reload keeps the page and its place
     private async Task LoadAsync()
     {
         var id = Id;
@@ -131,7 +127,6 @@ else
         _load = false;
     }
 
-    // a part that fails says so and leaves the rest standing
     private async Task<T?> TryAsync<T>(Func<Task<T>> load) where T : class
     {
         try
@@ -145,7 +140,6 @@ else
         }
     }
 
-    // the newest of both conversations
     private async Task<IReadOnlyList<ApplicationMessageLine>> MessagesAsync(string id)
     {
         var all = (await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Bewerber, _user))
@@ -165,7 +159,6 @@ else
         _ = InvokeAsync(async () =>
         {
             await LoadAsync();
-            // the ban is a follow-up write of a decision
             if (_sperre is not null && Section == ApplicationSections.Decision)
             {
                 await _sperre.RefreshAsync();
@@ -180,7 +173,6 @@ else
         Broadcaster.Modified -= OnModified;
     }
 
-    // who, where it stands, what comes next
     private RenderFragment Standing(Bewerbung application, ApplicationPicture picture) => __builder =>
     {
         var next = Next;
@@ -225,7 +217,6 @@ else
         </div>
     };
 
-    // what turns the applicant away stands apart
     private static bool Ends(ApplicationAction action)
         => action is ApplicationAction.SecurityFailed or ApplicationAction.Close or ApplicationAction.OverrideReject;
 
@@ -356,7 +347,6 @@ else
         }
     };
 
-    // the check has its own section
     private static IEnumerable<ApplicationAction> DecisionActions(ApplicationNext next)
         => next.Beside.Concat(next.More).Where(a => a is ApplicationAction.Reject or ApplicationAction.Close
             or ApplicationAction.OverrideReject or ApplicationAction.OverrideAccept or ApplicationAction.Reopen
@@ -369,7 +359,6 @@ else
 
     private static Scene Ring(int percent) => Scenes.Ring(percent, [percent], -1);
 
-    // the web knows five steps, the scale has ten
     private Scene RatingScene()
         => _topics.Rating is { Revealed: true, Summary: { } summary }
             ? Scenes.Ratings(summary.Categories.Where(c => !c.Archived).Select(c => (c.Name, (int)Math.Round(c.Average / 2))).ToList(), -1)

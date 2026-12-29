@@ -1,4 +1,3 @@
-@* What the threat score is made of: shares, weights, a dry run on the real records and the recalculation. *@
 @inherits SettingsSection
 @inject IThreatScoreConfigService ConfigService
 @inject IThreatScoreService ScoreService
@@ -87,13 +86,11 @@
 
     private IReadOnlyList<ThreatScorePart> Off => _k is null ? [] : ThreatScoreFields.Off(_k);
 
-    // the shares of the open part as faders
     private Scene? Picture => _k is null ? null
         : SettingsScenes.Desk(Part.Fields.Select(f => f.Get(_k) / Math.Max(1, Part.Fields.Max(x => x.Get(_k)))).ToList(), []);
 
     protected override async Task ReadAsync() => _k = await ConfigService.GetEditableAsync();
 
-    // stays on the values just written
     private Task SaveAsync() => _k is null ? Task.CompletedTask
         : RunAsync(() => ConfigService.SaveAsync(_k, User), "Gespeichert. Berechne die Scores unter „Probe“ neu, damit sie passen.");
 

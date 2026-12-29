@@ -1,5 +1,3 @@
-@* When a reminder is due and when its message comes: quick choices, day and time, lead, one sentence. *@
-
 <ChoiceChips Label="Wann?" Choices="_quick.Select(q => (Key(q.Local), q.Label)).ToList()" Value="@Value.Text" ValueChanged="PickAsync" />
 <WhenInput Id="@Id" Label="Tag" Clock="true" ClockOptional="true" Value="@Value.Text" ValueChanged="text => ChangeAsync(Value with { Text = text })" />
 @if (Value.HasTime)

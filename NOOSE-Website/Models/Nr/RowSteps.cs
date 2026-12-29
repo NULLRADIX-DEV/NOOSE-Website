@@ -111,7 +111,7 @@ public sealed class RowSteps<TRow>(Func<TRow, string?> key, Action<Exception> re
             }
             Append(result.Items);
             Offset += result.Items.Count;
-            // a short page is the last one
+            // short page ends
             _total = result.Items.Count < RowPaging.PageSize ? Offset : result.Total;
             return true;
         }
@@ -137,7 +137,7 @@ public sealed class RowSteps<TRow>(Func<TRow, string?> key, Action<Exception> re
         }
     }
 
-    // rows move between pages while others write
+    // rows shift concurrently
     private void Append(IReadOnlyList<TRow> items)
     {
         foreach (var item in items)

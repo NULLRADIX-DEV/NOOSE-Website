@@ -1,4 +1,3 @@
-@* The agent's own calendar feed link: create, replace, revoke; the address is shown once. *@
 @inject ICalendarFeedService Feed
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -54,7 +53,7 @@
     private bool _busy;
     private bool _mayWrite;
     private CalendarFeedStatus _status = new(false, null, false);
-    // the one readable copy of the address; never stored, gone when the page is
+    // never stored
     private string? _freshUrl;
 
     protected override async Task OnInitializedAsync()

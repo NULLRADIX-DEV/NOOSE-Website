@@ -93,11 +93,9 @@ public static class CashWords
     /// <param name="outlook">Lets the curve run on to the day it is empty.</param>
     public static Scene Curve(IReadOnlyList<KassenBuchungDisplay> newestFirst, int at = 0, CashOutlook? outlook = null)
     {
-        // an older booking moves the window
         var from = Math.Clamp(at - CurveLimit / 2, 0, Math.Max(0, newestFirst.Count - CurveLimit));
         var shown = newestFirst.Skip(from).Take(CurveLimit).Reverse().ToList();
         return MoneyScenes.Balance(shown.Select(r => r.BalanceAfter).ToList(), shown.Count - 1 - (at - from),
-            // only behind the newest booking
             from == 0 && outlook is { EmptyOn: { } day, DaysLeft: <= TwoYears } ? $"leer am {Day(day)}" : null);
     }
 

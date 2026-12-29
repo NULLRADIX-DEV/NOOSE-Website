@@ -22,7 +22,6 @@ public sealed class MotionCssScanTests
 
     private static readonly double[] NrDurations = [200, 420, 900];
 
-    // weight and width morphs, the design sheet only
     private static readonly string[] NrProperties = ["font-variation-settings", "font-weight", "width"];
 
     private static readonly string[] AllowedKeyframeProperties = ["opacity", "transform", "grid-template-rows"];
@@ -236,7 +235,6 @@ public sealed class MotionCssScanTests
         offenders.AddRange(Directory.EnumerateFiles(Path.Combine(ProjectDir(), "wwwroot", "js"), "*.js", SearchOption.AllDirectories).Where(p => File.ReadAllText(p).Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(Path.GetFileName)!);
 
-        // the jump to a question scrolls without a glide
         Assert.Equal(["pruefung.js"], offenders);
     }
 
@@ -245,7 +243,7 @@ public sealed class MotionCssScanTests
     [Fact]
     public void A_lost_connection_is_told_once()
     {
-        // blazor leaves "show" on the dialog while the next state joins it
+        // Blazor keeps "show"
         var css = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Layout", "ReconnectModal.razor.css"));
         var first = Regex.Match(css, @"\.components-reconnect-show:not\((?<later>[^)]*)\) \.components-reconnect-first-attempt-visible");
 
@@ -450,7 +448,6 @@ public sealed class MotionCssScanTests
     {
         var offenders = Items("transition")
             .Where(i => i.File.EndsWith(".css", StringComparison.Ordinal) && i.Tokens[0] is "box-shadow" or "width" && !Waived(i, i.Tokens[0]))
-            // the clock only, pinned by its own test
             .Where(i => i.File != NrSheet || i.Tokens[0] != "width")
             .Select(Describe);
 

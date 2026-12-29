@@ -51,7 +51,7 @@ public sealed class StatisticsInsights(
                 var times = await loadTimes.GetAsync(actor, scope, builds.Build, builds.Compare, cancellationToken);
                 return new(OfficeInsights.LoadTimes(times), times.Builds, []);
             case AnalysisPages.Reports:
-                // these reports are whole figures, so the archive asks for the right itself
+                // figures are unfiltered
                 Permission.RequireClassifiedRead(actor);
                 var archive = await reports.GetArchiveAsync(cancellationToken);
                 return new(OfficeInsights.Reports(archive), [], archive);
@@ -94,7 +94,6 @@ public sealed class StatisticsInsights(
                 await inventory.GetRecencyAsync(scope, token), period),
         };
 
-    // the log parts are the leadership's; nobody else even asks for them
     private async Task<ActivityFigures> ActivityAsync(ClaimsPrincipal actor, StatisticsScope scope, CancellationToken token)
     {
         var figures = new ActivityFigures(await throughput.GetCaptureVersusMeasuresAsync(scope, token), await throughput.GetOpenedVersusClosedAsync(scope, token),
@@ -104,13 +103,12 @@ public sealed class StatisticsInsights(
             {
                 WeekHours = await activity.GetWeekdayHourAsync(actor, scope, token),
                 Days = await activity.GetDailyDensityAsync(actor, scope, token),
-                // holds the figures per kind as well, with the kinds nobody touched
                 Kinds = await activity.GetCaptureGapsAsync(actor, scope, token),
             }
             : figures;
     }
 
-    // these services carry no guard of their own
+    // services lack guards
     private static Task<T> LeadershipAsync<T>(ClaimsPrincipal actor, Func<Task<T>> read)
     {
         Permission.RequireClassifiedRead(actor);

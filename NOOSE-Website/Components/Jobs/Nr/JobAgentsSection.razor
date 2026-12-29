@@ -1,4 +1,3 @@
-@* "Agenten" of a task: who does it; its creator and the leadership assign single agents or a whole unit. *@
 @using NOOSE_Website.Models.Organisations
 @inject IJobService JobService
 @inject IDialogService DialogService
@@ -53,7 +52,6 @@
 
     private async Task AssignAsync()
     {
-        // without a due date the question is simply "around right now?"
         var day = DueDay ?? DateOnly.FromDateTime(DateTime.Now);
         var choice = await AgentAllocateDialog.ShowAsync(DialogService, Agents.Select(a => a.AgentId).ToList(), RealNameScope.For(User), false,
             referenceDay: day);

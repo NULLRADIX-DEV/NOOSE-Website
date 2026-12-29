@@ -1,5 +1,3 @@
-@* "Fahndung": the internal flag first, then the public notice. *@
-
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
              Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
     <PersonWantedFlag PersonId="@Person.Id" IsWanted="Person.IsWanted" WantedReason="@Person.WantedReason" User="User" Changed="Changed" />

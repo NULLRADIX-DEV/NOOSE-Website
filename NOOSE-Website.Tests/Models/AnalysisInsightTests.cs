@@ -126,7 +126,6 @@ public class AnalysisInsightTests
         using var document = JsonDocument.Parse(topic.Rows[0].Scene!.ToAttribute());
         var data = document.RootElement.GetProperty("data");
         Assert.Equal([2, 30, 2], data.GetProperty("monate").EnumerateArray().Select(m => m[2].GetArrayLength()));
-        // third sheet, second day
         Assert.Equal("[2,1]", data.GetProperty("stark")[0].GetRawText());
     }
 
@@ -152,7 +151,6 @@ public class AnalysisInsightTests
         var kinds = data.GetProperty("arten").EnumerateArray().ToList();
         Assert.Equal(topic.Rows.Select(r => r.Name), kinds.Select(k => k[0].GetString()));
         Assert.Equal((int)SceneFate.Held, kinds.Single(k => k[0].GetString() == "In Gefangenschaft")[1].GetInt32());
-        // twelve months, the figures of a month in the order of the lines
         var counts = data.GetProperty("werte").EnumerateArray().Select(m => m.EnumerateArray().Select(n => n.GetInt32()).ToList()).ToList();
         Assert.Equal(12, counts.Count);
         Assert.Equal(2, counts[4][topic.Rows.ToList().FindIndex(r => r.Name == "Befreit")]);
@@ -180,7 +178,6 @@ public class AnalysisInsightTests
     [Fact]
     public void The_week_names_its_strongest_hour_its_quietest_day_and_the_dead_time()
     {
-        // busy everywhere from 8 to 23 o'clock, Monday the least
         var hours = Hours([.. Enumerable.Range(0, 7).SelectMany(d => Enumerable.Range(8, 16).Select(h => (d, h, d == 0 ? 5 : 9))), (4, 20, 31)]);
 
         var topic = ActivityInsights.Build(new ActivityFigures(ChartGrid.Empty, ChartGrid.Empty, [], [], hours, [], ChartMatrix.Empty), Year).Topics[0];
@@ -211,7 +208,6 @@ public class AnalysisInsightTests
         Assert.Equal(("1", "am ruhigsten"), (topic.Rows[^1].Figure, topic.Rows[^1].End));
         Assert.Equal("am meisten: 21 am 13. November", topic.SceneOf(0).Data!["hoch"]);
         Assert.Equal("am wenigsten: 1 am 7. November", topic.SceneOf(0).Data!["tief"]);
-        // days nobody worked weigh more than the weakest one
         var gaps = ActivityInsights.Days("tage", "Tage", [days[0], days[^1]], "Bearbeitungen", "Nichts.", day => day);
         Assert.Equal("nichts: an zehn Tagen", gaps.SceneOf(0).Data!["tief"]);
     }
@@ -259,7 +255,6 @@ public class AnalysisInsightTests
 
         Assert.Equal("In den letzten zwölf Monaten kamen 60.000\u00a0$ mehr rein, als rausgingen.", topic.Sentence);
         Assert.True(topic.Wide);
-        // a debt is no level in the glass
         Assert.Contains("[\"Schwarzgeld\",0]", topic.SceneOf(0).ToAttribute());
     }
 

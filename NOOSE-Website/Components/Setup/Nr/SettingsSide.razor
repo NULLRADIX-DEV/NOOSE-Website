@@ -1,4 +1,3 @@
-@* The side list of the settings: the sections of the open group, then all groups. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
@@ -23,7 +22,7 @@
     protected override void OnParametersSet()
     {
         _blocks = SettingsPages.Blocks(Section, Group, Open, Counts);
-        // publishing redraws the layout, so only on a change
+        // redraws the layout
         var state = string.Join('\n', _blocks.Select(b => $"{b.Title}:{string.Join('|', b.Links)}"));
         if (state == _shown)
         {

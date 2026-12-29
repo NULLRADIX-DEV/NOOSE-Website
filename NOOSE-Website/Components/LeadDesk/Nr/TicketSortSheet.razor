@@ -1,5 +1,3 @@
-@* What a ticket is about and where it stands in the order of the desk. *@
-
 <FormSheet Title="Worum geht es?" Verb="Speichern" Save="SaveAsync" Dirty="@(_category != Category || _typed != Typed(Priority))">
     <ChoiceChips Label="Kategorie" Choices="Categories" Value="@_category.ToString()" ValueChanged="Pick" />
     <label class="zeig" for="te-rang">Priorität von Hand</label>

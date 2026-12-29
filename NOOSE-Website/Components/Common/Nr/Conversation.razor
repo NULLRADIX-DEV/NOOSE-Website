@@ -1,4 +1,3 @@
-@* Questions and answers, newest at the bottom. gespraech.js keeps the reader's place. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
@@ -131,7 +130,7 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
             _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _list);
-            // gone while the import ran
+            // disposed during import
             if (_gone)
             {
                 await ReleaseAsync();
@@ -139,7 +138,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* the browser keeps the place on its own */
+            /* browser keeps place */
         }
     }
 

@@ -36,7 +36,7 @@ public sealed class KnownTimeTests
         Assert.Equal("15.07.2025", KnownTime.Text(Summer, false));
     }
 
-    // 30 March 2025 loses the hour from two, 26 October has it twice
+    // DST change days
     [Theory]
     [InlineData(2025, 3, 30, 0, "30.03.2025 01:30")]
     [InlineData(2025, 3, 30, 1, "30.03.2025 03:30")]
@@ -49,7 +49,7 @@ public sealed class KnownTimeTests
     [Fact]
     public void An_untouched_field_never_moves_the_stored_instant()
     {
-        // the first of the two hours
+        // DST repeated hour
         var stored = Utc(2025, 10, 26, 0, 30);
         var field = KnownTime.Field(stored, true);
 
@@ -62,7 +62,7 @@ public sealed class KnownTimeTests
     {
         Assert.Equal((Winter, false), KnownTime.Read("2025-01-15"));
         Assert.Equal((Winter, true), KnownTime.Read("2025-01-15T00:00"));
-        // the hour that does not exist moves on
+        // DST skipped hour
         Assert.Equal((Utc(2025, 3, 30, 1, 30), true), KnownTime.Read("2025-03-30T02:30"));
         Assert.Null(KnownTime.Read(string.Empty));
         Assert.Null(KnownTime.Read(null));

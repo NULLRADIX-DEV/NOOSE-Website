@@ -1,5 +1,3 @@
-@* One channel records can be shared to; a stored webhook is never shown again. *@
-
 <FormSheet Title="@(Name is null ? "Neuer Kanal" : "Kanal bearbeiten")" Verb="Speichern" Save="() => Run(_name, _webhook)" Dirty="@(_name != (Name ?? string.Empty) || !string.IsNullOrEmpty(_webhook))">
     <label class="zeig" for="t-name">Name</label>
     <input class="feld" id="t-name" autocomplete="off" maxlength="@ChannelShareRules.MaxNameLength" @bind="_name" @bind:event="oninput" />

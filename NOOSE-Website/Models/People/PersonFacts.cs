@@ -67,7 +67,6 @@ public static class PersonFacts
         return notices;
     }
 
-    // the order is the priority: what no longer fits drops from the end
     private static IEnumerable<FactView?> Candidates(PersonFactInput input, DateTime nowUtc)
     {
         yield return Situation(input, nowUtc);
@@ -101,7 +100,6 @@ public static class PersonFacts
             yield return new FactView("Stand", $"Veraltet, {ListWording.Since(input.ChangedAt, nowUtc)} unverändert");
         }
         yield return new FactView("Aktenzeichen", input.CaseNumber);
-        // "Stand" already says it
         if (!input.Stale)
         {
             yield return new FactView("Geändert", ListWording.Day(input.ChangedAt, nowUtc));

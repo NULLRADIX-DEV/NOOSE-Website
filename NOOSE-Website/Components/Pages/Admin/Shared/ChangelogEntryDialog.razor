@@ -1,5 +1,3 @@
-@* Add or edit one changelog line. The wording rule stands beside the field, where an author reads it. *@
-
 <FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Input != _start)">
     <label class="zeig" for="e-text">Was ist neu?</label>
     <textarea class="feld" id="e-text" maxlength="300" rows="3" placeholder="Bürger können Hinweise einreichen." @bind="_title" @bind:event="oninput"></textarea>

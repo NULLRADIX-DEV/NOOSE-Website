@@ -51,7 +51,6 @@ public sealed class OwnPagesScanTests
     [Fact]
     public void No_address_or_key_of_a_push_device_reaches_the_page()
     {
-        // the fingerprint is only compared
         var panel = Read("Components/Pages/Account/Shared/PushDevicePanel.razor");
         var markup = panel[..panel.IndexOf("@code {", StringComparison.Ordinal)];
 

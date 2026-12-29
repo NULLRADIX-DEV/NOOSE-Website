@@ -102,7 +102,7 @@ public class TrashServiceTests
         var stock = await Build(counter.FactoryFor(ctx)).GetAllAsync(new ClaimsPrincipal());
 
         Assert.Equal(["p2", "v1", "p3", "p1"], stock.Items.Select(i => i.Id));
-        // the supervision and citizens stay unnamed
+        // stay unnamed
         Assert.Equal(new string?[] { null, "Falke", null, "Falke" }, stock.Items.Select(i => i.DeletedBy));
         Assert.Equal(1, counter.Commands);
     }

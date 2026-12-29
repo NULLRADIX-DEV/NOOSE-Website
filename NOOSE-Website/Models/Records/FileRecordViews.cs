@@ -20,7 +20,7 @@ public sealed record FileView(Scene Scene, string Alias, string? Summary, IReadO
     public IReadOnlyList<NamedAgent> Agents { get; init; } = [];
 }
 
-/// <summary>Turns what a file page has loaded into entries, counts and the search inside the record; plain text only.</summary>
+/// <summary>Turns the loaded data of a file page into entries, counts and record search, plain text only.</summary>
 public static class FileRecordEntries
 {
     /// <summary>Entries a chapter lists before the rest is only named.</summary>
@@ -43,7 +43,6 @@ public static class FileRecordEntries
     /// <summary>The tags as one entry.</summary>
     public static EntryView TagEntry(IReadOnlyList<Tag> tags) => new("Tags", More: string.Join(", ", tags.Select(t => t.Name)));
 
-    // people and organisations first, files after them
     private static readonly string[] _typeOrder =
     [
         "Person", "PersonDoc", "Observation", "Operation", "Case", "Document", "Taskforce", "Faction",
@@ -89,9 +88,8 @@ public static class FileRecordEntries
         Add(OrgSections.Classification, history?.Count);
         Add("quellen", data.Sources?.Count);
         Add("kommentare", data.Comments?.Count);
-        // what is still to do
         Add("wiedervorlagen", data.Followups?.Count(w => !w.Done));
-        // the newest few say nothing about the number
+        // partial count misleads
         Add(OrgSections.Timeline, data.TimelineComplete ? data.Timeline?.Count : null);
         return counts;
     }
@@ -124,7 +122,7 @@ public static class FileRecordEntries
             sections[OrgSections.Timeline] = RecordEntries.Timeline(timeline);
         }
 
-        // a section the viewer does not get is never searched
+        // visible sections only
         return links.Where(l => sections.ContainsKey(l.Slug))
             .Select(l => new SectionEntries(l, sections[l.Slug]))
             .ToList();

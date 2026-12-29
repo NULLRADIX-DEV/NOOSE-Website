@@ -42,7 +42,6 @@ public static class TestQuestionDraw
             var all = pool.Sum(q => q.Points);
             return new DrawWorth(pool.Count, all, all);
         }
-        // cheapest and dearest possible draw
         var (count, least) = Sum(pool, rules, dear: false);
         return new DrawWorth(count, least, Sum(pool, rules, dear: true).Points);
     }
@@ -52,7 +51,7 @@ public static class TestQuestionDraw
     {
         var left = pool.Where(q => q.Question.Drawable).OrderBy(q => dear ? -q.Points : q.Points).ToList();
         var (count, points) = (0, 0);
-        // same order as the draw
+        // mirrors draw order
         foreach (var rule in rules.OrderBy(r => r.IsAny))
         {
             var taken = left.Where(q => rule.IsAny

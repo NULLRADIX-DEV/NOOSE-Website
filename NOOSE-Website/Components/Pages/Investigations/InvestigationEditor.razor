@@ -70,7 +70,6 @@ else
                        ValueChanged="v => Set(c => c with { Opened = Day(v, c.Opened) })" />
         </FieldRow>
         <FieldRow Index="7" Scene="Picture" Label="Anklage" For="f-anklage">
-            @* may name entries of this or another file; no agents here, the cover sheet notifies nobody *@
             <MentionInput InputId="f-anklage" Text="@_input.Indictment" TextChanged="@(t => Set(c => c with { Indictment = t }))"
                           MaxLength="@InvestigationService.IndictmentMaxLength" Lines="2" DraftKey='@DraftKeys.In(DraftScope, "anklage")'
                           HelperText="@($"Wann und wo Anklage erhoben wurde, sobald es so weit ist. {MentionInput.Hint}")"
@@ -94,7 +93,7 @@ else
     private const string NoTaskforce = "-";
     private const string DateField = "yyyy-MM-dd";
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
+    // stale Id survives
     private bool IsEdit { get; set; }
 
     private ClaimsPrincipal _user = default!;
@@ -135,7 +134,6 @@ else
     private static IReadOnlyList<(string Key, string Label)> Statuses
         => InvestigationDisplay.Statuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
 
-    // both routes bind this component, so loading follows the parameters
     protected override async Task OnParametersSetAsync()
     {
         var edit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
@@ -190,7 +188,7 @@ else
         Show(InvestigationCover.From(detail));
     }
 
-    // last step of a load, nothing awaits after it
+    // no await after
     private void Show(InvestigationCover cover)
     {
         _input = cover;
@@ -211,7 +209,7 @@ else
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
-            /* the words stay without focus */
+            /* works without focus */
         }
     }
 
@@ -259,7 +257,7 @@ else
         {
             if (IsEdit)
             {
-                // someone else may have saved meanwhile
+                // concurrent saves
                 if (await Investigations.GetAsync(Id!, _user) is { } detail && _loaded is { } loaded)
                 {
                     var fresh = InvestigationCover.From(detail);

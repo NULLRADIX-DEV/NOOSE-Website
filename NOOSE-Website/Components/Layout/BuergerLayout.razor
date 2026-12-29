@@ -2,7 +2,6 @@
 @inject IBuergerService BuergerService
 @inject NavigationManager Nav
 
-@* The own area of every signed-in account, in the same frame as the public site. *@
 <MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
 <MudPopoverProvider />
 <MudDialogProvider />
@@ -42,10 +41,8 @@
                 return;
             }
 
-            // an agent or partner keeps a way back to their own area; an applicant already has the portal entry
             _toDashboard = !user.IsCitizen() && !user.IsApplicant();
-            // only a citizen is pushed into the form: for everyone else the area is readable without a civilian
-            // identity, and whoever wants to submit is sent to it from the ticket page or the tip form
+            // only citizens must
             if (!user.IsCitizen())
             {
                 return;

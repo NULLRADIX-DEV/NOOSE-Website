@@ -38,7 +38,7 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
         }
 
         var found = rows.Select(r => r.Id).ToList();
-        // partners: no agents, no hint, and no text or place their unit does not show
+        // partner tab gate
         if (scope.PartnerAgency is { } partner)
         {
             var tabs = await partnerPolicy.GetVisibleTabsManyAsync(partner, scope.MeId, nameof(Operation), found, cancellationToken);
@@ -93,7 +93,7 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var preset in OperationListPresets.For(scope.IsPartner))
         {
-            // the list's own query, so number and rows agree
+            // matches the list
             var query = preset.Filter.Query(OperationListOrders.FirstRequest(), scope.MeId);
             counts[preset.Key] = await OperationService.ListQuery(db, query, scope, cutoffs, []).CountAsync(cancellationToken);
         }
@@ -105,6 +105,5 @@ public class OperationListInsightService(IDbContextFactory<AppDbContext> dbFacto
     private sealed record Row(string Id, string? Expiry, string? Result, string? Legitimation, OperationStatus Status, DateTime? Start,
         string? Location);
 
-    // the course of the operation, else how it ended
     private static string? SummaryOf(Row row) => ListWording.Summary(row.Expiry) ?? ListWording.Summary(row.Result);
 }

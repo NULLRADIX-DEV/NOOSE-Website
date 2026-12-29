@@ -66,7 +66,7 @@ public sealed class SearchPageTests
             Context.Services.AddSingleton(Substitute.For<INavPreferencesService>());
             Context.Services.AddSingleton(Substitute.For<ILinkService>());
             Context.Services.AddSingleton(Substitute.For<IWatchlistService>());
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Search.SearchAsync(Arg.Any<SearchCriteria>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(found ?? SearchResults.None);
             Saved.GetForAgentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new List<SavedSearch>());
@@ -114,8 +114,6 @@ public sealed class SearchPageTests
         page.WaitForAssertion(() => Assert.Null(page.Find(".suchseite").GetAttribute("aria-busy")), TimeSpan.FromSeconds(10));
     }
 
-    // ---- before a search ----
-
     [Fact]
     public async Task Before_a_search_there_is_the_field_and_a_few_lines()
     {
@@ -149,8 +147,6 @@ public sealed class SearchPageTests
         await stage.AskedAsync(1, c => c.Text == "varga");
     }
 
-    // ---- the address ----
-
     [Fact]
     public async Task A_link_searches_once_and_the_kind_only_narrows_what_is_shown()
     {
@@ -160,7 +156,6 @@ public sealed class SearchPageTests
 
         Assert.Equal(["Milo Varga"], Names(page));
         Assert.Contains("Ein Treffer unter Personen.", page.Find(".stand").TextContent);
-        // no kind is filtered beforehand
         await stage.AskedAsync(1, c => c.Text == "varga" && c.Categories.Count == 0 && c.Facet == nameof(Person));
         Assert.Single(stage.Search.ReceivedCalls());
         Assert.Contains("Alle 3", stage.Side());
@@ -222,8 +217,6 @@ public sealed class SearchPageTests
         Assert.Empty(page.FindAll(".zeilen"));
     }
 
-    // ---- the rows ----
-
     [Fact]
     public async Task What_matched_is_marked_and_found_text_never_becomes_markup()
     {
@@ -250,8 +243,6 @@ public sealed class SearchPageTests
         await stage.People.Received(1).GetExtrasAsync(Arg.Is<IReadOnlyList<string>>(ids => ids.Count == 1 && ids[0] == "m"),
             Arg.Is<ViewerScope>(s => s.MeId == "me"), Arg.Any<CancellationToken>());
     }
-
-    // ---- switches, nothing, trouble ----
 
     [Fact]
     public async Task Nothing_found_offers_what_helps_and_does_it()
@@ -320,7 +311,6 @@ public sealed class SearchPageTests
         var page = stage.Open(Writer, "/suche?q=varga");
         Names(page);
         Assert.Empty(page.FindAll(".auswahlzeile"));
-        // the note is no record of its own
         Assert.Single(page.FindAll(".wahlpunkt"));
 
         await page.Find(".wahlpunkt input").ChangeAsync(new ChangeEventArgs { Value = true });
@@ -334,8 +324,6 @@ public sealed class SearchPageTests
         await PressAsync(page, "Auswahl aufheben");
         Assert.Empty(page.FindAll(".auswahlzeile"));
     }
-
-    // ---- who sees what ----
 
     [Fact]
     public async Task Who_only_reads_picks_and_stores_nothing()

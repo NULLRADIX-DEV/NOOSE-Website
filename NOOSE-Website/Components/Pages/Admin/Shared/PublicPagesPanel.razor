@@ -1,4 +1,3 @@
-@* Editorial pages of the public area: draft, preview, publish, retract. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicPageService PageService
@@ -11,9 +10,9 @@
         <SettingsTopics Topics="Topics" Keep="true" Context="topic">
             @if (topic == "text")
             {
-                @* limited, because the service cuts silently once the column is full *@
+                @* service cuts silently *@
                 <SettingsText Id="ps-titel" Label="Titel" Value="@_edit.Title" ValueChanged="v => _edit.Title = v ?? string.Empty" Max="@PublicPageRules.MaxTitle" />
-                @* keyed by row: switching pages must re-initialise Quill instead of keeping the previous content *@
+                @* key resets Quill *@
                 <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
                                 DraftKey='@(_edit is null ? null : $"oeffentliche-seite:{_edit.Id}")' />
             }
@@ -115,7 +114,7 @@
 
     private Task OpenEditorAsync(PublicPageEdit row) => RunAsync(async () =>
     {
-        // the list carries no HTML; fetch the one body about to be edited
+        // list lacks HTML
         _draftHtml = await PageService.GetDraftAsync(row.Id, User);
         _isNew = false;
         _editorKey = row.Id;
@@ -141,12 +140,11 @@
 
     private Task SaveDraftAsync() => _edit is null ? Task.CompletedTask : RunAsync(async () =>
     {
-        // an empty address is derived from the title, so nobody has to invent a slug by hand
         if (string.IsNullOrWhiteSpace(_edit.Slug))
         {
             _edit.Slug = PublicPageSlug.Normalize(_edit.Title);
         }
-        // null would tell the service to keep the stored draft; only send a body once the editor really answered
+        // null keeps draft
         _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
 
         await PageService.SaveDraftAsync(_edit, User);

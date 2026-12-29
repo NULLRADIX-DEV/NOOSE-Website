@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace NOOSE_Website.Services.Images;
 
-/// <summary>A cut-out picture as a small mask of light, row by row: 0 is nothing, 1 the darkest, <see cref="Steps"/> the brightest.</summary>
+/// <summary>A cut-out picture as a small mask of light, row by row, 0 for nothing.</summary>
 public sealed record ImageShape(int Width, int Height, byte[] Light)
 {
     /// <summary>Longest side of a mask.</summary>
@@ -17,11 +17,10 @@ public sealed record ImageShape(int Width, int Height, byte[] Light)
     private const long MaxPixels = 16_000_000;
     private const int Solid = 102;
     private const int FewestPixels = 24;
-    // more than this and the picture has a ground of its own
     private const double FullGround = 0.93;
     private const double SmallestSpan = 0.3;
 
-    /// <summary>The shape of a picture; null when it has none: unreadable, too large, nearly empty or without a transparent ground.</summary>
+    /// <summary>Shape of a picture; null if unreadable, too large, nearly empty or not transparent.</summary>
     public static ImageShape? From(Stream picture)
     {
         using var codec = SKCodec.Create(picture);
@@ -32,7 +31,6 @@ public sealed record ImageShape(int Width, int Height, byte[] Light)
         }
         var full = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
         using var decoded = new SKBitmap(full);
-        // half a file is no picture
         if (codec.GetPixels(full, decoded.GetPixels()) != SKCodecResult.Success)
         {
             return null;
@@ -63,7 +61,6 @@ public sealed record ImageShape(int Width, int Height, byte[] Light)
             return null;
         }
 
-        // only the thing itself, never enlarged
         var (wide, high) = (right - left + 1, bottom - top + 1);
         var share = Math.Min(1, Math.Min(Math.Sqrt(MostPlaces / ((double)wide * high)), Longest / (double)Math.Max(wide, high)));
         var (w, h) = (Math.Max(1, (int)(wide * share)), Math.Max(1, (int)(high * share)));
@@ -71,7 +68,6 @@ public sealed record ImageShape(int Width, int Height, byte[] Light)
         return Lit(tones) is { } light ? new ImageShape(w, h, light) : null;
     }
 
-    // the mean of all pixels that fall on a place; below zero where there is nothing
     private static double[] Shrink(ReadOnlySpan<byte> pixels, int rowBytes, int left, int top, int wide, int high, int w, int h)
     {
         var tone = new double[w * h];
@@ -96,7 +92,6 @@ public sealed record ImageShape(int Width, int Height, byte[] Light)
         return tone;
     }
 
-    // the darkest and the brightest of the picture become dark and bright, so a black gun shows its parts too
     private static byte[]? Lit(double[] tones)
     {
         var seen = tones.Where(t => t >= 0).Order().ToArray();

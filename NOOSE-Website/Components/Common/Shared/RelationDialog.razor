@@ -41,7 +41,6 @@
     {
         if (_target is not null)
         {
-            // the sheet closes with the input, the caller stores it
             MudDialog.Close(DialogResult.Ok(new RelationInput { TargetPersonId = _target.Id, Type = _type, Note = _note }));
         }
         return Task.FromResult(false);

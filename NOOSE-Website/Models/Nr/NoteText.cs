@@ -3,7 +3,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Nr;
 
-/// <summary>A note as its entry shows it: no word stands twice. An empty title means the text stands below alone.</summary>
+/// <summary>A note as its entry shows it; with an empty title the text stands alone.</summary>
 public sealed record NoteParts(IReadOnlyList<MentionSegment> Title, IReadOnlyList<MentionSegment> Rest);
 
 /// <summary>Splits a note or a reminder into title and rest.</summary>
@@ -26,7 +26,7 @@ public static class NoteText
             return whole;
         }
         var cut = ListWording.SentenceLength(first.Text);
-        // an end right against a mention is no clean cut
+        // keeps mentions whole
         if (cut == 0 || cut > ListWording.SummaryLimit || (cut == first.Text.Length && all.Count > 1))
         {
             return whole;
@@ -46,7 +46,7 @@ public static class NoteText
         return (Flat(parts.Title), rest.Length == 0 ? null : rest);
     }
 
-    // unresolved: a mention carries no words
+    // mentions stay unresolved
     private static List<MentionSegment> Segments(string text)
     {
         var segments = new List<MentionSegment>();

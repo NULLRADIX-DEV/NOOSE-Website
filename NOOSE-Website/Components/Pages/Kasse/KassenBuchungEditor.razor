@@ -40,7 +40,7 @@ else
                 <ChoiceChips Label="Art" Choices="Kinds" Value="@_input.Kind.ToString()" ValueChanged="v => KindChanged(Enum.Parse<KassenBuchungArt>(v))" />
                 @if (_kinds.Count < 2)
                 {
-                    @* the server enforces the same rank rule *@
+                    @* server enforces too *@
                     <p class="muted">Auszahlungen bucht ein Senior Special Agent, den Stand setzt die Führung.</p>
                 }
                 else if (_input.Kind == KassenBuchungArt.Korrektur)
@@ -107,13 +107,11 @@ else
 
     private IReadOnlyList<(string Key, string Label)> Kinds => _kinds.Select(k => (k.ToString(), KassenBuchungArtDisplay.Name(k))).ToList();
 
-    // the balance follows the typing; below zero nothing is left
     private Scene Picture => Projected < 0 ? MoneyScenes.Nothing
         : Projected == BaseBalance ? MoneyScenes.Stacks([new CoinStack(KassenKontoDisplay.Name(_input.Account), BaseBalance, BaseBalance)])
         : MoneyScenes.Booked(Projected - BaseBalance, Projected);
 
     private KassenBuchungInput _input = new();
-    // empty while nothing is typed
     private decimal? _amount;
     private List<Agent> _agents = [];
     private ClaimsPrincipal _user = default!;

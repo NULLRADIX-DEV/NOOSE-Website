@@ -47,7 +47,6 @@ public sealed class CashWordsTests
 
         Assert.Equal("Funkgerät", Assert.Single(Assert.Single(days).Rows).Title);
         Assert.Equal(1, CashWords.Count(Ledger, "b"));
-        // three balances, the filter hides rows only
         Assert.Equal(3, ((int[])days[0].Rows[0].Scene!.Data!["values"]!).Length);
         Assert.Equal(new[] { "Falke", "Greif" }, CashWords.Bookers(Ledger).Select(b => b.Name));
     }

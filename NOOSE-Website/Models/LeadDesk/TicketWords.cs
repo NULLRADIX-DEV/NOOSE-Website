@@ -51,7 +51,6 @@ public static class TicketWords
         };
     }
 
-    // a day inside a sentence
     private static string Inside(string day) => char.ToLowerInvariant(day[0]) + day[1..];
 
     /// <summary>Since when the citizen waits, read from the thread.</summary>
@@ -65,7 +64,6 @@ public static class TicketWords
             ("Konto", !Internal(ticket) && ticket.CitizenIsBlocked ? "Gesperrt" : null, true),
             ("Bearbeiter", string.IsNullOrWhiteSpace(ticket.HandlerCodename) ? "Noch niemand" : ticket.HandlerCodename, false),
             ("Kategorie", TicketKategorieDisplay.Name(ticket.Category), false),
-            // only the hand-set order lives on the ticket
             ("Priorität", ticket.PriorityOverride is { } fixedOrder ? $"{fixedOrder}, von Hand" : null, false),
             ("Eröffnet", MonthWords.Moment(ticket.CreatedAt), false),
             ("Zuletzt", MonthWords.Moment(ticket.LastActivityAt), false),

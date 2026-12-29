@@ -345,7 +345,6 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         }
     }
 
-    // a law book resolves all its paragraphs at once
     [Theory]
     [InlineData("inv")]
     [InlineData("outsider")]

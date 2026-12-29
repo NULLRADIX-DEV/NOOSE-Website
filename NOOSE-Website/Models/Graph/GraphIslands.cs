@@ -43,14 +43,11 @@ internal sealed class GraphTies
 /// <summary>Decides which records are the middle of an island and to which islands every other one belongs.</summary>
 internal static class GraphIslands
 {
-    // followers that make an island
     private const int Followers = 6;
     private const int OrganisationFollowers = 3;
 
-    // smaller pieces join their friends
     private const int OwnPiece = 5;
 
-    // records in more islands stand in the middle anyway
     private const int MostHomes = 4;
 
     private static readonly HashSet<string> Organisations = new(StringComparer.Ordinal)
@@ -97,7 +94,6 @@ internal static class GraphIslands
         int[]?[] belongs = Enumerable.Repeat<int[]?>(null, all.Count).ToArray();
         for (var i = 0; i < all.Count; i++)
         {
-            // a member belongs to every faction of his
             int[] own = island[i] >= 0 ? [island[i]]
                 : [.. ties[i].Where(t => t.Member && island[t.Other] >= 0).Select(t => island[t.Other]).Order()];
             belongs[i] = own.Length > 0 ? own : null;
@@ -114,7 +110,6 @@ internal static class GraphIslands
                 }
                 continue;
             }
-            // nobody of theirs knows a faction
             var at = piece.FindIndex(i => all[i].IsFocus);
             if (at < 0)
             {
@@ -130,7 +125,6 @@ internal static class GraphIslands
         return (centres, belongs.Select(b => b!).ToArray());
     }
 
-    // records with followers who know no faction
     private static void Gather(IReadOnlyList<GraphNode> all, GraphTies ties, int[] island, Action<int> found)
     {
         var count = all.Count;
@@ -164,7 +158,6 @@ internal static class GraphIslands
         }
     }
 
-    // to the island with most ties, or between those about even
     private static bool Vote(IReadOnlyList<int> records, GraphTies ties, int[] island, int[]?[] belongs)
     {
         var said = new List<(int Record, int[] Homes)>();

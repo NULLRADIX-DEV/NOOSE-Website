@@ -1,4 +1,3 @@
-@* The sections of the regulation in the side list, on every page of it; the open one shows its paragraphs. *@
 @implements IDisposable
 
 @code {
@@ -20,7 +19,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the shell, so only on a change
+        // redraws the shell
         var state = Document is null ? string.Empty : $"{Place?.Show}|{Place?.Section?.Id}|{MayTrash}|{Document.Repealed.Count}|{string.Join('|', Document.Sections.Select(s => $"{s.Id}:{s.Number}:{s.Title}:{s.OpenCount}:{string.Join(',', s.Paragraphs.Select(p => $"{p.Id}:{p.Heading}:{p.MustAcknowledge}"))}"))}";
         if (state == _shown)
         {
@@ -69,7 +68,6 @@
                         <ul>
                             @foreach (var paragraph in section.Paragraphs)
                             {
-                                @* inside the open section a click scrolls, elsewhere it opens the section *@
                                 <li>
                                     <a href="@RegulationPages.InPlace(paragraph)" data-h="@(open ? RegulationPages.Anchor(paragraph.Id) : null)">
                                         <span>@paragraph.Heading</span>

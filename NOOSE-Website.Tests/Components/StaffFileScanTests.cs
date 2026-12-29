@@ -46,7 +46,6 @@ public sealed class StaffFileScanTests
         Assert.Matches(@"var blocks = _access\.Evaluations && _rights\.Promote\n\s*\?", page);
         Assert.Single(Regex.Matches(page, @"GetEvaluationsAsync\("));
         Assert.Single(Regex.Matches(page, @"GetPromotionBlocksAsync\("));
-        // the reason of a dismissal is for the leadership parts
         Assert.Matches(@"@if \(_access\.Personnel && !string\.IsNullOrWhiteSpace\(agent\.TerminationReason\)\)", page);
     }
 
@@ -58,7 +57,6 @@ public sealed class StaffFileScanTests
         Assert.Contains("var link = Active;", page, StringComparison.Ordinal);
         Assert.Contains("StaffRecord.Find(links, Tab)", page, StringComparison.Ordinal);
         Assert.Contains("@switch (link.Slug)", page, StringComparison.Ordinal);
-        // nothing of the old frame
         Assert.DoesNotContain("RecordSectionRail", page, StringComparison.Ordinal);
         Assert.DoesNotContain("RecordHead", page, StringComparison.Ordinal);
     }

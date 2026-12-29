@@ -1,4 +1,3 @@
-@* What the leadership weighs about an agent, each figure beside the team's median; one look at a time. *@
 @inject ISupervisionSheetService SheetService
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_sheet is null ? null : SupervisionWords.Sentence(_sheet))" Scene="@(Shown?.Scene)">

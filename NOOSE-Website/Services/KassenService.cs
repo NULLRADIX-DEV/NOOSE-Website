@@ -41,7 +41,6 @@ public class KassenService(
             var last = rows.Count == 0 ? (DateTime?)null : rows[^1].Timestamp;
             summaries.Add(new KassenKontoSummary(account, balance, rows.Count, last)
             {
-                // from the rows already read
                 Outlook = CashOutlook.Of(rows.Select(r => (r.Timestamp, r.Kind, r.Amount)).ToList(), balance, now),
             });
         }

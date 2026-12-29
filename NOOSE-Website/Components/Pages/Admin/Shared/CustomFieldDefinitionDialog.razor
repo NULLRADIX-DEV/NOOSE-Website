@@ -1,5 +1,3 @@
-@* A field of its own for one kind of record, new or changed. *@
-
 <FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)" Class="noose-dialog-lang">
     <label class="zeig" for="z-name">Name</label>
     <input class="feld" id="z-name" autocomplete="off" placeholder="Risiko-Einschätzung" @bind="_input.Name" @bind:event="oninput" />

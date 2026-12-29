@@ -38,8 +38,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         // the threat score comes from a background job, so whether it has run before the screenshot depends on timing;
         // the Gefährdung column (sixth) is masked. Aliases (third) come in key order, random per database, as on the record.
         ["/personen"] = new("/personen", SortBy: "Aktenzeichen", Masks: ["tbody td:nth-child(3)", "tbody td:nth-child(6)"]),
-        // aliases, phones, vehicles, weapons and relations have no order of their own: they come in key order, and
-        // the keys are random per database, so the chip rows and those print cells are masked
+        // random key order
         ["/personen/{id}"] = new(SeedList: "/personen", SeedPrefix: "/personen/", SortBy: "Aktenzeichen",
             Masks: [".d-flex.flex-wrap > .d-flex.flex-wrap:has(> .mud-chip-container)"]),
         ["/einstellungen"] = new("/einstellungen"),
@@ -48,8 +47,6 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         ["/"] = new("/"),
         ["/gesucht"] = new("/gesucht"),
         ["/portal"] = new("/portal"),
-        // print views with print media emulation (Review Focus 5)
-        // found by name, both the old and the rebuilt list read it from the address
         ["/personen/{id}/druck"] = new(SeedList: "/personen?q=Carlos%20Rodriguez", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
             Masks: ["section:has(> h2:has-text('Steckbrief')) td", "section:has(> h2:has-text('Beziehungen')) tbody td"]),
         // awards in rail
@@ -140,7 +137,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
                 // either page version
                 await page.Locator(".dashboard-seite:not([data-geladen='false']), [data-bestand][data-geladen='true']")
                     .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 });
-            // before any click: hiding chrome moves the content, and the mouse would rest on another column per side
+            // mouse stays put
             if (HiddenSinceMaster.Length > 0)
                 await page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = HiddenSinceMaster });
             if (target.SortBy is not null && target.Route is not null)

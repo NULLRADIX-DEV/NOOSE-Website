@@ -1,6 +1,4 @@
 @page "/tickets/{Id}"
-@* InternalAgent, not the desk: an agent attached to one ticket has to reach that one. Which ticket they may see is
-   decided in the service; a miss does not confirm that the ticket exists. *@
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Components.LeadDesk.Nr
 @using NOOSE_Website.Components.Staff.Nr
@@ -36,7 +34,6 @@ else
     <StaffSide Pages="AreaPages.Tickets.Links(string.Empty, _user)" Choices="_parts" />
     @if (Reminders)
     {
-        @* the due notice names the case number and nothing else *@
         <FollowupPanel Section="_reminders" EntityType="@nameof(Ticket)" EntityId="@ticket.Id" User="_user" />
     }
     else
@@ -99,9 +96,9 @@ else
                         </button>
                     }
                 </div>
-                @* both threads stay alive: a half-typed answer survives a look at the notes *@
+                @* keeps half-typed answers *@
                 <div class="faden-buerger" role="tabpanel" id="gespraech-buerger" aria-labelledby="faden-buerger" hidden="@(_thread != Outside)">
-                    @* Closed, not folded into CanWrite: a closed ticket takes no new answer, but its own lines stay correctable *@
+                    @* closed stays correctable *@
                     <TicketThread TicketId="@ticket.Id" User="_user" Audience="TicketMessageAudience.Buerger" CaseNumber="@ticket.CaseNumber"
                                   CitizenName="@ticket.CitizenName" CanWrite="@_rights.Handle" Closed="@(!TicketRules.IsOpen(ticket.Status))" Loaded="OnAnswers" />
                 </div>
@@ -153,7 +150,6 @@ else
 
     protected override void OnInitialized()
     {
-        // room for the facts below the picture
         _column = Shell?.UseColumn(ShellPageState.ListView);
         Broadcaster.Modified += OnModified;
     }
@@ -170,7 +166,6 @@ else
             return;
         }
         _loadedId = Id;
-        // who may not answer starts at the notes
         _thread = QueryState.Read(Nav, "faden") is Outside or Inside ? QueryState.Read(Nav, "faden")! : _rights.Handle ? Outside : Inside;
         (_load, _waitingSince, _answers, _notes) = (true, null, 0, 0);
         await LoadAsync();
@@ -311,7 +306,6 @@ else
     private async Task SetStatusAsync(TicketStatus status)
     {
         TicketCloseSheet.Closure? closure = null;
-        // the service refuses a closure without a reason, so the sheet is the only way in
         if (status == TicketStatus.Geschlossen && (closure = await TicketCloseSheet.ShowAsync(DialogService)) is null)
         {
             return;

@@ -1,5 +1,5 @@
 @page "/ermittlungen/{Id}"
-@* open to partners: InvestigationAccess decides per section and per entry, the page only shows what the service returns *@
+@* partners read too *@
 @using NOOSE_Website.Components.Investigations.Nr
 @using NOOSE_Website.Components.Records.Nr
 @using NOOSE_Website.Models.Records
@@ -11,7 +11,6 @@
 
 @{
     IReadOnlyList<SectionLink> links = _detail is null ? [] : InvestigationSections.For(_detail);
-    // a bare reference to an entry opens its section
     var active = _detail is null ? null : InvestigationSections.Find(links, Tab ?? _highlightTab);
 }
 
@@ -69,10 +68,9 @@ else
     private string? _loadedId;
     private InvestigationDetail? _detail;
 
-    // the overview tells what happened last; null until loaded, dropped with every change
     private List<InvestigationHistoryEntry>? _history;
 
-    // ?eintrag= of a reference: the row to mark, kept only when the viewer's own detail holds it
+    // viewer's own only
     private string? _highlight;
     private string? _highlightTab;
     private bool _scrollPending;
@@ -124,7 +122,6 @@ else
         await CourseLoadAsync();
     }
 
-    // only for the overview, and only for who gets the history section
     private async Task CourseLoadAsync()
     {
         if (_detail is not { } detail || _history is not null)
@@ -142,7 +139,6 @@ else
             c => Investigations.GetHistoryAsync(detail.Id, _user, c), rows => _history = rows, () => _history = []));
     }
 
-    // a reference into the same file changes only the query
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         => _ = InvokeAsync(() =>
         {

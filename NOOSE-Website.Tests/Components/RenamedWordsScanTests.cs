@@ -6,7 +6,6 @@ namespace NOOSE_Website.Tests.Components;
 /// <summary>Words the owner replaced stay out of everything a person can read.</summary>
 public sealed class RenamedWordsScanTests
 {
-    // escaped umlauts and the spelling with ue are the same word
     private static readonly Regex OldLead = new(@"Fallf(ü|ue|\\u00fc)hr(er|ung)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex OldRoute = new("Drogenroute", RegexOptions.CultureInvariant);
@@ -34,7 +33,7 @@ public sealed class RenamedWordsScanTests
         }
     }
 
-    // names of tables and columns are stored
+    // stored names stay
     private static bool Stored(string line) => line.Contains("[Column(", StringComparison.Ordinal) || line.Contains("[Table(", StringComparison.Ordinal);
 
     [Fact]
@@ -44,7 +43,6 @@ public sealed class RenamedWordsScanTests
     [Fact]
     public void Routes_of_every_kind_are_called_Routen()
     {
-        // old release notes, the search word of the glossary and the words that are no names
         string[] kept = ["Infrastructure/Changelog/ChangelogContent.cs", "Infrastructure/Handbook/Content/GlossaryContent.cs",
             "Services/Llm/HiddenNames.cs"];
 

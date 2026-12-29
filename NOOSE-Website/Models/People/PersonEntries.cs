@@ -72,7 +72,6 @@ public static class PersonEntries
 
     private const int TextLimit = RecordEntries.TextLimit;
 
-    // ratings the curve draws at most
     private const int CurveLimit = 30;
 
     /// <summary>Long text without markup and mentions, cut without splitting a sign; null when empty.</summary>
@@ -213,7 +212,6 @@ public static class PersonEntries
             : $"Seit dem {since} von {from} auf {last}, {scores.Count} Bewertungen.";
     }
 
-    // first against last: a dip in between is not a direction
     private static string Course(IReadOnlyList<int> scores)
         => scores.Count < 2 ? "Noch kein Verlauf"
             : scores[^1] > scores[0] ? "Gestiegen"
@@ -223,7 +221,7 @@ public static class PersonEntries
     public static List<int> Shares(ThreatScoreDetail? detail)
         => detail?.PartialScores.Where(p => p.Points > 0).Take(DrawnLimit).Select(p => (int)Math.Round(p.Points)).ToList() ?? [];
 
-    /// <summary>Relations and links, newest relations first; all of them are contacts, <paramref name="take"/> become entries.</summary>
+    /// <summary>Relations and links as entries, newest relations first; all of them count as contacts.</summary>
     public static List<EntryView> Ties(IReadOnlyList<RelationDisplay> relations, IReadOnlyList<LinkDisplay> links,
         int take = int.MaxValue)
     {
@@ -325,7 +323,6 @@ public static class PersonEntries
                 EvidenceEntryTypeDisplay.Name(e.Entry.Type), $"{e.Entry.CaseNumber}, {Moment(e.Entry.Timestamp)}",
                 Href: $"/asservatenkammer/eintrag/{e.Entry.Id}",
                 Scene: e.Lines.FirstOrDefault(l => l.HasImage) is { } pictured
-                    // the first item with a picture stands for the entry
                     ? Scenes.Scenes.Photo($"/dateien/asservate/{pictured.ItemId}", pictured.ItemName, Moment(e.Entry.Timestamp))
                     : Scenes.Scenes.Sheet("Asservat", e.Entry.CaseNumber, i % 2 == 1)))
             .ToList();
@@ -409,7 +406,7 @@ public static class PersonEntries
         Add("aussehen", picture.Look?.Describe() is { Length: > 0 } ? 1 : null);
         Add("gefaehrdung", detail?.PartialScores.Count(p => p.Points > 0));
         Add("verknuepfungen", data.Relations?.Count + data.Links?.Count);
-        // the newest few say nothing about the number
+        // partial count misleads
         Add("historie", data.TimelineComplete ? data.Timeline?.Count : null);
         Add("doks", data.Docs?.Count);
         Add("ueberwachung", data.Observations?.Count);
@@ -420,7 +417,6 @@ public static class PersonEntries
         Add("entfuehrungen", data.Abductions?.Count);
         Add("hinweisgeber", data.Tips?.Count);
         Add("ermittlungen", data.Investigations?.Count);
-        // what is still to do
         Add("wiedervorlagen", data.Followups?.Count(w => !w.Done));
         Add("quellen", data.Sources?.Count);
         return counts;

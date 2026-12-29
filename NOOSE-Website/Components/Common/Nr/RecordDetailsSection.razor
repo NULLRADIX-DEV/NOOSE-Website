@@ -1,4 +1,3 @@
-@* "Stammdaten" of a record: the short values as entries and the long texts; writers change one at a time. *@
 @typeparam TField where TField : struct, Enum
 @using NOOSE_Website.Models.Organisations
 @inject IDialogService DialogService
@@ -113,14 +112,12 @@
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
-    // the fields behind the entries, same order
     private List<DetailRow<TField>?> _rows = [];
     private List<EntryView> _entries = [];
     private List<EntryView> _leaders = [];
 
     protected override void OnParametersSet()
     {
-        // writers see the empty ones too, to fill them in
         var shown = Rows.Where(r => MayInline || (!r.WritersOnly && !string.IsNullOrWhiteSpace(r.Value))).ToList();
         _rows = shown.Cast<DetailRow<TField>?>().ToList();
         _entries = shown.Select(r => Entry(r.Label, r.Value ?? "Offen")).ToList();

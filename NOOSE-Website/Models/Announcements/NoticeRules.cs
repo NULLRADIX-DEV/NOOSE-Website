@@ -22,7 +22,7 @@ public enum NoticeShow
 /// <summary>Filter of the notice board.</summary>
 public sealed record NoticeFilter(NoticeShow Show = NoticeShow.All);
 
-/// <summary>A notice with who still owes its acknowledgment past the deadline; the service names them only to managers.</summary>
+/// <summary>A notice and who owes it past the deadline; the service names them only to managers.</summary>
 public sealed record NoticeItem(AnnouncementRow Row, IReadOnlyList<string> Owing);
 
 /// <summary>Rows, order and words of the notice board; only of what the service returned.</summary>

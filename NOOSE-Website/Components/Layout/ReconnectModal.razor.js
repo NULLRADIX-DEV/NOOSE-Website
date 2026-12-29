@@ -1,4 +1,4 @@
-// loaded with the page: once the server is gone nothing can be fetched
+// offline cannot fetch
 import { funken } from '../../nr/funken.js';
 
 // event handlers
@@ -25,8 +25,7 @@ const stateClasses = [
     "components-reconnect-resume-failed"
 ];
 
-// ---- the particles tell the state ----
-// long enough to see the line close again
+// line closes visibly
 const CLOSING = 450;
 let [swarm, opened, leaving] = [null, 0, 0];
 
@@ -59,7 +58,7 @@ function open() {
 }
 
 function leave() {
-    // over before it was seen
+    // opened too briefly
     if (!swarm || performance.now() - opened < 900) {
         reconnectModal.close();
         return;
@@ -72,7 +71,7 @@ function leave() {
     }, CLOSING);
 }
 
-// never reload silently — unsaved Protokolle would be lost
+// unsaved text survives
 function showRejected() {
     document.removeEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
     clearTimeout(leaving);

@@ -61,11 +61,8 @@ public class RecruitingTestVisibilityTests
         // which are the applicant's own clock and their own input. Declared rather than inert, so it is
         // scanned like everything else on the surface.
         Path.Combine("Pages", "Portal", "Shared", "PruefungStatusBar.razor"),
-        // the questions and the clock of a running attempt, shared with the internal test page: prompts,
-        // options and the taker's own typed answers, never a key or a verdict
         Path.Combine("Duty", "Nr", "TestQuestionList.razor"),
         Path.Combine("Duty", "Nr", "TestClock.razor"),
-        // the shell and the building blocks of the portal pages
         Path.Combine("Layout", "Shell", "PublicFrame.razor"),
         Path.Combine("Common", "Nr", "SectionPage.razor"),
         Path.Combine("Common", "Nr", "FactGrid.razor"),
@@ -73,7 +70,7 @@ public class RecruitingTestVisibilityTests
         Path.Combine("Common", "Nr", "DotBar.razor"),
         Path.Combine("Common", "Nr", "DotSign.razor"),
         Path.Combine("Pages", "Public", "Shared", "Fold.razor"),
-        // phone push: device list and start-up check, no record text
+        // phone push only
         Path.Combine("Pages", "Account", "Shared", "PushDevicePanel.razor"),
         Path.Combine("Layout", "PushReconcile.razor"),
         // applicant's own picture

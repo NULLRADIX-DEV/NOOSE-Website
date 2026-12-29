@@ -54,7 +54,6 @@ public sealed class OwnPagesModelTests
         Assert.Equal(lines.Count, lines.Select(l => l.Type).Distinct().Count());
         Assert.Equal(NotificationMutes.Groups.SelectMany(g => g.Types).Order(), lines.Where(l => l.Bell).Select(l => l.Type).Order());
         Assert.Equal(DiscordPings.Groups.SelectMany(g => g.Types).Order(), lines.Where(l => l.Ping).Select(l => l.Type).Order());
-        // whatever has no line is named as always on
         Assert.All(NotificationMutes.Locked, t => Assert.True(lines.Any(l => l.Type == t) || NoticeChoices.Always.Contains(t)));
         Assert.All(NoticeChoices.Topics, t => Assert.DoesNotContain(' ', t.Short));
     }
@@ -143,8 +142,6 @@ public sealed class OwnPagesModelTests
         Assert.Empty(ReportRows.Found(rows, "0f8fad5b"));
         Assert.Single(ReportRows.Found(rows, "siehe"));
     }
-
-    // ---------- area pages ----------
 
     [Fact]
     public void Every_area_page_asks_a_question()

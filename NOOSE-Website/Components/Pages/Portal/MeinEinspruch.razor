@@ -26,8 +26,7 @@ else if (_ready && _writing && _moduleOn)
         <form class="meldung-form" @onsubmit="SubmitAsync">
             <div class="gruppe hoch" data-i="0" data-szene="@Pen(0)">
                 <label for="akz">Aktenzeichen der Ausschreibung</label>
-                @* resolved on change, not in OnParametersSetAsync: typing changes no parameter, so the confirmation line
-                   below would otherwise never catch up *@
+                @* typing skips parameters *@
                 <input class="feld" id="akz" autocomplete="off" placeholder="FIB-FA-2026-0001" @bind="_input.WantedCaseNumber" @bind:after="ResolveAsync" />
                 <p class="muted small" role="status">@Resolved</p>
             </div>
@@ -115,7 +114,6 @@ else if (_ready)
     private bool _busy;
     private bool _loaded;
     private bool _anonymous;
-    // the own objections come first unless a notice brought the citizen here
     private bool _writing;
 
     protected override async Task OnParametersSetAsync()
@@ -199,8 +197,7 @@ else if (_ready)
         }
     }
 
-    // said before sending; the service refuses either way. Without a word a typo, a retracted notice and a draft all
-    // looked like success
+    // service refuses too
     private string Resolved => _notice is { } notice
         ? _mayObjectNotice ? $"Ausschreibung: {notice.DisplayName}"
             : ObjectionRules.MayObject(notice.Kind) ? $"{notice.DisplayName}: {ObjectionRules.NotTheNamedPerson}"

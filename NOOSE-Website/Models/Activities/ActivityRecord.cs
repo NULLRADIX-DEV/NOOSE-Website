@@ -30,7 +30,6 @@ public static class ActivityRecord
     /// <summary>Order whose rows stand under their month.</summary>
     public const string DefaultOrder = "neu";
 
-    // the other kinds stand in the filter sheet
     private const int KindLimit = 8;
     private const int LeadLimit = 420;
 

@@ -126,7 +126,6 @@ public sealed record PersonLook
     /// <summary>The marks, stored as a list under "merkmale".</summary>
     public static IReadOnlyList<Choice> MarkVocabulary => MarkChoices;
 
-    // enum value per part
     private int?[] Values() =>
     [
         (int?)Hair, (int?)Colour, (int?)Beard, (int?)Shape, (int?)Nose,
@@ -222,12 +221,12 @@ public sealed record PersonLook
             return [];
         }
 
-        // "kein Bart" answers only who asks for it
+        // only when asked
         var negated = term.Contains("kein", StringComparison.OrdinalIgnoreCase);
         bool Hit(Choice choice) => choice.Word is { } word && word.Contains(term, StringComparison.OrdinalIgnoreCase)
             && (negated || !word.StartsWith("kein", StringComparison.OrdinalIgnoreCase));
 
-        // the key with its part, so "lang" hair never finds a long beard
+        // key includes part
         return Vocabulary
             .SelectMany(part => part.Choices.Where(Hit).Select(c => $"\"{part.Part}\":\"{c.Key}\""))
             .Concat(MarkChoices.Where(Hit).Select(c => $"\"{c.Key}\""))

@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The public site on the demo data, with and without a script. The demo signs everybody in; what an anonymous visitor gets is checked by VisitorPageTests.</summary>
+/// <summary>The public site on the demo data, with and without script.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class PublicPagesTests(E2EFixture fixture)
 {
@@ -87,7 +87,6 @@ public sealed class PublicPagesTests(E2EFixture fixture)
         {
             await RecordLinks.OpenAsync(page, address);
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(heading, Said);
-            // the drawing runs once the script names its stage calm
             await Assertions.Expect(page.Locator(".nr[data-amt].calm")).ToHaveCountAsync(1, new() { Timeout = 15_000 });
             await FitsAsync(page);
             await PictureAsync(page, name, phone);
@@ -115,7 +114,6 @@ public sealed class PublicPagesTests(E2EFixture fixture)
 
             await page.Locator("#inhalt a.knopf").First.ClickAsync();
             await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/hinweis");
-            // the demo account has no name of a citizen, so the page asks for it before the form
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was haben Sie gesehen?", Said);
             await Assertions.Expect(page.Locator("#inhalt .knopf").First).ToBeVisibleAsync(Seen);
         }
@@ -188,7 +186,6 @@ public sealed class PublicPagesTests(E2EFixture fixture)
 
             await page.Locator("#inhalt a.knopf").First.ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was haben Sie gesehen?", Said);
-            // the demo account is asked for its name first, also without a script
             await Assertions.Expect(page.Locator("#inhalt .knopf").First).ToBeVisibleAsync(Seen);
             await PictureAsync(page, "ohne-skript-hinweis", phone);
         }

@@ -67,8 +67,6 @@ public sealed class PersonServiceTests
         return input;
     }
 
-    // ---------- the look, saved from "Aussehen" ----------
-
     [Fact]
     public async Task PatchFieldAsync_StoresTheLook_AndRefusesTheDemoVisitor()
     {

@@ -1,5 +1,3 @@
-@* The evidence store as a room one walks through: the drawing takes the stage, the names of shelves and items stand beside
-   it as links. The drawing only presses these links, so it shows and does nothing the names do not. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Models.Records
 @using NOOSE_Website.Navigation.Shell
@@ -150,7 +148,6 @@ else
     private EvidenceItemDisplay? _item;
     private IReadOnlyList<EvidenceItemDisplay>? _hits;
 
-    // the moves of the item on show
     private string? _movesOf;
     private List<EvidenceEntryDisplay>? _moves;
 
@@ -167,7 +164,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        // typing rewrites the address without telling, so only a real step counts
+        // typing skips LocationChanged
         if (_taken == At && _address == Nav.Uri)
         {
             return;
@@ -195,7 +192,6 @@ else
     private void Arrange()
     {
         var rows = _rows!;
-        // a link to an item that ran out opens its shelf with the empty ones
         _zero |= rows.Any(r => r.Item.Id == At.Item && r.OnHand == 0);
         _shelves = EvidenceVault.Arrange(rows, _zero);
         _item = _shelves.SelectMany(s => s.Items).FirstOrDefault(r => r.Item.Id == At.Item);
@@ -210,7 +206,6 @@ else
         _state = EvidenceVault.State(_shelf, _item, _hits);
     }
 
-    // the same read as the page of the item, once per item
     private async Task LoadMovesAsync()
     {
         if (_item?.Item.Id is not { } id)

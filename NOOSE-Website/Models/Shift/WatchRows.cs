@@ -34,7 +34,6 @@ public static class WatchRows
         =>
         [
             new("alle", "Alle Akten", new()),
-            // a partner gets no notices of changes
             new(ChangedKey, "Mit Änderung", new(Changed: true), InternalOnly: true),
             .. lines.Select(l => l.Record.Type).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
                 .Select(t => new FilterPreset<WatchFilter>(t.ToLowerInvariant(), t == nameof(Agent) ? "Personalakten" : RecordTypeDisplay.Plural(t), new(t))),
@@ -52,7 +51,7 @@ public static class WatchRows
         var byHref = changes.Where(n => !string.IsNullOrWhiteSpace(n.Href))
             .GroupBy(n => n.Href!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.MaxBy(n => n.CreatedAt)!, StringComparer.OrdinalIgnoreCase);
-        // a record out of reach says nothing but that it is followed
+        // no details leak
         return followed.Select(r => new WatchLine(r, r.Accessible && r.Href is { } href ? byHref.GetValueOrDefault(href) : null,
             r.Accessible ? trend(r) : [])).ToList();
     }

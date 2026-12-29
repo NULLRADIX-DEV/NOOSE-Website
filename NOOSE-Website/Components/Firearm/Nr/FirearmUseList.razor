@@ -1,4 +1,3 @@
-@* The reports of all agents, newest first; a row opens the report. *@
 @using NOOSE_Website.Models.Lists
 @inject IFirearmUseService FirearmUses
 @inject IDialogService DialogService
@@ -33,7 +32,6 @@ else
     [Parameter] public string? Entry { get; set; }
 
     private MemoryListKind<FirearmUseRow, FirearmFilter>? _kind;
-    // the rows of the last read, for the report sheet
     private readonly Dictionary<string, FirearmUseRow> _seen = new(StringComparer.Ordinal);
     private string? _opened;
     private int _round;
@@ -91,7 +89,7 @@ else
         {
             return;
         }
-        // only what the viewer was given; the list may still load
+        // viewer-scoped rows only
         if (!_seen.TryGetValue(Entry, out var row))
         {
             row = await FindAsync(Entry);

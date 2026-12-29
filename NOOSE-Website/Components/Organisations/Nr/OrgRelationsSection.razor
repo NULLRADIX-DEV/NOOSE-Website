@@ -1,4 +1,3 @@
-@* "Beziehungen" of an organisation: conflicts and alliances with other organisations, and its investigations. *@
 @using NOOSE_Website.Models.Organisations
 @inject ILinkService LinkService
 @inject IDialogService DialogService
@@ -14,7 +13,6 @@
     {
         <EntryList Items="_entries" Empty="Keine Konflikte und keine Bündnisse erfasst." Tools="@(_mayWrite ? Tools : null)" />
     }
-    @* files live apart from the link engine and are filtered by participation *@
     <RecordInvestigationLinks From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User" MayWrite="_mayWrite" />
     @if (_mayWrite)
     {

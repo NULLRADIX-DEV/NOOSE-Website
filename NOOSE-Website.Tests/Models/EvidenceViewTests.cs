@@ -30,7 +30,6 @@ public class EvidenceViewTests
         var filter = ChronicleViews.Read("?von=2026-12-20&bis=2026-12-10", Options);
 
         Assert.Equal((new DateTime(2026, 12, 10), new DateTime(2026, 12, 20)), filter.Period(Today));
-        // one day alone is no period
         Assert.Null(ChronicleViews.Read("?von=2026-12-20", Options).From);
     }
 
@@ -78,7 +77,6 @@ public class EvidenceViewTests
         var towers = new AccessTowers(rows);
 
         Assert.Contains("\"current\":0,\"stunde\":12", towers.SceneOf(rows[0], 12).ToAttribute());
-        // beyond the towers nothing is marked
         Assert.Contains("\"current\":-1", towers.SceneOf(rows.Last(r => !towers.Stock!.Contains(r.AgentName!, StringComparison.Ordinal)), 12).ToAttribute());
         Assert.Null(new AccessTowers([]).Stock);
     }

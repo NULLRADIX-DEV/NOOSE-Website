@@ -85,7 +85,6 @@ public sealed class FieldworkPageModelTests
     {
         var rows = new[] { Signable("1", WarrantState.Valid), Signable("2", WarrantState.Requested, maySign: true), Signable("3", WarrantState.Requested) };
 
-        // the two waiting ones share their date, so only the last place is fixed
         var order = WarrantListRules.Ordered(rows, WarrantListRules.DefaultOrder).Select(r => r.Warrant.Id).ToList();
         Assert.Equal("1", order[^1]);
         Assert.Equal("2 Anordnungen warten auf eine Unterschrift. Eine davon darfst du unterzeichnen.", WarrantListRules.Sentence(rows));

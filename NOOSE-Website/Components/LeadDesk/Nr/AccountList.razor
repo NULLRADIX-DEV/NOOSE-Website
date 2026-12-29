@@ -1,4 +1,3 @@
-@* One page of accounts: rank and reach on the row, what the account may do in the preview. *@
 @inject IDialogService DialogService
 @inject IMentionService Mentions
 
@@ -26,7 +25,6 @@
     [Parameter] public string? Version { get; set; }
 
     private MemoryListKind<Agent, AccountFilter> _kind = default!;
-    // why the shown ones are closed, mentions as names
     private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
 
     private IReadOnlyList<Agent> _rows => AccountRows.On(Tab, Agents);

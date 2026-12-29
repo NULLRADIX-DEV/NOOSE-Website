@@ -35,7 +35,7 @@ else
                  Heading="@(_step == 1 ? "Wer ist die Quelle?" : "Wer führt sie?")" Scene="@Scenes.Figure("maske")">
         <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-        @* hidden steps stay alive: their drafts keep listening *@
+        @* hidden keeps drafts *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0">
                 <MudAutocomplete T="Person" Label="Personenakte verknüpfen (optional)" Value="_person" ValueChanged="PersonChanged"

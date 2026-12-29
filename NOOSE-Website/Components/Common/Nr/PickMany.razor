@@ -1,5 +1,3 @@
-@* Several of many answers: one field to add, the picked ones below to take out again. *@
-
 <div class="gruppe hoch">
     <label for="@Id">@Label</label>
     <select class="feld" id="@Id" value="" @onchange="Add" @key="_round">
@@ -40,7 +38,6 @@
 
     [Parameter] public EventCallback Changed { get; set; }
 
-    // a new field shows its first line again
     private int _round;
 
     private Task Add(ChangeEventArgs e)

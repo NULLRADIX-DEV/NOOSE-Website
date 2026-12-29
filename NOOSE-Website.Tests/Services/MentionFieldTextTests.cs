@@ -82,7 +82,7 @@ public sealed class MentionFieldTextTests
         var field = Field($"Mit {Anna}.");
 
         Assert.Equal(4, field.StoredIndex(4));
-        // within the name counts as behind it
+        // token counts whole
         Assert.Equal(4 + Anna.Length, field.StoredIndex(7));
         Assert.Equal(field.Stored.Length, field.StoredIndex(field.Shown.Length));
         Assert.True(field.Covers(4));
@@ -96,7 +96,7 @@ public sealed class MentionFieldTextTests
 
         Assert.Equal(field.Stored, MentionFieldText.Restore(field.Shown, field.References));
         Assert.Equal($"Nur {Ben}.", MentionFieldText.Restore("Nur @Ben.", field.References));
-        // a draft from before this
+        // older draft
         Assert.Equal($"Mit {Anna}", MentionFieldText.Restore($"Mit {Anna}", null));
     }
 

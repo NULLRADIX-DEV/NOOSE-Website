@@ -1,5 +1,3 @@
-@* Removing a route category: where its routes go. *@
-
 <FormSheet Title="@($"„{Category.Name}“ entfernen?")" Hint="@Told" Verb="Entfernen" Save="SaveAsync">
     @if (Others.Count > 0)
     {
@@ -18,7 +16,7 @@
     private IReadOnlyList<(string Key, string Label)> _choices = [];
     private string _target = string.Empty;
 
-    // the count holds only what the viewer sees, the choice counts for all
+    // choice affects everyone
     private string Told
     {
         get

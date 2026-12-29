@@ -1,4 +1,3 @@
-@* One tray of the tip desk: what waits stands first. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Models.TipDesk
 @using NOOSE_Website.Services.Public
@@ -31,7 +30,6 @@ else
     private TipInboxCounts? _counts;
     private LiveReload? _live;
     private bool _disposed;
-    // a change elsewhere draws the rows anew
     private int _round;
 
     private string Question => Tab switch
@@ -83,7 +81,6 @@ else
         };
     }
 
-    // "Nur meine" is the service's filter, so it carries no number
     private async Task<IReadOnlyDictionary<string, int>> PresetCountsAsync()
     {
         var rows = await Tips.GetInboxAsync(TipPages.ScopeOf(Tab), null, false, _user);

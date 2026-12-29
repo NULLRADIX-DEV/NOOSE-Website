@@ -130,7 +130,7 @@ public partial class DemoDataService
             }
             if (items.TryGetValue(name, out var known))
             {
-                // only one that still is the invented one
+                // edited ones stay
                 if (!known.IsDeleted && known.Description == description && await DrawEvidenceAsync(known, ct))
                 {
                     added++;
@@ -169,7 +169,6 @@ public partial class DemoDataService
             added++;
         }
 
-        // a second delivery, so the ledger has more than a start and an end
         var later = new EvidenceEntry
         {
             CaseNumber = await caseNumbers.NextAsync(db, EvidencePrefix, ct),
@@ -807,7 +806,7 @@ public partial class DemoDataService
         return added;
     }
 
-    /// <summary>Two past meetings with agenda and minutes plus one upcoming and one running; reminders pre-stamped so the worker stays quiet.</summary>
+    /// <summary>Demo meetings with agenda and minutes; reminders are pre-stamped to keep the worker quiet.</summary>
     private async Task<int> SeedMeetingsAsync(AppDbContext db, CancellationToken ct)
     {
         var existing = (await db.Meetings.IgnoreQueryFilters().Select(m => m.Title).ToListAsync(ct))

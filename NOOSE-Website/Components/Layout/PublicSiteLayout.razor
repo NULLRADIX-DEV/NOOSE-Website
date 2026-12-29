@@ -1,9 +1,7 @@
 @inherits LayoutComponentBase
 
-@* The public site: every outward page stands in this frame. *@
 @if (AssignedRenderMode is not null)
 {
-    @* only the forms with a circuit open dialogs and short notices *@
     <MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
     <MudPopoverProvider />
     <MudDialogProvider />

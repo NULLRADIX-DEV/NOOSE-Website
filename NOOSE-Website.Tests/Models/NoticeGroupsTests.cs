@@ -5,7 +5,7 @@ namespace NOOSE_Website.Tests.Models;
 
 public sealed class NoticeGroupsTests
 {
-    // 13:00 on the server's clock
+    // server local time
     private static readonly DateTime Now = At(2026, 12, 28, 13, 0);
 
     private static DateTime At(int year, int month, int day, int hour, int minute)

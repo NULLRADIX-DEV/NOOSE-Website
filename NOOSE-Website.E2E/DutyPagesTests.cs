@@ -2,13 +2,13 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The shift, the task board, the notice board and the activity archive on the demo data; the demo account reads only.</summary>
+/// <summary>Shift, task board, notice board and activity archive on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class DutyPagesTests(E2EFixture fixture)
 {
     private const string Rows = "#inhalt .zeilen a.zeile";
 
-    // top edge of the tool bar at 900 px
+    // toolbar top edge
     private const int FirstScreen = 848;
 
     private static readonly LocatorAssertionsToHaveTextOptions Said = new() { Timeout = 15_000 };
@@ -57,7 +57,6 @@ public sealed class DutyPagesTests(E2EFixture fixture)
                 await KeepAsync(page, $"schicht-{keys[i]}");
             }
 
-            // the way back opens the same topic
             await RecordLinks.OpenAsync(page, "/meine-schicht?thema=bestaetigen");
             await Assertions.Expect(page.Locator("#inhalt [aria-selected=true]")).ToHaveIdAsync("sicht-bestaetigen");
         }
@@ -79,7 +78,6 @@ public sealed class DutyPagesTests(E2EFixture fixture)
             await Assertions.Expect(heads.First).ToContainTextAsync("Offen", Holds);
             var looks = await heads.EvaluateAllAsync<string[]>(
                 "all => all.map(h => { const s = getComputedStyle(h); return `${s.color}|${s.fontSize}|${s.backgroundColor}`; })");
-            // white on the ground
             Assert.All(looks, l => Assert.Equal("rgb(250, 250, 251)|18px|rgba(0, 0, 0, 0)", l));
         }
         finally
@@ -284,11 +282,10 @@ public sealed class DutyPagesTests(E2EFixture fixture)
     private static Task LoadedAsync(IPage page)
         => Assertions.Expect(page.Locator("#inhalt [data-geladen='true']")).ToHaveCountAsync(1, Counted);
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
-    // the page itself never scrolls
     private static Task StillAsync(IPage page)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
@@ -297,7 +294,6 @@ public sealed class DutyPagesTests(E2EFixture fixture)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
-    // nothing of it lies below the first screen
     private static Task FitsAsync(IPage page, string selector)
         => page.WaitForFunctionAsync(
             "([selector, limit]) => { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().bottom + window.scrollY <= limit; }",
@@ -305,7 +301,7 @@ public sealed class DutyPagesTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "dienst");
         Directory.CreateDirectory(folder);

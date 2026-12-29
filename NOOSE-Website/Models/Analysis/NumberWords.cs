@@ -23,7 +23,7 @@ public static class NumberWords
         _ => $"{Of(n)} {many}",
     };
 
-    /// <summary>"Elf von 40 Akten", "Eine von 40 Akten", "Keine von 40 Akten"; <paramref name="one"/> is "eine" or "einer".</summary>
+    /// <summary>"Elf von 40 Akten", "Keine von 40 Akten"; one is "eine" or "einer".</summary>
     public static string Part(int part, int of, string many, string one = "eine")
         => $"{Start(part switch { 0 => $"k{one}", 1 => one, _ => Of(part) })} von {(of == 1 ? "1" : Of(of))} {many}";
 

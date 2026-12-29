@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Counts, preview texts, urgency and the search of the record page follow what the service returned to this viewer.</summary>
+/// <summary>Record page counts, previews and search follow what the viewer may see.</summary>
 public sealed class InvestigationRecordAccessTests : IDisposable
 {
     private const string Tf = "tf-1";
@@ -75,7 +75,6 @@ public sealed class InvestigationRecordAccessTests : IDisposable
 
     private static ClaimsPrincipal Internal(string id) => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).Build();
 
-    // every word the page could show or carry in an attribute
     private static string Everything(InvestigationDetail detail, bool partner)
     {
         var links = InvestigationSections.For(detail);

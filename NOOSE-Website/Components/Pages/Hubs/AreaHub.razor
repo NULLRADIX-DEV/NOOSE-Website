@@ -1,5 +1,3 @@
-@* Overview of one area: every page of it the viewer may open, with what is open there.
-   One component for all five areas; the route decides which. *@
 @page "/akten"
 @page "/ermittlung"
 @page "/analyse"
@@ -48,7 +46,6 @@
 
     private NavArea _area;
     private IReadOnlyList<NavEntry>? _entries;
-    // the areas with at least one page for this viewer
     private IReadOnlyList<SideLink> _areas = [];
     private string? _loadedPath;
     private Func<NavEntry, bool> _allowed = _ => false;

@@ -1,6 +1,4 @@
-﻿@* A confirmation that asks for a word first, for what cannot be undone. *@
-
-<FormSheet Title="@Title" Hint="@Text" Verb="@ConfirmText" Save="@(() => Task.FromResult(Typed))" Blocked="@(!Typed)" Typing="true">
+﻿<FormSheet Title="@Title" Hint="@Text" Verb="@ConfirmText" Save="@(() => Task.FromResult(Typed))" Blocked="@(!Typed)" Typing="true">
     <label class="zeig" for="bestaetigung">Tippe zur Bestätigung <b>@ConfirmPhrase</b> ein:</label>
     <input class="feld" id="bestaetigung" autocomplete="off" @bind="_typed" @bind:event="oninput" />
 </FormSheet>

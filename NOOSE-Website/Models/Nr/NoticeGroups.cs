@@ -19,7 +19,6 @@ public static class NoticeGroups
         var today = MonthWords.Local(nowUtc).Date;
         return notices.OrderByDescending(n => n.CreatedAt)
             .GroupBy(n => n.ReadAt is null ? New : Day(n.CreatedAt, today))
-            // unread leads, the days follow from newest to oldest
             .OrderBy(g => g.Key == New ? 0 : 1)
             .Select(g => new NoticeGroup(g.Key, g.Select(n => new NoticeLine(n, When(n.CreatedAt, today, g.Key))).ToList()))
             .ToList();
@@ -28,7 +27,6 @@ public static class NoticeGroups
     private static string Day(DateTime utc, DateTime today)
         => (today - MonthWords.Local(utc).Date).Days switch { <= 0 => "Heute", 1 => "Gestern", _ => "Früher" };
 
-    // the heading already names the day
     private static string When(DateTime utc, DateTime today, string group)
     {
         var local = MonthWords.Local(utc);

@@ -1,4 +1,3 @@
-@* Every food request, what waits first. Leadership and read-only supervision only. *@
 @using NOOSE_Website.Navigation.Shell
 @inject IFoodService FoodRequests
 @inject IMentionService Mentions
@@ -23,7 +22,6 @@ else
 
     private MemoryListKind<FoodRequestDisplay, FoodFilter> _kind = default!;
     private IReadOnlyList<FoodRequestDisplay>? _rows;
-    // justifications with their names, by request
     private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
 
     private IReadOnlyList<FoodRequestDisplay> Rows => _rows ?? [];

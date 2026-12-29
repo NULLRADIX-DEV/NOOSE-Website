@@ -57,7 +57,7 @@ public static class Insight
     public static InsightTopic Whole(string key, string name, string sentence, IReadOnlyList<InsightRow> rows, Func<int, Scene> draw)
         => new(key, name, sentence, rows.Select((row, i) => row with { Scene = draw(i) }).ToList(), [draw(-1)]);
 
-    /// <summary>One drawing per page of lines; <paramref name="draw"/> gets the page's items, the chosen one and the first place.</summary>
+    /// <summary>One drawing per page of lines; draw gets the items, the chosen one and the first place.</summary>
     public static InsightTopic Paged<T>(string key, string name, string sentence, IReadOnlyList<T> items, Func<T, InsightRow> line,
         Func<IReadOnlyList<T>, int, int, Scene> draw)
     {

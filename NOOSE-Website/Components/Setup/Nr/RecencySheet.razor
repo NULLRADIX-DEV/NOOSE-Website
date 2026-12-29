@@ -1,5 +1,3 @@
-@* The days after which one kind of record ages. *@
-
 <FormSheet Title="@Title" Verb="Speichern" Save="() => Run(Input)" Dirty="@(Input != Current)">
     <SwitchRow Label="Akten veralten" @bind-Value="_ages" />
     @if (_ages)

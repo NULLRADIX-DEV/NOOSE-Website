@@ -38,7 +38,6 @@ public static class OfficeInsights
             return Insight.Nothing("dienstgrade", "Dienstgrade", "Noch hat niemand einen Dienstgrad.");
         }
         var most = parts.MaxBy(p => p.Count)!;
-        // all ranks form one pyramid
         return Insight.Whole("dienstgrade", "Dienstgrade",
             $"{NumberWords.Start(NumberWords.Count(total, "ein Agent trägt", "Agenten tragen"))} die Dienststelle, die meisten als {most.Name}.",
             parts.Select(p => new InsightRow(NumberWords.Digits(p.Count), p.Name, NumberWords.Share(p.Count, total),
@@ -59,7 +58,6 @@ public static class OfficeInsights
             agents,
             a => new InsightRow(NumberWords.Digits(a.Total), a.Name, a.Total == 0 ? "nichts bearbeitet" : NumberWords.Share(a.Total, total),
                 Preview: new PreviewView(a.Total == 0 ? $"{NumberWords.Start(period.Within)} nichts bearbeitet." : period.Listed(a.Values), a.Total == 0 ? null : "Bearbeitungen", [])),
-            // a page without work has no river
             (page, current, from) => page.All(a => a.Total == 0)
                 ? AnalysisScenes.Heads(page.Select(a => new ScenePart(a.Name, 0)).ToList(), true, current, from)
                 : AnalysisScenes.River(period.Labels, page.Select(a => new SceneSeries(a.Name, a.Values)).ToList(), current, from: from)) with
@@ -108,7 +106,7 @@ public static class OfficeInsights
     public static InsightView Usage(UsageStatistics data)
     {
         const string question = "Was wird benutzt?";
-        // hidden figures never steer order, sums or drawings
+        // skip hidden figures
         var used = data.Rows.Where(r => !r.Never && UsageRules.IsShown(r)).OrderByDescending(r => r.Events).ThenBy(r => r.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
         var rare = data.Rows.Where(r => r.Never || !UsageRules.IsShown(r)).OrderBy(r => r.Never ? 0 : 1).ThenBy(r => r.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
         var note = Since(data);

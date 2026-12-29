@@ -1,5 +1,3 @@
-@* One station of a route: what happens there, where it is and a note. *@
-
 <FormSheet Title="@(Initial is null ? "Station hinzufügen" : "Station bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
            Save="SaveAsync" Dirty="@_dirty">
     <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKind" />

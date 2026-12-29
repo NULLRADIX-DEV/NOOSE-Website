@@ -1,4 +1,3 @@
-@* One line at the foot while something is picked: what it is and what one can do with it. *@
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Services.Search
 @inject ILinkService LinkService
@@ -64,7 +63,6 @@
     private int TagCount => SearchSelection.Refs(Picked, SearchBatchAction.Tag).Count;
     private int FollowCount => SearchSelection.Refs(Picked, SearchBatchAction.Follow).Count;
 
-    // the figure only where not all fit
     private string Named(string verb, int count) => count == Picked.Count ? verb : $"{verb} ({count})";
 
     private async Task LinkAsync()

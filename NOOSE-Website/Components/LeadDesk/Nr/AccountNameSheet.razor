@@ -1,5 +1,3 @@
-@* Names and badge number of an account. *@
-
 <FormSheet Title="@($"Wie heißt {Codename}?")" Hint="@($"Auf Discord: {Discord}")" Verb="Speichern" Save="SaveAsync"
            Dirty="@(_codename != Codename || _realName != (RealName ?? string.Empty) || _badge != _badgeBefore)">
     <label class="zeig" for="kn-code">Codename</label>

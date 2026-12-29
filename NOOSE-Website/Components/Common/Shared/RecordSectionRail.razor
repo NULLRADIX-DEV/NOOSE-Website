@@ -1,4 +1,3 @@
-@* Sections of a page, drawn by the side list; keeps the active one in the ?tab= query. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
@@ -67,10 +66,10 @@
         _published?.Dispose();
     }
 
-    // only on change, else it loops
+    // else it loops
     private void PublishSections()
     {
-        // children unregister after the rail left
+        // late child unregister
         if (Shell is null || _disposed)
         {
             return;
@@ -106,7 +105,7 @@
         {
             _sections.Add(section);
             _redraw = true;
-            // the prerender has no after-render
+            // prerender lacks after-render
             PublishSections();
         }
     }

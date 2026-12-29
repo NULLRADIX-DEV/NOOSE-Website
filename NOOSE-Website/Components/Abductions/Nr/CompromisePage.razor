@@ -1,4 +1,3 @@
-@* One compromised record: what it is, through which abduction, and the way back to normal. *@
 @using NOOSE_Website.Models.Organisations
 @inject IAbductionService AbductionService
 @inject ISnackbar Snackbar
@@ -62,7 +61,7 @@
         _load = false;
     }
 
-    // only what the list returns
+    // viewer scoped
     private async Task LoadAsync()
         => _record = (await AbductionService.GetCompromisedRecordsAsync(ViewerScope.From(User), activeOnly: false))
             .FirstOrDefault(r => r.CompromiseId == Id);

@@ -29,7 +29,6 @@ public sealed class TaskforceRecordAccessTests
     private static ClaimsPrincipal Partner()
         => ClaimsPrincipalBuilder.Agent("pa").AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build();
 
-    // a cross-agency taskforce the partner's agency takes part in
     private static async Task SeedAsync(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();

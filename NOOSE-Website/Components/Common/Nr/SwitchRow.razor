@@ -1,5 +1,3 @@
-@* One setting with its switch. *@
-
 <label class="gruppe um" data-i="@Index" data-szene="@Scene?.ToAttribute()">
     <span class="t">@Label</span>
     <input class="schalter" type="checkbox" role="switch" disabled="@Disabled" @bind:get="Value" @bind:set="SetAsync" />
@@ -26,6 +24,5 @@
 
     [Parameter] public Scene? Scene { get; set; }
 
-    // a refused change snaps back
     private Task SetAsync(bool value) => ValueChanged.InvokeAsync(value);
 }

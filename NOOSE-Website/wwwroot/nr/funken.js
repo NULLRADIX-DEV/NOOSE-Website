@@ -1,9 +1,8 @@
-// A small swarm for notices outside the stage: a torn line, an hourglass, a word. Runs without the server.
+// works without server
 const COUNT = 1100;
 const TAU = Math.PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
 
-// two knots and the line between them; gap 0 is whole
 function line(i, w, h, t, gap, speed) {
     const [left, right, y, r] = [w * 0.2, w * 0.8, h / 2, Math.min(w * 0.13, h * 0.24)];
     const knot = i % 5;
@@ -15,18 +14,15 @@ function line(i, w, h, t, gap, speed) {
     }
     const from = i % 2;
     const way = (i * 0.61803 + t * 0.16 * speed) % 1;
-    // both halves run to the middle and fray where the line is torn
     const reach = way * (0.5 - gap / 2);
     const x = mix(left + r, right - r, from ? 1 - reach : reach);
     const loose = gap ? Math.max(0, way - 0.6) / 0.4 : 0;
     const wave = Math.sin(reach * 9 + (from ? 2 : 0) - t * 1.4 * speed) * h * 0.035;
     const away = loose * loose * h * 0.3 * Math.sin(i * 12.9898);
-    // sparks jump into the gap
     const jump = loose * loose * w * gap * 0.32 * ((i * 0.7548776) % 1) * (from ? -1 : 1);
     return [x + jump, y + wave + away * 0.6, 0.95 - loose * 0.7];
 }
 
-// runs out once and stays empty
 function glass(i, w, h, t) {
     const [cx, cy, half] = [w / 2, h / 2, h * 0.42];
     const wide = Math.min(w * 0.4, half * 0.62);
@@ -41,7 +37,6 @@ function glass(i, w, h, t) {
     const run = Math.min(1.1, t / 7);
     const fall = (run - rank) * 7;
     if (fall <= 0) {
-        // the sand above sinks as it runs
         const v = -Math.sqrt((1 - rank) * 0.72) * (1 - run * 0.25);
         return [cx + across * edge(v) * 0.92, cy + v * half, 0.95];
     }
@@ -50,7 +45,6 @@ function glass(i, w, h, t) {
     return [cx + across * wide * 0.92 * (1 - depth * 0.55), cy + half * (1 - depth * 0.62 * (1 - Math.abs(across) * 0.6)) - 2, 0.95];
 }
 
-// places on the letters of a word
 function letters(word, w, h) {
     const sheet = document.createElement('canvas');
     [sheet.width, sheet.height] = [Math.ceil(w), Math.ceil(h)];
@@ -135,7 +129,6 @@ export function funken(canvas, figure, word = '') {
 /// from .NET: writes a word and ends with its canvas
 export async function wort(canvas, word) {
     if (!canvas) return;
-    // the letters are measured, so their font has to be there
     try { await document.fonts.load('800 40px "Roboto Flex"', word); } catch { /* the fallback draws */ }
     funken(canvas, 'wort', word);
 }

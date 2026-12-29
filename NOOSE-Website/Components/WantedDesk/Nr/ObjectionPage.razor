@@ -1,4 +1,3 @@
-@* One objection: what the citizen wrote and the decision. *@
 @using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Models.WantedDesk
 @using NOOSE_Website.Services.Public
@@ -22,7 +21,7 @@
     {
         var detail = _detail;
         <FactGrid Facts="Facts(detail)" />
-        @* a citizen's words are text, never markup *@
+        @* never as markup *@
         <p class="lead brief">@detail.Text</p>
         <p class="weiter">
             <a href="@($"/gesucht/{detail.WantedCaseNumber}")" target="_blank">Öffentliche Seite</a>
@@ -43,7 +42,6 @@
 
         @if (_mayDecide)
         {
-            @* reopening takes no note, so a field that would be dropped is not shown *@
             @if (Targets(detail.Status).Any())
             {
                 <label class="zeig" for="e-grund">Begründung der Entscheidung (der Bürger liest sie)</label>
@@ -136,7 +134,6 @@
         new("Gegen", $"{detail.WantedDisplayName} ({detail.WantedCaseNumber}), {PublicWantedStatusDisplay.Name(detail.WantedStatus)}"),
     ];
 
-    // the decisions reachable from here
     private static IEnumerable<ObjectionStatus> Targets(ObjectionStatus status)
         => ObjectionRules.AllowedTargets(status).Where(t => t is ObjectionStatus.Angenommen or ObjectionStatus.Abgelehnt);
 
@@ -147,7 +144,6 @@
         await LoadAsync();
     });
 
-    // rewrites the notes into a reasoning; deciding stays a click of its own
     private Task DraftAsync(ObjectionStatus outcome) => RunAsync(async () =>
     {
         _suggestCost = null;

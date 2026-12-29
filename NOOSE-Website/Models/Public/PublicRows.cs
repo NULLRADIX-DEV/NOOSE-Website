@@ -8,7 +8,6 @@ namespace NOOSE_Website.Models.Public;
 /// <summary>Published snapshots as the rows and sentences of the public pages; nothing here reads a record.</summary>
 public static class PublicRows
 {
-    // most warnings the start page names before it points at the list
     private const int WarningPreview = 2;
 
     /// <summary>The day in the visitor's words.</summary>
@@ -48,7 +47,7 @@ public static class PublicRows
     public static string? Hints(IReadOnlyList<PublicWantedHint> hints)
         => hints.Count == 0 ? null : string.Join(", ", hints.Select(h => h.Label));
 
-    /// <summary>What a visitor has to know first: the situation, marked above its lowest level, then the newest warnings.</summary>
+    /// <summary>What a visitor has to know first: a raised situation level, then the newest warnings.</summary>
     public static IReadOnlyList<UrgentView> Urgent(PublicSituationState? situation, IReadOnlyList<PublicWarningCard> warnings)
     {
         var found = new List<UrgentView>();

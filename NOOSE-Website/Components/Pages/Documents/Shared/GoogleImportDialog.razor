@@ -81,7 +81,6 @@
     private ClearanceDraft? _clearance;
     private bool _busy;
 
-    // the sign-in only where it is configured
     private IReadOnlyList<(string Key, string Label)> Sources => DriveOptions.Value.IsConfigured
         ? [(nameof(Source.Link), "Freigabe-Link"), (nameof(Source.Drive), "Google-Anmeldung"), (nameof(Source.Upload), "Datei")]
         : [(nameof(Source.Link), "Freigabe-Link"), (nameof(Source.Upload), "Datei")];
@@ -163,7 +162,7 @@
                 SapAgentIds = _clearance?.ListToSend(_classification),
             }, User);
             MudDialog.Close(DialogResult.Ok(document.Id));
-            // closed above with the new id
+            // already closed above
             return false;
         }
         catch (Exception ex) when (ex is GoogleExportException or InvalidOperationException or UnauthorizedAccessException)

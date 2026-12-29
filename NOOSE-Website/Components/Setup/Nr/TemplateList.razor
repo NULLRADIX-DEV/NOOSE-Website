@@ -1,5 +1,3 @@
-@* The templates of one kind; a click opens the editor, the text lies on the stage. *@
-
 <SettingsRows TItem="TemplateRow" Items="Items" Key="t => t.Id" Row="@(t => t.Line($"{Address}/{t.Id}/bearbeiten"))" Tools="@(MayEdit ? Tools : null)" Empty="@Empty" />
 @if (MayEdit)
 {

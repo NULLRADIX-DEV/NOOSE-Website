@@ -121,7 +121,6 @@ public sealed class SlideViewTests
         Assert.Contains("class=\"vorn-folie\"", page, StringComparison.Ordinal);
     }
 
-    // "89 %" once broke into two lines
     [Fact]
     public void The_figure_in_a_ring_stays_on_one_line()
         => Assert.Matches(@"#zahl-gross \{[^}]*white-space: nowrap", Read("wwwroot/nr/nullradix.css"));

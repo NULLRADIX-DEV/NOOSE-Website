@@ -110,7 +110,6 @@ public static class OrgSections
         {
             List => listAddress,
             Overview => record,
-            // the editor has its own page
             Edit => $"{record}/bearbeiten",
             _ => $"{record}?tab={section.Slug}",
         };

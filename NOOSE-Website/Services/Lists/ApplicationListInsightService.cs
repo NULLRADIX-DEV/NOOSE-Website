@@ -9,7 +9,7 @@ using NOOSE_Website.Models.Recruiting;
 namespace NOOSE_Website.Services.Lists;
 
 /// <inheritdoc cref="IApplicationListInsightService" />
-/// <remarks>One query per kind of detail, never one per row. Not cached: the list reloads on every change.</remarks>
+/// <remarks>One query per kind of detail, never one per row; not cached.</remarks>
 public class ApplicationListInsightService(IDbContextFactory<AppDbContext> dbFactory) : IApplicationListInsightService
 {
     private static readonly IReadOnlyDictionary<string, ApplicationRowExtras> None = new Dictionary<string, ApplicationRowExtras>();
@@ -43,7 +43,7 @@ public class ApplicationListInsightService(IDbContextFactory<AppDbContext> dbFac
                 .ToListAsync(cancellationToken))
             .ToLookup(a => a.BewerbungId);
         var applicants = rows.Select(r => r.ApplicantUserId).Distinct().ToList();
-        // a partner applies without leaving status Active, hence the agency
+        // partners stay Active
         var agents = (await db.Users.AsNoTracking()
                 .Where(u => applicants.Contains(u.Id) && u.PartnerAgency == null
                     && (u.Status == AgentStatus.Active || u.Status == AgentStatus.Blocked || u.Status == AgentStatus.Terminated))
@@ -93,6 +93,6 @@ public class ApplicationListInsightService(IDbContextFactory<AppDbContext> dbFac
             StringComparer.Ordinal);
     }
 
-    // the same circle as MayStaffing
+    // mirrors MayStaffing
     private static bool MayRead(ViewerScope scope) => scope.MayAdministration && !scope.IsPartner;
 }

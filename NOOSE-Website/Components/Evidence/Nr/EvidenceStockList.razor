@@ -1,4 +1,3 @@
-@* The stock of the evidence room: one row per item; adding and clearing under "Mehr". *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Lists
@@ -39,7 +38,6 @@ else
 
     private List<EvidenceItemDisplay>? _rows;
     private IReadOnlyList<string> _categories = [];
-    // a booking draws the list anew
     private int _round;
 
     protected override async Task OnInitializedAsync()
@@ -81,7 +79,6 @@ else
 
     public IEnumerable<(string Name, string? Value)> FilterPairs(EvidenceStockFilter filter) =>
     [
-        // a link to this list stays one
         (EvidenceVault.ViewKey, EvidenceVault.ListView),
         ("kategorie", EvidenceStock.CategoryKey(filter.Category)),
         ("leere", filter.ShowZero ? "1" : null),

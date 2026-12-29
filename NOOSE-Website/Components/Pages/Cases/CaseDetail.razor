@@ -53,7 +53,6 @@
     public IEnumerable<RecordPart> Parts(string id, ViewerScope scope, IReadOnlyList<SectionLink> links, CaseRecordData data)
     {
         yield return RecordPart.Of(c => CaseService.GetBodyAsync(id, scope, c), ApplyBody);
-        // partners never learn who leads
         if (!scope.IsPartner)
         {
             yield return RecordPart.Of(c => CaseService.GetCaseLeadAsync(id, scope, c),
@@ -191,7 +190,6 @@
 
     public Task DeleteAsync(string id, string reason, ClaimsPrincipal actor) => CaseService.DeleteAsync(id, reason, actor);
 
-    // a status says archived, the stock does not
     public RenderFragment? OwnNotices(Case record, EventCallback archive)
         => record.Status == CaseStatus.Archived && !record.IsArchived ? Suggestion(archive) : null;
 
@@ -267,7 +265,6 @@
         new(CaseField.ClosingNote, _body.ClosingNote),
     ];
 
-    // long texts live apart from the head
     private string? Of(Case record, CaseField field)
     {
         var input = CaseInput.From(record);

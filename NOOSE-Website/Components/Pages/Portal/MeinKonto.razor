@@ -22,7 +22,6 @@
             <h2 class="klein">Das FIB auf dem Handy</h2>
             <p class="lead">Als App öffnet sich direkt Ihr Bereich.</p>
             <FactGrid Facts="Ways" />
-            @* renders nothing for an account that may not hold a device *@
             <PushDevicePanel Formal="true" />
             <div class="taten"><a class="knopf zwei" href="/buerger">Zur Übersicht</a></div>
         }
@@ -31,8 +30,7 @@
             <p class="lead">@Why</p>
             @if (!_maySubmit)
             {
-                @* SaveOwnAsync holds RequireCitizenSubmission, so the demo visitor can read this page but never save it.
-                   An enabled button would only ever produce an error *@
+                @* demo cannot save *@
                 <p class="lead muted">In dieser Rolle können Sie die Seite nur ansehen. Einen Namen festlegen können Sie hier nicht.</p>
             }
             <form class="meldung-form" @onsubmit="SaveAsync">

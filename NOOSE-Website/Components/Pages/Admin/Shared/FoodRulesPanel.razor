@@ -1,4 +1,3 @@
-@* Weekly food and drink limit per division and rank; the rules behind every limit. *@
 @inherits SettingsSection
 @inject IFoodLimitConfigService Config
 @inject IAuthorizationService Authorization
@@ -34,7 +33,7 @@
 
     private bool _mayEdit;
     private string _division = Divisions[0].Key;
-    // holdable ranks per division
+    // holdable ranks only
     private Dictionary<Division, List<(Rank Rank, FoodRankLimit Limit)>> _rows = new();
 
     protected override string State => Shape(_rows.Select(d => d.Value.Select(r => new { r.Limit.FoodPerWeek, r.Limit.DrinkPerWeek })));
@@ -47,7 +46,7 @@
 
     protected override async Task PrepareAsync() => _mayEdit = (await Authorization.AuthorizeAsync(User, Policies.Leadership)).Succeeded;
 
-    // editable read: never from the cache, or the form would show a stale state
+    // never from cache
     protected override async Task ReadAsync() => Fill(await Config.GetEditableAsync());
 
     private void Fill(FoodLimitConfig config)

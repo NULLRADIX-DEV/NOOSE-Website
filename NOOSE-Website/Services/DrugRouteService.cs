@@ -99,7 +99,6 @@ public class DrugRouteService(
             .Add("bezeichnung", r => r.Designation)
             .Add("aktenzeichen", r => r.CaseNumber)
             .Add("substanz", r => r.Substance)
-            // none yet stands last
             .Add("kategorie", r => r.Category == null ? int.MaxValue : r.Category.Sorting)
             .Add("kategoriename", r => r.Category!.Name)
             .Add("fraktion", r => partner ? null
@@ -484,7 +483,7 @@ public class DrugRouteService(
             var before = await db.DrugRouteCategories.Where(c => c.Id == route.CategoryId).Select(c => c.Name)
                 .FirstOrDefaultAsync(cancellationToken);
             route.CategoryId = categoryId;
-            // the interceptor knows the id only
+            // interceptor logs ids
             db.AuditLogs.Add(ManualAudit.Row(nameof(DrugRoute), id, AuditAction.Modified, actor,
                 ManualAudit.Change(nameof(DrugRoute.Category), before, category?.Name)));
         }

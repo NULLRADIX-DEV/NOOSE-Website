@@ -53,7 +53,6 @@ public sealed class AgentLinkTests
             var text = context.Render<AgentLink>(p => p.Add(a => a.Id, "agent-falke").Add(a => a.Name, "Falke").AddCascadingValue(State(reader)));
             Assert.Equal("Falke", text.Markup.Trim());
         }
-        // print views and public pages have no viewer
         Assert.Equal("Falke", context.Render<AgentLink>(p => p.Add(a => a.Id, "agent-falke").Add(a => a.Name, "Falke")).Markup.Trim());
         Assert.Equal("Falke", context.Render<AgentLink>(p => p.Add(a => a.Name, "Falke").AddCascadingValue(State(Agent))).Markup.Trim());
     }
@@ -112,7 +111,6 @@ public sealed class AgentLinkTests
         Assert.Empty(button.FindAll("a"));
         Assert.Single(button.FindAll("button.eintrag"));
 
-        // once unfolded the name leads on from below
         var open = Line(context, named, Agent, p => p.Add(e => e.OnPick, () => { }).Add(e => e.Expanded, true));
         Assert.Empty(open.FindAll("button a"));
         Assert.Equal("/personal/agent-falke", open.Find(".unter a.agent").GetAttribute("href"));
@@ -168,7 +166,6 @@ public sealed class AgentLinkTests
         Assert.Null(BewerbungMessagePanel.AuthorId(applicant, applicantView: false));
     }
 
-    // a tip answers as "FIB", a blind correction has no name: there is no field that could carry an id
     [Theory]
     [InlineData(typeof(CitizenTipRow))]
     [InlineData(typeof(CitizenTipDetail))]
@@ -180,7 +177,6 @@ public sealed class AgentLinkTests
             || p.PropertyType == typeof(IReadOnlyList<NamedAgent>)
             || p.Name is "AgentId" or "AuthorId" or "HandlerId" or "CreatedById" or "CitizenId" or "ApplicantId");
 
-    // labels whose value is an agent; a level carries a number instead, a table column a cell that links itself
     private static readonly Regex Named = new(
         "new(?: FactView)?\\(\"(?:Leitung|Ermittlungsleitung|Vorgangsleitung|Aktenf\u00fchrung|F\u00fchrung|Bearbeiter|Bearbeitung|Beantragt von|Angefordert von|Gebucht von|Beobachtet von|Geschrieben von|Pate|Agent)\",(?! ?(?:\\d|\\w+Cell\\b))(?<rest>.*)$",
         RegexOptions.Compiled | RegexOptions.Multiline);

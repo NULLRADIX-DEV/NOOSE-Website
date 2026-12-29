@@ -10,8 +10,7 @@ namespace NOOSE_Website.Models.Informants;
 /// <summary>Filter of the informant list; null means every status.</summary>
 public sealed record InformantFilter(InformantStatus? Status = null);
 
-/// <summary>Rows, overview and sections of informants. Everything is built from what the service returned: a person the
-/// viewer may not see has no name, number or face in it.</summary>
+/// <summary>Informant views from service results only; a hidden person has no name, number or face.</summary>
 public static class InformantRules
 {
     public const string ListAddress = "/informanten";

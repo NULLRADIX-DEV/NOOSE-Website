@@ -20,7 +20,6 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
     private static readonly LocatorClickOptions Patient = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Soon = new() { Timeout = 15_000 };
 
-    // the notice of the demo mode is no part of the page
     private static Task HideNoticeAsync(IPage page)
         => page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
 
@@ -34,7 +33,7 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
     {
         var page = phone ? await fixture.NewPhonePageAsync(390, 844) : await fixture.NewPageAsync(1440, 900);
         await RecordLinks.OpenAsync(page, "/suche");
-        // only the live circuit focuses it
+        // needs live circuit
         await Assertions.Expect(page.Locator(Field)).ToBeFocusedAsync(Focused);
         await HideNoticeAsync(page);
         return page;
@@ -74,7 +73,6 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
             await SearchAsync(page, Word);
             await Assertions.Expect(page.Locator(Rows).First).ToBeVisibleAsync(Seen);
             await Assertions.Expect(page.Locator($"{Rows} .name mark").First).ToContainTextAsync(Word, Told);
-            // who only reads picks nothing
             await Assertions.Expect(page.Locator(".wahlpunkt")).ToHaveCountAsync(0, Counted);
             await KeepAsync(page, "suche-treffer");
 
@@ -182,7 +180,6 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
 
             await page.Locator(Talks).Filter(new LocatorFilterOptions { HasText = "Reminder" }).ClickAsync(Patient);
             await Assertions.Expect(page.Locator("#inhalt .vorhaben")).ToHaveCountAsync(3, Counted);
-            // reading is allowed, deciding is not
             await Assertions.Expect(page.Locator("#inhalt .vorhaben button")).ToHaveCountAsync(0, Counted);
             await KeepAsync(page, "fibi-vorschlag");
         }
@@ -214,7 +211,7 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
         }
     }
 
-    // the demo account may not ask, so the page is told what a running answer would tell it
+    // demo cannot ask
     private static Task WorkAsync(IPage page, string picture)
         => page.EvaluateAsync("""
             picture => document.querySelector('#inhalt .fibi').setAttribute('data-szene', JSON.stringify({ kind: 'statistik', data: { bild: picture, takt: 0, namen: ['Person <b>X</b>', 'Fraktion Y'] } }))
@@ -272,7 +269,7 @@ public sealed class AnalysisSearchTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "analyse");
         Directory.CreateDirectory(folder);

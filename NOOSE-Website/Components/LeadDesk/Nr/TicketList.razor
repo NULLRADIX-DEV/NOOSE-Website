@@ -1,4 +1,3 @@
-@* One page of the ticket desk, or the tickets someone is attached to; follows changes on its own. *@
 @implements IDisposable
 @inject ITicketService Tickets
 @inject TicketBroadcaster Broadcaster
@@ -24,7 +23,6 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     private MemoryListKind<TicketLine, TicketFilter> _kind = default!;
-    // what the last read gave, for the sentence
     private IReadOnlyList<TicketLine>? _rows;
     private LiveReload? _live;
     private int _round;
@@ -65,7 +63,7 @@
         }));
         if (Attached)
         {
-            // an internal note changes no desk row, but it is news here
+            // catches internal notes
             Broadcaster.Modified += OnModified;
         }
         else

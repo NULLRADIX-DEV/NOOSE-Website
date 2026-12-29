@@ -1,5 +1,3 @@
-@* One participant: who, in which role, and what differs from the default per section. *@
-
 <FormSheet Title="@(Initial is null ? "Beteiligen" : $"Rechte von {Initial.Label}")" Verb="@(Initial is null ? "Beteiligen" : "Speichern")"
            Save="SaveAsync" Dirty="@_dirty">
     @if (Initial is null)
@@ -82,7 +80,6 @@
         _dirty = true;
     }
 
-    // what "Vorgabe" stands for: the role for FIB agents (follows the role picked above), the unit's setting for partners
     private string DefaultLabel(string slug)
     {
         var partner = Initial?.IsPartner ?? _target?.IsPartner;
@@ -116,7 +113,6 @@
     {
         if (Initial is null && _target is null)
         {
-            // the sheet stays open and says why
             throw new InvalidOperationException("Wähle zuerst, wer beteiligt wird.");
         }
         var agentId = Initial is null ? _target?.AgentId : Initial.AgentId;

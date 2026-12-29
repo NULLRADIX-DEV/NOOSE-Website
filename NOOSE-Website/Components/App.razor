@@ -8,7 +8,6 @@
     <base href="/" />
     @if (Visitor)
     {
-        @* the public site stands on its own files, see VisitorLook *@
         <NullradixFonts />
         @if (PageRenderMode is not null)
         {
@@ -45,16 +44,16 @@
     <HeadOutlet @rendermode="@PageRenderMode" />
 </head>
 
-@* static pages load whole: the public site and the pages around it stand on different style sheets and scripts *@
+@* static pages reload *@
 <body data-enhance-nav="@(PageRenderMode is null ? "false" : null)">
     <Routes @rendermode="@PageRenderMode" />
     @if (!Visitor || PageRenderMode is not null)
     {
         <ReconnectModal />
-        @* host-level so print/portal layouts surface circuit failures too *@
+        @* print and portal *@
         <div id="blazor-error-ui" data-nosnippet>
             Ein unerwarteter Fehler ist aufgetreten.
-            @* not href=".": with <base href="/"> that resolves to the landing page instead of reloading *@
+            @* base href trap *@
             <a href="#" onclick="location.reload();return false;" class="reload">Neu laden</a>
             <span class="dismiss">🗙</span>
         </div>
@@ -102,16 +101,13 @@
     }
     @if (!Visitor || _user.Identity?.IsAuthenticated == true)
     {
-    @* Drop every unsaved editor draft on sign-out. They hold the full text in the clear, classified
-       documents included, and the housekeeping sweep inside richtext.js only runs when an editor is
-       opened - so on a shared station nothing would ever remove them. Inline rather than in a module:
-       the logout form is a plain post on a statically rendered page. *@
+    @* drafts hold secrets *@
     <script>
         window.nooseEntwuerfeLoeschen = function () {
-            // this page only: its flush on the way out must not write into the database being deleted
+            // blocks late flush
             window.nooseEntwuerfeGesperrt = true;
             try { indexedDB.deleteDatabase('noose-rte'); } catch (e) { /* ignore */ }
-            // last searches name records too
+            // searches name records
             try { localStorage.removeItem('noose-suchen'); } catch (e) { /* ignore */ }
             return true;
         };
@@ -141,7 +137,7 @@
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
 
-    // a page in the public shell; for anyone but an active account it loads the visitor's files only
+    // visitors get less
     private bool PublicPage => VisitorLook.IsPublicPage(HttpContext);
 
     private bool Draws => VisitorLook.Draws(HttpContext);
@@ -150,7 +146,7 @@
 
     private ClaimsPrincipal _user = new();
 
-    // the same source the layouts ask, so shell and files always fit together
+    // same as layouts
     protected override async Task OnInitializedAsync()
     {
         _user = HttpContext.User;

@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Approvals, accounts, tickets and trash on the demo data; the demo account reads everything and changes nothing.</summary>
+/// <summary>Approvals, accounts, tickets and trash on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class LeadPagesTests(E2EFixture fixture)
 {
@@ -36,7 +36,6 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt h1").First).ToHaveTextAsync(question, Said);
             await Assertions.Expect(page.Locator(Rows).First).ToBeVisibleAsync(Seen);
             await Assertions.Expect(page.Locator("#inhalt [role=alert]")).ToHaveCountAsync(0, Counted);
-            // the demo account brings nothing back
             await Assertions.Expect(page.Locator("#inhalt .zurueck")).ToHaveCountAsync(0, Counted);
             await UnfocusedAsync(page);
             await page.Locator(Rows).First.HoverAsync();
@@ -62,7 +61,6 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             var others = page.Locator("#register .wartende button");
             await Assertions.Expect(others.First).ToBeVisibleAsync(Seen);
             Assert.True(await others.CountAsync() >= 6, "zu wenige Anträge in den Demo-Daten");
-            // reading along decides nothing
             await Assertions.Expect(page.Locator("#inhalt .knopf")).ToHaveCountAsync(0, Counted);
             await StillAsync(page);
             await UnfocusedAsync(page);
@@ -75,7 +73,6 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             await page.Keyboard.PressAsync("ArrowUp");
             await Assertions.Expect(others.Nth(0)).ToHaveAttributeAsync("aria-pressed", "true", Marked);
 
-            // every kind fits on one screen
             var count = await others.CountAsync();
             for (var i = 0; i < count; i++)
             {
@@ -106,7 +103,6 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(name, Said);
             await Assertions.Expect(page.Locator("#inhalt .rechte .eintrag").First).ToBeVisibleAsync(Seen);
             await Assertions.Expect(page.Locator("#register a[aria-current='page']")).Not.ToHaveCountAsync(0, Counted);
-            // nothing to change for who only reads
             await Assertions.Expect(page.Locator("#inhalt button")).ToHaveCountAsync(0, Counted);
             await StillAsync(page);
             await UnfocusedAsync(page);
@@ -135,7 +131,6 @@ public sealed class LeadPagesTests(E2EFixture fixture)
             await outside.ClickAsync();
             await Assertions.Expect(page.Locator("#gespraech-buerger .rede").Last).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#gespraech-intern")).ToBeHiddenAsync();
-            // the demo account writes nowhere
             await Assertions.Expect(page.Locator("#inhalt .antwortfeld")).ToHaveCountAsync(0, Counted);
             await StillAsync(page);
             await KeepAsync(page, "ticket");
@@ -278,18 +273,17 @@ public sealed class LeadPagesTests(E2EFixture fixture)
         }
     }
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
-    // the page itself never scrolls
     private static Task StillAsync(IPage page)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "leitung");
         Directory.CreateDirectory(folder);

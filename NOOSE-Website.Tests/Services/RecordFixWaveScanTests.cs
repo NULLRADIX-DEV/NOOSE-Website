@@ -78,7 +78,6 @@ public sealed class RecordFixWaveScanTests
         var load = Method(Page(Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor")), "private async Task LoadAsync()");
 
         Assert.Contains("var banner = partner ? null : await BannerAsync(id, cancellationToken);", own, StringComparison.Ordinal);
-        // with the head, assigned after the cancel check
         Assert.Matches(@"ownTask = Kind\.BeforeShownAsync\(id, _isPartner, run\);\s*await Task\.WhenAll\(sinceTask, ownTask\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}", load);
         Assert.True(load.IndexOf("apply();", StringComparison.Ordinal) < load.IndexOf("_load = false", StringComparison.Ordinal));
     }
@@ -92,7 +91,6 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("private bool _leadLoaded;", text, StringComparison.Ordinal);
         Assert.Contains("_leadLoaded = false;", Method(text, "protected override async Task OnParametersSetAsync()"), StringComparison.Ordinal);
         Assert.Matches(@"_leadLoaded = true;", text);
-        // the overview counts as loaded only with the lead
         Assert.Contains("Loaded=\"@(RecordLoaded", text, StringComparison.Ordinal);
         Assert.Contains("(_isPartner || _leadLoaded)", text, StringComparison.Ordinal);
     }

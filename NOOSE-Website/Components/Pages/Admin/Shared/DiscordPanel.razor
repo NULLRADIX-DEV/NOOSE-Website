@@ -1,4 +1,3 @@
-@* Discord webhook routing: one channel per notification category, then sharing and the bot. Managed by leadership. *@
 @inherits SettingsSection
 @inject IDiscordWebhookService Discord
 @inject IFactionThreatBoardService ThreatBoard
@@ -98,7 +97,7 @@
         }
     }
 
-    // the list first, Discord answers late
+    // Discord answers late
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -181,7 +180,7 @@
     {
         @if (type == NotificationType.FactionThreatBoard)
         {
-            @* a test post would sit in the board's channel; refreshing posts the board itself *@
+            @* no test post *@
             <button type="button" class="leise" disabled="@(_refreshing || !User.MayWrite())" aria-label="Gefahrenlage aktualisieren" @onclick="RefreshBoardAsync">Aktualisieren</button>
         }
         else
@@ -194,7 +193,7 @@
         => DiscordChannelSheet.ShowAsync(DialogService, type, new DiscordChannelInput(_webhooks.GetValueOrDefault(type), _roles.GetValueOrDefault(type), _input.ThreatBoardThreshold),
             string.Join(" ", new[] { Reach(type) + ".", Route(type).Told }.Where(t => t is not null)), input => KeepAsync(type, input));
 
-    // the channel alone is written, what is typed in "Grundlage" stays unsaved
+    // only the channel
     private Task<bool> KeepAsync(NotificationType type, DiscordChannelInput input) => RunAsync(async () =>
     {
         var config = await Discord.GetConfigAsync();
@@ -245,7 +244,7 @@
         await RunAsync(async () =>
         {
             var outcome = await ThreatBoard.RefreshAsync(User);
-            // bot board took over
+            // bot took over
             var botBoard = outcome == ThreatBoardOutcome.Off && await Routes.FactionBoardChannelAsync() is not null;
             var (text, severity) = outcome switch
             {

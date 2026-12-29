@@ -1,4 +1,3 @@
-@* Decorations of one agent: award, correct, revoke (never on oneself), the certificate, and proposals by everyone else. *@
 @inject IDecorationService Decorations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -37,7 +36,7 @@
 
     private string Codename => StaffWords.Name(Agent);
 
-    // mirrors the service guards: a personnel writer, never on one's own file
+    // mirrors service guards
     private bool MayManage => User.MayPersonnelWrite() && !string.Equals(User.GetAgentId(), Agent.Id, StringComparison.Ordinal);
 
     protected override Task OnInitializedAsync()

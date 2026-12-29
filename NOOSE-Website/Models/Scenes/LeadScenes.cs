@@ -2,7 +2,7 @@ using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Models.Scenes;
 
-/// <summary>Pictures of the leadership pages: a glass that runs out, a bin with its sheets, balls that pile up, an evening without work. Figures only.</summary>
+/// <summary>Pictures of the leadership pages, drawn from figures only.</summary>
 public static class LeadScenes
 {
     /// <summary>Sheets one bin draws.</summary>

@@ -5,7 +5,7 @@ using NOOSE_Website.Models.Organisations;
 
 namespace NOOSE_Website.Models.Groups;
 
-/// <summary>What facts, pictures and the search of a person group may be made of: only what the viewer's sections show.</summary>
+/// <summary>What facts, pictures and search of a person group may use: only the viewer's sections.</summary>
 public sealed class GroupPicture : OrgPicture
 {
     private GroupPicture()
@@ -24,7 +24,6 @@ public sealed class GroupPicture : OrgPicture
         return new GroupPicture
         {
             Name = group.Name,
-            // the category stands in the head for everyone
             Kind = GroupsKindDisplay.Name(group.Kind),
             Classification = group.Classification,
             Master = master,

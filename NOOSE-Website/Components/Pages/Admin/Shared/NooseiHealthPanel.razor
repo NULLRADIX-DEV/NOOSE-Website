@@ -1,4 +1,3 @@
-@* How FIBI runs: success, speed, tools. Quota tokens and durations only, no money is computed anywhere here. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmRequestLogService Log
@@ -10,7 +9,6 @@
     {
         <dl class="fakten">
             <div><dt>Mit Antwort</dt><dd class="@(report.SuccessShare < 0.85 ? "alarm" : null)">@report.SuccessShare.ToString("P0")</dd></div>
-            @* the one figure that moves when a round stops breaking the cached prompt prefix *@
             <div><dt>Aus dem Cache</dt><dd>@report.CacheHitShare.ToString("P0")</dd></div>
             <div><dt>Kontingent-Token</dt><dd>@report.QuotaTokens.ToString("N0")</dd></div>
         </dl>
@@ -25,7 +23,6 @@
                     }
                     break;
                 case "runden":
-                    @* says directly whether MaxToolRounds is set right: a pile at the ceiling means it is too low *@
                     @List(report.Rounds, "Keine Anfrage mit Werkzeugen.")
                     break;
                 case "ende":

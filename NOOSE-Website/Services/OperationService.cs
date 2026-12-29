@@ -132,7 +132,6 @@ public class OperationService(
             .Add("verschluss", o => o.SecrecyLevel)
             .Add("aktualitaet", level)
             .Add("zuletzt", o => o.ModifiedAt ?? o.CreatedAt)
-            // planned and running first
             .Add("phase", o => o.Status == OperationStatus.Planned || o.Status == OperationStatus.Running ? 0 : 1)
             .Add("datum", o => o.Start ?? o.ModifiedAt ?? o.CreatedAt);
 

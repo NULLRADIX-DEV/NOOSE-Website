@@ -20,7 +20,6 @@ public static class StaffPages
     [
         (Agents, "Agenten", _ => true),
         (Partners, "Partner", _ => true),
-        // the radar answers leadership only
         (Inactive, "Inaktiv", u => u.IsLeadership()),
         (Dismissed, "Gekündigt", u => u.MayPersonnelRead()),
         (Chart, "Organigramm", _ => true),

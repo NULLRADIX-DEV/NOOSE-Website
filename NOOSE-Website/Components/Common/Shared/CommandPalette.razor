@@ -1,4 +1,3 @@
-@* Search over pages, sections and records (Ctrl+K or /); hotkeys registered via JS interop. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Services.Search
 @inject IJSRuntime JS
@@ -15,7 +14,6 @@
 @inject Microsoft.Extensions.Logging.ILogger<CommandPalette> Logger
 @implements IAsyncDisposable
 
-@* opened and closed by app.js; a plain text field, a search field would keep the first Escape for itself *@
 <dialog id="sprung" aria-label="Alles durchsuchen" @ref="_dialog">
     <canvas aria-hidden="true"></canvas>
     <label class="visually-hidden" for="sprung-q">Suchbegriff</label>
@@ -54,7 +52,6 @@
     private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(250));
     private List<PaletteItem> _found = new();
     private int _at;
-    // spoken once typing rests
     private readonly SearchDebounce _rest = new(TimeSpan.FromMilliseconds(700));
     private string _said = string.Empty;
     private IJSObjectReference? _module;
@@ -193,7 +190,6 @@
         await _module.InvokeVoidAsync("openSearch", _dialog);
     }
 
-    // refresh favorites + recents each time the palette opens
     private async Task LoadQuickAccessAsync()
     {
         if (string.IsNullOrEmpty(_agentId))
@@ -224,13 +220,11 @@
         }
     }
 
-    // pages and sections first
     private List<PaletteItem> Static(string v)
     {
         var result = new List<PaletteItem>();
         if (v.Length == 0)
         {
-            // empty query: favorites, saved views and recents first, then the command list
             result.AddRange(_favorites);
             result.AddRange(_views);
             result.AddRange(_recents);
@@ -246,7 +240,6 @@
 
     private static bool Fits(string text, string v) => text.Contains(v, StringComparison.OrdinalIgnoreCase);
 
-    // tabs of the current page, then of the merged pages the viewer may open
     private IEnumerable<PaletteItem> Sections()
     {
         var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
@@ -285,7 +278,7 @@
         try
         {
             var hit = await SearchService.QuickSearchAsync(v, _user, 8, token);
-            // a category without a route cannot be an entry; dropping beats guessing a wrong record
+            // never guess routes
             records.AddRange(hit
                 .Select(t => new { t.Name, t.CaseNumber, t.Category, Url = SearchNavigation.For(t.Category, t.TargetId) })
                 .Where(t => t.Url is not null)
@@ -298,7 +291,6 @@
         }
         catch (Exception ex)
         {
-            // fall back to static commands on search failure
             Logger.LogDebug(ex, "Schnellsuche in der Command-Palette fehlgeschlagen.");
         }
         if (!_debounce.IsCurrent(token))
@@ -306,12 +298,10 @@
             return;
         }
 
-        // the funnel: a handful of record types here, the search covers every category
         records.Add(new PaletteItem($"Alles durchsuchen: {v}",
             $"{SearchCatalog.Categories.Count} Kategorien", Icons.Material.Filled.ManageSearch,
             "/suche?q=" + Uri.EscapeDataString(v), PaletteKind.Search));
 
-        // last, so it never pushes a real hit out of sight; the chat only pre-fills the question
         if (_mayUseNoosei)
         {
             records.Add(new PaletteItem($"FIBI fragen: {v}", null, Icons.Material.Filled.SmartToy,
@@ -327,7 +317,6 @@
 
     private static string OptionId(int index) => $"sprung-o{index}";
 
-    // the two ways onward are no results
     private static string Said(int hits) => hits switch
     {
         0 => "Nichts gefunden.",
@@ -358,7 +347,7 @@
         {
             await _module.InvokeVoidAsync("closeSearch", _dialog);
         }
-        // kind only, never the target
+        // never the target
         await Usage.TrackAsync(_user, UsageCatalog.PalettePick(KindKey(item.Kind)));
         if (item.Run is { } run)
         {
@@ -388,8 +377,7 @@
         _rest.Dispose();
     }
 
-    /// <summary>What a row is, for the trailing chip. Icons come from the catalog, so the palette and the result
-    /// list can never label the same category differently.</summary>
+    /// <summary>What a row is; label and icon come from the catalog, so palette and result list agree.</summary>
     private enum PaletteKind { Command, Section, Action, Favorite, View, Recent, Record, Search, Noosei }
 
     private static string KindKey(PaletteKind kind) => kind switch

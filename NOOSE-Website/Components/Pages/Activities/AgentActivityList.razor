@@ -34,7 +34,7 @@ else
 
 @code {
     private List<string>? _kinds;
-    // rows stand under their month only in that order
+    // date sort only
     private bool _grouped;
 
     public string EntityType => nameof(AgentActivity);
@@ -70,7 +70,6 @@ else
 
     public string IdOf(ActivityListRow row) => row.Id;
 
-    // a row already holds everything
     public Task<IReadOnlyDictionary<string, ActivityListRow>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
         CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyDictionary<string, ActivityListRow>>(new Dictionary<string, ActivityListRow>());

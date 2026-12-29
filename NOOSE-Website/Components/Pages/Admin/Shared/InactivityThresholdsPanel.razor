@@ -26,7 +26,6 @@
 
     protected override string State => Shape(_followUp, _note, _termination);
 
-    // a quarter is a long time
     private static double Share(int days) => SettingsScenes.Share(days, 0, 90);
 
     protected override Task PrepareAsync()

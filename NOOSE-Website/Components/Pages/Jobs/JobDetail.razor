@@ -113,20 +113,18 @@ else
     private List<OrgAgent> _agents = [];
     private JobRecordData _data = JobRecordData.Loading;
     private ClaimsPrincipal _user = default!;
-    // creator or leadership, never who only reads
     private bool _mayEdit;
     private bool _mayStatus;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     private RecordPhases _phases = default!;
 
-    // the status stands above them
     private static IReadOnlyList<FactView> MasterFacts(Job job)
         => [.. JobRecord.Facts(job, Today).Skip(1), new FactView("Aktenzeichen", job.CaseNumber)];
 
     private static DateOnly Today => MeetingTime.Day(DateTime.UtcNow);
 
-    // the due date is a plain wall-clock day, stored as the picker wrote it
+    // stored wall-clock
     private DateOnly? DueDay => _job?.DueDate is { } due ? DateOnly.FromDateTime(due) : null;
 
     private IReadOnlyList<SectionLink> Links => _job is { } job ? JobRecord.Sections(job.Id) : [];
@@ -273,7 +271,6 @@ else
         _data = new JobRecordData(timeline, links, tags, description);
     }
 
-    // the buttons depend on being assigned
     private Task AgentsChangedAsync() => ReloadAsync();
 
     private async Task StatusChangeAsync(JobStatus wanted)

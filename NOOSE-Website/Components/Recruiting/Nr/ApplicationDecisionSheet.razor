@@ -1,5 +1,3 @@
-@* The sheet of a rejection or a reopening: the reason and, when reopening, the step to go back to. *@
-
 <FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="SaveAsync" Dirty="@(_note != (Note ?? string.Empty))">
     @if (Targets.Count > 0)
     {

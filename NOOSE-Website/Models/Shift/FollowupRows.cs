@@ -27,7 +27,6 @@ public static class FollowupRows
         new("spaeter", "Später", new(FollowupBucket.Later)),
     ];
 
-    // by day is the point of the page
     public static IReadOnlyList<ListPreset> Orders { get; } = [new("tag", "Nach Tag")];
 
     public static string? KeyOf(FollowupFilter filter)

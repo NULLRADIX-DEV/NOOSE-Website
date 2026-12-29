@@ -55,7 +55,6 @@ else
     private IReadOnlyList<FollowupLine> _lines = [];
     private DateTime _now = DateTime.UtcNow;
 
-    // the backlog of the house is a page of its own, for the leadership
     private IReadOnlyList<SideLink> Pages => _user.MayClassifiedRead()
         ? BacklogRows.Pages(_plan.Items.Count, null, backlog: false)
         : [];
@@ -145,7 +144,7 @@ else
         }
         finally
         {
-            // another tab may have changed it
+            // other tabs edit
             await LoadAsync();
             _version++;
             _busy = false;

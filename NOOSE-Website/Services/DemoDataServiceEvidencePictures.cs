@@ -5,7 +5,6 @@ namespace NOOSE_Website.Services;
 
 public partial class DemoDataService
 {
-    // cut-out drawings on a field of 256: colour and outline of each part, back to front
     private static readonly Dictionary<string, (string Colour, string Outline)[]> EvidenceDrawings = new(StringComparer.Ordinal)
     {
         ["Combat Pistol"] =
@@ -47,7 +46,7 @@ public partial class DemoDataService
         ],
     };
 
-    /// <summary>Gives an invented item its drawing; false when it has one, needs none, or there is no place for files.</summary>
+    /// <summary>Draws an invented item; false if already drawn, not needed or no place for files.</summary>
     private async Task<bool> DrawEvidenceAsync(EvidenceItem item, CancellationToken ct)
     {
         if (evidenceImages is null || item.ImageFileName is not null || !EvidenceDrawings.TryGetValue(item.Name, out var parts))
@@ -76,7 +75,6 @@ public partial class DemoDataService
         foreach (var (colour, outline) in parts)
         {
             using var path = SKPath.ParseSvgPathData(outline);
-            // a part inside another one is a hole
             path.FillType = SKPathFillType.EvenOdd;
             fill.Color = SKColor.Parse(colour);
             surface.Canvas.DrawPath(path, fill);

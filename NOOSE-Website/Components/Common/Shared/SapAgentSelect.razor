@@ -72,7 +72,6 @@ else
         _joins = Draft.Stored != DocumentClassification.Sap && Draft.EditorSelectable;
         _choices = SapAgentOptions.Build(_agents, Draft.Members ?? [], _joins ? _meId : null)
             .Select(o => new NameChoice(o.Id, o.Name, o.Label == o.Name ? null : o.Label[(o.Name.Length + 1)..].Trim('(', ')'))).ToList();
-        // the hidden editor joins unseen
         var shown = _choices.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
         _picked = Draft.AgentIds.Where(shown.Contains).ToList();
     }

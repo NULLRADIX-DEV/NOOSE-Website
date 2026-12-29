@@ -186,7 +186,6 @@
     {
         var viewer = ViewerScope.From(_user);
         var exclusion = input.Members.Select(m => m.PersonId).ToList();
-        // offer the rank designations entered in the form
         var ranks = input.Ranks.Where(r => !string.IsNullOrWhiteSpace(r.Designation)).Select(r => r.Designation).ToList();
         var added = await MemberDialog.ShowAsync(DialogService, viewer, ranks, exclusion);
         if (added is null)
@@ -197,7 +196,6 @@
         {
             return;
         }
-        // avoid duplicates: same existing person or same new name
         var exists =
             (!string.IsNullOrWhiteSpace(added.PersonId) && input.Members.Any(m => m.PersonId == added.PersonId))
             || (!string.IsNullOrWhiteSpace(added.NewPersonName)

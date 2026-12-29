@@ -46,7 +46,6 @@ public class AbductionStatisticsService(
                 [new ChartSeriesData("Entführungen", AbductionOutcomeDisplay.All
                     .Select(o => (double)outcomeCounts.GetValueOrDefault(o)).ToList())]);
 
-            // same order as the outcomes
             var outcomesOverTime = new ChartGrid(labels, AbductionOutcomeDisplay.All
                 .Select(o => new ChartSeriesData(AbductionOutcomeDisplay.Name(o),
                     StatisticsBuckets.Count(rows.Where(r => r.Outcome == o).Select(r => r.Timestamp).ToList(), buckets)))

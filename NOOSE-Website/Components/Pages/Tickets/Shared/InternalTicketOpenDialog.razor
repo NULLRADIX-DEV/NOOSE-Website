@@ -15,8 +15,6 @@
         <button type="button" class="knopf zwei" @onclick="AddAgentAsync">Agents beteiligen</button>
         @if (_participants.Count > 0)
         {
-            @* only the count here: the picker returns an id, and the names are on the ticket page a
-               moment later, where they can also be taken off again *@
             <span>@_participants.Count beteiligt</span>
             <button type="button" class="leise" @onclick="() => _participants.Clear()">Doch niemand</button>
         }

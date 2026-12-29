@@ -106,7 +106,7 @@ public partial class DemoDataService(
         added += await SeedFieldReportsAsync(db, cancellationToken);
         added += await SeedColleagueAbsencesAsync(db, cancellationToken);
         added += await SeedApplicationsAsync(db, restamps, cancellationToken);
-        // the attempts look the applications up
+        // needs saved rows
         await db.SaveChangesAsync(cancellationToken);
         added += await SeedRecruitingAsync(db, cancellationToken);
         added += await SeedMoneyAsync(db, restamps, cancellationToken);
@@ -424,7 +424,6 @@ public partial class DemoDataService(
                 Timestamp = DateTime.UtcNow.AddDays(-spec.DaysAgo),
                 Reason = spec.Reason,
                 Faction = spec.Faction,
-                // tied to the file, so the faction lists its doks
                 OrgType = factions.ContainsKey(spec.Faction) ? nameof(Faction) : null,
                 OrgId = factions.GetValueOrDefault(spec.Faction)?.Id,
                 Outcome = spec.Outcome,

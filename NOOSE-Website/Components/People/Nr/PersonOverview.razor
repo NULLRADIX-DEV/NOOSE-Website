@@ -1,5 +1,3 @@
-@* The overview of a person. *@
-
 <RecordOverview Name="@Person.Name" Summary="@Summary" Facts="_split.Head" Scene="Picture.Portrait" Topics="@(NothingReleased ? [] : Topics)"
                 Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
@@ -85,7 +83,6 @@
     private SectionLink? Way(string slug, string name)
         => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
 
-    // what one recognises the person by, then the facts that no longer stand on top
     private List<EntryView>? ProfileEntries
     {
         get

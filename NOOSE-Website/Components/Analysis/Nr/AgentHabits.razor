@@ -1,4 +1,3 @@
-@* Pick an agent, then what this agent reads; the services ask for the right themselves. *@
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.CounterIntel
 @using NOOSE_Website.Navigation.Shell
@@ -56,7 +55,7 @@ else
             if (_options.FirstOrDefault(a => a.Id == AgentId) is { } agent)
             {
                 var profile = await CounterIntel.GetAgentProfileAsync(User, agent.Id);
-                // a later choice wins
+                // later pick wins
                 if (_shown == agent.Id)
                 {
                     _view = CounterIntelInsights.Agent(profile, agent.Name);

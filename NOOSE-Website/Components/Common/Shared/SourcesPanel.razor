@@ -88,7 +88,6 @@
 
     private static string Title(Source source) => string.IsNullOrWhiteSpace(source.Title) ? "Quelle" : source.Title;
 
-    // where the source lives on this site
     private static string? Place(Source source) => source.Type switch
     {
         SourceType.Internal when source.TargetType == nameof(Person) && source.TargetId is not null => $"/personen/{source.TargetId}",
@@ -114,9 +113,8 @@
     {
         var image = source.Type == SourceType.Upload && IsImage(source.ContentType);
         var file = source.Type == SourceType.Upload && !image ? FileUrl(source) : null;
-        // only web addresses become a link, anything else is read as text
+        // web links only
         var outside = source.Type == SourceType.Link ? WebAddress.Link(source.Url) : null;
-        // text with mentions keeps its links, so it stands below the row
         var mentions = MentionParser.Parse(source.Description).Count > 0;
         var about = string.Join(", ", new[]
         {

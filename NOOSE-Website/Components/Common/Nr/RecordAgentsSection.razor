@@ -1,4 +1,3 @@
-@* "Agenten" of a record: who looks after it and who leads; leadership and leads manage. *@
 @using NOOSE_Website.Models.Organisations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -59,7 +58,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // the demo account ranks as leadership but only reads
+        // demo only reads
         _isLeadership = User.IsLeadership() && User.MayWrite();
         await ReloadAsync();
     }
@@ -68,7 +67,6 @@
     {
         _agents = await Load();
         _entries = OrgEntries.Agents(_agents, lead: LeadMeta);
-        // leadership or an investigation lead may manage
         var myId = User.GetAgentId();
         _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && a.IsLead));
         _load = false;

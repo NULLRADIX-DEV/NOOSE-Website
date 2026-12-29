@@ -1,9 +1,5 @@
-// The open book. The browser cuts one flowing text into pages (columns of a fixed height), so every word stays real text in
-// its order: it can be selected, found, read out and followed. This file turns the pages, keeps the address and searches.
 const TURN = 640;
-// strips of a turning leaf, so it bends
 const STRIPS = 8;
-// a leap: the time of one leaf, and from one to the next
 const [LEAF, AFTER] = [440, 85];
 const WHEEL = 420;
 const MOST = 2000;
@@ -16,7 +12,7 @@ const make = (tag, name, text) => {
     return element;
 };
 
-/** The texts of an element in a row, with a break between its blocks, so a search never joins two of them. */
+/** Texts of an element in a row, broken between blocks, so a search never joins two of them. */
 function words(element) {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, node => node.parentElement.closest('button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
     const pieces = [];
@@ -55,12 +51,9 @@ export function reader({ main, still, changed }) {
     const on = (target, type, handler, options) => target.addEventListener(type, handler, { signal: end.signal, ...options });
 
     let [box, view, flow, leaves] = [null, null, null, null];
-    // page width, room between two pages, height, pages side by side, pages in all
     let [wide, steg, high, side, total] = [0, 0, 0, 1, 0];
-    // paragraphs in order: element, id, page and height of their start
     let [blocks, paras, entries] = [[], [], []];
     let [at, own, dirty, ready] = [0, '', false, false];
-    // what the reader is at, kept when the window changes: paragraph (or none) and place in its text
     let place = { p: null, ab: 0 };
     let turning = null;
     let measured = '';
@@ -87,7 +80,7 @@ export function reader({ main, still, changed }) {
         box.style.setProperty('--weite', `${wide * side + steg * (side - 1)}px`);
         box.style.setProperty('--spalte', `${wide}px`);
         box.style.setProperty('--hoch', `${high}px`);
-        // an even number of pages, else the last one could not lie on the left
+        // even page count
         box.removeAttribute('data-ungerade');
         const count = () => Math.max(1, Math.round((view.scrollWidth + steg) / step()));
         total = count();
@@ -104,7 +97,6 @@ export function reader({ main, still, changed }) {
         measured = `${box.clientWidth} ${box.clientHeight}`;
     }
 
-    // the paragraph a page starts within, and how far into its text
     const onPage = page => blocks.findLast(b => b.page < page || (b.page === page && b.top < 2));
     function startOf(page) {
         const block = onPage(page);
@@ -135,12 +127,11 @@ export function reader({ main, still, changed }) {
         return rect.height ? pageOf(rect) : block.page;
     }
 
-    /* ---------- heads and numbers of the pages ---------- */
+    /* ---------- heads and numbers ---------- */
     const headOf = page => {
         const block = onPage(page);
         if (block?.id && (block.page < page)) return `${block.element.dataset.titel}, Fortsetzung`;
         const first = paras.find(b => b.page === page);
-        // a chapter that begins here says its name itself
         if (first?.element.querySelector('.teil')) return box.dataset.name || '';
         return (first ?? (block?.id ? block : null))?.element.dataset.teil || box.dataset.name || '';
     };
@@ -187,7 +178,6 @@ export function reader({ main, still, changed }) {
         const text = q.toString();
         const to = `${home()}${text ? `?${text}` : ''}`;
         if (to === location.pathname + location.search) return;
-        // the address of one paragraph belongs to this one only: the shell hears that one has left it
         if (!inBook() && window.Blazor?.navigateTo) {
             if (place.p === box.dataset.p && !place.ab && !marks.needle) return;
             window.Blazor.navigateTo(to, { replaceHistoryEntry: true });
@@ -196,8 +186,7 @@ export function reader({ main, still, changed }) {
         own = to;
     }
 
-    /* ---------- a page as a picture of itself, for the leaf ---------- */
-    // the pieces of a part of the book, small enough to leave out those of other pages
+    /* ---------- page picture ---------- */
     const parts = element => [...element.querySelectorAll(':scope > :not(ol, .dokument-html), :scope > ol > li, :scope > .dokument-html')].flatMap(part =>
         part.classList.contains('dokument-html') && part.children.length && ![...part.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim()) ? [...part.children] : [part]);
     function face(page) {
@@ -209,7 +198,7 @@ export function reader({ main, still, changed }) {
             const text = make('div', 'fluss');
             const push = make('div', 'vorschub');
             text.append(push);
-            // only what stands on this page: a copy of a long part would cost the first pictures of the turn
+            // copies cost frames
             let start = null;
             for (const { element } of blocks.slice(blocks.indexOf(first), blocks.findLastIndex(b => b.page <= page) + 1)) {
                 const copy = element.cloneNode(true);
@@ -259,7 +248,6 @@ export function reader({ main, still, changed }) {
         }
         return list;
     }
-    // 0 lies on the right, 1 on the left; the free edge goes ahead, so the leaf bends
     function bend(leaf, t) {
         const n = leaf.length;
         let before = 0;
@@ -278,13 +266,11 @@ export function reader({ main, still, changed }) {
         const forward = to > from;
         const stage = make('div', `umblatt ${side === 1 ? 'einzeln' : ''}`);
         const cover = forward ? face(from) : face(from + side - 1);
-        // the page that stays until the leaf comes down on it
         const stays = make('div', `bleibt ${side === 1 ? '' : forward ? 'links' : 'rechts'}`);
         const [front, back] = side === 1 ? [face(forward ? from : to), make('div', 'papier leer')]
             : forward ? [face(from + 1), face(to)] : [face(to + 1), face(from)];
         const needsStay = side === 2 || !forward;
         if (needsStay) { stays.append(side === 1 ? face(from) : cover, make('i', 'schatten')); stage.append(stays); }
-        // a leap turns several leaves: the first shows the page one leaves, the last the one one reaches, those between only lines
         const far = Math.abs(to - from) / side;
         const count = leap ? Math.min(far, 4 + Math.floor(far / 5), 9) : 1;
         const [first, last] = [0, count - 1];
@@ -313,7 +299,6 @@ export function reader({ main, still, changed }) {
             list.forEach(([leaf, holder], i) => {
                 const mine = soft(clamp((t * time - i * AFTER) / LEAF, 0, 1));
                 bend(leaf, forward ? mine : 1 - mine);
-                // before it stands upright a leaf lies above those that follow, afterwards below them
                 holder.style.zIndex = mine < 0.5 ? list.length - i : list.length + i;
             });
             changed();
@@ -348,7 +333,6 @@ export function reader({ main, still, changed }) {
         changed();
     }
     const holds = ({ p, ab }) => { const page = pageFor({ p, ab }); return page >= at && page < at + side; };
-    // turning on by hand: the address names the first paragraph that begins here, else the one that goes on
     function settle(target) {
         if (target) place = target;
         else if (!holds(place)) {
@@ -367,7 +351,6 @@ export function reader({ main, still, changed }) {
             settle(target);
             return;
         }
-        // keys held down turn faster
         const hurry = quick || !!turning;
         const leap = !hurry && Math.abs(to - at) > side;
         begin(to, leap);
@@ -396,7 +379,6 @@ export function reader({ main, still, changed }) {
             else CSS.highlights.delete('treffer');
         }
         if (jump && marks.hits.length) {
-            // on from what one reads
             const order = paras.map(b => b.id);
             const mine = order.indexOf(place.p);
             const from = marks.hits.findIndex(h => { const o = order.indexOf(h.p); return o > mine || (o === mine && h.ab >= place.ab); });
@@ -431,7 +413,6 @@ export function reader({ main, still, changed }) {
         const id = /^\/gesetze\/([^/]+)$/.exec(to.pathname)?.[1];
         return id && paras.some(b => b.id === decodeURIComponent(id)) ? { p: decodeURIComponent(id), ab: 0 } : null;
     };
-    // the free ground around the book: a press and a click there put it back
     const BUSY = '.mud-dialog, .mud-popover-open, dialog[open], .menu[open]';
     const TAKEN = 'a, button, input, select, textarea, label, summary, output, .kopf, .leiste, #vorschau, [popover], .mud-overlay, .mud-dialog, .mud-snackbar, dialog';
     const free = event => {
@@ -440,7 +421,6 @@ export function reader({ main, still, changed }) {
         const { clientX: x, clientY: y } = event;
         return x < r.left - rim || x > r.right + rim || y < r.top - rim || y > r.bottom + rim;
     };
-    // where the press began: a menu may close or a selection end with the same click
     let pressed = false;
     on(document, 'pointerdown', event => { pressed = !!box && ready && event.isPrimary && !event.button && free(event); }, { capture: true });
     const beside = event => event.detail > 0 && pressed && free(event);
@@ -456,7 +436,6 @@ export function reader({ main, still, changed }) {
         if (!a || a.target === '_blank' || !(box.contains(a) || a.closest('#register'))) return;
         const target = sameBook(a);
         if (!target) return;
-        // the page turns now, the link keeps the history
         const byKey = event.detail === 0;
         queueMicrotask(() => {
             own = '';
@@ -496,7 +475,6 @@ export function reader({ main, still, changed }) {
             go(key === 'Home' ? 0 : total - 1);
         }
     });
-    // Enter goes from hit to hit
     on(main, 'keydown', event => {
         if (!box || event.target.id !== 'q' || event.key !== 'Enter') return;
         event.preventDefault();
@@ -515,7 +493,6 @@ export function reader({ main, still, changed }) {
             remember();
         }, 220);
     });
-    // one page for one turn of the wheel
     let [wheeled, sum] = [0, 0];
     on(main, 'wheel', event => {
         if (!box || !ready || event.ctrlKey || event.shiftKey || !box.contains(event.target)) return;
@@ -528,7 +505,6 @@ export function reader({ main, still, changed }) {
         [wheeled, sum] = [event.timeStamp, 0];
         next(Math.sign(by));
     }, { passive: false });
-    // the finger holds the leaf
     let hold = null;
     on(main, 'pointerdown', event => {
         if (!box || !ready || event.pointerType !== 'touch' || !event.isPrimary || !box.contains(event.target) || event.target.closest('button, input, summary')) return;
@@ -572,7 +548,7 @@ export function reader({ main, still, changed }) {
     on(window, 'pointerup', letGo);
     on(window, 'pointercancel', letGo);
 
-    // the browser moved the text itself, for its own search or the Tab key: the page around it opens
+    // native find scrolls
     function scrolled() {
         if (!box || !ready || turning) return;
         const now = view.scrollLeft;
@@ -585,7 +561,7 @@ export function reader({ main, still, changed }) {
         settle();
     }
 
-    /* ---------- the page of the app ---------- */
+    /* ---------- app page ---------- */
     function open(element) {
         close();
         box = element;
@@ -605,7 +581,6 @@ export function reader({ main, still, changed }) {
         else set(pageFor(place));
         if (q !== marks.needle || q) {
             find(q, false);
-            // the hit this address leads to
             const i = marks.hits.findIndex(h => h.p === place.p && h.ab >= place.ab);
             if (i >= 0) hit(i);
         }
@@ -652,7 +627,6 @@ export function reader({ main, still, changed }) {
                 layout();
                 if (marks.needle) find(marks.needle, false);
             }
-            // a step in the history or a link from outside
             if (own !== location.pathname + location.search) jump(asked(), query().get('q') ?? '');
         },
         get there() { return !!box; },
@@ -669,7 +643,6 @@ export function reader({ main, still, changed }) {
         },
         /** How much of the book lies on the left. */
         share() {
-            // the edges of the sheets follow a leap
             const now = turning?.list.length > 1 ? turning.from + (turning.to - turning.from) * turning.t : at;
             return total > side ? now / (total - side) : 0;
         },

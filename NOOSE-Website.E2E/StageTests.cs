@@ -4,10 +4,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>
-/// Particle stage and clock. The tests put their own elements into the emptied content of a page and open the
-/// column the way the layout does.
-/// </summary>
+/// <summary>Particle stage and clock, tested with elements put into an emptied page.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class StageTests(E2EFixture fixture)
 {
@@ -31,7 +28,6 @@ public sealed class StageTests(E2EFixture fixture)
 
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 15_000 };
 
-    // counts the frames the stage scripts ask for
     private const string CountFrames = """
         (() => {
           window.__frames = 0;
@@ -73,7 +69,6 @@ public sealed class StageTests(E2EFixture fixture)
         }
         """;
 
-    // left, top, right, bottom of the photo
     private const string RedBox = """
         () => {
           const canvas = document.getElementById('schwarm');
@@ -115,7 +110,6 @@ public sealed class StageTests(E2EFixture fixture)
         return page;
     }
 
-    // the particle clock takes over once the module runs
     private static Task ReadyAsync(IPage page) =>
         page.WaitForFunctionAsync("() => document.querySelector('#uhr')?.hasAttribute('data-partikel')", null, Wait);
 
@@ -153,7 +147,7 @@ public sealed class StageTests(E2EFixture fixture)
         var page = await OpenAsync();
         try
         {
-            // the full minute wakes the clock
+            // avoid minute change
             await page.WaitForFunctionAsync("() => { const s = new Date().getSeconds(); return s >= 2 && s <= 45; }", null,
                 new PageWaitForFunctionOptions { Timeout = 70_000 });
             await page.EvaluateAsync(Inject, $"<ul class=\"zeilen\">{FigureRow}</ul>");
@@ -259,7 +253,6 @@ public sealed class StageTests(E2EFixture fixture)
             Assert.True(lit > 1000, $"only {lit} lit pixels");
             Assert.Equal(lit, await page.EvaluateAsync<int>(LitPixels));
             Assert.Equal(frames, await page.EvaluateAsync<int>("() => window.__frames"));
-            // plain digits instead of particles
             await Assertions.Expect(page.Locator("#uhr:not([data-partikel])")).ToHaveTextAsync(new Regex(@"^\d{2}:\d{2}$"));
         }
         finally
@@ -283,13 +276,11 @@ public sealed class StageTests(E2EFixture fixture)
             var middle = (top + bottom) / 2;
             var resting = await page.EvaluateAsync<int>(RightmostRed, middle);
 
-            // from inside the line bulges out
             await page.Mouse.MoveAsync(resting - 20, middle);
             await page.WaitForTimeoutAsync(2500);
             var bulged = await page.EvaluateAsync<int>(RightmostRed, middle);
             Assert.InRange(bulged, resting + 10, resting + 70);
 
-            // from outside it is pressed in
             await page.Mouse.MoveAsync(resting + 20, middle);
             await page.WaitForTimeoutAsync(2500);
             var pressed = await page.EvaluateAsync<int>(RightmostRed, middle);
@@ -341,7 +332,6 @@ public sealed class StageTests(E2EFixture fixture)
             await page.Locator("#e2e-buehne .zeile").Nth(1).HoverAsync();
             await page.WaitForFunctionAsync($"() => ({RedPixels})() === 0", null, Wait);
 
-            // a page without the column clears it all
             await page.EvaluateAsync("() => document.querySelector('.nr').setAttribute('data-breit', '')");
             await page.WaitForFunctionAsync($"() => ({LitPixels})() === 0", null, Wait);
         }

@@ -1,5 +1,3 @@
-@* Who is asked to one showing beside its audience. *@
-
 <FormSheet Title="Wen lädst du dazu ein?" Hint="Eingeladene sehen nur diese Vorführung, nicht die Präsentation selbst. Die Einladung endet mit ihr."
            Verb="Übernehmen" Save="SaveAsync" Dirty="@(!_chosen.SetEquals(Chosen))" Class="noose-dialog-lang">
     <input class="feld" type="search" form="kein" autocomplete="off" placeholder="Agent suchen" aria-label="Agent suchen" @bind="_search" @bind:event="oninput" />
@@ -37,7 +35,6 @@
         }
     }
 
-    // the page invites, the sheet hands over the choice
     private Task<bool> SaveAsync()
     {
         MudDialog.Close(DialogResult.Ok((IReadOnlyList<string>)_chosen.ToList()));

@@ -78,7 +78,6 @@ public static class MeetingRules
             _ when closed => MeetingPhase.Held,
             _ when nowUtc < start.AddMinutes(-SoonMinutes) => MeetingPhase.Planned,
             _ when nowUtc < start => MeetingPhase.Soon,
-            // it runs over; from here on the agenda is open to everyone
             _ when nowUtc < MeetingVisibility.PublicFrom(start, end) => MeetingPhase.Running,
             _ => MeetingPhase.Unclosed,
         };

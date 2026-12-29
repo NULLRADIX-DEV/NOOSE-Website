@@ -20,7 +20,7 @@
 <PublicModuleGate Module="@PublicModules.Wanted" Title="Gesucht">
 @if (_entry is null)
 {
-    @* /gesucht is indexable and this route answers 200 for any case number someone invents *@
+    @* indexable, any number *@
     <SectionPage Key="fehlt" Name="Gesucht" Heading="Ausschreibung nicht gefunden" Scene="@Scenes.Figure("lupe")"
                  Lead="Diese Ausschreibung ist nicht veröffentlicht oder wurde zurückgezogen.">
         <div class="taten"><a class="knopf" href="/gesucht">Alle Fahndungen</a></div>
@@ -41,17 +41,14 @@ else
         <FactGrid Facts="Facts" />
         @if (_entry.HasPhoto)
         {
-            @* the stage shows it; without a script it stands in the text *@
             <noscript><p class="bild-ohne-schrift"><img src="@($"/gesucht/{_entry.CaseNumber}/foto")" alt="@($"Foto: {_entry.DisplayName}")" /></p></noscript>
         }
         <PublicText Html="@_entry.ChargeHtml" />
-        @* holds for every notice, vehicles and weapons included, so it stays generic. Caution, not a ban: the report
-           link below only works if the way there is open *@
         <p class="fuss">Vorsicht ist geboten. Melden Sie Beobachtungen und Ergreifungen umgehend der nächsten Dienststelle.</p>
         <div class="taten">
             @if (_mayTip)
             {
-                @* a link, not a dialog: this page is statically rendered and has no circuit *@
+                @* no circuit here *@
                 <a class="knopf" href="@($"/hinweis?fahndung={_entry.CaseNumber}")">Ich habe etwas gesehen</a>
             }
             @if (_mayPrint)
@@ -69,14 +66,12 @@ else
                 }
                 @if (_mayObject)
                 {
-                    @* leads into the citizen area, which greets an anonymous visitor with the login *@
                     <a href="@($"/buerger/einspruch?fahndung={_entry.CaseNumber}")">Einspruch einlegen</a>
                 }
             </p>
         }
         @if (!_mayObject && _objectionOffered)
         {
-            @* said rather than left out: the person it does concern has to see that the way exists *@
             <p class="fuss">@ObjectionRules.NotTheNamedPerson</p>
         }
     </Chapter>
@@ -104,7 +99,6 @@ else
     private string? PreviewPhoto
         => _entry is { HasPhoto: true } entry ? $"/gesucht/{entry.CaseNumber}/foto" : null;
 
-    // blank values leave no label
     private IReadOnlyList<FactView> Facts => _entry is not { } entry ? [] :
     [
         new(_bounty is { IsCap: true } ? "Belohnung bis zu" : "Belohnung", _bounty is null ? null : $"{_bounty.Total:N0}\u00a0$"),
@@ -119,8 +113,7 @@ else
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
 
-    // navigating from one case number to another stays on this route template, so Blazor reuses the instance and
-    // OnInitializedAsync would not run again
+    // instance is reused
     protected override async Task OnParametersSetAsync()
     {
         if (_loadedKey == CaseNumber)

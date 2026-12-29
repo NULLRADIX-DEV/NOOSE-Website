@@ -97,7 +97,6 @@ public sealed class OrgListInsightServiceTests
         var row = Assert.Single(await Build(ctx.Factory, policy).GetExtrasAsync(nameof(Faction), Ids, Partner())).Value;
 
         Assert.Equal(shown ? "Alte Bande." : null, row.Summary);
-        // the person itself is not released
         Assert.Equal(shown ? string.Empty : null, row.Lead);
         Assert.Null(row.Urgent);
         Assert.Null(row.PhotoId);
@@ -125,7 +124,6 @@ public sealed class OrgListInsightServiceTests
 
         Assert.Equal(50, rows.Count);
         Assert.Equal(one, counter.Commands);
-        // factions, leaders, follow-ups, scores
         Assert.InRange(counter.Commands, 1, 4);
     }
 

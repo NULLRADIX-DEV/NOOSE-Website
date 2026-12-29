@@ -77,7 +77,6 @@
         // an agent, partner or applicant may look around without a civilian identity; submissions need one
         _needsProfile = string.IsNullOrWhiteSpace(_name);
 
-        // each its own try: one area that cannot be read must never cost the whole page, and it says so in its row
         try { _tips = await Tips.GetOwnAsync(_user); }
         catch { /* best effort */ }
         try { _tickets = await Tickets.GetOwnAsync(_user); }

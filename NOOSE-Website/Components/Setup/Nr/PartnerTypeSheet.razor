@@ -1,5 +1,3 @@
-@* What a unit sees of one kind of record; taken over into the page, which saves it. *@
-
 <FormSheet Title="@Title" Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Verb="Übernehmen" Save="SaveAsync" Dirty="@(_on != On || !_open.SetEquals(OpenTabs))">
     <SwitchRow Label="Sichtbar" Value="_on" ValueChanged="Toggle" />
     @if (_on && Tabs.Count > 0)
@@ -29,7 +27,6 @@
         _on = on;
         if (on)
         {
-            // enabling a type defaults all its tabs on
             _open = Tabs.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
         }
     }

@@ -11,7 +11,6 @@ public sealed class ShellParityScanTests
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(Project(), relative));
 
-    // layout plus shell parts, comments removed
     private static string Shell()
     {
         var files = Directory.EnumerateFiles(Path.Combine(Project(), "Components", "Layout", "Shell"), "*.razor")
@@ -54,7 +53,6 @@ public sealed class ShellParityScanTests
     [Fact]
     public void The_alarm_is_part_of_the_header_and_no_notice()
     {
-        // the header is measured, so the frame makes room for the alarm
         var header = Read(Path.Combine("Components", "Layout", "Shell", "ShellHeader.razor"));
 
         Assert.Matches(@"<EmergencyAlarmBanner />\s*</header>", header);

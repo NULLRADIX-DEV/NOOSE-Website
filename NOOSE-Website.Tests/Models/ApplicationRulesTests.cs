@@ -55,7 +55,6 @@ public sealed class ApplicationRulesTests
         Assert.Contains("zuweisen", ApplicationSteps.Sentence(assign, Writer), StringComparison.Ordinal);
         Assert.Null(ApplicationSteps.Next(waiting, Writer).Main);
         Assert.Contains("Warten", ApplicationSteps.Sentence(waiting, Writer), StringComparison.Ordinal);
-        // the test may be skipped
         Assert.Contains(ApplicationAction.Invite, ApplicationSteps.Next(assign, Writer).More);
         Assert.Contains(ApplicationAction.Invite, ApplicationSteps.Next(waiting, Writer).More);
     }

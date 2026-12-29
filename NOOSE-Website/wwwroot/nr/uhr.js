@@ -1,4 +1,3 @@
-// The particle clock. Each full minute it swaps particles with the big picture, a click adds the seconds.
 const [STEP, SIZE, FONT] = [1.15, 1.05, 23];
 const [SPRING, DAMP, PUSH, REACH] = [90, 9, 6000, 34];
 const TAU = Math.PI * 2;
@@ -13,7 +12,6 @@ export function uhr(button, canvas, swarm, isCalm) {
     const pointer = { x: 0, y: 0, on: false };
     const glyphs = new Map();
 
-    // a digit as dot grid, sampled from the brand font
     function glyph(char) {
         if (glyphs.has(char)) return glyphs.get(char);
         const [w, h] = [FONT, FONT * 1.2];
@@ -34,7 +32,6 @@ export function uhr(button, canvas, swarm, isCalm) {
     const wide = char => char === ':' ? FONT * 0.3 : FONT * 0.58;
     const text = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), ...(seconds ? [d.getSeconds()] : [])].map(n => String(n).padStart(2, '0')).join(':'); };
 
-    // centre of each place, set right to left so the corner stays
     function centers(chars) {
         const box = button.getBoundingClientRect();
         let right = box.right;
@@ -47,7 +44,6 @@ export function uhr(button, canvas, swarm, isCalm) {
     }
 
     const dot = (x, y, a = 1) => ({ x, y, tx: x, ty: y, ox: 0, oy: 0, vx: 0, vy: 0, a, ta: a, fly: null });
-    // arc to the target, the further the higher
     function fly(p, tx, ty, { wait = 0, time = 0.5, arc = 0.3, gone = false } = {}) {
         const [x, y] = [p.x + p.ox, p.y + p.oy];
         const [dx, dy] = [tx - x, ty - y];
@@ -55,7 +51,6 @@ export function uhr(button, canvas, swarm, isCalm) {
         Object.assign(p, { tx, ty, ox: 0, oy: 0, vx: 0, vy: 0, fly: { x, y, cx: x + dx / 2 + dy * bend, cy: y + dy / 2 - Math.abs(dx) * bend - 9 * Math.random(), t: -wait, time: time * (0.8 + 0.4 * Math.random()), gone } });
     }
 
-    // big: particles come from the large picture and old ones return
     function fill(slot, char, [cx, cy], big) {
         const points = glyph(char);
         const old = slot.dots;
@@ -77,7 +72,6 @@ export function uhr(button, canvas, swarm, isCalm) {
             return;
         }
         points.forEach(([dx, dy], i) => {
-            // short of dots: borrow from a neighbour
             const near = slots[Math.floor(Math.random() * slots.length)]?.dots;
             const from = old[i] ?? near?.[Math.floor(Math.random() * near.length)];
             const p = old[i] ?? dot(from ? from.x : cx, from ? from.y : cy);
@@ -164,7 +158,6 @@ export function uhr(button, canvas, swarm, isCalm) {
             if (p.fly && p.fly.t < 0 && Math.hypot(p.x - p.tx, p.y - p.ty) > 200) continue;
             g.globalAlpha = p.a;
             if (speed > 2.5) {
-                // flying dots draw a short streak
                 const long = Math.min(18, speed * 1.6) / speed;
                 g.globalAlpha = p.a * 0.75;
                 g.beginPath();
@@ -216,7 +209,6 @@ export function uhr(button, canvas, swarm, isCalm) {
     let shown = '';
     function tick() {
         clearTimeout(tick.timer);
-        // nothing runs while hidden
         if (end.signal.aborted || document.hidden) return;
         const now = text();
         if (now !== shown && button.offsetParent) {
@@ -231,7 +223,6 @@ export function uhr(button, canvas, swarm, isCalm) {
         seconds = !seconds;
         try { localStorage.setItem('uhr-sekunden', seconds ? 'ja' : ''); } catch { /* until reload */ }
         name();
-        // one breath, then the seconds fly in
         if (!isCalm()) for (const slot of slots) for (const p of slot.dots) {
             const [angle, force] = [Math.random() * TAU, 160 * Math.random()];
             [p.vx, p.vy] = [Math.cos(angle) * force, Math.sin(angle) * force];
@@ -254,7 +245,6 @@ export function uhr(button, canvas, swarm, isCalm) {
         tick();
     }, { signal: end.signal });
     name();
-    // wait for font and picture, the clock is made of them
     document.fonts.load(`640 ${FONT}px "Roboto Flex"`, '0123456789:').then(() => setTimeout(tick, 700));
     return {
         neu: () => { if (button.offsetParent) set(text(), { still: isCalm() }); },

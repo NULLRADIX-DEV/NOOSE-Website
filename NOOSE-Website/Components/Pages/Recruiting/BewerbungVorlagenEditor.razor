@@ -38,8 +38,6 @@ else
             </FieldRow>
             <FieldRow Index="3">
                 <p class="muted">Platzhalter im Text: NAME (wird geschwärzt), DATUM, UHRZEIT und DIENSTGRAD.</p>
-                @* RecruitingTemplate, nicht Document: nur dieser Kontext prüft NAME/BEWERBER/… auf Anzahl UND
-                   Groß-/Kleinschreibung — sonst schaltet eine „Korrektur" die Schwärzung still ab. *@
                 <RichTextEditor @ref="_editor" Value="@_contentHtml" Ai="TextAssistContext.RecruitingTemplate"
                                 DraftKey='@(_edit ? $"bewerbungs-vorlage:{Id}" : "bewerbungs-vorlage:neu")' />
             </FieldRow>

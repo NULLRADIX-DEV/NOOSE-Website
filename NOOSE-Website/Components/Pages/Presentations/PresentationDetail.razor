@@ -34,7 +34,7 @@ else if (_view is null)
 }
 else if (Active.Slug == PresentationRules.Links)
 {
-    @* keyed: loads on init, a new Id needs a new instance *@
+    @* new Id remounts *@
     <RecordLinkedSection @key="Id" Link="Active" EntityType="@nameof(Presentation)" EntityId="@Id" User="_user" AddWord="Akte verknüpfen"
                          Empty="Noch nichts verknüpft. Verknüpfe die Akten, um die es in den Folien geht." />
 }
@@ -172,7 +172,7 @@ else
         switch (e.Key)
         {
             case "ArrowRight" or "PageDown":
-            // on a button the space bar presses the button
+            // space presses button
             case " " when _here:
                 Go(_index + 1);
                 break;

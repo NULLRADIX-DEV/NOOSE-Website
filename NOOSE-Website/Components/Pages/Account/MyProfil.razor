@@ -1,5 +1,4 @@
 @page "/profil"
-@* Self-service profile; leadership changes apply instantly, others go to the release inbox. *@
 @using NOOSE_Website.Components.Own.Nr
 @using NOOSE_Website.Models.Own
 @using NOOSE_Website.Models.Personnel
@@ -155,7 +154,6 @@ else
         _load = false;
     }
 
-    // what still waits for an answer
     private void Count()
     {
         var waiting = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -188,7 +186,6 @@ else
 
     private async Task EditAsync(Agent agent)
     {
-        // what still waits is what one goes on with
         var pending = agent.NameChangeRequestedAt is not null;
         var saved = await MasterDataSheet.ShowAsync(DialogService, new DialogParameters<MasterDataSheet>
         {
@@ -206,7 +203,7 @@ else
         }
         if (_isLeadership)
         {
-            // New SecurityStamp invalidates this session; redirect to re-login cleanly
+            // session is invalid
             Nav.NavigateTo("/Account/Login", forceLoad: true);
             return;
         }
@@ -225,7 +222,7 @@ else
         }
         catch (Exception ex)
         {
-            // Don't let a write-block or service error kill the circuit
+            // keep circuit alive
             return ex.Message;
         }
     }
@@ -295,7 +292,6 @@ else
         }
     }
 
-    // no SecurityStamp rotation on a picture, so the session stays
     private async Task AgentReloadAsync()
     {
         _agent = await AgentService.FindAsync(_agent!.Id) ?? _agent;

@@ -29,7 +29,6 @@ public sealed class TicketDeskModelTests
     public void Only_leadership_answers_the_citizen_and_who_reads_along_writes_nothing()
     {
         Assert.Equal(new TicketRights(true, true), TicketRights.Of(Leader));
-        // the Administration reads the desk and leaves notes
         Assert.Equal(new TicketRights(false, true), TicketRights.Of(Administration));
         Assert.Equal(new TicketRights(false, true), TicketRights.Of(Agent));
         Assert.Equal(new TicketRights(false, false), TicketRights.Of(Supervision));
@@ -114,7 +113,6 @@ public sealed class TicketDeskModelTests
         Assert.Equal(TicketStep.Close, TicketWords.NextStep(Ticket(TicketStatus.InBearbeitung, "Falke"), desk));
         Assert.Equal(TicketStep.Reopen, TicketWords.NextStep(Ticket(TicketStatus.Geschlossen, "Falke"), desk));
         Assert.Equal(TicketStep.None, TicketWords.NextStep(Ticket(TicketStatus.Offen), TicketRights.Of(Administration)));
-        // the main action is not offered twice
         Assert.DoesNotContain(TicketStatus.Geschlossen, TicketWords.OtherMoves(Ticket(TicketStatus.InBearbeitung, "Falke"), desk));
         Assert.DoesNotContain(TicketStatus.InBearbeitung, TicketWords.OtherMoves(Ticket(TicketStatus.Geschlossen, "Falke"), desk));
         Assert.Contains(TicketStatus.Geschlossen, TicketWords.OtherMoves(Ticket(TicketStatus.Offen), desk));
@@ -139,7 +137,6 @@ public sealed class TicketDeskModelTests
         Assert.StartsWith("Jonas Weber wartet seit", TicketWords.Standing(Ticket(TicketStatus.Offen), Now.AddHours(-7), Now), StringComparison.Ordinal);
         Assert.Equal("Noch niemand kümmert sich darum.", TicketWords.Standing(Ticket(TicketStatus.Offen), null, Now));
         Assert.Equal("Falke kümmert sich darum.", TicketWords.Standing(Ticket(TicketStatus.InBearbeitung, "Falke"), null, Now));
-        // nobody outside waits on a matter of the house
         Assert.DoesNotContain("wartet seit", TicketWords.Standing(Ticket(TicketStatus.Offen, kind: TicketArt.Intern), Now.AddHours(-7), Now), StringComparison.Ordinal);
     }
 

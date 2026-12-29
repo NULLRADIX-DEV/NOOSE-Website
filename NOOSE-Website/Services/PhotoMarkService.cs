@@ -24,7 +24,7 @@ public sealed class PhotoMarkService(IDbContextFactory<AppDbContext> dbFactory) 
     public async Task<string?> SaveAsync(string photo, string? stamp, double ratio, IReadOnlyList<PhotoMarkInput> marks,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        // the full view reaches every circuit
+        // reaches every circuit
         if (!actor.IsInternalAgent())
         {
             throw new UnauthorizedAccessException("Fotos markieren nur interne Agenten.");
@@ -44,7 +44,6 @@ public sealed class PhotoMarkService(IDbContextFactory<AppDbContext> dbFactory) 
         return row.PhotoMarks;
     }
 
-    // one arm per gallery
     private static async Task<IMarkedPhoto?> FindAsync(AppDbContext db, string key, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         if (PhotoMarkKeys.Read(key) is not (nameof(PersonPhoto), var id))

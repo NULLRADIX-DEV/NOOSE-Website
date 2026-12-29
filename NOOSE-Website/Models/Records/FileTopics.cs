@@ -5,7 +5,6 @@ namespace NOOSE_Website.Models.Records;
 /// <summary>Turns the chapters of a file into the topics of its overview.</summary>
 public static class FileTopics
 {
-    // chapters that take a fixed place
     private static readonly string[] _course = ["verlauf", "ablauf"];
     private static readonly string[] _profile = ["stand", "profil"];
     private const string Tasks = "aufgaben";
@@ -26,7 +25,6 @@ public static class FileTopics
         {
             var later = course?.Links.FirstOrDefault(l => l.Slug == "wiedervorlagen");
             var way = tasks?.Links.FirstOrDefault() ?? (later is null ? null : later with { Name = "Alle Reminder" });
-            // the pressing ones already stand among the lines
             topics.Add(OverviewTopics.Waiting(tasks is not null ? urgent ?? [] : urgent, rest, way, tasks?.Entries?.Where(e => !e.Urgent)));
         }
         topics.AddRange(chapters.Where(c => c != course && c != tasks && !_profile.Contains(c.Key))

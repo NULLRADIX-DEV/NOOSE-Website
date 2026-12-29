@@ -8,7 +8,7 @@ public static class OperationScenes
 {
     private const string Other = "lupe";
 
-    // the first figure with a stem in the type wins
+    // first stem wins
     private static readonly (string Figure, string[] Stems)[] Figures =
     [
         ("tuer", Folded("Razzia", "Durchsuchung", "Zugriff", "Festnahme", "Stürmung")),
@@ -33,7 +33,6 @@ public static class OperationScenes
 
     private static string[] Folded(params string[] stems) => stems.Select(Fold).ToArray();
 
-    // lower case; "ü", "ue" and "u" read the same
     private static string Fold(string text)
     {
         var letters = new StringBuilder(text.Length);

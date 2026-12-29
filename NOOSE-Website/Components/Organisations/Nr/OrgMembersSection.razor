@@ -1,5 +1,3 @@
-@* "Mitglieder" of an organisation: confirmed before suspected, searched and narrowed by rank, fifty at a time.
-   The web lights the member pointed at. The page hands in the list and the ways to change it. *@
 @using NOOSE_Website.Models.Organisations
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
@@ -81,7 +79,6 @@
     private string _rank = string.Empty;
     private int _shown = MemberList.Step;
     private IReadOnlyList<(string Key, string Label)> _ranks = [];
-    // narrowed and ordered, and the listed part of it
     private List<OrgMember> _hits = [];
     private List<EntryView> _confirmed = [];
     private List<EntryView> _doubted = [];

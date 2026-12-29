@@ -89,7 +89,7 @@ else
         @LockHint
         <div class="pruefleiste">
             <span class="zahl">@($"{_paper.Answered} von {_paper.Count} beantwortet")</span>
-            @* the bar owns the autosave *@
+            @* owns the autosave *@
             <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync" OnExpired="OnExpiredAsync">
                 <Face Context="clock"><TestClock View="clock" /></Face>
             </PruefungStatusBar>
@@ -122,7 +122,6 @@ else
 
     private const string ContainerId = "noose-pruefung-bogen";
 
-    // holds the numbers above and the line below the questions as well
     private const string PageId = "test-ablegen";
 
     private ClaimsPrincipal _user = default!;
@@ -253,7 +252,7 @@ else
     {
         var known = _paper is null ? null : _test?.AttemptNumber;
         _test = await AgentTests.OpenAsync(AssignmentId, _user);
-        // starting reports back to this page too, and a second look at the same attempt must not drop what was typed
+        // keep typed answers
         if (_test is null || _paper is null || _test.AttemptNumber != (known ?? _test.AttemptNumber))
         {
             _paper = _test is null ? null : new TestPaper(_test.Questions);

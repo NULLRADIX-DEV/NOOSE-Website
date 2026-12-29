@@ -1,4 +1,3 @@
-@* What was decided under one agenda item: a task or a follow-up, who does it and until when. *@
 @inject IAgentManagementService AgentService
 @inject IAbsenceService AbsenceService
 
@@ -17,7 +16,6 @@
         <ReminderFields Id="m-wann" Value="_when" ValueChanged="MoveAsync" />
     }
     <div class="@(_kind == MeetingMeasureKind.Aufgabe ? "paar" : null)">
-        @* the sign-offs are read for the due date, so moving it has to move them too *@
         @if (_kind == MeetingMeasureKind.Aufgabe)
         {
             <MudDatePicker @bind-Date="_due" @bind-Date:after="ReloadAbsencesAsync" Label="Fällig am (optional)"
@@ -34,7 +32,6 @@
             </ItemTemplate>
         </MudAutocomplete>
     </div>
-    @* a hint you lose by picking the entry is a hint nobody acted on *@
     @if (SelectedAbsenceNote() is { Length: > 0 } note)
     {
         <p role="status">@note</p>
@@ -114,7 +111,6 @@
         }
     }
 
-    // real name, rank and sign-off, as far as they are there
     private string Extra(Agent agent)
         => string.Join(", ", new[] { RealNames.Of(agent), DivisionRules.RankName(agent), AbsenceHint.For(_absent, agent.Id, _reference) }
             .Where(p => !string.IsNullOrWhiteSpace(p)));
@@ -134,7 +130,6 @@
         return Task.FromResult(hit);
     }
 
-    // the same two rules the service enforces
     private Task<bool> SaveAsync()
     {
         _problem = _kind switch
@@ -145,7 +140,6 @@
         };
         if (_problem is null)
         {
-            // the caller stores it, so the sheet hands over its input
             MudDialog.Close(DialogResult.Ok(new MeetingMeasureInput
             {
                 Kind = _kind,

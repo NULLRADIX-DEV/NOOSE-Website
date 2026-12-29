@@ -32,15 +32,13 @@
             }
             else if (authCtx.User.IsCitizen())
             {
-                @* a citizen is not an applicant yet: the login callback promotes the account on the way in, so this
-                   posts the same form the anonymous branch does *@
+                @* login promotes account *@
                 <p class="lead">Mit Ihrem Bürgerkonto können Sie sich direkt bewerben. Konto, Hinweise und Tickets bleiben erhalten.</p>
                 <BewerbenAuswahl Label="Jetzt bewerben" Oral="_oral" ViaLogin="true" />
             }
             else if (authCtx.User.MayApply())
             {
-                @* the applicant branch above already returned, so this is a partner: no re-login and no status change,
-                   the application is a row of its own and the partner access stays as it is *@
+                @* partner stays partner *@
                 <p class="lead">Mit Ihrem Partnerkonto können Sie sich bewerben. Ihr Zugang bleibt währenddessen unverändert.</p>
                 <BewerbenAuswahl Label="Jetzt bewerben" Oral="_oral" />
             }
@@ -77,7 +75,6 @@
     private IReadOnlyList<CareerRequirement> _items = Array.Empty<CareerRequirement>();
     private bool _oral;
 
-    // the way an application takes, as the page always described it
     private static readonly Scene Steps = Scenes.Process(
     [
         new("neben o", "Bewerbung"),

@@ -1,4 +1,3 @@
-@* "Beweisbilder": the stations in route order, each with its pictures; writers order, change and add. *@
 @using NOOSE_Website.Models.DrugRoutes
 @using NOOSE_Website.Models.Organisations
 @inject IDrugRouteService RouteService
@@ -49,7 +48,6 @@
                 }
             </div>
         }
-        @* older pictures stay visible *@
         @if (_loose.Count > 0)
         {
             <h2 class="klein">Ohne Station</h2>
@@ -129,7 +127,6 @@
 
     private List<OrgPhoto> PhotosOf(DrugRouteStation station) => _byStation.GetValueOrDefault(station.Id) ?? [];
 
-    // one running index over stations and their pictures
     private int From(DrugRouteStation? station)
     {
         var from = _stations.Count;

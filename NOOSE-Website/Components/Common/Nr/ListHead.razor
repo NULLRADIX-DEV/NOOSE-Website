@@ -1,4 +1,3 @@
-@* Head of a list page: the question, a status line, the search field and its actions. *@
 @implements IDisposable
 
 <div class="liste-kopf">
@@ -38,7 +37,7 @@
 
     protected override void OnParametersSet()
     {
-        // only a change from outside overwrites the typing
+        // keep user typing
         var search = Search ?? string.Empty;
         if (search != _seen)
         {
@@ -57,7 +56,6 @@
         }
     }
 
-    // Enter does not wait for the pause
     private async Task KeyAsync(KeyboardEventArgs e)
     {
         if (e.Key != "Enter" || _text == _seen)

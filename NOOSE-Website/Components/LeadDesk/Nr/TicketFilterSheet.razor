@@ -1,5 +1,3 @@
-@* Kind, category and "only mine" of the ticket desk. *@
-
 <FormSheet Title="Welche Tickets?" Verb="Zeigen" Save="SaveAsync">
     <ChoiceChips Label="Von wem" Choices="Kinds" Value="@(TicketRows.Art(_kind) ?? Any)" ValueChanged="key => _kind = TicketRows.Kind(key)" />
     <label class="zeig" for="tf-kategorie">Kategorie</label>

@@ -50,7 +50,6 @@ public static class AuditDisplay
         "InvestigationId", "InvestigationPersonId", "LawId", "PartnerUnitId", "ItemType", "ItemId", "SortOrder", "AssigneeId",
         // a linked record's id; participants may not see that record
         "RecordId",
-        // what a decision did to the case stands on the case
         "CaseClosedAt", "CaseStatusBefore",
         // evidence protocol bookkeeping
         "ProtocolId", "SecuredById", "Sort", "ReadAt",
@@ -167,7 +166,7 @@ public static class AuditDisplay
     // midnight: time unknown
     private static readonly HashSet<string> MaybeDayFields = new(StringComparer.Ordinal) { "HeldAt", "SecuredAt", "MeetingDate", "ReleasedAt" };
 
-    // qualified: a public warning's ValidUntil is a calendar day and must not be shifted
+    // calendar days excluded
     private static readonly HashSet<string> WarrantInstantFields = new(StringComparer.Ordinal)
     {
         "ValidFrom", "ValidUntil", "CancelledAt",
@@ -233,9 +232,8 @@ public static class AuditDisplay
         => (entityType == nameof(Warrant) && field == "CaseId")
            // reading aid
            || (field == "HasTime" && entityType is "InvestigationEvidence" or "InvestigationInterrogation" or "InformantMeeting")
-           // the name stands in a row of its own
            || (entityType == "DrugRoute" && field == "CategoryId")
-           // names stand beside ids
+           // names beside ids
            || (IsRegulationType(entityType) && field is "RepealedById" or "SectionId" or "ParagraphId" or "PublishedById")
            // a link's label describes the linked record, which a history reader may not be allowed to see
            || (entityType == nameof(Data.Entities.Investigations.InvestigationLink) && field == "Label");
@@ -314,7 +312,6 @@ public static class AuditDisplay
                 {
                     return "—";
                 }
-                // words, never the stored keys
                 if (field == "Look")
                 {
                     return PersonLook.Parse(s)?.Describe() is { Length: > 0 } words ? words : "—";
@@ -338,7 +335,7 @@ public static class AuditDisplay
                     && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var maybe))
                 {
                     return KnownTime.Text(maybe, entityType == nameof(OperationEvidenceProtocol)
-                        // old meetings: UTC midnight
+                        // old meeting dates
                         || (KnownTime.Of(maybe, null) && !(field == "MeetingDate" && maybe.TimeOfDay == TimeSpan.Zero)));
                 }
                 if (IsInstant(field, entityType)
@@ -379,7 +376,7 @@ public static class AuditDisplay
         "Status" when entityType == "Case" => CaseStatusDisplay.Name((CaseStatus)n),
         "Status" when entityType == nameof(Warrant) => WarrantStatusDisplay.Name((WarrantStatus)n),
         "Type" when entityType == nameof(Warrant) => WarrantTypeDisplay.Name((WarrantType)n),
-        // the investigation's own enums; their history passes the entity type
+        // type passed along
         "Status" when entityType == "Investigation" => InvestigationDisplay.Name((InvestigationStatus)n),
         "Status" when entityType == "InvestigationPerson" => InvestigationDisplay.Name((InvestigationPersonStatus)n),
         "Status" when entityType == "InvestigationEvidence" => InvestigationDisplay.Name((InvestigationEvidenceStatus)n),

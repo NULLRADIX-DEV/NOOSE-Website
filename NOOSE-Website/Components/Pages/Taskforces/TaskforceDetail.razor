@@ -1,5 +1,5 @@
 @page "/taskforces/{Id}"
-@* open to partners: the services decide what they see *@
+@* partners read too *@
 @using NOOSE_Website.Components.Records.Nr
 @using NOOSE_Website.Components.Taskforces.Nr
 @using NOOSE_Website.Models.Organisations
@@ -69,14 +69,13 @@ else
 }
 
 @code {
-    // timeline entries the overview asks for
     private const int RecentShown = 5;
 
     [Parameter] public string Id { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // the source scans ask which record the shared panels are placed for
+    // for source scans
     private static string EntityType => nameof(Taskforce);
 
     private bool _load = true;
@@ -95,7 +94,6 @@ else
     private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // section of the last load
     private string? _shownTab;
     // head-loaded, no pop-in
     private bool _headFollowed;
@@ -106,7 +104,6 @@ else
 
     private static readonly TaskforceBody EmptyBody = new(null, null);
 
-    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
     private IReadOnlySet<string>? _visibleTabs;
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
 
@@ -130,7 +127,6 @@ else
 
     private string Current => _taskforce is { } record ? FindSection(record).Slug : string.Empty;
 
-    // overview and search read what only they load
     private bool ShowsRecord => _taskforce is not null && Current is OrgSections.Overview or TaskforceSections.Search;
 
     private bool RecordLoaded => _bodyLoaded && _data.Urgent is not null && (_isPartner || _leadLoaded)
@@ -153,7 +149,6 @@ else
             [TaskforceSections.Agents] = _data.Agents?.Count,
             [TaskforceSections.Investigations] = _data.Cases?.Count,
             [TaskforceSections.Relations] = Related is { } related ? related.Count + (_data.Investigations?.Count ?? 0) : null,
-            // only who can mark them read has any
             [TaskforceSections.Chat] = _chatUnread > 0 ? _chatUnread : null,
         };
         return FileRecordEntries.Counts(_data, null, links, own);
@@ -169,7 +164,6 @@ else
             ListWording.Summary(TabOn(TaskforceSections.Master) ? _body.Purpose : null) ?? TaskforceRecord.Sentence(record.Status),
             TaskforceRecord.Facts(record, _lead, _isPartner));
 
-    // the overview fits one screen, the rest stands in its sections
     private const int UrgentShown = 3;
 
     private IReadOnlyList<UrgentView>? UrgentLines(IReadOnlyList<SectionLink> links, OrgHead head)
@@ -246,7 +240,6 @@ else
     private List<EntryView>? AgentEntries(int take)
         => _data.Agents is { } agents ? OrgEntries.Agents(agents, take, "Leitung") : null;
 
-    // built only when the search asks
     private IReadOnlyList<SectionEntries> SearchSections(IReadOnlyList<SectionLink> links)
     {
         if (_taskforce is not { } record)
@@ -275,14 +268,12 @@ else
         return FileRecordEntries.BySection(_data, null, links, own);
     }
 
-    // never read for the search, or not read this time
     private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
         => links.Where(l => TaskforceSections.NeverSearched.Contains(l.Slug)
                 || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
             .Select(l => l.Name)
             .ToList();
 
-    // the load behind each section's entries
     private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
     {
         ["historie"] = "timeline", ["kommentare"] = "notes", ["wiedervorlagen"] = "followups", ["quellen"] = "sources",
@@ -319,7 +310,7 @@ else
         }
     };
 
-    // qualified: the injected property shadows the class name
+    // property shadows class
     private static readonly IReadOnlyList<string> OrgTypes = NOOSE_Website.Services.LinkService.InvolvedTypes;
 
     private RenderFragment Details(SectionLink link, Taskforce record, OrgHead head) => __builder =>
@@ -367,7 +358,6 @@ else
         }
     };
 
-    // every action of the old head, each behind the same check
     private RenderFragment Actions => __builder =>
     {
         if (_taskforce is not { } record)
@@ -406,7 +396,7 @@ else
         _isPartner = _user.IsPartner();
     }
 
-    // the page is reused across ids, so OnInitializedAsync won't re-run; react to the id change here
+    // page is reused
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
@@ -462,7 +452,6 @@ else
         _visibleTabs = _taskforce is null ? null : await tabs;
         if (_taskforce is not null && TabOn("historie"))
         {
-            // the news stand with the head
             var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Taskforce), id, _user, _since, run);
             if (run.IsCancellationRequested)
             {
@@ -481,7 +470,6 @@ else
         await _phases.RunAsync(run, parts);
     }
 
-    // entries may have changed in the section left behind
     private async Task EnterSectionAsync()
     {
         if (_load || _taskforce is not { } record || _shownTab == Tab)
@@ -497,7 +485,6 @@ else
         await Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
     }
 
-    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_taskforce is null)
@@ -569,7 +556,6 @@ else
         return [.. parts];
     }
 
-    // only what the viewer's sections show is asked for
     private List<RecordPart> RecordExtras(Taskforce record, ViewerScope scope)
     {
         var data = _data;
@@ -620,7 +606,6 @@ else
                     data.TimelineComplete = search;
                 }));
         }
-        // a failed load leaves no count, never a false none
         if (Shows("kommentare"))
         {
             parts.Add(Extra<IReadOnlyList<Comment>>("notes",
@@ -648,7 +633,6 @@ else
                 TaskforceRoleDisplay.IsLead(a.Role)))
             .ToList();
 
-    // a failed list never takes the page down
     private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
         => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 
@@ -796,7 +780,6 @@ else
         }
         catch (Exception ex)
         {
-            // running investigations hold it
             Snackbar.Add(ex.Message, Severity.Error);
         }
     }

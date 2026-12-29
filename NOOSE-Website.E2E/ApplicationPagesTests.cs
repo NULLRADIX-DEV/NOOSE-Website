@@ -51,10 +51,9 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
         await Assertions.Expect(page.Locator(Loaded)).ToHaveCountAsync(1, Counted);
     }
 
-    // pictures for the comparison with the mockup
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "bewerbung");
         Directory.CreateDirectory(folder);
@@ -125,9 +124,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .werdegang [aria-current='step']")).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToHaveTextAsync(new Regex("\\w+"));
             await Assertions.Expect(page.Locator("#inhalt .sichten [data-name]")).ToHaveTextAsync(Topics);
-            // the demo account only reads
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            // the letter lies on the stage
             await Assertions.Expect(page.Locator("#labels")).ToContainTextAsync("Anschreiben öffnen",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             Assert.True(await page.EvaluateAsync<bool>("""

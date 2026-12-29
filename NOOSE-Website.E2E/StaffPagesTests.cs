@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The personnel area on the demo data: board, lists, chart, ranking and a file with all its sections; the demo account reads only.</summary>
+/// <summary>The personnel area on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class StaffPagesTests(E2EFixture fixture)
 {
@@ -112,7 +112,6 @@ public sealed class StaffPagesTests(E2EFixture fixture)
         {
             await RecordLinks.OpenAsync(page, "/personal?tab=organigramm");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Wer führt wen?", Said);
-            // names stand on the stage without pointing
             await Assertions.Expect(page.Locator("#labels .lab.name").First).ToBeVisibleAsync(Seen);
             await Assertions.Expect(page.Locator("#labels .lab.fuehrt").First).ToBeVisibleAsync(Seen);
             await StillAsync(page);
@@ -127,7 +126,6 @@ public sealed class StaffPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#labels .lab.an").Filter(new LocatorFilterOptions { HasText = "Wolf" })).ToHaveCountAsync(1, Counted);
             await KeepAsync(page, "organigramm-linie");
 
-            // a click on the name opens the file
             await page.Mouse.ClickAsync(name.X + 8, name.Y + name.Height / 2);
             await RecordLinks.AddressAsync(page, u => u.Contains("/personal/demo-agent-dachs", StringComparison.Ordinal));
         }
@@ -175,7 +173,6 @@ public sealed class StaffPagesTests(E2EFixture fixture)
         }
     }
 
-    // no name covers another, all of them stand on one screen
     private static async Task ReadableAsync(IPage page)
         => Assert.Equal(string.Empty, await page.EvaluateAsync<string>("""
             () => {
@@ -311,7 +308,6 @@ public sealed class StaffPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/personal?tab=gibt-es-nicht");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Wer gehört dazu?", Said);
 
-            // the old addresses still lead here
             await RecordLinks.OpenAsync(page, "/organigramm");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Wer führt wen?", Said);
         }
@@ -368,18 +364,17 @@ public sealed class StaffPagesTests(E2EFixture fixture)
         }
     }
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
-    // the page itself never scrolls
     private static Task StillAsync(IPage page)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "personal");
         Directory.CreateDirectory(folder);

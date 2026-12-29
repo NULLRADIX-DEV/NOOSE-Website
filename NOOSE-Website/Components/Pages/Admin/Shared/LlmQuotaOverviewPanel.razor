@@ -1,4 +1,3 @@
-@* What every agent has left this week, and what stands out; amounts of money are the AI owner's alone. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmQuotaService Quota
@@ -9,7 +8,6 @@
 <SettingsFrame Of="this" Slug="ki-kontingente" Heading="Wer fragt wie viel?" Lead="@Sentence" Scene="@Picture(-1)">
     @if (_maySeeCost)
     {
-        @* the bill: what the week can cost at worst, and what it is actually trending at *@
         <dl class="fakten">
             <div><dt>Höchstens in der Woche</dt><dd>@LlmQuotaMath.ToCost(_maxTokens).ToString("0.00") $</dd></div>
             <div><dt>Zu erwarten</dt><dd>@(_expected is { } e ? $"{e.CostUsd:0.00} $" : "Noch offen")</dd></div>
@@ -70,7 +68,7 @@
     protected override async Task PrepareAsync()
     {
         _maySeeCost = User.IsAiOwner();
-        // only the AI owner may change budgets; a control that always fails is worse than none
+        // AI owner only
         _mayManage = _maySeeCost && User.MayWrite();
         try
         {
@@ -121,13 +119,12 @@
         }
         catch (UnauthorizedAccessException)
         {
-            // read-only supervision sees the numbers, never the behaviour analysis
+            // supervision: numbers only
             (_flags, _mayAnalyse) = ([], false);
         }
     }
 
-    /// <summary>Worst case from the live roster, forecast from the closed weeks. Only for the AI owner: the
-    /// figures are money, and the history query refuses anyone else anyway.</summary>
+    /// <summary>Worst case from the roster, forecast from the closed weeks; money, so only for the AI owner.</summary>
     private async Task LoadForecastAsync()
     {
         if (!_maySeeCost)
@@ -145,7 +142,6 @@
         }
     }
 
-    // a row beyond the drawn faders leaves the desk at rest
     private Scene Picture(int current)
         => SettingsScenes.Desk(_rows.Skip(Math.Max(0, current - SettingsScenes.Limit + 1)).Select(r => 1 - Math.Clamp((double)r.UsedShare, 0, 1)).ToList(), [],
             Math.Min(current, SettingsScenes.Limit - 1));

@@ -191,7 +191,6 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
     private async Task<List<LawBookSummary>> LoadBooksAsync(PartnerAgency? partnerAgency, string? partnerAgentId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // never the texts: the shelf shows what the books are about, not what they say
         var paragraphs = await Visible(db, partnerAgency, partnerAgentId)
             .OrderBy(l => l.SortOrder).ThenBy(l => l.Paragraph).ThenBy(l => l.Title)
             .Select(l => new ShelfRow(l.LawBook, l.Section, l.Title, l.ModifiedAt ?? l.CreatedAt))
@@ -206,7 +205,6 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         var books = catalog
             .Select(b => Summary(b, byBook.GetValueOrDefault(b.Abbreviation) ?? []))
             .ToList();
-        // a book only named by its paragraphs still gets its place
         var listed = new HashSet<string>(catalog.Select(b => b.Abbreviation), StringComparer.OrdinalIgnoreCase);
         books.AddRange(byBook
             .Where(b => !listed.Contains(b.Key))

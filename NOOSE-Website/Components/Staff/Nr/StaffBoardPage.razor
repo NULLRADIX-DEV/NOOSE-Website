@@ -1,4 +1,3 @@
-@* Who belongs to the house, as a board: dragging or the card's menu changes rank, department or division. *@
 @using NOOSE_Website.Navigation.Shell
 @inject IAgentManagementService AgentService
 @inject IDecorationService Decorations
@@ -17,7 +16,6 @@
     <p class="stand" role="status">@StaffRows.Sentence(Shown.Count, _house.Count, _house.Count(DepartmentRules.IsPending))</p>
     @if (Filled.Count > 0)
     {
-        @* a phone has room for one column *@
         <label class="visually-hidden" for="personal-spalte">Spalte</label>
         <select class="feld nur-handy" id="personal-spalte" value="@_open" @onchange="e => _open = e.Value as string">
             @foreach (var column in Filled)

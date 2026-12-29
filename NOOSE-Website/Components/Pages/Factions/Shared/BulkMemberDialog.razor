@@ -4,7 +4,6 @@
 @inject ISnackbar Snackbar
 @using NOOSE_Website.Models.Organisations
 
-@* long form: full screen below 600px (noose-dialog-lang) *@
 <FormSheet Title="@(_stage == 1 ? "Wen nimmst du alles auf?" : "Passt die Liste?")" Verb="@(_stage == 1 ? "Prüfen" : "Anwenden")"
            Save="SaveAsync" Class="noose-dialog-lang" Dirty="@(!string.IsNullOrWhiteSpace(_pasteText))">
     @if (_stage == 1)

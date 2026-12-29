@@ -1,6 +1,3 @@
-@* The one menu. Its entries are links and buttons, wrapped by the caller where rights apply; an <hr> parts what removes
-   from the rest, MenuGroup gives a long one its headings. A single entry of "Mehr" stands in the line itself. *@
-
 <details class="menu @(Down ? "runter" : null)" data-mehr="@(Summary is null && Title == Standard ? "" : null)" @attributes="Attributes">
     <summary aria-label="@Label" title="@Tip">
         @if (Summary is null)

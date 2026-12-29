@@ -1,4 +1,3 @@
-@* The service regulation to read: what waits for the reader first, then one section at a time. *@
 @page "/dienstverordnung"
 @implements IAsyncDisposable
 @attribute [Authorize(Policy = Policies.InternalAgent)]
@@ -103,7 +102,7 @@
     private RegulationDocument? _doc;
     private RegulationPlace _place = new(RegulationShow.Overview);
     private string? _topic;
-    // trash rows this reader may restore; the service decides, the button only mirrors it
+    // service decides
     private HashSet<string> _restorable = [];
 
     // in-page search: the document is already loaded, so the filter runs here (RegulationTextSearch)
@@ -111,7 +110,6 @@
     private IReadOnlyList<string> _terms = [];
     private List<RegulationSearchGroup> _hits = [];
     private Dictionary<string, string> _folded = [];
-    // a hit was opened: its words stay marked in the text
     private bool _opened;
     private (string? Tab, string? Section, string? Paragraph, string? Search) _query;
     private bool _read;
@@ -119,7 +117,6 @@
     private ElementReference _marked;
     private string? _highlighted;
     private string? _scrollTo;
-    // what the reader had before them
     private string? _before;
     private IJSObjectReference? _module;
 
@@ -162,14 +159,14 @@
     {
         Nav.LocationChanged += OnLocationChanged;
         _user = (await AuthStateTask).User;
-        // same rule as the policy of the section
+        // mirrors section policy
         _mayTrash = _user.IsLeadership() || _user.IsOnlyReader();
         await LoadAsync();
     }
 
     protected override void OnParametersSet() => ReadQuery(new Uri(Nav.Uri).Query, again: false);
 
-    // the typed words are written by replaceState, so a link back to the same place must clear them itself
+    // replaceState skips event
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         var to = new Uri(e.Location);
@@ -227,7 +224,6 @@
         Settle();
     }
 
-    // one topic at a time: what waits, what changed, all sections
     private RenderFragment Overview(RegulationDocument doc) => __builder =>
     {
         var waiting = RegulationPages.Open(doc);
@@ -281,7 +277,6 @@
         <span class="m @(row.Urgent ? "alarm" : null)">@row.Sub</span>
     };
 
-    // the regulation as a whole on the overview, the open section on its page
     private RenderFragment Actions => __builder =>
     {
         @if (_doc is { } doc && !Searching)
@@ -361,7 +356,7 @@
             {
                 await JS.InvokeVoidAsync("scrollTo", new { top = 0, behavior = "instant" });
             }
-            // the paragraphs too: a reload can swap them while the words stay the same
+            // reload swaps paragraphs
             var shown = Searching ? _hits.SelectMany(g => g.Paragraphs) : Shown ?? [];
             var key = _terms.Count > 0
                 ? $"{Searching}|{string.Join(' ', _terms)}|{string.Join(',', shown.Select(p => $"{p.Id}:{p.ShownVersion}"))}"
@@ -392,7 +387,7 @@
         }
         catch (Exception ex) when (ex is JSException or TaskCanceledException or InvalidOperationException)
         {
-            // highlighting and scrolling are conveniences; the text is already on screen
+            // best effort
             Logger.LogDebug(ex, "Regulation search highlight or scroll failed");
         }
     }
@@ -418,7 +413,6 @@
         }
     }
 
-    // the version on show, which the reader has just read
     private async Task AcknowledgeAsync(RegulationParagraphRow paragraph)
     {
         if (_acknowledging)
@@ -439,7 +433,6 @@
         {
             _acknowledging = false;
         }
-        // also after a refusal: a newer version may be what the refusal is about
         await LoadAsync();
     }
 

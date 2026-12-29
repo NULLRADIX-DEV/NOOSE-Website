@@ -1,4 +1,3 @@
-@* Agents for a ticket: one by one, or a whole division or department at once. *@
 @inject IAgentManagementService AgentService
 
 @if (_all is null)
@@ -47,7 +46,6 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // AgentSelection decides who may be offered; the service checks the same predicate on the write
         _all = (await AgentService.GetSelectableAsync()).Where(a => !Without.Contains(a.Id)).ToList();
         _choices = _all.Select(a => (a.Id, Named(a))).ToList();
     }

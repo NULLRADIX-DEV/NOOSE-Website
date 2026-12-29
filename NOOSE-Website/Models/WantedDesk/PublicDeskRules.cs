@@ -116,7 +116,6 @@ public static class ProfileListRules
             ? rows.OrderByDescending(r => r.PublishedAt)
             : rows.OrderBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)).ToList();
 
-    // edited in the file, the one place that knows the faction
     public static RowView View(PublicFactionProfileEdit row)
     {
         var preview = new PreviewView(null, null,

@@ -1,5 +1,3 @@
-@* The tests agents can get: a new one above, the table below; one test is built on its own page. For the Administration and the
-   supervision only. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Services.Lists
@@ -60,7 +58,6 @@
 
     private async Task<ListPage<TestCatalogRow>> PageAsync(ListRequest request, CancellationToken cancellationToken)
     {
-        // sorting reads nothing again
         if (_tests is null || _tests.IsFaulted || _tests.IsCanceled)
         {
             _tests = ReadAsync();

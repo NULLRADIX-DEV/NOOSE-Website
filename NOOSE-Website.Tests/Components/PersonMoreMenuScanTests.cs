@@ -36,7 +36,6 @@ public sealed class PersonMoreMenuScanTests
     [Fact]
     public void Following_tasks_and_sharing_stay_internal()
     {
-        // one block for each group that has such an entry, up to its closing brace
         var internalOnly = Regex.Matches(Menu(), @"(?m)^(?<in> *)@if \(!_isPartner\)\r?\n\k<in>\{[\s\S]*?^\k<in>\}").Select(m => m.Value).ToList();
         Assert.Equal(2, internalOnly.Count);
 

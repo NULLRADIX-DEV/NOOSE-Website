@@ -1,5 +1,3 @@
-@* Pins the inbox order of one tip by hand; the automatic computation then leaves the row alone. *@
-
 <FormSheet Title="Wie dringend ist er?" Verb="Übernehmen" Save="SaveAsync" Dirty="@(_priority != Start || _reason != (Reason ?? string.Empty))"
            Hint="Sonst errechnet sich die Priorität aus Kopfgeld, Gefahrenstufe und Vertrauen. Ein Wert von Hand bleibt, bis du ihn zurücknimmst.">
     <label class="zeig" for="p-zahl">@($"Priorität von {TipPriority.Min} bis {TipPriority.Max}")</label>

@@ -29,7 +29,7 @@ else
     <SectionPage Key="bearbeiten" Name="@(IsEdit ? "Bearbeiten" : "Dokumentieren")" Heading="@Question" Scene="Way">
         <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-        @* hidden steps stay alive: their drafts keep listening *@
+        @* keeps drafts alive *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0" Scene="Way" Label="Entführter Agent" For="e-agent">
                 <select class="feld" id="e-agent" @bind="_input.VictimAgentId">
@@ -141,7 +141,6 @@ else
 
     private IReadOnlyList<string> PickedCategories => LeakCategoryDisplay.Flags(_input.LeakCategories).Select(c => c.ToString()).ToList();
 
-    // the path as it will be recorded
     private Scene Way => AbductionRules.Path(new AgentAbduction
     {
         Timestamp = Moment(_date ?? DateTime.Now, _time),
@@ -151,7 +150,7 @@ else
         Outcome = _input.Outcome,
     }, DateTime.UtcNow);
 
-    // local input → UTC (Blazor Server treats "Local" as the server timezone)
+    // server-local to UTC
     private static DateTime Moment(DateTime date, TimeSpan? time)
         => DateTime.SpecifyKind(date.Date + (time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
 

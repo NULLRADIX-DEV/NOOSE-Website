@@ -62,7 +62,7 @@ public static class InvestigationSections
             links.Add(new SectionLink(Edit, "Bearbeiten", File, "Was hat sich geändert?", $"{Address(id)}/bearbeiten"));
         }
 
-        // no rights tab of its own: the cover sheet right governs the links
+        // overview right governs
         if (access.CanRead(InvestigationTabs.Overview))
         {
             links.Add(new SectionLink(InvestigationService.LinksSlug, InvestigationService.LinksSection, Structure,

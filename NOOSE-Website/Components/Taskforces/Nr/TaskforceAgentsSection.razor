@@ -1,4 +1,3 @@
-@* "Agenten" of a taskforce: who is assigned and in which role. Leadership sets roles; leadership and leads assign. *@
 @using NOOSE_Website.Models.Organisations
 @inject ITaskforceService TaskforceService
 @inject IDialogService DialogService
@@ -41,7 +40,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // the demo account ranks as leadership but only reads
+        // demo only reads
         _isLeadership = User.IsLeadership() && User.MayWrite();
         await ReloadAsync();
     }
@@ -52,7 +51,6 @@
         _entries = _agents.Select(a => new EntryView(a.Agent?.Codename ?? "?",
             TaskforceRoleDisplay.IsLead(a.Role) ? TaskforceRoleDisplay.Name(a.Role) : null,
             OrgEntries.RankName(a.Agent), Scene: Scenes.Figure("gruppe")) { Agents = [NamedAgent.From(a.AgentId, a.Agent)] }).ToList();
-        // leadership or this file's lead may manage
         var myId = User.GetAgentId();
         _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && TaskforceRoleDisplay.IsLead(a.Role)));
         _load = false;
@@ -81,7 +79,6 @@
     private async Task AllocateAsync()
     {
         var exclusion = _agents.Select(a => a.AgentId).ToList();
-        // new agents join as member; role set afterwards
         var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(User), mayInvestigationLeadSet: false);
         if (choice is null)
         {

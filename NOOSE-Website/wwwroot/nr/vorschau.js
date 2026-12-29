@@ -1,4 +1,3 @@
-// The pictures the swarm clips: photos from the protected addresses, dark sheets of paper and written slides.
 const THUMB = 128;
 const LONG_SIDE = 1600;
 const KEEP = 24;
@@ -27,7 +26,6 @@ function draw(canvas, image) {
     canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
 }
 
-// an empty frame that says so
 function unavailable(canvas) {
     [canvas.width, canvas.height, canvas.failed] = [1360, 1000, true];
     const g = canvas.getContext('2d');
@@ -38,7 +36,6 @@ function unavailable(canvas) {
     return canvas;
 }
 
-// small first, then the original into the same canvas
 function photo(url, changed) {
     const canvas = document.createElement('canvas');
     const original = () => load(url).then(image => draw(canvas, image));
@@ -50,13 +47,11 @@ function photo(url, changed) {
             return canvas;
         },
         () => original().then(() => canvas, () => {
-            // try again next time
             cache.delete(url);
             return unavailable(canvas);
         }));
 }
 
-// a sheet of paper with the start of the text
 function sheet(kind, title, meta, text) {
     const canvas = Object.assign(document.createElement('canvas'), { width: 780, height: 1040 });
     const g = canvas.getContext('2d');
@@ -87,13 +82,11 @@ function sheet(kind, title, meta, text) {
     g.fillRect(left, 118, wide, 2);
     let y = write(title, '640 50px "Roboto Flex", sans-serif', 206, 56, 3);
     if (meta) y = write(meta, '400 24px Inter, sans-serif', y + 6, 34, 3);
-    // every paragraph starts anew
     y += 36;
     for (const part of text ? text.split('\n').filter(Boolean) : []) if (y < h - 90) y = write(part, '400 30px Inter, sans-serif', y, 46, Math.floor((h - 90 - y) / 46)) + 14;
     return canvas;
 }
 
-// the grain of the large slides: a pattern of round dots
 function grain(step, radius) {
     const dot = Object.assign(document.createElement('canvas'), { width: step * 2, height: step * 2 });
     const g = dot.getContext('2d');
@@ -106,7 +99,6 @@ function grain(step, radius) {
     return dot;
 }
 
-// a slide with its words, wide like the screen it is shown on
 function slide(foot, title, text) {
     const canvas = Object.assign(document.createElement('canvas'), { width: 1360, height: 765, folie: true });
     const g = canvas.getContext('2d');
@@ -114,7 +106,6 @@ function slide(foot, title, text) {
     g.fillStyle = '#0c0c0d';
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#fafafb';
-    // the sea at the foot, as on the slide itself
     for (let row = 0; row < 11; row++) for (let x = 6 + row % 2 * 5; x < w; x += 11) {
         const swell = Math.sin(x / 210 + row * 0.34) + 0.5 * Math.sin(x / 104 - row * 0.22);
         g.globalAlpha = 0.08 + 0.05 * row * (swell + 1.6) / 3;
@@ -138,7 +129,6 @@ function slide(foot, title, text) {
         return rows;
     };
     const points = text.split('\n').filter(Boolean);
-    // a title with a line below it is made of dots, over a longer text it stays plain
     const large = points.length < 2;
     const [size, step] = large ? [title.length > 22 ? 104 : 136, title.length > 22 ? 112 : 142] : [72, 82];
     const head = lines(title, `800 ${size}px "Roboto Flex", sans-serif`, w - left * 2, 3);
@@ -173,7 +163,6 @@ function slide(foot, title, text) {
 const fonts = () => Promise.all(['800 34px "Roboto Flex"', '800 136px "Roboto Flex"', '640 50px "Roboto Flex"', '500 20px Inter', '400 30px Inter']
     .map(font => document.fonts.load(font))).catch(() => { });
 
-// changed: called when the large photo arrived
 export function picture(shape, changed) {
     const { papier, url, art = '', title = '', meta = '', text = '' } = shape;
     const written = !papier && !url && !!shape.folie;

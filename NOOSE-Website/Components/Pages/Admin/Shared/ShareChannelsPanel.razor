@@ -62,7 +62,7 @@ else
         }
     }
 
-    // an empty address keeps the stored one
+    // blank keeps URL
     private static ShareChannelInput Stored(Row row) => new() { Id = row.Id, Name = row.Name };
 
     private Task<bool> KeepAsync(List<ShareChannelInput> channels) => RunAsync(() => Shares.SaveSettingsAsync(channels, _version, User), "Kanäle gespeichert.");

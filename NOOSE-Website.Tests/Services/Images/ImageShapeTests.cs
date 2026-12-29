@@ -39,7 +39,6 @@ public sealed class ImageShapeTests
     {
         var shape = Of(Disc())!;
 
-        // the empty border of the picture is cut away
         Assert.InRange(shape.Width, 50, 52);
         Assert.InRange(shape.Height, 50, 52);
         Assert.Equal(shape.Width * shape.Height, shape.Light.Length);

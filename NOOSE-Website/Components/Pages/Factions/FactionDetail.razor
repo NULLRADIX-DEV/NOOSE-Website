@@ -13,7 +13,6 @@
 @inject ISapGrantService SapGrants
 @inject NOOSE_Website.Services.Public.IPublicFactionProfileService PublicProfiles
 
-@* the frame loads and draws; here is what only a faction has *@
 <OrgRecordFrame TRecord="Faction" Kind="this" Id="@Id" Tab="@Tab" />
 
 @code {
@@ -91,7 +90,7 @@
     private static FactionFreshness? FreshnessOf(Faction record, OrgRecordData data, bool partner)
         => data.Recency is { } settings ? FactionFreshness.For(record, settings, !partner, DateTime.UtcNow) : null;
 
-    // leaves out what the viewer's sections hide
+    // hidden sections excluded
     public OrgHeadFacts Facts(Faction record, OrgPicture picture, OrgRecordData data, IReadOnlyList<NamedAgent> leads, bool partner)
     {
         var shown = (FactionPicture)picture;
@@ -176,7 +175,7 @@
 
     public RenderFragment? OwnNotices(Faction record) => __builder =>
     {
-        @* only the published state: a draft is not outside, and its existence is an internal matter *@
+        @* drafts stay internal *@
         @if (_publicBanner is { Status: PublicProfileStatus.Veroeffentlicht } banner)
         {
             <p class="lead"><span class="alarm">Öffentlich</span> Diese Organisation ist öffentlich dargestellt (@PublicFactionStandingDisplay.Name(banner.Standing)).</p>

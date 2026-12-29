@@ -22,8 +22,6 @@ public sealed class FibiModelTests
     private static LlmRequestRow Request(string id, long tokens, bool success = true)
         => new(id, Asked, "Falke", LlmFeature.Chat, null, null, 0, 0, 0, tokens, 1.5m, 900, 1, success, success ? null : "x", false, null);
 
-    // ---- around an answer ----
-
     [Fact]
     public void The_steps_and_the_price_are_one_quiet_line()
     {
@@ -77,8 +75,6 @@ public sealed class FibiModelTests
         Assert.Equal([false, true], links.Select(l => l.Current));
         Assert.Contains(FibiWords.QuotaTab, MergedPageSections.BySiblings["/ki-assistent"]);
     }
-
-    // ---- who may ask ----
 
     public static TheoryData<string, LlmFeature, bool> Askers => new()
     {
@@ -141,8 +137,6 @@ public sealed class FibiModelTests
         Assert.Equal("Verworfen", FibiWords.State(proposal with { State = NooseiProposalState.Dismissed }));
     }
 
-    // ---- the quota ----
-
     [Fact]
     public void The_quota_is_a_sentence_and_a_glass()
     {
@@ -155,7 +149,6 @@ public sealed class FibiModelTests
         Assert.All(week.Rows, r => Assert.NotNull(r.Scene));
         Assert.Equal("nach Dienstgrad", week.Rows[2].End);
         Assert.Equal("für dich gesetzt", FibiInsights.Of(Status(own: true), [], []).Topics[0].Rows[1].End);
-        // zero is a sentence
         Assert.Equal("Du hast FIBI noch nicht gefragt.", view.Topics[2].Sentence);
         Assert.Empty(view.Topics[1].Rows);
     }
@@ -180,7 +173,6 @@ public sealed class FibiModelTests
         Assert.Equal(9, view.Topics[2].Rows.Count);
         Assert.Equal(2, view.Topics[2].Pages);
         Assert.StartsWith("Fehler", view.Topics[2].Rows[2].End);
-        // tokens only, never the price
         Assert.DoesNotContain(view.Topics.SelectMany(t => t.Rows), r => r.Figure.Contains("1,5", StringComparison.Ordinal));
     }
 }

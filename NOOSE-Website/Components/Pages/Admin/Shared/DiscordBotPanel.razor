@@ -1,4 +1,3 @@
-@* Discord bot: its state, its two switches and the registration of the commands. Admins edit, leadership reads. *@
 @inherits SettingsSection
 @using NOOSE_Website.Services.Discord.Bot
 @inject IDiscordBotSettingsService BotSettings
@@ -54,7 +53,7 @@ else
         (_enabled, _linkPreview) = (settings.Enabled, settings.LinkPreview);
     }
 
-    // the channels have their own page, so only the switches change here
+    // channels saved elsewhere
     private Task SaveAsync() => !_mayEdit ? Task.CompletedTask : RunAsync(async () =>
         await BotSettings.SaveAsync(await BotSettings.GetAsync() with { Enabled = _enabled, LinkPreview = _linkPreview }, User), "Gespeichert.");
 

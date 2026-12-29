@@ -77,11 +77,7 @@ public static class ShortcutRoutes
     }
 
     /// <summary>Editor route for the record the viewer is on, or null.</summary>
-    /// <remarks>
-    /// Exactly two segments: a type and an id. Anything longer is already a sub-page - and on
-    /// <c>/personen/{id}/bearbeiten</c> the answer must be null rather than a second "bearbeiten".
-    /// The literals "neu" and "zusammenfuehren" are no ids, so those forms do not answer either.
-    /// </remarks>
+    /// <remarks>Only a type and an id answer, so an edit address never gets a second "bearbeiten".</remarks>
     public static string? EditRouteFor(string? path)
     {
         var parts = Segments(path);

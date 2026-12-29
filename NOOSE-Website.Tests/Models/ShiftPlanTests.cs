@@ -12,7 +12,7 @@ namespace NOOSE_Website.Tests.Models;
 /// <summary>Order, sentence and lines of "Meine Schicht".</summary>
 public sealed class ShiftPlanTests
 {
-    // midday, the same day in every zone
+    // zone-safe midday
     private static readonly DateTime Now = new(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
 
     private static JobRow Job(string id, int? dueIn, JobPriority priority = JobPriority.Normal, bool mayFinish = true)
@@ -52,7 +52,6 @@ public sealed class ShiftPlanTests
 
         Assert.Equal(["runs", "lateFollowup", "late", "lateNotice", "today", "waits", "later", "undated"], plan.Things.Select(t => t.Id));
         Assert.Equal("runs", plan.Next!.Id);
-        // the large one is not said twice
         Assert.DoesNotContain(plan.Due, t => t.Id == "runs");
         Assert.Equal(["lateNotice", "waits"], plan.ToConfirm.Select(t => t.Id));
     }
@@ -101,7 +100,6 @@ public sealed class ShiftPlanTests
         Assert.Equal(2, path.Data["current"]);
         Assert.Equal(0, plan.Path().Data!["current"]);
         Assert.Equal(["14.12.", "Heute", "20.12."], path.Labels!.Select(l => l.Text));
-        // one label for a day, unless its second thing is lit
         var day = Plan([Job("a", 1), Job("b", 1), Job("c", 1)]);
         Assert.Equal(["16.12.", "", ""], day.Path().Labels!.Select(l => l.Text));
         Assert.Equal(["16.12.", "", "16.12."], day.Path(day.Things[2]).Labels!.Select(l => l.Text));
@@ -113,7 +111,6 @@ public sealed class ShiftPlanTests
         Assert.Equal("ring", ShiftPlan.Empty.Path().Kind);
         var plan = Plan(Enumerable.Range(0, 20).Select(i => Job($"j{i}", i)).ToList());
         Assert.Equal(12, plan.Path().Data!["steps"]);
-        // one far down stays lit, with the ones before it
         var far = plan.Path(plan.Things[15]);
         Assert.Equal(12, far.Data!["steps"]);
         Assert.Equal(11, far.Data["current"]);
@@ -154,7 +151,6 @@ public sealed class ShiftPlanTests
         Assert.Equal(5, topic.Shown!.Count);
         Assert.Equal(3, topic.Hidden);
         Assert.Equal(4, (topic with { Lead = "Ein Satz." }).Shown!.Count);
-        // each line lights its own knot
         Assert.Equal([1, 2, 3, 4, 5], topic.Shown.Select(l => (int)l.Entry.Scene!.Data!["current"]!));
     }
 
@@ -185,7 +181,6 @@ public sealed class ShiftPlanTests
 
         Assert.Equal(["c:tf", "w:w", "n:m"], lines.Select(l => l.Key));
         Assert.Equal("/taskforces/tf?tab=chat", lines[0].Entry.Href);
-        // opening marks these as read, so they are no plain links
         Assert.All(lines.Skip(1), l => { Assert.Null(l.Entry.Href); Assert.NotNull(l.Notice); });
     }
 

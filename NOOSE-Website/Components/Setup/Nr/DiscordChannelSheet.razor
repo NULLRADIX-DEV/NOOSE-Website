@@ -1,5 +1,3 @@
-@* The channel of one kind of message, with its role or threshold. *@
-
 <FormSheet Title="@NotificationTypeDisplay.Name(Type)" Hint="@Told" Verb="Speichern" Save="() => Run(Input)" Dirty="@(Input != Current)">
     <label class="zeig" for="k-webhook">Webhook des Kanals</label>
     <input class="feld" id="k-webhook" autocomplete="off" placeholder="https://discord.com/api/webhooks/…" @bind="_webhook" @bind:event="oninput" />

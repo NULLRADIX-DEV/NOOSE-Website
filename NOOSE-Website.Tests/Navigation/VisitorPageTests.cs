@@ -70,7 +70,6 @@ public sealed class VisitorPageTests(UnmatchedRouteTests.Site site) : IClassFixt
         {
             Assert.DoesNotContain($"\"{module.NavRoute}\"", frame.Markup);
         }
-        // no way in while nobody may register
         Assert.DoesNotContain("Anmelden", frame.Markup);
         Assert.DoesNotContain("Abgeschaltet", frame.Markup);
     }

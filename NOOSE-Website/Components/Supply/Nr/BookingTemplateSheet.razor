@@ -1,4 +1,3 @@
-@* One template of a recurring booking. *@
 @inject IKassenTemplateService TemplateService
 @inject ISnackbar Snackbar
 
@@ -29,12 +28,10 @@
 
     private static readonly IReadOnlyList<(string Key, string Label)> Accounts = KassenKontoDisplay.All.Select(k => (k.ToString(), KassenKontoDisplay.Name(k))).ToList();
 
-    // a preset balance makes no sense
     private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
         new[] { KassenBuchungArt.Einzahlung, KassenBuchungArt.Auszahlung }.Select(k => (k.ToString(), KassenBuchungArtDisplay.Name(k))).ToList();
 
     private KassenVorlageInput _input = new();
-    // empty while nothing is typed
     private decimal? _amount;
     private string _start = string.Empty;
     private string? _problem;
@@ -58,7 +55,6 @@
     {
         _problem = null;
         _input.Amount = _amount ?? 0m;
-        // the field takes a typed minus
         _input.Sorting = Math.Max(0, _input.Sorting);
         try
         {

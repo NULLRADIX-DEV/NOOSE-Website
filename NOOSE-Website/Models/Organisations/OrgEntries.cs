@@ -82,7 +82,7 @@ public static class OrgEntries
     public static List<EntryView> Activities(IReadOnlyList<AgentActivityListItem> activities, int take = int.MaxValue)
         => activities.Take(take)
             .Select(a => new EntryView(a.Title, a.Kind,
-                // a dash stands for an unknown agent
+                // dash means unknown
                 string.Join(", ", new[] { a.OwnerName == "—" ? null : a.OwnerName, RecordEntries.Moment(a.ActivityDate, KnownTime.Of(a.ActivityDate, null)) }.Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: $"/aktivitaeten/{a.Id}", Scene: Scenes.Scenes.Figure("lupe")) { Agents = NamedAgent.Of(a.OwnerId, a.OwnerName) })
             .ToList();

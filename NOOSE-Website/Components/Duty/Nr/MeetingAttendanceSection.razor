@@ -1,5 +1,3 @@
-@* "Anwesenheit" of a meeting: the viewer's own state first, then the roster one state at a time. *@
-
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@MeetingRecord.Table(Rows)">
     @if (Own is { } own)
     {
@@ -113,7 +111,6 @@
 
     private MeetingAttendanceStatus _shown;
 
-    // the state with something in it, the open ones first
     protected override void OnInitialized()
         => _shown = new[] { MeetingAttendanceStatus.Open, MeetingAttendanceStatus.Present, MeetingAttendanceStatus.SignedOff }
             .FirstOrDefault(s => Rows.Any(r => r.Status == s), MeetingAttendanceStatus.Missing);

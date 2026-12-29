@@ -29,7 +29,7 @@
             <p class="kern">@Next</p>
         }
 
-        @* merged stage, so the buttons do not vanish when HRB advances past the test *@
+        @* survives stage advance *@
         @foreach (var test in OpenTests)
         {
             <div class="taten">
@@ -41,7 +41,6 @@
             }
         }
 
-        @* the only confirmation the applicant gets after submitting *@
         @foreach (var test in _tests)
         {
             @if (test is { Completed: true, TimedOut: true })
@@ -173,7 +172,7 @@
             _ => "Sie sind im Auswahlverfahren. Wir melden uns.",
         };
 
-    // a picture of the way, never of more than the applicant reads
+    // applicant view only
     private Scene Picture => Ended
         ? Scenes.Figure("schild")
         : Scenes.Process(

@@ -1,5 +1,3 @@
-@* Why a warrant is refused or lifted. *@
-
 <FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="SaveAsync" Dirty="@(!string.IsNullOrEmpty(_reason))">
     <label class="zeig" for="w-grund">@Label</label>
     <textarea class="feld" id="w-grund" maxlength="@WarrantRules.NoteMaxLength" @bind="_reason" @bind:event="oninput"></textarea>

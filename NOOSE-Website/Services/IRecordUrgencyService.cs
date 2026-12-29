@@ -7,7 +7,7 @@ namespace NOOSE_Website.Services;
 /// <summary>"Jetzt wichtig" of one record: what waits there, under the viewer's rights. Read-only.</summary>
 public interface IRecordUrgencyService
 {
-    /// <summary>Due follow-ups, orders running out, news since the last visit, open requests; empty for unknown types and hidden records.</summary>
+    /// <summary>Due follow-ups, expiring orders, news and open requests; empty for hidden or unknown records.</summary>
     Task<IReadOnlyList<UrgentView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);
 

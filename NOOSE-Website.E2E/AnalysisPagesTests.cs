@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The rebuilt statistics, evidence log and leads on the demo data; the demo account reads only and is no admin.</summary>
+/// <summary>Rebuilt statistics, evidence log and leads on the demo data; the demo account only reads.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class AnalysisPagesTests(E2EFixture fixture)
 {
@@ -45,7 +45,6 @@ public sealed class AnalysisPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, address);
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(question, Said);
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToBeVisibleAsync(Seen);
-            // the notice of the demo mode is no part of the page
             await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
             await page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null, Soon);
             await KeepAsync(page, picture);
@@ -104,7 +103,6 @@ public sealed class AnalysisPagesTests(E2EFixture fixture)
         }
     }
 
-    // bright grains outside the stage, for the stages of many windows and a few moments
     private const string Outside = """
         async () => {
           const { BILDER } = await import('/nr/analyse-bilder.js');
@@ -151,7 +149,6 @@ public sealed class AnalysisPagesTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(width, height);
         try
         {
-            // someone who has read something
             await RecordLinks.OpenAsync(page, "/nachweis?tab=lagebild&thema=uhrzeiten");
             var reader = page.Locator($"{Lines}[href*='agent=']").First;
             await Assertions.Expect(reader).ToBeVisibleAsync(Seen);
@@ -287,7 +284,7 @@ public sealed class AnalysisPagesTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "analyse");
         Directory.CreateDirectory(folder);

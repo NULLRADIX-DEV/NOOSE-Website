@@ -51,7 +51,6 @@ public sealed class RecordUrgencyServiceTests
         return new RecordUrgencyService(ctx.Factory, policy, log, timeline, wanted);
     }
 
-    // p1 has everything, p2 is classified
     private static async Task SeedAsync(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();
@@ -90,7 +89,6 @@ public sealed class RecordUrgencyServiceTests
         var lines = await Build(ctx, since: Now.AddDays(-2), news: [Entry("Neue Notiz")]).GetAsync(type, "x1", Leader());
 
         Assert.Equal(new[] { $"{list}/x1?tab=wiedervorlagen", $"{list}/x1?tab=historie" }, lines.Select(l => l.Href));
-        // an unreleased record says nothing to a partner
         Assert.Empty(await Build(ctx).GetAsync(type, "x1", Partner()));
     }
 
@@ -144,7 +142,6 @@ public sealed class RecordUrgencyServiceTests
         Assert.Empty(await service.GetAsync(nameof(Person), "p2", Junior()));
         Assert.Empty(await service.GetAsync(nameof(Person), "p2", Partner()));
 
-        // released record, followups themselves not released
         var partner = Assert.Single(await service.GetAsync(nameof(Person), "p1", Partner()));
         Assert.Equal("/personen/p1?tab=historie", partner.Href);
         Assert.Equal("Ein neuer Eintrag seit Ihrem letzten Besuch", partner.Title);
@@ -246,7 +243,6 @@ public sealed class RecordUrgencyServiceTests
 
         var lines = await Build(ctx, Now.AddDays(-2), [Entry("Notiz")]).GetAsync(nameof(Operation), "o1", Partner());
 
-        // released record, followups themselves not released
         Assert.Equal("/operationen/o1?tab=historie", Assert.Single(lines).Href);
     }
 
@@ -265,7 +261,6 @@ public sealed class RecordUrgencyServiceTests
         var lines = await service.GetWithNewsAsync(nameof(Operation), "o1", Leader(), null);
 
         Assert.Equal(3, lines.Count);
-        // visibility, follow-ups, grounds and start
         Assert.InRange(counter.Commands, 2, 5);
     }
 }

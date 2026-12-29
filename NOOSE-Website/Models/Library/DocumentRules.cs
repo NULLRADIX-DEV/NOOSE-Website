@@ -38,7 +38,6 @@ public static class DocumentRules
     private const string Group = "Dokument";
     private const string NoCategory = "Ohne Kategorie";
 
-    // more would push the orders off the side list, longer names would break its lines
     private const int CategoryLimit = 6;
     private const int CategoryLength = 22;
 
@@ -104,7 +103,7 @@ public static class DocumentRules
         var preview = new PreviewView(null, null,
         [
             ("Kategorie", item.Category ?? NoCategory),
-            // partners never read levels
+            // hidden from partners
             ("Freigabe", partner ? string.Empty : FilterChoices.LevelName(item.Classification)),
             ("Geändert", MonthWords.Moment(item.Refreshed)),
         ]);

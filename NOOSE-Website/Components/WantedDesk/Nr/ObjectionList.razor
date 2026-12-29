@@ -1,4 +1,3 @@
-@* Objections against public wanted notices: read by everyone who works the notices, decided by leadership. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Models.WantedDesk
 @using NOOSE_Website.Navigation.Shell
@@ -27,7 +26,7 @@ else
 
     protected override void OnInitialized()
     {
-        // mirrors the service guard; which rows resolve is still its decision
+        // mirrors service guard
         var mayRead = User.IsInternalAgent() && (User.MayHighestClassification() || User.IsOnlyReader());
         _kind = new MemoryListKind<ObjectionRow, ObjectionStage>
         {
@@ -61,7 +60,7 @@ else
             Counts = async () =>
             {
                 var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-                // "Offen (0)" to who may not read states a fact
+                // no false zero
                 if (mayRead)
                 {
                     _counts ??= await Objections.GetCountsAsync(User);

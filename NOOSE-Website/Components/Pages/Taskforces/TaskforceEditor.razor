@@ -98,7 +98,6 @@
     public async Task<(TaskforceEditorInput Input, TaskforceEditorInput Loaded)?> LoadAsync(string id, ViewerScope scope)
         => await StoredAsync(id, scope) is { } stored ? (TaskforceEditRules.Copy(stored), stored) : null;
 
-    // the same read as before: members and leadership only
     private async Task<TaskforceEditorInput?> StoredAsync(string id, ViewerScope scope)
     {
         if (await TaskforceService.GetDetailAsync(id, scope.MayAllTaskforces, scope.MeId) is not { } record)
@@ -122,7 +121,6 @@
 
     public bool IsDirty(TaskforceEditorInput input, TaskforceEditorInput loaded) => TaskforceEditRules.IsDirty(input, loaded);
 
-    // loosening the level asks for a reason
     public async Task<bool> ConfirmSaveAsync(TaskforceEditorInput input, TaskforceEditorInput loaded)
     {
         var reason = await CriticalReasonPrompt.TaskforceSecrecyAsync(DialogService,
@@ -146,7 +144,7 @@
             {
                 return new FieldPatchResult<TaskforceField>(conflicts);
             }
-            // untouched fields keep what others saved
+            // keep others' changes
             TaskforceEditRules.Rebase(input, loaded, stored);
         }
         await TaskforceService.RefreshAsync(id, input, actor);

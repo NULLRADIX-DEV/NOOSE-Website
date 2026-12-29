@@ -1,4 +1,3 @@
-@* "Sachfahndung": vehicle and weapon notices drawn from this file; they carry no name and no photo outside. *@
 @using NOOSE_Website.Models.Public
 @inject IPublicWantedService Wanted
 @inject ISnackbar Snackbar
@@ -11,7 +10,7 @@
     }
     else if (!_mayOpen)
     {
-        @* never "there is none": that would be a statement about a file this role may not read here *@
+        @* reveal nothing *@
         <p class="lead muted">Öffentliche Ausschreibungen sieht nur ein interner Agent.</p>
     }
     else
@@ -20,7 +19,7 @@
         <EntryList Items="_shown" Empty="Für diese Akte ist kein Fahrzeug und keine Waffe ausgeschrieben." OnPick="Toggle" />
         @foreach (var row in _rows.Where(r => _open.Contains(r.Id)))
         {
-            @* only an open notice builds an editor: each one carries a Quill instance and its own bounty panel *@
+            @* editors are heavy *@
             <h2 class="klein" @key="@($"titel-{row.Id}")">@row.DisplayName</h2>
             <PublicWantedEditor @key="row.Id" Id="@row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync" />
         }
@@ -72,13 +71,12 @@
     private bool _mayWrite;
     private bool _mayOpen;
     private string? _loadedId;
-    // the entries on screen
     private List<EntryView> _shown = [];
 
     protected override void OnInitialized()
     {
         _mayWrite = User.MayWrite() && !User.IsCitizen();
-        // mirrors Permission.RequirePublicWantedRecordRead; which notices actually resolve is decided by the file
+        // mirrors Permission guard
         _mayOpen = !User.IsPartner() && !User.IsCitizen();
     }
 
@@ -104,7 +102,7 @@
         {
             _rows = _mayOpen ? await Wanted.GetItemsForPersonAsync(PersonId, User) : [];
             _sources = _mayWrite ? await Wanted.GetItemSourcesAsync(PersonId, User) : [];
-            // the picked row may be gone: the file's profile children are replaced on every save of the file
+            // rows get replaced
             if (_selected is not null && _sources.All(s => s.Id != _selected))
             {
                 _selected = null;
@@ -128,8 +126,7 @@
         await Changed.InvokeAsync();
     }
 
-    /// <summary>Refresh without the spinner; it would tear down every open accordion and rebuild each editor
-    /// inside it back on its first tab.</summary>
+    /// <summary>Reload without rebuilding the open editors.</summary>
     private async Task ReloadQuietlyAsync()
     {
         await LoadAsync(showSpinner: false);
@@ -180,7 +177,7 @@
 
     private void Toggle(EntryView entry)
     {
-        // two entries may read the same
+        // match by reference
         var at = _shown.FindIndex(e => ReferenceEquals(e, entry));
         if (at < 0 || at >= _rows.Count)
         {

@@ -68,7 +68,6 @@
     private bool _subscribed;
     private bool _disposed;
 
-    // everything nobody has to work off
     private int NewsCount => _mentions.Total + _chats.Count + _changes;
 
     protected override void OnInitialized()
@@ -121,7 +120,7 @@
 
     protected override void OnAfterRender(bool firstRender)
     {
-        // prerender is a static snapshot: subscribing there leaks a handler onto a circuit that never lives
+        // prerender would leak
         if (firstRender && RendererInfo.IsInteractive && !_subscribed && !_disposed)
         {
             _live = new LiveReload(TimeSpan.FromSeconds(1), () => InvokeAsync(ReloadAsync));
@@ -130,7 +129,6 @@
         }
     }
 
-    // a new task, mention, chat line or change arrives as a notice
     private void OnReceived(string agentId)
     {
         if (agentId == _agentId)
@@ -151,25 +149,24 @@
 
     private async Task LoadOwnAsync()
     {
-        // only the newest answer counts
+        // newest answer wins
         var generation = ++_generation;
         var now = DateTime.UtcNow;
         var jobs = await Jobs.GetMyOpenAsync(_user);
-        // the read-only supervision takes no tests, and the guard would refuse it
+        // guard refuses supervision
         List<AgentTestRow> tests = _user.MayWrite()
             ? (await AgentTests.GetMineAsync(_user)).Where(t => t.CompletedAt is null).ToList()
             : [];
         var followups = await Followups.GetMineUntilAsync(_user, now + ShiftRules.UpcomingFollowups);
         var notes = await MentionWords.ReadAsync(Mentions, followups.Select(f => f.Note).ToList(), ViewerScope.From(_user));
         var mentions = await UnreadAsync(NotificationType.Mention, ShiftRules.ListCap);
-        // one notice per record
         var changes = await UnreadAsync(NotificationType.RecordModified, WatchNoticePage);
         var followed = await Watchlist.GetFollowedResolvedAsync(_user);
         var board = await Announcements.GetOpenAcknowledgmentsAsync(_user);
         var paragraphs = await Regulation.GetOpenForMeAsync(_user);
         var chats = await TaskforceChat.GetUnreadAsync(_user);
         var kept = await Keepers.GetMineAsync(_user);
-        // the calendar runs on server time
+        // server local time
         var clock = DateTime.Now;
         var today = await Calendar.GetEntriesAsync(clock.Date.ToUniversalTime(), clock.Date.AddDays(1).ToUniversalTime(), _user, CalendarMode.My);
         if (generation != _generation)
@@ -180,7 +177,6 @@
         var acks = ShiftRules.MergeAcknowledgments(board, paragraphs);
         _plan = ShiftPlan.Of(jobs, tests, followups, notes, acks, now);
         (_jobs, _tests, _due, _acks) = (jobs.Count, tests.Count, followups.Count(f => f.DueAt <= now), acks.Count);
-        // the side list and the topic read one rule, so they never lead to different places
         _acksHref = ShiftRules.AcknowledgmentsHref(board.Count, paragraphs.Count);
         _mentions = mentions;
         _changes = changes.Total;
@@ -220,7 +216,6 @@
                 "Du folgst keiner Akte. Folge einer, und ihre Änderungen stehen hier.",
                 Scenes.Figure("auge"), _kept.Count > 0 ? ("Meine Personenakten", ShiftRules.KeptRecordsHref) : ("Alle beobachteten", "/watchlist"),
                 ShiftWording.Kept(_kept)),
-            // the number of all changes says more than a list
             new("haus", "Im Haus", _density is null && !_sinceFailed ? null : events, 0, 0, 0,
                 _sinceFailed ? "Die Chronik ließ sich gerade nicht laden." : "Niemand sonst hat an Akten, die du sehen darfst, etwas geändert.",
                 events.Count > 0 ? events[0].Entry.Scene! : Scenes.Figure("tuer"), ("Zur Chronik", "/nachweis?tab=chronik"),
@@ -228,7 +223,6 @@
         ];
     }
 
-    // every list the shift draws from, filtered to the agent
     private RenderFragment Lists => __builder =>
     {
         <section class="seiten">
@@ -301,7 +295,6 @@
     private Task FinishAsync(ShiftThing thing)
         => RunAsync(() => Jobs.StatusSetAsync(thing.Id, JobStatus.Done, _user), "Aufgabe erledigt.");
 
-    // what is done leaves the path
     private async Task RunAsync(Func<Task> action, string done)
     {
         try

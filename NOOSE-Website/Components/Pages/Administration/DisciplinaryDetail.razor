@@ -12,8 +12,6 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-@* one proceeding: how it stands and the texts, one at a time; the accused reads the outcome only *@
-
 <PageTitle>@(_view?.Row.CaseNumber ?? "Disziplinarverfahren") · FIB</PageTitle>
 
 <RecordSide Links="_links" Active="@Section.Slug" />
@@ -130,7 +128,6 @@ else
     private int _historyKey;
     private RecordPhases _phases = default!;
 
-    // the way back to the list is no part of the page
     private SectionLink Section => _links.FirstOrDefault(l => l.Slug == Tab && l.Slug != ProceedingPage.List) ?? _links.FirstOrDefault() ?? Nothing;
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));

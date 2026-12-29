@@ -1,4 +1,3 @@
-@* Deleted records of one kind or of all, by day, with who deleted them; "Zurückholen" stands on the row. *@
 @inject ITrashService Trash
 @inject ISnackbar Snackbar
 
@@ -51,7 +50,7 @@
 
     protected override void OnInitialized()
     {
-        // read-only supervision opens the page, the services would refuse it
+        // supervision only reads
         _mayRestore = User.MayWrite();
         _kind = new MemoryListKind<TrashLine, TrashFilter>
         {

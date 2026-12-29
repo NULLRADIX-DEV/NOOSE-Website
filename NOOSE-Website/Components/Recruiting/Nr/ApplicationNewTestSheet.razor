@@ -1,5 +1,3 @@
-@* A new test: title, time and what it is about. *@
-
 <FormSheet Title="Test anlegen" Verb="Festhalten" Save="SaveAsync" Dirty="@(_title.Length > 0 || _description.Length > 0)">
     <label class="zeig" for="t-titel">Titel</label>
     <input class="feld" id="t-titel" autocomplete="off" maxlength="200" @bind="_title" @bind:event="oninput" />

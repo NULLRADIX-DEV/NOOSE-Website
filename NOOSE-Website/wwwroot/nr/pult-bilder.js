@@ -1,4 +1,3 @@
-// The pictures of the settings: a mixing desk set like the page beside it, and a wall of slips. A point is [x, y, brightness, size].
 import { clamp, mix } from './linien.js';
 
 const TAU = Math.PI * 2;
@@ -16,8 +15,8 @@ const disc = (x, y, radius, count, light, size = 1.6) => Array.from({ length: co
 const ring = (x, y, radius, count, light, size = 1.5) => Array.from({ length: count }, (_, i) =>
     [x + Math.cos(i / count * TAU) * radius, y + Math.sin(i / count * TAU) * radius, light, size]);
 
-/* ---------- the desk: a fader per number, a lamp per switch ---------- */
-// regler: 0 to 100 each, schalter: on or off each
+/* ---------- the desk ---------- */
+// regler: 0-100
 export function pult({ regler, schalter = [], current = -1 }) {
     const both = regler.length > 0 && schalter.length > 0;
     const form = (w, h) => {
@@ -42,14 +41,12 @@ export function pult({ regler, schalter = [], current = -1 }) {
                 const y = grip(f, i);
                 const here = i === current;
                 const dim = current >= 0 && !here ? 0.55 : 1;
-                // the track, brighter below the grip
                 out.push(...line([x, f.t], [x, y], Math.round((y - f.t) / 5), 0.24 * dim, 0.6, 1.3), ...line([x, y], [x, f.b], Math.round((f.b - y) / 2.4), 0.72 * dim, 1.6, 1.6));
                 for (let k = 0; k <= 10; k++) out.push(...line([x - (k % 5 ? 9 : 14), mix(f.b, f.t, k / 10)], [x - 6, mix(f.b, f.t, k / 10)], k % 5 ? 2 : 4, 0.3 * dim, 0, 1.2));
                 const wide = f.low ? 13 : here ? 25 : 20;
                 const high = f.low ? 5 : here ? 9 : 7;
                 const count = here ? 460 : 320;
                 for (let k = 0; k < count; k++) out.push([x + (noise(k * 3 + i) - 0.5) * 2 * wide, y + (noise(k * 5 + i) - 0.5) * 2 * high, (0.75 + 0.25 * noise(k)) * (here ? 1 : 0.9 * dim), 1.7]);
-                // a spark climbs to the grip
                 const up = (t * 0.35 + noise(i + 3)) % 1;
                 out.push([x, mix(f.b, y, up), 1 - up * 0.4, 2.1]);
             });
@@ -76,7 +73,7 @@ export function pult({ regler, schalter = [], current = -1 }) {
     }, 'pult', []];
 }
 
-/* ---------- the wall: a slip per entry, the one pointed at comes forward ---------- */
+/* ---------- the wall ---------- */
 export function zettelwand({ zettel, current = -1 }) {
     const form = (w, h) => {
         const box = room(w, h);
@@ -100,7 +97,6 @@ export function zettelwand({ zettel, current = -1 }) {
                 const here = i === current;
                 const [x, y] = spot(f, i);
                 const s = f.cell * (here ? 0.5 : 0.39);
-                // hangs from its pin and sways a little
                 const turn = (noise(i + 2) - 0.5) * 0.16 + Math.sin(t * 0.9 + i * 1.7) * (here ? 0.05 : 0.018);
                 const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
                 const light = here ? 1 : current >= 0 ? 0.36 : zettel === 0 ? 0.3 : 0.6;

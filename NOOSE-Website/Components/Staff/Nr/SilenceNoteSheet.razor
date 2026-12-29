@@ -1,5 +1,3 @@
-@* A note on a silent agent's file, kind and text prepared by the radar; the caller saves. *@
-
 <FormSheet Title="@($"Vermerk für {Codename}")" Hint="Er steht danach in der Personalakte, wird auf Discord bekanntgegeben und pingt den Agenten."
            Verb="Eintragen" Save="SaveAsync" Dirty="@(_html != InitialHtml)" Class="noose-dialog-lang">
     <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<AgentNoteKind>(v)" />

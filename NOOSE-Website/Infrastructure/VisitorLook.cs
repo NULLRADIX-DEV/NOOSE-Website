@@ -11,7 +11,7 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Infrastructure;
 
-/// <summary>Decides which files a page loads: a visitor of the public site gets its own small set and nothing else.</summary>
+/// <summary>Picks a page's files; visitors of the public site only get their own small set.</summary>
 public static class VisitorLook
 {
     private static readonly ConcurrentDictionary<Type, bool> Known = new();
@@ -38,7 +38,6 @@ public static class VisitorLook
         {
             var layout = type.GetCustomAttribute<LayoutAttribute>()?.LayoutType;
             return layout == typeof(PublicSiteLayout) || layout == typeof(PublicLayout) || layout == typeof(StatusPageLayout)
-                // answers every unknown address with the status page
                 || type == typeof(UnmatchedRoute);
         });
 

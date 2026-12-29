@@ -1,5 +1,3 @@
-@* Asks for a reason before something is done to an account. *@
-
 <FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="() => Run(_reason.Trim())" Dirty="@(_reason.Length > 0)">
     <label class="zeig" for="grund-feld">Warum?</label>
     <textarea class="feld" id="grund-feld" rows="2" @bind="_reason" @bind:event="oninput"></textarea>

@@ -1,4 +1,3 @@
-@* One interrogation with its question and answer protocol. *@
 @using System.Globalization
 @inject IInvestigationService Investigations
 @inject IJSRuntime JS
@@ -128,7 +127,7 @@
             _officers.Add(name);
         }
         _choices = InvestigationTexts.OfficerChoices(Detail, stored).Select(n => (n, n)).ToList();
-        // the file's prosecutors, plus a stored name that is not one of them
+        // keep stored name
         _prosecutors = Detail.Prosecutors.Where(n => n != "—")
             .Concat(_prosecutor.Length == 0 ? [] : new[] { _prosecutor })
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -194,7 +193,6 @@
         _dirty = true;
     }
 
-    // the next question is typed right away
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_added is not { } qa)
@@ -208,7 +206,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* the field stays reachable */
+            /* works without focus */
         }
     }
 
@@ -221,7 +219,7 @@
     private async Task<bool> SaveAsync()
     {
         var held = KnownTime.Read(_date, Initial?.HeldAt);
-        // in the order offered, not clicked
+        // order as offered
         var officers = _choices.Select(c => c.Key).Where(_officers.Contains).ToList();
         await Investigations.SaveInterrogationAsync(Detail.Id, new InvestigationInterrogationInput(Initial?.Id,
             _personRef.Length == 0 ? null : _personRef, _name, _role, _summons, held?.Utc, InvestigationTexts.JoinOfficers(officers),

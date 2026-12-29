@@ -5,7 +5,7 @@ using NOOSE_Website.Models.Personnel;
 
 namespace NOOSE_Website.Models.Scenes;
 
-/// <summary>Pictures of the personnel area: the ladder of ranks, the house as a tree, the race for points. Figures only, names where the page shows them.</summary>
+/// <summary>Pictures of the personnel area: rank ladder, house tree and points race, drawn from figures.</summary>
 public static class StaffScenes
 {
     /// <summary>Badges one drawing holds.</summary>

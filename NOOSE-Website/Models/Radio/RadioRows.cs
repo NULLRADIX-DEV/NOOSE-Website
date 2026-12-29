@@ -62,7 +62,6 @@ public static class RadioRows
             .OrderBy(l => l.Block)
             .ToList();
 
-    // one rule for page, search and test
     public static bool Matches(RadioLine line, RadioListFilter filter, string? search)
         => (filter.Block is not { } block || line.Block == block)
             && (line.Channel is { } channel ? RadioFilter.Matches(channel, search) : RadioFilter.Matches(line.Faction!, search));

@@ -1,4 +1,3 @@
-@* A sentence that names agents; their names lead to the personnel files. *@
 @Words
 
 @code {
@@ -13,7 +12,7 @@
 
     private IReadOnlyList<(string Text, string? Href)> _parts = [];
 
-    // built by hand, so no space slips between a name and its comma
+    // no stray spaces
     private RenderFragment Words => builder =>
     {
         foreach (var (text, href) in _parts)

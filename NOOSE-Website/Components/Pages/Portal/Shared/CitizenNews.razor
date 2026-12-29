@@ -1,4 +1,3 @@
-@* What the bell said before: the account's own notices, the unread ones first. Live over the broadcaster. *@
 @implements IDisposable
 @inject INotificationService Notifications
 @inject NotificationBroadcaster Broadcaster
@@ -43,7 +42,6 @@ else if (_notices is not null)
 }
 
 @code {
-    // the page has to stay short
     private const int Shown = 2;
 
     private const int Newest = 20;
@@ -109,14 +107,12 @@ else if (_notices is not null)
         Nav.NavigateTo(notice.Href!);
     }
 
-    // the broadcaster reloads the list
     private async Task AllReadAsync()
     {
         try { await Notifications.AllAsReadAsync(User); }
         catch { /* best effort */ }
     }
 
-    // only this account's own signal
     private void OnReceived(string recipientId)
     {
         if (recipientId != User.GetAgentId())

@@ -64,7 +64,7 @@ public static class OperationFacts
         return notices;
     }
 
-    // the order is the priority: what no longer fits drops from the end
+    // order is priority
     private static IEnumerable<FactView?> Candidates(OperationFactInput input, DateTime nowUtc)
     {
         yield return new FactView("Status", OperationStatusDisplay.Name(input.Status));
@@ -79,7 +79,6 @@ public static class OperationFacts
         {
             yield return new FactView("Einstufung", ClassificationDisplay.Name(input.Classification));
         }
-        // the stale sentence already says it
         if (!input.Stale)
         {
             yield return new FactView("Geändert", ListWording.Day(input.ChangedAt, nowUtc));

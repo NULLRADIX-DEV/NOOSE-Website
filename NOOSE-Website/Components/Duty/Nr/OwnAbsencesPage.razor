@@ -1,4 +1,3 @@
-@* One's own absences: what is coming, what was, and the sheet for a new one. *@
 @using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Navigation.Shell
 @inject IAbsenceService AbsenceService
@@ -38,12 +37,10 @@
 
     private static DateOnly Today => MeetingTime.Day(DateTime.UtcNow);
 
-    // the month of the next one
     private Scene? Picture => _rows is null ? null
         : _rows.FirstOrDefault() is { } first ? AbsenceWords.Strip([first], first.FromDate, Today)
         : AbsenceWords.Strip([], Today, Today);
 
-    // one's own row stays changeable for a while only, the service says how long
     private RenderFragment<AbsenceRow> Menu => row => __builder =>
     {
         if (row.MayEdit && User.MayWrite())

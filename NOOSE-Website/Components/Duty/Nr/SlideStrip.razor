@@ -1,4 +1,3 @@
-@* The slides as small pictures in a row. Where they may be sorted: drag one, or Alt and an arrow key. *@
 @using NOOSE_Website.Components.Pages.Presentations.Shared
 
 <ol class="folienband" aria-label="Folien">
@@ -52,13 +51,12 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* focus stays where it is */
+            /* focus stays */
         }
     }
 
     private Task PickAsync(int place) => place == Current ? Task.CompletedTask : OnPick.InvokeAsync(place);
 
-    // elsewhere the page itself listens to the arrow keys
     private async Task KeyAsync(KeyboardEventArgs args, int place)
     {
         var by = args.Key switch { "ArrowDown" or "ArrowRight" => 1, "ArrowUp" or "ArrowLeft" => -1, _ => 0 };

@@ -10,7 +10,6 @@ public sealed partial class ClearancePickerScanTests
     /// <summary>Markup files with a level field, each with the file that saves it.</summary>
     public static TheoryData<string, string> Editors => new()
     {
-        // organisations, cases and drug routes share one frame
         { "../Common/Nr/RecordEditorFrame.razor", "../Common/Nr/RecordEditorFrame.razor" },
         { "Operations/OperationEditor.razor", "Operations/OperationEditor.razor" },
         { "People/PersonEditor.razor", "People/PersonEditor.razor" },
@@ -67,10 +66,8 @@ public sealed partial class ClearancePickerScanTests
     [Fact]
     public void Inline_editing_opens_the_same_picker()
     {
-        // the person record writes the level as a fact and edits it under "Mehr"
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("People/PersonDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("People/PersonDetail.razor"), StringComparison.Ordinal);
-        // the organisation, case and route records the same way, through the shared head actions
         Assert.Matches(@"@if \(MayInline\)[\s\S]{0,400}@onclick=""EditClearance""", Page("../Common/Nr/RecordActions.razor"));
         foreach (var frame in new[] { "../Organisations/Nr/OrgRecordFrame.razor", "../Records/Nr/FileRecordFrame.razor" })
         {
@@ -80,7 +77,6 @@ public sealed partial class ClearancePickerScanTests
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("DrugRoutes/DrugRouteDetail.razor"), StringComparison.Ordinal);
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Factions/FactionDetail.razor"), StringComparison.Ordinal);
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("../Organisations/Nr/PlainOrgRecord.razor"), StringComparison.Ordinal);
-        // the operation record the same way
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Operations/OperationDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
         Assert.Contains("ClearanceDialog.ShowAsync(", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "InlineRecord.cs")),
@@ -184,7 +180,6 @@ public sealed partial class ClearancePickerScanTests
 
     [Fact]
     public void Chips_are_drawn_in_one_place()
-        // rebuilt pages write the level as plain text
         => Assert.Equal(["PeopleList.razor"], AllRazor()
             .Where(f => f.Text.Contains("DocumentClassificationDisplay.ChipLabel(", StringComparison.Ordinal))
             .Select(f => f.Name).Order(StringComparer.Ordinal));

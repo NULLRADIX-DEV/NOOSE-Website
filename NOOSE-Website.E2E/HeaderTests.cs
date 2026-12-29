@@ -14,7 +14,6 @@ public sealed class HeaderTests(E2EFixture fixture)
     private const string More = "#inhalt .taten details.menu > summary";
     private const string Panel = "#inhalt .taten details.menu[open] > div";
 
-    // The question of the page and its visible controls, measured against the screen.
     private const string HeaderScript = """
         () => {
           const head = document.querySelector('#inhalt h1');
@@ -29,10 +28,7 @@ public sealed class HeaderTests(E2EFixture fixture)
         }
         """;
 
-    /// <summary>
-    /// The prerendered page, before any script runs, already has the narrow head: Blazor's script is blocked, so
-    /// what the test sees is exactly the first paint, and nothing may wait for a width check on the circuit.
-    /// </summary>
+    /// <summary>The narrow head is there on first paint, before any script runs.</summary>
     [E2EFact]
     public async Task Header_is_narrow_on_first_paint()
     {
@@ -42,7 +38,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             await page.RouteAsync("**/_framework/blazor.web.js*", route => route.AbortAsync());
             await page.GotoAsync("/benachrichtigungen", new PageGotoOptions { WaitUntil = WaitUntilState.Commit, Timeout = 60_000 });
             await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
-            // waits for layout: a busy runner checked before the stylesheet applied; Blazor stays blocked meanwhile
+            // wait for CSS
             await Assertions.Expect(page.Locator("#inhalt h1")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
 
             var header = await page.EvaluateAsync<JsonElement>(HeaderScript);

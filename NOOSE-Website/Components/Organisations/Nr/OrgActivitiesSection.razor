@@ -1,4 +1,3 @@
-@* "Einsätze" of an organisation: linked operations and older activities; a new one opens pre-linked. *@
 @using NOOSE_Website.Models.Organisations
 @inject IAgentActivityService ActivityService
 @inject IOperationService OperationService
@@ -39,7 +38,6 @@
     private List<EntryView> _operations = [];
     private List<EntryView> _activities = [];
 
-    // a new deployment, already linked to this record
     private string NewAddress => EntityType switch
     {
         nameof(Faction) => $"/operationen/neu?fraktion={Uri.EscapeDataString(EntityId)}",

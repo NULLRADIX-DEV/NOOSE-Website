@@ -27,7 +27,6 @@ public sealed class PersonEditorScanTests
     public void The_editor_keeps_its_helpers(string part)
         => Assert.Contains(part, Editor(), StringComparison.Ordinal);
 
-    // Enter must not send anything
     [Fact]
     public void The_editor_has_no_form_to_submit()
         => Assert.DoesNotContain("<form", Editor(), StringComparison.Ordinal);

@@ -61,7 +61,6 @@ public sealed class PersonSectionPagesScanTests
         var at = text.IndexOf(action, StringComparison.Ordinal);
         Assert.True(at >= 0, $"{action} missing");
 
-        // the nearest condition above names the check
         var conditions = Regex.Matches(text[..at], @"if \((?<test>[^\n]*)\)\n");
         Assert.Contains(conditions, c => c.Groups["test"].Value.Contains(check, StringComparison.Ordinal));
     }
@@ -91,7 +90,6 @@ public sealed class PersonSectionPagesScanTests
         Assert.Contains(conditions, c => c.Groups["test"].Value.Contains(check, StringComparison.Ordinal));
     }
 
-    // only record pages use it, so it has the section form alone
     [Fact]
     public void The_warrant_section_offers_requesting_only_behind_its_check()
         => Assert.Matches(@"@if \(_mayRequest\)\s*\{\s*<div class=""taten""><a class=""knopf"" href=""@RequestHref"">Anordnung beantragen</a>",

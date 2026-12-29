@@ -1,4 +1,3 @@
-@* The questions of /faq, one section at a time; saving is public at once. *@
 @inherits SettingsSection
 @inject IPublicFaqService FaqService
 
@@ -19,7 +18,7 @@
                 </select>
             </SettingsField>
         }
-        @* no Ai and no Mentions: this is outward text, and a resolved mention would print an internal record name *@
+        @* no mentions outward *@
         <RichTextEditor @ref="_answerEditor" @key="open.Id" Value="@_editAnswer" MinHeight="240px" DraftKey='@($"faq:{open.Id}")' />
         <SaveBar Verb="Frage speichern" Save="EntrySaveAsync" Busy="Busy" MaySave="_mayEdit" />
         <p class="muted">Die Frage liegt unter /faq?frage=@open.Anchor</p>
@@ -124,7 +123,6 @@
 
     private Task RubrikMoveAsync(string id, int delta)
     {
-        // stays on the moved one
         _picked = id;
         return RunAsync(() => FaqService.MoveRubrikAsync(id, delta, User), "Reihenfolge geändert.");
     }
@@ -153,7 +151,7 @@
         </MoreMenu>
     };
 
-    // load first, flip state last: the editor reads Value only in OnAfterRenderAsync(firstRender)
+    // editor reads once
     private Task OpenAsync(PublicFaqEntryRow entry) => RunAsync(async () =>
     {
         _editAnswer = await FaqService.GetAnswerAsync(entry.Id, User) ?? string.Empty;
@@ -167,7 +165,7 @@
     {
         if (_mayEdit && _openEntry is { } entry && _answerEditor is { } editor)
         {
-            // the loaded value is already sanitized, so compare on the sanitized form to avoid false dirties
+            // compare sanitized forms
             var dirty = !string.Equals(HtmlCleanup.Clean(await editor.GetHtmlAsync()), _editAnswer, StringComparison.Ordinal)
                 || !string.Equals(_editQuestion.Trim(), entry.Question, StringComparison.Ordinal);
             if (dirty && !await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern zurück?", "Die Änderungen an dieser Frage sind noch nicht öffentlich.",
@@ -199,14 +197,14 @@
         }, User);
         if (_answerEditor is not null)
         {
-            // only once the row is stored: a failed save must keep the browser draft
+            // keep failed draft
             await _answerEditor.MarkSavedAsync();
         }
         _picked = _editRubrikId;
         Close();
     }, "Frage gespeichert.");
 
-    // hidden on arrival: a question without an answer must not go outside just because someone typed a heading
+    // hidden until answered
     private Task EntryAddAsync(PublicFaqRubrikRow rubrik)
         => NameSheet.ShowAsync(DialogService, "Neue Frage", question => RunAsync(() => FaqService.SaveEntryAsync(new PublicFaqEntryInput
         {

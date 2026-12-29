@@ -1,5 +1,3 @@
-@* A dok template, new or changed: what it is called and what it fills in. *@
-
 <FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)" Class="noose-dialog-lang">
     <label class="zeig" for="d-name">Name</label>
     <input class="feld" id="d-name" autocomplete="off" placeholder="Verhör, Standard" @bind="_input.Name" @bind:event="oninput" />

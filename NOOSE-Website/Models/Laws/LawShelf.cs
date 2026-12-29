@@ -133,7 +133,6 @@ public static partial class LawShelf
         return chapters;
     }
 
-    // the end of a sentence, not of "Abs." or "§ 3."
     [GeneratedRegex(@"(?<=[.!?])(?<!\b(?:Abs|Art|Nr|Ziff|Buchst|bzw|ggf|ca|vgl|gem|inkl|Dr|St|[A-Za-z])\.|\d\.)\s+(?=\p{Lu})")]
     private static partial Regex SentenceEnd();
 

@@ -1,4 +1,3 @@
-// the controls of the design that need no circuit: menus, number fields and sliders
 (function () {
     'use strict';
 
@@ -13,7 +12,6 @@
     var headOf = function (menu) { return menu.querySelector(':scope > summary'); };
     var opened = function () { return Array.from(document.querySelectorAll(MENU + '[open]')); };
 
-    // inside the window at every size; it scrolls inside itself only when the window is too low
     function place(menu) {
         var panel = panelOf(menu);
         var at = headOf(menu).getBoundingClientRect();
@@ -30,7 +28,6 @@
         panel.style.top = clamp(top, EDGE, Math.max(EDGE, innerHeight - EDGE - height)) + 'px';
     }
 
-    // late content changes its size
     var grown = new ResizeObserver(function () { opened().forEach(place); });
 
     function closeMenus(but) {
@@ -57,7 +54,6 @@
         }
     }, true);
 
-    // the panel stands in the window, the page moves below it
     window.addEventListener('scroll', function (event) {
         opened().forEach(function (menu) {
             if (event.target instanceof Element && panelOf(menu).contains(event.target)) { return; }
@@ -72,15 +68,13 @@
         if (!(target instanceof Element)) { return; }
         var menu = target.closest(MENU);
         var chosen = target.closest('.menu > div :is(a, button)');
-        // before the menu closes: a dialog remembers this and returns here
+        // before menu closes
         if (menu && menu.open && chosen && !chosen.hasAttribute('data-bleibt') && (chosen.tagName === 'BUTTON' || chosen.target === '_blank')) {
             headOf(menu).focus();
         }
-        // a list one takes entries out of stays open
         closeMenus(chosen && !chosen.hasAttribute('data-bleibt') ? null : menu);
     });
 
-    // from one entry to the next, round at the ends
     function step(menu, from, key) {
         var entries = Array.from(panelOf(menu).querySelectorAll('a, button:not(:disabled)')).filter(function (e) { return e.getClientRects().length > 0; });
         if (!entries.length) { return; }
@@ -94,7 +88,7 @@
         if (event.key === 'Escape') {
             var open = opened();
             if (!open.length) { return; }
-            // the sheet or list around it stays
+            // keep outer sheet
             event.preventDefault();
             event.stopPropagation();
             open.forEach(function (menu) {
@@ -119,11 +113,10 @@
     }, true);
 
     /* ---------- number fields ---------- */
-    // the own field, and MudBlazor's on pages not rebuilt yet
     var NUMBER = '.nr .zahl, .mud-input-number-control';
     var before = new WeakMap();
 
-    // same reading as NumberText
+    // mirrors NumberText
     function parse(text) {
         text = text.replace(/[\s\u00a0\u202f']/g, '').replace('\u2212', '-');
         if (text.includes(',') || /^[+-]?\d{1,3}(\.\d{3})+$/.test(text)) { text = text.replace(/\./g, '').replace(',', '.'); }
@@ -139,7 +132,6 @@
         return String(Number(value.toFixed(places))).replace('.', ',');
     }
 
-    // leaving it: back to the last number, into its limits
     function settle(input) {
         var empty = input.value.trim() === '';
         if (empty && input.hasAttribute('data-leer')) { return; }
@@ -153,13 +145,12 @@
         var input = ownInput(event.target);
         if (input) { before.set(input, input.value); }
     });
-    // before the circuit reads it
+    // before circuit reads
     window.addEventListener('change', function (event) {
         var input = ownInput(event.target);
         if (input) { settle(input); }
     }, true);
 
-    // one step; false when it cannot move
     function nudge(field, by) {
         var input = field.querySelector('input');
         if (!input || input.disabled || input.readOnly) { return false; }
@@ -175,7 +166,6 @@
         tell(input, 'input');
         return true;
     }
-    // several steps are one change
     var pending = 0;
     function soon(field) {
         clearTimeout(pending);
@@ -198,7 +188,7 @@
         var button = spinner(event.target);
         if (!button || button.disabled || event.button !== 0) { return; }
         var field = button.closest(NUMBER);
-        // the keyboard of a phone stays shut
+        // no phone keyboard
         event.preventDefault();
         if (event.pointerType === 'mouse') { field.querySelector('input').focus(); }
         release();
@@ -210,7 +200,7 @@
         })(420);
     });
     ['pointerup', 'pointercancel', 'blur'].forEach(function (type) { window.addEventListener(type, release); });
-    // pressed already; without a pointer the click counts
+    // pointers handled already
     window.addEventListener('click', function (event) {
         var button = spinner(event.target);
         if (!button || !event.isTrusted) { return; }
@@ -233,7 +223,7 @@
     });
 
     /* ---------- wheel ---------- */
-    // only with the focus, and then never the page as well
+    // focused slider only
     var turned = 0;
     document.addEventListener('wheel', function (event) {
         var active = document.activeElement;
@@ -244,14 +234,12 @@
         event.preventDefault();
         turned += (event.deltaY || event.deltaX) * (event.deltaMode === 1 ? 33 : 1);
         if (Math.abs(turned) < 50) { return; }
-        // a quick turn arrives as one event
         var by = -Math.sign(turned) * Math.max(1, Math.round(Math.abs(turned) / 100));
         turned = 0;
         if (slider) { move(slider, Number(slider.value) + by); soonDone(slider); } else if (nudge(field, by)) { soon(field); }
     }, { passive: false });
 
     /* ---------- sliders ---------- */
-    // half the grip, so it ends inside the line
     var RIM = 14;
     var value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     var drag = null;
@@ -262,7 +250,7 @@
         var ends = span(slider);
         show(slider, ends.high > ends.low ? (value.get.call(slider) - ends.low) / (ends.high - ends.low) : 0);
     }
-    // whoever sets the value moves the grip too
+    // syncs external sets
     function adopt(slider) {
         Object.defineProperty(slider, 'value', {
             configurable: true,
@@ -275,7 +263,6 @@
         slider.setAttribute('data-fein', '');
         look(slider);
     }
-    // whole steps for the page, the grip in between
     function move(slider, to) {
         var ends = span(slider);
         var next = String(clamp(Math.round(to), ends.low, ends.high));
@@ -295,7 +282,6 @@
         show(drag.slider, drag.at);
         move(drag.slider, ends.low + drag.at * (ends.high - ends.low));
     }
-    // it glides onto its step
     function rest(slider, from) {
         var ends = span(slider);
         var to = ends.high > ends.low ? (slider.value - ends.low) / (ends.high - ends.low) : 0;
@@ -318,7 +304,7 @@
         slider.focus({ preventScroll: true, focusVisible: false });
         follow(event);
     });
-    // the browser's own dragging jumps from step to step
+    // block native drag
     ['mousedown', 'touchstart'].forEach(function (type) {
         document.addEventListener(type, function (event) {
             if (event.target instanceof Element && event.target.matches('.nr input.regler') && event.cancelable) { event.preventDefault(); }
@@ -335,20 +321,18 @@
             if (ended.slider.value !== ended.from) { tell(ended.slider, 'change'); }
         });
     });
-    // keys move the browser's own value
     document.addEventListener('input', function (event) {
         var slider = event.target;
         if (!(slider instanceof Element) || !slider.matches('.nr input.regler')) { return; }
         if (!drag) { look(slider); }
-        // what the page shows of it, without a round trip
         var name = slider.getAttribute('data-als');
         if (name) { (slider.closest('form') || slider.parentElement).style.setProperty(name, slider.value); }
         var said = slider.id && document.querySelector('output[for="' + slider.id + '"]');
-        // the circuit's own text node stays
+        // keep circuit's node
         if (said && said.firstChild) { said.firstChild.data = slider.value; }
     }, true);
 
-    /* ---------- numbers to jump by ---------- */
+    /* ---------- jump numbers ---------- */
     var spots = function (list) { return Array.from(list.querySelectorAll('[data-sprung]')); };
     var goal = function (button) { return document.getElementById(button.getAttribute('data-sprung')); };
     function current(list, chosen) {
@@ -363,7 +347,6 @@
         var list = button.closest('.spruenge');
         at.style.scrollMarginTop = list.offsetHeight + 12 + 'px';
         at.scrollIntoView({ block: 'start', behavior: 'instant' });
-        // the keyboard goes on from there
         if (event.detail === 0) { at.focus({ preventScroll: true }); }
         current(list, button);
     });
@@ -377,7 +360,6 @@
         next.focus();
         next.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
-    // the number being read
     var reading = 0;
     document.addEventListener('scroll', function () {
         reading = reading || requestAnimationFrame(function () {

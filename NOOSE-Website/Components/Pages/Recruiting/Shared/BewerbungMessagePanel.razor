@@ -46,7 +46,7 @@
             @(_richMode ? "Der Bewerber liest diese Nachricht in seinem Portal." : "Intern: nur Administration Division und Führung lesen das, der Bewerber nie.")
         </p>
     }
-    @* both stay mounted, so switching keeps what was typed *@
+    @* keeps typed text *@
     <div hidden="@(!_richMode)">
         @if (ShowTemplates && _templates.Count > 0)
         {
@@ -152,7 +152,7 @@
     {
         try
         {
-            // applicant: own thread only
+            // applicants: own thread
             if (!IsApplicantView)
             {
                 var applicant = await BewerbungService.GetMessagesAsync(BewerbungId, BewerbungMessageAudience.Bewerber, User);
@@ -225,7 +225,6 @@
     private bool CanEdit(BewerbungMessage m, bool own)
         => m.Audience == BewerbungMessageAudience.Intern && own && _editingId != m.Id;
 
-    // in words, not only in colour
     private static string Reader(BewerbungMessage m)
         => m.Audience == BewerbungMessageAudience.Intern ? "Nur intern sichtbar"
             : m.AuthorIsApplicant ? "Vom Bewerber" : "An den Bewerber";
@@ -246,7 +245,7 @@
         </div>
     };
 
-    // never for the applicant: the portal keeps nothing in the browser
+    // no applicant drafts
     private RenderFragment PlainField => __builder =>
     {
         <MentionInput @ref="_input" @bind-Text="_text" Lines="3" Placeholder="@Placeholder" OnSubmit="SendAsync"
@@ -352,7 +351,6 @@
             {
                 await BewerbungService.PostToApplicantAsync(BewerbungId, content, User);
             }
-            // only the sent draft goes, the other audience keeps its own
             if (target == BewerbungMessageAudience.Intern)
             {
                 if (_input is not null)
@@ -370,7 +368,7 @@
                 _pickTime = null;
                 if (_editor is not null)
                 {
-                    await _editor.SetHtmlAsync(string.Empty); // broadcaster refreshes the thread
+                    await _editor.SetHtmlAsync(string.Empty); // broadcaster refreshes thread
                 }
             }
         }

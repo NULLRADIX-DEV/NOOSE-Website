@@ -104,7 +104,7 @@ public static class TestGradingWords
         return $"Läuft seit {MonthWords.Moment(started)}, {left}.";
     }
 
-    /// <summary>What to know about a hand-in, as a word and its value; an attempt from before the clock existed has no duration.</summary>
+    /// <summary>Facts about a hand-in as label and value; attempts from before the clock have no duration.</summary>
     public static IReadOnlyList<(string Label, string Value)> Notes(TestEvaluation evaluation, ITestAttempt attempt)
         => new (string Label, string? Value)[]
             {
@@ -121,7 +121,7 @@ public static class TestGradingWords
     public static int Graded(TestEvaluation evaluation)
         => evaluation.Items.Count == 0 ? 100 : (int)Math.Round(100.0 * (evaluation.Items.Count - evaluation.OpenCount) / evaluation.Items.Count);
 
-    // once time was granted the span also covers the hours the attempt sat expired, so nothing to compare with
+    // extensions skew span
     private static string? Duration(ITestAttempt attempt)
         => TestDeadline.UsedMinutes(attempt.StartedAt, attempt.CompletedAt) is not { } used ? null
             : attempt.ExtraMinutes == 0 && TestDeadline.AllowedMinutes(attempt) is { } allowed ? $"{used} von {allowed} Min"

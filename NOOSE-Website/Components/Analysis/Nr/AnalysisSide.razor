@@ -1,4 +1,3 @@
-@* The side list of the analysis: its pages and, for the statistics, the period and the switch for classified records. *@
 @implements IDisposable
 @using NOOSE_Website.Models.Statistics
 @using NOOSE_Website.Navigation.Shell
@@ -23,7 +22,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the shell, so only on a change
+        // publishing redraws shell
         var state = $"{string.Join('|', Blocks.SelectMany(b => b.Links))}\n{Range}\n{Restricted}";
         if (state == _shown)
         {

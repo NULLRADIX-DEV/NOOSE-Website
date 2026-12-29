@@ -6,7 +6,7 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class AgentLinkTests(E2EFixture fixture)
 {
-    // labels whose value is an agent
+    // agent-valued labels
     private static readonly string[] Labels =
     [
         "Leitung", "Ermittlungsleitung", "Vorgangsleitung", "Aktenf\u00fchrung", "F\u00fchrung", "Bearbeiter", "Bearbeitung", "Beantragt von",
@@ -15,7 +15,6 @@ public sealed class AgentLinkTests(E2EFixture fixture)
 
     private static readonly string[] Nobody = ["niemand", "noch niemand", "unbekannt", "\u2014"];
 
-    // label, value and address of every fact and every line of the open topic
     private const string Pairs = """
         () => [
           ...[...document.querySelectorAll('#inhalt .fakten > div')].map(d => [d.querySelector('dt'), d.querySelector('dd')]),
@@ -106,7 +105,6 @@ public sealed class AgentLinkTests(E2EFixture fixture)
             await row.HoverAsync();
             await Assertions.Expect(page.Locator("#vorschau dd a.agent").First).ToHaveAttributeAsync("href",
                 new System.Text.RegularExpressions.Regex("^/personal/"), new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
-            // the pointer reaches it
             await page.Locator("#vorschau dd a.agent").First.ClickAsync();
             await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath.StartsWith("/personal/", StringComparison.Ordinal));
         }

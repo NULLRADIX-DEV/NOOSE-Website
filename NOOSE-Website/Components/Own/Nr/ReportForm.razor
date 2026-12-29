@@ -1,4 +1,3 @@
-@* Files a report: what kind, the words, and optionally the page it is about. *@
 @inject IFeedbackService FeedbackService
 @inject ITrashService TrashService
 @inject IAuthorizationService Authorization
@@ -52,7 +51,6 @@ else
     {
         <p class="lead" role="alert">@_problem</p>
     }
-    @* read-only supervision files nothing *@
     @if (User.MayWrite())
     {
         <div class="taten"><button class="knopf" type="submit" disabled="@_sending">Absenden</button></div>
@@ -79,7 +77,6 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // same per-policy snapshot the nav customizer takes, so the picker never offers a hidden page
         foreach (var policy in NavAreaCatalog.DistinctPolicies)
         {
             _policyOk[policy] = (await Authorization.AuthorizeAsync(User, policy)).Succeeded;
@@ -97,14 +94,12 @@ else
     private void RouteChanged(ChangeEventArgs e)
     {
         _input.PageRoute = e.Value is string { Length: > 0 } route ? route : null;
-        // a tab belongs to its page
         _input.PageTab = null;
         _tabs = TabsFor(_input.PageRoute);
     }
 
     private List<FeedbackTab> TabsFor(string? route)
     {
-        // trash tabs come from the runtime catalog
         if (string.Equals(route, "/papierkorb", StringComparison.OrdinalIgnoreCase))
         {
             return TrashService.Kinds.Select(k => new FeedbackTab(k.Key, k.Label)).ToList();

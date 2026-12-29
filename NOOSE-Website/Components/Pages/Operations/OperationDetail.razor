@@ -28,7 +28,6 @@
 @inject OperationLogBroadcaster LogBroadcaster
 @implements IDisposable
 
-@* the frame: loads the record, then shows the overview, the search inside it or one section *@
 @{
     var view = Compose();
 }
@@ -89,7 +88,6 @@ else
     private List<ClassificationHistory> _classificationHistory = new();
     private bool _historyLoaded;
     private RecordHeaderState? _header;
-    // what overview and search need beside the record
     private OperationRecordData _data = new();
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
@@ -97,7 +95,6 @@ else
     private bool _disposed;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // section of the last load
     private string? _shownTab;
     // head-loaded, no pop-in
     private bool _headFollowed;
@@ -107,7 +104,7 @@ else
 
     private static readonly OperationBody EmptyBody = new(null, null, null, null, null, null);
 
-    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
+    // null means unrestricted
     private IReadOnlySet<string>? _visibleTabs;
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
 
@@ -119,7 +116,6 @@ else
 
     private string Section => _operation is { } operation ? OperationSections.Find(ContextOf(operation), Tab).Slug : string.Empty;
 
-    // overview and search read what only they load
     private bool ShowsRecord => _operation is not null && Section is OperationSections.Overview or OperationSections.Search;
 
     private bool RecordLoaded => _bodyLoaded && _data.Urgent is not null
@@ -140,7 +136,6 @@ else
             OperationFacts.Choose(FactsOf(operation, picture), DateTime.UtcNow), counts, picture);
     }
 
-    // leaves out what the viewer's sections hide
     private OperationFactInput FactsOf(Operation operation, OperationPicture picture) => new()
     {
         Status = operation.Status,
@@ -158,21 +153,18 @@ else
         ArchiveReason = operation.ArchiveReason,
     };
 
-    // built only when the search asks
     private IReadOnlyList<SectionEntries> SearchEntries(PageView view)
         => _operation is { } operation && view.Picture is { } picture
             ? OperationEntries.BySection(operation.Id, picture, _data, _historyLoaded ? _classificationHistory : null,
                 _isPartner ? [] : _header?.Tags ?? [], view.Links)
             : [];
 
-    // never read for the search, or not read this time
     private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
         => links.Where(l => OperationSections.NeverSearched.Contains(l.Slug)
                 || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
             .Select(l => l.Name)
             .ToList();
 
-    // the load behind each section's entries
     private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
     {
         ["einsatztagebuch"] = "log", ["historie"] = "timeline", ["kommentare"] = "notes", ["wiedervorlagen"] = "followups",
@@ -205,7 +197,6 @@ else
         }
     };
 
-    // every action of the old head, each behind the same check
     private RenderFragment Actions => __builder =>
     {
         if (_operation is null)
@@ -297,7 +288,7 @@ else
         _isPartner = _user.IsPartner();
     }
 
-    // Component reused across Id changes; reload on Id switch.
+    // instance is reused
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
@@ -360,7 +351,7 @@ else
         }
         if (_operation is not null && TabOn("historie"))
         {
-            // the news line needs them
+            // feeds news line
             var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Operation), id, _user, _since, run);
             if (run.IsCancellationRequested)
             {
@@ -379,7 +370,6 @@ else
         await _phases.RunAsync(run, parts);
     }
 
-    // entries may have changed in the section left behind
     private async Task EnterSectionAsync()
     {
         if (_load || _operation is null || _shownTab == Tab)
@@ -403,7 +393,6 @@ else
         return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
     }
 
-    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_operation is null)
@@ -473,7 +462,6 @@ else
         return [.. parts];
     }
 
-    // only what the viewer's sections show is asked for
     private List<RecordPart> RecordExtras(string id, ViewerScope scope)
     {
         var data = _data;
@@ -494,7 +482,6 @@ else
                 async c => await InvestigationLinks.GetForRecordAsync(nameof(Operation), id, user, c),
                 investigations => data.Investigations = investigations, () => data.Investigations = null));
         }
-        // the overview shows the log; the timeline stands in where there is none
         var search = Section == OperationSections.Search;
         if (TabOn("historie") && (search || _isPartner))
         {
@@ -518,7 +505,7 @@ else
                 async c => await CommentService.GetForRecordAsync(nameof(Operation), id, scope, c),
                 notes => data.Comments = notes, () => data.Comments = null));
         }
-        // a failed load leaves no count, never a false none
+        // never false zero
         if (TabOn("wiedervorlagen"))
         {
             parts.Add(Extra<IReadOnlyList<FollowupItem>>("followups",
@@ -553,7 +540,6 @@ else
             return entries.Select((e, i) => new OperationLogLine(e, segments[i])).ToList();
         }, log => _data.Log = log, () => _data.Log = []);
 
-    // a failed list never takes the page down
     private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
         => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 
@@ -580,7 +566,6 @@ else
         }
     }
 
-    // another circuit wrote into the log
     private void OnLogChanged(string operationId)
     {
         if (!_disposed)

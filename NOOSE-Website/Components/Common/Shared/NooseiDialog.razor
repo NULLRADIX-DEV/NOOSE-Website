@@ -43,7 +43,7 @@
                 {
                     <div class="dokument-html">@((MarkupString)result.Html)</div>
                 }
-                @* tokens only: an agent budgets in quota, never in money *@
+                @* never show money *@
                 <p class="muted small">@($"{result.QuotaTokens:N0} Token verbraucht, {result.Quota.Remaining:N0} bleiben dir.")</p>
             }
             <div class="taten">

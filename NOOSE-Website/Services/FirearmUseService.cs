@@ -75,7 +75,7 @@ public class FirearmUseService(
         var agentId = actor.GetAgentId()
             ?? throw new UnauthorizedAccessException("Ohne Agenten-Kontext ist keine Meldung möglich.");
 
-        // names never leave the database for who may not read them
+        // names stay server-side
         var names = RealNameScope.For(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var options = await CoAgentPool(db, agentId).OrderBy(a => a.Codename)

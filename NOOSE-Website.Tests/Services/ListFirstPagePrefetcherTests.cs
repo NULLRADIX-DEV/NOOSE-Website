@@ -230,7 +230,6 @@ public sealed class ListFirstPagePrefetcherTests
         };
 
         Assert.StartsWith(route + "\n{", key);
-        // the rebuilt lists load fifty
         Assert.Contains("\"PageSize\":50", key);
         Assert.Contains("\"Archive\":0", key);
     }
@@ -303,7 +302,7 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.Contains("Prefetch.TakeOrLoadAsync(", text);
         Assert.Contains("_fresh ? ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, query) : null", text);
 
-        // what the page builds on a bare address, with the request the list sends
+        // mirrors the page
         var opened = new PersonListFilter().Query(
             new ListRequest(0, RowPaging.PageSize, PersonListOrders.Sorts(PersonListOrders.Default), string.Empty), "lead");
         Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, opened),
@@ -361,9 +360,7 @@ public sealed class ListFirstPagePrefetcherTests
         var root = SourceRoot();
         string[] allowed =
         [
-            // only on editor pages
             Path.Combine("Components", "Common", "Nr", "UnsavedGuard.razor"),
-            // only for who writes the notes and the minutes of a meeting
             Path.Combine("Components", "Duty", "Nr", "MeetingAgendaSection.razor"),
             Path.Combine("Components", "Duty", "Nr", "MeetingMinutesSection.razor"),
             // only while open

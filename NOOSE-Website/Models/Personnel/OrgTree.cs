@@ -26,7 +26,7 @@ public sealed record OrgPart(string Key, string Name, string Short, int Over, in
 }
 
 /// <summary>Who leads whom: the house as the chart service returned it, turned into lines up to the top.</summary>
-/// <remarks>Directly above is the lowest rank that is higher and leads the unit, else the leads of the unit above.</remarks>
+/// <remarks>Above is the lowest higher rank leading the unit, else the leads of the unit above.</remarks>
 public sealed class OrgTree
 {
     public const string Board = "board";
@@ -59,7 +59,6 @@ public sealed class OrgTree
             units.Add(new(column.Division == Division.Hrt ? Rescue : Investigation, Plain(column.Title), DivisionDisplay.Short(column.Division!.Value), 0, column.Count, column.Limit));
             if (column.Split is not { } split)
             {
-                // no departments: every leading rank leads the whole
                 seats.AddRange(column.Agents.Select(a => (a, at, a.Rank >= Rank.AssistantSpecialAgentInCharge)));
                 continue;
             }
@@ -140,7 +139,7 @@ public sealed record OrgLook(string Key, string Name, string Sentence, IReadOnly
         = new Dictionary<int, IReadOnlyList<(string, string, string?)>>();
 }
 
-/// <summary>The chart as looks: each part of the house, the Administration across all of them, and the taskforces.</summary>
+/// <summary>The chart as looks: each part of the house, the Administration across them, and the taskforces.</summary>
 public static class OrgLooks
 {
     public const string Whole = "haus";
@@ -175,9 +174,7 @@ public static class OrgLooks
             var leads = places.Where(p => p.Spot.Lead).Select(p => StaffWords.Name(p.Spot.Agent)).Take(3).ToList();
             var seats = unit.Limit is { } limit ? $"{unit.Count} von {limit} Plätzen besetzt{(unit.OverLimit ? ", das ist über dem Limit" : string.Empty)}"
                 : NumberWords.Start(NumberWords.Count(unit.Count, "ein Agent", "Agenten"));
-            // the Board leads itself
             var led = u == 0 || leads.Count == 0 ? null : $"geführt von {NumberWords.Join(leads)}";
-            // the Board stands on top of everything, so it lights up instead of opening
             return new OrgLook(unit.Key, unit.Short, $"{unit.Name}: {seats}{(led is null ? string.Empty : $", {led}")}.",
                 places.Select(p => Line(p.Place)).ToList(), "Hier ist noch niemand.", StaffScenes.Tree(-1, u == 0 ? places.Select(p => p.Place).ToList() : null, u))
             { Unit = u, Led = led };
@@ -197,7 +194,6 @@ public static class OrgLooks
 
     private static OrgLook TaskforceLook(IReadOnlyList<TaskforceStaffing> staffings, OrgTree tree, bool leadership)
     {
-        // more places than agents, so no line shares one
         var lines = staffings.Select((t, i) =>
         {
             var lit = t.Members.Select(m => tree.At(m.AgentId)).Where(p => p >= 0).ToList();

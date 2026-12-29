@@ -1,13 +1,10 @@
-// A conversation keeps the reader's place: older lines above move nothing, new ones are followed from the bottom.
-// The page scrolls, or a box around the lines where the layout gives it a height of its own.
-// room below the last line that still counts as the bottom
 const BOTTOM = 48;
 
 export function attach(list) {
     const root = document.documentElement;
     const end = new AbortController();
     const frame = list.closest('.redewechsel');
-    // the browser would move the page a second time
+    // no scroll anchoring
     const kept = new Map();
     const still = element => {
         if (kept.has(element)) return;
@@ -16,7 +13,6 @@ export function attach(list) {
     };
     let [anchor, top, bottom, last, length] = [null, 0, false, null, 0];
 
-    // the layout changes with the width
     function box() {
         for (let at = list; at && at !== document.body; at = at.parentElement) {
             if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
@@ -30,7 +26,6 @@ export function attach(list) {
         const line = all[all.length - 1] ?? null;
         return [line, line?.textContent.length ?? 0];
     }
-    // on phones the picture stays above the page
     const covered = () => matchMedia('(max-width: 56rem)').matches ? Math.max(0, document.getElementById('buehne')?.getBoundingClientRect().bottom ?? 0) : 0;
     const edges = own => own ? own.getBoundingClientRect() : { top: covered(), bottom: innerHeight };
     const atEnd = own => own ? list.getBoundingClientRect().bottom <= edges(own).bottom + BOTTOM
@@ -51,7 +46,6 @@ export function attach(list) {
         const own = box();
         if (own) own.scrollTop = own.scrollHeight;
         else {
-            // a high field below must not push the newest line out
             const line = newest()[0];
             const head = covered() || parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
             const foot = root.scrollHeight - innerHeight;
@@ -65,7 +59,6 @@ export function attach(list) {
         const moved = anchor?.isConnected ? anchor.getBoundingClientRect().top - top : 0;
         if (moved) (own ?? window).scrollBy({ top: moved, behavior: 'instant' });
         const [line, size] = newest();
-        // the first lines open where the page stands
         if (last && (line !== last || size !== length)) {
             if (bottom) return toEnd();
             if (line !== last && last.isConnected) frame?.setAttribute('data-neues', '');
@@ -73,13 +66,12 @@ export function attach(list) {
         remember();
     });
     observer.observe(list, { childList: true, subtree: true, characterData: true });
-    // a picture arrives after its line
     list.addEventListener('load', () => { if (bottom) toEnd(); }, { capture: true, signal: end.signal });
-    // a box does not bubble its scrolling
+    // scroll never bubbles
     addEventListener('scroll', remember, { passive: true, capture: true, signal: end.signal });
     addEventListener('resize', () => { if (bottom) toEnd(); }, { signal: end.signal });
     frame?.addEventListener('click', event => { if (event.target.closest('.nach-unten')) toEnd(); }, { signal: end.signal });
-    // Enter saves a changed line, so it must not break it
+    // Enter saves
     frame?.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('[data-enter]')) event.preventDefault();
     }, { signal: end.signal });
@@ -87,9 +79,7 @@ export function attach(list) {
 
     return {
         toEnd,
-        // back to the field after a question was put there
         schreiben(id) { document.getElementById(id)?.focus({ preventScroll: true }); },
-        // back to the message whose field just closed
         zurueck(index) { lines()[index]?.querySelector('.tun :is(button, summary)')?.focus({ preventScroll: true }); },
         dispose() {
             end.abort();

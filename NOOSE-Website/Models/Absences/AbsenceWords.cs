@@ -77,7 +77,6 @@ public static class AbsenceWords
         return Next(rows, today) is { } next ? $"{now} Als Nächstes geht {next.Codename}, {FromWhen(next.FromDate, today)}." : now;
     }
 
-    // three names stand, the rest is a number
     private static string Names(IReadOnlyList<string> names)
         => names.Count <= 4 ? NumberWords.Join(names)
             : $"{string.Join(", ", names.Take(3))} und {NumberWords.Of(names.Count - 3)} weitere";

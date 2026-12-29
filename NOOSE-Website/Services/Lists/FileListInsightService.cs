@@ -37,7 +37,7 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         }
 
         var found = rows.Select(r => r.Id).ToList();
-        // partners: sections their unit does not show stay out of the row as well
+        // partner tab gate
         var tabs = scope.PartnerAgency is { } partner
             ? await partnerPolicy.GetVisibleTabsManyAsync(partner, scope.MeId, entityType, found, cancellationToken)
             : null;
@@ -127,7 +127,7 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
             : default(RecencyCutoffs);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        // the list's own query, so number and rows agree
+        // matches the list
         switch (entityType)
         {
             case nameof(Case):
@@ -153,7 +153,6 @@ public class FileListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         return counts;
     }
 
-    // the two long texts of the visible records
     private static IQueryable<Head> Heads(AppDbContext db, string entityType, IReadOnlyList<string> ids, ViewerScope scope)
     {
         switch (entityType)

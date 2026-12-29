@@ -56,7 +56,6 @@ public sealed class RegulationTextSearchTests
         Assert.StartsWith("… ", snippet, StringComparison.Ordinal);
         Assert.EndsWith(" …", snippet, StringComparison.Ordinal);
         Assert.True(snippet.Length < 200, snippet);
-        // only the heading matched
         Assert.StartsWith("Vorher steht", RegulationTextSearch.Snippet(row, RegulationTextSearch.Terms("Funkdisziplin")), StringComparison.Ordinal);
     }
 

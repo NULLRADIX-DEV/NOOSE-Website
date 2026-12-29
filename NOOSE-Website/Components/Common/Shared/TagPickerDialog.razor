@@ -1,4 +1,3 @@
-@* Picks the tags of a record and may add a new one on the way. *@
 @inject ITagService TagService
 @inject ISnackbar Snackbar
 
@@ -78,7 +77,6 @@
         }
         try
         {
-            // tags carry no colour
             var tag = await TagService.CreateAsync(_newName, null, User);
             _selected.Add(tag.Id);
             _newName = string.Empty;

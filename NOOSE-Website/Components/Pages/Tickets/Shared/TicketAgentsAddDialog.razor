@@ -26,7 +26,6 @@
     private List<Agent> _all = [];
     private IReadOnlyList<NameChoice> _choices = [];
 
-    // the Board is a seat of its own
     private IEnumerable<(string Name, IReadOnlyList<string> Open)> Units
         => DivisionDisplay.All.Select(d => (DivisionDisplay.Short(d), Open(a => DivisionRules.IsMember(a, d))))
             .Append((AdministrationMembershipRules.ColumnLabel, Open(a => a.IsHRB)))

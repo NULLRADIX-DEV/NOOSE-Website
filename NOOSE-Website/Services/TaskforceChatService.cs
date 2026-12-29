@@ -269,10 +269,7 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
     }
 
     /// <inheritdoc />
-    /// <remarks>
-    /// Author only: leadership may retract a foreign message, never restate it. A partner posts but changes nothing
-    /// afterwards, as with retracting. No bell and no read mark: a corrected line is not a new one.
-    /// </remarks>
+    /// <remarks>Author only: leadership may retract a message, never restate it. No bell for a corrected line.</remarks>
     public async Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireWriteAccess(actor);
@@ -293,7 +290,6 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
         {
             throw new UnauthorizedAccessException("Diese Taskforce ist für dich nicht zugänglich.");
         }
-        // an unowned row belongs to nobody
         if (message.CreatedById is null || message.CreatedById != actor.GetAgentId())
         {
             throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
@@ -331,7 +327,7 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
     {
         Permission.RequireLeadershipNoReader(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // the filter leaves retracted messages out
+        // filter hides retracted
         var taskforceId = await db.TaskforceMessages
             .Where(n => n.Id == messageId)
             .Select(n => n.TaskforceId)

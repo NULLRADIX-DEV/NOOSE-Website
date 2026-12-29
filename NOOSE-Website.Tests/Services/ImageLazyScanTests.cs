@@ -58,7 +58,6 @@ public sealed partial class ImageLazyScanTests
     [Fact]
     public void Pictures_of_agents_ask_for_a_variant()
     {
-        // every personnel page takes the picture from here
         var web = RazorFiles().Select(Path.GetDirectoryName).First(d => d!.Contains("Components", StringComparison.Ordinal))!;
         var root = web[..web.LastIndexOf("Components", StringComparison.Ordinal)];
 

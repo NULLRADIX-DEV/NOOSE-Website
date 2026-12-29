@@ -15,7 +15,7 @@ public static class OperationEditorRules
     public static bool IsDirty(OperationInput input, OperationInput start)
         => input.Classification != start.Classification
             || OperationFieldFormat.All
-                // the level is only a change once it was chosen
+                // null means unchosen
                 .Where(f => f != OperationField.SecrecyLevel || start.SecrecyLevel is not null)
                 .Any(f => OperationFieldFormat.Of(f, input) != OperationFieldFormat.Of(f, start));
 }

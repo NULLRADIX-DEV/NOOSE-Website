@@ -29,14 +29,12 @@ public static class FoodRows
             && (string.IsNullOrWhiteSpace(search) || row.Request.Lines.Select(l => l.ItemName).Append(row.AgentCodename).Append(row.Request.CaseNumber)
                 .Any(v => v.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)));
 
-    // waits for a decision, then for the hand-out, then the rest
     private static int Turn(FoodRequestStatus status) => status switch { FoodRequestStatus.Requested => 0, FoodRequestStatus.Approved => 1, _ => 2 };
 
     public static IReadOnlyList<FoodRequestDisplay> Ordered(IEnumerable<FoodRequestDisplay> rows, string order) => (order switch
     {
         "neu" => rows.OrderByDescending(r => r.Request.CreatedAt),
         "name" => rows.OrderBy(r => r.AgentCodename, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Request.CreatedAt),
-        // who waits longest comes first, what is done the other way round
         _ => rows.OrderBy(r => Turn(r.Request.Status))
             .ThenBy(r => Turn(r.Request.Status) < 2 ? r.Request.CreatedAt.Ticks : -r.Request.CreatedAt.Ticks),
     }).ToList();
@@ -58,7 +56,6 @@ public static class FoodRows
         var since = $"{(FoodRequestStatusDisplay.IsOpen(r.Status) ? $"wartet {ListWording.Since(r.CreatedAt, nowUtc)}" : $"gestellt am {RecordEntries.Date(r.CreatedAt)}")}, {r.CaseNumber}";
         var purpose = ListWording.Summary(reason);
         return new RowView(r.Id, FoodRecord.Address(r.Id), FoodRecord.Title(r), row.AgentCodename, purpose ?? since,
-            // the full words stand on the stage
             new LevelView($"{(granted.Length > 0 ? (r.FoodApproved ?? 0) + (r.DrinkApproved ?? 0) : r.FoodRequested + r.DrinkRequested)} Stück", 0, 0), FoodRequestStatusDisplay.Name(r.Status), FoodRequestStatusDisplay.IsOpen(r.Status),
             order == OpenFirst ? Group(r.Status) : null, FoodRecord.Picture(r),
             new PreviewView(reason, purpose is null ? null : NumberWords.Start(since), [("Angefordert", Asked(row)), ("Genehmigt", granted)]))

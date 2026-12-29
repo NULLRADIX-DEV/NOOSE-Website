@@ -1,5 +1,3 @@
-@* The records of the net by name: the way in by keyboard. Pointing at one lights it in the picture, a click opens its preview. *@
-
 @if (Nodes.Count > 0)
 {
     <ul class="eintraege" aria-label="Akten im Bild">
@@ -50,7 +48,6 @@
 
     protected override void OnParametersSet()
     {
-        // a record picked in the picture turns the page to its name
         if (Chosen != _shown)
         {
             _shown = Chosen;

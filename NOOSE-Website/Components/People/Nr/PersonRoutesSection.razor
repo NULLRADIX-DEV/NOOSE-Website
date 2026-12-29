@@ -1,4 +1,3 @@
-@* "Routen": the routes a person takes part in; the map shows the stations of the route pointed at. *@
 @inject IDrugRouteService RouteService
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
@@ -31,7 +30,6 @@
         var entries = new List<EntryView>();
         foreach (var route in await RouteService.GetForPersonAsync(PersonId, scope))
         {
-            // the service trims the stations to what the viewer may see
             var stations = await RouteService.GetStationsAsync(route.Id, scope);
             var pins = stations.Select(s => MapPlaces.Find(s.Location)).OfType<MapPin>().Distinct()
                 .Take(PersonEntries.DrawnLimit).ToList();

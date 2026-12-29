@@ -1,4 +1,3 @@
-@* Discord role sync: which role belongs to what, a dry run, and who could not be synced. *@
 @inherits SettingsSection
 @inject IDiscordRoleSyncService RoleSync
 
@@ -150,7 +149,7 @@
         _enabled = settings.Enabled;
         _guildId = _savedGuildId = settings.GuildId;
         _entries = BuildEntries(settings.Mapping);
-        // @everyone has the guild's id and can't be handed out
+        // skips @everyone
         _roleItems = roles?.Roles.Where(r => r.Id != settings.GuildId)
             .OrderByDescending(r => r.Position).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList() ?? [];
     }
@@ -169,7 +168,7 @@
 
     private Task PickAsync(Entry entry)
     {
-        // a role the bot may not give stays only where it already is
+        // keeps assigned roles
         var choices = _roles is null ? null : _roleItems.Where(r => MayAssign(r) || entry.Ids.Contains(r.Id)).Select(r => (r.Id, r.Name))
             .Concat(entry.Ids.Where(id => _roleItems.All(r => r.Id != id)).Select(id => (id, UnknownRole(id)))).ToList();
         return DiscordRoleSheet.ShowAsync(DialogService, $"{entry.Group}: {entry.Label}", entry.Help, choices, entry.Ids, ids =>

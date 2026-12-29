@@ -23,7 +23,7 @@ public static class DrugRouteCategoryRules
         {
             throw new InvalidOperationException($"Ein Kategoriename darf höchstens {MaxNameLength} Zeichen haben.");
         }
-        // the heading of the others
+        // reserved heading
         if (string.Equals(text, NoCategory, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"„{NoCategory}“ steht schon für Routen ohne Kategorie.");

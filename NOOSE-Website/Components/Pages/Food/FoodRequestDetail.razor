@@ -79,13 +79,10 @@ else
     private FoodRequest? _request;
     private string _codename = string.Empty;
     private FoodRights _rights = new(false, false, false, false, false);
-    // the requester's week; deciders only
     private FoodLimitStatus? _limit;
-    // stock per evidence item; only while an issue is possible
     private IReadOnlyDictionary<string, int>? _stock;
     private bool _mayOpenEvidence;
     private string? _entryNumber;
-    // reason, overrun and note with their names
     private IReadOnlyList<IReadOnlyList<MentionSegment>>? _texts;
     private IReadOnlyList<TimelineEntry>? _timeline;
     private string? _loadedId;
@@ -109,7 +106,6 @@ else
             <ReasonText Text="@written.OverrunReason" Segments="_texts?[1]" Label="Warum über dem Limit" />
             <ReasonText Text="@written.DecisionNote" Segments="_texts?[2]" Label="Zur Entscheidung" />
         }
-        // why the main button does nothing yet
         if (_request is { } request && Step == RequestStep.Fulfil && _stock is not null && FoodRecord.IssueProblem(request, _stock) is { } problem)
         {
             <p class="lead">@problem</p>
@@ -228,7 +224,7 @@ else
         };
         if (_rights.Decide)
         {
-            // an orphaned request has no requester left, so there is no limit to fold
+            // requester may vanish
             parts.Add(RecordPart.Of(c => loaded.AgentId is { } agent ? Limits.GetStatusAsync(agent, c) : Task.FromResult(FoodLimitStatus.Empty),
                 limit => _limit = limit));
         }

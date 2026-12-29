@@ -130,7 +130,6 @@ public static class MoneyInsights
         ]);
     }
 
-    // the rate is measured by what was decided
     private static string Rejected(int rejected, int decided) => (rejected, decided) switch
     {
         (_, 0) => "Entschieden ist noch nichts.",

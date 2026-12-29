@@ -12,7 +12,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Personnel;
 
-/// <summary>What the overview of a personnel file has loaded; null is still loading or not this viewer's business.</summary>
+/// <summary>Loaded overview of a personnel file; null means loading or not for this viewer.</summary>
 public sealed record StaffRecordData
 {
     public static StaffRecordData Loading { get; } = new();
@@ -88,7 +88,6 @@ public static class StaffRecord
         }
         var name = StaffWords.Name(agent);
         var record = StaffPages.File(agent.Id);
-        // supervision has neither budget nor quota
         var supply = access.Supply && !agent.IsTeamLead;
         (bool Open, string Slug, string Name, string Group, string Question)[] all =
         [
@@ -182,7 +181,7 @@ public static class StaffRecord
             new("Abteilung", agent.PartnerAgency is null ? StaffWords.Unit(agent) : null),
             new("Administration Division", agent.IsHRB ? "Gehört dazu" : null),
             new("Rechte", agent.IsAdmin ? "Admin" : null),
-            // the account name sits with the real name
+            // reveals real name
             new("Discord", realNames.MaySee(agent) ? agent.DiscordUsername : null),
             new("Erste Schritte", access.Staffing && data.FirstSteps.Total > 0 ? $"{data.FirstSteps.Done} von {data.FirstSteps.Total}" : null, Href: link),
         }.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
@@ -191,8 +190,6 @@ public static class StaffRecord
     public static FileView View(Agent agent, StaffAccess access, RealNameScope realNames, StaffRecordData data, DateTime nowUtc)
         => new(StaffWords.Picture(agent), agent.PartnerAgency is null ? "Personalakte" : "Partnerakte", Sentence(agent, nowUtc),
             Facts(agent, access, realNames, data));
-
-    // ---------- what is due ----------
 
     public static bool Overdue(IReadOnlyList<AgentEvaluation> evaluations, DateTime now)
         => evaluations.Count == 0 || now - evaluations.Max(e => e.EntryDate) > EvaluationRules.UsualInterval;
@@ -229,7 +226,6 @@ public static class StaffRecord
         return access.Own && rights.ServiceId ? StaffStep.ServiceId : rights.Propose ? StaffStep.Propose : StaffStep.None;
     }
 
-    // the last days count as the end
     private static bool Ends(ProbationView probation, DateTime nowUtc) => probation.EndsAt.AddDays(-ProbationRules.ReminderLeadDays) <= nowUtc;
 
     /// <summary>What waits in this file; an evaluation only for who may read it.</summary>
@@ -283,7 +279,6 @@ public static class StaffRecord
             new("ehrungen", "Ehrungen", "Wofür gab es eine Ehrung?", Scenes.Scenes.Figure("schild"), loaded
                     ? awards.Take(OverviewTopics.RowLimit).Select(a => new EntryView(a.DecorationName, StaffRows.Date(a.AwardedOn), a.AwardedByName, a.Citation, Scene: Scenes.Scenes.Figure("schild")) { Agents = NamedAgent.Of(a.AwardedById, a.AwardedByName) }).ToList()
                     : null, "Noch keine Ehrung.", Way(Awards)),
-            // the facts that have no room on top
             new("stand", "Eckdaten", "Wer ist das?", StaffWords.Picture(agent), loaded ? [] : null, string.Empty, []),
         ];
     }

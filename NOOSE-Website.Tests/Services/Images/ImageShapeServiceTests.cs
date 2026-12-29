@@ -65,7 +65,6 @@ public sealed class ImageShapeServiceTests
         Assert.Equal(2, sheet.Count);
         Assert.True(shapes[0].Width > shapes[0].Height * 5);
         Assert.Equal(shapes[1].Width, shapes[1].Height);
-        // the middle of the disc is where it belongs
         var (_, width, height, light) = shapes[1];
         Assert.NotEqual(0, light[height / 2 * width + width / 2]);
         Assert.Equal(0, light[0]);
@@ -95,7 +94,6 @@ public sealed class ImageShapeServiceTests
         Assert.NotEqual(before.Tag, after.Tag);
         Assert.NotEqual(Read(before.Packed)[0].Height, Read(after.Packed)[0].Height);
 
-        // what nobody asks for any more is forgotten
         await SheetAsync(("a", "old.png"));
         Assert.Equal(["old.png", "new.png", "old.png"], _opened);
     }
@@ -157,7 +155,7 @@ public sealed class ImageShapeServiceTests
         var sheet = await SheetAsync(Enumerable.Range(0, 60).Select(i => ($"{i:000}", $"{i}.png")).ToArray());
 
         Assert.Equal(60, sheet.Count);
-        // 456 of them stay below 400 KB
+        // 456 under 400KB
         Assert.True(sheet.Packed.Length / 60 < 400_000 / 456, $"{sheet.Packed.Length / 60} Bytes je Form");
     }
 }

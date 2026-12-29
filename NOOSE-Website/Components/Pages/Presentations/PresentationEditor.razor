@@ -77,7 +77,7 @@ else
         </SectionPage>
     }
 
-    @* stays alive behind the other pages: the open slide keeps what is typed *@
+    @* keeps typed text *@
     <div class="ganzseite folienwerk" hidden="@(!slides)">
         <PageBar Title="@_view.Presentation.Title">
             <MoreMenu Down="true" Title="Folie hinzufügen">
@@ -225,7 +225,6 @@ else
             PageNumber = _selected.PageNumber,
         };
 
-    // the layout may be a new one that is not saved yet
     private int? PreviewChapter(int index) => _slideInput.Layout != SlideLayout.Section
         ? null
         : _slides.Take(index).Count(s => s.Layout == SlideLayout.Section) + 1;

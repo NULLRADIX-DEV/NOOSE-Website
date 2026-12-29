@@ -60,7 +60,6 @@ public sealed class PersonListInsightServiceTests
             configure?.Invoke(p);
         });
 
-    // p1 carries everything, p2 is classified, p3 is flown, p4 archived
     private static async Task SeedAsync(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();
@@ -160,7 +159,6 @@ public sealed class PersonListInsightServiceTests
         Assert.Null(shared.Value.Keeper);
         Assert.Null(shared.Value.KeeperId);
         Assert.Null(shared.Value.Urgent);
-        // faction and sighting are not released
         Assert.Null(shared.Value.Group);
         Assert.DoesNotContain("gesehen", shared.Value.Seen);
     }
@@ -217,7 +215,6 @@ public sealed class PersonListInsightServiceTests
 
         Assert.Equal(50, rows.Count);
         Assert.Equal(one, counter.Commands);
-        // people, affiliations (3), sightings, orders, follow-ups
         Assert.Equal(7, counter.Commands);
     }
 }

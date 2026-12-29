@@ -50,7 +50,7 @@ else
         await LoadAsync();
         if (_mayWrite)
         {
-            // the picker must offer only taskforces this editor may see, the same set the gate reads
+            // visible taskforces only
             _taskforces = await TaskforceService.GetListAsync(_user.MayAllTaskforcesSee(), _user.GetAgentId());
         }
         _kind = new MemoryListKind<RadioLine, RadioListFilter>
@@ -72,7 +72,7 @@ else
         };
     }
 
-    // a search hit and an audit line both land on this route, and the instance is kept between them
+    // instance is reused
     protected override void OnParametersSet() => _pointed = QueryState.Read(Nav, "kanal");
 
     private async Task LoadAsync() => _lines = RadioRows.Lines(await RadioService.GetPlanAsync(_user));

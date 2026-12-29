@@ -1,5 +1,3 @@
-@* Create or edit one personal text snippet; hands the input back to the section. *@
-
 <FormSheet Title="@(Name is null ? "Welcher Satz kommt oft vor?" : "Was soll anders werden?")" Verb="Speichern" Save="SaveAsync"
            Dirty="@(_name != (Name ?? string.Empty) || _text != (Text ?? string.Empty))">
     <label class="zeig" for="tb-name">Name</label>

@@ -53,7 +53,6 @@ public static class Scenes
         "schluessel", "stift", "gruppe", "korb", "tuer", "schild", "maske", "glocke", "haken", "schloss", "zahnrad", "knoten",
     };
 
-    // drawn as a "ding"
     private static readonly HashSet<string> Things = new(StringComparer.Ordinal) { "telefon", "wagen", "waffe" };
 
     /// <summary>Head in profile; the question mark when the look says too little.</summary>
@@ -97,7 +96,7 @@ public static class Scenes
     }
 
     /// <summary>The same sheet beside a text of the page (<c>data-mitlesen</c>); it shows the passage being read or written.</summary>
-    /// <remarks>The browser takes the words from the page, so the sheet never says more than the text beside it.</remarks>
+    /// <remarks>The browser takes the words from the page, so the sheet never says more than the text.</remarks>
     public static Scene Follow(string kind, string title, string? meta = null)
     {
         var sheet = Paper(kind, title, meta, null, false, null);
@@ -129,7 +128,6 @@ public static class Scenes
 
     /// <summary>One head per ten members, at most nine; three when the number is unknown.</summary>
     public static Scene Group(int? members)
-        // a single head would read as a person
         => new("gruppe", Data(("heads", members is { } count ? Math.Clamp((count + 9) / 10, count > 1 ? 2 : 1, 9) : 3)));
 
     /// <summary>Contacts around the record.</summary>
@@ -209,7 +207,6 @@ public static class Scenes
     private static Dictionary<string, object?> Data(params (string Key, object? Value)[] entries)
         => entries.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
 
-    // cut at a word
     private static string? Cut(string? text, int limit)
     {
         if (string.IsNullOrWhiteSpace(text))

@@ -3,7 +3,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Nr;
 
-/// <summary>Tells a stored midnight from a time nobody entered, and turns fields into instants and back in Berlin time.</summary>
+/// <summary>Turns fields into instants in Berlin time and tells midnight from no time entered.</summary>
 public static class KnownTime
 {
     private const string DayField = "yyyy-MM-dd";
@@ -21,7 +21,7 @@ public static class KnownTime
     public static string Field(DateTime utc, bool hasTime)
         => MeetingTime.Local(utc).ToString(hasTime ? MomentField : DayField, CultureInfo.InvariantCulture);
 
-    /// <summary>What a WhenInput says; an untouched field keeps the stored instant, also in the doubled hour of autumn.</summary>
+    /// <summary>Reads a WhenInput; an untouched field keeps the stored instant, even in autumn's doubled hour.</summary>
     public static (DateTime Utc, bool HasTime)? Read(string? field, DateTime? stored = null)
     {
         if (!DateTime.TryParseExact(field, [MomentField, DayField], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))

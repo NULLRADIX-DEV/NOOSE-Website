@@ -1,4 +1,3 @@
-@* One cash account: how much is in it, and what came and went, day by day. *@
 @using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Navigation.Shell
 @inject IKassenService Kasse
@@ -64,7 +63,6 @@
 
     private IReadOnlyList<KassenKontoSummary> _summaries = [];
     private IReadOnlyList<KassenBuchungDisplay>? _ledger;
-    // templates this agent may book: everyone deposits, Senior Special Agent upward pays out
     private IReadOnlyList<KassenBuchungVorlage> _templates = [];
     private IReadOnlyList<(string Id, string Name)> _bookers = [];
     private string? _booker;
@@ -83,7 +81,6 @@
         _summaries = await Kasse.GetSummariesAsync();
         var ledger = await Kasse.GetLedgerAsync(Account);
         _bookers = CashWords.Bookers(ledger);
-        // drop a choice that no row carries any more
         if (_booker is not null && _bookers.All(b => b.Id != _booker))
         {
             _booker = null;

@@ -37,7 +37,7 @@ else if (_ready && _detail is { } ticket)
                 }
             </Body>
             <Below Context="line">
-                @* addressed by case number and position: the outward record carries no row id *@
+                @* no row id *@
                 <a href="@($"/dateien/tickets/az/{ticket.CaseNumber}/{line.Id}?inline=true")" target="_blank" rel="noopener noreferrer">@(Message(ticket, line)?.AttachmentName ?? "Anhang")</a>
             </Below>
         </Talk>
@@ -59,7 +59,7 @@ else if (_ready && _detail is { } ticket)
         }
         else
         {
-            @* the real reason: one collapsed flag told a blocked account its OPEN ticket was closed *@
+            @* name real reason *@
             <div class="antwortfeld">
                 <p class="lead muted">@(ticket.IsBlocked
                     ? "Dieses Konto ist für Einreichungen gesperrt. Antworten ist derzeit nicht möglich."
@@ -81,8 +81,6 @@ else if (_ready)
         {
             <EntryList Items="_rows.Select(CitizenRows.Ticket).ToList()" Empty="Sie haben noch kein Ticket eröffnet." />
         }
-        @* a citizen has a name by the time they get here; every other account may not, and the desk needs one behind the
-           ticket. Without this the button led straight into an error *@
         @if (_needsIdentity && _moduleOn)
         {
             <p class="lead">Für ein Ticket brauchen wir zuerst Ihren Vor- und Nachnamen.</p>
@@ -96,7 +94,6 @@ else if (_ready)
             {
                 <button type="button" class="knopf" @onclick="OpenNewAsync">Neues Ticket</button>
             }
-            @* agents took their own questions to leadership over Discord; the same desk answers both *@
             @if (_isAgent)
             {
                 <button type="button" class="knopf zwei" @onclick="OpenInternalAsync">Internes Ticket</button>
@@ -270,7 +267,7 @@ else if (_ready)
                 else
                 {
                     _detail = await Tickets.GetOwnDetailAsync(CaseNumber, _user);
-                    // an answer arriving while the thread is open has been read
+                    // read while open
                     await Tickets.MarkCitizenReadAsync(CaseNumber, _user);
                 }
                 StateHasChanged();
@@ -284,12 +281,11 @@ else if (_ready)
 
     public void Dispose() => Broadcaster.Modified -= OnModified;
 
-    // an attachment is addressed by its position in exactly this list
+    // position is address
     private static IReadOnlyList<TalkLine> Lines(CitizenTicketDetail ticket)
         => ticket.Messages.Select((m, i) => new TalkLine($"{i}", m.FromCitizen ? "Sie" : TicketRules.AgencySender, m.FromCitizen, m.CreatedAt,
             m.IsHtml ? HtmlCleanup.PlainText(m.Text) : m.Text)
         {
-            // a line that may already have been read can be corrected; saying so costs no identity
             Mark = m.EditedAt is null ? null : "bearbeitet",
             Attached = m.HasAttachment,
         }).ToList();

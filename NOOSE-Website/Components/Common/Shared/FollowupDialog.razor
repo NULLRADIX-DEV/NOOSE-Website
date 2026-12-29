@@ -2,7 +2,7 @@
 @inject IAbsenceService AbsenceService
 
 <FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_when != _start || _note != (Note ?? string.Empty) || _agent?.Id != _known)">
-    @* the sign-offs are read for the due date, so moving it has to move them too *@
+    @* sign-offs follow date *@
     <ReminderFields Value="_when" ValueChanged="MoveAsync" Told="Notified" />
     @if (_problem is not null)
     {
@@ -30,7 +30,6 @@
             </span>
         </ItemTemplate>
     </MudAutocomplete>
-    @* a hint you lose by picking the entry is a hint nobody acted on *@
     @if (SelectedAbsenceNote() is { Length: > 0 } note)
     {
         <p class="muted" role="status">@note</p>
@@ -129,7 +128,6 @@
     {
         if (_when.DueUtc is { } due)
         {
-            // the sheet closes with the input, the caller stores it
             MudDialog.Close(DialogResult.Ok(new FollowupInput(due, _note, _agent?.Id, _when.HasTime, _when.Lead)));
         }
         else

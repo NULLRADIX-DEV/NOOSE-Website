@@ -53,7 +53,6 @@
     /// <summary>Preselected record that stays.</summary>
     [Parameter, SupplyParameterFromQuery(Name = "nach")] public string? Into { get; set; }
 
-    // whoever reaches the page passed its policy
     private static readonly IReadOnlyList<SectionLink> Pages = PeoplePages.For(leadership: true, mayMerge: true);
 
     private ClaimsPrincipal _user = new();
@@ -101,7 +100,7 @@
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
-            /* the words stay without focus */
+            /* works without focus */
         }
     }
 
@@ -133,7 +132,6 @@
         }
         if (_target is not { } target || source.Id == target.Id)
         {
-            // the sentence already says why
             _focus = () => _targetField?.FocusAsync().AsTask() ?? Task.CompletedTask;
             return;
         }

@@ -38,7 +38,6 @@ public static class InvestigationEntries
         {
             return null;
         }
-        // the names are only there for who manages
         return detail.Restrictions.TryGetValue(itemId, out var targets) && targets.Count > 0
             ? "Nur sichtbar für: " + string.Join(", ", targets.Select(t => t.Label))
             : "Nur für ausgewählte Beteiligte sichtbar";

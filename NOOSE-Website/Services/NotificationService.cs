@@ -446,7 +446,7 @@ public class NotificationService(
     }
 
     /// <summary>Channel post plus pings for who wants them now, as DM or in the channel, and as phone push.</summary>
-    /// <remarks>The caller already filtered recipients; toChannel adds channels, notice replaces the text of a DM.</remarks>
+    /// <remarks>The caller already filtered the recipients; notice replaces the text of a DM.</remarks>
     private async Task PushAsync(AppDbContext db, NotificationType type, string? href,
         IReadOnlyCollection<string> recipientIds, string? headline, string bellTitle, CancellationToken cancellationToken,
         bool toChannel = true, string? notice = null)

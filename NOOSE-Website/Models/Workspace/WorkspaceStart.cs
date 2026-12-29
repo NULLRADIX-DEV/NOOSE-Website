@@ -35,6 +35,5 @@ public static class WorkspaceStart
                 Urgent: c.Urgent > 0, Scene: WorkspaceScenes.Pigeonholes(waiting.Select(w => w.Open).ToList(), i)))
             .ToList();
 
-    // the service parts its words with a dot
     private static string? Note(AdministrationOverviewCard card) => card.Note?.Replace(" · ", ", ", StringComparison.Ordinal);
 }

@@ -14,7 +14,6 @@
 <SectionPage Key="presse" Name="Presse" Heading="Was gibt es Neues?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schrift"))"
              Lead="Amtliche Mitteilungen des Federal Investigation Bureau.">
     <EntryList Items="_rows" Empty="Derzeit sind keine Pressemitteilungen veröffentlicht." />
-    @* a silent cut reads like completeness *@
     @if (_rows.Count >= PressRules.HubLimit)
     {
         <p class="fuss">Sie sehen die @PressRules.HubLimit jüngsten Mitteilungen.</p>

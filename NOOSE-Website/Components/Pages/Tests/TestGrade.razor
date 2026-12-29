@@ -142,7 +142,7 @@ else
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // shown when the filter was picked, so none vanishes while it gets its points
+    // keeps graded visible
     private IReadOnlySet<string> _kept = new HashSet<string>(StringComparer.Ordinal);
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
@@ -157,7 +157,6 @@ else
 
     private bool Own => _assignment is not null && _assignment.AgentId == _user.GetAgentId();
 
-    // points may still be given here
     private bool Grades => _canWrite && _eval is { GradedAt: null };
 
     private static IReadOnlyList<(string Key, string Label)> Filters(TestEvaluation evaluation) => TestGradingWords.Filters
@@ -185,7 +184,7 @@ else
 
     private async Task LoadAsync()
     {
-        // swapped in one go: a page that empties while it reloads would jump under the grader
+        // no scroll jump
         var id = AssignmentId;
         var assignment = await AgentTests.GetAssignmentAsync(id, _user);
         var row = assignment is null ? null : await AgentTests.GetRowAsync(id, _user);
@@ -195,7 +194,7 @@ else
             return;
         }
         (_assignment, _row, _eval) = (assignment, row, evaluation);
-        // mirrors RequireStaffingWrite, the page policy only checks access; the service also refuses an own attempt
+        // mirrors service guard
         _canWrite = _user.MayStaffingWrite() && !Own;
         _load = false;
     }
@@ -239,7 +238,6 @@ else
         await dialog.Result;
     }
 
-    // the broadcast of a write reloads the page
     private async Task RunAsync(Func<Task> action)
     {
         _busy = true;

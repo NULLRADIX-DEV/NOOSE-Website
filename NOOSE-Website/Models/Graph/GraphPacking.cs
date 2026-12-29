@@ -1,16 +1,14 @@
 namespace NOOSE_Website.Models.Graph;
 
 /// <summary>Places the islands: friends side by side, a belt of water around each, loose ones along the outside.</summary>
-/// <remarks>The room between two is checked at the end and the whole picture grows if any is too close, so the belt always holds.</remarks>
+/// <remarks>The gaps are checked at the end; the whole picture grows if any is too small.</remarks>
 internal sealed class GraphPacking
 {
-    // around records between islands
     private const double Gap = 36;
 
-    // places are rounded later
+    // rounded later
     private const double Slack = 4;
 
-    // loose ones above this lie inland
     private const int LargeLoose = 24;
 
     private const int Rounds = 160;
@@ -99,16 +97,13 @@ internal sealed class GraphPacking
             return p.Radius + q.Radius + Gap;
         }
         var water = Math.Max(GraphLayout.Belt, wide.GetValueOrDefault((Math.Min(a, b), Math.Max(a, b))));
-        // nobody nearer to a strange middle
         return Math.Max(p.Radius + q.Radius + water, 2 * Math.Max(p.Core, q.Core) + 24);
     }
 
     private double Room(int a, int b) => _room[a * _blocks.Count + b];
 
-    // a little wider than high
     private static double Length(double x, double y) => Math.Sqrt(x * x + y * y * 1.4);
 
-    // the largest first, then always who has most friends there
     private void Start()
     {
         var left = _main.Where(k => k < _islands).ToHashSet();
@@ -140,7 +135,6 @@ internal sealed class GraphPacking
         }
     }
 
-    // the free place with the shortest threads
     private (double X, double Y)? Beside(int k, List<int> neighbours, List<int> standing)
     {
         (double X, double Y)? found = null;
@@ -177,7 +171,6 @@ internal sealed class GraphPacking
 
     private static double Far(double dx, double dy) => Math.Sqrt(dx * dx + dy * dy);
 
-    // halfway between the shores
     private (double X, double Y) Middle(int k)
     {
         var homes = _blocks[k].Homes;
@@ -234,7 +227,6 @@ internal sealed class GraphPacking
         }
     }
 
-    // the smaller one gives way
     private void Push(int times)
     {
         for (var time = 0; time < times; time++)
@@ -258,7 +250,6 @@ internal sealed class GraphPacking
                     }
                     if (far < 0.5)
                     {
-                        // two on one spot
                         (dx, dy) = (0.5 + b % 5 * 0.1, 0.3 + a % 3 * 0.1);
                         far = Far(dx, dy);
                     }
@@ -278,7 +269,6 @@ internal sealed class GraphPacking
         }
     }
 
-    // what is still too close grows apart as a whole
     private void Part()
     {
         Push(400);
@@ -300,7 +290,6 @@ internal sealed class GraphPacking
         }
     }
 
-    // the nearest free place, looked for from outside
     private void Outside()
     {
         var standing = _main.ToList();

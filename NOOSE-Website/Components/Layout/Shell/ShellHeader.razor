@@ -1,4 +1,3 @@
-@* The two header rows: areas on top, their pages below; search, notifications and the account on the right. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Navigation.Shell
@@ -39,7 +38,6 @@
             </Authorized>
         </AuthorizeView>
     </div>
-    @* part of the header: its height moves the whole frame down, so nothing is covered *@
     <EmergencyAlarmBanner />
 </header>
 
@@ -74,7 +72,6 @@
         {
             var before = (_state.Path, _state.Opened);
             _state.Navigate(Nav.ToBaseRelativePath(e.Location));
-            // query-only changes draw nothing
             if (before != (_state.Path, _state.Opened))
             {
                 StateHasChanged();
@@ -97,7 +94,6 @@
         {
             return Badges.Count(entry, Viewer.Allowed);
         }
-        // the open area shows its own counts
         return tab.Opens is { } area && !tab.Selected
             ? Viewer.Entries(area).Sum(e => Badges.Count(e, Viewer.Allowed))
             : 0;
@@ -118,7 +114,6 @@
         var count = CountOf(tab);
         if (tab.Opens is { } area)
         {
-            // a link until the circuit runs
             if (!RendererInfo.IsInteractive && NavAreaCatalog.HubRoute(area) is { } hub)
             {
                 <a href="@hub" class="@css">@Label(tab, count)</a>
@@ -131,7 +126,6 @@
         }
         else
         {
-            // stays marked while another area is open
             var here = tab.Selected || (row == 1 && tab.Entry?.Key == _state.CurrentKey);
             <a href="@tab.Href" class="@css" aria-current="@(here ? "page" : null)">@Label(tab, count)</a>
         }

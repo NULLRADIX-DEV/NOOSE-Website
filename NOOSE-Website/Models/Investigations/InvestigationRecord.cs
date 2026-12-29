@@ -6,7 +6,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Investigations;
 
-/// <summary>Overview, side list counts and search of an investigation record; everything comes from the returned detail.</summary>
+/// <summary>Overview, counts and search of an investigation, only from the returned detail.</summary>
 public static class InvestigationRecord
 {
     /// <summary>Most overdue tasks under "Jetzt wichtig".</summary>
@@ -14,7 +14,6 @@ public static class InvestigationRecord
 
     private const int FactText = 120;
 
-    // long texts are searched further than a list shows them
     private const int SearchText = 4000;
 
     public static string Figure(InvestigationKind kind) => kind == InvestigationKind.Infiltration ? "maske" : "lupe";
@@ -36,7 +35,7 @@ public static class InvestigationRecord
             InvestigationStatus.Closed => $"{subject} ist abgeschlossen",
             _ => $"{subject} läuft",
         };
-        // the list is empty without the right on the people
+        // empty without rights
         var accused = detail.People.Where(p => p.Role.Contains("Beschuldigt", StringComparison.OrdinalIgnoreCase))
             .Select(p => p.Name).Take(3).ToList();
         var against = accused.Count switch
@@ -193,7 +192,6 @@ public static class InvestigationRecord
             (InvestigationTabs.People, detail.People.Count),
             (InvestigationTabs.Evidence, detail.Evidence.Count),
             (InvestigationTabs.Interrogations, detail.Interrogations.Count),
-            // what is still to do
             (InvestigationTabs.Tasks, detail.Tasks.Count(t => !t.Done)),
             (InvestigationTabs.Notes, detail.Notes.Count),
             (InvestigationTabs.Participants, detail.Participants.Count),
@@ -230,7 +228,7 @@ public static class InvestigationRecord
                 .Select((e, i) => e with { More = InvestigationEntries.Text(detail.Notes[i].Text, SearchText) }).ToList(),
             [InvestigationTabs.Participants] = InvestigationEntries.Participants(detail),
         };
-        // a section the viewer does not get is never searched
+        // never search hidden
         return links.Where(l => sections.ContainsKey(l.Slug))
             .Select(l => new SectionEntries(l, sections[l.Slug]))
             .ToList();

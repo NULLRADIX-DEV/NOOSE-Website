@@ -1,4 +1,3 @@
-@* Who had to go, with the reason; only for who may read the leadership parts of personnel files. *@
 @using NOOSE_Website.Navigation.Shell
 @inject IMentionService Mentions
 
@@ -16,7 +15,6 @@
     [Parameter] public RealNameScope RealNames { get; set; }
 
     private MemoryListKind<Agent, DismissedFilter> _kind = default!;
-    // reasons of the rows shown so far
     private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
 
     protected override void OnInitialized() => _kind = new MemoryListKind<Agent, DismissedFilter>

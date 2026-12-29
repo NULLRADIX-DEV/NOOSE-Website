@@ -1,5 +1,3 @@
-@* Codename, real name and badge number of one's own account. *@
-
 <FormSheet Title="@(Formal ? "Wie heißen Sie?" : "Wie heißt du?")" Hint="@Hint" Verb="@(AtOnce ? "Speichern" : "Zur Freigabe einreichen")" Save="SaveAsync"
            Dirty="@(_codename != Codename || _realName != (RealName ?? string.Empty) || _badge != (Badge ?? string.Empty))">
     <label class="zeig" for="sd-codename">Codename</label>

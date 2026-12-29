@@ -1,4 +1,3 @@
-@* Requests for another rank; deciding follows PromotionRules. *@
 @inject IPersonnelFileService PersonnelFileService
 @inject IAgentManagementService AgentService
 @inject IDialogService DialogService
@@ -62,7 +61,7 @@
     private string? _block;
     private bool _busy;
 
-    // a FIB rank cannot be granted to a partner account or to someone who left
+    // active agents only
     private bool MayRequest => AgentSelection.IsSelectable(Agent);
 
     private Scene Scene => _requests is { Count: > 0 } ? Ladder(_requests[0]) : StaffWords.Picture(Agent);
@@ -78,7 +77,6 @@
         _history = await PersonnelFileService.GetRankHistoryAsync(Agent.Id);
         _block = (await PersonnelFileService.GetPromotionBlocksAsync([Agent.Id], User)).GetValueOrDefault(Agent.Id);
         _requests = await PersonnelFileService.GetPromotionRequestsAsync(Agent.Id);
-        // what waits for a decision is read first
         _open.UnionWith(_requests.Where(r => r.Status == PromotionStatus.Requested).Select(r => r.Id));
     }
 

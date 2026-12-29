@@ -47,7 +47,6 @@
 @code {
     private IReadOnlyList<PublicLawBook> _books = Array.Empty<PublicLawBook>();
 
-    // the published paragraphs of a book, as its first page
     private static Scene Sheet(PublicLawBook book)
         => PublicScenes.Page("Gesetz", book.Name, book.Title, string.Join(", ", book.Entries.Take(12).Select(e => $"{e.Paragraph} {e.Title}".Trim())));
 

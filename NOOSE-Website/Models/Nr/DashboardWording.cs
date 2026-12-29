@@ -17,7 +17,6 @@ public static class DashboardWording
     public static string Percent(int n, int of)
         => $"{(of == 0 ? 0 : (int)Math.Round(100.0 * n / of, MidpointRounding.AwayFromZero))}\u00a0%";
 
-    // two words stay on one line
     public static string Greeting(int hour) => hour switch
     {
         < 5 => "Noch\u00a0wach",

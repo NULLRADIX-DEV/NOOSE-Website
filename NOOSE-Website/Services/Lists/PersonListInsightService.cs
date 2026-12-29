@@ -48,7 +48,7 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         }
 
         var found = rows.Select(r => r.Id).ToList();
-        // partners: sections of the record their unit does not show stay out of the row as well
+        // partner tab gate
         var tabs = scope.PartnerAgency is { } partner
             ? await partnerPolicy.GetVisibleTabsManyAsync(partner, scope.MeId, nameof(Person), found, cancellationToken)
             : null;
@@ -98,7 +98,7 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var preset in PersonListPresets.For(scope.IsPartner))
         {
-            // the list's own query, so number and rows agree
+            // matches the list
             var query = preset.Filter.Query(PersonListOrders.FirstRequest(), scope.MeId);
             counts[preset.Key] = await PersonService.ListQuery(db, query, scope, cutoffs, now).CountAsync(cancellationToken);
         }
@@ -132,7 +132,7 @@ public class PersonListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         ViewerScope scope, DateTime now, CancellationToken cancellationToken)
     {
         var soon = now + UrgencyRules.WarrantSoon;
-        // orders of an investigation have a finer gate, so they stay out
+        // finer gate there
         var orders = await db.Warrants.AsNoTracking().OnlyVisible(db, scope)
             .Where(w => ids.Contains(w.PersonId) && w.InvestigationId == null && w.Status == WarrantStatus.Signed
                 && w.ValidUntil != null && w.ValidUntil > now && w.ValidUntil <= soon)

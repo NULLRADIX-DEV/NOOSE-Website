@@ -168,7 +168,7 @@ public static class WaitingDesk
         var agent = stock.Agents.GetValueOrDefault(request.AgentId);
         var target = RankDisplay.Name(request.TargetRank);
         var down = PromotionRules.IsDemotion(agent?.Rank, request.TargetRank);
-        // the coarse gate names another floor than the fine one
+        // two different floors
         var closed = !(user.MayWrite() && user.MayPromotionDecide()) ? "Darüber entscheidet erst ein Deputy Section Chief oder ein Admin."
             : !PromotionRules.MayDecide(standing, agent, request.TargetRank) ? "Darüber entscheidet erst ein Assistant Director." : null;
         return new WaitingItem(WaitingKind.Promotion, request.Id, StaffWords.Name(agent?.Codename ?? "Agent"), request.CreatedAt,

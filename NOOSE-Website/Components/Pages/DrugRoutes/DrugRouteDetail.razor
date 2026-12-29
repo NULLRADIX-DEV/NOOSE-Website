@@ -24,7 +24,6 @@
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // only who may write picks one
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
@@ -68,7 +67,6 @@
     public IEnumerable<RecordPart> Parts(string id, ViewerScope scope, IReadOnlyList<SectionLink> links, RouteRecordData data)
     {
         yield return RecordPart.Of(c => RouteService.GetBodyAsync(id, scope, c), ApplyBody);
-        // the picture is drawn from them
         if (links.Any(l => l.Slug == RouteSections.Stations))
         {
             yield return RecordPart.Of(c => RouteService.GetStationsAsync(id, scope, c), stations => data.Stations = stations);
@@ -179,7 +177,7 @@
         var picture = Picture(record, links, data);
         return new Dictionary<string, int?>(StringComparer.Ordinal)
         {
-            // partners never learn the numbers
+            // partners: no numbers
             [RouteSections.Stations] = links.Any(l => l.Slug == RouteSections.Activity) ? picture.Stations?.Count : null,
             [RouteSections.People] = links.Any(l => l.Slug == RouteSections.Activity) ? picture.People?.Count : null,
             [RouteSections.Links] = picture.Links?.Count + (data.Investigations?.Count ?? 0),
@@ -290,7 +288,6 @@
             Optional: false, WritersOnly: true),
         new(DrugRouteField.Category, DrugRouteFieldDisplay.Label(DrugRouteField.Category), picture.Category, _choices),
         new(DrugRouteField.Substance, DrugRouteFieldDisplay.Label(DrugRouteField.Substance), record.Substance),
-        // the faction is picked in the editor
         new(null, DrugRouteFieldDisplay.Label(DrugRouteField.Faction), picture.FactionWord),
     ];
 
@@ -301,7 +298,6 @@
         new(DrugRouteField.Remarks, _body.Remarks),
     ];
 
-    // long texts live apart from the head
     private string? Of(DrugRoute record, DrugRouteField field)
     {
         var input = DrugRouteInput.From(record);

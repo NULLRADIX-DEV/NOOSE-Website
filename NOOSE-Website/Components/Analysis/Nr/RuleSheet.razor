@@ -1,4 +1,3 @@
-@* A rule in three steps: what is watched, when it strikes, who is told. Everything left empty restricts nothing. *@
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.CounterIntel
 @inject ICounterIntelRuleService RuleService
@@ -122,7 +121,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> SeverityChoices = CounterIntelSeverityDisplay.All.Select(s => ($"{s}", CounterIntelSeverityDisplay.Name(s))).ToList();
     private static readonly IReadOnlyList<(string Key, string Label)> DayChoices = RuleWords.Weekdays.Select(d => ($"{d}", RuleWords.DayName(d))).ToList();
 
-    // these labels may be renamed at runtime
+    // renamable at runtime
     private static IReadOnlyList<(string Key, string Label)> RankChoices => Enum.GetValues<Rank>().Select(r => ($"{r}", RankDisplay.Name(r))).ToList();
 
     private static IReadOnlyList<(string Key, string Label)> LevelChoices => ClassificationDisplay.All.Select(c => ($"{c}", ClassificationDisplay.Name(c))).ToList();
@@ -159,7 +158,7 @@
         if (Existing is { } rule)
         {
             (_name, _about, _severity, _active, _notify, _order) = (rule.Name, rule.Description ?? string.Empty, rule.Severity, rule.IsActive, rule.Notify, rule.Order);
-            // a copy, so cancelling leaves the loaded rule alone
+            // cancel keeps original
             _rule = rule.Definition.Clone();
         }
         _start = Snapshot();
@@ -204,7 +203,6 @@
             _rule.EntityIds.Add(record.Id);
             _records.Add(record);
         }
-        // an empty field for the next one
         _record = null;
         _recordRound++;
     }
@@ -244,7 +242,6 @@
         catch (InvalidOperationException ex)
         {
             _error = ex.Message;
-            // the name stands on the last step
             _step = string.IsNullOrWhiteSpace(_name) ? Steps.Length - 1 : _step;
             return Task.FromResult(false);
         }

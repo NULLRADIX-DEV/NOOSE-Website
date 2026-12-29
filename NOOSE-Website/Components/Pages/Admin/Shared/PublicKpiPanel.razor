@@ -1,12 +1,9 @@
-@* What the public site brings in: tips, rewards, tickets, views. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicKpiService Kpi
 @inject ILogger<PublicKpiPanel> Log
 
-@* No AuthorizeView wrapper: /einstellungen already runs on Policies.LeadershipPage and the service guard is its
-   exact twin, so a second gate here would only be a second place to get it wrong.
-   Money is in GTA dollars, which /kasse already shows every agent; the AI-owner rule is about FIBI API cost. *@
+@* no second gate *@
 <SettingsFrame Of="this" Slug="oeffentliche-kennzahlen" Heading="Was bringt die öffentliche Seite?" Lead="@Sentence" Help="About" HelpTitle="Wie wird gezählt?"
                Scene="@SettingsScenes.Desk(_report is null ? [0] : [_report.Tips.CaptureShare, _report.Rewards.RewardedShare], [])">
     <ChoiceChips Label="Zeitraum" Choices="Spans" Value="@($"{_days}")" ValueChanged="PickAsync" />
@@ -72,7 +69,7 @@
                 yield return ("Höchstens", views.P90.ToString("N0"), "Für 9 von 10 Ausschreibungen.");
                 break;
             case "aufrufe":
-                // the fail-closed path: null must not read as "nobody looked" the day the gate widens
+                // null isn't zero
                 yield return ("Aufrufe", "Verborgen", "Die Zahlen sieht, wer die Ausschreibungen führt: Senior Special Agent aufwärts und die Aufsicht.");
                 break;
             default:
@@ -92,8 +89,7 @@
 
     protected override async Task ReadAsync()
     {
-        // a request token, because the period can start a second load while the first is still running:
-        // the slower answer must not land last under the other label
+        // drop stale answers
         var token = ++_request;
         try
         {
@@ -105,7 +101,6 @@
         }
         catch (Exception ex) when (token == _request)
         {
-            // logged, not only shown: a snackbar disappears and the stack is the only thing that names the fault
             Log.LogError(ex, "Public KPI panel failed to load ({Days} days)", _days);
             throw;
         }

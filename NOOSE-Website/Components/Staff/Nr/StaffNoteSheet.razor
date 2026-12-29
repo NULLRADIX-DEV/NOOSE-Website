@@ -1,4 +1,3 @@
-@* A new note on a personnel file: what kind and who, then the text. *@
 @inject IPersonnelFileService PersonnelFileService
 @inject IPersonnelTemplateService PersonnelTemplateService
 @inject IPlaceholderService Placeholder
@@ -7,7 +6,7 @@
 <FormSheet Title="Was gehört in die Akte?" Hint="Der Vermerk wird auf Discord bekanntgegeben und pingt den Agenten."
            Verb="@(_step == 1 ? "Weiter" : "Eintragen")" Save="SaveAsync" Dirty="@(!string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_html)))" Class="noose-dialog-lang">
     <SheetSteps Names="Steps" @bind-Step="_step" />
-    @* hidden steps stay alive: the draft keeps listening *@
+    @* draft keeps listening *@
     <div hidden="@(_step != 1)">
         <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKindAsync" />
         <label class="zeig" for="v-art">Eigene Bezeichnung (optional)</label>
@@ -86,7 +85,7 @@
         {
             return;
         }
-        // {{Name}} resolves to the agent this personnel file belongs to
+        // name means owner
         _html = await Placeholder.ApplyAsync(template.ContentHtml, nameof(Agent), AgentId, (await AuthStateTask).User);
         await _editor.SetHtmlAsync(_html);
     }

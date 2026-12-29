@@ -13,7 +13,7 @@ public sealed record GraphGround(
     public static readonly GraphGround Empty = new(new Dictionary<string, GraphSpot>(), [], new Dictionary<string, int>());
 }
 
-/// <summary>Arranges a net: every faction is an island with an empty belt around it. The same net always looks the same.</summary>
+/// <summary>Arranges a net with factions as islands; the same net always looks the same.</summary>
 public static class GraphLayout
 {
     /// <summary>Least water between the shores of two islands.</summary>
@@ -22,7 +22,6 @@ public static class GraphLayout
     /// <summary>From the outermost record to the shore; the script draws the same.</summary>
     public const double Shore = 12;
 
-    // steps of a path
     private const double PathStep = 230;
     private const double PathSway = 46;
 
@@ -45,12 +44,11 @@ public static class GraphLayout
         {
             return GraphGround.Empty;
         }
-        // the order of the input does not matter
+        // input order independent
         var all = nodes.OrderByDescending(n => n.Degree).ThenBy(n => n.Id, StringComparer.Ordinal).ToList();
         var ties = GraphTies.Of(all, edges);
         var (centres, belongs) = groups ? GraphIslands.Communities(all) : GraphIslands.Factions(all, ties);
 
-        // records of the same islands stand together
         var blocks = centres.Select(c => new GraphBlock(c)).ToList();
         var between = new Dictionary<string, GraphBlock>(StringComparer.Ordinal);
         var home = new int[all.Count];
@@ -79,7 +77,6 @@ public static class GraphLayout
             rings.Lay(block, _ => null);
         }
         var (x, y) = new GraphPacking(blocks, centres.Count, ties, home).Place();
-        // now everybody faces his friends
         foreach (var block in blocks)
         {
             rings.Lay(block, i => Facing(i, ties, home, x, y));

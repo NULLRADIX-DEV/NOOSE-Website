@@ -13,7 +13,6 @@
             <span>@a.Name (@a.CaseNumber)</span>
         </ItemTemplate>
     </MudAutocomplete>
-    @* Set rank/role here to skip the org record. *@
     <label class="zeig" for="z-rolle">@(IsFaction ? "Rang (optional)" : "Rolle (optional)")</label>
     <input class="feld" id="z-rolle" autocomplete="off" @bind:get="_rankRole" @bind:set="v => _rankRole = v" @bind:event="oninput" />
     <label class="gruppe">
@@ -60,7 +59,6 @@
     {
         if (_target is not null)
         {
-            // the sheet closes with the choice, the caller stores it
             MudDialog.Close(DialogResult.Ok(new AffiliationChoice(_type, _target.Id,
                 string.IsNullOrWhiteSpace(_rankRole) ? null : _rankRole.Trim(), _isLead)));
         }

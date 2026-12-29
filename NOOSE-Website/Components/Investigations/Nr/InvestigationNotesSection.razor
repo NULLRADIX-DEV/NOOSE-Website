@@ -1,4 +1,3 @@
-@* "Notizen", newest first; everyone deletes their own, managers any. *@
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -8,7 +7,7 @@
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
     @if (MayEdit)
     {
-        @* references to entries of this or another file; no agents here, a note notifies nobody *@
+        @* notes notify nobody *@
         <MentionInput @bind-Text="_text" Label="Neue Notiz" Lines="3" MaxLength="@InvestigationService.NoteMaxLength" HelperText="@MentionInput.Hint"
                       DraftKey="@DraftKeys.In(DraftScope, "text")" MentionSource="MentionSource.InvestigationField" MentionContext="@Detail.Id" />
         <div class="taten">
@@ -68,7 +67,6 @@
 
     private string DraftScope => $"ermittlung-notiz:{Detail.Id}";
 
-    // one batch per loaded detail; a reload hands in a new instance
     protected override async Task OnParametersSetAsync()
     {
         _entries = InvestigationEntries.Notes(Detail).Select(e => e with { Href = null }).ToList();

@@ -42,7 +42,6 @@ public sealed record StaffRights(bool Personnel, bool HandOver, bool Dismiss, bo
         var self = string.Equals(user.GetAgentId(), agent.Id, StringComparison.Ordinal);
         var personnel = user.MayPersonnelWrite();
         var selectable = AgentSelection.IsSelectable(agent);
-        // self, applicants and those who already left are excluded
         var dismiss = personnel && !self && agent.Status is not (AgentStatus.Applicant or AgentStatus.Terminated);
         return new StaffRights(personnel, personnel && !self && agent.Status != AgentStatus.Applicant, dismiss,
             dismiss && agent is { Status: AgentStatus.Active, PartnerAgency: not null }, personnel && agent.Status == AgentStatus.Terminated,

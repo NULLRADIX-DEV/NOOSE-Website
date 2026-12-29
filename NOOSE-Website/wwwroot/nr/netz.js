@@ -1,17 +1,12 @@
-// The net of relations on the large stage. The page hands over records, threads and places; here they settle,
-// follow the hand and are drawn: in grains for a readable net, as plain lines and outlines for a crowded one.
-// Every faction is an island; threads between islands stay faint until one points at an end.
 const TAU = Math.PI * 2;
 const GOLDEN = 2.399963;
 const GRAINY = 150;
 const [NODE_DOTS, TIE_DOTS] = [4000, 2700];
 const [LOW, HIGH] = [0.03, 5];
-// share of the way per step
 const PULL = [0.5, 0.18];
 const [SPRING, DAMP] = [30, 7];
 const SIGN = { full: 1, rim: 2, key: 4, focus: 8, old: 16 };
 const [TORN, DOUBLED] = [1, 2];
-// inside an island, from a record between islands to its shore, from island to island
 const [INNER, DOCK, CROSS] = [1, 2, 3];
 const SHORE = 12;
 const TEAR = [0.42, 0.58];
@@ -23,7 +18,6 @@ const corners = (count, turn) => angle => {
     return Math.cos(part / 2) / Math.cos((((angle - turn) % part) + part) % part - part / 2);
 };
 const [six, four, three] = [corners(6, Math.PI / 2), corners(4, Math.PI / 4), corners(3, -Math.PI / 2)];
-// how far the outline lies from the middle
 const OUTLINES = {
     kreis: () => 1,
     eck: angle => 1.12 * six(angle),
@@ -64,7 +58,6 @@ function load(json, before) {
     nodes.forEach((n, i) => isles[n.isle]?.crew.push(i));
     nodes.forEach(n => {
         const old = before?.get(n.id);
-        // newcomers grow out of someone known
         const from = old ?? [...n.near].map(i => before?.get(nodes[i].id)).find(Boolean);
         [n.x, n.y] = from ? [from.x, from.y] : [n.hx * 0.1, n.hy * 0.1];
     });
@@ -74,7 +67,6 @@ function load(json, before) {
     return { nodes, ties, isles, grainy, path: !!data.weg, groups: grouped(nodes, !!data.gruppen), focus: nodes.findIndex(n => n.signs & SIGN.focus) };
 }
 
-// how far each island reaches; one that a hand pulled apart is none any more
 function shores(nodes, ties, isles) {
     for (const [i, isle] of isles.entries()) {
         const { hx, hy, r } = nodes[isle.centre];
@@ -93,7 +85,6 @@ function shores(nodes, ties, isles) {
     }
 }
 
-// every record and thread keeps its grains
 function spend(nodes, ties) {
     const wish = nodes.map(n => 40 + n.r * 9);
     const share = Math.min(1, NODE_DOTS / wish.reduce((a, b) => a + b, 0));
@@ -110,7 +101,7 @@ function grouped(nodes, wanted) {
     return [...groups.values()].filter(g => g.length > 2);
 }
 
-/** The net of the page, drawn by the swarm; the page tells its state in attributes and hears of the hand. */
+/** The net of the page, drawn by the swarm; the page tells its state in attributes. */
 export function network({ root, stage, labels, main, swarm, calm, phone }) {
     const end = new AbortController();
     const on = (target, type, handler, options) => target.addEventListener(type, handler, { signal: end.signal, ...options });
@@ -120,22 +111,18 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
     let [source, told, version, net] = ['', '', 0, null];
     let [chosen, until, free, tying] = [-1, 0, false, false];
     let pointed = -1;
-    // view and where it is heading
     let [view, goal, moved] = [{ x: 0, y: 0, k: 1 }, { x: 0, y: 0, k: 1 }, false];
     let [width, height, flip] = [0, 0, false];
     let [clock, checked, moving] = [0, 0, false];
-    // something changed since the last placing
     let [dirty, fresh] = [false, false];
     const pointers = new Map();
     let [grabbed, rubber, travelled, tapped] = [null, null, 0, -1];
     const written = new Map();
 
     /* ---------- places ---------- */
-    // the places leave room for the full size
     const zoomed = () => Math.min(1.7, view.k > 1 ? Math.sqrt(view.k) : view.k * 1.12);
     const heart = n => net.isles[n.isle] && net.nodes[net.isles[n.isle].centre] === n;
     const wide = (n, scale) => Math.max(net.grainy ? 4 : heart(n) ? (view.k < 0.1 ? 3.5 : 5.5) : Math.max(1.1, Math.min(2.2, view.k * 18)), n.r * scale);
-    // marks around a record shrink with the net
     const shrunk = () => Math.min(1, view.k * 2.4 + 0.25);
     const project = (x, y) => flip
         ? [width / 2 + y * view.k + view.x, height / 2 + x * view.k + view.y]
@@ -151,14 +138,12 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const [w, h] = [stage.offsetWidth, stage.offsetHeight];
         if (w === width && h === height) return false;
         [width, height] = [w, h];
-        // an upright stage turns the net
         flip = h > w * 1.05;
         return true;
     }
 
     function fit(snap = false, only = null) {
         if (!net || !width) return;
-        // the foot covers the lowest part
         const [side, top, foot] = phone.matches ? [44, 26, 34] : [80, 34, (main.querySelector('.netz-fuss')?.offsetHeight ?? 60) + 40];
         const box = [Infinity, Infinity, -Infinity, -Infinity];
         for (const n of only ?? net.nodes) {
@@ -231,19 +216,16 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         return { at, node: i => at < 0 || i === at || near.has(i), tie: tie => tie.a === at || tie.b === at };
     }
 
-    // where a thread leaves: at rest the shore of the island
     function pier(n, tie, lit) {
         const isle = net.isles[n.isle];
         if (lit || !(tie.way === CROSS || tie.way === DOCK) || !isle?.r) return [spot(n), 0];
         return [spot(net.nodes[isle.centre]), isle.r * view.k];
     }
-    // the visible part of a thread, from rim to rim
     function way(tie, scale, lit = false) {
         const { a, b } = tie;
         const [from, to] = [net.nodes[a], net.nodes[b]];
         if (late(from) || late(to)) return null;
         const [[[ax, ay], shoreA], [[bx, by], shoreB]] = [pier(from, tie, lit), pier(to, tie, lit)];
-        // all threads between two islands share one way
         const bend = !lit && tie.way === CROSS && !tie.open ? (from.isle < to.isle ? 0.05 : -0.05) : !lit && tie.way === DOCK ? 0 : tie.bend;
         if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > width || Math.max(ay, by) < 0 || Math.min(ay, by) > height) return null;
         const long = Math.hypot(bx - ax, by - ay) || 1;
@@ -260,7 +242,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         };
     }
 
-    // grains, always as many in the same order
     function points() {
         if (!net?.grainy) return [];
         const out = [];
@@ -273,7 +254,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             const base = lit.at < 0 ? (net.path ? 0.75 : tie.way === CROSS && !tie.open ? 0.16 : tie.kind ? 0.6 : tie.way === INNER ? 0.34 : 0.42) : on ? 0.62 : 0.07;
             for (let k = 0; k < tie.dots; k++) {
                 if (!line) {
-                    // dark, but never far from home
                     const [[ax, ay], [bx, by]] = [spot(net.nodes[tie.a]), spot(net.nodes[tie.b])];
                     put(ax + (bx - ax) * k / tie.dots, ay + (by - ay) * k / tie.dots, 0, 1.4);
                     continue;
@@ -282,13 +262,11 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
                 let aside = 0;
                 if (tie.kind === DOUBLED) aside = k % 2 ? 3.2 : -3.2;
                 else if (tie.kind === TORN) {
-                    // frayed towards the tear
                     part = part < 0.5 ? part * 2 * TEAR[0] : 1 - (1 - part) * 2 * (1 - TEAR[1]);
                     const frayed = Math.max(0, 1 - Math.min(Math.abs(part - TEAR[0]), Math.abs(part - TEAR[1])) / 0.16);
                     aside = Math.sin(k * 12.9) * 9 * frayed;
                 }
                 const [x, y] = line.at(line.start + (line.stop - line.start) * part, aside);
-                // a glow runs along a lit thread
                 const run = on || net.path ? Math.max(0, 1 - Math.abs(((part - clock * 0.45) % 1 + 1) % 1 - 0.5) * 9) : 0;
                 put(x, y, Math.min(1, base + run * 0.5), (on ? 1.8 : 1.4) + run * 1.1);
             }
@@ -324,12 +302,10 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const pieces = tie.kind === TORN ? [[line.start, TEAR[0]], [TEAR[1], line.stop]] : [[line.start, line.stop]];
         for (const aside of tie.kind === DOUBLED ? [-2.6, 2.6] : [0]) for (const [from, to] of pieces) {
             if (to <= from) continue;
-            // a parabola through its middle
             const [[ax, ay], [mx, my], [bx, by]] = [line.at(from, aside), line.at((from + to) / 2, aside), line.at(to, aside)];
             g.moveTo(ax, ay);
             if (line.long < 40) g.lineTo(bx, by);
             else g.quadraticCurveTo(2 * mx - (ax + bx) / 2, 2 * my - (ay + by) / 2, bx, by);
-            // the torn ends point aside
             if (tie.kind === TORN && line.long > 30) {
                 const [end, way] = from === line.start ? [[bx, by], 1] : [[ax, ay], -1];
                 const [tx, ty] = line.at((from === line.start ? to : from) + way * 5 / line.long, 5);
@@ -353,7 +329,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         g.closePath();
     }
 
-    // lines below the grains, or the whole crowded net
     function paint(g, left = 0, top = 0) {
         if (!net || !width) return;
         const scale = zoomed();
@@ -369,7 +344,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         bundles(g, lit, scale);
         land(g, lit);
         for (const group of net.groups) halo(g, group, scale);
-        // quiet, plain, lit, dimmed, inside an island
         const stacks = [[], [], [], [], []];
         for (const tie of net.ties) {
             const on = lit.at >= 0 && lit.tie(tie);
@@ -403,7 +377,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         g.restore();
     }
 
-    // one line for all threads between two islands, stronger with more
     function bundles(g, lit, scale) {
         const pairs = new Map();
         for (const tie of net.ties) {
@@ -415,7 +388,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             pairs.set(key, pair);
         }
         const chosen = lit.at >= 0 && heart(net.nodes[lit.at]) ? net.nodes[lit.at].isle : -1;
-        // many of them step back
         const calmer = Math.max(0.5, Math.min(1, 80 / pairs.size));
         for (const { tie, count } of pairs.values()) {
             const line = way(tie, scale);
@@ -429,7 +401,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         }
     }
 
-    // the islands themselves: threads pass below them
     function land(g, lit) {
         const chosen = lit.at >= 0 ? net.nodes[lit.at].isle : -1;
         for (const [i, isle] of net.isles.entries()) {
@@ -447,7 +418,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             if (members < 4) continue;
             g.globalAlpha = i === chosen ? 0.05 : 0.022;
             g.fill();
-            // round dots along the shore
             g.globalAlpha = i === chosen ? 0.8 : lit.at >= 0 ? 0.16 : 0.34;
             g.lineWidth = 1.6;
             const step = TAU * r / Math.max(12, Math.round(TAU * r / 7));
@@ -465,7 +435,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             const [x, y] = spot(n);
             const r = wide(n, scale);
             if (x < -r || y < -r || x > width + r || y > height + r) return;
-            // the busy ones stand out
             const alpha = (lit.node(i) ? lit.at >= 0 || n.signs & ~SIGN.old || n.ties > 7 ? 1 : n.ties > 2 ? 0.75 : 0.5 : 0.14) * (n.signs & SIGN.old ? 0.5 : 1);
             const key = `${alpha}|${n.signs & SIGN.full || i === lit.at ? 1 : 0}`;
             if (!stacks.has(key)) stacks.set(key, []);
@@ -475,7 +444,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             const [alpha, full] = key.split('|').map(Number);
             g.beginPath();
             for (const [n, at, r] of stack) shell(g, at, r, n.outline);
-            // threads never shine through
             g.globalAlpha = 1;
             g.fillStyle = '#0c0c0d';
             g.fill();
@@ -498,7 +466,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         }
     }
 
-    // a soft skin around records that belong together
     function halo(g, group, scale) {
         const members = group.map(i => net.nodes[i]).filter(n => !late(n));
         if (members.length < 3) return;
@@ -540,7 +507,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const gap = n.name.lastIndexOf(' ', 25);
         return `${n.name.slice(0, gap > 12 ? gap : 25).trimEnd()}…`;
     };
-    // an island bears the name of its middle on the shore, while it fits the window
     const isleOf = n => heart(n) && net.isles[n.isle].crew.length > 3 ? net.isles[n.isle] : null;
     function berth(n) {
         const r = (isleOf(n)?.r ?? 0) * view.k;
@@ -566,13 +532,11 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         const seen = net.nodes.map((n, i) => i).filter(i => {
             const n = net.nodes[i];
             const [x, y] = spot(n);
-            // pointing never takes the names of the islands away
             return !late(n) && (lit.node(i) || isleOf(n)) && x > 0 && y > 0 && x < width && y < height;
         }).sort((a, b) => rank(b) - rank(a) || a - b);
         const kept = [];
         const wanted = new Map();
         const most = phone.matches ? 16 : net.grainy || view.k > 0.6 ? 70 : 34;
-        // from afar only the busiest are named
         const far = !net.grainy && view.k < 0.6 && lit.at < 0;
         for (const [rankAt, i] of seen.entries()) {
             if (wanted.size >= most || (far && rankAt >= AFAR)) break;
@@ -582,14 +546,12 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             const strong = i === lit.at;
             const span = room(n, strong);
             let [found, spare] = [null, null];
-            // the chosen one takes the best place, but always one
             for (const side of [n.side, 0, 1, 2, 3]) {
                 const [x, y] = corner(n, side, span, scale);
                 const box = [x, y, x + span, y + TALL];
                 const inside = box[0] >= 2 && box[2] <= width - 2 && box[1] >= 2 && box[3] <= height - 2;
                 if (!inside || kept.some(o => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3])) continue;
                 if (covers(box, i, scale, !strong && (far || isle || rankAt < HUBS))) continue;
-                // better beside the neighbour than on it
                 if (isle && !strong && ashore(box, isle)) {
                     spare ??= [side, box];
                     continue;
@@ -608,7 +570,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             kept.push(found[1]);
             wanted.set(`k${i}`, { i, strong });
         }
-        // what a thread says, once it is lit
         if (lit.at >= 0 || net.path) for (const [e, tie] of net.ties.entries()) {
             if (!tie.word || !(net.path || lit.tie(tie)) || wanted.size > most) continue;
             const line = way(tie, scale);
@@ -642,17 +603,14 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         }
         follow();
     }
-    // a name never lies on another record
     function covers([l, t, r, b], own, scale, hub) {
         return net.nodes.some((o, i) => {
-            // the busiest may hide the small ones
             if (i === own || late(o) || (hub && o.ties < net.nodes[own].ties)) return false;
             const [x, y] = spot(o);
             const far = wide(o, scale) * 0.8;
             return x + far > l && x - far < r && y + far > t && y - far < b;
         });
     }
-    // on the ground of another island
     function ashore([l, t, r, b], own) {
         return net.isles.some(isle => {
             if (isle === own || !isle.r) return false;
@@ -683,13 +641,12 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         labels.replaceChildren();
     }
 
-    /* ---------- what the swarm asks ---------- */
+    /* ---------- swarm questions ---------- */
     const shape = {
         kind: 'statistik',
         net: true,
         // finished at once
         get ruhig() { return still(); },
-        // the hand reads, it does not blow
         get reichweite() { return grabbed?.on ? 1 : 22; },
         get eile() { return grabbed || pointers.size ? 7 : 3; },
         get lebendig() { return !!net?.grainy && (fresh || (!still() && (moving || attention() >= 0 || net.path || net.focus >= 0))); },
@@ -733,7 +690,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         return [event.clientX - box.left, event.clientY - box.top];
     };
 
-    // the page listens to one hidden field
+    // bridge to Blazor
     function tell(word, value = '') {
         const ear = main.querySelector('[data-netz-ruf]');
         if (!ear) return;
@@ -750,7 +707,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         wake();
     }
 
-    // the names beside the net show the same
     function mark() {
         const id = net?.nodes[attention()]?.id;
         for (const row of main.querySelectorAll('[data-knoten]')) row.classList.toggle('aktiv', row.dataset.knoten === id);
@@ -758,7 +714,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
 
     function grab(i) {
         const pull = new Map([[i, 1]]);
-        // the middle takes its island along
         if (heart(net.nodes[i])) {
             for (const k of net.isles[net.nodes[i].isle].crew) pull.set(k, 1);
             return { i, pull, on: false, way: [0, 0] };
@@ -859,7 +814,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
     on(stage, 'pointerup', event => release(event, true));
     on(stage, 'pointercancel', event => release(event, false));
     on(stage, 'pointerleave', event => { if (!pointers.has(event.pointerId)) point(-1); });
-    // the first click may have moved the picture
+    // picture may move
     on(stage, 'dblclick', () => {
         if (net?.nodes[tapped] && !tying) tell('akte', net.nodes[tapped].id);
     });
@@ -869,7 +824,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         zoom(Math.exp(-event.deltaY * 0.0015), ...inStage(event));
     }, { passive: false });
 
-    /* ---------- the names beside it ---------- */
+    /* ---------- names beside it ---------- */
     const row = event => event.target.closest?.('[data-knoten]');
     const place = id => net ? net.nodes.findIndex(n => n.id === id) : -1;
     on(main, 'pointerover', event => { if (net && event.pointerType !== 'touch' && row(event)) point(place(row(event).dataset.knoten)); });
@@ -890,7 +845,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
     });
     function large(wanted) {
         root.toggleAttribute('data-voll', wanted);
-        // the window alone where the browser knows no full screen
         if (wanted) document.documentElement.requestFullscreen?.().catch(() => { /* ignore */ });
         else if (document.fullscreenElement) document.exitFullscreen().catch(() => { /* ignore */ });
         moved = false;
@@ -909,7 +863,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         event.preventDefault();
     });
 
-    // exactly what is on the stage, on the dark ground
     function keep() {
         const sheet = document.createElement('canvas');
         [sheet.width, sheet.height] = [width * 2, height * 2];
@@ -947,7 +900,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         link.click();
     }
 
-    /* ---------- what the page says ---------- */
+    /* ---------- page state ---------- */
     function read() {
         const box = main.querySelector('[data-netz]');
         const json = box?.getAttribute('data-netz') ?? '';
@@ -974,7 +927,6 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             }
             [chosen, until, free, tying] = [next, bis ?? 0, !!frei, !!knuepfen];
             checked = 0;
-            // the foot has grown or shrunk
             if (!moved) fit();
             wake();
         }

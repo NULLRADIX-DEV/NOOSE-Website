@@ -9,7 +9,6 @@ public static class RowPaging
     /// <summary>Rows asked for again at most when coming back.</summary>
     public const int RestoreLimit = 300;
 
-    // largest page a service hands out
     private const int LargestRequest = 200;
 
     /// <summary>Rows to load for a remembered count: whole steps between one page and the limit.</summary>

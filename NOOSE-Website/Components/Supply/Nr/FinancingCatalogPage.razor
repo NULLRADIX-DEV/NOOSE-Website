@@ -1,4 +1,3 @@
-@* What the FIB pays for: everyone reads it, the leadership keeps it. *@
 @using NOOSE_Website.Navigation.Shell
 @inject IFinancingCatalogService Catalog
 @inject IDialogService DialogService
@@ -14,7 +13,7 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     private IReadOnlyList<FinancingItem>? _items;
-    // the page is open to every agent, so the gate must carry BOTH conditions the service enforces
+    // both service conditions
     private bool _mayManage;
 
     protected override async Task OnInitializedAsync()

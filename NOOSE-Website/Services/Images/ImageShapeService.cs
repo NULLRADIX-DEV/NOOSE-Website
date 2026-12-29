@@ -10,10 +10,7 @@ namespace NOOSE_Website.Services.Images;
 public sealed record ShapeSource(string Id, string FileName, string ContentType);
 
 /// <summary>Many shapes in one answer, packed with gzip; the tag changes with every picture.</summary>
-/// <remarks>
-/// Unpacked: the length of the list (four bytes, low one first), the list as JSON with id, width and height of each
-/// shape, then the masks in the same order, one byte a place.
-/// </remarks>
+/// <remarks>Unpacked: list length (4 bytes, low first), JSON list with id and size, masks in that order.</remarks>
 public sealed record ShapeSheet(byte[] Packed, string Tag, int Count);
 
 /// <summary>Works out the shapes of stored pictures and keeps them until the app stops.</summary>
@@ -26,10 +23,9 @@ public interface IImageShapeService
 /// <inheritdoc />
 public sealed class ImageShapeService(ILogger<ImageShapeService> logger) : IImageShapeService
 {
-    // a jpeg has no transparent ground
     private static readonly string[] CutOutTypes = ["image/png", "image/webp", "image/gif"];
 
-    // by stored file name: a new picture gets a new name
+    // names never reused
     private readonly Dictionary<string, ImageShape?> _shapes = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ShapeSheet? _last;
@@ -39,7 +35,7 @@ public sealed class ImageShapeService(ILogger<ImageShapeService> logger) : IImag
         var wanted = sources.Where(s => CutOutTypes.Contains(s.ContentType, StringComparer.OrdinalIgnoreCase))
             .OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
 
-        // one core at most, however many ask
+        // limits CPU load
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -52,7 +48,6 @@ public sealed class ImageShapeService(ILogger<ImageShapeService> logger) : IImag
                     found.Add((source, shape));
                 }
             }
-            // pictures that are gone are forgotten
             var live = wanted.Select(s => s.FileName).ToHashSet(StringComparer.Ordinal);
             foreach (var gone in _shapes.Keys.Where(name => !live.Contains(name)).ToList())
             {
@@ -85,7 +80,7 @@ public sealed class ImageShapeService(ILogger<ImageShapeService> logger) : IImag
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // may be back the next time
+            // don't cache failures
             logger.LogDebug("Shape skipped, picture not readable: {File} {Error}", fileName, ex.GetType().Name);
             return null;
         }

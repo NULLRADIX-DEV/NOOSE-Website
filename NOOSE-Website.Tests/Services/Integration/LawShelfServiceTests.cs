@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>What the shelf says about a book: only from the paragraphs the viewer may see, and without their texts.</summary>
+/// <summary>Book shelf info comes only from paragraphs the viewer may see, without their texts.</summary>
 public sealed class LawShelfServiceTests
 {
     private static ClaimsPrincipal Leader() => ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
@@ -78,7 +78,6 @@ public sealed class LawShelfServiceTests
 
         Assert.Equal(2, counter.Commands);
         Assert.All(counter.CommandTexts, sql => Assert.DoesNotContain("\"Text\"", sql, StringComparison.Ordinal));
-        // kept until somebody writes
         counter.Reset();
         await service.GetBooksAsync();
         Assert.Equal(0, counter.Commands);

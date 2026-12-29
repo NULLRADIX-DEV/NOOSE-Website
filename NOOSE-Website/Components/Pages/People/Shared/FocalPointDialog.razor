@@ -3,7 +3,6 @@
 
 <FormSheet Title="Welcher Ausschnitt zählt?" Hint="Er ist als Porträt zu sehen." Verb="Ausschnitt speichern" Save="SaveAsync"
            Dirty="@(_x != InitialX || _y != InitialY)">
-    @* the script moves picture and number along, the circuit hears the end of it *@
     <img class="ausschnitt" src="@PhotoUrl" alt="Vorschau" style="@($"object-position:calc(var(--links, {InitialX}) * 1%) calc(var(--oben, {InitialY}) * 1%)")" />
     <label class="zeig" for="f-oben">Von oben, <output for="f-oben">@_y</output> %</label>
     <input class="regler" id="f-oben" type="range" min="0" max="100" value="@_y" data-als="--oben" @onchange="e => _y = Percent(e.Value as string, _y)" />

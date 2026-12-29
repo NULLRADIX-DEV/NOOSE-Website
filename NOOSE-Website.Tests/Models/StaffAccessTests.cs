@@ -15,7 +15,6 @@ public sealed class StaffAccessTests
 {
     private const string Target = "ziel";
 
-    // what every agent of the house reads in every file
     private static readonly string[] Common =
     [
         StaffRecord.Ranks, StaffRecord.Promotions, StaffRecord.Modules, StaffRecord.Notes, StaffRecord.Awards, StaffRecord.Badges, StaffRecord.Abductions,
@@ -80,7 +79,6 @@ public sealed class StaffAccessTests
         Assert.Equal(Sorted(Common, Supply,
             [StaffRecord.Evaluations, StaffRecord.FirearmUse, StaffRecord.Administration, StaffRecord.Supervision, StaffRecord.Comments]), Offered(Leadership));
 
-        // only the transfers it may file
         var access = StaffAccess.Of(Leadership, Target);
         Assert.False(access.Administration);
         Assert.True(access.Transfers);
@@ -127,8 +125,6 @@ public sealed class StaffAccessTests
     public void A_hidden_section_gives_the_overview_by_address(string tab)
         => Assert.Equal(OrgSections.Overview, StaffRecord.Find(StaffRecord.Sections(File(), StaffAccess.Of(Ordinary(), Target)), tab).Slug);
 
-    // ---------- sibling pages ----------
-
     [Fact]
     public void The_Administration_gets_the_dismissed_without_the_radar()
     {
@@ -148,7 +144,6 @@ public sealed class StaffAccessTests
         });
         Assert.Equal(StaffPages.Inactive, StaffPages.Known(StaffPages.Inactive, Leadership));
         Assert.Equal(StaffPages.Dismissed, StaffPages.Known(StaffPages.Dismissed, Supervision));
-        // the radar refuses the supervision
         Assert.Equal(StaffPages.Agents, StaffPages.Known(StaffPages.Inactive, Supervision));
         Assert.Equal(StaffPages.Agents, StaffPages.Known("gibt-es-nicht", Leadership));
     }
@@ -164,11 +159,8 @@ public sealed class StaffAccessTests
         Assert.Equal(Policies.InternalAgent, guarded[StaffPages.Ranking]);
     }
 
-    // ---------- nothing slips into the overview ----------
-
     private static readonly DateTime Now = new(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
 
-    // even if a caller handed the evaluations over
     private static StaffRecordData Told => new()
     {
         Loaded = true,

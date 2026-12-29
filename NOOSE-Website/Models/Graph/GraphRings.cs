@@ -23,7 +23,6 @@ internal sealed class GraphRings(IReadOnlyList<GraphNode> all, GraphTies ties)
 {
     private const double Turn = 2.399963229728653;
 
-    // air between rings, between neighbours
     private const double Air = 20;
     private const double Side = 18;
 
@@ -43,7 +42,6 @@ internal sealed class GraphRings(IReadOnlyList<GraphNode> all, GraphTies ties)
         var island = block.Centre >= 0;
         var steps = StepsFrom(block);
         var own = block.Members.Append(block.Centre).ToHashSet();
-        // quiet ones inside, those with friends elsewhere outside
         var order = block.Members
             .OrderBy(i => steps.GetValueOrDefault(i, 1))
             .ThenBy(i => ties[i].Count(t => !own.Contains(t.Other)))
@@ -74,7 +72,6 @@ internal sealed class GraphRings(IReadOnlyList<GraphNode> all, GraphTies ties)
         block.Radius = reach + (island ? GraphLayout.Shore : 0);
     }
 
-    // as many rings as needed, all equally full
     private double Fill(List<int> part, double first, double step, Func<int, double?> facing)
     {
         double Wide(int i) => 2 * Math.Asin(Math.Min(1, (Size(i) + Side / 2) / first)) * first;
@@ -123,7 +120,6 @@ internal sealed class GraphRings(IReadOnlyList<GraphNode> all, GraphTies ties)
             across += Math.Cos(items[p].Angle - places[p]) * items[p].Weight;
             down += Math.Sin(items[p].Angle - places[p]) * items[p].Weight;
         }
-        // turned until most are content
         var by = Math.Atan2(down, across);
         for (var p = 0; p < items.Count; p++)
         {
@@ -132,7 +128,6 @@ internal sealed class GraphRings(IReadOnlyList<GraphNode> all, GraphTies ties)
         }
     }
 
-    // behind those it hangs on
     private double? Beside(int i, Dictionary<int, int> steps)
     {
         if (steps.GetValueOrDefault(i, 1) < 2)

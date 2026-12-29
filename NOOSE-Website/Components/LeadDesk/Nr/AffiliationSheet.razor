@@ -1,5 +1,3 @@
-@* Moves an active account between the house and a partner agency; what gets lost stands there before saving. *@
-
 <FormSheet Title="@($"Wohin gehört {Name}?")" Hint="In beiden Fällen muss sich der Agent neu anmelden." Verb="Übernehmen" Save="SaveAsync" Dirty="@_touched">
     <ChoiceChips Label="Zugehörigkeit" Choices="Ways" Value="@(_partner ? Outside : Inside)" ValueChanged="PickWay" />
     @if (_partner)
@@ -90,7 +88,6 @@
 
     protected override void OnInitialized()
     {
-        // a first release into the actor's own division
         var viewer = PromotionStanding.Of(User);
         _mayAssignDepartment = User.MayStaffingWrite();
         var division = PromotionRules.ReleaseDivision(viewer);

@@ -235,7 +235,6 @@ public static class NavCatalog
             return ByKeyMap.GetValueOrDefault("dashboard");
         }
 
-        // pages whose address does not begin with the entry they belong to
         foreach (var (prefix, home) in Homes)
         {
             if (path == prefix || path.StartsWith(prefix + "/", StringComparison.Ordinal))

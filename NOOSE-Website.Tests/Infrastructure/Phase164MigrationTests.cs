@@ -34,7 +34,7 @@ public sealed class Phase164MigrationTests
         Assert.Equal((due, "Rückruf", due), (row.DueAt, row.Note, row.NotifiedAt));
     }
 
-    // older builds insert without
+    // old builds omit
     [Fact]
     public void BothColumnsHaveADefault()
     {

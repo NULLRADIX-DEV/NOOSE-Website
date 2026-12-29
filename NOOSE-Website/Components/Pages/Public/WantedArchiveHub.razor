@@ -22,15 +22,13 @@
         <ul class="eintraege">
             @for (var i = 0; i < _cards.Count; i++)
             {
-                @* deliberately no link: /gesucht/{az} answers "not found" for a captured notice, so a link would be a
-                   dead end that suggests a running search *@
+                @* link would 404 *@
                 <Entry Item="PublicRows.Closed(_cards[i])" Index="i" Still="true" />
             }
         </ul>
     }
     @if (_total > _cards.Count)
     {
-        @* the cap is named rather than applied silently *@
         <p class="fuss">Sie sehen die @_cards.Count jüngsten von insgesamt @_total abgeschlossenen Ausschreibungen.</p>
     }
     <p class="weiter"><a href="/gesucht">Laufende Fahndungen</a></p>

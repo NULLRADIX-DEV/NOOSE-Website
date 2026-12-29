@@ -5,8 +5,7 @@
 
 <PageTitle>Nicht gefunden · FIB</PageTitle>
 
-@* this page answers EVERY 404, including a mistyped public URL, so the destination follows the visitor: an anonymous one
-   or a citizen has no business being sent into the internal area *@
+@* also public 404s *@
 <AuthorizeView Policy="@Policies.ActiveAgent">
     <Authorized>
         <SectionPage Key="unbekannt" Name="Nicht gefunden" Heading="Seite nicht gefunden" Scene="@SearchScenes.Scattered("404")"

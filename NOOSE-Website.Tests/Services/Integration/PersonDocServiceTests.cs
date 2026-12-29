@@ -48,8 +48,6 @@ public sealed class PersonDocServiceTests
         return d;
     }
 
-    // ---------- the page of one dok ----------
-
     [Fact]
     public async Task APartner_GetsNoPageForAWithheldDok()
     {
@@ -59,7 +57,6 @@ public sealed class PersonDocServiceTests
             db.People.Add(Seed.Person("p1"));
             db.PersonDocs.Add(Doc("p1", T0, d => d.Id = "free"));
             db.PersonDocs.Add(Doc("p1", T0, d => d.Id = "held"));
-            // the record as a shell, one dok on its own
             db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Person), EntityId = "p1", Agency = PartnerAgency.DoJ });
             db.PartnerShares.Add(new PartnerShare { EntityType = nameof(PersonDoc), EntityId = "free", Agency = PartnerAgency.DoJ });
             db.SaveChanges();

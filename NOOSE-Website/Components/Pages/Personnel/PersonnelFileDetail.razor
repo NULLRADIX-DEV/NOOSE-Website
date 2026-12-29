@@ -127,7 +127,6 @@ else
     private int _onboardingTotal;
     private Guid _reloadKey = Guid.NewGuid();
     private string? _loadedId;
-    // the overview of a file opened at a section waits until it is asked for
     private string? _overviewOf;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
@@ -145,7 +144,7 @@ else
         _realNames = RealNameScope.For(_user);
     }
 
-    // one component serves every file, so the id is watched
+    // instance is reused
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
@@ -201,7 +200,6 @@ else
     }
 
     /// <summary>Progress through the first steps, for the people who look after new agents.</summary>
-    /// <remarks>A read error answers like a fresh account, because the preferences service returns defaults.</remarks>
     private async Task<(int Done, int Total)> OnboardingAsync(string agentId, CancellationToken cancellationToken)
     {
         try
@@ -216,7 +214,6 @@ else
         return (0, 0);
     }
 
-    // what the overview tells; an unread part is left out of it
     private async Task LoadOverviewAsync()
     {
         if (_agent is not { } agent || !_access.Internal || Active.Slug != OrgSections.Overview || _overviewOf == agent.Id)
@@ -260,7 +257,6 @@ else
         StateHasChanged();
     }
 
-    // one part that fails leaves the others standing
     private static async Task<T> PartAsync<T>(Func<Task<T>> load, T otherwise)
     {
         try
@@ -284,7 +280,7 @@ else
         @if (agent.Status == AgentStatus.Terminated)
         {
             <p class="lead"><span class="alarm">Gekündigt</span>@(agent.TerminatedAt is { } at ? $" am {MonthWords.Moment(at)}" : null)<AgentText Text="@(string.IsNullOrWhiteSpace(agent.TerminatedByName) ? null : $" durch {agent.TerminatedByName}")" Agents="NamedAgent.Of(agent.TerminatedById, agent.TerminatedByName)" />.</p>
-            @* the reason is for the leadership parts only *@
+            @* leadership only *@
             @if (_access.Personnel && !string.IsNullOrWhiteSpace(agent.TerminationReason))
             {
                 <div class="lesen"><MentionDisplay Text="@agent.TerminationReason" /></div>
@@ -384,7 +380,6 @@ else
 
     private string Display(Agent agent) => _realNames.Of(agent) is { } real ? $"{real} ({agent.Codename})" : agent.Codename;
 
-    // a sheet that saved something shows it on the page
     private async Task SheetAsync(Func<Task<bool>> show, string done)
     {
         if (await show())
@@ -426,7 +421,7 @@ else
             await AgentService.TerminateAsync(agent.Id, choice.Reason, choice.CreateNote, choice.PostDiscord, _user);
             Snackbar.Add($"{Display(agent)} wurde gekündigt.", Severity.Warning);
             await ReloadAsync();
-            // saved first, so breaking the handover off never takes the termination with it
+            // termination stays saved
             await HandOverAsync(quietWhenEmpty: true);
         });
     }
@@ -438,7 +433,6 @@ else
             return;
         }
         var display = Display(agent);
-        // a partner who leaves goes back to being a citizen; the termination stays for misconduct
         var reason = await ReasonDialog.ShowAsync(DialogService, "Partnerzugang beenden?",
             $"{display} wird wieder Bürger: Der Bürgerbereich und eine neue Bewerbung bleiben offen, "
             + "der Zugriff als Partner endet sofort. Das ist keine Kündigung.",
@@ -502,7 +496,6 @@ else
         }
     }
 
-    // a decision changes the rank, a dismissal nearly everything
     private async Task ReloadAsync()
     {
         var id = AgentId;

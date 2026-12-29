@@ -1,9 +1,6 @@
-// The things of the evidence room, made of dots: every kind is a small body one can walk around.
-// A body lies between -0.5 and 0.5; its dots are mixed, so any first part of them is a rougher one.
 const TAU = Math.PI * 2;
 export const DOTS = 1800;
 
-// same body every time
 export function seeded(a) {
     return () => {
         a = a + 0x6D2B79F5 | 0;
@@ -27,7 +24,6 @@ function body(seed) {
     const r = seeded(seed);
     const parts = [];
     const part = (weight, dot) => parts.push([weight, dot]);
-    // an even walk along a line
     const walk = points => {
         const ways = [0];
         for (let i = 1; i < points.length; i++) ways.push(ways[i - 1] + Math.hypot(...points[i].map((v, k) => v - points[i - 1][k])));
@@ -55,7 +51,6 @@ function body(seed) {
             });
             return self;
         },
-        // a flat shape with a front, a back and a rim
         plate(path, depth, { face = 0.3, dense = 1, z = 0 } = {}) {
             const closed = [...path, path[0]];
             const [long, at] = walk(closed);
@@ -72,7 +67,7 @@ function body(seed) {
             });
             return self;
         },
-        // turned on a lathe: [radius, height] from the bottom up
+        // [radius, height] upwards
         lathe(profile, light = 0.5) {
             const [long, at] = walk(profile);
             part(long * 4.5, () => {
@@ -117,7 +112,6 @@ function body(seed) {
             const all = parts.reduce((sum, [weight]) => sum + weight, 0);
             const out = [];
             for (const [weight, dot] of parts) for (let k = Math.max(3, Math.round(weight / all * count)); k > 0; k--) out.push(dot());
-            // the outline comes first, it tells what a small one is
             const keyed = out.map(dot => [r() * (dot[3] > 0.78 ? 1 : 2.6), dot]).sort((a, b) => a[0] - b[0]);
             return new Float32Array(keyed.flatMap(([, dot]) => dot));
         },
@@ -174,7 +168,6 @@ const MAKERS = {
             const at = (x, z) => [x * Math.cos(turn) - z * Math.sin(turn), x * Math.sin(turn) + z * Math.cos(turn)];
             const corners = [[-0.46, -0.22], [0.46, -0.22], [0.46, 0.22], [-0.46, 0.22], [-0.46, -0.22]];
             for (const h of [0, 0.07, 0.14]) b.line(corners.map(([x, z]) => { const [u, v] = at(x, z); return [u, y + h, v]; }), h === 0.07 ? 0.4 : 1);
-            // the band around the bundle
             for (const x of [-0.07, 0.07]) b.line([[-0.22], [0.22]].flatMap(([z], i) => (i ? [y + 0.14, y] : [y, y + 0.14]).map(h => { const [u, v] = at(x, z); return [u, h, v]; })), 1, 1.4);
         }
         b.ring(0, 0.262, 0, 0.13, 1, 'y', 1.4).ring(0, 0.262, 0, 0.09, 0.5);
@@ -218,7 +211,6 @@ const MAKERS = {
         return b;
     },
     werkzeug: b => {
-        // a spanner, lying across
         const turn = ([x, y]) => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2];
         const jaw = [...arc(0.44, 0, 0.17, 0.62, Math.PI - 0.38, 8), [-0.27, 0.07]];
         const upper = [...arc(-0.42, 0, 0.13, 0.5, Math.PI, 7)];
@@ -235,7 +227,6 @@ const MAKERS = {
         .line([[0, 0.33, 0.062], [0, 0.1, 0.062]], 0.8).ring(0, 0.24, 0.063, 0.014, 1, 'z', 3).ring(0, 0.14, 0.063, 0.014, 1, 'z', 3)
         .line([[-0.28, -0.38, 0.062], [0.28, -0.38, 0.062]], 0.6),
     schmuck: b => {
-        // a ring with a stone
         b.torus(0, -0.14, 0, 0.3, 0.035, 0.85, 1.6);
         const [low, girdle, table] = [0.17, 0.33, 0.43];
         const rim = (radius, y) => Array.from({ length: 9 }, (_, i) => [Math.cos(i * TAU / 8) * radius, y, Math.sin(i * TAU / 8) * radius]);
@@ -247,7 +238,6 @@ const MAKERS = {
         b.box(0, -0.31, 0.06, 0.94, 0.045, 0.6, 0.16);
         for (let row = 0; row < 4; row++) for (let i = 0; i < 11; i++) b.line([[-0.39 + i * 0.075, -0.285, -0.14 + row * 0.075], [-0.345 + i * 0.075, -0.285, -0.14 + row * 0.075]], 0.8, 1.2);
         b.line([[-0.13, -0.285, 0.18], [0.13, -0.285, 0.18], [0.13, -0.285, 0.31], [-0.13, -0.285, 0.31], [-0.13, -0.285, 0.18]], 0.7);
-        // the lid leans back
         const lid = (x, y) => [x, -0.285 + y * 0.96, -0.24 - y * 0.27];
         b.line([lid(-0.47, 0), lid(0.47, 0), lid(0.47, 0.64), lid(-0.47, 0.64), lid(-0.47, 0)], 1, 1.8);
         b.line([lid(-0.42, 0.05), lid(0.42, 0.05), lid(0.42, 0.59), lid(-0.42, 0.59), lid(-0.42, 0.05)], 0.6, 1.2);
@@ -302,7 +292,6 @@ export function thing(kind) {
     const name = Object.hasOwn(MAKERS, kind) ? kind : 'kiste';
     if (!made.has(name)) {
         const b = body(name.length * 97 + name.charCodeAt(0));
-        // a small lathe beside the middle
         b.turn = (x, z, profile, light) => {
             for (let i = 1; i < profile.length; i++) {
                 const [[r0, y0], [r1, y1]] = [profile[i - 1], profile[i]];

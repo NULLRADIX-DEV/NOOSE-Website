@@ -6,13 +6,11 @@
         <div class="nr">
             @if (News.NewestVersion is { } version)
             {
-                @* the number in particles; read out as text *@
                 <canvas class="fassung" aria-hidden="true" @ref="_canvas"></canvas>
                 <p class="visually-hidden">Fassung @version</p>
             }
             <h2 id="neues-titel">Neu auf der Seite</h2>
             <p class="muted">@Lead(News.Count)</p>
-            @* capped height, so a long release scrolls inside the window instead of pushing the buttons away *@
             <div class="neues-liste">
                 @foreach (var release in News.Preview())
                 {
@@ -30,7 +28,6 @@
                     </ul>
                 }
             </div>
-            @* outside the scroll box, so the pointer to the rest is never scrolled away *@
             @if (News.Hidden() is > 0 and var hidden)
             {
                 <p class="muted">@More(hidden)</p>
@@ -55,7 +52,7 @@
         NoHeader = true,
         CloseOnEscapeKey = true,
         BackdropClick = true,
-        // a navigation would dismiss it unread and still stamp it
+        // would stamp unread
         CloseOnNavigation = false,
     };
 
@@ -72,7 +69,7 @@
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
         {
-            /* the heading says it too */
+            /* heading says it */
         }
     }
 

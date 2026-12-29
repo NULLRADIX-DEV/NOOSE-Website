@@ -1,4 +1,3 @@
-@* Adds a member of a person group or party, or changes the membership, as a sheet. *@
 @using NOOSE_Website.Models.Organisations
 @inject IPersonService PersonService
 @inject IProfileSuggestionService Suggestions
@@ -59,7 +58,7 @@
     /// <summary>Line under the role field.</summary>
     [Parameter] public string Example { get; set; } = string.Empty;
 
-    // edit mode (person fixed): signalled by a set name
+    // set means edit
     [Parameter] public string? PersonNameExists { get; set; }
 
     [Parameter] public string? RoleExists { get; set; }

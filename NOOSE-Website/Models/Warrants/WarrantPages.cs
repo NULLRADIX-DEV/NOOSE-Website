@@ -98,7 +98,6 @@ public static class WarrantListRules
             new LevelView(w.CaseNumber, 0, 0), status, row.State == WarrantState.Requested && row.MaySign,
             grouped ? GroupName(row.State) : null, WarrantRecord.Paper(row), preview)
         {
-            // the row has it
             Short = string.Empty,
         };
     }
@@ -228,7 +227,6 @@ public static class WarrantRecord
             steps.Add(("Abgelaufen", expired, null));
         }
         var dates = steps.Select(s => RecordEntries.Moment(s.At)).ToList();
-        // only the request itself carries an id
         return steps.Select((s, i) => new EntryView(s.Title, Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i))
             {
                 Agents = i == 0 ? NamedAgent.Of(w.CreatedById, w.RequesterName) : [],

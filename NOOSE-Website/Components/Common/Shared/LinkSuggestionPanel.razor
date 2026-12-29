@@ -2,7 +2,6 @@
 @inject ILinkService LinkService
 @inject ISnackbar Snackbar
 
-@* one line per suggestion; nothing to say without one *@
 @foreach (var v in _all ? _suggestions : _suggestions.Take(Shown).ToList())
 {
     <p class="vorschlag" @key="v.TargetId">

@@ -82,7 +82,6 @@ public sealed class FactionRecordTests
         Assert.Null(bare.Score);
         Assert.Null(bare.Estimated);
         Assert.Equal("gruppe", bare.Image.Kind);
-        // the number stays hidden in the picture too
         Assert.Equal(3, FactionPicture.For(Record(), Body(), Links(true), 80).Image.Data!["heads"]);
         Assert.Empty(FactionEntries.Master(bare));
     }

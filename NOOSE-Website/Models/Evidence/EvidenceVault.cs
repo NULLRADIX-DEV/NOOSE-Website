@@ -32,10 +32,7 @@ public static class EvidenceVault
     public const string ShelfKey = "regal";
     public const string ItemKey = "gegenstand";
 
-    /// <summary>
-    /// True for the room, false for the list, null while the screen is not known. The address wins, then the agent's
-    /// own choice; a phone starts with the list.
-    /// </summary>
+    /// <summary>True for the room, false for the list, null while the screen is not known.</summary>
     public static bool? ShowsRoom(string? asked, bool atPlace, bool keepsList, bool? phone)
         => asked switch
         {
@@ -52,12 +49,12 @@ public static class EvidenceVault
         var comparer = StringComparer.CurrentCultureIgnoreCase;
         var filter = new EvidenceStockFilter(ShowZero: showZero);
         return rows.Where(r => EvidenceStock.Matches(r, filter, null))
-            // the database does not tell upper from lower case either
+            // matches database casing
             .GroupBy(r => string.IsNullOrWhiteSpace(r.Item.Category) ? EvidenceCategories.None : r.Item.Category.Trim(),
                 StringComparer.OrdinalIgnoreCase)
             .Select(g =>
             {
-                // of two spellings always the same one
+                // stable spelling
                 var category = g.Select(r => r.Item.Category?.Trim() ?? EvidenceCategories.None).Min(StringComparer.Ordinal)!;
                 var items = g.OrderBy(r => r.Item.Name, comparer).ThenBy(r => r.Item.Id, StringComparer.Ordinal).ToList();
                 return new VaultShelf(EvidenceStock.CategoryKey(category)!, EvidenceCategories.Label(category), items,
@@ -93,7 +90,6 @@ public static class EvidenceVault
         {
             regal = shelf?.Key,
             ding = item?.Item.Id,
-            // one that found no place comes along by itself
             extra = item is null ? null : Thing(item),
             treffer = hits?.Select(h => h.Item.Id),
         });

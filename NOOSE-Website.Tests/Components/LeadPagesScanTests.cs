@@ -59,7 +59,6 @@ public sealed class LeadPagesScanTests
         var gate = page.IndexOf("if (_user.IsLeadership())", StringComparison.Ordinal);
         Assert.All(new[] { "GetPendingAsync()", "GetPendingNameChangesAsync", "GetPendingAvatarsAsync", "GetRequestedAsync", "GetPendingPartnerInquiriesAsync", "WarrantService.GetPendingAsync" },
             call => Assert.True(page.IndexOf(call, StringComparison.Ordinal) > gate, call));
-        // this one would set a classification on the target of a wanted notice
         Assert.Single(Regex.Matches(page, @"RequestService\.DecideAsync\("));
     }
 

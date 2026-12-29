@@ -165,7 +165,6 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         var entry = (await units.GetAsync(await UnitIdAsync(db, meId, cancellationToken), cancellationToken))?.Visibility;
         var blocked = await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken);
 
-        // individually released records and led taskforces show in full
         var whole = new HashSet<string>();
         if (entry is not null && meId is not null)
         {
@@ -197,7 +196,7 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         return visible;
     }
 
-    // listed type without a tab restriction = all tabs; unlisted type = no tabs
+    // unlisted: no tabs
     private static IReadOnlySet<string>? UnitDefault(PartnerUnitVisibility entry, string typeKey)
         => entry.Tabs.TryGetValue(typeKey, out var slugs) ? new HashSet<string>(slugs)
             : entry.Types.Contains(typeKey) ? null : new HashSet<string>();

@@ -23,7 +23,7 @@ public sealed class RouteRecordData : FileRecordData
     public IReadOnlyList<DrugRouteSightingRow>? Sightings { get; set; }
 }
 
-/// <summary>What facts, pictures and the search of a drug route may be made of: only what the viewer's sections show.</summary>
+/// <summary>What facts, pictures and search of a drug route may use: only the viewer's sections.</summary>
 public sealed class RoutePicture
 {
     private RoutePicture()
@@ -170,7 +170,6 @@ public static class RouteFacts
         DateTime nowUtc)
         => FactSelection.Take(Candidates(route, picture, freshness, partner, nowUtc));
 
-    // the order is the priority: what no longer fits drops from the end
     private static IEnumerable<FactView?> Candidates(DrugRoute route, RoutePicture picture, OrgFreshness? freshness,
         bool partner, DateTime nowUtc)
     {
@@ -182,7 +181,7 @@ public static class RouteFacts
         {
             yield return new FactView("Einstufung", ClassificationDisplay.Name(picture.Classification));
         }
-        // partners never learn the numbers
+        // hidden from partners
         if (!partner)
         {
             yield return new FactView("Stationen", picture.Stations is { } stations ? $"{stations.Count}" : null);

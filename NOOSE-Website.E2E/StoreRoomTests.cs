@@ -23,7 +23,6 @@ public sealed class StoreRoomTests(E2EFixture fixture)
         await RecordLinks.OpenAsync(page, address);
         await Assertions.Expect(page.Locator(Heading)).ToBeVisibleAsync(Seen);
         await page.Locator("#kammer").WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
-        // the notice of the demo mode is no part of the page
         await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
         return page;
     }
@@ -60,7 +59,6 @@ public sealed class StoreRoomTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .ding .taten")).ToContainTextAsync("Akte öffnen", Told);
             await PictureAsync(page, "raum-gegenstand");
 
-            // step by step back, by key and by the browser
             await page.Keyboard.PressAsync("Escape");
             await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Shelf, Said);
             await page.Keyboard.PressAsync("Escape");
@@ -91,7 +89,6 @@ public sealed class StoreRoomTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Shelf, Said);
             await Named(page, Things, Item).HoverAsync();
             await PictureAsync(page, "raum-formen-regal");
-            // one answer for all shelves, no picture of a single thing
             lock (asked) { Assert.Equal(["/dateien/asservate/formen"], asked.Distinct()); }
 
             await Named(page, Things, Item).ClickAsync(Patient);
@@ -139,7 +136,6 @@ public sealed class StoreRoomTests(E2EFixture fixture)
             await PictureAsync(page, "raum-gegenstand-daneben");
 
             var stage = await page.Locator("#buehne").BoundingBoxAsync() ?? throw new InvalidOperationException("keine Bühne");
-            // on the thing nothing happens
             await page.Mouse.ClickAsync(stage.X + stage.Width / 2, stage.Y + stage.Height / 2);
             await page.WaitForTimeoutAsync(500);
             await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync(Item, Said);
@@ -282,7 +278,6 @@ public sealed class StoreRoomTests(E2EFixture fixture)
         }
     }
 
-    // walks the pointer over the stage until the picture answers
     private static async Task<string?> FindShelfAsync(IPage page)
     {
         var stage = (await page.Locator("#buehne").BoundingBoxAsync())!;
@@ -310,7 +305,6 @@ public sealed class StoreRoomTests(E2EFixture fixture)
     private static Task RestAsync(IPage page)
         => page.Locator("#kammer[data-ruht]").WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
 
-    // every shape has its dots
     private static Task ShapedAsync(IPage page)
         => page.Locator("#kammer[data-formen]").WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
 
@@ -319,7 +313,7 @@ public sealed class StoreRoomTests(E2EFixture fixture)
         await page.WaitForTimeoutAsync(600);
         await RestAsync(page);
         await KeepAsync(page, name);
-        // a plain ground packs into almost nothing, a room full of dots does not
+        // flat images compress
         var canvas = await page.Locator("#kammer").ScreenshotAsync();
         Assert.True(canvas.Length > 40_000, $"{name}: das Bild blieb leer ({canvas.Length} Bytes)");
     }

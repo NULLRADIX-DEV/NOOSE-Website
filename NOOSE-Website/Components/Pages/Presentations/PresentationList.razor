@@ -84,7 +84,6 @@ else
         };
     }
 
-    // the first slides of the rows about to show, in one query
     private async Task LoadCoversAsync(IReadOnlyList<PresentationRow> page, ViewerScope scope, CancellationToken cancellationToken)
     {
         var missing = page.Select(r => r.Item.Id).Where(id => !_covers.ContainsKey(id)).ToList();

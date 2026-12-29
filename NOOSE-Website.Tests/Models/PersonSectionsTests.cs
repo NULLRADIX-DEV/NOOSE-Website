@@ -8,7 +8,6 @@ namespace NOOSE_Website.Tests.Models;
 /// <summary>Sections of the person record and the search inside it.</summary>
 public sealed class PersonSectionsTests
 {
-    // the values of ?tab= the record page has had so far
     private static readonly string[] OldSlugs =
     [
         "steckbrief", "doks", "ueberwachung", "entfuehrungen", "asservate", "oeffentlich", "sachfahndung", "hinweisgeber",

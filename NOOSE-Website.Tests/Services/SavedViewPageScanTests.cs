@@ -27,7 +27,6 @@ public sealed class SavedViewPageScanTests
             .ToList();
     }
 
-    // the record lists keep their filter state in the shared list below the button
     private static string Holder((string Name, string Text) list)
         => list.Text.Contains("<RecordListPage ", StringComparison.Ordinal)
             ? list.Text + File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Common", "Nr", "RecordListPage.razor"))
@@ -80,7 +79,7 @@ public sealed class SavedViewPageScanTests
             .Where(l => !Regex.IsMatch(Holder(l), "<SavedViewButton[^>]*OnApply=\"(list\\.)?ApplyViewAsync\"")
                 || !Holder(l).Contains("private async Task ApplyViewAsync(string query)", StringComparison.Ordinal)
                 || !Holder(l).Contains("ReadFilters(query);", StringComparison.Ordinal)
-                // the first read comes from the address the page was opened with, through the same method
+                // address comes first
                 || !Holder(l).Contains("ReadFilters(new Uri(Nav.Uri).Query);", StringComparison.Ordinal))
             .Select(l => l.Name)
             .ToArray();
@@ -92,7 +91,6 @@ public sealed class SavedViewPageScanTests
     public void Every_list_lets_only_its_newest_load_write_the_rows()
     {
         var offenders = ListsWithTheButton()
-            // grid and row list cancel stale
             .Where(l => !Holder(l).Contains("ServerData=\"", StringComparison.Ordinal)
                 && !Holder(l).Contains("<RecordRows", StringComparison.Ordinal))
             .Where(l =>

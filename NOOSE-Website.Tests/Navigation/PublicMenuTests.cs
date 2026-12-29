@@ -31,7 +31,6 @@ public sealed class PublicMenuTests
         Assert.Equal(hrefs.Count, hrefs.Distinct().Count());
         foreach (var module in snapshot.NavEntries())
         {
-            // the search stands on the right
             Assert.True(module.Key == PublicModules.PublicSearch ? PublicMenu.Search(snapshot)?.Href == module.NavRoute : hrefs.Contains(module.NavRoute!), module.Key);
         }
     }

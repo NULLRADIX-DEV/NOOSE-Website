@@ -149,7 +149,6 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 title = $"{title}: {member.Name}";
                 href = member.Href;
             }
-            // a dok has a page of its own
             if (entityType == nameof(Person) && log.EntityType == nameof(PersonDoc))
             {
                 href = PersonDocPage.Address(entityId, log.EntityId);
@@ -186,7 +185,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             commentQuery = SinceWindow(commentQuery, window.SinceUtc);
         }
-        // a partner's release filter drops rows afterwards, so his are read whole
+        // filtered afterwards
         var comments = await Newest(commentQuery, k => k.CreatedAt, isPartner ? null : newest)
             .Select(k => new { k.Id, k.Text, k.AuthorName, k.CreatedAt, k.CreatedById })
             .ToListAsync(cancellationToken);
@@ -397,7 +396,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
     }
 
-    // followups, links and activities make several entries per row or lose some later: always whole
+    // always read whole
     private static IQueryable<T> Newest<T>(IQueryable<T> query, Expression<Func<T, DateTime>> time, int? newest)
         => newest is { } take ? query.OrderByDescending(time).Take(take) : query;
 

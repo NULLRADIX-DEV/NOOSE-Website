@@ -5,10 +5,7 @@ using NOOSE_Website.Models.Common;
 namespace NOOSE_Website.Services;
 
 /// <summary>The text of a mention field: names on the screen, tokens in the stored text.</summary>
-/// <remarks>
-/// The browser only ever knows the shown text. Every change is compared with what was shown before, so the names keep
-/// their tokens wherever they move. A name that is changed itself turns into ordinary text.
-/// </remarks>
+/// <remarks>Each change is compared with the last shown text; a name edited itself becomes plain text.</remarks>
 public sealed class MentionFieldText
 {
     /// <summary>Stands in for a name that is still being looked up.</summary>
@@ -39,7 +36,7 @@ public sealed class MentionFieldText
     /// <summary>Takes a stored text; <paramref name="label"/> names a token, null while unknown.</summary>
     public void Load(string? stored, Func<MentionToken, string?> label)
     {
-        // a textarea hands back plain line feeds
+        // textarea sends LF
         Stored = (stored ?? string.Empty).ReplaceLineEndings("\n");
         var shown = new StringBuilder();
         var names = new List<Name>();
@@ -80,7 +77,7 @@ public sealed class MentionFieldText
         }
         var removed = old.Length - start - tail;
         var added = next.Length - start - tail;
-        // "@@Anna": the new sign may stand before the name as well as in it, the reading that spares the name counts
+        // spare the name
         if (removed == 0 || added == 0)
         {
             var length = removed + added;
@@ -149,7 +146,6 @@ public sealed class MentionFieldText
         return text.Append(shown, at, shown.Length - at).ToString();
     }
 
-    // a cut into the name, or signs typed into it
     private static bool Hit(Name name, int start, int removed)
         => removed > 0 ? start < name.End && start + removed > name.Start : start > name.Start && start < name.End;
 

@@ -58,10 +58,8 @@ public static class SearchScenes
     /// <summary>Names of read records at the foot of the picture.</summary>
     public const int ReadLimit = 3;
 
-    // longer names would leave the stage
     private const int NameLimit = 40;
 
-    // entries that are a text of their own
     private static readonly HashSet<string> Papers = new(StringComparer.Ordinal)
     {
         nameof(Law), nameof(RegulationParagraph), nameof(Document), nameof(LibraryFile), nameof(HandbookArticle), nameof(GlossaryTerm),
@@ -120,7 +118,6 @@ public static class SearchScenes
         {
             nameof(Person) => Scenes.Portrait(look),
             nameof(Faction) or nameof(PersonGroup) or nameof(Party) => Scenes.Group(null),
-            // its name often tells the type
             nameof(Operation) => OperationScenes.For(title),
             not null when Papers.Contains(category) => Scenes.Paper(SearchCatalog.German(category), title, meta, text, false, href),
             not null when Figures.TryGetValue(category, out var figure) => Scenes.Figure(figure),

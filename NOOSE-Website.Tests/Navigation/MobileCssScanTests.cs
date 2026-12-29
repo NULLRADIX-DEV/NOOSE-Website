@@ -4,10 +4,7 @@ using System.Text.RegularExpressions;
 namespace NOOSE_Website.Tests.Navigation;
 
 /// <summary>The phone rules at the end of app.css only ever apply on narrow screens, so desktop and print stay as they were.</summary>
-/// <remarks>
-/// Everything after the marker sits in one of the two narrow wrappers. The min-width and print wrappers exist only for
-/// the helper classes that hide the narrow variant on desktop and on paper.
-/// </remarks>
+/// <remarks>The min-width and print wrappers only hold the classes that hide the narrow variant.</remarks>
 public sealed class MobileCssScanTests
 {
     private const string Marker = "/* === Handy-Ansicht === */";

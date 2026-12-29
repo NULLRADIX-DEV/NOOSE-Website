@@ -22,7 +22,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>The evidence store as a room: which view opens, the names beside the picture and what each viewer may do.</summary>
+/// <summary>The evidence store as a room: views, names beside the picture and viewer rights.</summary>
 public sealed class EvidenceRoomTests
 {
     private static readonly ClaimsPrincipal Agent = ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.SeniorSpecialAgent).Build();
@@ -58,7 +58,7 @@ public sealed class EvidenceRoomTests
             Context.Services.AddSingleton(Substitute.For<IDialogService>());
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
             Context.AddAuthorization().SetAuthorized("me").SetPolicies(policies);
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Prefs.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new NavPreferences { EvidenceView = kept });
             Evidence.GetItemsAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(_ => Stock.ToList());
@@ -98,7 +98,6 @@ public sealed class EvidenceRoomTests
 
         Assert.True(IsRoom(page));
         Assert.True(stage.Shell.LargeStage);
-        // the empty box has no shelf
         Assert.Equal(["Kommunikation", "Waffen"], Names(page));
         Assert.DoesNotContain("Leere Kiste", page.Markup, StringComparison.Ordinal);
     }
@@ -114,7 +113,6 @@ public sealed class EvidenceRoomTests
         Assert.False(without.Open(Agent).Find("[data-kammer]").HasAttribute("data-formen"));
         var room = with.Open(Agent);
         Assert.Equal("/dateien/asservate/formen", room.Find("[data-kammer]").GetAttribute("data-formen"));
-        // no picture of a single item on the shelves
         Assert.DoesNotContain("/dateien/asservate/p", room.Markup, StringComparison.Ordinal);
     }
 
@@ -179,7 +177,6 @@ public sealed class EvidenceRoomTests
         using var state = JsonDocument.Parse(page.Find("[data-kammer]").GetAttribute("data-stand")!);
         Assert.Equal("p", state.RootElement.GetProperty("ding").GetString());
 
-        // the whole walk reads the stock once and the moves of the item once
         await stage.Evidence.Received(1).GetItemsAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await stage.Evidence.Received(1).GetEntriesForItemAsync("p", Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>());
         await stage.Evidence.DidNotReceiveWithAnyArgs().GetEntriesAsync(default, default, default, default, default);
@@ -215,7 +212,6 @@ public sealed class EvidenceRoomTests
         const string item = "/asservatenkammer?regal=Waffen&gegenstand=p";
         await using var agent = new Stage();
         await using var trainee = new Stage();
-        // their rank passes the policies, the right to write is what they lack
         await using var reader = new Stage(policies: [Policies.LeadershipPage, Policies.Leadership]);
         await using var demo = new Stage(policies: [Policies.LeadershipPage, Policies.Leadership]);
         await using var lead = new Stage(policies: [Policies.LeadershipPage, Policies.Leadership]);
@@ -241,7 +237,6 @@ public sealed class EvidenceRoomTests
         Assert.Contains("Neuer Gegenstand", all, StringComparison.Ordinal);
     }
 
-    // a partner never gets this far
     [Fact]
     public void The_page_is_for_internal_agents_only()
         => Assert.Contains(typeof(EvidencePage).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>(),

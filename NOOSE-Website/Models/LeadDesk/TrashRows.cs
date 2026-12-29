@@ -26,7 +26,6 @@ public static class TrashRows
 
     private const int PlaceLimit = 90;
 
-    // kinds in page order, each once
     private static readonly (string Title, string[] Keys)[] Groups =
     [
         ("Akten", ["personen", "fraktionen", "personengruppen", "parteien", "drogenrouten", "vorgaenge", "operationen", "beweismittelprotokolle", "taskforces", "ermittlungen", "informanten", "anordnungen"]),
@@ -71,7 +70,6 @@ public static class TrashRows
                 blocks.Add(new SideBlock(title, links));
             }
         }
-        // a kind nobody sorted yet must not vanish
         var others = kinds.Where(k => !Known.Contains(k.Key, StringComparer.OrdinalIgnoreCase)).Where(Shown).Select(Link).ToList();
         if (others.Count > 0)
         {
@@ -154,7 +152,6 @@ public static class TrashRows
             LeadScenes.Bin(line.Of, line.Place), new PreviewView(line.KindName, null, facts, detail)) { Short = string.Empty };
     }
 
-    // the services join their details with dots
     private static string? Plain(string? text)
         => string.IsNullOrWhiteSpace(text) ? null : text.Replace(" · ", ", ", StringComparison.Ordinal);
 }

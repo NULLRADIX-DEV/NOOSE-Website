@@ -23,7 +23,6 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
     private static readonly double[] Quotes = [6.4, 5.6, 5, 4.4, 3.8, 3.3, 2.9, 2.5, 2.2, 1.9, 1.6];
     private static readonly double[] Lines = [3.4, 3, 2.7, 2.4, 2.1, 1.8, 1.6];
 
-    // the drawn room of a slide, its margins left out
     private const double Width = 88;
     private const double Half = 41;
     private const double Height = 43;
@@ -60,7 +59,6 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
                 return new(narrow, Text(Texts, lengths, pictures, Half, Height - HeadHeight(narrow, title, Half)), 1);
             default:
                 var wide = Plain(title, lengths, pictures, Word(Headings, title, Width, 12));
-                // a very full slide gives room of its heading to the text
                 return wide.Body >= Crowded ? wide : Plain(title, lengths, pictures, Word(SmallHeadings, title, Width, 7));
         }
     }
@@ -69,7 +67,6 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
     {
         var room = Height - HeadHeight(head, title, Width);
         var one = Text(Texts, lengths, pictures, Width, room);
-        // columns only where one would be hard to read and there is something to divide
         if (one >= Comfortable || lengths.Count < 2)
         {
             return new(head, one, 1);
@@ -87,14 +84,12 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
             ? null
             : slides.Take(index + 1).Count(s => s.Layout == SlideLayout.Section);
 
-    // letters of every block, and the pictures between them
     private static (IReadOnlyList<int> Lengths, int Pictures) Measure(string? html)
     {
         if (string.IsNullOrWhiteSpace(html))
         {
             return ([], 0);
         }
-        // the cells of a row stand beside each other
         var rows = Cell().Replace(html, m => Paragraph().Replace(m.Groups[2].Value, " ") + " ");
         return (BlockEnd().Split(rows).Select(b => HtmlCleanup.PlainText(b).Length).Where(n => n > 0).ToList(), Picture().Count(html));
     }
@@ -102,7 +97,6 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
     private static double HeadHeight(double size, string title, double width)
         => title.Length == 0 ? 0 : Math.Ceiling(title.Length * 0.52 * size / width) * size * 1.12 + 3;
 
-    // the largest size at which every word fits a line and all lines the room
     private static double Word(double[] sizes, string text, double width, double height)
     {
         var longest = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length).DefaultIfEmpty(0).Max();

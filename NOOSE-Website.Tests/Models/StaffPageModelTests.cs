@@ -90,7 +90,6 @@ public sealed class StaffPageModelTests
 
         Assert.Equal(["b", "a", "c"], StaffRows.Ordered(rows, StaffRows.ByRank, default).Select(r => r.Id));
         Assert.Equal(["b", "c", "a"], StaffRows.Ordered(rows, StaffRows.ByName, default).Select(r => r.Id));
-        // as numbers, the ones without at the end
         Assert.Equal(["b", "a", "c"], StaffRows.Ordered(rows, StaffRows.ByBadge, default).Select(r => r.Id));
     }
 
@@ -173,8 +172,6 @@ public sealed class StaffPageModelTests
         Assert.StartsWith("Vorläufig", SilentRows.Provisional(Silent(19, InactivityTier.FollowUp, provisional: true), radar));
     }
 
-    // ---------- next step ----------
-
     private static readonly StaffAccess Reader = new(true, false, true, false, false, true, false, true, true, true);
 
     private static StaffRecordData Data(int evaluatedDaysAgo = 3, string? block = null, ProbationView? probation = null, PromotionStatus? request = null) => new()
@@ -202,7 +199,6 @@ public sealed class StaffPageModelTests
         Assert.Equal(StaffStep.Evaluate, Next(all, Data(evaluatedDaysAgo: 40)));
         Assert.Equal(StaffStep.Promote, Next(all, Data()));
         Assert.Equal(StaffStep.Propose, Next(all, Data(block: "Die letzte Beurteilung ist mangelhaft.")));
-        // one still in training is not promoted
         Assert.Equal(StaffStep.Propose, Next(all, Data(probation: Probation(20))));
         // somebody else decides
         Assert.Equal(StaffStep.Propose, Next(all, Data(request: PromotionStatus.Requested)));
@@ -241,8 +237,6 @@ public sealed class StaffPageModelTests
         Assert.Equal("Zurückgestuft zum Trainee", StaffRecord.RankWords(new AgentRankHistory { Alt = Rank.SpecialAgent, New = Rank.Trainee }));
     }
 
-    // ---------- the house ----------
-
     private static OrgChartData House()
     {
         var falke = Row("falke", "Falke", Rank.Director, configure: a => a.RealName = "Vera Muster");
@@ -276,7 +270,6 @@ public sealed class StaffPageModelTests
         string[] Way(string id) => tree.Way(tree.At(id)).Select(step => string.Join('+', step.Select(p => tree.Spots[p].Agent.Codename))).ToArray();
 
         Assert.Equal(["Habicht", "Kranich", "Falke"], Way("eule"));
-        // no lead of its own: the division leads
         Assert.Equal(["Kranich", "Falke"], Way("specht"));
         Assert.Equal(["Wolf", "Falke"], Way("dachs"));
         Assert.Empty(Way("falke"));
@@ -290,7 +283,6 @@ public sealed class StaffPageModelTests
 
         Assert.Contains("Falke", stock, StringComparison.Ordinal);
         Assert.DoesNotContain("Muster", stock, StringComparison.Ordinal);
-        // places taken and free
         Assert.Contains("[\"Board\",-1,\"1 von 4\"]", stock, StringComparison.Ordinal);
     }
 
@@ -305,19 +297,15 @@ public sealed class StaffPageModelTests
         Assert.Equal(["Habicht", "Eule"], looks[3].Lines.Select(l => l.Entry.Title));
         Assert.Equal("Darüber: Habicht.", looks[3].Lines[1].Preview!.Summary);
         Assert.Contains("1 von 4 Plätzen", looks[1].Sentence, StringComparison.Ordinal);
-        // every agent links to the file, in the part where they stand
         Assert.All(looks.Where(l => l.Unit >= 0).SelectMany(l => l.Lines), l => Assert.StartsWith("/personal/", l.Entry.Href, StringComparison.Ordinal));
         Assert.Equal(7, looks.Where(l => l.Unit >= 0).Sum(l => l.Lines.Count));
         Assert.Equal(["Administration", "Taskforces"], looks.Where(l => l.Across).Select(l => l.Name));
         Assert.Equal("Dir sind keine genehmigten Taskforces zugeteilt.", looks[^1].Sentence);
         Assert.Equal(OrgLooks.Whole, OrgLooks.Find(looks, "gibt-es-nicht").Key);
-        // an old link still opens its part
         Assert.Equal("geführt von Habicht", OrgLooks.Find(looks, "giu").Led);
         Assert.Contains("\"offen\":2", OrgLooks.Find(looks, "giu").Scene.ToAttribute(), StringComparison.Ordinal);
         Assert.DoesNotContain(looks.SelectMany(l => l.Lines), l => l.Preview?.Facts.Any(f => f.Label == "Klarname") == true);
     }
-
-    // ---------- the race ----------
 
     private static LeaderboardEntry Runner(int place, string name, int points, int records = 0)
         => new(place, name.ToLowerInvariant(), name, points, 4, records, 0, 0, 0, 0, 0, 0, 0, 2);

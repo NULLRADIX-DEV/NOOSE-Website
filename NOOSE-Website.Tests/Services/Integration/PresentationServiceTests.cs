@@ -164,7 +164,6 @@ public sealed class PresentationServiceTests
 
         Assert.Equal(1, counter.Commands);
         Assert.Equal(3, covers.Count);
-        // a picture the layout does not show stays out
         Assert.Equal(new PresentationCover("pub", SlideLayout.TitleText, "Vorn", "Eins\nZwei", null), covers["pub"]);
 
         counter.Reset();

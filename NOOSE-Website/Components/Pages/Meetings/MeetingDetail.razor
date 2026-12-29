@@ -113,7 +113,7 @@ else
     private bool _subscribed;
     private bool _disposed;
 
-    // rank AND write for the agenda, leadership AND write for the rest: who only reads never gets a control
+    // readers get nothing
     private MeetingRights Rights => new(_user.MayWrite(),
         _meeting is { } m && MeetingVisibility.MayReadAgenda(_user, m.Start, m.End, _now),
         _user.MayHighestClassification() && _user.MayWrite(), _user.IsLeadership() && _user.MayWrite());
@@ -128,12 +128,10 @@ else
 
     private IReadOnlyList<SectionLink> Links => _meeting is { } m ? MeetingRecord.Sections(m.Id, Rights.Agenda, Running) : [];
 
-    // an agenda without a point has nothing to open on
     private SectionLink Active => Links.Count > 0
         ? MeetingRecord.Find(Links, Tab, Running && _items.Count > 0)
         : new SectionLink(OrgSections.Overview, "Besprechung", string.Empty, string.Empty, MeetingRules.Address);
 
-    // links to one item end in its anchor
     private string? ChosenItem
         => !string.IsNullOrEmpty(Item) ? Item
             : new Uri(Nav.Uri).Fragment is { Length: > 5 } fragment && fragment.StartsWith(ItemAnchor, StringComparison.Ordinal)
@@ -261,7 +259,7 @@ else
 
     protected override void OnAfterRender(bool firstRender)
     {
-        // prerender is a static snapshot: subscribing there leaks a handler onto a circuit that never lives
+        // prerender would leak
         if (!firstRender || !RendererInfo.IsInteractive || _subscribed || _disposed)
         {
             return;
@@ -272,7 +270,6 @@ else
         _subscribed = true;
     }
 
-    // the meeting begins and ends by itself
     private void Tick()
     {
         try
@@ -307,7 +304,6 @@ else
         }
     }
 
-    // someone else marked, ticked or wrote
     private async Task FollowAsync()
     {
         if (_disposed || _loadedId is not { } id)
@@ -324,9 +320,9 @@ else
         var scope = ViewerScope.From(_user);
         var now = DateTime.UtcNow;
         var hasNext = meeting is not null && await MeetingService.HasNextAsync(id);
-        // the free-text reason follows the classified-read rule, not the write rule
+        // classified readers only
         List<MeetingAttendanceRow> rows = meeting is null ? [] : await MeetingService.GetAttendanceAsync(id, _user.MayClassifiedRead(), _user.GetAgentId());
-        // the service answers with nothing until the agenda is open to this viewer
+        // service gates agenda
         List<MeetingAgendaItem> items = meeting is null ? [] : await MeetingService.GetAgendaAsync(id, scope);
         var given = rows.Where(r => !string.IsNullOrWhiteSpace(r.Reason)).ToList();
         var words = await MentionWords.ReadAsync(Mentions, given.Select(r => r.Reason).ToList(), scope);
@@ -360,7 +356,6 @@ else
         _data = new MeetingRecordData(timeline, tags, links.Count(l => !l.Automatic), minutes);
     }
 
-    // stored here: read again and tell every other open page
     private async Task ReloadAsync()
     {
         var id = Id;
@@ -398,7 +393,6 @@ else
         var missing = _rows.Count(r => r.Status is MeetingAttendanceStatus.Open or MeetingAttendanceStatus.Missing);
         var everyoneMissing = _rows.Count > 0 && missing == _rows.Count;
 
-        // nobody ticked at all almost always means the list was simply forgotten, so name that explicitly
         var ok = everyoneMissing
             ? await ConfirmDialog.ShowAsync(DialogService, "Wirklich alle als fehlend erfassen?",
                 $"Es wurde niemand als anwesend oder abgemeldet erfasst. Alle {_rows.Count} Agenten werden "
@@ -454,7 +448,7 @@ else
         {
             return;
         }
-        // the unique index would otherwise answer a double click with a database error
+        // unique index
         _saves = true;
         try
         {
@@ -543,7 +537,7 @@ else
         finally
         {
             _saves = false;
-            // a write of several rows may have stored some of them
+            // partial writes possible
             await ReloadAsync();
         }
         return false;

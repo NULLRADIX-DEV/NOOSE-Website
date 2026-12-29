@@ -22,7 +22,7 @@ public sealed class PersonPhotoMarkTests(E2EFixture fixture)
         return page;
     }
 
-    // no uploads in the demo, so the page gets a photo of its own
+    // demo cannot upload
     private static async Task ShowAsync(IPage page)
     {
         await page.EvaluateAsync("""
@@ -49,7 +49,6 @@ public sealed class PersonPhotoMarkTests(E2EFixture fixture)
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(folder, $"{name}.png") });
     }
 
-    // left, top, right and bottom of the first mark as shares of the picture
     private static Task<double[]> SharesAsync(IPage page) => page.EvaluateAsync<double[]>("""
         () => {
           const photo = document.querySelector('#gross-bild img').getBoundingClientRect();

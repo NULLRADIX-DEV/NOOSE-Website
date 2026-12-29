@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Cash, funding, food and absences on the demo data; the demo account reads everything and changes nothing.</summary>
+/// <summary>Cash, funding, food and absences on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class MoneyPagesTests(E2EFixture fixture)
 {
@@ -13,7 +13,6 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
     private static readonly LocatorAssertionsToBeVisibleOptions Seen = new() { Timeout = 15_000 };
     private static readonly LocatorAssertionsToHaveCountOptions Counted = new() { Timeout = 15_000 };
 
-    // what the address opens, its question and whether it stays on one screen
     [E2ETheory]
     [InlineData("/kasse", "Wie viel ist in der Kasse?", "kasse", false)]
     [InlineData("/kasse?tab=schwarzgeld", "Wie viel ist in der Kasse?", "kasse-schwarzgeld", false)]
@@ -41,7 +40,6 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt [aria-busy]")).ToHaveCountAsync(0, Counted);
             await Assertions.Expect(page.Locator("#register a[aria-current='page']")).ToHaveCountAsync(1, Counted);
             await Assertions.Expect(page.Locator("#inhalt [role=alert]")).ToHaveCountAsync(0, Counted);
-            // the demo account gets no control that would fail
             await Assertions.Expect(page.Locator("#inhalt .knopf")).ToHaveCountAsync(0, Counted);
             if (still)
             {
@@ -94,20 +92,17 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, list);
-            // what waits longest stands first
             await page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = agent }).First.ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt [data-geladen='true']")).ToHaveCountAsync(1, Counted);
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToContainTextAsync(sentence, Holds);
             var tabs = page.Locator("#inhalt .sichten button");
             await Assertions.Expect(tabs).ToHaveCountAsync(topics.Split(',').Length, Counted);
-            // the whole reason stands there, nothing of it hidden
             Assert.True(await page.Locator("#inhalt .wofuer p").First.EvaluateAsync<bool>("e => e.innerText.trim().length > 10 && e.scrollHeight <= e.clientHeight + 1"),
                 "Die Begründung ist abgeschnitten.");
             await StillAsync(page);
             await UnfocusedAsync(page);
             await KeepAsync(page, picture);
 
-            // reading along decides nothing
             await Assertions.Expect(page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Entscheiden" })).ToHaveCountAsync(0, Counted);
             await page.Locator("#register a").Filter(new LocatorFilterOptions { HasText = picture == "antrag" ? "Antrag" : "Anforderung" }).Last.ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Was genau", Holds);
@@ -225,18 +220,17 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
         }
     }
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
-    // the page itself never scrolls
     private static Task StillAsync(IPage page)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "geld");
         Directory.CreateDirectory(folder);

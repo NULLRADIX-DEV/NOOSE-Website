@@ -80,7 +80,6 @@ else
     private IReadOnlyList<SectionLink> Links =>
         [new(OrgSections.List, IsEdit ? "Zur Besprechung" : "Alle Besprechungen", string.Empty, string.Empty, BackHref)];
 
-    // the day follows the field
     private Scene Picture => _input?.Start is { } start ? DutyScenes.Day(start, true) : Scenes.Figure("stift");
 
     private MeetingInput? _input;
@@ -119,7 +118,7 @@ else
             _input = await MeetingService.GetDetailAsync(Id!) is not { } meeting ? null : new MeetingInput
             {
                 Title = meeting.Title,
-                // stored UTC, edited in local wall-clock
+                // stored as UTC
                 Start = MeetingTime.Local(meeting.Start),
                 End = meeting.End is { } e ? MeetingTime.Local(e) : null,
                 Location = meeting.Location,

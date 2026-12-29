@@ -32,7 +32,6 @@ else
     private bool _mayCreate;
     private List<InformantDisplay>? _rows;
     private MemoryListKind<InformantDisplay, InformantFilter>? _kind;
-    // details of the rows shown so far
     private readonly Dictionary<string, PersonLook?> _looks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _words = new(StringComparer.Ordinal);
 
@@ -63,7 +62,7 @@ else
 
     private async Task PrepareAsync(IReadOnlyList<InformantDisplay> page, ViewerScope scope, CancellationToken cancellationToken)
     {
-        // only persons the service named; the looks are filtered for the viewer once more
+        // service-named only
         var people = page.Where(r => r.PersonId is not null).Select(r => r.PersonId!).Distinct().ToList();
         var extras = await Insights.GetExtrasAsync(people, scope, cancellationToken);
         var words = await MentionWords.ReadAsync(Mentions, page.Select(r => r.Description).ToList(), scope, cancellationToken);

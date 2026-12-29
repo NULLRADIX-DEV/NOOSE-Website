@@ -1,10 +1,8 @@
-// Marks on a photo: circle, arrow and rectangle out of round white dots, and the tools that draw them.
-// Points are shares of the picture from 0 to 1; the picture itself is never touched.
 const TAU = Math.PI * 2;
 export const HOECHSTENS = 20;
 const TEXTLAENGE = 60;
 const NAMEN = { kreis: 'Kreis', pfeil: 'Pfeil', rechteck: 'Rechteck' };
-// smallest extent, as the server checks it
+// server checks too
 const KLEINST = 0.012;
 const SCHRITT = 0.01;
 const HIDDEN = 'nr-ohne-marken';
@@ -14,7 +12,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 /* ---------- geometry ---------- */
 
-// The dots of one mark in a picture of w by h; PhotoMarkGeometry.cs places them the same way.
+// matches PhotoMarkGeometry.cs
 export function punkte({ art, punkte: [ax, ay, bx, by] }, w, h, gap) {
     const [x1, y1, x2, y2] = [ax * w, ay * h, bx * w, by * h];
     const dots = [];
@@ -30,7 +28,6 @@ export function punkte({ art, punkte: [ax, ay, bx, by] }, w, h, gap) {
     if (art === 'kreis') {
         const [cx, cy, rx, ry] = [(x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2];
         const at = angle => [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry];
-        // equal ways, not equal angles
         const steps = 360;
         const ways = [0];
         for (let i = 1; i <= steps; i++) {
@@ -87,7 +84,7 @@ export function gezogen(mark, griff, x, y) {
 
 const griffe = ({ art, punkte: [ax, ay, bx, by] }) => art === 'pfeil' ? [[ax, ay], [bx, by]] : [[ax, ay], [bx, ay], [bx, by], [ax, by]];
 
-/* ---------- shown or hidden, for this visit ---------- */
+/* ---------- shown or hidden ---------- */
 
 export function verborgen() {
     try {
@@ -108,9 +105,8 @@ export function kennzeichne(hidden = verborgen()) {
     document.documentElement.toggleAttribute('data-ohne-marken', hidden);
 }
 
-/* ---------- drawn onto the stage ---------- */
+/* ---------- on the stage ---------- */
 
-// words in rows that fit
 function reihen(text, wide, measure) {
     const rows = [''];
     for (const word of String(text).split(/\s+/)) {
@@ -121,7 +117,6 @@ function reihen(text, wide, measure) {
     return rows;
 }
 
-// below the mark, at the end of an arrow, inside the picture
 function platz({ art, punkte: [ax, ay, bx, by] }, w, h, wide, high) {
     const down = art !== 'pfeil' || ay >= by;
     const [x, y] = art === 'pfeil' ? [ax * w, ay * h] : [(ax + bx) / 2 * w, by * h];
@@ -130,7 +125,7 @@ function platz({ art, punkte: [ax, ay, bx, by] }, w, h, wide, high) {
     return [clamp(x, wide / 2 + 4, Math.max(wide / 2 + 4, w - wide / 2 - 4)), clamp(free, 3, Math.max(3, h - high - 3))];
 }
 
-/** Draws the marks over a picture that fills x, y, w, h of a canvas; words stay in the part of it that is not cut away. */
+/** Draws the marks over a picture at x, y, w, h; words stay in the part that is not cut away. */
 export function malen(g, marks, x, y, w, h, light = 1, [l, t, r, d] = [x, y, x + w, y + h]) {
     if (!marks?.length || verborgen()) return;
     const [dot, gap] = [3.6, 8];
@@ -180,16 +175,12 @@ const svg = (tag, attributes = {}) => {
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
     return element;
 };
-// a dot is a line without length and round ends
+// h.01 draws dot
 const bahn = dots => dots.map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h.01`).join('');
 const wortlaut = mark => `${NAMEN[mark.art]}${mark.text ? `, ${mark.text}` : ''}`;
 const kopie = marks => marks.map(mark => ({ ...mark, punkte: [...mark.punkte] }));
 
-/**
- * The layer over the large photo and its tools.
- * modus: 'ja' may save, 'probe' only tries, else the marks are only shown.
- * sichern: stores the marks of a photo, answers with marken and stand or with fehler.
- */
+/** Layer over the large photo; modus 'ja' may save, 'probe' only tries, else the marks only show. */
 export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }) {
     const $ = id => dialog.querySelector(`#${id}`);
     const [stelle, tools, start, eye, field, remove, back, save, quit, notice] =
@@ -313,7 +304,7 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
 
     /* ---------- changing ---------- */
 
-    // one step back per action, not per pixel
+    // one undo step
     function remember(key) {
         const now = performance.now();
         if (key !== lastKey || now - lastAt > 900) past.push({ marks: kopie(marks), chosen });
@@ -389,7 +380,7 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
     });
     on(layer, 'pointermove', event => {
         if (!drag || event.pointerId !== drag.pointer) return;
-        // a tap trembles a little
+        // ignore tap jitter
         if (!drag.moved && Math.hypot(event.clientX - drag.px, event.clientY - drag.py) < 5) return;
         const [x, y] = share(event).map(value => clamp(value, 0, 1));
         if (!drag.moved) {
@@ -514,7 +505,6 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
             return controls();
         }
         [target.marken, target.stand] = [answer.marken ?? [], answer.stand];
-        // the reader turned the page meanwhile
         if (target === shape) leave();
     }
 
@@ -527,7 +517,7 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
     on(tools, 'click', event => {
         const form = event.target.closest('[data-form]')?.dataset.form;
         if (!form || marks.length >= HOECHSTENS) return;
-        // without a pointer the shape stands in the middle at once
+        // keyboard click
         if (event.detail === 0) {
             tool = form;
             lastKey = '';
@@ -554,7 +544,7 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
     on(back, 'click', undo);
     on(save, 'click', store);
     on(quit, 'click', leave);
-    // no way out over unsaved marks
+    // keep unsaved marks
     on(dialog, 'cancel', event => { if (editing) event.preventDefault(); });
 
     const resized = new ResizeObserver(() => { if (image?.isConnected) render(); });

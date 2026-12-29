@@ -1,5 +1,3 @@
-@* Asks for the department a promotion needs. *@
-
 <FormSheet Title="Welches Department?" Hint="@Text" Verb="Weiter" Save="@(() => Task.FromResult(_department is not null))"
            Blocked="@(_department is null)" Result="@(() => _department)">
     <ChoiceChips Label="Department" Choices="Choices" Value="@_department?.ToString()" ValueChanged="@(v => _department = Enum.Parse<Department>(v))" />

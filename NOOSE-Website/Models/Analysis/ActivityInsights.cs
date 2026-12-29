@@ -13,7 +13,6 @@ public static class ActivityInsights
 {
     public static readonly IReadOnlyList<string> Weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 
-    // two years and the days still ahead
     private const int MonthLimit = 30;
 
     public static InsightView Build(ActivityFigures figures, PeriodWords period)
@@ -70,7 +69,6 @@ public static class ActivityInsights
         for (var start = 0; start < 24; start++)
         {
             var run = 0;
-            // over midnight as well
             while (run < 24 && sums[(start + run) % 24] * 20 <= most)
             {
                 run++;
@@ -128,12 +126,10 @@ public static class ActivityInsights
         {
             return Insight.Nothing(key, name, nothing);
         }
-        // the quietest one closes the list
         var strongest = busy.Take(Insight.PageSize - 1).Append(busy[^1]).Distinct().ToList();
         var (first, last) = (days.Min(d => d.Day), days.Max(d => d.Day));
         var counts = days.GroupBy(d => d.Day).ToDictionary(g => g.Key, g => g.Sum(d => d.Count));
         var months = Math.Min(MonthLimit, (last.Year - first.Year) * 12 + last.Month - first.Month + 1);
-        // empty months keep their sheet
         var sheets = Enumerable.Range(0, months).Select(i =>
         {
             var from = i == 0 ? first : new DateOnly(first.Year, first.Month, 1).AddMonths(i);

@@ -85,7 +85,6 @@ public sealed class OrgRecordTests
         Assert.Empty(bare.MasterEntries());
         Assert.Equal("Gruppierung", bare.Kind);
 
-        // the released member list still tells no number in head and picture
         var released = GroupPicture.For(Group(), Texts, GroupLinks(true, "mitglieder"), partner: true, listed: 80);
         Assert.Null(released.MemberCount);
         Assert.Null(released.Estimated);

@@ -1,4 +1,3 @@
-@* Sign-in for a page of the own area reached without a session; a bounce to the landing page reads as a broken link. *@
 <SectionPage Key="anmeldung" Name="Anmelden" Heading="@Title" Lead="@Text" Scene="@Scenes.Figure("schluessel")">
     <form method="post" action="/Account/PerformExternalLogin" class="taten">
         <AntiforgeryToken />

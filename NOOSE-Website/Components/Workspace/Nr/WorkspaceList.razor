@@ -1,4 +1,3 @@
-@* A list whose rows come once from their service; search and views work on them. *@
 @typeparam TRow where TRow : class
 @inject ILogger<WorkspaceList<TRow>> Logger
 
@@ -46,7 +45,6 @@
 
     private MemoryListKind<TRow, WorkspaceFilter> _kind = default!;
     private IReadOnlyList<TRow>? _rows;
-    // list and numbers ask at the same time, the service answers once
     private Task<IReadOnlyList<TRow>>? _load;
     private int _round;
 
@@ -73,7 +71,7 @@
 
     private bool Holds(string view, TRow row) => Views.First(v => v.Key == view).Holds?.Invoke(row) ?? true;
 
-    // a failed read is asked again
+    // retry after failure
     private Task<IReadOnlyList<TRow>> RowsAsync() => _load is null or { IsFaulted: true } ? _load = ReadAsync() : _load;
 
     private async Task<IReadOnlyList<TRow>> ReadAsync()

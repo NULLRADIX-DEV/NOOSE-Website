@@ -29,7 +29,7 @@ public static class TimelineRows
     /// <summary>One changed field as a line; a first value and a removed one say so.</summary>
     public static string Change(AuditDisplay.FieldChange change)
     {
-        // the audit writes a dash for no value
+        // dash means empty
         static bool None(string value) => string.IsNullOrWhiteSpace(value) || value == "—";
         return (None(change.Alt), None(change.New)) switch
         {

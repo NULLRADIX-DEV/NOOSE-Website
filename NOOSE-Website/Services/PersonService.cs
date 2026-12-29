@@ -106,14 +106,14 @@ public class PersonService(
                 ? people.Where(p => me != null && (p.KeeperId == me || p.DeputyId == me))
                 : people.Where(p => p.KeeperId == null);
         }
-        // partners skip it too
+        // not for partners
         if (scope.PartnerAgency is null && q.Wanted is { } onBoard)
         {
             people = people.Where(p => p.IsWanted == onBoard);
         }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
-            // places and looks sit in sections a partner unit may hide
+            // partners may hide
             people = scope.PartnerAgency is null
                 ? people.Where(LookSearch.Or(
                     p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
@@ -550,7 +550,7 @@ public class PersonService(
 
         person.Name = input.Name.Trim();
         person.Description = input.Description.TrimToNull();
-        // an unchanged look keeps its stored text
+        // keeps stored text
         if (PersonLook.Stored(input.Look) != PersonLook.Stored(stored.Look))
         {
             person.Look = PersonLook.Stored(input.Look);

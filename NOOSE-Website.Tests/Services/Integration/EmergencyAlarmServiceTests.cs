@@ -139,8 +139,6 @@ public sealed class EmergencyAlarmServiceTests
     private static bool Same(IReadOnlyCollection<string> ids, params string[] expected)
         => ids.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expected.OrderBy(x => x, StringComparer.Ordinal));
 
-    // ---------- list rows ----------
-
     [Fact]
     public async Task RowExtras_HideClassifiedFromOthersAndAllFromPartners()
     {

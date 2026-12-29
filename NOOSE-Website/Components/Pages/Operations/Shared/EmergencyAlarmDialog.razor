@@ -86,7 +86,6 @@
         _minutes = await AlarmService.GetDefaultMinutesAsync();
     }
 
-    // closes itself with the new id
     private async Task<bool> SubmitAsync()
     {
         if (Missing is { } missing)
@@ -98,7 +97,7 @@
         var id = await AlarmService.TriggerAsync(
             new EmergencyAlarmInput(_situation!, _location, target, _needsReason ? _reason : null, _minutes,
                 _mayClassify && _classified), User);
-        // only once the alarm went out
+        // keep on failure
         await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
         MudDialog.Close(DialogResult.Ok(id));
         return false;

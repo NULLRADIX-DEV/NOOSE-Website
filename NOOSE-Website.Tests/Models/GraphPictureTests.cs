@@ -94,13 +94,11 @@ public sealed class GraphPictureTests
     [Fact]
     public void A_record_whose_only_thread_is_not_shown_leaves_no_trace()
     {
-        // the service keeps the record but drops a thread to a hidden one
         var net = GraphPicture.Net(new GraphData([Person("a", "Anna", 1), Person("b", "Berta", 1), Person("x", "Xaver")], [Edge("a", "b")], false));
 
         Assert.DoesNotContain("Xaver", net.ToAttribute());
         Assert.DoesNotContain("Xaver", net.Places());
         Assert.Equal("Zwei Akten hängen zusammen, die meisten Verbindungen hat Anna.", GraphWords.Whole(net));
-        // the one that was asked for stays
         Assert.Single(GraphPicture.Net(new GraphData([Person("x", "Xaver", focus: true)], [], false)).Nodes);
     }
 
@@ -113,7 +111,6 @@ public sealed class GraphPictureTests
         Assert.Equal(5, known.Count);
         Assert.Equal(known.Order(), GraphWords.Kinds.Select(k => k.Outline).Distinct().Order());
         Assert.Equal(GraphService.NodeTypes.Order(), GraphWords.Kinds.Select(k => k.Type).Order());
-        // only the tones of the design, never a colour of its own
         Assert.Equal(["#0c0c0d", "#46464b", "#84848b", "#fafafb"], Regex.Matches(Script(), "#[0-9a-fA-F]{6}").Select(m => m.Value).Distinct().Order());
     }
 
@@ -130,7 +127,6 @@ public sealed class GraphPictureTests
         var faction = data.GetProperty("k")[0];
         Assert.Equal("A \"<img>\" 😀", faction[1].GetString());
         Assert.Equal(("Fraktion", "eck"), (faction[2].GetString(), faction[3].GetString()));
-        // critical and doubly rimmed
         Assert.Equal(1 | 2, faction[5].GetInt32());
         Assert.Equal(8, data.GetProperty("k")[1][5].GetInt32());
         Assert.Equal("""[[0,1,1,0,"Revierkrieg"],[1,0,0,1,""]]""", data.GetProperty("f").GetRawText());
@@ -188,7 +184,7 @@ public sealed class GraphPictureTests
 
         var pair = GraphPicture.Net(new GraphData([Person("a", "Anna", 1, focus: true), Person("b", "Berta", 1)], [Edge("a", "b")], false));
         Assert.Equal("Eine Akte im Umfeld von Anna: Berta.", GraphWords.Around(pair));
-        // hidden and missing sound the same
+        // hidden looks missing
         var nothing = GraphPicture.Net(new GraphData([], [], false));
         Assert.Equal("Dazu sind keine Verbindungen zu sehen.", GraphWords.Around(nothing));
         Assert.Equal("Dazu sind keine Verbindungen zu sehen.", GraphWords.Whole(nothing));

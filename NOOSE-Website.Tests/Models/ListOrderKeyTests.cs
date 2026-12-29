@@ -27,7 +27,6 @@ public class PartiesListSortKeyTests
 
 internal static class OrderKeyScan
 {
-    // the rebuilt lists have orders instead of sortable columns
     public static void Check(string service, IEnumerable<ListSort> sorts)
     {
         var dir = AppContext.BaseDirectory;

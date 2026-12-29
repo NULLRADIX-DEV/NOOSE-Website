@@ -1,10 +1,8 @@
-@* "Einstufung": the levels with the current one marked, the justification and the history. *@
-
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
              Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
     <ClassificationPanel Current="Person.Classification" History="History" User="User" OnSet="Set"
                          EntityType="@nameof(Person)" EntityId="@Person.Id" TargetDesignation="@($"{Person.Name} ({Person.CaseNumber})")" />
-    @* partners keep reading the wanted flag here; internally it stands under "Fahndung" *@
+    @* partners lack Fahndung *@
     @if (IsPartner && Person.IsWanted)
     {
         <p class="lead">Zur Fahndung ausgeschrieben.</p>

@@ -74,7 +74,7 @@ else
     {
         _user = (await AuthStateTask).User;
         _range = StatisticsRangeDisplay.Parse(QueryState.Read(Nav, "range"));
-        // on by default; only an explicit 0 hides classified records
+        // default on
         _includeRestricted = QueryState.Read(Nav, "vs") != "0";
         _topic = QueryState.Read(Nav, "thema");
         _mayEdit = await AllowsAsync(Policies.Leadership);
@@ -92,7 +92,7 @@ else
 
     private async Task<bool> AllowsAsync(string policy) => (await Authorization.AuthorizeAsync(_user, policy)).Succeeded;
 
-    // another page renews the scope: grants may expire
+    // grants may expire
     private async Task OpenPageAsync()
     {
         var page = AnalysisPages.Known(AnalysisPages.Statistics, Tab, _open!);
@@ -117,7 +117,7 @@ else
         try
         {
             var read = await Insights.GetAsync(_page, _user, StatisticsScope.For(viewer, _range, _includeRestricted), _builds);
-            // a later choice wins
+            // later choice wins
             if (round == _round)
             {
                 _shown = read;
@@ -212,7 +212,6 @@ else
         try
         {
             var now = DateTime.UtcNow;
-            // replaces the current month
             var report = await SituationReports.GenerateMonthAsync(now.Year, now.Month, replaceExisting: true, _user.GetAgentId());
             await LoadAsync();
             Snackbar.Add(report is null ? "Es wurde kein Bericht erzeugt." : $"{report.Title} erzeugt.", Severity.Success);

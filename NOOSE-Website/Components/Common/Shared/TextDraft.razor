@@ -34,9 +34,8 @@
     private bool _mayKeep;
     private string? _attachedKey;
     private (string Key, string Text)? _pendingBaseline;
-    // names of a mention field with their tokens, kept beside the draft
     private IReadOnlyList<string[]> _references = [];
-    // DraftKey per browser handle, and the keys a draft was really written under
+    // handle to key
     private readonly Dictionary<int, string> _handleKeys = new();
     private readonly HashSet<string> _writtenKeys = new();
 
@@ -131,7 +130,7 @@
         {
             await _module.InvokeVoidAsync("feldVerweise", _handle, _references);
         }
-        // only a baseline meant for this key: one queued for a key that never attached belongs to another field
+        // other field's baseline
         if (!_disposed && _pendingBaseline is { } pending && pending.Key == key && _handle != 0)
         {
             await _module.InvokeVoidAsync("feldBasis", _handle, pending.Text);

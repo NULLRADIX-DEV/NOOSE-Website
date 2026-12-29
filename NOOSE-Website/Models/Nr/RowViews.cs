@@ -61,7 +61,7 @@ public sealed record PreviewView(string? Summary, string? Hint, IReadOnlyList<(s
             : JsonSerializer.Serialize(new { summary, more, hint, facts, agents = Linked(viewer) }, Json);
     }
 
-    // no id leaves the server for who may not open the file
+    // no leaked ids
     private List<string[]>? Linked(ClaimsPrincipal? viewer)
         => Agents.Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select(a => (a.Name, Href: AgentLinks.Href(a.Id, viewer)))
             .Where(a => a.Href is not null).Select(a => new[] { a.Name!, a.Href! }).ToList() is { Count: > 0 } linked ? linked : null;

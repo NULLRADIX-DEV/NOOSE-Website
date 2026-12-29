@@ -38,7 +38,6 @@ public sealed class TestPaperTests
         paper.Pick(several, "b", true);
         paper.Pick(several, "a", false);
         paper.Pick(words, "Nein", true);
-        // no answer of this question
         paper.Pick(one, "fremd", true);
 
         Assert.Equal(["b"], paper.Choices(one).Where(c => c.Picked).Select(c => c.Key));

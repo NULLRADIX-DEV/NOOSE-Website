@@ -51,7 +51,6 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             nameof(Party) => OrgAsync(entityType, "/parteien", entityId, viewer, news, cancellationToken),
             nameof(Case) => CaseAsync(entityId, viewer, news, cancellationToken),
             nameof(DrugRoute) => RouteAsync(entityId, viewer, news, cancellationToken),
-            // follow-ups, tasks and news, like a case
             nameof(Taskforce) => FileAsync(nameof(Taskforce), "/taskforces", entityId, true, viewer, news, cancellationToken),
             _ => Task.FromResult<IReadOnlyList<UrgentView>>([]),
         };
@@ -85,11 +84,10 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             lines.AddRange(await FollowupsAsync(db, nameof(Person), id, scope, now, address, cancellationToken));
         }
 
-        // orders and public notices never reach partners
         if (!scope.IsPartner)
         {
             var soon = now + UrgencyRules.WarrantSoon;
-            // orders of an investigation have a finer gate, so they stay out
+            // finer gate there
             var orders = await db.Warrants.AsNoTracking().OnlyVisible(db, scope)
                 .Where(w => w.PersonId == id && w.InvestigationId == null && w.Status == WarrantStatus.Signed
                     && w.ValidUntil != null && w.ValidUntil > now && w.ValidUntil <= soon)
@@ -145,7 +143,6 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             lines.AddRange(await FollowupsAsync(db, nameof(Operation), id, scope, now, address, cancellationToken));
         }
 
-        // grounds and timing of a planned operation are internal matters, as on the list
         if (!scope.IsPartner)
         {
             var planned = await db.Operations.AsNoTracking()
@@ -174,7 +171,6 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         return lines;
     }
 
-    // factions, person groups and parties: follow-ups and news
     private async Task<IReadOnlyList<UrgentView>> OrgAsync(string type, string listAddress, string id, ClaimsPrincipal viewer,
         News? news, CancellationToken cancellationToken)
     {
@@ -211,12 +207,10 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         return lines;
     }
 
-    // overdue follow-ups, overdue tasks and news
     private Task<IReadOnlyList<UrgentView>> CaseAsync(string id, ClaimsPrincipal viewer,
         News? news, CancellationToken cancellationToken)
         => FileAsync(nameof(Case), "/vorgaenge", id, true, viewer, news, cancellationToken);
 
-    // a route has no follow-ups: overdue tasks and news
     private Task<IReadOnlyList<UrgentView>> RouteAsync(string id, ClaimsPrincipal viewer,
         News? news, CancellationToken cancellationToken)
         => FileAsync(nameof(DrugRoute), "/drogenrouten", id, false, viewer, news, cancellationToken);
@@ -249,7 +243,6 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         {
             lines.AddRange(await FollowupsAsync(db, type, id, scope, now, address, cancellationToken));
         }
-        // tasks are the team's own business
         if (!scope.IsPartner)
         {
             var late = await db.Jobs.AsNoTracking().OnlyVisible(db, scope.MayClassifiedRead, scope.MeId)
@@ -272,7 +265,6 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         return lines;
     }
 
-    // most overdue first; a partner reads only released ones
     private static async Task<IEnumerable<UrgentView>> FollowupsAsync(AppDbContext db, string type, string id, ViewerScope scope,
         DateTime now, string address, CancellationToken cancellationToken)
     {
@@ -302,7 +294,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         }
     }
 
-    // reads the stamp, never writes it
+    // never stamps visit
     private async Task<News> NewsAsync(string type, string id, ClaimsPrincipal viewer,
         CancellationToken cancellationToken)
     {
@@ -324,7 +316,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         return $"{char.ToUpperInvariant(number[0])}{number[1..]} neue Einträge {since}";
     }
 
-    // mentions are dropped, a note never names a hidden record
+    // mentions could leak
     private static string Note(string? note)
     {
         var text = MentionParser.Strip(note).Trim();

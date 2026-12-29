@@ -1,5 +1,3 @@
-@* A new account becomes an agent or a partner; what happens stands below the fields before saving. *@
-
 <FormSheet Title="@($"Was wird {Name}?")" Hint="@(_step == 1 ? "Der Zugang öffnet sich mit der nächsten Anmeldung." : null)"
            Verb="@(_step < Steps.Count ? "Weiter" : "Freischalten")" Save="SaveAsync" Dirty="@_touched">
     <SheetSteps Names="Steps" @bind-Step="_step" />
@@ -140,7 +138,7 @@
         if (Enum.TryParse<PartnerAgency>(value, out var agency))
         {
             Touch();
-            // a unit belongs to one agency
+            // units are per-agency
             (Draft.Partner, Draft.UnitId) = (agency, null);
         }
     }

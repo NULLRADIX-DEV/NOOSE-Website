@@ -37,16 +37,15 @@
     {
         <p class="muted">Amnestie-Spritze: Person lebt weiter, verliert aber ihre Erinnerung.</p>
     }
-    @* a dok has no secrecy flag of its own, so a pasted picture hangs on the person akte *@
+    @* hangs on person *@
     <MentionInput Text="@(_input.Reason ?? string.Empty)" TextChanged="@(v => _input.Reason = v)"
                   Label="Grund" Lines="2" HelperText="@MentionInput.Hint"
                   ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
                   DraftKey='@DraftKeys.In(DraftScope, "grund")' />
 
-    @* Prefer linking an existing record; otherwise free text. *@
     @if (_orgHidden)
     {
-        @* Linked record not resolvable (classified/deleted): hide picker so an edit doesn't silently drop it. *@
+        @* keep hidden link *@
         <p class="muted">Verknüpfte Akte ist hier nicht sichtbar (eingestuft oder gelöscht), sie bleibt beim Speichern erhalten.</p>
     }
     else
@@ -182,7 +181,6 @@
     private static MeasureOutcome Outcome(string? value)
         => Enum.TryParse<MeasureOutcome>(value, out var outcome) ? outcome : MeasureOutcome.RunningStill;
 
-    // the sheet closes here, with the input
     private Task<bool> SaveAsync()
     {
         if (_date is not { } picked)
@@ -192,7 +190,7 @@
         }
         var date = picked.Date;
         var time = _time ?? TimeSpan.Zero;
-        // Input is local time → store as UTC. Blazor Server treats "Local" as the SERVER timezone, so the VPS must run TZ=Europe/Berlin for the 20-min death window to be correct.
+        // server zone counts
         _input.Timestamp = DateTime.SpecifyKind(date + time, DateTimeKind.Local).ToUniversalTime();
         if (_orgHidden)
         {

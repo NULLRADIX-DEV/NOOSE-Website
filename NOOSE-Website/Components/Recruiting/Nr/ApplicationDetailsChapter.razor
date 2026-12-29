@@ -1,10 +1,8 @@
-@* "Angaben": what the applicant sent beside the letter, and what they look like (internal). *@
 @using NOOSE_Website.Components.People.Nr
 @inject IDialogService DialogService
 
 <FactGrid Facts="Facts" />
 
-@* an oral application has no letter page to hold it *@
 @if (Application.Kind == BewerbungKind.Muendlich && !string.IsNullOrWhiteSpace(Application.PriorExperience))
 {
     <h3 class="klein">Erfahrung</h3>

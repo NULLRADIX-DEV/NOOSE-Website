@@ -29,13 +29,10 @@ public sealed class AreaPages(string address, string first, IReadOnlyList<AreaPa
     public const string Filed = "uebersicht";
     public const string Attendance = "anwesenheit";
 
-    // read-only supervision reads along
     private static readonly Func<ClaimsPrincipal, bool> Leadership = u => u.MayClassifiedRead();
 
-    // the Administration reads the desk too
     private static readonly Func<ClaimsPrincipal, bool> TicketDesk = u => u.MayTicketRead();
 
-    // supervision has neither budget nor limit
     private static readonly Func<ClaimsPrincipal, bool> Requesters = u => !u.IsTeamLead();
 
     public static AreaPages Cash { get; } = new("/kasse", GreenCash,

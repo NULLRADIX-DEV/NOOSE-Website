@@ -69,7 +69,7 @@ public static class CitizenRows
 
     private static bool Waits(CitizenTicketRow row) => row.UnreadCount > 0 || row.Status == TicketStatus.WartetAufBuerger;
 
-    // the services hand out the newest first
+    // already newest first
     private static EntryView Area<T>(string name, string href, string figure, IReadOnlyList<T>? rows, Func<T, int> unread,
         Func<T, bool> asks, Func<T, string> newest, string none)
     {

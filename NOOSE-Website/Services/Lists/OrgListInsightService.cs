@@ -38,7 +38,7 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         }
 
         var found = rows.Select(r => r.Id).ToList();
-        // partners: sections of the record their unit does not show stay out of the row as well
+        // partner tab gate
         var tabs = scope.PartnerAgency is { } partner
             ? await partnerPolicy.GetVisibleTabsManyAsync(partner, scope.MeId, entityType, found, cancellationToken)
             : null;
@@ -55,7 +55,6 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
                     .ToListAsync(cancellationToken))
                 .ToLookup(f => f.EntityId, f => (f.DueAt, f.HasTime));
 
-        // only factions are rated
         var scores = entityType == nameof(Faction)
             ? await trends.GetSparklinesAsync(entityType,
                 rows.Where(r => !r.State && Shows(r.Id, "gefaehrdung")).Select(r => r.Id).ToList(),
@@ -93,7 +92,7 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         var cutoffs = RecencyCutoffs.From(await recency.GetSettingsAsync(entityType, cancellationToken), false, now);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        // the list's own query, so number and rows agree
+        // matches the list
         switch (entityType)
         {
             case nameof(Faction):
@@ -125,7 +124,6 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         return counts;
     }
 
-    // description, targets and title image of the visible records
     private static IQueryable<Head> Heads(AppDbContext db, string entityType, IReadOnlyList<string> ids, ViewerScope scope)
     {
         switch (entityType)
@@ -159,7 +157,6 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         }
     }
 
-    // leading members the viewer may see
     private static IQueryable<Leader> Leads(AppDbContext db, string entityType, List<string> ids, ViewerScope scope)
     {
         var people = scope.PartnerAgency is { } agency
@@ -180,7 +177,6 @@ public class OrgListInsightService(IDbContextFactory<AppDbContext> dbFactory,
         };
     }
 
-    // the last score that differs from today's
     private static int? Before(IReadOnlyList<int>? scores)
     {
         if (scores is not { Count: > 1 })

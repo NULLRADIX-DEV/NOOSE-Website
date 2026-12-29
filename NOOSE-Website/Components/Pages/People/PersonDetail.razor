@@ -40,7 +40,6 @@
 @inject ITagService TagService
 @implements IAsyncDisposable
 
-@* the frame: loads the record, then shows the overview, the search inside it or one section *@
 @{
     var view = Compose();
 }
@@ -104,12 +103,10 @@ else
     private List<PersonAffiliation> _affiliations = new();
     private bool _affiliationsLoaded;
     private bool _historyLoaded;
-    // what overview and search need beside the record
     private PersonRecordData _data = new();
     private bool _keeperBusy;
     private string? _detailJson;
     private ThreatScoreDetail? _detail;
-    // section and dok of the last load
     private string? _shownTab;
     private string? _shownDok;
     private ClaimsPrincipal _user = default!;
@@ -128,7 +125,7 @@ else
     // list panel reloads
     private int _sapVersion;
 
-    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
+    // null means unrestricted
     private IReadOnlySet<string>? _visibleTabs;
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
 
@@ -139,7 +136,6 @@ else
     private PersonSectionContext ContextOf(Person person)
         => new(person.Id, person.Name, _isPartner, _user.MayWrite(), _visibleTabs, person.IsWanted, _data.Routes is { Count: > 0 });
 
-    // overview and search read what only they load
     private bool ShowsRecord
         => _person is { } person && PersonSections.Find(ContextOf(person), Tab).Slug is PersonSections.Overview or PersonSections.Search;
 
@@ -162,7 +158,6 @@ else
         return new PageView(links, active, context, PersonFacts.Choose(FactsOf(person), DateTime.UtcNow), detail, counts, picture);
     }
 
-    // built only when the search asks
     private IReadOnlyList<SectionEntries> SearchEntries(PageView view)
     {
         if (_person is not { } person || view.Picture is null)
@@ -176,14 +171,12 @@ else
             .ToList();
     }
 
-    // never read for the search, or not read this time
     private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
         => links.Where(l => PersonSections.NeverSearched.Contains(l.Slug)
                 || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
             .Select(l => l.Name)
             .ToList();
 
-    // the load behind each section's entries
     private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
     {
         ["verknuepfungen"] = "ties", ["historie"] = "timeline", ["doks"] = "docs", ["ueberwachung"] = "sightings",
@@ -212,13 +205,12 @@ else
             }
             catch (JsonException)
             {
-                /* corrupt legacy data: not computed */
+                /* corrupt legacy data */
             }
         }
         return _detail;
     }
 
-    // leaves out what the viewer's sections hide
     private PersonFactInput FactsOf(Person person)
     {
         var group = _affiliations.FirstOrDefault();
@@ -288,7 +280,6 @@ else
         }
     };
 
-    // every action of the old head, each behind the same check
     private RenderFragment Actions => __builder =>
     {
         if (_person is null)
@@ -486,7 +477,6 @@ else
         await _phases.RunAsync(run, parts);
     }
 
-    // entries may have changed in the section left behind
     private async Task EnterSectionAsync()
     {
         if (_load || _person is null || (_shownTab == Tab && _shownDok == Dok))
@@ -525,7 +515,6 @@ else
             }
         });
 
-    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_person is null)
@@ -619,7 +608,7 @@ else
             RecordPart.Of(c => PersonService.GetProfileAsync(id, scope, c), ApplyProfile),
             RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore).Keyed("score"),
             HeaderPart(id).Keyed("header"),
-            // the service decides who may know
+            // service gates it
             Extra("informant", c => Informants.GetPersonMarkerAsync(id, _user, c), marker => data.Informant = marker, () => { }),
         };
         // known from head
@@ -639,7 +628,6 @@ else
         return [.. parts];
     }
 
-    // only what the viewer's sections show is asked for
     private IEnumerable<RecordPart> RecordExtras(string id, ViewerScope scope)
     {
         var data = _data;
@@ -662,7 +650,6 @@ else
         }
         if (TabOn("historie"))
         {
-            // the overview shows a few, only the search reads them all
             var all = _person is { } person && PersonSections.Find(ContextOf(person), Tab).Slug == PersonSections.Search;
             yield return Extra("timeline", c => all
                     ? TimelineService.GetTimelineAsync(nameof(Person), id, user, c)
@@ -692,7 +679,7 @@ else
             yield return Extra("notes", c => CommentService.GetForRecordAsync(nameof(Person), id, scope, c),
                 notes => data.Comments = notes, () => data.Comments = []);
         }
-        // a failed load leaves no count, never a false none
+        // never false zero
         if (TabOn("wiedervorlagen"))
         {
             yield return Extra<IReadOnlyList<FollowupItem>>("followups",
@@ -724,7 +711,6 @@ else
         yield return Extra("keepers", c => Keepers.GetAsync(id, user, c), keepers => data.Keepers = keepers, () => { });
     }
 
-    // a failed list never takes the page down
     private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
         => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 

@@ -77,7 +77,6 @@
     </Chapter>
 }
 
-@* the header's way in leads to this id *@
 <div id="konto">
     <Chapter View="@(new ChapterView("anmeldung", "Ihr Bereich", Scene: Scenes.Figure("schluessel")))" Number="5">
         <AuthorizeView>
@@ -85,9 +84,7 @@
                 <h2 class="anker">Wohin möchten Sie?</h2>
                 <p class="lead">Sie sind angemeldet.</p>
                 <div class="taten">
-                    @* open to every account: an agent, partner or applicant has a civilian identity too *@
                     <a class="knopf" href="/buerger">Zum Bürgerbereich</a>
-                    @* only for someone who actually has an inward area *@
                     @if (account.User.IsApplicant())
                     {
                         <a class="knopf zwei" href="/portal">Zum Bewerber-Portal</a>
@@ -139,7 +136,6 @@
         }
         if (_numbers.TipsReceived is { } tips)
         {
-            // carries the agency's record from before this site existed
             yield return (tips.ToString("N0"), "Hinweise", "/hinweis");
         }
     }
@@ -177,10 +173,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // read per source rather than in one block: the start page has to come up when one of them is down, and a
-        // single catch would blank every section because of the first failure
-        // an unreadable switch board reads as "everything off", which is the safe direction and what the page did
-        // before: nothing announces itself while the agency cannot say whether it is on
+        // one may fail
         var snapshot = await SafeAsync(() => ModuleService.GetAsync(), new PublicModuleSnapshot(false, []));
         _careersEnabled = snapshot.IsEnabled(PublicModules.Careers);
         _registrationEnabled = snapshot.IsEnabled(PublicModules.CitizenRegistration);
@@ -201,7 +194,6 @@
         _numbers = await SafeAsync(() => Statistics.GetPublishedAsync(), PublicStatistics.Empty);
 
         var board = await SafeAsync(() => Wanted.GetBoardAsync(), PublicWantedBoard.Empty);
-        // already newest first, and the module switches are folded into the snapshot
         _wanted = board.Cards.Take(WantedPreview).ToList();
         _wantedRows = _wanted.Select(card => PublicRows.Notice(card, board.BountyFor(card.CaseNumber))).ToList();
 

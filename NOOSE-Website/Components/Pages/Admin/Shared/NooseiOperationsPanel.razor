@@ -1,4 +1,3 @@
-@* Whether FIBI runs and with what; deploy configuration, only read here. *@
 @inherits SettingsSection
 @using Microsoft.Extensions.Options
 @using NOOSE_Website.Models.Llm
@@ -59,7 +58,6 @@
         yield return ("Modell", string.IsNullOrWhiteSpace(standard) ? "Keins" : standard);
         foreach (var feature in LlmFeatureDisplay.All)
         {
-            // only the overrides are worth a row
             if (O.ModelFor(provider, feature) is { } model && !string.Equals(model, standard, StringComparison.Ordinal))
             {
                 yield return ($"Modell für {LlmFeatureDisplay.Name(feature)}", model);
@@ -76,7 +74,6 @@
         }
         else
         {
-            // the token floor is the whole meter here, so a model without a price would be free
             yield return ("Verbrauch gemessen über", O.PriceFor(O.ModelFor(provider, LlmFeature.Chat)) is null
                 ? "Pauschale, für dieses Modell ist kein Preis hinterlegt"
                 : "hinterlegten Modellpreis, DeepSeek meldet keine Kosten");

@@ -1,4 +1,3 @@
-@* One sighting: how many people, where and when. *@
 @using System.Globalization
 
 <FormSheet Title="@(Initial is null ? "Sichtung eintragen" : "Sichtung bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
@@ -27,7 +26,6 @@
 @code {
     private const string Field = "yyyy-MM-ddTHH:mm";
 
-    // empty reads as unset
     private const string Whole = "route";
 
     /// <summary>The sighting being edited; null adds a new one.</summary>
@@ -52,7 +50,7 @@
     protected override void OnInitialized()
     {
         _options = Stations.Select(s => (s.Id, s.Location)).ToList();
-        // a removed station stays selectable
+        // keep removed station
         if (Initial?.StationId is { } old && _options.All(o => o.Id != old))
         {
             _options.Add((old, Initial.Station));

@@ -112,7 +112,6 @@
         }
     }
 
-    // text and changes stand under the row, the actor's real name only for those who may read it
     private RenderFragment Row(TimelineEntry e, EntryView view, int index) => __builder =>
     {
         <Entry Item="view" Index="index" Still="@(view.Href is null && !view.Large)">
@@ -150,7 +149,7 @@
         _all = await TimelineService.GetTimelineAsync(EntityType, EntityId, User);
         _exists = _all.Select(e => e.Category).Distinct().OrderBy(k => (int)k).ToList();
         _counter = _all.GroupBy(e => e.Category).ToDictionary(g => g.Key, g => g.Count());
-        // nothing chosen means all; a choice outlives a reload
+        // survives reload
         _active.IntersectWith(_exists);
         _load = false;
         CountNew();

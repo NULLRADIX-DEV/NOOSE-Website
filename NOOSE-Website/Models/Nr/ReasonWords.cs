@@ -8,7 +8,6 @@ public static class ReasonWords
     /// <summary>Lines that show at once.</summary>
     public const int Lines = 4;
 
-    // letters of one line in the text column
     private const int Width = 62;
 
     /// <summary>True for a text that takes more than <see cref="Lines"/> lines.</summary>

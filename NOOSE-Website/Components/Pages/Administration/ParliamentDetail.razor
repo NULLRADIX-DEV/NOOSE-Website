@@ -60,7 +60,7 @@ else
         </div>
         @if (hasAnswer)
         {
-            @* stays alive: what is half written survives a look at the question *@
+            @* keeps typed answer *@
             <div id="antwort" role="tabpanel" aria-labelledby="teil-antwort" hidden="@asked">
                 @if (writes)
                 {
@@ -114,14 +114,12 @@ else
     private bool _partner;
     private bool _saves;
     private bool _reloads;
-    // the answer is open instead of the question
     private bool _answers;
     private string? _answer;
     private TextDraft? _draft;
     private string? _loadedId;
     private RecordPhases _phases = default!;
 
-    // the way back to the list is no part of the page
     private SectionLink Section => _links.FirstOrDefault(l => l.Slug == Tab && l.Slug != InquiryPage.List) ?? _links.FirstOrDefault() ?? Nothing;
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
@@ -144,7 +142,6 @@ else
         _view = null;
         _links = [];
         await LoadAsync();
-        // an answer that is there is what one came for
         _answers = _view?.Row.Status == ParliamentaryInquiryStatus.Answered;
     }
 
@@ -191,7 +188,7 @@ else
         try
         {
             await Parliament.AssignAsync(Id, _user.GetAgentId(), _user);
-            // what is half written stays
+            // keep typed text
             var written = _answer;
             await LoadAsync();
             _answer = written;

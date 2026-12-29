@@ -22,7 +22,7 @@ else
     <SettingsSide Section="section" Group="group" Open="_open" Counts="Counts" />
     <SectionScroll Shown="@(section?.Slug ?? group?.Key ?? string.Empty)" />
 
-    // the slugs are checked against _open above, the services check again
+    // services re-check
     switch (section?.Slug)
     {
         case "system": <SystemSettingsPanel /> break;
@@ -91,7 +91,7 @@ else
     /// <summary>The open group while no section is.</summary>
     [SupplyParameterFromQuery(Name = "bereich")] public string? Area { get; set; }
 
-    // on the page, not in the section: a section is built anew on every switch
+    // survives section switches
     private UnseenFindings? _anomaliesUnseen;
     private int? _openErrors;
     private IReadOnlySet<string>? _open;

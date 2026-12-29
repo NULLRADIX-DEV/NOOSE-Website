@@ -1,4 +1,3 @@
-@* A new paragraph of the regulation or a new version of one: first the text, then for whom and from when. *@
 @page "/dienstverordnung/absatz/neu"
 @page "/dienstverordnung/absatz/{Id}/neue-fassung"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
@@ -34,13 +33,12 @@ else
         <h1 class="mittel">@(_step == 2 ? "Für wen gilt es und ab wann?" : IsVersion ? "Was ändert sich?" : "Was soll gelten?")</h1>
         <ChoiceChips Label="@(IsVersion ? $"Neue Fassung von „{_current!.Row.Heading}“" : $"Neuer Absatz in {_sectionCaption}")" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-        @* the editor stays alive while its step is hidden *@
+        @* keeps editor alive *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0" Label="Überschrift" For="v-titel" Error="@_headingProblem">
                 <input class="feld" id="v-titel" autocomplete="off" maxlength="@RegulationRules.MaxHeading" @bind="_heading" @bind:event="oninput" />
             </FieldRow>
             <FieldRow Index="1" Label="Text">
-                @* the sheet on the stage takes its words from here *@
                 <div data-mitlesen>
                     <RichTextEditor @ref="_editor" @key="_editorRevision" Value="@_html" DraftKey="@TextKey" MinHeight="320px" />
                 </div>
@@ -114,7 +112,6 @@ else
     private string? _dayProblem;
     private string? _noteProblem;
     private string? _problem;
-    // state at load; the text keeps its own draft
     private string _start = string.Empty;
     private ClaimsPrincipal _user = new();
     private bool _load = true;

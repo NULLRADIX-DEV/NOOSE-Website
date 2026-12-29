@@ -1,4 +1,3 @@
-// One observer for every list, plus the place a list was left at.
 const owners = new Map();
 let observer = null;
 
@@ -28,7 +27,7 @@ export function attach(list, owner) {
         clearTimeout(queued);
         queued = 0;
         const rows = Number(list.dataset.geladen) || 0;
-        // the next page already scrolled
+        // next page scrolled
         if (!rows || !list.isConnected || location.pathname !== path) return;
         const row = list.querySelector('.zeile.aktiv')?.dataset.id ?? null;
         try {
@@ -39,7 +38,7 @@ export function attach(list, owner) {
     addEventListener('scroll', later, { passive: true, signal: end.signal });
     list.addEventListener('pointerover', later, { signal: end.signal });
     list.addEventListener('focusin', later, { signal: end.signal });
-    // before the link leaves
+    // save before leaving
     list.addEventListener('click', save, { capture: true, signal: end.signal });
 
     function drop() {
@@ -56,10 +55,9 @@ export function attach(list, owner) {
             if (!state) return;
             scrollTo({ top: Number(state.y) || 0, behavior: 'instant' });
             const row = state.row && list.querySelector(`.zeile[data-id="${CSS.escape(state.row)}"]`);
-            // the stage chooses it as if pointed at
             if (row) requestAnimationFrame(() => row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })));
         },
-        // observing again reports an end that is still in view
+        // reobserving fires again
         arm(element) {
             drop();
             if (!element) return;

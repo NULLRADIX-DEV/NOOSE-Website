@@ -1,4 +1,3 @@
-@* The side list of a record page: its sections under their groups; takes the column and replaces the built-in blocks. *@
 @implements IDisposable
 @inject NavigationManager Nav
 @using NOOSE_Website.Navigation.Shell
@@ -29,7 +28,7 @@
     protected override void OnParametersSet()
     {
         _blocks = RecordSideList.Build(Links, Active, Counts);
-        // publishing redraws the shell, so only on a change
+        // publishing redraws shell
         _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0];
         var state = $"{string.Join('|', _blocks.SelectMany(b => b.Links).Select(l => $"{l.Href}:{l.Label}:{l.Count}:{l.Current}"))}\n{string.Join('|', Contents)}";
         if (state == _shown)

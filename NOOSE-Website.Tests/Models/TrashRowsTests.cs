@@ -62,7 +62,6 @@ public sealed class TrashRowsTests
         Assert.Equal(new[] { "a", "b", "c" }, lines.Select(l => l.Item.Id));
         Assert.Equal(new[] { "Heute", "Gestern" }, views.Take(2).Select(v => v.Group));
         Assert.StartsWith("Falke, ", views[0].Status, StringComparison.Ordinal);
-        // unknown stays out, never a dash
         Assert.DoesNotContain(",", views[2].Status, StringComparison.Ordinal);
         Assert.Equal("Personen, Einzelheit, mehr", views[0].Place);
     }
@@ -71,7 +70,6 @@ public sealed class TrashRowsTests
     public void Filters_and_search_work_on_the_returned_rows_only()
     {
         Assert.Equal(new[] { "a" }, Items.Where(i => TrashRows.Matches(i, new TrashFilter(Mine: true), "f", Now)).Select(i => i.Id));
-        // without an account nothing is one's own
         Assert.DoesNotContain(Items, i => TrashRows.Matches(i, new TrashFilter(Mine: true), null, Now));
         Assert.Equal(new[] { "a", "b" }, Items.Where(i => TrashRows.Matches(i, new TrashFilter(ThisWeek: true), null, Now)).Select(i => i.Id));
         Assert.Equal(new[] { "b" }, Items.Where(i => TrashRows.Found(i, "luchs")).Select(i => i.Id));

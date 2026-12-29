@@ -42,7 +42,6 @@ public sealed class SettingsPagesTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, $"/einstellungen?bereich={group}");
             await Assertions.Expect(page.Locator($"#inhalt [data-einstellungen='{group}'] a.eintrag").First).ToBeVisibleAsync(Seen);
             await KeepAsync(page, phone, $"{group}");
-            // the group lists the same sections as the side list
             var links = await page.Locator($"#inhalt [data-einstellungen='{group}'] a.eintrag").EvaluateAllAsync<string[]>("all => all.map(a => a.getAttribute('href'))");
             Assert.NotEmpty(links);
 
@@ -118,7 +117,6 @@ public sealed class SettingsPagesTests(E2EFixture fixture)
             await page.Locator("#thema-person").ClickAsync(new() { Timeout = 15_000 });
             await RecordLinks.AddressAsync(page, u => u.Contains("thema=person", StringComparison.Ordinal));
             await Assertions.Expect(page.Locator("#bs-teil option").Nth(1)).ToHaveTextAsync("Bewaffnung im Einzelnen", Said);
-            // reading along saves nothing
             await Assertions.Expect(page.Locator("#inhalt .knopf")).ToHaveCountAsync(0, Counted);
 
             await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
@@ -167,7 +165,6 @@ public sealed class SettingsPagesTests(E2EFixture fixture)
             await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= innerWidth", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
             await KeepAsync(page, phone, picture);
 
-            // what is typed survives a look at the details
             await page.Locator("#v-name").FillAsync("Probe");
             await page.Locator("#thema-angaben").ClickAsync();
             await Assertions.Expect(page.Locator("#v-kurz")).ToBeVisibleAsync(Seen);
@@ -182,7 +179,7 @@ public sealed class SettingsPagesTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, bool phone, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "einstellungen");
         Directory.CreateDirectory(folder);

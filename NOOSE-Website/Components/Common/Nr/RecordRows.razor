@@ -1,4 +1,3 @@
-@* The one list of the app: real links, fifty rows at a time, the place is remembered. buehne.js animates them. *@
 @typeparam TRow
 @using NOOSE_Website.Services.Lists
 @implements IAsyncDisposable
@@ -57,7 +56,6 @@
                 }
                 else
                 {
-                    @* no page of its own *@
                     <div class="zeile" tabindex="0" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</div>
                 }
                 @Beside?.Invoke(line.Row)
@@ -121,7 +119,6 @@
 
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
-    // names of agents in the preview are links for who may open the files
     private ClaimsPrincipal? _viewer;
 
     private sealed record Line(TRow Row, RowView View, string? Href, string Scene, string? Preview);
@@ -136,12 +133,9 @@
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
     private List<Line>? _lines;
     private string _announcement = string.Empty;
-    // query of the newest load
     private string? _asked;
     private int _generation;
-    // search text of the rows, trimmed like the query
     private string? _rowsSearch;
-    // rows taken from the server
     private int _offset;
     private int _total;
     private bool _failed;
@@ -152,7 +146,6 @@
     private bool _restore;
     private bool _gone;
 
-    // the text the rows on screen answer; none while loading or failed
     private string? ShownSearch => _filling || _failed ? null : _rowsSearch;
 
     private bool HasMore => _lines is not null && _offset < _total;
@@ -205,7 +198,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException)
         {
-            /* the button still loads */
+            /* button still loads */
         }
     }
 
@@ -229,7 +222,7 @@
             return;
         }
         var target = RowPaging.Target(remembered);
-        // a changed query may have loaded meanwhile
+        // query may change
         if (_asked is null || (Initial is not null && target > _offset && HasMore))
         {
             await FillAsync(target);
@@ -323,7 +316,6 @@
             }
             Append(result.Items);
             _offset += result.Items.Count;
-            // a short page is the last one
             _total = result.Items.Count < RowPaging.PageSize ? _offset : result.Total;
             _arm = true;
         }
@@ -375,7 +367,7 @@
         foreach (var item in items)
         {
             var view = View(item);
-            // rows move between pages while others write
+            // pages can shift
             if (_ids.Add(view.Id))
             {
                 _lines!.Add(new Line(item, view, Scene.LocalAddress(view.Href), view.Scene.ToAttribute(), view.Preview.ToAttribute(_viewer)));

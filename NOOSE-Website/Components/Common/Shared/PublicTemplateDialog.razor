@@ -22,7 +22,6 @@
     {
         <p class="muted" role="alert">Die Vorlage braucht einen Namen und einen Text.</p>
     }
-    @* the four tokens this system fills, plus the redaction; anything else is refused on save *@
     <p class="muted">Platzhalter: @string.Join(", ", Tokens). Aus NAME wird immer @PublicTemplateRenderer.Redaction, Agenten bleiben nach außen anonym. Andere Platzhalter und Erwähnungen werden abgewiesen.</p>
     @if (!string.IsNullOrWhiteSpace(_text))
     {

@@ -1,4 +1,3 @@
-@* The one number field: less and more at its end, the wheel while it has the focus, limits kept on leaving (bedienung.js). *@
 @typeparam TValue
 @using System.Globalization
 
@@ -54,7 +53,6 @@
 
     private static readonly bool Optional = Nullable.GetUnderlyingType(typeof(TValue)) is not null;
 
-    // cents for amounts, more for a factor
     private static readonly int Usual = Kind == typeof(decimal) ? 2 : Kind == typeof(double) || Kind == typeof(float) ? 6 : 0;
 
     private int Places => Decimals ?? Usual;
@@ -63,7 +61,7 @@
     private TValue? _known;
     private bool _shown;
 
-    // the typed text stays while it means the value
+    // keep typed text
     protected override void OnParametersSet()
     {
         if (_shown && EqualityComparer<TValue?>.Default.Equals(Value, _known))

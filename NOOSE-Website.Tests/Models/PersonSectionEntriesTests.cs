@@ -111,7 +111,6 @@ public sealed class PersonSectionEntriesTests
 
         Assert.Equal(40, shown.Count);
         Assert.InRange(size, 1, 60_000);
-        // the eighteenth entry lights the sixth contact of the second page
         Assert.Equal("Kontakt Nummer 17", shown[17].Title);
         Assert.Equal(5, shown[17].Scene!.Data!["current"]);
         Assert.Equal("Kontakt Nummer 17", shown[17].Scene!.Labels![5].Text);

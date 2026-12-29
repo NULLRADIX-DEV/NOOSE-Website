@@ -3,7 +3,7 @@ using NOOSE_Website.Models.Graph;
 
 namespace NOOSE_Website.Tests.Models;
 
-/// <summary>Made up nets of any size: a few large factions, many small ones, people in two of them, files and loose circles.</summary>
+/// <summary>Made up nets of any size with factions, shared members, files and loose circles.</summary>
 internal static class GraphNets
 {
     public static (List<GraphNode> Nodes, List<GraphEdge> Edges) Made(int count, long seed)

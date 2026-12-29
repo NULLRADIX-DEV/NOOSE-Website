@@ -5,7 +5,7 @@ namespace NOOSE_Website.Tests.Models;
 /// <summary>Days, runs and the mark for what is new in a conversation.</summary>
 public sealed class TalkRunsTests
 {
-    // noon keeps every time zone of a test machine on the same day
+    // zone-safe noon
     private static readonly DateTime Noon = new(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
 
     private static TalkLine Line(string id, string who, bool own, DateTime at) => new(id, who, own, at, $"Text {id}");
@@ -69,7 +69,6 @@ public sealed class TalkRunsTests
         var lines = new[] { Line("old", "Luchs", false, Noon), Line("a", "Luchs", false, Noon), Line("b", "Luchs", false, Noon) };
 
         Assert.Empty(TalkRuns.Since(lines, null));
-        // an older page is no news
         Assert.Empty(TalkRuns.Since(lines, new HashSet<string> { "a", "b" }));
         Assert.Equal(["b"], TalkRuns.Since(lines, new HashSet<string> { "old", "a" }).Select(l => l.Id).ToArray());
     }
@@ -81,7 +80,6 @@ public sealed class TalkRunsTests
 
         Assert.Equal("3", TalkRuns.Unanswered([asked, answered, again, more]));
         Assert.Null(TalkRuns.Unanswered([asked, answered]));
-        // everything is new then
         Assert.Null(TalkRuns.Unanswered([asked]));
         Assert.Null(TalkRuns.Unanswered([]));
     }

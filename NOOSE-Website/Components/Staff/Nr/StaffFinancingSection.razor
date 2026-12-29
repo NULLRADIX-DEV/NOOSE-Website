@@ -1,4 +1,3 @@
-@* Budget of the running month, the last requests and the closed months; offered to the agent and the readers of everything only. *@
 @inject IFinancingBudgetService Budgets
 @inject IFinancingService Financing
 @inject IDialogService DialogService
@@ -44,7 +43,7 @@
 
     protected override Task OnInitializedAsync()
     {
-        // supervision sees the budget but must not get a control that always fails
+        // supervision can't write
         _mayManage = User.IsLeadership() && User.MayWrite();
         return LoadAsync();
     }

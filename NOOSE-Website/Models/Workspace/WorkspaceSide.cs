@@ -4,7 +4,7 @@ using NOOSE_Website.Services.Administration;
 
 namespace NOOSE_Website.Models.Workspace;
 
-/// <summary>The side list of the Administration workspace: the open group in full, every other group as one line.</summary>
+/// <summary>Side list of the Administration workspace: the open group in full, the others as one line.</summary>
 public static class WorkspaceSide
 {
     /// <summary>Heading above the other groups.</summary>
@@ -23,7 +23,6 @@ public static class WorkspaceSide
         return [new SideBlock(group, own.ToList()), new SideBlock(Elsewhere, others.ToList())];
     }
 
-    // only the chat carries a count
     private static int? Unread(AdministrationSections.Section section, int unread)
         => section.Slug == AdministrationChatRules.Slug && unread > 0 ? unread : null;
 }

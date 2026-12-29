@@ -19,8 +19,7 @@
 
 <PublicModuleGate Module="@PublicModules.PublicSearch" Title="Suche">
 <SectionPage Key="suche" Name="Suche" Heading="Wonach suchen Sie?" Scene="@Scenes.Figure("lupe")">
-    @* a plain GET form: this page renders statically, so a bound field with a click handler would look like a search
-       box and do nothing *@
+    @* no circuit here *@
     <form method="get" action="/suche-oeffentlich" class="suchzeile" role="search">
         <input class="feld" type="search" name="q" value="@QueryText" maxlength="@PublicSearchRules.MaxQueryLength"
                placeholder="Name, Ort oder Stichwort" aria-label="Suchbegriff" />
@@ -33,7 +32,6 @@
     }
     else if (_tooShort)
     {
-        @* said out loud rather than answered with "nothing found", which would be untrue *@
         <p class="lead">Bitte geben Sie mindestens @PublicSearchRules.MinQueryLength Zeichen ein.</p>
     }
     else if (_results.Groups.Count == 0)
@@ -46,7 +44,7 @@
         @foreach (var group in _results.Groups)
         {
             <h2 class="klein">@PublicSearchAreaDisplay.Name(group.Area)</h2>
-            @* plain text, never markup: the snippet is cut mid-tag out of published markup *@
+            @* never render markup *@
             <EntryList Items="@(group.Hits.Select(Row).ToList())" />
         }
         @if (_results.AnyCapped)

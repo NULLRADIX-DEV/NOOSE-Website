@@ -1,17 +1,11 @@
-// The large slide of a presentation: its title, a figure or its picture come out of dots, and the same dots fly on to the
-// next slide. Text is always the page's own text; the dots only stand where the slide says so, and they rest once they arrived.
 const N = 6000;
 const TAU = Math.PI * 2;
 const HIGH = 9 / 16;
-// seconds until the last dot stands
 const FLIGHT = 1.35;
-// width in which words are measured into dots
 const RASTER = 1200;
 const LEVELS = 10;
 
-// the sea never reaches above this height
 const SHORE = 0.38;
-// slow frames a weak computer may show before the slides get lighter
 const PATIENCE = 12;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,8 +14,7 @@ const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const isCalm = () => reduced.matches || !!document.querySelector('.nr.calm');
 
-/* ---------- words and pictures as dots, in parts of the slide's width ---------- */
-// every letter where the browser put it, so the dots cover the text exactly
+/* ---------- slide dots ---------- */
 function letters(element, box, budget) {
     const k = RASTER / box.width;
     const area = element.getBoundingClientRect();
@@ -58,7 +51,6 @@ function letters(element, box, budget) {
     for (let y = step / 2; y < sheet.height - 1; y += step * 0.866, row++)
         for (let x = step * (row % 2 ? 1 : 0.5); x < sheet.width - 1; x += step)
             if (ink(x, y)) dots.push([(left + x) / RASTER, (top + y) / RASTER, 1, step * 0.95 / RASTER]);
-    // too few dots across a stroke and the word itself has to stay
     return { dots, readable: size * 0.15 / step >= 2.6 };
 }
 
@@ -88,7 +80,6 @@ const disc = (x, y, radius, count, light, size) => Array.from({ length: count },
 const line = (ax, ay, bx, by, count, light, size) => Array.from({ length: count }, (_, i) =>
     [ax + (bx - ax) * i / (count - 1), ay + (by - ay) * i / (count - 1), light, size]);
 
-// the sea of dots at the foot of a slide; every slide stands a little further along it
 const SEA = { titel: [15, 0.42, 0.0105, 0.016], schluss: [15, 0.42, 0.0105, 0.016], kapitel: [8, 0.488, 0.0095, 0.009], zahl: [8, 0.488, 0.0095, 0.009], zitat: [6, 0.505, 0.0095, 0.006] };
 function wave(i, count, kind, phase, t) {
     const [rows, top, gap, amp] = SEA[kind];
@@ -99,13 +90,12 @@ function wave(i, count, kind, phase, t) {
     return [x, top + row * gap + swell * amp, (0.12 + 0.3 * (swell + 1.5) / 3) * (0.45 + 0.55 * row / rows), 0.0019 + 0.0011 * row / rows];
 }
 
-/* ---------- one stage per large slide ---------- */
+/* ---------- large slide stages ---------- */
 function stage(frame) {
     const make = () => new Float32Array(N);
     const [x, y, b, s, fx, fy, fb, fs, tx, ty, tb, ts, wait, bend] = Array.from({ length: 14 }, make);
-    // how bright a dot is once the slide stands: the picture and the plain title take over from theirs
     const after = make();
-    // the place in the sea a dot has, below zero for one that stands
+    // -1: stands
     const sea = new Int32Array(N).fill(-1);
     let [slide, canvas, g, still] = [null, null, null, null];
     let [kind, phase, seaSize, lives, born] = ['', 0, 0, false, false];
@@ -125,7 +115,6 @@ function stage(frame) {
         sprites = [];
     }
 
-    // a round dot once per brightness, scaled when drawn
     function sprite(level) {
         return sprites[level] ??= (() => {
             const dot = Object.assign(document.createElement('canvas'), { width: 24, height: 24 });
@@ -145,7 +134,6 @@ function stage(frame) {
         to.drawImage(sprite(clamp(Math.ceil(b[i] * LEVELS) - 1, 0, LEVELS - 1)), x[i] * w - wide / 2, y[i] * w - wide / 2, wide, wide);
     }
 
-    // the sizes are an estimate; what still runs over shrinks until every line is there
     function fit() {
         const text = slide.querySelector('.slide-body');
         if (!text) return;
@@ -153,7 +141,6 @@ function stage(frame) {
         const scale = by => { text.style.fontSize = by === 1 ? '' : `calc(var(--schrift) * ${by.toFixed(3)})`; };
         scale(1);
         for (let i = 1; i < 12 && over(); i++) scale(Math.pow(0.94, i));
-        // two columns of small print take the room that is left
         if (!text.classList.contains('slide-body--zwei') || text.style.fontSize) return;
         for (let by = 1.35; by > 1; by -= 0.05) {
             scale(by);
@@ -162,7 +149,7 @@ function stage(frame) {
         scale(1);
     }
 
-    /* what the slide shows, as places for the dots */
+    /* dots per slide */
     function targets(box) {
         const out = [];
         const later = [];
@@ -185,7 +172,6 @@ function stage(frame) {
             const [bx, by, bw, bh] = [(r.left - box.left) / box.width, (r.top - box.top) / box.width, r.width / box.width, r.height / box.width];
             for (let row = 0; row < 3; row++) out.push(...line(bx, by + bh * row / 2, bx + bw, by + bh * row / 2, 34, 1 - row * 0.28, 0.0026));
         }
-        // numbers of an ordered list stay numbers
         const points = [...inside.querySelectorAll('.slide-body ul > li')];
         slide.classList.toggle('slide--gepunktet', points.length > 0);
         for (const point of points.slice(0, 40)) {
@@ -198,7 +184,6 @@ function stage(frame) {
             const [l, t, r, d] = [sheet.left - box.left, sheet.top - box.top, sheet.right - box.left, sheet.bottom - box.top].map(v => v / box.width);
             out.push(...line(l, t, r, t, 190, 0.5, 0.0019), ...line(l, d, r, d, 190, 0.5, 0.0019), ...line(l, t, l, d, 106, 0.5, 0.0019), ...line(r, t, r, d, 106, 0.5, 0.0019));
         }
-        // the way through the deck
         const [at, of] = [+slide.dataset.nummer || 0, +slide.dataset.von || 0];
         if (at && of > 1) {
             const done = (at - 1) / (of - 1);
@@ -218,9 +203,7 @@ function stage(frame) {
         const spare = N - from;
         seaSize = SEA[kind] ? Math.min(spare, kind === 'titel' || kind === 'schluss' ? 2400 : 1500) : 0;
         for (let i = 0; i < seaSize; i++) fixed.push([...wave(i, seaSize, kind, phase, 0), i]);
-        // the rest waits unseen along the lower edge
         while (fixed.length < N) fixed.push([noise(fixed.length), HIGH + 0.01, 0, 0.002, 0]);
-        // neighbours stay neighbours: from left to right both ways, with a little disorder
         const order = Array.from({ length: N }, (_, i) => [i, x[i] + 0.12 * noise(i + 5)]).sort((p, q) => p[1] - q[1]);
         const goals = fixed.map((p, i) => [p, i, p[0] + 0.12 * noise(i + 9000)]).sort((p, q) => p[2] - q[2]);
         for (let k = 0; k < N; k++) {
@@ -251,7 +234,6 @@ function stage(frame) {
         }
     }
 
-    // what stands is painted once, only the sea goes on
     function settle() {
         settled = true;
         for (let i = 0; i < N; i++) if (sea[i] < 0) [x[i], y[i], b[i], s[i]] = [tx[i], ty[i], after[i], ts[i]];
@@ -262,7 +244,6 @@ function stage(frame) {
             for (let i = 0; i < N; i += stride) draw(g, i);
             return;
         }
-        // only the strip of the sea is painted again
         let top = Math.floor(canvas.width * SHORE);
         if (!still) {
             top = 0;
@@ -284,9 +265,7 @@ function stage(frame) {
     function frameOf(now) {
         request = 0;
         if (!alive()) return end();
-        // the sea is slow, half the frames are enough for it
         if (settled && still && now - last < 30) return void (request = requestAnimationFrame(frameOf));
-        // slow frames in a row: fewer dots from now on, then no sea
         slow = last && now - last > (settled ? 55 : 27) ? slow + 1 : Math.max(0, slow - 1);
         last = now;
         if (slow > PATIENCE) [slow, tired, stride] = [0, stride > 1, 2];
@@ -302,13 +281,11 @@ function stage(frame) {
     }
     const wake = () => { request ||= requestAnimationFrame(frameOf); };
 
-    // only light changes, a line never moves
     function letIn(element, calm, wait) {
         if (element.classList.contains('da')) return;
         element.classList.add('da');
         if (!calm) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: wait, fill: 'backwards', easing: 'ease-out' });
     }
-    // the words come when the dots have passed, pictures when their dots stand
     function uncover(calm) {
         clearTimeout(reveal);
         letIn(slide.querySelector('.slide-inhalt'), calm, 380);
@@ -334,7 +311,6 @@ function stage(frame) {
             if (!found) return;
             if (found !== canvas) [canvas, g, still, sprites] = [found, found.getContext('2d'), null, []];
             const key = slide.dataset.folie;
-            // typing rearranges the slide quickly, another one takes its time
             length = shown === key ? FLIGHT * 0.55 : FLIGHT;
             shown = key;
             [kind, phase] = [slide.dataset.bild ?? '', (+slide.dataset.nummer || 1) * 0.8];
@@ -343,7 +319,6 @@ function stage(frame) {
             size();
             if (!born) {
                 born = true;
-                // the first slide gathers out of a wide cloud
                 for (let i = 0; i < N; i++) [x[i], y[i], b[i], s[i]] = [noise(i), noise(i + 4000) * HIGH, 0, 0.0022];
             }
             place(performance.now());
@@ -359,7 +334,6 @@ function stage(frame) {
 }
 
 const stages = new WeakMap();
-// the letters are measured, so their font has to be there
 const fonts = () => Promise.race([document.fonts.load('800 80px "Roboto Flex"', 'A1'), new Promise(done => setTimeout(done, 1200))]).catch(() => { });
 
 /** Shows what the slide in this frame holds now; called after every change of it. */

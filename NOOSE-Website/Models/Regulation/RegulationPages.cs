@@ -30,7 +30,6 @@ public static class RegulationPages
     public const string Repealed = "aufgehoben";
     public const string Trash = "papierkorb";
 
-    // the pages of one paragraph
     public const string Versions = "fassungen";
     public const string Receipts = "kenntnisnahme";
     public const string Links = "verknuepfungen";
@@ -168,7 +167,6 @@ public static class RegulationPages
             new(OrgSections.Overview, "Lesen", Group, string.Empty, record),
             Page(Versions, "Fassungen", "Was hat sich geändert?"),
         };
-        // nobody owes a repealed paragraph
         if (quota && !view.Row.IsRepealed)
         {
             links.Add(Page(Receipts, "Kenntnisnahme", "Wer hat es gelesen?"));

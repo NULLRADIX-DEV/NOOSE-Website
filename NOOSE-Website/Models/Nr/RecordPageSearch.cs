@@ -25,6 +25,5 @@ public static class RecordPageSearch
         => Plain(string.Join(' ', entry.Title, entry.Meta, entry.Sub, entry.More))
             .Contains(term, StringComparison.OrdinalIgnoreCase);
 
-    // dates hold day and month together
     private static string Plain(string? text) => (text ?? string.Empty).Replace('\u00a0', ' ');
 }

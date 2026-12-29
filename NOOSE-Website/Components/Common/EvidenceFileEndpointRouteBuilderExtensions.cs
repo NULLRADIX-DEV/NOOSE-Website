@@ -49,7 +49,6 @@ public static class EvidenceFileEndpointRouteBuilderExtensions
         })
         .RequireAuthorization(Policies.ActiveAgent);
 
-        // one answer for all shelves
         group.MapGet("/formen", async (
             [FromServices] IEvidenceShapeService shapes,
             HttpContext http,

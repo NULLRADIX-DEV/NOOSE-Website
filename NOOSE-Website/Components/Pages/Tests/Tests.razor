@@ -39,7 +39,6 @@ else
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
-        // the desk brings its own number, and nobody else gets one
         if (TestPages.Offered(TestPages.Grading, user) && TestPages.Known(Tab, user) != TestPages.Grading)
         {
             Count((await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, user)).Count);

@@ -1,8 +1,6 @@
-// line helpers shared by thread and face
 export const mix = (a, b, t) => a + (b - a) * t;
 export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
-// smooth line through points
 export function curve(points) {
     const result = [];
     for (let i = 0; i < points.length - 1; i++) {

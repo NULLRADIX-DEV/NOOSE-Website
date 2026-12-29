@@ -37,7 +37,6 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal? _user;
-    // on the way to a page of another area
     private bool _leaves;
 
     protected override async Task OnParametersSetAsync()

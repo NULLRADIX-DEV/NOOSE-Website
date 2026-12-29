@@ -1,4 +1,3 @@
-@* Who can read this document, with the access of single agents taken away and given back. *@
 @implements IAsyncDisposable
 @inject IDocumentAccessService AccessService
 @inject DocumentAccessBroadcaster Broadcaster
@@ -43,7 +42,6 @@ else
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<DocumentAccessEntry> _entries = new List<DocumentAccessEntry>();
 
-    // whose access was taken stands first
     private List<DocumentAccessEntry> Shown => _entries
         .Where(e => string.IsNullOrWhiteSpace(_search) || new[] { e.Codename, RankDisplay.Name(e.Rank), RealName(e) }
             .Any(v => v?.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase) == true))

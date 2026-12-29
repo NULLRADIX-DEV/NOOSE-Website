@@ -10,7 +10,7 @@ public sealed class FieldworkPagesTests(E2EFixture fixture)
     private const string Warrant = "Wohnung Ricardo Mendez";
     private const string Rows = "#inhalt .zeilen a.zeile";
 
-    // top edge of the tool bar at 900 px
+    // toolbar top edge
     private const int FirstScreen = 848;
 
     private static readonly LocatorAssertionsToHaveTextOptions Said = new() { Timeout = 15_000 };
@@ -175,7 +175,6 @@ public sealed class FieldworkPagesTests(E2EFixture fixture)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
-    // nothing of it lies below the first screen
     private static Task FitsAsync(IPage page, string selector)
         => page.WaitForFunctionAsync(
             "([selector, limit]) => { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().bottom + window.scrollY <= limit; }",
@@ -197,7 +196,6 @@ public sealed class FieldworkPagesTests(E2EFixture fixture)
     {
         await RecordLinks.OpenAsync(page, $"{path}?tab={tab}");
         await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync(question, Holds);
-        // a writer's button is not there for who only reads
         if (content)
         {
             await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(words, Holds);
@@ -207,7 +205,7 @@ public sealed class FieldworkPagesTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "feld");
         Directory.CreateDirectory(folder);

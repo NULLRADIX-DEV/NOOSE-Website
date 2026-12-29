@@ -93,7 +93,6 @@ public sealed class NullradixCssScanTests
     {
         if (selector is ":root" or "html") return RootScope;
         if (Regex.IsMatch(selector, @"^body(?![\w-])")) return $"{RootScope} {selector}";
-        // set on the root in the template, on the scope element here
         if (Regex.IsMatch(selector, @"^\[data-(view=|breit\]|gross\]|amt\])") || Regex.IsMatch(selector, @"^\.calm(?![\w-])"))
             return Scope + selector;
         return $"{Scope} {selector}";

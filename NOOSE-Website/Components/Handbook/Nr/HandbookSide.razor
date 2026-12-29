@@ -1,4 +1,3 @@
-@* Chapters and articles of the handbook in the side list, on every page of it; the chapter one is in stands open. *@
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 
@@ -18,7 +17,6 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the layout, so only on a change
         var state = $"{Chapter}|{Article}|{string.Join('|', Chapters.Select(c => $"{c.Slug}:{c.Title}:{c.IsVisible}:{string.Join(',', c.Articles.Select(a => $"{a.Slug}:{a.Title}:{a.IsVisible}"))}"))}";
         if (state == _shown)
         {

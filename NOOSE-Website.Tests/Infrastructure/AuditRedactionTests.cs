@@ -30,7 +30,7 @@ public class AuditRedactionTests
     [Fact]
     public void A_changed_chat_message_keeps_both_wordings_out_of_the_protocol()
     {
-        // the supervision reads the protocol, earlier wordings belong to the leadership
+        // supervision reads protocol
         Assert.True(AuditRedaction.Hides(nameof(TaskforceMessage), nameof(TaskforceMessage.Text)));
     }
 

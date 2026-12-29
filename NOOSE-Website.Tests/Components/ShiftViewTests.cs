@@ -44,7 +44,6 @@ public sealed class ShiftViewTests
         Assert.Equal("Rookie", view.Find("h1").TextContent);
         Assert.Equal("Bericht schreiben", view.Find(".naechstes .was").TextContent);
         Assert.Equal("/aufgaben/j", view.Find(".naechstes a.knopf").GetAttribute("href"));
-        // not said a second time below
         Assert.Equal("Nichts da.", view.Find("#sicht .lead").TextContent);
 
         await view.Find(".naechstes button").ClickAsync(new MouseEventArgs());

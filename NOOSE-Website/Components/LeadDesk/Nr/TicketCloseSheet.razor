@@ -1,5 +1,3 @@
-@* Closing a ticket: the reason is required, the note is the desk's own remark on it. *@
-
 <FormSheet Title="Womit ist es erledigt?" Hint="Der Bürger sieht nur „Abgeschlossen“ und kann nicht mehr antworten. Grund und Notiz bleiben im Haus."
            Verb="Ticket abschließen" Save="SaveAsync" Dirty="@(_note.Length > 0)">
     <ChoiceChips Label="Grund" Choices="Reasons" Value="@_reason.ToString()" ValueChanged="Pick" />

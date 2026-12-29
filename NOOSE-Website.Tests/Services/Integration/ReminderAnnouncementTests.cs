@@ -97,7 +97,6 @@ public sealed class ReminderAnnouncementTests : IDisposable
     private readonly RecordingQueue _direct = new();
     private readonly RecordingPushQueue _push = new();
 
-    // real bell, recorded channels
     private NotificationService Bell()
     {
         var discord = Substitute.For<IDiscordWebhookService>();
@@ -113,8 +112,6 @@ public sealed class ReminderAnnouncementTests : IDisposable
         using var db = _ctx.NewContext();
         return db.Notifications.AsNoTracking().OrderBy(n => n.RecipientId).ToList().Select(n => (n.RecipientId, n.Title, n.ReadAt is not null)).ToList();
     }
-
-    // ---------- the moment ----------
 
     [Theory]
     [InlineData(ReminderLead.None, 0)]
@@ -188,7 +185,7 @@ public sealed class ReminderAnnouncementTests : IDisposable
         AddAgent("me");
         Add("f", Now);
         var second = 0;
-        // runs before the claim
+        // runs before claim
         var watchlist = Substitute.For<IWatchlistService>();
         watchlist.GetFollowerIdsAsync(default!, default!, default).ReturnsForAnyArgs(async _ =>
         {
@@ -397,7 +394,7 @@ public sealed class ReminderAnnouncementTests : IDisposable
         Assert.Equal([("me", false), ("offline", false), ("quiet", true)], Told().Select(t => (t.Recipient, t.Read)));
         Assert.Equal(["me", "quiet"], _direct.Jobs.Select(j => j.AgentId).Order());
         Assert.Equal(["me", "quiet"], _push.Jobs.Select(j => j.AgentId).Order());
-        // time, never the record
+        // never the record
         Assert.All(_direct.Jobs, j =>
         {
             Assert.StartsWith("⏰ Ein Reminder ist in 10 Minuten fällig.", j.Content);

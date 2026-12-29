@@ -137,7 +137,6 @@ public sealed class SearchPageModelTests
         Assert.Null(lines[nameof(Faction)].PersonId);
         Assert.Equal("profil", lines[nameof(Person)].View(look).Scene.Kind);
         Assert.Equal("Fährt nachts.", lines[nameof(Person)].View(look).Preview.Summary);
-        // the note says its own words, not the record's
         Assert.Equal(Note.Snippet, lines[nameof(Comment)].View(look).Preview.Summary);
     }
 
@@ -200,7 +199,6 @@ public sealed class SearchPageModelTests
         var partner = SearchWords.How(null, tags: false);
 
         Assert.Contains(partner, s => s.StartsWith("Es gibt keine Vorfilter.", StringComparison.Ordinal));
-        // a partner has no tags to choose
         Assert.DoesNotContain(SearchWords.Tagless, partner);
         Assert.Contains(SearchWords.Tagless, SearchWords.How(null, tags: true));
         Assert.Equal("Zuletzt: 5 von 52 Arten durchsucht, in 1,2 Sekunden.", SearchWords.How(Mixed, tags: true)[^1]);
@@ -243,7 +241,6 @@ public sealed class SearchPageModelTests
         => Assert.All(SearchCatalog.Categories, kind =>
         {
             var drawn = Drawn(SearchScenes.Of(kind.Clr, "Name"));
-            // only a person without a look is a question
             Assert.Equal(kind.Clr == nameof(Person), drawn.GetProperty("kind").GetString() == "frage");
         });
 

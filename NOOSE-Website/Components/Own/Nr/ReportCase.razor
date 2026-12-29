@@ -1,4 +1,3 @@
-@* One report in full with the answer; leadership sets the status and answers here. *@
 @inject IFeedbackService FeedbackService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -30,7 +29,7 @@ else
         }
         @if (MayDecide)
         {
-            @* any status may follow any other, so a wrong pick stays correctable *@
+            @* allows fixing mistakes *@
             <ChoiceChips Label="Status" Choices="States" Value="@_status.ToString()" ValueChanged="key => _status = Enum.Parse<FeedbackStatus>(key)" />
             <MentionInput @ref="_answerField" @bind-Text="_answer" Label="Antwort an den Melder (optional)" Lines="3" Counter="2000" MaxLength="2000"
                           HelperText="@MentionInput.Hint" DraftKey="@($"rueckmeldung:{row.Id}:antwort")" />
@@ -72,10 +71,9 @@ else
     private string _answer = string.Empty;
     private MentionInput? _answerField;
 
-    // read-only supervision reads the inbox but decides nothing
     private bool MayDecide => User.IsLeadership() && User.MayWrite();
 
-    // everyone reads every report, so mirror the service rule: own report, or leadership
+    // mirrors service rule
     private bool MayDelete => User.MayWrite() && (User.IsLeadership() || _row?.AgentId == User.GetAgentId());
 
     protected override Task OnInitializedAsync() => ReadAsync();
@@ -103,7 +101,6 @@ else
         try
         {
             await FeedbackService.SetStatusAsync(Id, _status, _answer, User);
-            // the field is still there to be marked
             if (_answerField is not null)
             {
                 await _answerField.MarkSavedAsync();

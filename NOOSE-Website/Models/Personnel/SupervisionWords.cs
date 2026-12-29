@@ -69,7 +69,6 @@ public static class SupervisionWords
         return looks;
     }
 
-    // each line lights its own pair of columns
     private static SupervisionLook Look(string key, string name, string note, IReadOnlyList<SupervisionLine> rows)
     {
         var pairs = rows.Select(r => (Number(r.Figure), Number(r.Team))).ToList();
@@ -81,7 +80,6 @@ public static class SupervisionWords
 
     private static string? Empty(string text) => text.Length == 0 ? null : text;
 
-    // a figure as written back to a number for the drawing
     private static double? Number(string? words)
         => double.TryParse(words?.Split(' ')[^1], System.Globalization.NumberStyles.Number, NumberWords.German, out var value) ? value : null;
 }

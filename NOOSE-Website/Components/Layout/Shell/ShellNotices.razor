@@ -1,4 +1,3 @@
-@* One line per notice above the heading; the emergency alarm stands in the header, over everything. *@
 <div class="hinweise no-print">
     <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
         <p class="hinweiszeile">Nur-Lese-Modus (Aufsicht): Du kannst alle Inhalte ansehen, aber nichts speichern.</p>
@@ -7,7 +6,6 @@
     {
         <p class="hinweiszeile">Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.</p>
     }
-    @* maintained by leadership under /einstellungen?tab=system *@
     <AuthorizeView Policy="@Policies.ActiveAgent" Context="ansage">
         @if (!string.IsNullOrWhiteSpace(Configuration?.BannerText))
         {
@@ -23,7 +21,6 @@
     }
     @if (PageOpen)
     {
-        @* once after an update; not over the maintenance page *@
         <ChangelogNewsPrompt />
         <LivePresentationBanner />
     }
@@ -37,6 +34,5 @@
     /// <summary>True when the page itself is shown to this viewer.</summary>
     [Parameter] public bool PageOpen { get; set; }
 
-    // urgent in white with its dot
     private string BannerClass => Configuration?.BannerLevel is BannerLevels.Warning or BannerLevels.Error ? "hinweiszeile dringend" : "hinweiszeile";
 }

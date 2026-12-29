@@ -20,7 +20,7 @@ public static class OrgRows
             : new LevelView(ClassificationDisplay.Name(row.Classification), 0, 0);
         var preview = new PreviewView(extras?.Summary, extras?.Urgent,
         [
-            // a partner may simply not know the leaders
+            // hidden from partners
             ("Leitung", extras?.Lead is { } lead ? lead.Length > 0 ? lead : partner ? string.Empty : "Niemand" : string.Empty),
             ("Einstufung", ClassificationDisplay.Name(row.Classification)),
             ("Zuletzt", row.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
@@ -29,7 +29,7 @@ public static class OrgRows
             : row.Secrecy != DocumentClassification.None ? FilterChoices.LevelName(row.Secrecy)
             : row.Level != RecencyLevel.Fresh ? RecencyLevelDisplay.Name(row.Level)
             : null;
-        // partners never learn the number
+        // hidden from partners
         var members = partner ? string.Empty : row.Members == 1 ? "1 Mitglied" : $"{row.Members} Mitglieder";
         var scene = RecordAvatar.Url(entityType, extras?.PhotoId) is { } url
             ? Scenes.Scenes.Photo(url, row.Name, row.Kind)

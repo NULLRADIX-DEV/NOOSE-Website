@@ -1,4 +1,3 @@
-@* The uploaded files of the library: a picture opens in full screen, anything else is downloaded. *@
 @using NOOSE_Website.Components.Library.Nr
 @using NOOSE_Website.Models.Library
 @using NOOSE_Website.Models.Lists
@@ -48,7 +47,6 @@ else
             Orders = FileRules.Orders,
             Everything = new(),
             Presets = FileRules.Presets(_files),
-            // the address keeps saying which page it is
             Pairs = filter => [("tab", DocumentRules.Files), ("filter", filter.Show), ("kategorie", filter.Category), ("freigabe", filter.Level?.ToString())],
             Read = query => new(QueryState.Read(query, "filter") is { } show && FileRules.Presets([]).Any(p => p.Key == show && p.Filter.Show == show) ? show : null,
                 QueryState.Read(query, "kategorie"), ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), User)),

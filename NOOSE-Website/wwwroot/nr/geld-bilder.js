@@ -1,15 +1,11 @@
-// The pictures of cash, requests and absences: coins in stacks and a month with its gaps. A point is [x, y, brightness, size].
 import { clamp, mix } from './linien.js';
 
 const TAU = Math.PI * 2;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-// brightness of part k while one is chosen
 const lit = (current, k, all = 0.85, rest = 0.26) => current < 0 ? all : k === current ? 1 : rest;
-// the short version stands below the picture, phones have none
 const room = (w, h) => h < 420 ? { l: 20, r: w - 20, t: 52, b: h - 26, low: true } : { l: 44, r: w - 48, t: 110, b: h - 180, low: false };
 
-/* ---------- money: a stack of coins per position ---------- */
-// the far rim of a coin hides behind the one above it
+/* ---------- money ---------- */
 function coin(out, x, y, rx, ry, count, light, top) {
     const rim = top ? count * 2 : count;
     for (let i = 0; i < rim; i++) {
@@ -23,17 +19,14 @@ function coin(out, x, y, rx, ry, count, light, top) {
     }
 }
 
-// stapel: name, the whole amount, the part that counts and its words; richtung 1 coins come down, -1 they leave; von: place of the first one
 export function stapel({ stapel: list, richtung = 0, current = -1, von = 0 }) {
     const most = Math.max(1, ...list.map(s => s[1]));
     const FULL = 22;
     const coins = list.map(s => s[1] > 0 ? Math.max(1, Math.round(FULL * s[1] / most)) : 0);
     const plan = (w, h) => {
         const box = room(w, h);
-        // the words below a moving stack need their line
         if (richtung && box.low) box.b -= 44;
         const alone = list.length === 1;
-        // amount and name of a single stack stand above it
         if (!richtung && box.low && alone) box.t += 48;
         const wide = Math.min((box.r - box.l) / list.length, box.low ? 160 : alone ? 320 : 210);
         const rx = Math.min(wide * 0.36, box.low ? (alone ? 52 : 34) : alone ? 112 : 74);
@@ -52,7 +45,6 @@ export function stapel({ stapel: list, richtung = 0, current = -1, von = 0 }) {
                     const x = s.x + (noise(k * 31 + i) - 0.5) * s.rx * 0.1;
                     coin(out, x, s.b - i * s.step, s.rx, s.ry, each, i < counts ? light : light * 0.3, i === coins[k] - 1);
                 }
-                // an empty place keeps its ground
                 if (!coins[k]) for (let i = 0; i < 220; i++) out.push([s.x + Math.cos(TAU * i / 220) * s.rx, s.b + Math.sin(TAU * i / 220) * s.ry, light * 0.6, 1.5]);
                 if (richtung) for (let i = 0; i < 4; i++) {
                     const way = (noise(i + 3) + t * 0.32) % 1;
@@ -68,12 +60,10 @@ export function stapel({ stapel: list, richtung = 0, current = -1, von = 0 }) {
     }, 'stapel', list.map(([text, , , value]) => ({ side: `${richtung ? 'u' : 'o'} wert${list.length === 1 ? ' gross' : ''}`, value, text }))];
 }
 
-/* ---------- food is an apple, drink a glass, both filled as far as something is left ---------- */
-// the way around an apple: 0 is the dent with the stalk, one side per sign; everything in units of its half width
+/* ---------- food and drink ---------- */
 const around = a => 1 - 0.3 * Math.exp(-((a / 0.4) ** 2)) - 0.09 * Math.exp(-(((Math.PI - Math.abs(a)) / 0.3) ** 2));
 const rind = a => { const r = around(a); return [r * Math.sin(a) * (1 + 0.07 * Math.cos(a)), -r * Math.cos(a) * 0.94]; };
 const inApple = (x, y) => { const a = Math.atan2(x / (1 + 0.07 * -Math.sign(y) * Math.min(1, Math.abs(y))), -y / 0.94); const [ex, ey] = rind(a); return Math.hypot(x, y) < Math.hypot(ex, ey) * 0.94; };
-// what is left of an eaten apple: wide at both ends, thin in the middle
 const core = y => 0.13 + 0.5 * Math.abs(y / 0.8) ** 2.4;
 
 function apple(out, x, y, r, left, limit, light, seed, count, sway) {
@@ -119,7 +109,6 @@ function apple(out, x, y, r, left, limit, light, seed, count, sway) {
     if (left < 0) crumbs(out, x, y + 1.02 * r, r, light, seed);
 }
 
-// more than there was: it lies beside
 function crumbs(out, x, y, r, light, seed) {
     for (let i = 0; i < 120; i++) {
         const side = i % 2 ? 1 : -1;
@@ -151,13 +140,12 @@ function tumbler(out, x, y, r, left, limit, light, seed, count, t) {
     if (left < 0) crumbs(out, x, base + 2, r, light, seed);
 }
 
-// speisen: name, what is left (below zero: too much), the limit and 1 for a drink
+// negative: too much
 export function speise({ speisen: list, current = -1 }) {
     const n = list.length;
     const plan = (w, h) => {
         const box = room(w, h);
         const wide = Math.min((box.r - box.l) / n, n <= 2 ? 360 : 210);
-        // name and figure stand above, the stalk too
         const r = Math.min(wide * (n <= 2 ? 0.4 : 0.37), (box.b - box.t) / (box.low ? 3.4 : 3));
         const y = box.low ? box.b - r * 1.05 : (box.t + box.b) / 2 + r * 0.3;
         return list.map((_, k) => ({ x: (box.l + box.r) / 2 + (k - (n - 1) / 2) * wide, y, r, wide }));
@@ -177,12 +165,11 @@ export function speise({ speisen: list, current = -1 }) {
         },
         orte: (w, h) => plan(w, h).map(c => [c.x, c.y - c.r * 1.28]),
         treffer: (x, y, w, h) => plan(w, h).findIndex(c => Math.abs(x - c.x) < c.wide / 2 && Math.abs(y - c.y) < c.r * 1.4),
-        // many stand close, so only what is left fits above each
     }, 'speise', list.map(([text, left, limit]) => ({ side: `o wert${n <= 2 ? ' gross' : ''}${n === 2 ? ' zuzweit' : ''}`, value: n > 2 ? `${left}`.replace('-', '\u2212') : left < 0 ? `${-left} zu viel` : `${left} von ${limit}`, text }))];
 }
 
-/* ---------- absences: a month, a band for every gap ---------- */
-// start: weekday of the first, Monday is 0; reihen: name, first and last day counted from 0
+/* ---------- absences ---------- */
+// start: Monday 0
 export function fehlband({ tage, start, heute = -1, reihen, current = -1 }) {
     const rows = Math.max(1, reihen.length);
     const plan = (w, h) => {
@@ -202,7 +189,6 @@ export function fehlband({ tage, start, heute = -1, reihen, current = -1 }) {
                 const free = (start + d) % 7 > 4;
                 out.push([p.x(d), p.y(k), free ? 0.16 : 0.34, 2]);
             }
-            // today goes through every line
             if (heute >= 0) for (let i = 0; i < 260; i++) out.push([p.x(heute) + (noise(i) - 0.5) * 2, mix(p.t - 6, p.b + 10, i / 259), 0.5 + 0.3 * noise(i + 7), 1.5]);
             const long = reihen.reduce((sum, r) => sum + r[2] - r[1] + 1, 0);
             const each = clamp(Math.floor(4200 / Math.max(1, long)), 26, 170);
@@ -222,7 +208,6 @@ export function fehlband({ tage, start, heute = -1, reihen, current = -1 }) {
         },
         orte(w, h) {
             const p = plan(w, h);
-            // a name near the right edge moves in
             return [...reihen.map(([name, from], k) => [clamp(p.x(from) - p.day * 0.42, p.box.l, p.box.r - 9 * name.length - 8), p.y(k) - p.half]),
                 ...firsts.map(d => [p.x(d), p.b + 16]), ...(heute < 0 ? [] : [[p.x(heute), p.t - 14]])];
         },

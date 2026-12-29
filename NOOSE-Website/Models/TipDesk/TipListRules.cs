@@ -32,12 +32,11 @@ public static class TipListRules
         var kept = filter.Captures ? rows.Where(r => r.Kind == TipKind.Ergreifung) : rows;
         if (filter.Collapsed)
         {
-            // the service order decides which row speaks for its group
+            // service order matters
             kept = kept.GroupBy(r => r.DuplicateGroupId ?? r.Id).Select(g => g.First());
         }
         return (order == "neu"
             ? kept.OrderByDescending(r => r.CreatedAt)
-            // what waits for an answer stands first, the rest keeps the service order
             : kept.OrderByDescending(Waits)).ToList();
     }
 

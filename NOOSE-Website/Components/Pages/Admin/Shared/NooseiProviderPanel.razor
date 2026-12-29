@@ -1,4 +1,3 @@
-@* Which upstream serves FIBI, what it is worth in quota, and what is given away; only the AI owner changes it. *@
 @inherits SettingsSection
 @using Microsoft.Extensions.Options
 @using NOOSE_Website.Models.Llm
@@ -50,7 +49,7 @@
 
     private LlmOptions O => Options.Value;
 
-    // an upstream without a key stays only where it is already chosen
+    // keep current choice
     private IReadOnlyList<(string Key, string Label)> Offered
         => LlmProviderDisplay.All.Where(p => O.IsConfiguredFor(p) || p == _choice).Select(p => (p.ToString(), LlmProviderDisplay.Name(p))).ToList();
 
@@ -65,9 +64,8 @@
 
     protected override async Task ReadAsync()
     {
-        // never the cached state here: the editor must show what is actually stored
+        // never from cache
         _settings = await Providers.GetEditableAsync();
-        // an untouched installation has no stored choice yet, so start where requests actually go today
         _choice = _stored = O.Resolve(_settings.Active);
     }
 

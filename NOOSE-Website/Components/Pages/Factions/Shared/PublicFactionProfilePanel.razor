@@ -17,7 +17,7 @@
     }
     else if (!_mayRead)
     {
-        @* never "there is none": the sentence above may say the opposite, and a contradiction reads as a bug *@
+        @* never claim none *@
         <p class="lead">Öffentliche Organisationsprofile sieht Senior Special Agent aufwärts.</p>
     }
     else if (_draft is null)
@@ -53,13 +53,13 @@
 
         <h2 class="klein">Kurzbeschreibung</h2>
         <p class="muted">Dieser Text ist anonym lesbar. Erwähnungen und Platzhalter werden beim Veröffentlichen abgewiesen.</p>
-        @* keyed by row, and deliberately without Ai and without Mentions: public text carries no record link *@
+        @* no record links *@
         <RichTextEditor @ref="_editor" @key="_draft.Id" Value="@_draft.DescriptionHtml" MinHeight="200px"
                         DraftKey='@($"orgprofil:{_draft.Id}")' />
 
         @if (!_mayWrite)
         {
-            @* the read-only supervision must see what the agency publishes, it just may not be the one publishing *@
+            @* supervision reads only *@
             <p class="lead muted">Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.</p>
         }
         else

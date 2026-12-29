@@ -36,7 +36,6 @@ public static class OperationWording
         return $"{day}, {start.ToString("HH:mm", CultureInfo.InvariantCulture)} Uhr";
     }
 
-    // day and month stay on one line
     private static string DayMonth(DateTime day, DateTime today)
         => $"{day.Day}.\u00a0{day.ToString(day.Year == today.Year ? "MMMM" : "MMMM yyyy", CultureInfo.GetCultureInfo("de-DE"))}";
 

@@ -22,7 +22,6 @@ public static class WhenWords
     private static readonly string[] Feminine =
         ["station", "kammer", "halle", "zentrale", "garage", "kantine", "leitstelle", "wache", "schule", "bank"];
 
-    // longer text is a note, not a place
     private const int PlaceLimit = 60;
 
     /// <summary>"zwei" to "zwölf", digits for the rest.</summary>
@@ -76,7 +75,6 @@ public static class WhenWords
             return Lower(name);
         }
         var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        // a numbered room goes without an article
         if (words.Length > 1 && char.IsDigit(words[^1][0]))
         {
             return $"in {name}";

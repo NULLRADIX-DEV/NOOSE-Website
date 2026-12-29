@@ -10,8 +10,6 @@
                 <div>
                     <label class="zeig" for="a-kapitel">Kapitel</label>
                     <select class="feld" id="a-kapitel" @bind="_chapterId">
-                        @* the hidden ones are offered on purpose - an article may be prepared in a chapter that is
-                           not live yet - but saying so keeps the article from vanishing without a word *@
                         @foreach (var c in Chapters)
                         {
                             <option value="@c.Id">@(c.IsVisible ? c.Title : $"{c.Title} (ausgeblendet)")</option>

@@ -1,11 +1,8 @@
-// The evidence room itself: where the cabinets stand and the dots of floor, walls, dome, cabinet and door.
-// One metre is one unit, up is y, the viewer comes from +z.
 import { seeded } from './kammer-dinge.js';
 
 const TAU = Math.PI * 2;
-// places of a full cabinet; EvidenceVault.cs counts with the same number
+// matches EvidenceVault.cs
 export const PLACES = 20;
-// few things get large compartments: columns, rows
 const GRIDS = [[2, 3], [3, 4], [4, 5]];
 export const gridFor = count => Math.max(0, GRIDS.findIndex(([columns, rows]) => count <= columns * rows)) || (count > 6 ? 2 : 0);
 export const [WIDE, HIGH, DEEP] = [1.7, 2.96, 0.55];
@@ -22,7 +19,6 @@ export function cell(index, grid) {
 /** Where it stands in there, and how large it is. */
 export function place(index, grid) {
     const [x, y, w, h] = cell(index, grid);
-    // room for its name below
     const size = Math.min(w * 0.82, h * 0.7);
     return [x, y - h / 2 + h * 0.21 + size / 2, -0.26, size];
 }
@@ -33,7 +29,6 @@ function dots() {
     const r = seeded(5);
     return {
         list,
-        // evenly set, a touch uneven
         line([ax, ay, az], [bx, by, bz], gap, light, end = light) {
             const count = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / gap));
             for (let i = 0; i <= count; i++) {
@@ -84,7 +79,6 @@ export function door() {
     for (const y of [low, high]) d.line([0, y, 0], [wide, y, 0], 0.032, 0.8);
     for (const x of [0, wide]) d.line([x, low, 0], [x, high, 0], 0.032, 0.8);
     const gap = 0.12;
-    // two families of slanted wires
     for (let s = -high; s < wide + high; s += gap) for (const way of [1, -1]) {
         const at = y => way > 0 ? s + y - low : wide - (s + y - low);
         const [from, to] = [Math.max(low, low - s), Math.min(high, low + wide - s)];
@@ -108,7 +102,7 @@ export function plinth() {
 
 const spot = (a, radius, y) => ({ x: Math.sin(a) * radius, y, z: -Math.cos(a) * radius, turn: -a });
 
-// shelves in their order onto the storeys, none torn apart; null when they do not fit
+// null: no fit
 function pack(shelves, shares) {
     const all = shelves.reduce((a, b) => a + b, 0);
     for (let cap = Math.ceil(all / shares.length); cap <= Math.max(...shares); cap++) {
@@ -124,10 +118,9 @@ function pack(shelves, shares) {
     return null;
 }
 
-/** A round vault: storeys of cabinets, every one further back, under a dome. Takes the bays of each shelf. */
+/** A round vault under a dome, every storey further back; takes the bays of each shelf. */
 export function rotunda(shelves, storeys) {
     const reach = 1.42;
-    // the upper storeys are wider and take more
     const share = (radius, k) => Math.max(1, Math.floor(reach * 2 * (radius + k * STEP) / PITCH));
     let [radius, per] = [4.4, null];
     while (!(per = pack(shelves, Array.from({ length: storeys }, (_, k) => share(radius, k))))) radius += 0.1;
@@ -140,7 +133,6 @@ export function rotunda(shelves, storeys) {
     const d = dots();
     const [side, top] = [2.75, storeys * STOREY];
     const outer = radius + (storeys - 1) * STEP;
-    // the ring dies away beside the viewer
     const fade = a => Math.max(0, 1 - Math.max(0, Math.abs(a) - 1.2) / 1.1) * (1 - Math.abs(a) * 0.15);
     // the floor
     for (let r = 0.6; r < radius; r += 0.62) d.arc(r, 0, 0, TAU, 0.11, a => 0.34 * (0.45 + 0.55 * r / radius) * (0.6 + 0.4 * Math.cos(a)));
@@ -154,7 +146,6 @@ export function rotunda(shelves, storeys) {
         d.line([Math.sin(a) * 1.16, 0, -Math.cos(a) * 1.16], [Math.sin(b) * 0.5, 0, -Math.cos(b) * 0.5], 0.05, 0.8);
         d.line([Math.sin(b) * 0.5, 0, -Math.cos(b) * 0.5], [Math.sin(a + TAU / 8) * 1.16, 0, -Math.cos(a + TAU / 8) * 1.16], 0.05, 0.8);
     }
-    // storeys: the edge of each walk, its depth and the wall behind
     for (let k = 0; k < storeys; k++) {
         const [far, y] = [radius + k * STEP, k * STOREY];
         if (k) {
@@ -164,12 +155,10 @@ export function rotunda(shelves, storeys) {
         }
         for (const h of [0.02, 1.1, 2.2, HIGH + 0.12]) d.arc(far + DEEP * 0.5, y + h, -side, side, 0.09, a => 0.34 * fade(a));
     }
-    // pillars between the cabinets
     for (let a = -side; a <= side + 0.01; a += PITCH / radius) for (const s of [-0.012, 0.012]) {
         const r = outer + DEEP;
         d.line([Math.sin(a + s) * r, 0, -Math.cos(a + s) * r], [Math.sin(a + s) * r, top + 0.15, -Math.cos(a + s) * r], 0.1, 0.22 * fade(a));
     }
-    // the dome with its eye
     const rise = 3.4;
     const vault = t => [(outer + DEEP) * Math.cos(t * 1.32), top + 0.2 + Math.sin(t * 1.32) * rise];
     for (let i = 0; i < 40; i++) {

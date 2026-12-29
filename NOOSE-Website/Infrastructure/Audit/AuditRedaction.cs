@@ -23,7 +23,7 @@ public static class AuditRedaction
     {
         $"{nameof(HinweisNachricht)}.{nameof(HinweisNachricht.Text)}",
         $"{nameof(TicketNachricht)}.{nameof(TicketNachricht.Text)}",
-        // earlier wordings have their own reader check
+        // separate reader check
         $"{nameof(TaskforceMessage)}.{nameof(TaskforceMessage.Text)}",
         // the closing note names what the desk thought of a concern
         $"{nameof(Ticket)}.{nameof(Ticket.ClosingNote)}",

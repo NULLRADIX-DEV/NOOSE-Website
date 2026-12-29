@@ -21,7 +21,7 @@
     <SwitchRow Label="Als Obergrenze zeigen" Value="_summary.IsCap" ValueChanged="SetCapAsync" Disabled="_busy" />
     <p class="weiter">
         <button class="leise" type="button" disabled="@_busy" @onclick="AddAsync">Kopfgeld setzen</button>
-        @* not gated on an advertised bounty: a notice without one is rewarded straight out of the till *@
+        @* unadvertised pays too *@
         @if (IsLeadership && _rewards.Count == 0)
         {
             <button class="leise" type="button" disabled="@_busy" @onclick="PayoutAsync">Auszahlen</button>
@@ -31,7 +31,7 @@
 
 @if (_shortfalls.Count > 0)
 {
-    @* agency-wide, not this notice: every open bounty counts against the account *@
+    @* all open bounties *@
     <p class="lead">
         Deckungslücke der Kasse (alle Ausschreibungen):
         @string.Join(", ", _shortfalls.Select(c => $"{KassenKontoDisplay.Name(c.Account)} {c.Shortfall:N0} $ zu wenig"))
@@ -86,7 +86,6 @@ else
 
 @if (_rewards.Count > 0)
 {
-    @* the paid history is a receipt trail, the shares above are the live figure *@
     <details class="auf">
         <summary>@($"Ausgezahlte Belohnung: {_rewards.Count}, {Money.Format(_rewards.Sum(r => r.Amount))}")</summary>
         <ul class="eintraege">
@@ -109,7 +108,7 @@ else
 }
 else if (MayWrite && IsLeadership && _summary.Advertised > 0 && !IsCaptured)
 {
-    @* the payout needs a captured notice, and the wanted service owns that write *@
+    @* wanted service writes *@
     <p class="muted">Auszahlen wird möglich, sobald die Ausschreibung auf gefasst gesetzt ist.</p>
 }
 

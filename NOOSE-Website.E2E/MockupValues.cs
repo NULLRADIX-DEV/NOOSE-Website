@@ -91,7 +91,6 @@ public static class MockupValues
         new("/bewerbungen", ".zeile .name", Flex, 33.44, Left: 296),
         new("/bewerbungen", ".zeile .stufe", Inter, 15, "400"),
         new("/bewerbungen", ".zeile .wo", Inter, 15, "400"),
-        // the status line stands above the search
         new("/bewerbungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
         new("/fraktionen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
@@ -175,14 +174,12 @@ public static class MockupValues
         new("/asservatenkammer?ansicht=liste", ".zeile .name", Flex, 33.44, Left: 296),
         new("/asservatenkammer?ansicht=liste", ".zeile .stufe", Inter, 15, "400"),
         new("/asservatenkammer?ansicht=liste", ".zeile .wo", Inter, 15, "400"),
-        // the question may take two lines
         new("/asservatenkammer?ansicht=liste", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
         new("/anordnungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
         new("/anordnungen", ".zeile .name", Flex, 33.44, Left: 296),
         new("/anordnungen", ".zeile .stufe", Inter, 15, "400"),
         new("/anordnungen", ".zeile .wo", Inter, 15, "400"),
-        // the question may take two lines
         new("/anordnungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
         new("/anordnungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
@@ -298,7 +295,6 @@ public static class MockupValues
         new("/abmeldungen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
         new("/abmeldungen", ".kern", Flex, 21, "500", Near, Left: 296),
 
-        // the question is small here, the one who waits stands large below it
         new("/admin/freigaben", "main h1", Flex, 32, "500", Left: 296),
         new("/admin/freigaben", ".gesuch", Flex, Weight: "640", Color: Near, Left: 296),
         new("/admin/freigaben", ".kern", Flex, 21, "500", Near, Left: 296),
@@ -348,7 +344,6 @@ public static class MockupValues
         new("/besprechungen", ".zeile .wo", Inter, 15, "400"),
         new("/besprechungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
-        // the first one of the list is running and opens on its agenda
         new("/besprechungen/{id}", "main h1", Flex, 48, "640", Near, Left: 296),
         new("/besprechungen/{id}", ".folge [aria-current] span", Inter, 16, "640", Near),
 
@@ -371,7 +366,6 @@ public static class MockupValues
         new("/suche", "h2.klein", Flex, 18, "640", Near, Left: 296),
         new("/suche", ".eintrag .t", Flex, 17, Color: Near, Left: 296),
 
-        // the demo account may read what was asked, never ask
         new("/ki-assistent", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 128),
         new("/ki-assistent", ".frageleiste .kern", Flex, 21, "500", Near, Left: 296),
 

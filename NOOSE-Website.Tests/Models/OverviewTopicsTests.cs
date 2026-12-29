@@ -44,7 +44,6 @@ public sealed class OverviewTopicsTests
         Assert.Equal(["Haftbefehl läuft ab", "Drei neue Einträge", "Ausschreibung beantragt", "Stand: Veraltet", "Halter ermitteln"],
             topic.Entries!.Select(e => e.Title));
         Assert.Equal(["Dringend", "Neu", "Offen", "Offen", null], topic.Entries!.Select(e => e.Meta));
-        // what it is about stands in the line itself
         Assert.Equal("Noch nicht vollstreckt", OverviewTopics.Row(topic.Entries![0]).End);
         Assert.All(topic.Entries!, e => Assert.NotNull(e.Scene));
         Assert.Null(OverviewTopics.Waiting(null, [], null).Entries);
@@ -61,7 +60,6 @@ public sealed class OverviewTopicsTests
         var note = new string('n', 60);
         Assert.Equal($"{note}. Mehr", OverviewTopics.Row(new EntryView("Okafor", "Verbündeter", note, "Mehr")).Preview.More);
 
-        // a whole sentence is not cut off at the end of a line
         Assert.True(OverviewTopics.Row(new EntryView("Okafor", Sub: note, More: "Mehr")).Wordy);
         Assert.False(plain.Wordy);
 
@@ -106,9 +104,7 @@ public sealed class OverviewTopicsTests
         Assert.Equal("Alle Reminder", OverviewTopics.WayWords(topics[1].Way!));
         Assert.Equal("Alle 9 Akten", OverviewTopics.WayWords(topics[2].Way!));
         Assert.Equal("Stammdaten öffnen", OverviewTopics.WayWords(topics[3].Way!));
-        // the fourth fact, the file and the description
         Assert.Equal(["01.12.", "Vorgang, V-1", "Bemerkungen"], topics[3].Entries!.Select(e => e.Title));
-        // a file without such lines has no empty topic once it stands
         Assert.DoesNotContain(FileTopics.For(view, chapters, null, true), t => t.Key == OverviewTopics.ToDo);
         Assert.Contains(FileTopics.For(view, chapters, null, false), t => t.Key == OverviewTopics.ToDo);
     }

@@ -60,10 +60,8 @@
     private ClaimsPrincipal _user = new();
     private bool _partner;
     private string? _meId;
-    // only the first load may take the prefetched page
     private bool _fresh = true;
 
-    // agents are internal only
     private IReadOnlyList<ExportColumn<OperationListRow>> ExportColumns
         => _partner ? AllExportColumns.Where(c => c.Title != "Agenten").ToList() : AllExportColumns;
 
@@ -102,7 +100,6 @@
         _user = (await AuthStateTask).User;
         _partner = _user.IsPartner();
         _meId = _user.GetAgentId();
-        // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
     }
 
@@ -115,7 +112,6 @@
         }
     }
 
-    // a list without numbers beats no list
     private async Task CountAsync()
     {
         try
@@ -142,7 +138,7 @@
             ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user));
     }
 
-    // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
+    // instance is reused
     private async Task ApplyViewAsync(string query)
     {
         ReadFilters(query);
@@ -185,7 +181,6 @@
         return PersistAsync();
     }
 
-    // a preset starts over, without the search
     private Task PickAsync(string key)
     {
         if (OperationListPresets.For(_partner).FirstOrDefault(p => p.Key == key) is not { } preset)

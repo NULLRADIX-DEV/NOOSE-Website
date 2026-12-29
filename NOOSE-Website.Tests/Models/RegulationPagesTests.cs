@@ -76,7 +76,6 @@ public sealed class RegulationPagesTests
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
-    // nobody owes a repealed paragraph
     [InlineData(true, true, false)]
     public void Who_has_read_it_is_listed_only_for_those_allowed(bool quota, bool repealed, bool listed)
     {

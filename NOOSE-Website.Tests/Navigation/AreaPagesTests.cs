@@ -7,7 +7,7 @@ using NOOSE_Website.Navigation;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>Who gets which page of cash, funding, food, absences, accounts and tickets, held against the real policies.</summary>
+/// <summary>Page access for cash, funding, food, absences, accounts and tickets, on the real policies.</summary>
 public sealed class AreaPagesTests
 {
     private static readonly IAuthorizationService Authorization = new ServiceCollection()
@@ -56,7 +56,6 @@ public sealed class AreaPagesTests
             {
                 var policy = SectionPolicies.For(address, tab);
                 var open = policy is null || (await Authorization.AuthorizeAsync(viewer, policy)).Succeeded;
-                // supervision has neither budget nor limit
                 if (tab == AreaPages.Mine && address != "/abmeldungen")
                 {
                     open = open && !viewer.IsTeamLead();
@@ -111,10 +110,8 @@ public sealed class AreaPagesTests
         Assert.Equal(AreaPages.Mine, AreaPages.Food.Known(AreaPages.Limits, Trainee));
         Assert.Equal(AreaPages.Team, AreaPages.Absences.Known(AreaPages.Filed, Trainee));
         Assert.Equal(AreaPages.Team, AreaPages.Absences.Known(AreaPages.Attendance, Trainee));
-        // without the desk only the own tickets
         Assert.Equal("beteiligt", AreaPages.Tickets.Known("offen", Trainee));
         Assert.Equal("beteiligt", AreaPages.Tickets.Known(null, Approver));
-        // the pages of other areas neither
         Assert.Null(AreaPages.Cash.Elsewhere(AreaPages.Trash, Trainee));
         Assert.Equal(AreaPages.GreenCash, AreaPages.Cash.Known(AreaPages.Trash, Leader));
         Assert.Equal("/papierkorb?tab=kasse-buchungen", AreaPages.Cash.Elsewhere(AreaPages.Trash, Leader));

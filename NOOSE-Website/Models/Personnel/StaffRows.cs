@@ -100,7 +100,6 @@ public static class StaffRows
         {
             ByName => agents.OrderBy(a => a.Codename, words),
             ByBadge => agents.OrderBy(a => BadgeNumbers.SortKey(a.BadgeNumber)),
-            // without a name last
             ByRealName => agents.OrderBy(a => realNames.Of(a) is null).ThenBy(a => realNames.Of(a), words),
             ByUnit => agents.OrderBy(a => StaffWords.Unit(a) is null).ThenBy(a => StaffWords.Unit(a), words).ThenByDescending(a => a.Rank),
             ByDepartment => agents.OrderBy(a => StaffWords.Department(a) is null).ThenBy(a => StaffWords.Department(a), words).ThenByDescending(a => a.Rank),
@@ -123,7 +122,6 @@ public static class StaffRows
             agent.Status == AgentStatus.Blocked, Group(agent, order), StaffWords.Picture(agent), preview);
     }
 
-    // active needs no word
     private static string? State(Agent agent) => agent.Status == AgentStatus.Active ? null : AgentStatusDisplay.Name(agent.Status);
 
     private static string? Group(Agent agent, string order) => order switch
@@ -214,7 +212,6 @@ public static class StaffRows
     public static BoardCardView Card(Agent agent, PersonnelBoardGrouping grouping, RealNameScope realNames, bool movable,
         IReadOnlyList<DecorationPlaqueView>? plaques)
     {
-        // the column already says what it groups by
         var lines = new[]
         {
             Line(string.IsNullOrWhiteSpace(agent.BadgeNumber) ? null : $"Nr. {agent.BadgeNumber}", realNames.Of(agent)),

@@ -82,7 +82,6 @@ public sealed class CashOutlookTests
         Assert.Equal("Die Kasse ist leer.", CashWords.Lasts(Of(0m)));
         Assert.Equal(CashFate.Empty, Of(0m, (40, In, 100m), (2, Out, 100m)).Fate);
         Assert.StartsWith("Wie lange das Geld reicht", CashWords.Lasts(Of(100m, (1, In, 100m))), StringComparison.Ordinal);
-        // a booking dated tomorrow is no spending yet
         Assert.Equal(CashFate.Idle, Of(100m, (50, In, 200m), (-1, Out, 100m)).Fate);
         Assert.EndsWith("noch länger als zwei Jahre.", CashWords.Lasts(Of(9_000_000_000m, (50, In, 1m), (2, Out, 0.01m))), StringComparison.Ordinal);
         Assert.EndsWith("keinen ganzen Tag mehr.", CashWords.Lasts(Of(1m, (50, In, 1m), (2, Out, 9_000m))), StringComparison.Ordinal);

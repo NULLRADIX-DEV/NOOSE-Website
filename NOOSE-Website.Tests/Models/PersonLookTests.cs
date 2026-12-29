@@ -23,7 +23,6 @@ public sealed class PersonLookTests
         Assert.Equal(["\"bart\":\"keiner\""], PersonLook.FragmentsFor("kein Bart"));
     }
 
-    // key names are no words
     [Theory]
     [InlineData("maske")]
     [InlineData("blond")]

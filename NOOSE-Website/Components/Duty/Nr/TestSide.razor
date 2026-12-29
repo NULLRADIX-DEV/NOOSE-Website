@@ -1,4 +1,3 @@
-@* The parts of the internal tests in the side list, those of the Administration under their own heading. *@
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 
@@ -12,7 +11,6 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the layout, so only on a change
         var state = string.Join('|', Pages);
         if (state == _shown || Pages.Count < 2)
         {

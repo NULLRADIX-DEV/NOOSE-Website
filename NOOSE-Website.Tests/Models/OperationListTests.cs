@@ -30,7 +30,6 @@ public sealed class OperationListTests
         => Assert.All(new[] { "Razzia", "Observation", "Infiltration", "Geiselrettung", "Verfolgung" },
             type => Assert.NotEqual("lupe", OperationScenes.For(type).Kind));
 
-    // template names, demo data, compounds and spellings
     [Theory]
     [InlineData("Razzia", "tuer")]
     [InlineData("Observation", "auge")]

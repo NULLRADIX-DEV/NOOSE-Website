@@ -37,7 +37,6 @@ public sealed class CalendarMonthTests
             .Add(g => g.OnDay, (DateOnly? day) => opened = day));
         var cell = grid.Find(".tag.heute");
 
-        // by the clock, the quiet one last and therefore only counted
         Assert.Equal(["/kalender/a", "/kalender/b"], cell.QuerySelectorAll("a").Select(a => a.GetAttribute("href")!));
         Assert.Equal("3 weitere", cell.QuerySelector(".mehr-tage")!.TextContent);
 

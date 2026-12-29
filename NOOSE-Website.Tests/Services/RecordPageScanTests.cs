@@ -10,9 +10,7 @@ public sealed class RecordPageScanTests
     public static TheoryData<string> Pages => new()
     {
         Path.Combine("Components", "Pages", "People", "PersonDetail.razor"),
-        // factions, person groups and parties share one frame
         Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"),
-        // cases and drug routes share one frame
         Path.Combine("Components", "Records", "Nr", "FileRecordFrame.razor"),
         Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
@@ -76,7 +74,6 @@ public sealed class RecordPageScanTests
     public void Record_page_takes_its_head_through_the_prefetch_cache(string page)
     {
         var text = Page(page);
-        // the frame holds the type in a local
         var type = Regex.Match(text, @"OpenAsync\((nameof\(\w+\)|type),").Groups[1].Value;
 
         Assert.NotEmpty(type);
@@ -158,7 +155,6 @@ public sealed class RecordPageScanTests
     {
         var text = Page(page);
         var preloaded = "Preloaded=\"_header\"";
-        // the frames hand the header to the shared head actions
         if (text.Contains("<RecordActions ", StringComparison.Ordinal))
         {
             Assert.Contains("Header=\"_header\"", text, StringComparison.Ordinal);

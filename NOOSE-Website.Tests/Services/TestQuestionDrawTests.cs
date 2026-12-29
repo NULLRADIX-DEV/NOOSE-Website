@@ -99,7 +99,6 @@ public class TestQuestionDrawTests
     [Fact]
     public void Every_possible_draw_lies_within_the_worth_of_its_rules()
     {
-        // points differ inside each category, one question has no key
         List<(DrawCandidate Question, int Points)> pool =
         [
             .. Pool("Recht", 6, "r").Select((q, i) => (q, i + 1)),
@@ -111,7 +110,6 @@ public class TestQuestionDrawTests
 
         var worth = TestQuestionDraw.Worth(pool, rules);
 
-        // three of Logik, two of Recht, two of what is left
         Assert.Equal(new DrawWorth(7, 6 + 3 + 3 + 4, 6 + 11 + 9 + 4), worth);
         for (var seed = 0; seed < 200; seed++)
         {

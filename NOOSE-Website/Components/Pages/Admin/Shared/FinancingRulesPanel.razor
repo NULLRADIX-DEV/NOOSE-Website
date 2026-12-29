@@ -47,7 +47,7 @@
 
     protected override async Task PrepareAsync() => _mayEdit = (await Authorization.AuthorizeAsync(User, Policies.Leadership)).Succeeded;
 
-    // editable read: never from the cache, or the form would show a stale state
+    // never from cache
     protected override async Task ReadAsync() => Fill(await Config.GetEditableAsync());
 
     private void Fill(FinancingBudgetConfig config)

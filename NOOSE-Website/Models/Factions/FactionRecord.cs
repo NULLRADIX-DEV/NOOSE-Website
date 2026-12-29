@@ -15,7 +15,7 @@ public sealed class FactionRecordData : OrgRecordData
     public IReadOnlyList<DrugRoute>? Routes { get; set; }
 }
 
-/// <summary>What facts, pictures and the search of a faction may be made of: only what the viewer's sections show.</summary>
+/// <summary>What facts, pictures and search of a faction may use: only the viewer's sections.</summary>
 public sealed class FactionPicture : OrgPicture
 {
     private FactionPicture()

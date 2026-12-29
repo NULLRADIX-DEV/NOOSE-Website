@@ -32,7 +32,6 @@ public sealed class PersonSearchProvider(IDbContextFactory<AppDbContext> dbFacto
         {
             var s = query.Text;
             var deep = query.Deep;
-            // the words of the look, for internal viewers
             var looks = query.Scope.PartnerAgency is null ? PersonLook.FragmentsFor(s) : [];
             q = q.Where(LookSearch.Or(p => p.Name.Contains(s) || p.CaseNumber.Contains(s)
                 || (p.Description != null && p.Description.Contains(s))

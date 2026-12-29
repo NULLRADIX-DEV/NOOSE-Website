@@ -1,4 +1,3 @@
-@* One paragraph of the regulation: its wording, every version of it, who has read it and what it is tied to. *@
 @page "/dienstverordnung/absatz/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Components.Records.Nr
@@ -85,7 +84,6 @@ else
                     <a href="@VersionHref(z.CurrentVersion)">@(_detail.MustAcknowledge ? "Jetzt lesen" : "Zur neuesten Fassung")</a>
                 </p>
             }
-            @* the sheet on the stage takes its words from here *@
             <div data-mitlesen><RichHtml Html="@_detail.ShownHtml" User="@_user" Glossary="false" /></div>
         </article>
         <div class="taten">
@@ -152,7 +150,6 @@ else
 
     private string VersionHref(int version) => $"{RegulationPages.Paragraph(Id)}?fassung={version}";
 
-    // the same two rules the section had: the service's answer and the policy of the page
     private bool MayQuota => _detail is { MaySeeQuota: true } && (_user.IsLeadership() || _user.IsOnlyReader());
 
     private IReadOnlyList<SectionLink> SideLinks => _detail is { } d

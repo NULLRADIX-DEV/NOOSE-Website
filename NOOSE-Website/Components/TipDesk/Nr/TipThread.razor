@@ -1,4 +1,3 @@
-@* One thread of a tip: the correspondence with the citizen or the internal notes. *@
 @inject ITipService Tips
 @inject IPublicTemplateService Templates
 @inject ICitizenAssistService Assist
@@ -6,7 +5,7 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-@* One component, two threads. The citizen-facing rows carry no author at all, so nothing has to be hidden here *@
+@* citizens see authorless *@
 @if (!CanWrite || Closed)
 {
     <p class="muted">@_reader.Text</p>
@@ -49,7 +48,7 @@
     </Editor>
 </Talk>
 
-@* a closed tip takes no new message, but an old one of your own stays correctable *@
+@* own stays correctable *@
 @if (CanWrite && !Closed)
 {
     <div class="antwortfeld @(IsInternal ? "im-haus" : null)">
@@ -73,12 +72,12 @@
     }
     <div class="taten">
         <button class="knopf" type="button" disabled="@_busy" @onclick="SendAsync">@(IsInternal ? "Notiz speichern" : "Senden")</button>
-        @* same rule as the template menu: it fills the field, the agent sends *@
+        @* agent still sends *@
         @if (!IsInternal && Assist.IsAvailable)
         {
             <button class="knopf zwei" type="button" disabled="@_busy" @onclick="SuggestAsync">FIBI-Entwurf</button>
         }
-        @* the template only fills the field; sending stays a deliberate act *@
+        @* never auto-sends *@
         @if (_templates.Count > 0)
         {
             <MoreMenu Title="Vorlage">
@@ -204,7 +203,6 @@
         }
     }
 
-    // the house is one side towards the citizen; among colleagues only the own notes stand on the right
     private TalkLine Line(TipMessageRow message)
         => new(message.Id, Author(message), IsInternal ? message.Mine : !message.FromCitizen, message.CreatedAt,
             message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text)
@@ -292,7 +290,7 @@
         {
             return;
         }
-        _editingId = message.Id; // one edit at a time
+        _editingId = message.Id;
         _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
     }
 

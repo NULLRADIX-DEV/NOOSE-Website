@@ -29,7 +29,7 @@ public interface INotificationService
     Task NotifyManyAsync(IReadOnlyCollection<string> recipientIds, NotificationType type, string title,
         string? href, string? triggerId, CancellationToken cancellationToken = default);
 
-    /// <summary>Like <see cref="NotifyManyAsync"/> for a reminder; <paramref name="notice"/> is the Discord line, without the record.</summary>
+    /// <summary>Like NotifyManyAsync for a reminder; the notice is the Discord line without the record.</summary>
     Task NotifyReminderAsync(IReadOnlyCollection<string> recipientIds, string title, string notice, string? href,
         CancellationToken cancellationToken = default);
 

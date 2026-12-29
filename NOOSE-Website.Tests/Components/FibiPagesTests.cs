@@ -64,7 +64,7 @@ public sealed class FibiPagesTests
             Context.Services.AddSingleton(Substitute.For<IMentionService>());
             Context.Services.AddSingleton(Substitute.For<IDialogService>());
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             People.GetExtrasAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<string, PersonRowExtras>());
             Chat.IsConfigured.Returns(true);
@@ -104,7 +104,6 @@ public sealed class FibiPagesTests
 
     private static Stub<MentionInput> Field(IRenderedComponent<NooseiChatPanel> page) => page.FindComponent<Stub<MentionInput>>().Instance;
 
-    // asking goes on while the test looks
     private static async Task<Task> AskAsync(IRenderedComponent<NooseiChatPanel> page, string text)
     {
         await page.InvokeAsync(() => Field(page).Parameters.Get(p => p.TextChanged).InvokeAsync(text));
@@ -117,8 +116,6 @@ public sealed class FibiPagesTests
 
     private static Task PressAsync(IRenderedComponent<NooseiChatPanel> page, string label)
         => page.FindAll("button").Single(b => b.TextContent.Trim() == label).ClickAsync(new MouseEventArgs());
-
-    // ---- the empty page ----
 
     [Fact]
     public async Task An_empty_conversation_offers_three_openers_that_only_fill_the_field()
@@ -158,8 +155,6 @@ public sealed class FibiPagesTests
         Assert.Contains("nur Rechtsfragen", page.Find(".frageleiste").TextContent);
         Assert.DoesNotContain("Akten", page.Find(".lead").TextContent);
     }
-
-    // ---- an answer ----
 
     [Fact]
     public async Task While_it_works_the_steps_show_and_then_the_answer_with_its_records()
@@ -208,7 +203,6 @@ public sealed class FibiPagesTests
         await PressAsync(page, "Noch einmal fragen");
 
         Assert.Equal(["Wer fuhr mit?", "Wer fuhr mit?"], stage.Questions);
-        // the question stands once
         Assert.Single(page.FindAll(".frage"));
         Assert.Empty(page.FindAll("[role=alert]"));
     }
@@ -239,8 +233,6 @@ public sealed class FibiPagesTests
         Assert.Contains("Deine Rechte haben sich geändert.", page.Find(".verlauf").TextContent);
     }
 
-    // ---- what the model wrote is untrusted ----
-
     [Fact]
     public async Task Model_text_and_names_never_become_markup()
     {
@@ -250,14 +242,12 @@ public sealed class FibiPagesTests
             {
                 UnsupportedNote = Hostile, Proposals = [Watch with { Title = Hostile, Lines = [new("Akte", Hostile)], Warning = Hostile }],
             },
-            // an answer without rendered text is shown as text
             new NooseiChatMessage("b", false, Hostile, null, Asked, false, null, [], []));
 
         var page = await stage.ReadAsync(Writer);
 
         Assert.Empty(page.FindAll("img, script, .fibi b"));
         Assert.DoesNotContain(page.FindAll("a"), a => (a.GetAttribute("href") ?? string.Empty).Contains("javascript", StringComparison.OrdinalIgnoreCase));
-        // an unknown kind leads nowhere
         Assert.Equal(["/personen/m"], page.FindAll(".beitrag a.eintrag").Select(a => a.GetAttribute("href")));
     }
 
@@ -307,8 +297,6 @@ public sealed class FibiPagesTests
         await stage.Proposals.DidNotReceive().ExecuteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
     }
 
-    // ---- who may not ask ----
-
     [Fact]
     public async Task Who_only_reads_sees_old_answers_and_no_field()
     {
@@ -318,7 +306,6 @@ public sealed class FibiPagesTests
 
         Assert.Empty(page.FindComponents<Stub<MentionInput>>());
         Assert.Contains("In deiner Rolle antwortet FIBI nicht.", page.Find(".frageleiste").TextContent);
-        // the reservation stays without a field
         Assert.Contains("FIBI kann sich irren", page.Find(".frageleiste").TextContent);
         Assert.Empty(new[] { "Übernehmen", "Verwerfen", "Umbenennen", "Endgültig löschen" }.Intersect(Buttons(page)));
         Assert.Empty(page.FindAll(".nachfragen"));
@@ -347,8 +334,6 @@ public sealed class FibiPagesTests
         Assert.Contains("nicht eingerichtet", page.Find(".frageleiste").TextContent);
         await stage.Quota.DidNotReceive().GetStatusAsync(Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
     }
-
-    // ---- the quota ----
 
     private static IRenderedComponent<NooseiQuotaPanel> OpenQuota(Stage stage)
         => stage.Context.Render<NooseiQuotaPanel>(p => p

@@ -1,5 +1,3 @@
-@* A dismissal in two steps: first what it means, then the reason and a word to type. The caller writes it. *@
-
 <FormSheet Title="@($"{AgentDisplay} kündigen?")" Hint="@(_step == 1 ? "Das geschieht sofort danach:" : null)" Verb="@(_step == 1 ? "Ja, weiter" : "Kündigen")"
            Save="SaveAsync" Dirty="@(_step == 2 && _reason != (SuggestedReason ?? string.Empty))">
     @if (_step == 1)

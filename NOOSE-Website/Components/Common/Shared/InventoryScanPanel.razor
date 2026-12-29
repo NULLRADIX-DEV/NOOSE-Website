@@ -132,7 +132,7 @@
         <div class="taten">
             @if (HasItems && _partlyTaken)
             {
-                @* replacing would drop what was just taken *@
+                @* replace loses input *@
                 <button class="knopf zwei" type="button" @onclick="@(() => ApplyAsync(false))" disabled="@(!MayApply)">Dazuzählen</button>
                 <button class="leise" type="button" @onclick="@(() => ApplyAsync(true))" disabled="@(!MayApply)">Ersetzen</button>
             }
@@ -582,7 +582,6 @@
         }
     };
 
-    // radios say which, boxes say on or off
     private void ChooseInventory(int index, object? value)
     {
         if (SingleInventory)

@@ -1,11 +1,10 @@
-// The dashboard statistics as swarm shapes. A point is [x, y, brightness, size]. The figures come from the page.
 const TAU = Math.PI * 2;
 const GOLD = 2.399963;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 export const zahl = n => n.toLocaleString('de-DE');
 export const summe = rows => rows.reduce((sum, [, n]) => sum + n, 0);
 
-/* ---------- the inventory: one particle is one record in every order ---------- */
+/* ---------- inventory ---------- */
 export const ORDNUNGEN = {
     art: { name: 'Art', gruppen: [['personen', 'Personen'], ['organisationen', 'Organisationen'], ['operationen', 'Operationen'], ['offen', 'Offene Vorgänge'], ['fertig', 'Erledigte Vorgänge'], ['sonstige', 'Taskforces und Routen']] },
     einstufung: { name: 'Einstufung', gruppen: [['0', 'Unbekannt'], ['1', 'Prüffall'], ['2', 'Verdachtsfall'], ['3', 'Gesichert'], ['ohne', 'Ohne Einstufung']] },
@@ -13,11 +12,10 @@ export const ORDNUNGEN = {
     alter: { name: 'Aktualität', gruppen: [['0', 'Aktuell'], ['1', 'Wird älter'], ['2', 'Veraltet']] },
     zu: { name: 'Freigabe', gruppen: [['1', 'Eingestuft'], ['0', 'Offen im Dienst']] },
 };
-// fixed order, records keep places
+// records keep places
 export const akten = zellen => zellen.flatMap(({ zahl, echt, ...akte }) => Array(zahl).fill(akte));
 export const anzahl = (records, key, id) => records.filter(a => a[key] === id).length;
 
-// circles sized by count, set in rows like words
 const memos = new WeakMap();
 function kreise(records, ordnung, w, h) {
     const memo = memos.get(records) ?? memos.set(records, new Map()).get(records);
@@ -76,13 +74,12 @@ export function bestand(records, ordnung, hell) {
     }, `bestand-${ordnung}`, gruppen.map(([id, name]) => ({ side: 'o wert', value: zahl(anzahl(records, ordnung, id)), text: name }))];
 }
 
-/* ---------- threat: each trace is a history ---------- */
-// reihen: [{ verlauf: eight values }]
+/* ---------- threat ---------- */
+// verlauf: eight values
 export function verlauf(reihen, current) {
     const box = (w, h) => ({ l: 12, r: w - (w < 420 ? 40 : 76), t: h * 0.1, b: h * 0.9 });
     const at = (values, t, { l, r, t: top, b }) => {
         const [j, f] = [Math.min(6, Math.floor(t * 7)), t * 7 - Math.min(6, Math.floor(t * 7))];
-        // the window spans 15 to 95
         return [l + (r - l) * t, b - (b - top) * ((values[j] + (values[j + 1] - values[j]) * f) - 15) / 80];
     };
     return [{
@@ -121,12 +118,11 @@ export function verlauf(reihen, current) {
     }, 'verlauf', [...['Kritisch ab 75', 'Hoch ab 50', 'Mittel ab 25'].map(text => ({ side: 'schwelle', text })), ...(current >= 0 ? [{ side: 'r wert gross', value: String(reihen[current].stand ?? reihen[current].verlauf.at(-1)), text: '' }] : [])]];
 }
 
-/* ---------- pulse: one dot is one change ---------- */
+/* ---------- pulse ---------- */
 export function puls(werte, day, datum) {
     const max = Math.max(1, ...werte);
     const grid = (w, h) => {
         const column = (w - 16) / werte.length;
-        // one bead wide, the strongest day fills the height
         const step = h * 0.68 / max;
         return { column, step, size: Math.min(column * 0.62, step * 0.72), base: h * 0.86 };
     };
@@ -147,7 +143,7 @@ export function puls(werte, day, datum) {
     }, 'puls', [{ side: 'o wert gross', value: String(werte[day]), text: datum }]];
 }
 
-/* ---------- requests: balls in a jar ---------- */
+/* ---------- requests ---------- */
 // antraege: [[name, count]]
 export function glas(antraege, current) {
     const kinds = antraege.flatMap(([, n], i) => Array(n).fill(i));
@@ -178,7 +174,6 @@ export function glas(antraege, current) {
                 const light = current < 0 ? 0.72 : kind === current ? 1 : 0.16;
                 return Array.from({ length: grains }, (_, k) => {
                     const far = f.ball * 0.9 * Math.sqrt((k + 0.5) / grains);
-                    // lit from top left, balls not discs
                     const [dx, dy] = [Math.cos(k * GOLD) * far, Math.sin(k * GOLD) * far];
                     return [cx + dx, cy + dy, Math.max(0.08, light * (0.72 - (dx + dy) / f.ball * 0.32)), Math.max(1.5, f.ball * 0.085)];
                 });
@@ -200,7 +195,7 @@ export function glas(antraege, current) {
     }, 'glas', [{ side: 'o wert gross', value: String(current < 0 ? kinds.length : antraege[current][1]), text: current < 0 ? 'offene Anträge' : antraege[current][0] }]];
 }
 
-/* ---------- measures: ring of parts ---------- */
+/* ---------- measures ---------- */
 // massnahmen: [[name, count]]
 export function ring(massnahmen, current) {
     const total = summe(massnahmen) || 1;
@@ -232,7 +227,7 @@ export function ring(massnahmen, current) {
     }, 'ring', [{ side: 'mittig wert riesig', value: String(current < 0 ? summe(massnahmen) : massnahmen[current][1]), text: current < 0 ? 'Maßnahmen' : massnahmen[current][0] }]];
 }
 
-/* ---------- upkeep: what is stale crumbles off the block ---------- */
+/* ---------- upkeep ---------- */
 export function pflege(records, current) {
     const order = records.map((a, i) => [+a.alter, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const rank = [];
@@ -250,7 +245,6 @@ export function pflege(records, current) {
             return records.map((a, i) => {
                 const light = current >= 0 ? (a.alter === String(current) ? 1 : 0.14) : [0.34, 0.62, 1][a.alter];
                 if (a.alter !== '2') return [l + (rank[i] % COLS + 0.5) * cell, t + (Math.floor(rank[i] / COLS) + 0.5) * cell, light, cell * 0.62];
-                // a flat heap, highest in the middle, a few still falling
                 const [u, v] = [(noise(i) + noise(i + 77) + noise(i + 154)) / 3 * 2 - 1, noise(i + 999)];
                 const falling = i % 9 === 0 && Math.abs(u) > 0.2;
                 return [w / 2 + u * cell * COLS * 0.62, falling ? floor - h * 0.24 * v : floor - cell * 7 * (1 - Math.abs(u)) * v, falling ? light * 0.7 : light, cell * 0.7];

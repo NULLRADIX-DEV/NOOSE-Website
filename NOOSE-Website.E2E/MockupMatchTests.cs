@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Rebuilt pages must show the measured fonts, colours and positions; screenshots are saved for a look by eye.</summary>
+/// <summary>Rebuilt pages must match the measured fonts, colours and positions.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class MockupMatchTests(E2EFixture fixture)
 {
@@ -36,7 +36,6 @@ public sealed class MockupMatchTests(E2EFixture fixture)
 
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
-    // first rendered match per selector, null when there is none
     private const string ReadScript = """
         selectors => JSON.stringify(Object.fromEntries(selectors.map(selector => {
           const el = [...document.querySelectorAll(selector)].find(e => {
@@ -58,7 +57,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         })))
         """;
 
-    // endless animations never finish
+    // some never finish
     private const string SettledScript = """
         () => document.fonts.status === 'loaded'
           && !document.querySelector('.verschluesselt, .mud-table-loading, .mud-progress-linear, .mud-skeleton, [aria-busy="true"]')
@@ -95,15 +94,14 @@ public sealed class MockupMatchTests(E2EFixture fixture)
             await SettleAsync(browser);
 
             var expected = MockupValues.For(page);
-            // the notice of the demo mode moves everything below it
+            // notice shifts layout
             await browser.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
-            // the template has short names, long ones are set smaller on purpose
+            // long names shrink
             await browser.EvaluateAsync("() => document.querySelector('main h1.lang')?.classList.remove('lang')");
-            // as text, objects come with reference marks
             var raw = await browser.EvaluateAsync<string>(ReadScript, expected.Select(v => v.Selector).ToArray());
             var shown = JsonSerializer.Deserialize<Dictionary<string, ShownElement?>>(raw, _json)!;
             var differences = expected.SelectMany(v => v.Differences(shown[v.Selector])).ToList();
-            // Assert.Empty would cut the list
+            // Assert.Empty truncates
             Assert.True(differences.Count == 0, $"{path}:\n{string.Join('\n', differences)}");
         }
         finally
@@ -112,7 +110,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         }
     }
 
-    // two theories, so that CI can run them side by side
+    // parallel in CI
     [E2ETheory]
     [MemberData(nameof(Shots))]
     public Task Desk_is_photographed(string page, int width, int height) => PhotographAsync(page, width, height);
@@ -153,7 +151,6 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         if (page.EndsWith(IdSuffix, StringComparison.Ordinal))
         {
             var prefix = page[..^IdSuffix.Length] + "/";
-            // some records are listed under another address
             var list = RouteCatalog.DetailSeeds.FirstOrDefault(s => s.LinkPrefix == prefix).ListRoute ?? prefix.TrimEnd('/');
             await RecordLinks.OpenAsync(browser, list);
             var record = await RecordLinks.FindDetailPathAsync(browser, prefix);
@@ -176,7 +173,7 @@ public sealed class MockupMatchTests(E2EFixture fixture)
         {
             /* best effort */
         }
-        // canvas has no signal
+        // no canvas signal
         await browser.WaitForTimeoutAsync(3000);
     }
 }

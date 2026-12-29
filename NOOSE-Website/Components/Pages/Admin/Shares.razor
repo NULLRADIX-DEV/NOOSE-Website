@@ -1,5 +1,4 @@
 @page "/admin/freigaben"
-@* Upgrades, publications and bounties are decided from Senior Special Agent up; everything else is for the leadership. *@
 @attribute [Authorize(Policy = Policies.HighestClassificationPage)]
 @using NOOSE_Website.Components.LeadDesk.Nr
 @using NOOSE_Website.Models.LeadDesk
@@ -157,7 +156,6 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Blaettern);
             _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _queue);
-            // gone while the import ran
             if (_gone)
             {
                 await ReleaseKeysAsync();
@@ -165,7 +163,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* the buttons still turn */
+            /* buttons still turn */
         }
     }
 
@@ -179,7 +177,6 @@
             Publications = await PublicWanted.GetPendingRequestsAsync(scope),
             Bounties = await Bounty.GetPendingRequestsAsync(scope),
         };
-        // the rest is for the leadership only
         if (_user.IsLeadership())
         {
             var promotions = await PersonnelFileService.GetOpenPromotionRequestsAsync(_user);
@@ -202,11 +199,9 @@
         _stock = stock;
         _items = WaitingDesk.Build(stock, _user, DateTime.UtcNow);
         _at = WaitingDesk.Place(_items, null, _at);
-        // the menu counts anew after every decision
         SharesBroadcaster.Report();
     }
 
-    // the next one moves up
     private async Task ReloadAsync()
     {
         var key = Open?.Key;
@@ -430,7 +425,7 @@
         {
             return;
         }
-        // never RequestService.DecideAsync: that one sets a classification on the target
+        // never DecideAsync here
         await RunAsync(async () =>
         {
             if (yes)

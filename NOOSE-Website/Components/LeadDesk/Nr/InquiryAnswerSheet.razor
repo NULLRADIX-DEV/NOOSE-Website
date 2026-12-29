@@ -1,5 +1,3 @@
-@* Answers a partner inquiry by picking the one record to release. *@
-
 <FormSheet Title="Welche Akte ist gemeint?" Hint="@Asked" Verb="Freigeben" Save="SaveAsync" Dirty="@(_record is not null || _note.Length > 0)">
     <QuickRecordPicker Allowed="Answerable" @bind-Value="_record" Label="Akte, die freigegeben wird"
                        HelperText="Personen, Fraktionen, Gruppen, Parteien, Routen, Operationen, Vorgänge oder Dokumente." />

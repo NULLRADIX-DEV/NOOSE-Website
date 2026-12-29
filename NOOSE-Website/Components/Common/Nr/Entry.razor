@@ -1,5 +1,3 @@
-@* One entry of a record list: a link when it leads somewhere, else a button that chooses it, or still text. *@
-
 <li class="@(Tools is null ? null : "mit-mehr")" id="@Anchor">
     @if (Address is { } href)
     {
@@ -11,7 +9,6 @@
     }
     else if (Quiet)
     {
-        @* text with links of its own; focus still reaches the picture *@
         <div class="eintrag" tabindex="0" aria-current="@Marked" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-vorschau="@Told">@(Body ?? Inner)</div>
     }
     else
@@ -73,22 +70,19 @@
 
     protected override async Task OnParametersSetAsync() => _viewer = AuthStateTask is null ? null : (await AuthStateTask).User;
 
-    // a line that is nothing but an agent leads to the file as a whole
     private string? Address => Scene.LocalAddress(Item.Href)
         ?? (External is null && !Still && !OnPick.HasDelegate && Item.Self is { } agent ? AgentLinks.Href(agent.Id, _viewer) : null);
 
     private bool Linked => Item.Agents.Any(a => AgentLinks.Href(a.Id, _viewer) is not null);
 
-    // text with links of its own cannot be a button
     private bool Quiet => Still || (Linked && !OnPick.HasDelegate && !Item.Large && Expanded is null);
 
-    // a line that folds is a button, so its names lead on from below
+    // folds are buttons
     private bool Unfolds => Expanded is true && Linked;
 
-    // no link inside a link or a button
+    // no nested links
     private IReadOnlyList<NamedAgent> Named => Address is null && External is null && Quiet ? Item.Agents : [];
 
-    // the preview has the names instead
     private string? Told => (Preview is { Agents.Count: 0 } && Item.Agents.Count > 0 ? Preview with { Agents = Item.Agents } : Preview)?.ToAttribute(_viewer);
 
     private string? Marked => Current ? "true" : null;

@@ -1,4 +1,3 @@
-@* One position of the funding catalogue, in two steps: what it is and what it costs. *@
 @using NOOSE_Website.Components.Staff.Nr
 @inject IFinancingCatalogService Catalog
 @inject IProfileSuggestionService Suggestions
@@ -71,7 +70,6 @@
 
     private int _step = 1;
     private FinancingItemInput _input = new();
-    // empty while nothing is typed
     private decimal? _price;
     private IReadOnlyList<string> _categories = [];
     private string _start = string.Empty;
@@ -131,7 +129,7 @@
             _step = 2;
             return false;
         }
-        // the fields take a typed value outside their bounds
+        // input ignores bounds
         _input.SubsidyPercent = Math.Clamp(_input.SubsidyPercent, 1, 100);
         _input.MaxQuantity = Math.Max(1, _input.MaxQuantity);
         _input.Sorting = Math.Max(0, _input.Sorting);

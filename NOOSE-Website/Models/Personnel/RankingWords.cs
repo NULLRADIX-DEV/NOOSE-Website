@@ -6,7 +6,7 @@ using NOOSE_Website.Models.Scenes;
 
 namespace NOOSE_Website.Models.Personnel;
 
-/// <summary>The ranking as the gamification service returned it: a race for the ranked, a list of its own without places for the leadership.</summary>
+/// <summary>The ranking as the service returned it, with the leadership listed separately without places.</summary>
 public static class RankingWords
 {
     public const string Ranked = "wertung";
@@ -37,7 +37,6 @@ public static class RankingWords
         InsightRow Line(LeaderboardEntry entry, string? place)
         {
             var count = chosen.Of(entry);
-            // only what is there, the rest is not worth a word
             var work = Figures.Skip(1).Where(f => f.Of(entry) > 0).Select(f => $"{NumberWords.Digits(f.Of(entry))} {f.Label}").ToList();
             var preview = new PreviewView($"{(place is null ? "Außer Wertung" : $"Platz {place}")} mit {NumberWords.Digits(entry.Points)} {(entry.Points == 1 ? "Punkt" : "Punkten")}, davon {NumberWords.Digits(entry.TextPoints)} für Texte.",
                 null, StaffWords.Honours(plaques.GetValueOrDefault(entry.AgentId)) is { } honours ? [("Ehrenzeichen", honours)] : [],
@@ -55,7 +54,6 @@ public static class RankingWords
             return new InsightView("Wer liegt vorn?", [race]);
         }
         var most = Math.Max(1, board.OutOfCompetition.Max(e => e.Points));
-        // no place, no podium
         var beside = Insight.Paged(Beside, "Außer Wertung", "Ab Deputy Section Chief zählt die Arbeit weiter mit, belegt aber keinen Platz.",
             board.OutOfCompetition, e => Line(e, null), (page, current, _) => StaffScenes.Race(Runners(page), most, current));
         return new InsightView("Wer liegt vorn?", [race, beside]);

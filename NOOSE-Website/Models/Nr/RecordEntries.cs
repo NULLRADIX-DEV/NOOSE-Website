@@ -18,7 +18,6 @@ public static class RecordEntries
     /// <summary>Longest plain text of an entry.</summary>
     public const int TextLimit = 600;
 
-    // beyond this the path needs no labels of its own
     private const int PathLimit = 12;
 
     /// <summary>Long text without markup and mentions, cut without splitting a sign; null when empty.</summary>
@@ -50,7 +49,6 @@ public static class RecordEntries
     /// <summary>The web around a record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
     public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
     {
-        // whoever is tied twice stands in the web once
         var unique = contacts.DistinctBy(Who).ToList();
         var at = current < 0 ? -1 : unique.FindIndex(c => Who(c) == Who(contacts[current]));
         var start = at < 0 ? 0 : at / DrawnLimit * DrawnLimit;
@@ -60,7 +58,6 @@ public static class RecordEntries
         static string Who((string Name, string? Href) contact) => contact.Href ?? contact.Name;
     }
 
-    // the entry beside the picture tells the file number
     private static string Bare(string name)
     {
         var at = name.LastIndexOf(" (", StringComparison.Ordinal);

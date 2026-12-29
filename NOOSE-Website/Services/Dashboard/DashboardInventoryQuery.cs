@@ -27,7 +27,6 @@ internal static class DashboardInventoryQuery
         public bool Restricted { get; init; }
     }
 
-    // latest reference per band
     private readonly record struct Cuts(bool Ages, DateTime Warned, DateTime Stale)
     {
         public static Cuts Of(RecencySettings settings, DateTime now)

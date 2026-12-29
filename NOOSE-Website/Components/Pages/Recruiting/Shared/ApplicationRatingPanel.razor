@@ -1,4 +1,3 @@
-@* Interview ratings on the record: the result once revealed and the viewer's own sheet. *@
 @using NOOSE_Website.Models.Recruiting
 @implements IDisposable
 @inject IApplicationRatingService RatingService
@@ -138,7 +137,6 @@ else
         _draft[categoryId] = value;
     }
 
-    // the web knows five steps, the scale has ten
     private string Picture(int current)
         => Scenes.Ratings(Open.Select(c => (c.Name, ((Score(c.Id) ?? 0) + 1) / 2)).ToList(), current).ToAttribute();
 

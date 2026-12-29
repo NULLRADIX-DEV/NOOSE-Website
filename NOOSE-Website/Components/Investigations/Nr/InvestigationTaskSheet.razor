@@ -1,4 +1,3 @@
-@* One to-do: what, who and until when. *@
 @using System.Globalization
 
 <FormSheet Title="@(Initial is null ? "Aufgabe hinzufügen" : "Aufgabe bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
@@ -34,14 +33,14 @@
 
     protected override void OnInitialized()
     {
-        // Officers, not Participants: a partner without the right on "beteiligte" gets no participant rows
+        // partners lack Participants
         _choices = Detail.Officers.ToList();
         if (Initial is not { } t)
         {
             return;
         }
         (_text, _assignee) = (t.Text, t.AssigneeId ?? string.Empty);
-        // an assignee who left the file stays selectable
+        // keep departed assignee
         if (t.AssigneeId is { } id && t.AssigneeName is { } name && _choices.All(o => o.AgentId != id))
         {
             _choices.Add(new InvestigationOfficer(id, name));

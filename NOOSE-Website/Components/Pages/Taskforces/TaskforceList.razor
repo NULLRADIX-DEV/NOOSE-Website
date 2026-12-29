@@ -47,10 +47,8 @@ else
     private Dictionary<string, int> _unread = new(StringComparer.Ordinal);
     private bool _subscribed;
 
-    // a new count draws the rows again
     private string Version => string.Join(',', _unread.OrderBy(u => u.Key, StringComparer.Ordinal).Select(u => $"{u.Key}:{u.Value}"));
 
-    // the chats with news, each one step away; the list itself leads the block
     private IReadOnlyList<SideLink> Pages
     {
         get
@@ -73,7 +71,6 @@ else
     {
         _user = (await AuthStateTask).User;
         var partner = _user.IsPartner();
-        // only assigned taskforces; leadership sees all
         var taskforces = await TaskforceService.GetListAsync(_user.MayAllTaskforcesSee(), _user.GetAgentId(), ArchiveFilter.Including,
             partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
         var settings = await Recency.GetSettingsAsync(nameof(Taskforce));
@@ -83,7 +80,7 @@ else
         {
             var changed = t.ModifiedAt ?? t.CreatedAt;
             return new TaskforceListItem(t.Id, t.CaseNumber, t.Name, t.Scope, t.Status, t.IsClassified, t.IsArchived,
-                // a partner's list never carried the text
+                // not for partners
                 partner ? null : t.Purpose, changed,
                 RecencyAssessment.For(settings.AgingDisabled, t.AgingDisabled, t.IsArchived, settings.WarningDays, settings.StaleDays,
                     changed, now));

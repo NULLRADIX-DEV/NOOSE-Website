@@ -1,4 +1,3 @@
-@* The entries of the personnel file, narrowed to a kind; written and deleted by who may write personnel matters. *@
 @inject IPersonnelFileService PersonnelFileService
 @inject IAgentManagementService AgentService
 @inject IDialogService DialogService
@@ -40,7 +39,7 @@
     private List<AgentNote> _shown = [];
     private IReadOnlyList<EntryView> _entries = [];
     private AgentNoteKind? _kind;
-    // names of everyone, who left included: they still stand in old entries
+    // includes former agents
     private Dictionary<string, string> _names = [];
 
     protected override async Task OnInitializedAsync()

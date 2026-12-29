@@ -31,7 +31,6 @@ public static class OverviewWalk
             }
             await Assertions.Expect(tab).ToHaveAttributeAsync("aria-selected", "true",
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
-            // rows or the sentence of an empty topic
             await Assertions.Expect(page.Locator("#sicht :is(.eintrag, .lead)").First).ToBeVisibleAsync(
                 new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
             if (topics[i] == "Zu tun" && urgent is not null)
@@ -63,7 +62,6 @@ public static class OverviewWalk
             new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
     }
 
-    // the notice of the demo is no part of the page
     private static Task<int> OverflowAsync(IPage page)
         => page.EvaluateAsync<int>("""
             () => {

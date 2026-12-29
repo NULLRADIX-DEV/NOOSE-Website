@@ -17,7 +17,6 @@
         <ChoiceChips Label="Warnhinweise" Choices="_all.Select(h => (h.Id, h.Name)).ToList()" Multiple="true" Values="_selected"
                      Toggled="@(e => Toggle(e.Key))" />
     }
-    @* no inline create, unlike the tag picker: this list is editorial, not learned *@
     <p class="muted small">Die Liste wird in den Einstellungen unter Warnhinweise gepflegt.</p>
 </FormSheet>
 

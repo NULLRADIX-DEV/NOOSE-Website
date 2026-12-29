@@ -1,4 +1,3 @@
-@* The particle stage, its labels, the full screen view and the clock canvas; buehne.js draws into them. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject IPhotoMarkService PhotoMarks
@@ -11,7 +10,7 @@
 <RowPreview />
 <dialog id="gross" aria-labelledby="gross-titel">
     <div id="gross-bild"></div>
-    @* marken.js opens and fills the tools *@
+    @* marken.js fills this *@
     <div id="marken-werkzeug" hidden>
         <div class="formen" role="group" aria-label="Form">
             <button type="button" data-form="kreis" aria-pressed="false">Kreis</button>
@@ -56,7 +55,6 @@
             _self = DotNetObjectReference.Create(this);
             // demo tries only
             _stage = await _module.InvokeAsync<IJSObjectReference>("start", _self, user.MayWrite() ? "ja" : user.IsDemo() ? "probe" : string.Empty);
-            // gone while the import ran
             if (_gone)
             {
                 await ReleaseAsync();
@@ -64,7 +62,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* plain page without pictures */
+            /* page without pictures */
         }
     }
 

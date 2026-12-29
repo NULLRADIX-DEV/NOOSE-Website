@@ -896,7 +896,7 @@ using (var scope = app.Services.CreateScope())
     await SeedAsync("Administration", () => scope.ServiceProvider
         .GetRequiredService<NOOSE_Website.Services.Administration.IAdministrationService>().EnsureWorkspaceAsync());
 
-    // close the cases of applications decided earlier (once, marked by a setting; no notifications)
+    // one time only
     await SeedAsync("Vorgänge entschiedener Bewerbungen", () => NOOSE_Website.Services.ApplicationCaseClosing.CloseDecidedOnceAsync(db));
 
     // warm the static enum-label overrides so display classes show custom names

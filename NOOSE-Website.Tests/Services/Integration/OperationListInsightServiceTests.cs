@@ -60,7 +60,6 @@ public sealed class OperationListInsightServiceTests
         return operation;
     }
 
-    // o1 planned without grounds, o2 running with a due follow-up, o3 classified, o4 archived, o5 starting soon
     private static async Task SeedAsync(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();
@@ -170,7 +169,7 @@ public sealed class OperationListInsightServiceTests
         Assert.Null(shared.Value.Urgent);
     }
 
-    // the unit shows the master data or nothing of it
+    // all or nothing
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -188,7 +187,7 @@ public sealed class OperationListInsightServiceTests
         Assert.Equal(shown ? "Zugriff auf die Halle." : null, row.Summary);
         Assert.Equal(shown ? "Elysian Island" : null, row.Place);
 
-        // neither the list nor its export finds by place, whatever the unit shows
+        // no place search
         var operations = Operations(ctx.Factory);
         var query = new OperationListFilter().Query(new ListRequest(0, 50, [], "Elysian"), "partner");
         Assert.Empty((await operations.GetPageAsync(query, Partner())).Items);

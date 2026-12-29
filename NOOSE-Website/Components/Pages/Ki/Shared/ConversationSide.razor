@@ -1,4 +1,3 @@
-@* The side list of FIBI: its two pages and the viewer's own conversations. *@
 @implements IDisposable
 @using NOOSE_Website.Models.Analysis
 
@@ -28,7 +27,6 @@
 
     private void Publish()
     {
-        // publishing redraws the shell, so only on a change
         var state = $"{string.Join('|', Conversations.Select(c => $"{c.Id}:{c.Title}:{c.LastMessageAt:O}"))}\n{Current}\n{Busy}\n{_all}";
         if (state == _shown)
         {

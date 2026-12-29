@@ -1,4 +1,3 @@
-// Arrow keys turn a queue that shows one thing large and the others beside it.
 const WAY = { ArrowDown: 'nach', ArrowRight: 'nach', ArrowUp: 'vor', ArrowLeft: 'vor' };
 
 export function attach(root) {

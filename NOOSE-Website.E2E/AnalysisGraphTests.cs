@@ -16,7 +16,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
     private static readonly LocatorClickOptions Patient = new() { Timeout = 15_000 };
     private static readonly PageWaitForFunctionOptions Soon = new() { Timeout = 15_000 };
 
-    // a place on the stage whose record stands in the list
     private const string FindNode = """
         () => {
           const stage = document.querySelector('#buehne');
@@ -34,7 +33,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(1440, 900);
         await RecordLinks.OpenAsync(page, address);
         await Assertions.Expect(page.Locator(Names).First).ToBeVisibleAsync(Seen);
-        // the notice of the demo mode is no part of the page
         await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
         await page.WaitForFunctionAsync("() => document.querySelectorAll('#labels .lab.knoten').length > 0", null, Soon);
         return page;
@@ -79,7 +77,7 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         var page = await OpenAsync("/graph");
         try
         {
-            // id, name, word, outline, ties, signs, created, x, y, group
+            // node field order
             await page.EvaluateAsync("""
                 () => document.querySelector('#inhalt [data-netz]').setAttribute('data-netz', JSON.stringify({
                   k: [['a', 'Eins', 'Person', 'kreis', 2, 0, 0, 0, 0, 0], ['b', '<img src=x>', 'Person', 'kreis', 1, 0, 0, 220, 0, 0],
@@ -106,7 +104,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         }
     }
 
-    // three factions of twenty, one record between the first two, drawn with the page's own script
     private const string ThreeIslands = """
         () => {
           const k = [], f = [], centres = [[-420, 0], [420, 0], [0, 640]];
@@ -121,7 +118,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         }
         """;
 
-    // where the pointer meets the middle of the first island
     private const string FindMiddle = """
         async () => {
           const stage = document.querySelector('#buehne');
@@ -153,7 +149,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
                 """, null, Soon);
             await KeepAsync(page, "graph-inseln");
 
-            // the middle takes its island along
             await MoreAsync(page, "Frei anordnen");
             await page.WaitForFunctionAsync("() => JSON.parse(document.querySelector('[data-stand]').dataset.stand).frei === true", null, Soon);
             var middle = await page.EvaluateAsync<float[]>(FindMiddle);
@@ -162,7 +157,7 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
             await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(middle[0] + 40, middle[1] + 60, new MouseMoveOptions { Steps = 8 });
             await page.Mouse.UpAsync();
-            // itself and its twenty members
+            // itself plus members
             await page.WaitForFunctionAsync(
                 "() => { const said = document.querySelector('[data-netz-ruf]').value; return said.startsWith('platz ') && JSON.parse(said.slice(6)).length === 21; }", null, Soon);
         }
@@ -222,7 +217,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         try
         {
             var name = await page.Locator($"{Names} .t").First.TextContentAsync();
-            // nothing takes the focus by itself
             Assert.True(await page.EvaluateAsync<bool>("() => document.activeElement === document.body || document.activeElement?.id === 'inhalt' || document.activeElement?.matches('h1')"));
 
             await page.Locator(Names).First.FocusAsync();
@@ -370,8 +364,6 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         }
     }
 
-    // ---- situation reports ----
-
     [E2EFact]
     public async Task The_archive_leads_to_the_statistics_and_a_report_reads_on_one_screen()
     {
@@ -422,7 +414,7 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "analyse");
         Directory.CreateDirectory(folder);

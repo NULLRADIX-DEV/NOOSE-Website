@@ -1,6 +1,3 @@
-@* The FAQ of /faq: main sections that fold open, each holding the questions as sections of their own. The open state is
-   decided on the server and shipped in the markup, because the page renders without a circuit. *@
-
 @if (!Snapshot.IsEmpty)
 {
     <ul class="eintraege">
@@ -17,7 +14,7 @@
                     <ul class="eintraege">
                         @foreach (var entry in rubrik.Entries)
                         {
-                            @* the anchor the search hit scrolls to; anchors are validated slugs *@
+                            @* search scroll target *@
                             <Fold Title="@entry.Question" Meta="@(entry.Hidden ? Hidden : null)" Anchor="@entry.Anchor" Open="@IsOpen(entry.Anchor)">
                                 <PublicText Html="@entry.Html" />
                             </Fold>
@@ -30,7 +27,6 @@
 }
 
 @code {
-    // only a draft carries hidden parts
     private const string Hidden = "versteckt";
 
     [Parameter, EditorRequired]

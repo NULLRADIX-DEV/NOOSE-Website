@@ -19,7 +19,7 @@ public sealed record ChronicleFilter(int Days = ChronicleFilter.DefaultDays, Dat
     {
         if (From is { } from && To is { } to)
         {
-            // a hand-edited address may hold them reversed
+            // may be reversed
             return from <= to ? (from.Date, to.Date) : (to.Date, from.Date);
         }
         return (today.Date.AddDays(-(Days - 1)), today.Date);

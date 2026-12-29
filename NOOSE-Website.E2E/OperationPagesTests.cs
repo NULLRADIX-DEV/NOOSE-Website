@@ -26,10 +26,9 @@ public sealed class OperationPagesTests(E2EFixture fixture)
     private static ILocator Choice(IPage page, string label)
         => page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = label });
 
-    // pictures for the comparison with the mockup
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "einsatz");
         Directory.CreateDirectory(folder);
@@ -46,7 +45,6 @@ public sealed class OperationPagesTests(E2EFixture fixture)
             await page.Locator(Rows).Nth(1).HoverAsync();
             await Assertions.Expect(page.Locator(Rows).Nth(1)).ToHaveClassAsync(new Regex("aktiv"));
             await Assertions.Expect(page.Locator(Rows).Nth(1)).ToHaveAttributeAsync("data-szene", new Regex("kind"));
-            // the second header row names both pages already
             await Assertions.Expect(page.Locator("#register .seiten")).ToHaveCountAsync(0);
             await KeepAsync(page, "operationen");
         }
@@ -117,7 +115,7 @@ public sealed class OperationPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#register .seiten a")).ToHaveTextAsync("Alle Alarme");
             await KeepAsync(page, "einsatzalarm");
 
-            // the demo has one finished alarm, so the share is put in here
+            // demo: one alarm
             foreach (var (coming, picture) in new[] { (1, "eine"), (4, "haelfte"), (8, "alle") })
             {
                 await page.EvaluateAsync("""
@@ -140,7 +138,7 @@ public sealed class OperationPagesTests(E2EFixture fixture)
         var page = await OpenAsync(Alarms);
         try
         {
-            // frames are counted out by hand, so the pace of the machine does not matter
+            // ignores machine speed
             var crossed = await page.EvaluateAsync<int[]>("""
                 async () => {
                   const { schwarm } = await import('/nr/schwarm.js');
@@ -169,7 +167,6 @@ public sealed class OperationPagesTests(E2EFixture fixture)
                   swarm.show(ring(12));
                   run(400);
                   const found = [most(100), most(12), most(50)];
-                  // any other picture still comes across, so the count sees it
                   swarm.show({ kind: 'schrift', current: -1 });
                   run(300);
                   found.push(most(50));

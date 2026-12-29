@@ -1,6 +1,6 @@
 namespace NOOSE_Website.Infrastructure.Meetings;
 
-/// <summary>Process-wide in-memory broadcaster for open meeting pages; it names the meeting only, every page reads again with its own rights.</summary>
+/// <summary>Tells open meeting pages to read again; it names only the meeting, rights stay per viewer.</summary>
 public sealed class MeetingBroadcaster
 {
     /// <summary>Fired with the meeting and the page that changed it.</summary>

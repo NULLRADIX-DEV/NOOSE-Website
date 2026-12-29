@@ -1,5 +1,3 @@
-@* The channel id of one purpose; empty has a meaning of its own. *@
-
 <FormSheet Title="@Title" Hint="@Hint" Verb="Speichern" Save="() => Run(_text)" Dirty="@(_text != Current)">
     <label class="zeig" for="b-kanal">Kanal-ID</label>
     <input class="feld" id="b-kanal" autocomplete="off" inputmode="numeric" maxlength="@Max" @bind="_text" @bind:event="oninput" />

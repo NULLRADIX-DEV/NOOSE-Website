@@ -23,7 +23,6 @@ public sealed class PersonEditorTests(E2EFixture fixture)
         return path!;
     }
 
-    // pictures for the comparison with the mockup
     private static async Task KeepAsync(IPage page, string name)
     {
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "akte");
@@ -132,7 +131,6 @@ public sealed class PersonEditorTests(E2EFixture fixture)
 
             await RecordLinks.OpenAsync(page, "/personen/zusammenfuehren");
 
-            // opened by its address, a forbidden page answers like an unknown one
             await Assertions.Expect(page.Locator("#inhalt")).ToContainTextAsync("Seite nicht gefunden",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#m-von")).ToHaveCountAsync(0);

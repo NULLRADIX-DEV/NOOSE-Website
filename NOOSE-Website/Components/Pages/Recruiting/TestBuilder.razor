@@ -358,7 +358,7 @@ else
         };
         var dialog = await DialogService.ShowAsync<TestSettingsSheet>(null, parameters, FormSheet.Options);
         await dialog.Result;
-        // half of it may be saved
+        // partial saves possible
         await LoadModelAsync();
     }
 

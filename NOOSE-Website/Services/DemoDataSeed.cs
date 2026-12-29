@@ -285,8 +285,6 @@ internal static class DemoDataSeed
             "Türsteher mit Kontakten zu mehreren Straßenbanden.", ["DP"], [], [], [], [("Davis", null)]),
     ];
 
-    // ---- Looks, left out on purpose for some ------------------------------
-
     public static readonly IReadOnlyDictionary<string, PersonLook> Looks = new Dictionary<string, PersonLook>(StringComparer.Ordinal)
     {
         ["Carlos Rodriguez"] = new() { Hair = HairStyle.Short, Colour = HairColour.Grey, Beard = BeardStyle.Full, Shape = HeadShape.Square, Build = BodyBuild.Sturdy, Marks = [BodyMark.Scar] },
@@ -332,7 +330,7 @@ internal static class DemoDataSeed
         ["Ronald Pike"] = new() { Hair = HairStyle.Short, Colour = HairColour.Brown, Headwear = Headwear.Cap },
     };
 
-    // ---- Faction memberships ----------------------------------------------
+    // Faction memberships
 
     public static readonly MemberSpec[] Members =
     [

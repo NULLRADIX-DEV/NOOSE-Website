@@ -98,7 +98,6 @@ public sealed class GraphIslandsTests
         {
             Assert.All(islands, i => Assert.True(Far(ground.Spots[node.Id], i.Middle) - GraphLayout.Radius(node.Degree) > i.Shore, node.Id));
         }
-        // seen from there, one lies on each side
         var between = two.Count(h =>
         {
             var (at, a, b) = (ground.Spots[h.Key], ground.Spots[h.Value[0]], ground.Spots[h.Value[1]]);
@@ -173,7 +172,6 @@ public sealed class GraphIslandsTests
         Assert.NotEmpty(middles);
         Assert.Equal(Enumerable.Range(0, middles.Count), middles.Select(m => records[m][10].GetInt32()));
         Assert.Contains(records, r => r[10].GetInt32() == -1);
-        // both keep the same shore
         var script = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "NOOSE-Website", "wwwroot", "nr", "netz.js"));
         Assert.Equal(GraphLayout.Shore, double.Parse(Regex.Match(script, @"const SHORE = (\d+);").Groups[1].Value));
     }

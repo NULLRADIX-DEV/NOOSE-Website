@@ -1,4 +1,3 @@
-@* What one can do with the whole stock, the same in the list and in the room: enter, add, clear. *@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -75,7 +74,7 @@
         {
             parts.Add($"{result.SkippedItems} übersprungen");
         }
-        // scope comes from the sheet, not from what is on show
+        // sheet sets scope
         Snackbar.Add($"{outcome.Scope}: {string.Join(", ", parts)}.", Severity.Success);
     }
 }

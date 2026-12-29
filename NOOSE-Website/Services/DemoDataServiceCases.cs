@@ -122,7 +122,6 @@ public partial class DemoDataService
         return added;
     }
 
-    // one overdue task, so "Jetzt wichtig" has something to say
     private async Task<int> SeedLateTaskAsync(AppDbContext db, string title, string type, string id, CancellationToken ct)
     {
         if (await db.Jobs.IgnoreQueryFilters().AnyAsync(j => j.Title == title, ct))

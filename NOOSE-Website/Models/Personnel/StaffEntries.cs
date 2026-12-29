@@ -47,7 +47,7 @@ public static class StaffEntries
                 : Words($"am {Local(request.CreatedAt)}", request.RequesterName is null ? null : $"beantragt von {request.RequesterName}"),
             Urgent: request.Status == PromotionStatus.Requested, Scene: ladder)
             {
-                // the decider is a frozen name without an id
+                // no decider id
                 Agents = request.DecidedAt is not null && request.Status != PromotionStatus.Requested ? [] : NamedAgent.Of(request.CreatedById, request.RequesterName),
             };
 

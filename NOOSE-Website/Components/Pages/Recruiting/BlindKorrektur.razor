@@ -6,7 +6,7 @@
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
-@* nothing on this page names the applicant before the correction is closed *@
+@* applicant stays anonymous *@
 <PageTitle>Anonyme Korrektur · FIB</PageTitle>
 
 <RecordSide Links="Links" />
@@ -60,7 +60,7 @@ else
                 }
                 @if (closed)
                 {
-                    @* only once the grade is fixed, otherwise the name would sway it after all *@
+                    @* after grading only *@
                     <a class="leise" href="@($"/bewerbungen/{_assignment.BewerbungId}")">Bewerbung aufdecken</a>
                 }
                 else
@@ -132,7 +132,7 @@ else
 
     private async Task LoadAsync()
     {
-        // swapped in one go: a page that empties while it reloads would jump under the grader
+        // no scroll jump
         var id = AssignmentId;
         var queue = await TestService.GetBlindQueueAsync(_user);
         BewerbungTestAssignment? assignment = null;

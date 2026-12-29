@@ -121,7 +121,6 @@ public sealed class KassenServiceTests
 
         var summaries = await new KassenService(counter.FactoryFor(ctx), Substitute.For<ICaseNumberService>()).GetSummariesAsync();
 
-        // one per account, as before
         Assert.Equal(KassenKontoDisplay.All.Count, counter.Commands);
         var black = summaries.Single(s => s.Account == KassenKonto.Schwarzgeld);
         Assert.Equal((5_000m, CashFate.RunsOut, 3_000m, 50), (black.Balance, black.Outlook!.Fate, black.Outlook.Spent, black.Outlook.DaysLeft ?? -1));

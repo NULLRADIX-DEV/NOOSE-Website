@@ -79,7 +79,7 @@ public sealed class TrashService(
         Func<string, ClaimsPrincipal, CancellationToken, Task> restore)
         => new(kind, async (scope, ct) => (await load(scope, ct)).Select(x => Signed(x, project(x))).ToList(), restore);
 
-    // a row that hides who deleted it stays unsigned
+    // deleter stays hidden
     private static TrashItem Signed<T>(T row, TrashItem item) => row switch
     {
         ISoftDelete record => item with { DeletedById = record.DeletedById },
@@ -218,7 +218,6 @@ public sealed class TrashService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // one kind must not hide the others
                 failed.Add(source.Kind.Key);
             }
         }
@@ -229,7 +228,7 @@ public sealed class TrashService(
             .ToList(), failed);
     }
 
-    /// <summary>Codenames of the agents who deleted something; citizens, applicants, partners and the supervision stay unnamed.</summary>
+    /// <summary>Codenames of deleting agents; citizens, applicants, partners and supervision stay unnamed.</summary>
     private async Task<Dictionary<string, string>> DeletersAsync(IReadOnlyList<TrashItem> items, CancellationToken cancellationToken)
     {
         var ids = items.Select(i => i.DeletedById).OfType<string>().Distinct().ToList();

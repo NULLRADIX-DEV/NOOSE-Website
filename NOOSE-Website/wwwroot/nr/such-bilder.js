@@ -1,5 +1,3 @@
-// The pictures of the search: a word the grains look for and a word that blows away. FIBI at work stands in fibi-bilder.js.
-// A point is [x, y, brightness, size].
 const TAU = Math.PI * 2;
 const GRAINS = 5200;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -16,7 +14,6 @@ const FONT = `800 ${SIZE}px "Roboto Flex"`;
 const LINE = 15;
 const known = new Map();
 
-// at most three lines of about the same length
 function broken(text) {
     const wide = Math.max(LINE, Math.ceil(text.length / 3) + 2);
     const rows = [''];
@@ -28,7 +25,6 @@ function broken(text) {
     return rows.slice(0, 3);
 }
 
-// spots of the letters, from 0 to 1 across and in the same scale down
 export function letters(text) {
     const ready = document.fonts.check(FONT, text);
     const old = known.get(text);
@@ -47,7 +43,6 @@ export function letters(text) {
     const spots = [];
     for (let y = 1; y < canvas.height; y += 4) for (let x = 1; x < canvas.width; x += 4)
         if (data[(y * canvas.width + x) * 4 + 3] > 120) spots.push([x / canvas.width, y / canvas.width]);
-    // as many as there are grains, spread over all letters
     const step = Math.max(1, spots.length / GRAINS);
     const kept = Array.from({ length: Math.min(spots.length, GRAINS) }, (_, i) => spots[Math.floor(i * step)]);
     const made = { ready, spots: kept, tall: canvas.height / canvas.width };
@@ -62,14 +57,12 @@ const field = ({ tall }, w, h) => {
     return { wide, x: (w - wide) / 2, y: h * (low ? 0.5 : 0.44) - wide * tall / 2, high: wide * tall };
 };
 
-// a lens passes over scattered grains; under it they are the searched words
 function spur({ wort }) {
     return [{
         kind: 'statistik', current: -1, lebendig: true, eile: 1.6,
         punkte(w, h, t) {
             const word = letters(wort);
             const { wide, x, y, high } = field(word, w, h);
-            // still pictures show the word itself
             const turn = t ? (t * 0.34) % 2 : 1;
             const at = turn < 1 ? turn : 2 - turn;
             const reach = Math.min(Math.max(high * 0.8, wide * 0.2), Math.min(w, h) * 0.3);
@@ -77,7 +70,6 @@ function spur({ wort }) {
             const out = word.spots.map(([sx, sy], i) => {
                 const [hx, hy] = [x + sx * wide, y + sy * wide];
                 const near = t ? 1 - smooth(reach * 0.7, reach * 1.6, Math.hypot(hx - cx, hy - cy)) : 1;
-                // a trace of the word stays where the lens has been
                 const held = Math.max(near, 0.16);
                 const [angle, far] = [noise(i) * TAU + Math.sin(t * 0.5 + i) * 0.4, (1 - held) * (26 + 150 * noise(i + 0.5))];
                 return [hx + Math.cos(angle) * far, hy + Math.sin(angle) * far * 0.8, 0.16 + 0.84 * near, 1.5 + 0.5 * near];
@@ -95,7 +87,6 @@ function spur({ wort }) {
     }, 'spur', []];
 }
 
-// the words lose their end to the wind
 function verweht({ wort }) {
     return [{
         kind: 'statistik', current: -1, lebendig: true,

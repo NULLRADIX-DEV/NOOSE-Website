@@ -1,4 +1,3 @@
-@* What rings in the app and what Discord and the phone say: general switches first, then one group of kinds at a time. *@
 @using NOOSE_Website.Models.Navigation
 @inject INavPreferencesService NavPrefs
 @inject IDiscordWebhookService Discord
@@ -47,7 +46,7 @@
                             {
                                 var mode = DiscordPings.ModeFor(_prefs, choice.Type);
                                 <select class="feld" aria-label="@($"{name} auf {Outside}")" @bind:get="mode" @bind:set="picked => PingAsync(choice.Type, picked)" disabled="@(_isDemo || _busy)">
-                                    @* a stored choice stays selectable *@
+                                    @* stored stays selectable *@
                                     <option value="@DiscordPingMode.Instant" disabled="@(!Reachable(choice.Type) && mode != DiscordPingMode.Instant)">Sofort</option>
                                     <option value="@DiscordPingMode.Digest" disabled="@(!DigestReachable(choice.Type) && mode != DiscordPingMode.Digest)">Gesammelt</option>
                                     <option value="@DiscordPingMode.Off">Nie</option>
@@ -114,17 +113,16 @@
     private string _agentId = string.Empty;
     private NoticeTopic? _topic;
     private NavPreferences _prefs = new();
-    // unknown counts as live: a failed read must not lock the choices
+    // unknown means live
     private bool _discordLive = true;
     private bool _digestLive = true;
-    // unknown counts as off, so a failed read shows the channel wording
+    // unknown means off
     private bool _direct;
     // phone push on
     private bool _push;
 
     private string Outside => _push ? "Discord, Handy" : "Discord";
 
-    // what stands in the way of a choice right now
     private IEnumerable<string> States
     {
         get
@@ -162,7 +160,6 @@
         }
         finally
         {
-            // a failed load must not leave blank lines
             _load = false;
         }
     }
@@ -193,7 +190,6 @@
         }
         try
         {
-            // the demo account is never messaged privately
             _direct = !_isDemo && await DirectMessages.PersonalActiveAsync();
         }
         catch
@@ -216,7 +212,7 @@
         try
         {
             await save();
-            // read back: the switch shows what is stored, not what was clicked
+            // show stored state
             _prefs = await NavPrefs.GetAsync(_agentId);
         }
         catch (Exception ex)

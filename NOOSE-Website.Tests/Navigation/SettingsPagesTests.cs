@@ -34,7 +34,6 @@ public sealed class SettingsPagesTests
         {
             Assert.Contains(SettingsPages.Groups, g => g.Key == e.Group);
             Assert.EndsWith(".", e.About);
-            // one line in the side list
             Assert.InRange(e.Label.Length, 2, 26);
         });
         Assert.All(SettingsPages.Groups, g => Assert.InRange(SettingsPages.In(g, Everything).Count, 1, 9));
@@ -63,7 +62,6 @@ public sealed class SettingsPagesTests
         Assert.DoesNotContain("ki-anfragen", reader);
         Assert.DoesNotContain("oeffentliche-fuehrung", reader);
 
-        // the demo reads like leadership, a partner never gets here
         Assert.Equal(leader.Order(), (await OpenAsync(ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsDemo().Build())).Order());
         var partner = ClaimsPrincipalBuilder.Agent().AsPartner(PartnerAgency.LSPD, PartnerRank.Chief).Build();
         Assert.False((await Authorization.AuthorizeAsync(partner, Policies.LeadershipPage)).Succeeded);

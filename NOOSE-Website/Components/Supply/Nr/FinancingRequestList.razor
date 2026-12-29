@@ -1,4 +1,3 @@
-@* Every funding request, what waits first. Leadership and read-only supervision only. *@
 @using NOOSE_Website.Navigation.Shell
 @inject IFinancingService Financing
 @inject IKassenService Kasse
@@ -25,7 +24,6 @@ else
     private MemoryListKind<FinancingRequestDisplay, FinancingFilter> _kind = default!;
     private IReadOnlyList<FinancingRequestDisplay>? _rows;
     private decimal _balance;
-    // justifications with their names, by request
     private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
 
     private IReadOnlyList<FinancingRequestDisplay> Rows => _rows ?? [];
@@ -51,7 +49,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // read once per page load: the balance is a fold over the whole ledger
+        // expensive: whole ledger
         _balance = await Kasse.GetBalanceAsync(KassenKonto.Gruengeld);
         _rows = await Financing.GetVisibleAsync(null, User);
     }

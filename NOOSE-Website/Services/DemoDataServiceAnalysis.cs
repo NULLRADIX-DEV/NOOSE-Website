@@ -15,7 +15,7 @@ using NOOSE_Website.Services.Usage;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Demo reads, edits, feature use, load times, report figures and a view of the net, so the analysis has something to draw.</summary>
+/// <summary>Demo reads, edits, feature use, load times, figures and a net view to fill the analysis.</summary>
 public partial class DemoDataService
 {
     private const int LogDays = 30;
@@ -102,7 +102,6 @@ public partial class DemoDataService
             return 0;
         }
 
-        // reads per agent; the last one reads at night
         (string Id, string Name, int Reads, bool Night)[] readers =
         [
             (Falke, "Falke", 70, false), (Kranich, "Kranich", 54, false), (Habicht, "Habicht", 47, false), (Fuchs, "Fuchs", 41, false),
@@ -120,7 +119,6 @@ public partial class DemoDataService
                 var (type, record) = records[random.Next(records.Count)];
                 db.AccessLogs.Add(new AccessLog { Timestamp = at, AgentId = id, AgentName = name, EntityType = type, EntityId = record });
                 added++;
-                // every third visit leaves a change
                 if (night || i % 3 != 0)
                 {
                     continue;
@@ -151,7 +149,6 @@ public partial class DemoDataService
         var features = UsageCatalog.All;
         for (var i = 0; i < features.Count; i++)
         {
-            // some never, some by a lone agent
             var agents = (i % 5) switch { 0 => 9, 1 => 6, 2 => 4, 3 => 1, _ => 0 };
             for (var day = 1; agents > 0 && day <= 40; day += 2)
             {
@@ -181,7 +178,6 @@ public partial class DemoDataService
         var added = 0;
         foreach (var (kind, key, band, count) in pages)
         {
-            // the newer build is a step faster
             foreach (var (build, from, step) in new[] { ("1.0.901", 24, 1), ("1.0.915", 10, 0) })
             {
                 for (var day = from; day > from - 9; day -= 3)

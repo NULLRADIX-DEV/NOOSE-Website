@@ -1,4 +1,3 @@
-@* The templates of recurring bookings; the leadership and the read-only supervision only. *@
 @using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Navigation.Shell
 @inject IKassenTemplateService TemplateService
@@ -46,7 +45,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // supervision reads the templates but must not get controls that always fail
+        // supervision can't write
         _mayManage = User.IsLeadership() && User.MayWrite();
         _rows = await TemplateService.GetAllAsync();
     }

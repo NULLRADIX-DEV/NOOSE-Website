@@ -2,7 +2,6 @@
 
 <FormSheet Title="Gibt es die Person schon?" Hint="Diese Akten haben einen ähnlichen Namen oder dieselbe Telefonnummer."
            Verb="Trotzdem anlegen" Save="@(() => Task.FromResult(true))">
-    @* opens in a new tab so the half-filled form stays *@
     <ul class="eintraege">
         @foreach (var hit in Hit)
         {

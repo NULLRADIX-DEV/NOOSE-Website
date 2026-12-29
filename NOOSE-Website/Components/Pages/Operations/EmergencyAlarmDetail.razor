@@ -110,7 +110,6 @@ else
     private QuickHit? _operation;
     private AlarmDetail? _alarm;
 
-    // the share coming, with its count in the middle
     private Scene Ring
     {
         get
@@ -137,7 +136,6 @@ else
             new("Gerufen", Target(s)),
             new(ping ? "Gesendet" : "Ausgelöst", $"{AlarmWording.Sent(s.TriggeredAt, DateTime.UtcNow)}, {s.TriggeredByName}") { Agents = NamedAgent.Of(s.TriggeredById, s.TriggeredByName) },
             new("Termin", s.ScheduledAt?.ToLocalTime().ToString("dddd, dd.MM.yyyy 'um' HH:mm 'Uhr'")),
-            // the ticking content replaces this while the alarm is open
             new(RemainingLabel, s.IsOpen ? AlarmWording.Countdown(_alarm.Expiry - DateTime.UtcNow) : "Beendet"),
             new("Kommen", $"{s.Coming}"),
             new("Kommen nicht", $"{s.NotComing}"),
@@ -188,7 +186,7 @@ else
         await LoadAsync();
     }
 
-    // a slower answer for the alarm shown before is dropped
+    // drop stale answers
     private async Task LoadAsync()
     {
         var id = Id;
@@ -197,7 +195,7 @@ else
         {
             return;
         }
-        // only a title the viewer may see
+        // visible titles only
         var title = alarm?.Summary.OperationId is { } linked
             ? (await OperationService.GetHeadAsync(linked, ViewerScope.From(_user)))?.Title
             : null;
@@ -210,7 +208,7 @@ else
         _load = false;
     }
 
-    // answers close at expiry, before the worker's sweep
+    // before the sweep
     private Task ReloadAsync() => LoadAsync();
 
     private Task RespondAsync(EmergencyAlarmAnswer answer)

@@ -203,7 +203,7 @@ public class PublicSurfaceGuardTests
     [Fact]
     public void NoStaticPublicPage_HandlesAClick()
     {
-        // static markup never fires
+        // never fires statically
         var pages = Directory.EnumerateFiles(Path.Combine(ProjectRoot(), "Components", "Pages", "Public"), "*.razor", SearchOption.AllDirectories)
             .Select(f => (Name: Path.GetFileName(f), Text: WithoutComments(File.ReadAllText(f))))
             .Where(p => p.Text.Contains("[ExcludeFromInteractiveRouting]", StringComparison.Ordinal))

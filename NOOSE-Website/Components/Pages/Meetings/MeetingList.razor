@@ -47,7 +47,6 @@ else
         var user = (await AuthStateTask).User;
         // rank AND write, matching Permission.RequireMeetingWrite
         _mayCreate = user.MayHighestClassification() && user.MayWrite();
-        // the whole archive: order and search need every row
         _items = await MeetingService.GetListAsync(user.GetAgentId(), take: Math.Max(1, await MeetingService.GetCountAsync()));
         _now = DateTime.UtcNow;
         _kind = new MemoryListKind<MeetingListItem, MeetingFilter>

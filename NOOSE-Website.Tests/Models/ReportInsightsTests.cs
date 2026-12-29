@@ -29,7 +29,7 @@ public sealed class ReportInsightsTests
 
     private static readonly FinancingReport Money = new(1000m, 400m, 5, 3, 1, [new("Weste", 2)], [new("Special Agent", 500m, 600m)]);
 
-    // labels and values of a preview are fields
+    // fields, not properties
     private static readonly JsonSerializerOptions Whole = new() { IncludeFields = true };
 
     private static List<InsightTopic> Topics(IReadOnlyList<ReportChapter> chapters) => chapters.SelectMany(c => c.View.Topics).ToList();
@@ -45,11 +45,9 @@ public sealed class ReportInsightsTests
             "antraege", "budget", "positionen"], Topics(chapters).Select(t => t.Key));
         Assert.Equal("42 Personen, neun Organisationen und fünf Operationen standen in den Akten.", chapters[0].View.Topics[0].Sentence);
         Assert.Equal(["42", "9", "5", "3", "7", "6"], chapters[0].View.Topics[0].Rows.Select(r => r.Figure));
-        // the newest month first
         Assert.Equal("November 2026", chapters[0].View.Topics[1].Rows[0].Name);
         Assert.Contains("erzeugt von Falke", chapters[0].View.Topics[0].Note);
         Assert.Equal("/personen/m", chapters[1].View.Topic("spitze").Rows[0].Href);
-        // the most dangerous level first
         Assert.Equal("Kritisch", chapters[1].View.Topic("gefaehrdung").Rows[0].Name);
         Assert.True(chapters[4].View.Topic("budget").Rows[0].Urgent);
     }
@@ -70,7 +68,6 @@ public sealed class ReportInsightsTests
         Assert.DoesNotContain("System", said);
         Assert.DoesNotContain("Offene Antr", said);
         Assert.DoesNotContain("Veraltet", said);
-        // nor a figure that was only taken out
         Assert.DoesNotContain(topics.SelectMany(t => t.Rows), r => r.End?.Contains("Maßnahme", StringComparison.Ordinal) == true);
     }
 

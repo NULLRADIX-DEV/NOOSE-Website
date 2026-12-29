@@ -1,5 +1,3 @@
-@* Everything about one partner agency: what it may see at all, its units, its released records, and what each unit sees of them. *@
-
 <SettingsFrame Slug="partner" Heading="Was sehen Partner?" Scene="@SettingsScenes.Desk(4, 0)" Help="About" Lead="Alles hier gilt für die gewählte Behörde.">
     <ChoiceChips Label="Behörde" Choices="Agencies" Value="@_agency.ToString()" ValueChanged="v => _agency = Enum.Parse<PartnerAgency>(v)" />
     <SettingsTopics Topics="Topics" Keep="true" Context="topic">

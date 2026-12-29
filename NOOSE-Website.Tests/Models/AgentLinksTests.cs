@@ -44,7 +44,6 @@ public sealed class AgentLinksTests
 
         var preview = (new PreviewView("Lage ruhig", null, [("Leitung", "Falke")]) { Agents = [Falke] }).ToAttribute(viewer)!;
         Assert.Contains("Falke", preview, StringComparison.Ordinal);
-        // not even as an attribute
         Assert.Equal(open, preview.Contains("a1", StringComparison.Ordinal));
     }
 
@@ -75,7 +74,6 @@ public sealed class AgentLinksTests
     [Fact]
     public void A_hidden_actor_leaves_no_id_behind()
     {
-        // the timeline leaves both out where the viewer may not know who it was
         var hidden = new TimelineEntry(DateTime.UtcNow, TimelineCategory.Comment, "Notiz", "Lage ruhig", null, null);
         var known = hidden with { ActorName = "Falke", ActorId = "a1" };
 

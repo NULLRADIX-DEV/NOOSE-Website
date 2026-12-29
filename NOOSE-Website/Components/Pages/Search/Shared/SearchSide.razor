@@ -1,4 +1,3 @@
-@* The side list of the search: the kinds that were found and how to search. The kinds only narrow what is there. *@
 @implements IDisposable
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Services.Search
@@ -32,7 +31,6 @@
 
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
-    // more would push the switches off the screen
     private const int MaxKinds = 12;
 
     private IDisposable? _side;
@@ -51,7 +49,6 @@
 
     private void Publish()
     {
-        // publishing redraws the shell, so only on a change
         var kinds = Results is null ? null : string.Join(',', Results.Groups.Select(g => $"{g.Category}:{g.Hit.Count}:{g.Capped}"));
         var state = $"{kinds}|{Facet}|{Smart}|{Deep}|{Archive}|{Tags}|{_all}";
         if (state == _shown)
@@ -75,7 +72,6 @@
         Publish();
     }
 
-    // the chosen kind is never the one left out
     private IReadOnlyList<SearchResultGroup> Shown(IReadOnlyList<SearchResultGroup> kinds)
         => _all || kinds.Count <= MaxKinds + 1 ? kinds
             : [.. kinds.Take(MaxKinds), .. kinds.Skip(MaxKinds).Where(g => g.Category == Facet)];

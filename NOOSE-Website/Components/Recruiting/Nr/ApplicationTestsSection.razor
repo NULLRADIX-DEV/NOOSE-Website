@@ -1,4 +1,3 @@
-@* "Tests": the catalogue for applicants; one test is built on its own page. *@
 @inject IBewerbungTestService TestService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
@@ -72,7 +71,6 @@
         };
         var dialog = await DialogService.ShowAsync<ApplicationNewTestSheet>(null, parameters, FormSheet.Options);
         await dialog.Result;
-        // created even when the time could not be set
         if (created is not null)
         {
             Nav.NavigateTo($"/bewerbungs-tests/{created}");

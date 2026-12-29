@@ -187,7 +187,6 @@ public sealed class PersonRecordHeadTests
 
         Assert.Equal(PersonEntries.ChapterLimit, entries.Count);
         Assert.True(entries.Sum(e => e.Scene!.ToAttribute().Length) + chapter.ToAttribute().Length < 60 * 1024);
-        // a search hit far down still stands in its own web
         var last = PersonEntries.Ties(relations, [])[99].Scene!;
         Assert.Contains("Kontakt Nummer 99 ", last.ToAttribute(), StringComparison.Ordinal);
         Assert.True(last.Labels!.Count <= PersonEntries.DrawnLimit);

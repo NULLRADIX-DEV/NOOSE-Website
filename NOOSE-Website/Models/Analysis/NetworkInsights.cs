@@ -104,7 +104,7 @@ public static class NetworkInsights
     private static InsightTopic Moves(IReadOnlyList<ChartFlow> flows, PeriodWords period)
     {
         var levels = ClassificationDisplay.All.Select(ClassificationDisplay.Name).ToList();
-        // the target name carries a mark that keeps both sides of the old chart apart
+        // mark separates sides
         var moves = flows.Select(f => (From: levels.IndexOf(f.From), To: levels.IndexOf(f.To.TrimEnd('›', ' ')), Count: f.Weight))
             .Where(m => m.From >= 0 && m.To >= 0 && m.Count > 0).ToList();
         if (moves.Count == 0)

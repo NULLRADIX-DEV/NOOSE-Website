@@ -1,5 +1,3 @@
-@* The handbook: an overview of the chapters, one chapter with its articles, the glossary, and a search that stays inside the
-   book. Chapters and articles stand in the side list on every page. *@
 @page "/handbuch"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Components.Handbook.Nr
@@ -19,7 +17,7 @@
 <section class="kapitel seite handbuch" data-k="0" aria-busy="@(_load ? "true" : null)">
     <div class="regalkopf">
         <h1 class="mittel">@Heading</h1>
-        @* in-memory, not a second search provider: the whole book is small enough to load once per visit *@
+        @* not a provider *@
         <div class="suche">
             <label class="visually-hidden" for="q">Im Handbuch suchen</label>
             <input class="feld" id="q" type="search" autocomplete="off" placeholder="Artikel oder Begriff suchen"
@@ -202,7 +200,7 @@
         Filter();
     }
 
-    // the typed words are written by replaceState, so a link back to the same place must clear them itself
+    // replaceState skips event
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         var to = new Uri(e.Location);

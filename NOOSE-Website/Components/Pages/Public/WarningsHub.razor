@@ -14,8 +14,7 @@
 <SectionPage Key="warnungen" Name="Warnungen" Heading="Wovor warnen wir gerade?" Scene="@Scenes.Figure("glocke")">
     @if (_cards.Count == 0)
     {
-        @* worded as a publication state: the read path answers an unreachable database with an empty list too, and an
-           all-clear would then claim safety nobody checked *@
+        @* never claim all-clear *@
         <p class="lead muted">Derzeit sind keine Warnungen veröffentlicht.</p>
     }
     else
@@ -32,7 +31,6 @@
             }
         </ul>
     }
-    @* a silent cut reads like completeness *@
     <p class="fuss">Abgelaufene Warnungen stehen hier nicht mehr.@(_cards.Count >= WarningRules.HubLimit ? $" Sie sehen die {WarningRules.HubLimit} jüngsten." : string.Empty)</p>
 </SectionPage>
 </PublicModuleGate>

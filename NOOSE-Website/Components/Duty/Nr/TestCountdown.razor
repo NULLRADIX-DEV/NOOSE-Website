@@ -1,4 +1,3 @@
-@* Time left of a running attempt in a list; ticks alone, not the list around it. *@
 @implements IDisposable
 
 @if (StartedAt is not null)
@@ -24,7 +23,6 @@
 
     protected override void OnParametersSet()
     {
-        // an extension starts it again; the prerender has no second to show
         if (_cts is not null || Left == TimeSpan.Zero || !RendererInfo.IsInteractive)
         {
             return;

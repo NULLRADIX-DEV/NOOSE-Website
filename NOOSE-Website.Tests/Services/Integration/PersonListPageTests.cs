@@ -123,7 +123,6 @@ public sealed class PersonListPageTests
 
         Assert.Equal("a", Assert.Single((await svc.GetPageAsync(Q(search: "Vollbart"), Leader())).Items).Id);
         Assert.Equal("b", Assert.Single((await svc.GetPageAsync(Q(search: "Elysian"), Leader())).Items).Id);
-        // a key name is no word
         Assert.Empty((await svc.GetPageAsync(Q(search: "maske"), Leader())).Items);
     }
 

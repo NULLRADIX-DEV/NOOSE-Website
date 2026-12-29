@@ -50,7 +50,6 @@
         return Task.FromResult(hit);
     }
 
-    // the sheet names a refusal
     private async Task<bool> SaveAsync()
     {
         await LinkService.UpdateLabelAsync(LinkId, _label, _user);

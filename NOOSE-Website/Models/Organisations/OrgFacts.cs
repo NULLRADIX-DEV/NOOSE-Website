@@ -87,7 +87,7 @@ public static class OrgFacts
             ? DocumentClassificationDisplay.ChipLabel(secrecy)
             : partner ? null : "Offen");
 
-    // the order is the priority: what no longer fits drops from the end
+    // order is priority
     private static IEnumerable<FactView?> Candidates(OrgFactInput input, DateTime nowUtc)
     {
         if (input.Classification != Classification.Unknown)

@@ -1,4 +1,3 @@
-@* What the rules caught, the worst rule first; what came since the last look is marked. *@
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.CounterIntel
 @using NOOSE_Website.Navigation.Shell
@@ -46,7 +45,6 @@
 
     private Task<IReadOnlyList<FlagRow>>? _reading;
 
-    // rows and counts share one read, after the first interactive render only
     private Task<IReadOnlyList<FlagRow>> ReadAsync() => _reading ??= LoadAsync();
 
     private async Task<IReadOnlyDictionary<string, int>> CountAsync()
@@ -59,7 +57,7 @@
     {
         try
         {
-            // before the flags: the stamp must not swallow a finding reported in between
+            // before the flags
             var first = Unseen is null;
             var unseen = Unseen ?? await Watch.GetUnseenAsync(User, FindingSource.Rule);
             var flags = await CounterIntel.GetFlagsAsync(User);
@@ -73,7 +71,6 @@
         }
         catch
         {
-            // the next try reads again
             _reading = null;
             throw;
         }

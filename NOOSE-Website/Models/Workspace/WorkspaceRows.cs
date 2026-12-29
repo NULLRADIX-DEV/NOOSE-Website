@@ -50,7 +50,6 @@ public static class WorkspaceRows
     private static string File(string agentId, string? tab = null)
         => tab is null ? StaffPages.File(agentId) : $"{StaffPages.File(agentId)}?tab={tab}";
 
-    // the head stays the same for the same account
     private static Scene Head(string agentId) => Scenes.Scenes.Portrait(StaffWords.Look(agentId));
 
     private static string? Cut(string? text, int limit) => RecordEntries.Plain(text, limit);
@@ -105,8 +104,6 @@ public static class WorkspaceRows
                 Agents = [new(row.AgentAId, row.AgentAName), new(row.AgentBId, row.AgentBName)],
             }) { Short = row.Note ?? string.Empty };
     }
-
-    // ---------- security checks ----------
 
     public static IReadOnlyList<WorkspaceView<SecurityCheckRow>> CheckViews { get; } =
     [

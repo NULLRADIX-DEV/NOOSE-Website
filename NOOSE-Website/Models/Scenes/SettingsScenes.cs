@@ -1,6 +1,6 @@
 namespace NOOSE_Website.Models.Scenes;
 
-/// <summary>Pictures of the settings: a mixing desk whose switches and faders stand like the settings beside it, and a wall of slips.</summary>
+/// <summary>Pictures of the settings: a mixing desk for the switches and faders, and a wall of slips.</summary>
 public static class SettingsScenes
 {
     /// <summary>Faders and switches one desk draws.</summary>

@@ -1,4 +1,3 @@
-@* Every link of one record with its way there; who may write takes one apart here. *@
 @inject ILinkService LinkService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -89,7 +88,7 @@
     public static async Task<bool> ShowAsync(IDialogService dialog, GraphNode node, bool mayWrite)
     {
         var parameters = new DialogParameters<GraphLinksSheet> { { x => x.Node, node }, { x => x.MayWrite, mayWrite } };
-        // only "Fertig" closes, so a change is never lost
+        // only Fertig closes
         var reference = await dialog.ShowAsync<GraphLinksSheet>(null, parameters, FormSheet.Options);
         return await reference.Result is { Canceled: false, Data: true };
     }

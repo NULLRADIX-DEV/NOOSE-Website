@@ -102,7 +102,6 @@ public static class WatchlistRecordRollup
             case RegulationSection:
             case RegulationParagraph:
             case RegulationParagraphVersion:
-            // the message itself is watched
             case TaskforceMessageVersion:
             case RegulationAcknowledgment:
             case Request:

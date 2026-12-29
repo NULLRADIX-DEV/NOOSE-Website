@@ -1,5 +1,3 @@
-@* Who becomes more dangerous: the five highest people and factions, each with the way of its score. *@
-
 @if (People is null && Factions is null && !PeopleFailed && !FactionsFailed)
 {
     <BlankLines Count="10" />
@@ -21,7 +19,7 @@ else
     }
     if (People?.Count > 0 || Factions?.Count > 0)
     {
-        @* the faction list takes no order from its address *@
+        @* no sort param *@
         <div class="weiter">
             <a href="/personen?ordnung=gefahr">Alle Personen nach Gefährdung</a>
             <a href="/fraktionen">Alle Fraktionen</a>

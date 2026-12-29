@@ -1,5 +1,3 @@
-@* Asks for a reason, a name or another short text and hands it back. *@
-
 <FormSheet Title="@Title" Hint="@Text" Verb="@ConfirmText" Save="CheckAsync" Result="@(() => _reason.Trim())" Typing="true">
     @if (Mentions)
     {

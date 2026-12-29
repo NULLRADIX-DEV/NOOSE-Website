@@ -1,5 +1,3 @@
-@* The editor of a record: loads the form, guards unsaved work, keeps the input on a conflict.
-   The page hands in the fields between the name and the clearance. *@
 @typeparam TInput where TInput : class, IClearanceInput
 @typeparam TField where TField : struct, Enum
 @using NOOSE_Website.Models.Common
@@ -72,7 +70,7 @@ else
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
+    // stale Id possible
     private bool IsEdit { get; set; }
     private string BackHref => IsEdit ? $"{Kind.ListAddress}/{Id}" : Kind.NewCancelAddress ?? Kind.ListAddress;
 
@@ -85,7 +83,6 @@ else
     private string? _pointedAt;
     private ClaimsPrincipal _user = default!;
 
-    // one scope for every text field of the form; dropped once the save went through
     private string DraftScope => IsEdit ? $"{Kind.DraftPrefix}:{Id}" : $"{Kind.DraftPrefix}:neu";
     private bool _load = true;
     private bool _saves;
@@ -102,7 +99,7 @@ else
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
-    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
+    // instance is reused
     protected override async Task OnParametersSetAsync()
     {
         var edit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
@@ -150,12 +147,12 @@ else
         _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, Kind.EntityType, Id!, input.SecrecyLevel.GetValueOrDefault(), _user);
         _loaded = stored.Loaded;
         _loaded.SapAgentIds = _clearance.StoredIds;
-        // the open page is listed even for who only reads
+        // readers see it
         _links = OrgSections.For(Kind.Sections, new OrgSectionContext(Id!, Kind.NameOf(input), MayWrite: true), Kind.ListAddress);
         Show(input);
     }
 
-    // last step of a load, nothing awaits after it
+    // no await after
     private void Show(TInput input)
     {
         Kind.Opened(input);
@@ -176,7 +173,7 @@ else
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
-            /* the words stay without focus */
+            /* works without focus */
         }
     }
 

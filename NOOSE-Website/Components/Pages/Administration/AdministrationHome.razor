@@ -1,4 +1,3 @@
-@* The Administration workspace: every section is a page of its own under one address. *@
 @page "/administration"
 @page "/administration/{Slug}"
 @attribute [Authorize(Policy = Policies.AdministrationWorkspace)]
@@ -84,7 +83,6 @@
                         <CommentPanel Section="link" EntityType="@WorkspaceType" EntityId="@AdministrationWorkspace.SingletonId" User="user" />
                         break;
                     default:
-                        @* these bring their content, the page the question *@
                         <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Picture(link.Slug)">
                             @switch (link.Slug)
                             {
@@ -128,7 +126,7 @@
 
     protected override void OnInitialized() => Badges.Changed += OnBadges;
 
-    // both routes share this instance, so the section follows the parameter
+    // routes share instance
     protected override async Task OnParametersSetAsync()
     {
         _user ??= (await AuthStateTask).User;

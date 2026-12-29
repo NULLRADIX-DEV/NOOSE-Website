@@ -1807,7 +1807,7 @@ public sealed class MySqlTranslationTests : IDisposable
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
                     OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap,
-                    // "mine" is always empty for a partner, the search would vanish with it
+                    // partners get nothing
                     NOOSE_Website.Models.Lists.OperationPhase.Open, scope.IsPartner ? null : "me");
                 var page = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).Skip(50).Take(25);
 

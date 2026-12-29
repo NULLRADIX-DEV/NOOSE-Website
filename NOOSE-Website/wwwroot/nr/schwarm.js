@@ -1,5 +1,3 @@
-// The particle swarm of the brand. It takes the shapes of the records: face, map, ring, object.
-// Springs and pointer pressure come from swarm-sim.js of nullradix.de.
 import { sceneFor } from './faden.js';
 
 const N = 7200;
@@ -7,13 +5,11 @@ const TAU = Math.PI * 2;
 const [SPRING, DAMP, PUSH] = [38, 7.5, 5200];
 const AWAKE = 4.6;
 const EDGE = 360;
-// dots fade out over this way towards a name
 const CLEAR = 9;
 const LEVELS = [0.12, 0.22, 0.36, 0.55, 0.8, 1];
-// every second particle once frames run slow, for the whole visit
 let stride = 1;
 
-// same scatter every time, else it flickers
+// no flickering
 function seeded(a) {
     return () => {
         a = a + 0x6D2B79F5 | 0;
@@ -23,12 +19,11 @@ function seeded(a) {
     };
 }
 
-// overlay: draws over a picture, handed in by the pages that have something to draw there
 export function schwarm(canvas, stage, isCalm, overlay = null) {
     const g = canvas.getContext('2d');
     const make = () => new Float32Array(N);
     const [x, y, b, s, tx, ty, tb, ts, ox, oy, vx, vy, pace, lit] = Array.from({ length: 14 }, make);
-    // an arc: angle from its start and distance to its centre, now and wanted; NaN off the arc
+    // NaN: off arc
     const [turn, far, toTurn, toFar, base] = Array.from({ length: 5 }, make);
     let [orbit, riding] = [null, false];
     let names = [];
@@ -36,14 +31,12 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
     for (let i = 0; i < N; i++) pace[i] = 3 + 6.5 * R();
     const pointer = { x: 0, y: 0, on: false };
     let shape = null;
-    // preview edge: sprung like the line, so both stay together
     const [ex, ey, eox, eoy, evx, evy] = Array.from({ length: 6 }, () => new Float32Array(EDGE));
     let [picture, fading, tilt] = [null, null, 0];
     let [request, last, clock, awakeUntil, split, born] = [0, 0, 0, 0, 0, false];
     let slow = 0;
     const end = new AbortController();
 
-    // where each particle belongs; a living statistic is placed anew while it moves
     function place(moving = false, fresh = false) {
         const box = stage.getBoundingClientRect();
         if (!shape || !box.width) return null;
@@ -57,7 +50,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
         const put = (px, py, light, size = 1.5) => {
             if (i >= N) return;
             const [nx, ny] = [box.left + px, box.top + py];
-            // a grain at the end of its way starts anew instead of flying back
             if (moving && !shape.net && Math.abs(nx - tx[i]) + Math.abs(ny - ty[i]) > 40) [x[i], y[i], b[i]] = [nx, ny, 0];
             [tx[i], ty[i], tb[i], ts[i]] = [nx, ny, light, size];
             i++;
@@ -78,7 +70,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
                 put(px + Math.cos(angle) * far, py + Math.sin(angle) * far, hollow ? 0.9 : 1);
             }
         };
-        // statistics place their own points
         if (chart) for (const point of shape.punkte(w, h, shape.lebendig && !isCalm() ? clock : 0)) put(...point);
         else figure();
         function figure() {
@@ -97,9 +88,7 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             put(cx + Math.cos(angle) * (radius + gauss() * 6), cy + Math.sin(angle) * (radius + gauss() * 6), 1);
         }
         if (scene.coast) along(scene.coast, 900, 0.9, 0.2, 0.4);
-        // thin lines need fewer than a face
         along(scene.line, 3600, 1.15, 0.5, 1);
-        // strands, beard, glasses as second layer
         for (const part of scene.zusatz ?? []) along(part.line, part.count, part.spread, part.low, part.high);
         const [fx, fy, far] = scene.field;
         for (let k = 0; k < 900; k++) {
@@ -107,7 +96,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             put(fx + Math.cos(angle) * reach, fy + Math.sin(angle) * reach, 0.1 + 0.28 * r() * (1 - reach / far));
         }
         }
-        // the rest as a jittered grid behind
         const rest = N - i;
         const step = Math.sqrt(w * h / Math.max(1, rest));
         for (let gy = step / 2; gy < h && i < N; gy += step) for (let gx = step / 2; gx < w && i < N; gx += step) if (!scene.innen?.(gx, gy)) put(gx + gauss() * step * 0.18, gy + gauss() * step * 0.18, 0.1);
@@ -117,7 +105,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
         return { scene, box };
     }
 
-    // from one share of the same circle to another the grains travel round it, never across
     function ride(centre, fresh) {
         const same = !!centre && !!orbit && Math.hypot(centre[0] - orbit[0], centre[1] - orbit[1]) < 1;
         const starts = same && fresh && !riding;
@@ -145,7 +132,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
     }
     const edge = () => Array.from({ length: EDGE }, (_, i) => [ex[i] + eox[i], ey[i] + eoy[i]]);
 
-    // the picture always fills exactly the area inside the line: it grows when the line gives way and is cut when pressed in
     function paint({ bild, light, tilt: turn, marken }, points) {
         if (light < 0.01) return;
         const [cos, sin] = [Math.cos(-turn), Math.sin(-turn)];
@@ -175,7 +161,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
         if (pointer.on) {
             const [dx, dy] = [px[i] + ox[i] - pointer.x, py[i] + oy[i] - pointer.y];
             const far = Math.hypot(dx, dy) || 1;
-            // a picture that is read under the pointer gives way only a little
             const reach = shape?.reichweite ?? (shape?.zeiger ? 34 : 95);
             if (far < reach) {
                 const force = PUSH * (reach / 95) * (1 - far / reach) ** 2 / far;
@@ -189,7 +174,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
         oy[i] += vy[i] * dt;
     }
 
-    // no dot under a name, so it needs no box behind it
     function dim() {
         lit.set(b);
         for (const [l, t, r, d] of names) for (let i = 0; i < N; i += stride) {
@@ -220,7 +204,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
 
     function frame(now) {
         request = 0;
-        // 60 slow frames in a row
         slow = last && now - last > 24 ? slow + 1 : 0;
         if (slow >= 60) stride = 2;
         const [w, h] = [canvas.clientWidth, canvas.clientHeight];
@@ -268,7 +251,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
         }
         g.setTransform(density, 0, 0, density, 0, 0);
         g.clearRect(0, 0, w, h);
-        // resting: nothing to draw
         if (!shape) return void (last = 0);
         if (fading) paint(fading, fading.edge);
         if (picture) paint(picture, edge());
@@ -277,7 +259,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             shape.malen(g, left, top);
         }
         dim();
-        // lens split only at impact
         if (split > 0.02 && !calm) {
             g.fillStyle = 'rgb(255,60,60)';
             draw(-2.4 * split, 0);
@@ -286,7 +267,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
         }
         g.fillStyle = '#fafafb';
         draw(0, 0);
-        // a step may have asked already
         if (!calm && clock < awakeUntil) request ||= requestAnimationFrame(frame);
         else last = 0;
     }
@@ -308,12 +288,11 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
 
     return {
         wake,
-        // boxes of the names on the stage, in window coordinates
+        // window coordinates
         frei(boxes) {
             names = boxes;
             wake();
         },
-        // no stage: clear and stop
         rest() {
             shape = picture = fading = null;
             pointer.on = false;
@@ -326,7 +305,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             g.setTransform(1, 0, 0, 1, 0, 0);
             g.clearRect(0, 0, canvas.width, canvas.height);
         },
-        // bright particles of the picture, for the clock
         orte(count) {
             if (!born || !shape) return [];
             const out = [];
@@ -337,7 +315,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             while (out.length < count) out.push([tx[0], ty[0]]);
             return out;
         },
-        // a click into the void stirs
         stoss(px, py) {
             for (let i = 0; i < N; i++) {
                 const [dx, dy] = [x[i] - px, y[i] - py];
@@ -355,10 +332,8 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             const placed = place(false, born && !snap);
             if (!placed) return null;
             if (snap) riding = false;
-            // a moved picture follows the hand
             if (snap && born) for (let i = 0; i < N; i++) [x[i], y[i], b[i], s[i], ox[i], oy[i], vx[i], vy[i]] = [tx[i], ty[i], tb[i], ts[i], 0, 0, 0, 0];
             if (!born) {
-                // the first time all comes from one point
                 born = true;
                 const { left, top, width, height } = placed.box;
                 for (let i = 0; i < N; i++) {
@@ -370,7 +345,6 @@ export function schwarm(canvas, stage, isCalm, overlay = null) {
             wake();
             return placed.scene;
         },
-        // impact on page change
         hit(force = 1) {
             split = force;
             for (let i = 0; i < N; i++) {

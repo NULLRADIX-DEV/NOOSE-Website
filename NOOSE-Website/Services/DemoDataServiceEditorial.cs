@@ -494,7 +494,6 @@ public partial class DemoDataService
             + "richterliche Anordnung vorläufig festzunehmen, wenn er der Flucht verdächtig ist oder seine "
             + "Identität nicht sofort festgestellt werden kann.",
             "keine Strafnorm — Befugnisnorm"),
-        // long enough for several pages of the book
         new("StPO", "§ 136", "Vernehmung des Beschuldigten",
             string.Join("\n\n",
                 "(1) Zu Beginn der Vernehmung wird dem Beschuldigten eröffnet, welche Tat ihm vorgeworfen wird und welche Vorschriften in Betracht kommen.",

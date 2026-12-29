@@ -58,7 +58,6 @@ public sealed class SharedControlsScanTests
     [Fact]
     public void What_deletes_stands_last_and_apart()
     {
-        // one entry alone needs no line
         var offenders = Pages.Value
             .SelectMany(p => Regex.Matches(p.Text, @"<MoreMenu\b.*?</MoreMenu>", RegexOptions.Singleline).Select(m => (p.Name, m.Value)))
             .Where(m => !m.Name.StartsWith("Components/Analysis/", StringComparison.Ordinal))
@@ -84,7 +83,6 @@ public sealed class SharedControlsScanTests
     public void No_name_on_the_stage_gets_a_box_back()
     {
         var css = Regex.Replace(Asset("nullradix.css"), @"/\*.*?\*/", "", RegexOptions.Singleline);
-        // the hint under the pointer is the only one with a ground of its own
         var painted = Regex.Matches(css, @"(?<sel>[^{}]*\.lab\b[^{}]*)\{(?<body>[^{}]*)\}")
             .Where(m => Regex.IsMatch(m.Groups["body"].Value, @"background: (?!none)"))
             .Select(m => m.Groups["sel"].Value.Trim())
@@ -92,7 +90,6 @@ public sealed class SharedControlsScanTests
             .ToList();
         var cleared = Regex.Match(css, @"(?<sel>[^{}]*\.lab\.wort[^{}]*)\{ background: none; \}").Groups["sel"].Value;
 
-        // each rule of the template is taken back further down
         Assert.All(painted.SelectMany(s => s.Split(',')).Select(s => s.Trim()), s =>
             Assert.True(cleared.Contains(s, StringComparison.Ordinal) || s == ":where(.nr) .lab.aktiv", s));
         Assert.Contains("swarm.frei(", Asset("buehne.js"), StringComparison.Ordinal);

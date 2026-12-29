@@ -1,4 +1,3 @@
-@* The training modules, their documents, and how long probation lasts. *@
 @inherits SettingsSection
 @inject ITrainingModuleService ModuleService
 @inject IProbationService ProbationService
@@ -53,7 +52,7 @@
     protected override Task PrepareAsync()
     {
         _mayManage = User.IsLeadership();
-        // mirrors the service guard
+        // mirrors service guard
         _mayEdit = User.MayWrite() && User.IsLeadership();
         return Task.CompletedTask;
     }

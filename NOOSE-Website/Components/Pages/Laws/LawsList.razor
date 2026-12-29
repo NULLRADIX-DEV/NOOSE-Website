@@ -1,5 +1,3 @@
-@* The law books as a bookcase: every link is a book. buecherei.js draws them and lets the chosen one fly out; without a
-   picture the links are a plain list. Readable by all who may, curated by leadership. *@
 @page "/gesetze"
 @using NOOSE_Website.Models.Laws
 @implements IDisposable
@@ -78,7 +76,6 @@
         </div>
         <div class="regalfuss">
             <p>@LawShelf.Sentence(books)</p>
-            @* filled by the script with the words of the link one points at *@
             <div class="regal-schild" aria-hidden="true"></div>
         </div>
     }
@@ -93,7 +90,6 @@
     private List<LawBookSummary>? _books;
     private string _search = string.Empty;
 
-    // read with the first search, not with the shelf
     private Task<List<(Law Law, string Text)>>? _laws;
     private IReadOnlyList<LawHit>? _hits;
     private Dictionary<string, int>? _perBook;
@@ -151,7 +147,7 @@
         }
     }
 
-    // searched as text: matching the markup would hit tag names and entities
+    // avoid markup hits
     private async Task<List<(Law Law, string Text)>> LoadLawsAsync()
         => (await LawService.GetListAsync(partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId()))
             .Select(l => (l, HtmlCleanup.PlainText(l.Text))).ToList();
@@ -195,7 +191,7 @@
         }
     }
 
-    // the typed words are written by replaceState, so a link back to the shelf must clear them itself
+    // replaceState skips event
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         var to = new Uri(e.Location);

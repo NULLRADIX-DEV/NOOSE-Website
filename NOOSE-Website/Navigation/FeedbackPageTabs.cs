@@ -6,7 +6,6 @@ public sealed record FeedbackTab(string Slug, string Label);
 /// <summary>Tab catalog of the merged hub pages for the feedback page/tab picker; mirrors the RecordSection declarations.</summary>
 public static class FeedbackPageTabs
 {
-    // with its group, a name like "Betrieb" says little alone
     public static readonly FeedbackTab[] Settings = SettingsPages.All.Select(e => new FeedbackTab(e.Slug, $"{SettingsPages.Group(e).Name}: {e.Label}")).ToArray();
 
     public static readonly FeedbackTab[] Wanted =

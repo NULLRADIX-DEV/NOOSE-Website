@@ -53,7 +53,7 @@ public static class PersonEditorRules
     /// <summary>True while leaving would lose something typed.</summary>
     public static bool IsDirty(PersonInput input, PersonInput start)
         => input.Classification != start.Classification
-            // rows the service would drop are typed all the same
+            // even dropped rows
             || input.PhoneNumbers.Any(NumberLacks)
             || input.Locations.Any(PlaceLacks)
             || PersonFieldFormat.All.Any(f => PersonFieldFormat.Of(f, input) != PersonFieldFormat.Of(f, start));

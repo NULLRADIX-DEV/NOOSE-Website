@@ -1,4 +1,3 @@
-@* The team chat: messages in time order, the writing field below. The shared talk keeps the reader's place. *@
 @implements IDisposable
 @inject ITaskforceChatService ChatService
 @inject IMentionService MentionService
@@ -56,7 +55,6 @@
     [Parameter] public RenderFragment? Notices { get; set; }
 
     private const int Page = 50;
-    // enough to reach the divider without loading a whole archive
     private const int MaxFirstLoad = 200;
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";
 
@@ -80,7 +78,6 @@
     private List<Line> _entries = [];
     // null until loaded
     private IReadOnlyList<TalkLine>? _lines;
-    // read state at opening; the divider stays where it was while the chat is open
     private TaskforceReadState _state = TaskforceReadState.None;
     private bool _marked;
     private (string TaskforceId, string AgentId)? _entered;
@@ -94,7 +91,7 @@
         _isLeadership = User.IsLeadership();
         _mayHistory = User.MayCounterIntel();
         _mayWrite = User.MayWrite();
-        // partners may post but not retract; delete stays gated on _mayWrite
+        // partners can't retract
         _mayPost = User.MayContribute();
         _myId = User.GetAgentId();
         Broadcaster.Changed += OnChanged;
@@ -105,7 +102,7 @@
         });
     }
 
-    // after the first interactive render: a mark set while prerendering would remove the divider it placed
+    // prerender would mark
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_load || _marked)
@@ -113,7 +110,7 @@
             return;
         }
         _marked = true;
-        // interactive only, so a prerender never counts as watching
+        // interactive only
         if (!string.IsNullOrEmpty(_myId))
         {
             Broadcaster.Enter(TaskforceId, _myId);
@@ -195,7 +192,6 @@
             WhoId = message.CreatedById,
             EditedAt = message.ModifiedAt,
             Tools = MayEdit(message) || MayRetract(message) || MayHistory(message),
-            // on paper, from the viewer's own segments
             Scene = Scenes.Paper("Nachricht", author, MonthWords.Moment(message.CreatedAt), text, false, null),
         };
     }

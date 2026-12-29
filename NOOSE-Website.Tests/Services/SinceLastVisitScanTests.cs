@@ -33,7 +33,6 @@ public sealed class SinceLastVisitScanTests
         Assert.True(LogsItsViews(page));
         Assert.True(ReadsThePreviousVisit(page));
         Assert.Matches(@"_since = null;\s*_sinceEntries = null;\s*await LoadAsync\(\);", page);
-        // a partner without the timeline reads nothing off the line
         Assert.Matches(@"TabOn\(""historie""\)\s*\? RecordVisits\.PreloadNewAsync\(", page);
         Assert.Contains("Urgency.GetWithNewsAsync(", page, StringComparison.Ordinal);
         Assert.Contains("Since=\"_since\"", page, StringComparison.Ordinal);

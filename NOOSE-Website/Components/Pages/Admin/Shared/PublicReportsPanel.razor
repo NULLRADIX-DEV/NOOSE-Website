@@ -1,4 +1,3 @@
-@* Released monthly situation reports: draft, publish, retract. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicReportService Reports
@@ -21,7 +20,7 @@
             </SettingsField>
         }
         <SettingsText Id="lb-titel" Label="Titel" Value="@_edit.Title" ValueChanged="v => _edit.Title = v ?? string.Empty" Max="@ReportRules.MaxTitle" />
-        @* keyed by row: switching reports must re-initialise Quill instead of keeping the previous content *@
+        @* key resets Quill *@
         <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
                         DraftKey='@(_edit is null ? null : $"lagebericht:{_edit.Id}")' />
         <SaveBar Verb="Entwurf speichern" Save="SaveDraftAsync" Busy="Busy" />
@@ -70,7 +69,6 @@
             string.Join(", ", new[]
             {
                 ReportPeriod.Label(row.Year, row.Month), DraftWords.When(row.PublishedAt, row.PublishedByName, row.ModifiedAt),
-                // the text stands on its own; say so rather than let the missing link look like a fault
                 row.HasAnchor ? null : "Monatsbericht gelöscht",
             }.Where(t => t is not null)));
 
@@ -92,7 +90,7 @@
                 @if (_mayEdit)
                 {
                     <button type="button" @onclick="() => OpenEditorAsync(row)">Bearbeiten</button>
-                    @* also for a published report: publishing again is how a corrected draft goes out *@
+                    @* also republishes corrections *@
                     <button type="button" @onclick="() => PublishAsync(row)">Veröffentlichen</button>
                     @if (live)
                     {
@@ -107,7 +105,6 @@
 
     private Task NewReport() => RunAsync(async () =>
     {
-        // fetched on demand: the picker only matters while a new report is being created
         _anchors = await Reports.GetAnchorsAsync(User);
         _isNew = true;
         _draftHtml = null;
@@ -117,7 +114,7 @@
 
     private Task OpenEditorAsync(PublicReportEdit row) => RunAsync(async () =>
     {
-        // the list carries no HTML; fetch the one body about to be edited
+        // list lacks HTML
         if (await Reports.GetDraftAsync(row.Id, User) is not { } draft)
         {
             await LoadAsync();
@@ -137,7 +134,7 @@
 
     private Task SaveDraftAsync() => _edit is null ? Task.CompletedTask : RunAsync(async () =>
     {
-        // null would tell the service to keep the stored draft; only send a body once the editor really answered
+        // null keeps draft
         _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
         await Reports.SaveDraftAsync(_edit, User);
         if (_editor is not null)

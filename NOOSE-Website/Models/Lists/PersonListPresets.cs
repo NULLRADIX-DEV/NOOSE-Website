@@ -11,7 +11,7 @@ public sealed record PersonListFilter(Classification? Classification = null, Rec
     bool Wanted = false)
 {
     /// <summary>The query of list and export; a search under "Alle Akten" reaches into the archive.</summary>
-    /// <remarks>Any other preset or combination keeps narrowing the search; address and saved views keep the chosen filter.</remarks>
+    /// <remarks>Any other preset or combination keeps narrowing the search.</remarks>
     public PersonListQuery Query(ListRequest request, string? actingAgentId)
     {
         var archive = this == new PersonListFilter() && !string.IsNullOrWhiteSpace(request.Search)

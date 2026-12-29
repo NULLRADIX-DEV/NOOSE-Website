@@ -19,7 +19,7 @@ public sealed class TaskforceRecordData : FileRecordData
     public IReadOnlyList<InvestigationListItem>? Cases { get; set; }
 }
 
-/// <summary>Facts, sentence, entries and urgency of a taskforce record; only from what was returned to the viewer.</summary>
+/// <summary>Facts, sentence, entries and urgency of a taskforce record, only from what the viewer got.</summary>
 public static class TaskforceRecord
 {
     /// <summary>One lead with the role, as the head names it.</summary>
@@ -63,7 +63,7 @@ public static class TaskforceRecord
             new FactView("Eröffnet", RecordEntries.Date(record.CreatedAt)),
         ]);
 
-    /// <summary>Everything else about the record, for the section "stammdaten"; a partner gets no lead and no agent count.</summary>
+    /// <summary>Remaining facts for the section stammdaten; a partner gets no lead and no agent count.</summary>
     public static IReadOnlyList<FactView> DetailFacts(Taskforce record, IReadOnlyList<(NamedAgent Agent, TaskforceRole Role)> leads,
         int? agents, OrgFreshness? freshness, bool partner, DateTime nowUtc)
         => FactSelection.Take(Details(record, leads, agents, freshness, partner, nowUtc));

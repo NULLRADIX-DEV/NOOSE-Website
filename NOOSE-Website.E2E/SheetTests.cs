@@ -17,7 +17,6 @@ public sealed class SheetTests(E2EFixture fixture)
 
     private static LocatorGetByRoleOptions Named(string name) => new() { Name = name, Exact = true };
 
-    // one picture per sheet, then: does it stand inside the window
     private static async Task KeepAsync(IPage page, string name, bool phone)
     {
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "blaetter");
@@ -56,7 +55,6 @@ public sealed class SheetTests(E2EFixture fixture)
 
             await Assertions.Expect(page.Locator(Heading)).ToHaveTextAsync("Wie soll dein Menü sein?", Said);
             var tabs = page.Locator($"{Sheet} [role='tab']");
-            // the demo account keeps no views
             await Assertions.Expect(tabs).ToHaveTextAsync(new[] { "Menü", "Favoriten", "Startseite", "Lesen" });
             await Assertions.Expect(page.Locator($"{Sheet} .menuezeile").First).ToBeVisibleAsync(Shown);
             await KeepAsync(page, "menue", phone);
@@ -92,7 +90,6 @@ public sealed class SheetTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/personen");
             if (phone)
             {
-                // no help menu down here
                 await page.Keyboard.PressAsync("?");
             }
             else

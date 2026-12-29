@@ -67,7 +67,6 @@ public class StatisticsInsightsTests
     {
         var page = await ReadAsync(AnalysisPages.Activity, Leader());
 
-        // the figures per kind are part of the gaps
         Assert.Equal(3, _activity.ReceivedCalls().Count());
         Assert.Equal("woche", page.View.Topics[0].Key);
     }
@@ -90,7 +89,6 @@ public class StatisticsInsightsTests
     public async Task The_overview_hands_on_the_scope_it_was_given()
     {
         var user = Leader();
-        // the switch is off
         var scope = StatisticsScope.For(ViewerScope.From(user), StatisticsRange.Days90, includeRestricted: false);
 
         await ReadAsync(AnalysisPages.Overview, user, scope);

@@ -1,5 +1,3 @@
-@* How one public module is called and what stands there while it is off; taken over into the page, which saves it. *@
-
 <FormSheet Title="@Module.DefaultLabel" Hint="@(MayEdit ? "Gespeichert wird erst mit „Speichern“ auf der Seite." : null)" Verb="@(MayEdit ? "Übernehmen" : "Fertig")" Save="SaveAsync" Dirty="@(MayEdit && Input != _start)">
     <SwitchRow Label="Eingeschaltet" @bind-Value="_on" Disabled="!MayEdit" />
     <label class="zeig" for="mo-name">Eigener Name</label>

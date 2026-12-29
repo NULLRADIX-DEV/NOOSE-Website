@@ -1,10 +1,9 @@
-@* Opens a disciplinary proceeding: against whom and how, then the grounds. *@
 @inject IDisciplinaryService Disciplinary
 
 <FormSheet Title="Was wird vorgeworfen?" Hint="Der Betroffene sieht das Verfahren erst, wenn es abgeschlossen ist." Verb="@(_step == 1 ? "Weiter" : "Verfahren einleiten")"
            Save="SaveAsync" Dirty="@(_agentId is not null || !string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(_grounds)))" Class="noose-dialog-lang">
     <SheetSteps Names="Steps" @bind-Step="_step" />
-    @* hidden steps stay alive: the draft keeps listening *@
+    @* draft keeps listening *@
     <div hidden="@(_step != 1)">
         <AgentPick Label="Gegen" Except="@_me" PickedChanged="PickAsync" />
         <SwitchRow Label="Vorläufig suspendiert" Hint="Der Agent ist vom Dienst freigestellt, solange das Verfahren läuft." @bind-Value="_suspended" />

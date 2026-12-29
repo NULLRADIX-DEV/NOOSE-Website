@@ -1,16 +1,13 @@
-@* Terms with their meaning, in the glossary and among the hits of the search. *@
-
 <dl class="begriffe">
     @foreach (var term in Terms)
     {
         <div @key="term.Id">
-            @* only the editor list carries withdrawn ones; a reader never receives them *@
             <dt>@HandbookPages.Name(term.Term, term.IsVisible)</dt>
             <dd>
                 @term.ShortDefinition
                 @if (!string.IsNullOrWhiteSpace(term.ExplanationHtml))
                 {
-                    @* no bubbles here: this IS the glossary, and a term explaining itself is a loop *@
+                    @* would self-explain *@
                     <RichHtml Html="@term.ExplanationHtml" Glossary="false" />
                 }
                 <span class="weiter">

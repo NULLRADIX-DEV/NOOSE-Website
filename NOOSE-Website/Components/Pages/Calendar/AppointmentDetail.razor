@@ -105,7 +105,6 @@ else
     private List<OrgAgent> _people = [];
     private AppointmentRecordData _data = AppointmentRecordData.Loading;
     private ClaimsPrincipal _user = default!;
-    // creator or leadership, never who only reads
     private bool _mayEdit;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
@@ -238,7 +237,6 @@ else
 
     private async Task ApplyAsync(Appointment? appointment)
     {
-        // participants only of an appointment the viewer may open
         List<OrgAgent> people = appointment is null ? [] : AppointmentRecord.Participants(await AppointmentService.GetParticipantAsync(appointment.Id));
         // another appointment meanwhile
         if (appointment is not null && appointment.Id != Id)
@@ -280,7 +278,7 @@ else
         _saves = true;
         try
         {
-            // the service takes the whole form, so it starts from what is stored now
+            // avoid stale fields
             if (await AppointmentService.GetDetailAsync(Id, _user) is { } fresh)
             {
                 var input = AppointmentRecord.InputOf(fresh);

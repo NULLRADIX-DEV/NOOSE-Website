@@ -1,4 +1,3 @@
-@* "Fotos": entries with their picture; upload, crop, delete and partner release per entry. *@
 @inject IPersonService PersonService
 @inject IFileStorageService FileStorage
 @inject IDialogService DialogService
@@ -56,7 +55,6 @@
     protected override async Task OnInitializedAsync()
     {
         _mayWrite = User.MayWrite();
-        // leadership: per-item release only matters when the record is shell-released
         if (User.IsLeadership())
         {
             _canShareChildren = (await PartnerShareService.GetForRecordAsync(nameof(Person), Person.Id))

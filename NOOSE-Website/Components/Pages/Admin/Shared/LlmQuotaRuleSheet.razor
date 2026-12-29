@@ -1,4 +1,3 @@
-@* The quota of one rank or agency; taken over into the page, which saves it. *@
 @using NOOSE_Website.Models.Llm
 
 <FormSheet Title="@Title" Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Verb="Übernehmen" Save="SaveAsync" Dirty="@((_base, _carry, _daily) != (Quota.BaseWeekly, Quota.CarryOverPercent, Quota.DailyPercent))">

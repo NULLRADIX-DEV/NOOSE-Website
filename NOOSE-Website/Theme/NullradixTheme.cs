@@ -13,7 +13,6 @@ public static class NullradixTheme
     private const string Mid = "#84848b";
     private const string Near = "#fafafb";
 
-    // 60 % near in void, mixed in oklab
     private const string Muted = "#909091";
 
     private const string Even = "normal";
@@ -30,7 +29,6 @@ public static class NullradixTheme
             Black = Void,
             White = Near,
 
-            // no status colours, only contrast
             Primary = Near,
             PrimaryContrastText = Void,
             PrimaryLighten = Near,
@@ -84,7 +82,7 @@ public static class NullradixTheme
         },
         Typography = new Typography
         {
-            // Mud spaces most levels out
+            // override Mud spacing
             Default = new DefaultTypography { FontFamily = Body, LetterSpacing = Even },
             H1 = new H1Typography { FontFamily = Display, LetterSpacing = Even },
             H2 = new H2Typography { FontFamily = Display, LetterSpacing = Even },

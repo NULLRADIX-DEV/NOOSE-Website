@@ -137,7 +137,7 @@ public static class ApplicationSteps
                 {
                     more.Add(ApplicationAction.SecurityFailed);
                 }
-                // the check may be skipped
+                // check is optional
                 if ((checking && step.Kind == BewerbungKind.Schriftlich) || (step.Status == BewerbungStatus.ImTest && main != ApplicationAction.Invite))
                 {
                     more.Add(ApplicationAction.Invite);
@@ -146,7 +146,6 @@ public static class ApplicationSteps
                 more.Add(ApplicationAction.Close);
                 break;
         }
-        // nobody has it yet: offer it openly
         if (!step.HasHandler && !BewerbungStatusDisplay.IsTerminal(step.Status))
         {
             beside.Add(ApplicationAction.AssignSelf);
@@ -191,7 +190,7 @@ public static class ApplicationSteps
             : step.NeedsTest ? ApplicationAction.AssignTest
             : step.TestOut ? null
             : ApplicationAction.Invite,
-        // interview before the check existed
+        // older interviews
         _ => step.Kind == BewerbungKind.Muendlich && step.SecurityPassed != true ? ApplicationAction.StartCheck : ApplicationAction.Accept,
     };
 }

@@ -71,7 +71,7 @@ else
             r => trends.TryGetValue(Key(r.Type, r.Id), out var trend) ? trend : []);
     }
 
-    // the inbox belongs to the house, and a list without records needs no news
+    // inbox is internal
     private async Task<IReadOnlyList<Notification>> ChangesAsync(int records)
         => records == 0 || !_user.IsInternalAgent() ? []
             : (await Notifications.GetInboxAsync(_user, new NotificationInboxQuery([NotificationType.RecordModified], null, null, OnlyUnread: true,

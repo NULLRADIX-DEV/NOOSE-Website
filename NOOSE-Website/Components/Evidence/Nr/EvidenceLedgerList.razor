@@ -1,4 +1,3 @@
-@* The deposits and withdrawals of the evidence room, newest first. *@
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
 @implements IRecordListKind<EvidenceEntryDisplay, EvidenceLedgerFilter, EvidenceEntryDisplay>
@@ -61,7 +60,6 @@ else
 
     public IEnumerable<(string Name, string? Value)> FilterPairs(EvidenceLedgerFilter filter) =>
     [
-        // the page itself is named by it
         ("tab", EvidenceRoomSections.EntriesTab),
         ("art", filter.Type?.ToString()),
         ("kategorie", EvidenceStock.CategoryKey(filter.Category)),
@@ -87,7 +85,7 @@ else
     public Task<IReadOnlyList<EvidenceEntryDisplay>> GetExportAsync(EvidenceLedgerFilter filter, ListRequest request, ViewerScope scope)
         => FilteredAsync(filter, request, scope, CancellationToken.None);
 
-    // the service reads the category from the positions
+    // category from positions
     private async Task<IReadOnlyList<EvidenceEntryDisplay>> FilteredAsync(EvidenceLedgerFilter filter, ListRequest request,
         ViewerScope scope, CancellationToken cancellationToken)
     {

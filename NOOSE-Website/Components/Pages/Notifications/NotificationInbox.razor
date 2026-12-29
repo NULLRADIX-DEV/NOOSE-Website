@@ -1,4 +1,3 @@
-@* Everything that reached the agent: unread first, then by day, as in the window of the header. *@
 @page "/benachrichtigungen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Components.Own.Nr
@@ -94,7 +93,6 @@
     private int _loadGeneration;
     private bool _subscribed;
     private NotificationInboxFilter _filter = NotificationInboxFilter.None;
-    // pages of older ones shown so far
     private int _pages = 1;
     private IReadOnlyList<Notification> _list = [];
     private int _total;
@@ -112,7 +110,7 @@
 
     private string Preset => _filter.Types.Count > 0 || _filter.From is not null || _filter.To is not null ? ListFilters.CustomKey : _filter.OnlyUnread ? Unread : Everything;
 
-    // a type chosen in the address but never received still shows, or it could not be deselected
+    // else not deselectable
     private List<NotificationTypeCount> TypeOptions => _types
         .Concat(_filter.Types.Where(t => _types.All(c => c.Type != t)).Select(t => new NotificationTypeCount(t, 0)))
         .ToList();
@@ -157,7 +155,6 @@
         var generation = ++_loadGeneration;
         var (fromUtc, toUtc) = NotificationInboxUrl.ToUtcRange(_filter.From, _filter.To);
         var query = new NotificationInboxQuery(_filter.Types, fromUtc, toUtc, _filter.OnlyUnread, 1);
-        // an old unread one stands on top as well
         var unreadFirst = _filter.OnlyUnread ? NotificationInboxPage.Empty
             : await NotificationService.GetInboxAsync(_user, query with { OnlyUnread = true, PageSize = NoticePile.UnreadLimit });
         var page = await NotificationService.GetInboxAsync(_user, query);

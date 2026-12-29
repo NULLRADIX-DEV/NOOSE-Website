@@ -1,4 +1,3 @@
-@* "Einsatztagebuch": the reports, newest first, live for everyone who has the record open. *@
 @implements IDisposable
 @inject IOperationLogService LogService
 @inject IMentionService MentionService
@@ -91,7 +90,6 @@
         }
     }
 
-    // the list stays while it reloads
     private async Task LoadAsync()
     {
         var scope = ViewerScope.From(User);
@@ -102,7 +100,6 @@
         _load = false;
     }
 
-    // keyed by line, so a new report never rewrites the ones being read
     private RenderFragment Row(OperationLogLine line, int index) => __builder =>
     {
         var entry = line.Entry;

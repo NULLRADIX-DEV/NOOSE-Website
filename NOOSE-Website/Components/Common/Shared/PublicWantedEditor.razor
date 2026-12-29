@@ -29,7 +29,7 @@ else
 
     <ChoiceChips Label="Was bearbeitest du?" Choices="Parts" Value="@_tab.ToString()" ValueChanged="PickPart" />
 
-    @* hidden parts stay alive: typing survives the switch, and the rich text keeps its element *@
+    @* keep editor alive *@
     <div hidden="@(_tab != 0)">
         <label class="zeig" for="a-name">@NameLabel</label>
         <input class="feld" id="a-name" autocomplete="off" maxlength="@PublicWantedRules.MaxDisplayName" @bind="_input.DisplayName" />
@@ -51,7 +51,7 @@ else
             <label class="zeig" for="a-wagen">@VehicleLabel</label>
             <input class="feld" id="a-wagen" autocomplete="off" maxlength="@PublicWantedRules.MaxVehicleText" @bind="_input.VehicleText" />
         }
-        @* no photo picker for an item notice: the only photo store holds mugshots of the owner *@
+        @* owner mugshots only *@
         @if (!WantedKinds.IsItem(_draft.Kind))
         {
             <div data-einfuegen-zone="1">
@@ -63,7 +63,6 @@ else
                         <option value="@photo.Id">Foto vom @photo.Label</option>
                     }
                 </select>
-                @* stored as a normal photo of the file, then picked like any other *@
                 @if (_mayWrite && _draft.Status != PublicWantedStatus.Gefasst)
                 {
                     <div class="bilder">
@@ -105,17 +104,17 @@ else
 
     <div hidden="@(_tab != ChargeTab)">
         <p class="muted">Dieser Text ist anonym lesbar. Erwähnungen und Platzhalter werden beim Veröffentlichen abgewiesen.</p>
-        @* mounted on first visit, or quill would initialise inside a hidden part; a never-opened part changes nothing *@
+        @* quill hates hidden *@
         @if (_chargeSeen)
         {
-            @* without Ai and without Mentions: public text carries no record link *@
+            @* public, no links *@
             <RichTextEditor @ref="_editor" @key="_draft.Id" Value="@_draft.ChargeHtml" MinHeight="240px"
                             DraftKey='@($"fahndung:{_draft.Id}")' />
         }
     </div>
 
     <div hidden="@(_tab != 2)">
-        @* its own service and save path; no reload here, it would throw away unsaved typing *@
+        @* reload drops typing *@
         <BountyPanel WantedId="@_draft.Id" User="User" MayWrite="_mayWrite"
                      IsCaptured="@(_draft.Status == PublicWantedStatus.Gefasst)" />
     </div>
@@ -198,7 +197,7 @@ else
     private bool CanPublish => _draft?.Status is PublicWantedStatus.Entwurf or PublicWantedStatus.Zurueckgezogen
         or PublicWantedStatus.Gefasst or PublicWantedStatus.Abgelaufen;
 
-    // Gefasst included: the archive row is still outside
+    // archive stays public
     private bool CanRetract => _draft?.Status is PublicWantedStatus.Veroeffentlicht or PublicWantedStatus.Beantragt
         or PublicWantedStatus.Gefasst;
 
@@ -257,7 +256,7 @@ else
     private IReadOnlyList<(string Key, string Label)> Parts =>
     [
         ("0", "Steckbrief"),
-        // marks a notice without a stored accusation, so nobody publishes from a part never opened
+        // blocks unseen publish
         ("1", string.IsNullOrWhiteSpace(_draft?.ChargeHtml) ? "Vorwurf fehlt" : "Vorwurf"),
         ("2", "Kopfgeld"),
     ];

@@ -23,8 +23,6 @@ public sealed class DutyRowsTests
         => new(id, "a", agent, "t", $"Test {id}", Now.AddDays(-10), "Luchs", dueIn is { } days ? Now.AddDays(days) : null, started, deadline, done, false, 30,
             graded, graded is null ? null : points, graded is null ? null : 10, graded is null ? null : points >= 7);
 
-    // ---------- own tests ----------
-
     [Fact]
     public void A_running_clock_goes_before_the_nearest_day()
     {
@@ -35,8 +33,6 @@ public sealed class DutyRowsTests
         Assert.Equal(["neu", "alt"], tests.Done.Select(r => r.AssignmentId));
         Assert.Equal(["Fortsetzen", "Starten", "Ansehen"], new[] { running, Row("x"), Row("y", done: Now) }.Select(OwnTests.Verb));
     }
-
-    // ---------- the desk ----------
 
     [Fact]
     public void What_waits_for_points_is_the_first_view_and_every_filter_has_its_address()
@@ -106,7 +102,6 @@ public sealed class DutyRowsTests
 
         Assert.Equal([new AnswerMark("a", true, false), new AnswerMark("b", false, true), new AnswerMark("c", false, false)], marks);
         Assert.Equal([false, true, false], marks.Select(m => m.Slip));
-        // a yes or no without a key has no right side
         var open = new TestEvaluationItem(null, "q", TestQuestionType.YesNo, "Frage", "Ja", null, null, null, null, 1, 0, null, [], []);
         Assert.Equal([new AnswerMark("Ja", null, true), new AnswerMark("Nein", null, false)], AnswerMarks.Of(open));
         Assert.Null(AnswerMarks.Verdict(AnswerMarks.Of(open)));
@@ -201,8 +196,6 @@ public sealed class DutyRowsTests
         Assert.Contains("zwei an Akten", FollowupRows.Hidden(2), StringComparison.Ordinal);
     }
 
-    // ---------- the catalogue ----------
-
     [Fact]
     public void The_catalogue_shows_what_one_attempt_can_bring()
     {
@@ -214,8 +207,6 @@ public sealed class DutyRowsTests
         Assert.Equal("75 zufällig aus 500", TestCatalogRows.Questions(new TestCatalogRow(test, 500, 75, 75)));
         Assert.Equal("500", TestCatalogRows.Questions(new TestCatalogRow(test, 500, 500, null)));
     }
-
-    // ---------- followed records ----------
 
     private static FollowedRecord Record(string id, bool accessible = true)
         => new(nameof(Person), id, accessible ? $"Akte {id}" : "(nicht mehr zugänglich)", accessible ? $"/personen/{id}" : null, Now.AddDays(-5), accessible);

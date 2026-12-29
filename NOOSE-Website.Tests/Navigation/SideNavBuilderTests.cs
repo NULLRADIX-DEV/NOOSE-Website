@@ -22,7 +22,6 @@ public class SideNavBuilderTests
         Assert.Equal(["Eingang", "Bewerbungen"], blocks.Select(b => b.Title));
         Assert.Equal(["Freigaben", "Bewerbungen", "Tickets"], blocks[0].Links.Select(l => l.Label));
         Assert.Equal("Bewerbungen", Assert.Single(blocks[0].Links, l => l.Current).Label);
-        // every member has a badge key
         Assert.All(blocks[0].Links, l => Assert.Equal(0, l.Count));
         Assert.Equal("/bewerbungen?tab=sperren", Assert.Single(blocks[1].Links, l => l.Current).Href);
     }

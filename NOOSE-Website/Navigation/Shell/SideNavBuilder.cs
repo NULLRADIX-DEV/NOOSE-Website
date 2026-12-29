@@ -28,12 +28,10 @@ public static class SideNavBuilder
                 .ToList()));
         }
 
-        // one section is no choice
         if (sections.Count > 1)
         {
             var page = "/" + path.Split('?', '#')[0].Trim('/');
             var active = sections.FirstOrDefault(s => s.Slug == activeSlug) ?? sections[0];
-            // own address: plain link
             SideLink Link(PageSection s)
                 => new(s.Label, s.Href ?? $"{page}?tab={Uri.EscapeDataString(s.Slug)}", s.Badge, s == active,
                     s.Href is null ? s.Slug : null);

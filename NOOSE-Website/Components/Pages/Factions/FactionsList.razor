@@ -110,7 +110,6 @@
         var preview = new PreviewView(extras?.Summary, extras?.Urgent,
         [
             ("Gefahr", score),
-            // a partner may simply not know the leaders
             ("Leitung", extras?.Lead is { } lead ? lead.Length > 0 ? lead : partner ? string.Empty : "Niemand" : string.Empty),
             ("Einstufung", ClassificationDisplay.Name(row.Classification)),
         ]);
@@ -121,7 +120,7 @@
             : row.IsBadFaction ? "Badfrak"
             : null;
         var kind = row.Kind == "—" ? null : row.Kind;
-        // partners never learn the number
+        // hidden from partners
         var members = partner ? string.Empty : row.MemberCount == 1 ? "1 Mitglied" : $"{row.MemberCount} Mitglieder";
         var scene = RecordAvatar.Url(nameof(Faction), extras?.PhotoId) is { } url
             ? Scenes.Photo(url, row.Name, kind)

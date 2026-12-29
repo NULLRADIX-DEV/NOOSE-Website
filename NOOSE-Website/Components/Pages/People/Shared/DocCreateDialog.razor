@@ -10,7 +10,6 @@
             <h2 id="@_headingId">Was wurde gesagt?</h2>
             <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-            @* hidden steps stay alive: their drafts keep listening *@
             <div hidden="@(_step != 1)">
                 @if (_templates.Count > 0)
                 {
@@ -116,7 +115,7 @@
     private AffiliationDialog.RecordHit? _target;
     private bool _asMember;
 
-    // another type discards the pick
+    // clears the pick
     private void PickType(string type)
     {
         if (_orgType != type)

@@ -76,7 +76,6 @@ public static class FibiWords
         return $"{tool.Label}, {times}{(char.IsDigit(times[0]) ? "-mal" : "mal")}";
     }
 
-    // seconds a step stays in the picture, and until the answer takes shape
     private const int StepSeconds = 4;
     private const int ThinkSeconds = 9;
 
@@ -104,7 +103,6 @@ public static class FibiWords
     /// <summary>Records the steps name as read, the newest first.</summary>
     public static IReadOnlyList<string> Read(IReadOnlyList<string> steps) => steps.Select(ReadName).OfType<string>().Reverse().Distinct(StringComparer.Ordinal).ToList();
 
-    // "FIBI hat Person Milo Varga gelesen."
     private static string? ReadName(string step)
         => step.StartsWith(ReadStart, StringComparison.Ordinal) && step.EndsWith(ReadEnd, StringComparison.Ordinal) && step.Length > ReadStart.Length + ReadEnd.Length
             ? step[ReadStart.Length..^ReadEnd.Length]

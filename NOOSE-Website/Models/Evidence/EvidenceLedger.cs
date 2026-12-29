@@ -75,7 +75,6 @@ public static class EvidenceLedger
             new LevelView(row.Entry.CaseNumber, 0, 0), local.ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture), false,
             local.ToString("MMMM yyyy", German), scene, preview)
         {
-            // the row has it
             Short = string.Empty,
         };
     }

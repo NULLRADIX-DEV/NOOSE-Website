@@ -2,14 +2,14 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Calendar, meetings and presentations on the demo data, a running meeting among them; the demo account reads only.</summary>
+/// <summary>Calendar, meetings and presentations on the demo data, read only.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class DutyRecordsTests(E2EFixture fixture)
 {
     private const string Rows = "#inhalt .zeilen a.zeile";
     private const string DayKey = "#inhalt .tagtaste[tabindex='0']";
 
-    // top edge of the tool bar at 900 px
+    // toolbar top edge
     private const int FirstScreen = 848;
 
     private static readonly LocatorAssertionsToHaveTextOptions Said = new() { Timeout = 15_000 };
@@ -34,7 +34,6 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
 
             var before = await today.BoundingBoxAsync();
             await today.Locator("a[href^='/kalender/'], a[href^='/besprechungen/']").First.HoverAsync();
-            // the place comes from the record behind it
             await Assertions.Expect(page.Locator("#inhalt .nur-hinweis")).ToContainTextAsync("FIB HQ", Holds);
             var after = await today.BoundingBoxAsync();
             Assert.Equal(before!.Height, after!.Height, 1);
@@ -90,7 +89,7 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/kalender");
-            // the figures come with the circuit, a click before is lost
+            // wait for circuit
             await Assertions.Expect(page.Locator("#register .wahl b").First).ToBeVisibleAsync(Seen);
             var button = page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasTextRegex = new($"^{choice}$") });
             await button.ClickAsync();
@@ -99,7 +98,6 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             await StillAsync(page);
             await KeepAsync(page, picture);
 
-            // the address alone brings it back
             await RecordLinks.OpenAsync(page, $"/kalender?{address}");
             await Assertions.Expect(page.Locator(shown).First).ToBeVisibleAsync(Seen);
         }
@@ -159,11 +157,9 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             await UnfocusedAsync(page);
             await KeepAsync(page, "besprechung-laeuft");
 
-            // another item opens in place
             await page.Locator("#inhalt .folge li > button").Nth(2).ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt .sitzung h1")).ToHaveTextAsync("Fahrzeuge und Ausrüstung", Said);
 
-            // links to one item end in its anchor
             var anchor = await page.Locator("#inhalt .folge li").First.GetAttributeAsync("id");
             await RecordLinks.OpenAsync(page, $"{path}?tab=agenda#{anchor}");
             await Assertions.Expect(page.Locator("#inhalt .sitzung h1")).ToHaveTextAsync("Übergabe der Tagschicht", Said);
@@ -240,7 +236,7 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
 
             await SectionsAsync(page, path!, "praesentation", [("verknuepfungen", "Worum dreht es sich?")]);
 
-            // nothing runs and the demo account may not start it
+            // demo cannot start
             await RecordLinks.OpenAsync(page, $"{path}/live");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Gleich geht es los?", Said);
             await StillAsync(page);
@@ -252,7 +248,6 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
         }
     }
 
-    // the demo holds one deck with every layout
     [E2EFact]
     public async Task Every_layout_of_a_slide_is_drawn_and_no_text_is_cut()
     {
@@ -271,7 +266,6 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             {
                 await Assertions.Expect(page.Locator("#inhalt .blaettern [role=status]")).ToContainTextAsync($"Folie {i + 1} von {layouts.Length}", Holds);
                 await Assertions.Expect(large).ToHaveAttributeAsync("data-bild", layouts[i], new() { Timeout = 15_000 });
-                // the dots took over
                 await Assertions.Expect(page.Locator("#inhalt .praesentation-buehne .slide--an")).ToHaveCountAsync(1, new() { Timeout = 15_000 });
                 Assert.True(await large.EvaluateAsync<bool>("e => [...e.querySelectorAll('.slide-body')].every(b => b.scrollHeight <= b.clientHeight + 3 && b.scrollWidth <= b.clientWidth + 3)"),
                     $"Auf Folie {i + 1} fehlt Text.");
@@ -297,7 +291,7 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/praesentationen");
             var path = await page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = "So sehen Folien aus" }).First
                 .GetAttributeAsync("href", new LocatorGetAttributeOptions { Timeout = 15_000 });
-            // the dialog of the browser would hold the test
+            // print dialog blocks
             await page.AddInitScriptAsync("window.print = () => { }");
             await RecordLinks.OpenAsync(page, $"{path}/druck");
             var first = page.Locator(".praesentation-druck .slide--papier").First;
@@ -392,11 +386,10 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
     private static Task LoadedAsync(IPage page)
         => Assertions.Expect(page.Locator("#inhalt [data-geladen='true']")).ToHaveCountAsync(1, Counted);
 
-    // the router gives the heading to screen readers, controls stay alone
+    // headings may focus
     private static async Task UnfocusedAsync(IPage page)
         => Assert.False(await page.EvaluateAsync<bool>("() => !!document.activeElement?.closest('#inhalt :is(input, textarea, select, button, a, [contenteditable])')"), "Die Seite nimmt sich den Fokus.");
 
-    // the page itself never scrolls
     private static Task StillAsync(IPage page)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollHeight <= window.innerHeight", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
@@ -405,7 +398,6 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
         => page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= 375", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
-    // nothing of it lies below the first screen
     private static Task FitsAsync(IPage page, string selector)
         => page.WaitForFunctionAsync(
             "([selector, limit]) => { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().bottom + window.scrollY <= limit; }",
@@ -413,7 +405,7 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "dienst");
         Directory.CreateDirectory(folder);

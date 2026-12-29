@@ -1,4 +1,3 @@
-@* Units of one partner agency; each opens in a sheet with its abilities, defaults and automatic releases. *@
 @inherits SettingsSection
 @inject IPartnerUnitService Units
 
@@ -75,7 +74,7 @@ else
             var id = await Units.SaveAsync(input, User);
             if (input.Id is not null)
             {
-                // a refused opening leaves the unit saved and the sheet open
+                // unit already saved
                 whole = await OpeningPrompt.RunAsync(DialogService, open => Units.SaveRulesAsync(id, rules, User, open));
             }
             if (whole)

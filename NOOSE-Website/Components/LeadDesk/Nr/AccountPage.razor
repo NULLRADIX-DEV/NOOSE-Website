@@ -1,4 +1,3 @@
-@* One account: what it may do, in words, and everything that can be done with it. *@
 @implements IDisposable
 @inject IAgentManagementService AgentService
 @inject IMentionService Mentions
@@ -201,7 +200,6 @@ else
         switch (kind)
         {
             case AccountStepKind.Rank:
-                // a department chosen with the rank travels with it
                 var department = draft.Department != account.Department ? draft.Department : null;
                 return await EvaluationOverridePrompt.RunAsync(DialogService, PromotionStanding.Of(User), lift => DivisionLimitConfirm.RunAsync(DialogService,
                     confirm => AgentService.RankChangeAsync(account.Id, draft.Rank!.Value, confirm, User, department, lift)));
@@ -326,7 +324,6 @@ else
 
     private async Task DeleteAsync(Agent account)
     {
-        // irreversible: the operator types the codename
         var name = StaffWords.Name(account);
         if (!await ConfirmTypedDialog.ShowAsync(DialogService, $"{name} löschen?",
                 "Der Account wird unwiderruflich gelöscht. Die Discord-Verknüpfung wird getrennt; bei einem "

@@ -1,4 +1,3 @@
-// The pictures of the personnel pages: the stairs of ranks, the house as a tree, the race for points. A point is [x, y, brightness, size].
 import { profile } from './gesicht.js';
 import { clamp, mix } from './linien.js';
 
@@ -6,9 +5,7 @@ const TAU = Math.PI * 2;
 const GOLD = 2.399963;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const zahl = n => n.toLocaleString('de-DE');
-// brightness of part k while one is chosen
 const lit = (current, k, all = 0.8, rest = 0.24) => current < 0 ? all : k === current ? 1 : rest;
-// the short version stands below the picture, phones have none
 const room = (w, h) => h < 420 ? { l: 20, r: w - 20, t: 40, b: h - 24, low: true } : { l: 44, r: w - 48, t: 84, b: h - 170, low: false };
 
 const disc = (x, y, radius, count, light, size = 1.6) => Array.from({ length: count }, (_, i) => {
@@ -26,7 +23,6 @@ const line = ([ax, ay], [bx, by], count, light, spread = 0, size = 1.4) => Array
 const block = (l, t, r, b, count, light, size = 1.6) => Array.from({ length: count }, (_, i) =>
     [mix(l, r, noise(i * 2 + l)), mix(t, b, noise(i * 2 + 1 + t)), light * (0.78 + 0.22 * noise(i + 5)), size]);
 
-// a head facing left, one hair style per place so runners can be told apart
 const HAIR = ['kurz', 'tolle', 'bob', 'locken', 'zopf', 'stacheln', 'dutt', 'lang'];
 const faces = new Map();
 function face(k) {
@@ -39,7 +35,6 @@ function face(k) {
     }
     return faces.get(hair);
 }
-// turn: 1 looks left, -1 looks right; the shoulders end at reach
 function head(k, x, y, s, count, light, turn = -1, reach = 0.62) {
     const { path, lengths } = face(k);
     const out = [];
@@ -54,7 +49,7 @@ function head(k, x, y, s, count, light, turn = -1, reach = 0.62) {
     return out;
 }
 
-/* ---------- the stairs of ranks, a dot climbs from one to the other ---------- */
+/* ---------- rank stairs ---------- */
 export function aufstieg({ stufen, von, nach, name }) {
     const step = (k, w, h) => {
         const box = room(w, h);
@@ -90,7 +85,7 @@ export function aufstieg({ stufen, von, nach, name }) {
     }, 'aufstieg', [{ side: 'o', text: name }]];
 }
 
-/* ---------- a wall of modules, finished ones are filled ---------- */
+/* ---------- module wall ---------- */
 export function bausteine({ fertig, current = -1 }) {
     const n = fertig.length;
     const cell = (i, w, h) => {
@@ -103,7 +98,6 @@ export function bausteine({ fertig, current = -1 }) {
         const row = Math.floor(i / cols);
         const inRow = row === rows - 1 ? n - row * cols : cols;
         const x = w / 2 + (i % cols - (inRow - 1) / 2) * cw;
-        // built from the ground up
         const y = (box.t + box.b) / 2 + (rows / 2 - row - 0.5) * ch;
         return { l: x - cw / 2 + 5, r: x + cw / 2 - 5, t: y - ch / 2 + 5, b: y + ch / 2 - 5 };
     };
@@ -128,7 +122,7 @@ export function bausteine({ fertig, current = -1 }) {
     }, 'bausteine', [{ side: 'u wert gross', value: `${done} von ${n}`, text: 'geschafft' }]];
 }
 
-/* ---------- grades over time, one is on top ---------- */
+/* ---------- grades over time ---------- */
 const WORTE = ['', 'sehr gut', 'gut', 'befriedigend', 'mangelhaft', 'ungenügend'];
 export function noten({ noten: werte, current = -1 }) {
     const n = werte.length;
@@ -153,7 +147,7 @@ export function noten({ noten: werte, current = -1 }) {
     }, 'noten', [{ side: 'o', text: WORTE[werte[shown]] ?? '' }]];
 }
 
-/* ---------- a vessel with what is left ---------- */
+/* ---------- vessel ---------- */
 export function vorrat({ rest }) {
     const vessel = (w, h) => { const box = room(w, h); const high = Math.min(box.b - box.t, 420); const wide = high * 0.62; return { x: w / 2, wide, t: (box.t + box.b - high) / 2, b: (box.t + box.b + high) / 2 }; };
     return [{
@@ -178,7 +172,7 @@ export function vorrat({ rest }) {
     }, 'vorrat', [{ side: 'mittig wert gross', value: `${rest} %`, text: 'übrig' }]];
 }
 
-/* ---------- a row of medals on their ribbons ---------- */
+/* ---------- medals ---------- */
 export function orden({ zahl: n, current = -1 }) {
     const spot = (i, w, h) => {
         const box = room(w, h);
@@ -209,7 +203,7 @@ export function orden({ zahl: n, current = -1 }) {
     }, 'orden', [{ side: 'still u', text: '' }]];
 }
 
-/* ---------- own figure beside the team's ---------- */
+/* ---------- own against team ---------- */
 export function vergleich({ reihen, current = -1 }) {
     const n = reihen.length;
     const plan = (i, w, h) => {
@@ -230,7 +224,6 @@ export function vergleich({ reihen, current = -1 }) {
                 const light = lit(current, i, 0.8, 0.22);
                 const bar = Math.min(26, p.high * 0.34);
                 const out = p.none ? disc(p.l + 3, p.y, 4, 24, light * 0.7) : block(p.l, p.y - bar / 2, p.own, p.y + bar / 2, Math.max(40, Math.floor(each * (p.own - p.l) / (w * 0.9))), light);
-                // the mark of the team
                 if (p.team != null) out.push(...line([p.team, p.y - bar], [p.team, p.y + bar], 46, light, 1, 1.9));
                 return out;
             });
@@ -240,12 +233,10 @@ export function vergleich({ reihen, current = -1 }) {
     }, 'vergleich', [reihen[Math.max(0, current)]?.[1] == null ? { side: 'still o', text: '' } : { side: 'o', text: 'So viel macht das Team' }]];
 }
 
-/* ---------- the house as a tree: the Board on top, below it the units, below their leads the people by rank ---------- */
+/* ---------- unit tree ---------- */
 const NONE = { teile: [], leute: [] };
-// what a pointed unit answers with, far above any place of an agent
 const UNIT = 1000;
 const letters = (text, size) => text.length * size;
-// widest rank below a name before it takes a second line
 const RANK = 112;
 const byRank = (list, leute) => list.reduce((groups, i) => {
     const last = groups.at(-1);
@@ -254,9 +245,7 @@ const byRank = (list, leute) => list.reduce((groups, i) => {
     return groups;
 }, []);
 
-// where everybody stands; open: the part that gets the room, the largest others fold up when it gets tight
 function house(stock, w, h, open) {
-    // a small house takes the height it is given
     for (const airy of h < 420 ? [] : [1.7, 1.5, 1.3, 1.15]) {
         const plan = stand(stock, w, h, open, airy);
         if (plan.units.every(u => !u.folded && u.columns.length < 2) && plan.foot < h - 24) return plan;
@@ -278,7 +267,6 @@ function stand({ teile, leute }, w, h, open, airy) {
     });
     if (!units.length) return { units, spots, size, low, foot: 0 };
     const wide = i => low ? 16 : Math.max(letters(leute[i][0], 8.8), units[leute[i][2]].terse ? 0 : Math.min(RANK, letters(leute[i][1], 5.9))) + 28;
-    // a long rank takes two lines
     const high = row => row.some(i => letters(leute[i][1], 5.9) > RANK) ? size.tall : size.tier;
     // heights first
     const tiers = (unit, y) => {
@@ -288,7 +276,6 @@ function stand({ teile, leute }, w, h, open, airy) {
             unit.end = y;
             y += high(row);
         }
-        // below the words of the last lead
         unit.bus = unit.leads.length ? y - size.tier + size.gap + (low ? 6 : 8) : unit.end + size.gap;
         unit.kids.forEach(k => {
             const kid = units[k];
@@ -300,7 +287,6 @@ function stand({ teile, leute }, w, h, open, airy) {
     tiers(units[0], size.top);
     const leaves = units.filter(p => p.u > 0 && !p.kids.length);
     const called = unit => low || unit.terse ? teile[unit.u][0].split(' ')[0] : teile[unit.u][0];
-    // names flow into as many columns as the height needs
     const flow = unit => {
         unit.list = unit.leads.length ? unit.bus + (low ? 0 : 4) : unit.head + size.head * 0.7;
         const room = h - size.foot - unit.list;
@@ -314,7 +300,6 @@ function stand({ teile, leute }, w, h, open, airy) {
         let [column, y] = [null, Infinity];
         const step = Math.max(low ? 0 : 104, ...unit.others.map(i => letters(leute[i][0], 7.9) + 34), ...unit.others.map(i => letters(leute[i][1], 5.7) + 20));
         for (const group of byRank(unit.others, leute)) {
-            // a rank never stands alone at the foot
             if (y + size.rank + size.line > room) unit.columns.push(column = { ranks: [], people: [], end: 0 }), y = 0;
             column.ranks.push([leute[group[0]][1], y + size.rank / 2]);
             y += size.rank;
@@ -332,7 +317,6 @@ function stand({ teile, leute }, w, h, open, airy) {
     let part = size.part;
     const need = () => leaves.reduce((n, l) => n + l.wide, 0) + part * Math.max(0, leaves.length - 1) + size.edge * 2;
     leaves.forEach(flow);
-    // the gaps give way before a name does
     if (need() > w) part *= 0.4;
     while (need() > w) {
         const next = leaves.filter(l => !l.folded && l.u !== open && l.others.length > 3).sort((a, b) => b.wide - a.wide)[0];
@@ -340,13 +324,11 @@ function stand({ teile, leute }, w, h, open, airy) {
         next.folded = true;
         flow(next);
     }
-    // still too wide: whoever steps back keeps the name only
     for (const far of leaves.filter(l => l.u !== open && !low)) {
         if (need() <= w) break;
         far.terse = true;
         flow(far);
     }
-    // what is left goes to the open part, else between all
     const spare = Math.max(0, w - need());
     const chosen = leaves.some(l => l.u === open);
     const pad = l => chosen ? (l.u === open ? spare * 0.6 : spare * 0.4 / Math.max(1, leaves.length - 1)) : spare / leaves.length;
@@ -356,7 +338,6 @@ function stand({ teile, leute }, w, h, open, airy) {
         leaf.x = x + extra * 0.35;
         x += leaf.wide + extra + part;
     }
-    // a tree narrower than the stage stands in its middle
     const shift = Math.max(0, (w - size.edge - (x - part)) / 2);
     leaves.forEach(l => { l.x += shift; });
     const row = (unit, center) => unit.leads.forEach(people => {
@@ -393,7 +374,6 @@ function stand({ teile, leute }, w, h, open, airy) {
     return { units, spots, size, low, wide, called, foot: Math.max(...spots.map(s => s.y)) };
 }
 
-// the thread from one agent to one above, along the lines of the tree
 function thread({ units, spots, low }, leute, i, up) {
     const [here, there] = [spots[i], spots[up]];
     let unit = units[leute[i][2]];
@@ -424,10 +404,8 @@ function thread({ units, spots, low }, leute, i, up) {
     return [...way, [there.x, there.y]];
 }
 
-// lines that lie on each other are drawn once
 function threads(plan, leute) {
     const lanes = new Map();
-    // a part without people still hangs in the tree
     const stubs = plan.units.flatMap(over => over.kids.map(k => plan.units[k]).filter(u => !u.leads.length && !u.others.length && !u.kids.length)
         .map(u => [[over.x, over.bus], [u.x, over.bus], [u.x, u.head]]));
     const ways = [...leute.flatMap((p, i) => p[4].map(up => thread(plan, leute, i, up))), ...stubs];
@@ -468,7 +446,6 @@ export function baum({ current = -1, hell = null, offen = null }, at) {
         }
         return way;
     })();
-    // the open part with everyone who leads it
     const inside = u => { for (let p = u; p >= 0; p = teile[p][1]) if (p === open) return true; return false; };
     const above = new Set();
     if (open > 0) for (let p = teile[open]?.[1] ?? -1; p >= 0; p = teile[p][1]) above.add(p);
@@ -476,7 +453,6 @@ export function baum({ current = -1, hell = null, offen = null }, at) {
     const glow = steps.size ? steps : hell ? new Set(hell) : null;
     const lit = u => leute.some((p, i) => p[2] === u && glow.has(i));
     const light = i => glow ? glow.has(i) ? 1 : near(leute[i][2]) ? 0.4 : 0.26 : near(leute[i][2]) ? leute[i][3] ? 1 : 0.8 : 0.3;
-    // a head is one round dot, a few grains deep so it still gathers out of the swarm
     const GRAINS = 5;
     const box = (p, i, wide) => leute[i][3] ? [p.x - 12, p.y - 15, p.x + wide(i) - 6, p.y + 28] : [p.x - 10, p.y - 10.5, p.x + Math.max(90, letters(leute[i][0], 8.2) + 20), p.y + 10.5];
     const hit = (x, y, [l, t, r, b]) => x > l && x < r && y > t && y < b;
@@ -486,7 +462,7 @@ export function baum({ current = -1, hell = null, offen = null }, at) {
         punkte(w, h, t = 0) {
             const p = plan(w, h);
             const out = [];
-            // the same agents in the same order, so an opening part glides
+            // same order glides
             leute.forEach((_, i) => {
                 const at = p.spots[i];
                 const across = (p.low ? leute[i][3] ? 8 : 4.5 : leute[i][3] ? 14 : at.named ? 7.5 : 7) * (i === current ? 1.35 : 1);
@@ -494,7 +470,6 @@ export function baum({ current = -1, hell = null, offen = null }, at) {
             });
             const dim = glow ? 0.26 : 0.42;
             for (const [x, y] of threads(p, leute)) out.push([x, y, dim, 1.4]);
-            // the way up lights and runs
             for (const i of steps) for (const up of leute[i][4]) {
                 const way = thread(p, leute, i, up);
                 const parts = way.slice(1).map((b, k) => Math.abs(b[0] - way[k][0]) + Math.abs(b[1] - way[k][1]));
@@ -510,7 +485,6 @@ export function baum({ current = -1, hell = null, offen = null }, at) {
         },
         worte(w, h) {
             const p = plan(w, h);
-            // names fade in where the part opened, not at every move of the pointer
             const key = `${w}|${h}|${open}|${leute.length}`;
             const fresh = key === stood ? '' : ' neu';
             stood = key;
@@ -549,9 +523,8 @@ export function baum({ current = -1, hell = null, offen = null }, at) {
     }, 'baum', []];
 }
 
-/* ---------- the podium: the first three on their steps ---------- */
+/* ---------- podium ---------- */
 export function podest({ plaetze }) {
-    // second on the left, third on the right
     const order = [1, 0, 2].filter(k => plaetze[k]);
     const step = (k, w, h) => {
         const box = room(w, h);
@@ -573,7 +546,6 @@ export function podest({ plaetze }) {
                 const jump = k === 0 ? Math.abs(Math.sin(t * 2.2)) * 7 : 0;
                 out.push(...head(k, p.x, p.t - p.s * 0.72 - jump, p.s, 620, light, k === 2 ? 1 : -1));
             }
-            // a little confetti over the first
             const top = step(0, w, h);
             for (let i = 0; i < 150; i++) {
                 const fall = (noise(i) + t * 0.05 * (0.6 + noise(i + 3))) % 1;
@@ -585,7 +557,7 @@ export function podest({ plaetze }) {
     }, 'podest', order.map(k => ({ side: 'u wert', value: `${k + 1}.`, text: `${plaetze[k][0]}, ${zahl(plaetze[k][1])}` }))];
 }
 
-/* ---------- the race: how far each runner is on the way to the first ---------- */
+/* ---------- race ---------- */
 export function rennen({ laeufer, ziel, current = -1 }) {
     const n = laeufer.length;
     const lane = (i, w, h) => {
@@ -593,7 +565,6 @@ export function rennen({ laeufer, ziel, current = -1 }) {
         const high = Math.min((box.b - box.t) / Math.max(1, n), 104);
         const s = Math.min(high * 0.6, 62);
         const y = (box.t + box.b) / 2 + (i - (n - 1) / 2) * high;
-        // the names stand before the start
         const [from, to] = [box.l + (box.low ? 96 : 138), box.r - s * 0.9];
         return { y, high, s, from, to, x: mix(from, to, clamp(laeufer[i][1] / ziel, 0, 1)) };
     };
@@ -604,7 +575,6 @@ export function rennen({ laeufer, ziel, current = -1 }) {
             if (!n) return out;
             const [first, last] = [lane(0, w, h), lane(n - 1, w, h)];
             const [top, bottom] = [first.y - first.high / 2, last.y + last.high / 2];
-            // the finish in squares
             const cell = 9;
             for (let y = top, row = 0; y < bottom; y += cell, row++) for (const col of [0, 1]) if ((row + col) % 2 === 0) out.push(...block(first.to + first.s * 0.55 + col * cell, y, first.to + first.s * 0.55 + (col + 1) * cell, y + cell, 9, 0.75));
             laeufer.forEach((_, i) => {
@@ -613,7 +583,6 @@ export function rennen({ laeufer, ziel, current = -1 }) {
                 out.push(...line([p.from, p.y + p.s * 0.5], [p.to, p.y + p.s * 0.5], 90, 0.16));
                 const pace = Math.sin(t * 7 + i * 1.7) * (current === i ? 3 : 1.4);
                 out.push(...head(i, p.x, p.y + pace, p.s, 300, light));
-                // dust behind the runner
                 const dust = Math.floor(90 * (p.x - p.from) / Math.max(1, p.to - p.from));
                 for (let k = 0; k < dust; k++) {
                     const back = noise(k + i * 31);

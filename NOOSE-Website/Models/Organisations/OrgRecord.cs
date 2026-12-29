@@ -48,7 +48,7 @@ public class OrgRecordData
     public HashSet<string> Failed { get; } = new(StringComparer.Ordinal);
 }
 
-/// <summary>What facts, pictures and the search of an organisation may be made of: only what the viewer's sections show.</summary>
+/// <summary>What facts, pictures and search of an organisation may use: only the viewer's sections.</summary>
 public abstract class OrgPicture
 {
     /// <summary>Record type behind the photo addresses.</summary>
@@ -126,9 +126,8 @@ public static class OrgRecordEntries
         Add(OrgSections.Relations, data.Conflicts?.Count + data.Alliances?.Count + (data.Investigations?.Count ?? 0));
         Add("quellen", data.Sources?.Count);
         Add("kommentare", data.Comments?.Count);
-        // what is still to do
         Add("wiedervorlagen", data.Followups?.Count(w => !w.Done));
-        // the newest few say nothing about the number
+        // partial count misleads
         Add(OrgSections.Timeline, data.TimelineComplete ? data.Timeline?.Count : null);
         return counts;
     }
@@ -194,13 +193,12 @@ public static class OrgRecordEntries
             sections[OrgSections.Timeline] = RecordEntries.Timeline(timeline);
         }
 
-        // a section the viewer does not get is never searched
+        // visible sections only
         return links.Where(l => sections.ContainsKey(l.Slug))
             .Select(l => new SectionEntries(l, sections[l.Slug]))
             .ToList();
     }
 
-    // hundreds of members: no web per hit
     private static List<EntryView> SearchMembers(IReadOnlyList<OrgMember> members)
         => members.Select(m => new EntryView(m.Name, m.Rank,
                 string.Join(", ", new[] { m.IsLead ? "Leitung" : null, m.Suspected ? "Verdacht" : null, m.CaseNumber }

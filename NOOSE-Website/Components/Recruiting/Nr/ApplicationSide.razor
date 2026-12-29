@@ -1,4 +1,3 @@
-@* The side list of an application: the way back, the overview and the sections behind it. *@
 @implements IDisposable
 
 @code {
@@ -22,7 +21,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the shell, so only on a change
+        // redraws the shell
         var state = $"{Id}\n{Active}\n{Viewer.Staff}\n{Kind}";
         if (state == _shown)
         {

@@ -123,7 +123,7 @@ public partial class PublicPageScanTests
         return files;
     }
 
-    // the reader's own account, compared and never shown
+    // never shown
     private const string OwnSignal = "recipientId != _user.GetAgentId()";
 
     [Fact]

@@ -13,7 +13,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>A decision closes the case of the application, taking it back opens it again, a hand in between wins.</summary>
+/// <summary>A decision closes the application case, undoing it reopens, a manual change wins.</summary>
 public sealed class ApplicationCaseClosingTests
 {
     private static readonly DateTime T0 = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -284,8 +284,6 @@ public sealed class ApplicationCaseClosingTests
         Assert.Equal(CaseStatus.InProcessing, Stored(ctx).Status);
     }
 
-    // ---- once at the start ----
-
     private static async Task<int> StartAsync(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();
@@ -305,7 +303,6 @@ public sealed class ApplicationCaseClosingTests
 
         var closed = Stored(ctx);
         Assert.Equal(CaseStatus.Completed, closed.Status);
-        // no change stamp: nobody worked on it
         Assert.Null(closed.ModifiedAt);
         var row = Assert.Single(Reasons(ctx));
         Assert.Equal(ApplicationCaseClosing.Closed, Told(row));
@@ -314,7 +311,6 @@ public sealed class ApplicationCaseClosingTests
         Assert.Equal(CaseStatus.Archived, Stored(ctx, "c3").Status);
         Assert.Equal(CaseStatus.Open, Stored(ctx, "c4").Status);
 
-        // reopened by hand, then the next start
         ByHand(ctx, CaseStatus.Open, null);
         Assert.Equal(0, await StartAsync(ctx));
 

@@ -14,7 +14,6 @@
 <SectionPage Key="berichte" Name="Lageberichte" Heading="Wie war der Monat?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schrift"))"
              Lead="Freigegebene Monatsberichte des Federal Investigation Bureau.">
     <EntryList Items="_rows" Empty="Derzeit ist kein Lagebericht veröffentlicht." />
-    @* a silent cut reads like completeness *@
     @if (_rows.Count >= ReportRules.HubLimit)
     {
         <p class="fuss">Sie sehen die @ReportRules.HubLimit jüngsten Berichte.</p>

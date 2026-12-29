@@ -34,7 +34,6 @@ public static class MoneyScenes
         {
             return Nothing;
         }
-        // one booking is a flat line
         var values = balances.Count == 1 ? [balances[0], balances[0]] : balances;
         var most = values.Max();
         var at = Math.Clamp(balances.Count == 1 ? 1 : current, 0, values.Count - 1);
@@ -58,7 +57,6 @@ public static class MoneyScenes
         {
             return Nothing;
         }
-        // the page of stacks that holds the chosen one
         var from = current < 0 ? 0 : current / StackLimit * StackLimit;
         return Draw("stapel", ("stapel", stacks.Skip(from).Take(StackLimit)
             .Select(s => new object[] { s.Name, s.Amount, s.Counted, Money.Format(s.Counted) }).ToList()), ("current", current < 0 ? -1 : current - from),

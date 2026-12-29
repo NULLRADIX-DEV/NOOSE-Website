@@ -1,5 +1,3 @@
-@* A one-line value of a row: free text, with the catalog's suggestions where there are any. *@
-
 @if (Suggestions.Count > 0)
 {
     <MudAutocomplete @ref="_auto" T="string" Value="@Value" ValueChanged="@((string? v) => ValueChanged.InvokeAsync(v ?? string.Empty))"

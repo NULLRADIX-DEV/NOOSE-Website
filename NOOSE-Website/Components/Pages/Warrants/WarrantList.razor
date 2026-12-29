@@ -45,7 +45,6 @@ else
 
     protected override void OnParametersSet()
     {
-        // the bin moved to the shared one, which checks its own rights
         if (Tab == "papierkorb")
         {
             Nav.NavigateTo("/papierkorb?tab=anordnungen", replace: true);
@@ -56,7 +55,6 @@ else
     {
         var user = (await AuthStateTask).User;
         _mayRequest = user.MayWarrantRequest();
-        // one read, every filter works on what the viewer may see
         _rows = await WarrantService.GetListAsync(null, user);
     }
 
@@ -87,7 +85,6 @@ else
     public Task<ListPage<WarrantView>> GetPageAsync(WarrantListFilter filter, ListRequest request, ViewerScope scope,
         CancellationToken cancellationToken)
     {
-        // headings only while the waiting ones stand first
         _grouped = OrderOf(request) == WarrantListRules.DefaultOrder;
         var all = Filtered(filter, request);
         return Task.FromResult(new ListPage<WarrantView>(all.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(),

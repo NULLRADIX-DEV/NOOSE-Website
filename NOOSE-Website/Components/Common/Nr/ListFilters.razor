@@ -1,4 +1,3 @@
-@* Sibling pages, "Zeigen" and "Ordnen" of a list, handed to the side list; on phones it opens under "Bereiche". *@
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 
@@ -32,10 +31,8 @@
 
     [CascadingParameter] private ShellPageState? Shell { get; set; }
 
-    // a named choice says itself what it filters
     private int DetailCount => Preset == CustomKey ? Details.Count(d => !string.IsNullOrEmpty(d.Value) && d.Name is not ("q" or "ordnung")) : 0;
 
-    // a single page is no choice
     private IReadOnlyList<SideBlock> Siblings
     {
         get
@@ -53,7 +50,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the layout, so only on a change
+        // publishing redraws layout
         var state = $"{string.Join('|', Pages.Concat(Blocks.SelectMany(b => b.Links)))}\n{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}\n{DetailCount}";
         if (state == _shown)
         {

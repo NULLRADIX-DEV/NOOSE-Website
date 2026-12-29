@@ -21,7 +21,7 @@ public class DrugRouteCategoryService(IDbContextFactory<AppDbContext> dbFactory)
         int Count(string? id, bool archived) => counts.Where(c => c.CategoryId == id && c.Archived == archived).Sum(c => c.Count);
 
         var rows = categories.Select(c => new DrugRouteCategoryRow(c.Id, c.Name, Count(c.Id, false), Count(c.Id, true)))
-            // a name alone would tell a partner what else there is
+            // no partner hints
             .Where(r => !scope.IsPartner || r.Routes + r.Archived > 0)
             .ToList();
         return new DrugRouteCategoryList(rows, Count(null, false));
@@ -91,7 +91,7 @@ public class DrugRouteCategoryService(IDbContextFactory<AppDbContext> dbFactory)
 
         var targetKey = target?.Id;
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        // trash included, and no change stamp: nobody worked on the routes
+        // no change stamp
         var moved = await db.DrugRoutes.IgnoreQueryFilters().Where(r => r.CategoryId == id)
             .Select(r => r.Id).ToListAsync(cancellationToken);
         await db.DrugRoutes.IgnoreQueryFilters().Where(r => r.CategoryId == id)

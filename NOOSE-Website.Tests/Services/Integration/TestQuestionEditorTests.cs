@@ -219,7 +219,6 @@ public sealed class TestQuestionEditorTests
 
         var row = Assert.Single(await catalog.GetCatalogAsync(Hrb()));
 
-        // eleven in the pool, six in an attempt
         Assert.Equal((11, 6, 6, (int?)6), (row.QuestionCount, row.LeastPoints, row.MaxPoints, row.DrawCount));
     }
 
@@ -242,7 +241,7 @@ public sealed class TestQuestionEditorTests
         using var ctx = Seeded();
         using (var db = ctx.NewContext())
         {
-            // unequal points make the draw matter
+            // weights matter
             var weight = 1;
             foreach (var question in db.BewerbungTestQuestions.OrderBy(q => q.Sorting))
             {

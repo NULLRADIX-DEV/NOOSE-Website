@@ -1,4 +1,3 @@
-@* "Beteiligte & Zugriff": accounts (FIB or partner) with a role, or whole partner units, and what each may do. *@
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -38,7 +37,7 @@
     protected override void OnParametersSet()
         => _entries = InvestigationEntries.Participants(Detail).Select(e => e with { Href = null }).ToList();
 
-    // as the service: without full access neither a lead row nor one's own rows
+    // mirrors the service
     private bool MayTouch(InvestigationParticipantView p)
         => Detail.Access.FullAccess
            || (p.Role != InvestigationRole.Lead

@@ -1,12 +1,9 @@
-// The things of the evidence room in the shape of their own pictures: small masks of light the server works out, set in dots.
-// The dots stand in an order in which any first part of them is a rougher picture of the whole.
-
 const SOLID = 0.4;
-// ImageShape.cs counts with the same number
+// matches ImageShape.cs
 export const STEPS = 15;
 const DEPTH = 0.055;
 
-/** The answer of the server: id -> { w, h, top, light }; a light of 0 is nothing, 1 is dark, top is bright. */
+/** From the server: id -> { w, h, top, light }; light 0 is nothing, 1 is dark, top is bright. */
 export function unpack(buffer) {
     const long = new DataView(buffer).getUint32(0, true);
     const list = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, long)));
@@ -19,7 +16,7 @@ export function unpack(buffer) {
     return shapes;
 }
 
-/** The shape of a picture the page has loaded, finer than the one of the server; null for a plain rectangle. */
+/** The shape of a loaded picture, finer than the one of the server; null for a plain rectangle. */
 export function trace(image, longest = 150) {
     const read = (width, height, ...from) => {
         const canvas = document.createElement('canvas');
@@ -39,7 +36,6 @@ export function trace(image, longest = 150) {
         [l, r, t, b] = [Math.min(l, x), Math.max(r, x), Math.min(t, y), Math.max(b, y)];
         count++;
     }
-    // a photo without a cut-out has no shape of its own
     if (count < 24 || count > cw * ch * 0.93) return null;
     const [bw, bh] = [r - l + 1, b - t + 1];
     const share = longest / Math.max(bw, bh);
@@ -53,7 +49,6 @@ export function trace(image, longest = 150) {
     }
     if (!seen.length) return null;
     seen.sort((x, y) => x - y);
-    // the darkest and the brightest of the picture become dark and bright
     const [low, high2] = [seen[Math.floor(seen.length * 0.03)], seen[Math.floor((seen.length - 1) * 0.97)]];
     const span = Math.max(high2 - low, 0.3);
     const light = new Uint8Array(w * h);
@@ -61,8 +56,6 @@ export function trace(image, longest = 150) {
     return { w, h, top: 255, light };
 }
 
-// a tile of numbers from 0 to 1, each set where the ones before it left the most room: any first part of them
-// lies loosely over the whole, without stripes
 const TILE = 32;
 let tile = null;
 function spread(x, y) {
@@ -82,7 +75,6 @@ function spread(x, y) {
     return tile[x % TILE + y % TILE * TILE];
 }
 
-// every place of a shape with its light, its part of the rim and its turn in the order
 function places({ w, h, top, light }) {
     const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h ? light[y * w + x] : 0;
     const list = [];
@@ -95,7 +87,6 @@ function places({ w, h, top, light }) {
             if (other) { sum += other; near++; }
         }
         const v = (mine - 1) / (top - 1);
-        // what differs from its neighbours stands out
         const edge = near ? v - (sum / near - 1) / (top - 1) : 0;
         const rim = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1);
         const bright = Math.max(0.1, Math.min(1, 0.12 + 0.88 * v + edge * 0.9));
@@ -132,7 +123,6 @@ export function face(shape) {
 export function solid(shape) {
     const { w, h, light } = shape;
     const set = setter(shape);
-    // how far every place lies from the rim, in two sweeps
     const far = new Float32Array(w * h);
     const at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : far[y * w + x];
     const sweep = (x, y, s) => {

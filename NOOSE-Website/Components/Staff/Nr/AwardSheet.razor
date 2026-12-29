@@ -1,10 +1,9 @@
-@* Awards a decoration or corrects a standing award: which one, its words, who hears of it. The caller writes. *@
 @inject IPlaceholderService Placeholder
 
 <FormSheet Title="@(Existing is null ? $"Womit wird {AgentCodename} geehrt?" : "Was stimmt nicht?")" Verb="@(_step < Steps.Count ? "Weiter" : Existing is null ? "Verleihen" : "Speichern")"
            Save="SaveAsync" Dirty="@(_decorationId != Existing?.DecorationId || _citation != (Existing?.Citation ?? _prefilled ?? string.Empty))" Class="noose-dialog-lang">
     <SheetSteps Names="Steps" @bind-Step="_step" />
-    @* hidden steps stay alive: the draft keeps listening *@
+    @* draft keeps listening *@
     <div hidden="@(_step != 1)">
         <label class="zeig" for="e-zeichen">Ehrenzeichen</label>
         <select class="feld" id="e-zeichen" value="@_decorationId" @onchange="PickAsync">
@@ -65,7 +64,7 @@
 
     private IReadOnlyList<string> Steps => Existing is null ? ["Ehrenzeichen", "Verleihungstext", "Bekanntgabe"] : ["Ehrenzeichen", "Verleihungstext"];
 
-    // a switched-off decoration stays selectable only on the award that already carries it
+    // keep current selectable
     private IEnumerable<DecorationView> Choices => Catalog.Where(d => d.IsActive || d.Id == Existing?.DecorationId);
 
     private DecorationView? Selected => Catalog.FirstOrDefault(d => d.Id == _decorationId);
@@ -81,7 +80,7 @@
     private async Task PickAsync(ChangeEventArgs e)
     {
         _decorationId = e.Value is string { Length: > 0 } id ? id : null;
-        // replace the citation only while it is empty or still the previous prefill
+        // keep typed citation
         if (Selected?.DefaultCitation is { Length: > 0 } template && (string.IsNullOrWhiteSpace(_citation) || _citation == _prefilled))
         {
             try

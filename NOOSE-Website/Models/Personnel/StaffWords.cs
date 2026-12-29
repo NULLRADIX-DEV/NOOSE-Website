@@ -12,7 +12,6 @@ namespace NOOSE_Website.Models.Personnel;
 /// <summary>What an account is called and how it looks, the same on every page of the personnel area.</summary>
 public static class StaffWords
 {
-    // hair a drawn head may wear
     private static readonly HairStyle[] Hair =
         [HairStyle.Short, HairStyle.Quiff, HairStyle.Spiky, HairStyle.Curls, HairStyle.Bob, HairStyle.Long, HairStyle.Ponytail, HairStyle.Bun, HairStyle.Shaved];
 

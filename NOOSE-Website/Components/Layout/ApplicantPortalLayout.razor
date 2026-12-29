@@ -1,7 +1,6 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Nav
 
-@* The applicant's own pages, in the same frame as the public site. *@
 <MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
 <MudPopoverProvider />
 <MudDialogProvider />
@@ -15,6 +14,5 @@
 <PushReconcile />
 
 @code {
-    // a questionnaire takes the whole width
     private bool OnTest => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].StartsWith("portal/test", StringComparison.OrdinalIgnoreCase);
 }

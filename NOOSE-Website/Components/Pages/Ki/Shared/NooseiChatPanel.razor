@@ -1,4 +1,3 @@
-@* The conversation with FIBI: questions bold, answers calm, below them the records they rest on. The field stands at the foot. *@
 @implements IAsyncDisposable
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.Lists
@@ -56,7 +55,7 @@
             {
                 @if (m.FromUser)
                 {
-                    @* own wording stays verbatim *@
+                    @* verbatim on purpose *@
                     <p class="frage" @key="m.Id" data-zeile="@m.Id"><span class="visually-hidden">Du: </span><MentionDisplay Text="@m.Text" /></p>
                 }
                 else
@@ -87,7 +86,6 @@
                         }
                         @if (m.Proposals is { Count: > 0 } cards)
                         {
-                            @* nothing is written before the click *@
                             @foreach (var proposal in cards)
                             {
                                 <NooseiProposalCard @key="proposal.Id" Proposal="proposal" MayDecide="_mayKeep" Busy="_deciding.Contains(proposal.Id)"
@@ -174,7 +172,6 @@
         else
         {
             <div class="schreiben">
-                @* the picker of the field stays inside *@
                 <div>
                     <MentionInput InputId="@FieldId" @bind-Text="_input" Lines="1" AutoGrow="true" MaxLines="8" MentionSource="MentionSource.Assistant"
                                   Placeholder="@(_isPartner ? "Frag nach einem Gesetz oder einer Strafe" : "Frag nach Personen, Orten oder Vorgängen")"
@@ -224,10 +221,9 @@
     /// <summary>Records under an answer before the rest is asked for.</summary>
     private const int FirstSources = 5;
 
-    // seconds between two changes of the picture
     private const int Beat = 4;
 
-    // partners get the law chat
+    // partners: law chat
     private bool _isPartner;
     private bool _mayAsk = true;
     private bool _mayKeep;
@@ -246,12 +242,10 @@
     private bool _busy;
     private bool _loaded;
     private int _elapsed;
-    // second of the last step
     private int _stepAt;
     private CancellationTokenSource? _cts;
     private LlmQuotaStatus? _quota;
     private bool _gifted;
-    // answered on the gift
     private string? _giftedId;
     private string? _trouble;
     private string? _note;
@@ -264,7 +258,6 @@
 
     private NooseiConversationRow? Current => _conversationId is null ? null : _conversations.FirstOrDefault(c => c.Id == _conversationId);
 
-    // nothing is said before the rights are known
     private string? Closed => _user is null ? null : FibiWords.Closed(_mayAsk, Chat.IsConfigured, _quota);
 
     private string? Hint => Closed is not null ? (_messages.Count > 0 ? "FIBI kann sich irren, prüf die Quellen." : null)
@@ -272,13 +265,11 @@
         : _isPartner ? "FIBI beantwortet hier nur Rechtsfragen und kann sich irren."
         : "FIBI kann sich irren, prüf die Quellen. Mit @ nennst du eine Akte.";
 
-    // the work, the records behind the last answer, else the writing
     private Scene Picture => _busy ? SearchScenes.Working(FibiWords.Phase(_steps[^1], _elapsed - _stepAt), _elapsed / Beat, FibiWords.Read(_steps))
         : _messages.LastOrDefault() is { FromUser: false, Sources.Count: > 1 } last
             ? Scenes.Web(last.Sources.Take(RecordEntries.DrawnLimit).Select(s => (s.Name, SearchNavigation.For(s.Type, s.Id))).ToList(), -1)
             : Scenes.Figure("schrift");
 
-    // every line of the page has a place of its own
     private IEnumerable<(NooseiChatMessage Message, int From)> Placed()
     {
         var from = 0;
@@ -363,7 +354,6 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
             _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _talk);
-            // gone while the import ran
             if (_gone)
             {
                 await ReleaseAsync();
@@ -371,12 +361,11 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            /* the browser keeps the place on its own */
+            /* browser keeps place */
         }
     }
 
-    /// <summary>Without this the counter and the block only appear after the first answer — which is exactly
-    /// the request an agent with an exhausted quota is not allowed to send.</summary>
+    /// <summary>Before the first answer, else a used-up quota would only show after a refused question.</summary>
     private async Task ReloadQuotaAsync()
     {
         if (_user?.GetAgentId() is not { Length: > 0 } agentId)
@@ -405,7 +394,6 @@
         }
     }
 
-    // the answers of an open conversation keep their heads
     private async Task LoadHeadsAsync()
     {
         if (_isPartner || _user is null)
@@ -432,8 +420,7 @@
         }
     }
 
-    /// <summary>Fills the field instead of sending. A suggestion is a shortcut to a question, not a decision to spend
-    /// quota — the same reason a question carried in from the command palette is only ever pre-filled.</summary>
+    /// <summary>Prefills the input with a suggested question and never spends quota by itself.</summary>
     private async Task SuggestAsync(string question)
     {
         _input = question;
@@ -548,13 +535,11 @@
             return Task.CompletedTask;
         }
         var question = _input!.Trim();
-        // an unanswered question before it was never stored
         _messages.Add(NooseiChatMessage.FromAgent(question));
         _input = string.Empty;
         return AskAsync(question, _user);
     }
 
-    // the question stands already
     private Task RetryAsync()
         => _unanswered is { } question && !_busy && Closed is null && _user is not null ? AskAsync(question, _user) : Task.CompletedTask;
 
@@ -566,7 +551,7 @@
         _steps.Clear();
         _steps.Add("FIBI arbeitet …");
 
-        // every step is kept: the trace is what a 60-second answer has to show instead of a bare spinner
+        // trace while waiting
         var progress = new Progress<string>(step =>
         {
             if (_steps.Count == 0 || !string.Equals(_steps[^1], step, StringComparison.Ordinal))
@@ -589,7 +574,7 @@
             _giftedId = turn.Gifted ? turn.Answer.Id : null;
             if (turn.ScopeChanged)
             {
-                // else FIBI seems to have forgotten
+                // explains the reset
                 _note = "Deine Rechte haben sich geändert. Was FIBI in dieser Unterhaltung vorher gelesen hatte, zählt nicht mehr, sie liest neu.";
             }
             await LoadHeadsAsync();

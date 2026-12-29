@@ -1,4 +1,3 @@
-@* Every agent's weekly limits. Leadership and read-only supervision only. *@
 @using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Navigation.Shell
 @inject IFoodLimitService Limits
@@ -29,7 +28,7 @@ else
     private IReadOnlyList<FoodLimitStatus>? _rows;
     private bool _mayManage;
 
-    // read-only supervision reads this page but must not get controls that always fail
+    // supervision can't write
     private EventCallback<string> Adjust => _mayManage ? EventCallback.Factory.Create<string>(this, AdjustAsync) : default;
 
     protected override async Task OnInitializedAsync()

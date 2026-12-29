@@ -1,4 +1,3 @@
-@* One piece of evidence with its pictures. *@
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -75,7 +74,6 @@
     private static IReadOnlyList<(string Key, string Label)> Statuses
         => InvestigationDisplay.EvidenceStatuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
 
-    // the stored entry, once the first save went through
     private string? _id;
     private string _name = string.Empty;
     private string _description = string.Empty;
@@ -126,7 +124,7 @@
 
     private void PickPhotos(IReadOnlyList<IBrowserFile> files)
     {
-        // checked here as well as in the service, so a wrong file is named before anything is saved
+        // fail before saving
         foreach (var file in files)
         {
             if (!Investigations.IsAllowedPhotoType(file.ContentType))
@@ -170,7 +168,6 @@
         {
             _id = await Investigations.SaveEvidenceAsync(Detail.Id, new InvestigationEvidenceInput(_id, _name, _description, _owner,
                 _officer.Length == 0 ? null : _officer, _status, secured?.Utc, secured?.HasTime ?? false), User);
-            // the entry stands; a picture that fails is named and the rest still go up
             foreach (var file in _pending)
             {
                 try

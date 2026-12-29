@@ -17,7 +17,6 @@ public static class RouteScenes
             return Scenes.Scenes.Figure("wagen");
         }
         var at = current < 0 || current >= stations.Count ? stations.Count - 1 : current;
-        // a long route shows the page holding the chosen station
         var start = at / RecordEntries.DrawnLimit * RecordEntries.DrawnLimit;
         var labels = stations.Skip(start).Take(RecordEntries.DrawnLimit)
             .Select((name, i) => new SceneLabel($"neben still {(i % 2 == 1 ? "u" : "o")}", Short(name)))

@@ -1,4 +1,3 @@
-@* How much each rank and agency may ask, what counts as conspicuous, and the house rule; only the AI owner changes it. *@
 @inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmQuotaConfigService Config
@@ -50,7 +49,7 @@
         "Die Tagesgrenze zählt vom Grundkontingent, nicht vom Übertrag. Eine Woche mit Übertrag soll länger reichen, nicht schneller ausgebbar sein. 0 % schaltet sie ab.",
     ];
 
-    // the exchange rate is a real price too: it turns every token figure on the page into money
+    // rate reveals money
     private static readonly IReadOnlyList<string> OwnerAbout = [.. About, "1.000 Token entsprechen einem Cent echter API-Kosten."];
 
     private LlmQuotaConfig? _config;
@@ -58,8 +57,7 @@
     private string _kind = "ausreisser";
     private bool _mayEdit;
 
-    /// <summary>Real money is the AI owner's alone, they pay the bill. Leadership and other admins run the
-    /// quota in tokens, which is the unit every other surface of the site uses anyway.</summary>
+    /// <summary>Only the AI owner sees real money, everyone else counts in tokens.</summary>
     private bool _maySeeCost;
 
     protected override string State => _config is null ? string.Empty : Shape(_config, _addendum);
@@ -81,9 +79,9 @@
 
     protected override async Task ReadAsync()
     {
-        // never the cache here: the editor must show what is actually stored
+        // never from cache
         _config = await Config.GetEditableAsync();
-        // every row exists before the first look, so looking changes nothing
+        // looking stays clean
         foreach (var rank in RankDisplay.All)
         {
             Rules(rank);

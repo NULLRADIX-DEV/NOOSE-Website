@@ -32,8 +32,6 @@ else if (_eval is not null)
     <div class="taten">
         @if (Assignment.GradedAt is null && Verlaengerbar)
         {
-            @* additive and in the applicant's favour, so no confirmation; fixed steps beat a free field
-               that invites a typo'd 100 *@
             <MoreMenu Title="Zeit verlängern">
                 <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(5)">5 Minuten</button>
                 <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(10)">10 Minuten</button>

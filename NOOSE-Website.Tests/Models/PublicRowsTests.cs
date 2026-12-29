@@ -21,7 +21,6 @@ public sealed class PublicRowsTests
         Assert.StartsWith("bis ", row.Meta);
         Assert.Equal("Fahndung, Gefahr hoch, alias Kastanie", row.Sub);
         Assert.Equal("Bewaffnet, Fluchtgefahr", row.More);
-        // the colour of a warning stays inside
         Assert.DoesNotContain("rot", row.Scene!.ToAttribute());
     }
 

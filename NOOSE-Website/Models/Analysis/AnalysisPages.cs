@@ -4,7 +4,7 @@ using NOOSE_Website.Navigation.Shell;
 
 namespace NOOSE_Website.Models.Analysis;
 
-/// <summary>The sibling pages of the statistics and of the evidence log; the guards stay in <see cref="SectionPolicies"/>.</summary>
+/// <summary>Sibling pages of statistics and evidence log; the guards stay in SectionPolicies.</summary>
 public static class AnalysisPages
 {
     public const string Statistics = "/statistik";

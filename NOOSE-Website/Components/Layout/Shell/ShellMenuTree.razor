@@ -1,4 +1,3 @@
-@* The phone menu: the same entries as both header rows, folded into one tree. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Navigation.Shell
@@ -66,14 +65,11 @@
     /// <summary>Asks the layout to close the menu.</summary>
     [Parameter] public EventCallback OnClose { get; set; }
 
-    // the personal area sits in the account menu
     private NavArea[] Areas => Viewer.PartnerEntries.Count > 0 ? [NavArea.Partner] : NavAreaCatalog.Areas;
 
-    // fixed, like row one
     private IEnumerable<NavEntry> Fixed
         => NavAreaCatalog.ListedEntries(NavArea.Primary).Where(e => e.Section == NavSection.Primary || Viewer.Allowed(e));
 
-    // as the header counts an area
     private int Sum(IEnumerable<NavEntry> entries) => entries.Sum(e => Badges.Count(e, Viewer.Allowed));
 
     private NavEntry? Page => Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri));
@@ -89,7 +85,6 @@
         }
     };
 
-    // bundle members and the current page's sections fold below their entry
     private RenderFragment Entry(NavEntry entry) => __builder =>
     {
         var page = Page;

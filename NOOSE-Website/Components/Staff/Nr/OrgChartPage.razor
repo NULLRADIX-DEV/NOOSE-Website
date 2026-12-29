@@ -1,4 +1,3 @@
-@* Who leads whom, a tree over the whole stage: pointing at a name lights the line up to the top, a click on a part opens it. *@
 @using NOOSE_Website.Models.OrgChart
 @using NOOSE_Website.Navigation.Shell
 @inject IOrgChartService OrgChartService
@@ -47,7 +46,7 @@ else
                 </ul>
             </div>
         }
-        @* the same tree as text: the stage draws it, phones unfold it, keys and screen readers walk it *@
+        @* keyboard and readers *@
         <div class="hausbaum">
             @foreach (var part in _looks.Where(l => l.Unit >= 0))
             {
@@ -89,7 +88,6 @@ else
     private OrgChartData? _data;
     private IReadOnlyList<OrgLook> _looks = [];
     private string _stock = string.Empty;
-    // by place of the part
     private IReadOnlyList<int> _depths = [];
     private IReadOnlyList<string> _seats = [];
     private string? _part;

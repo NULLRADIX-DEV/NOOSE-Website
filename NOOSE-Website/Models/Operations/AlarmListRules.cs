@@ -5,7 +5,6 @@ namespace NOOSE_Website.Models.Operations;
 /// <summary>Which alarms the list shows, in which order, and what their rows count.</summary>
 public static class AlarmListRules
 {
-    // names a hint line has room for
     private const int NameLimit = 5;
 
     /// <summary>An alarm still open; an open ping waits for its date instead.</summary>

@@ -18,7 +18,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>The handbook lists chapters and articles beside every page of it; only its editors see withdrawn ones.</summary>
+/// <summary>Handbook pages list chapters and articles; only editors see withdrawn ones.</summary>
 public sealed class HandbookPagesTests
 {
     private static readonly ClaimsPrincipal Agent = ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.SpecialAgent).Build();
@@ -51,7 +51,7 @@ public sealed class HandbookPagesTests
             Context.Services.AddSingleton(Substitute.For<IDialogService>());
             Context.Services.AddSingleton(Substitute.For<ISnackbar>());
             Context.AddAuthorization().SetAuthorized("me").SetPolicies(policies);
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
             Handbook.GetChaptersAsync(Arg.Any<CancellationToken>()).Returns(_ => [.. Chapters]);
             Handbook.GetGlossaryAsync(Arg.Any<CancellationToken>()).Returns(_ => [Term]);

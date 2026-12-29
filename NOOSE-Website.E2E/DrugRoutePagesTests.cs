@@ -95,7 +95,7 @@ public sealed class DrugRoutePagesTests(E2EFixture fixture)
 
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "vorgang");
         Directory.CreateDirectory(folder);

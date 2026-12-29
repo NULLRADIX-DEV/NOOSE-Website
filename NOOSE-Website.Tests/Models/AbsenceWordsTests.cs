@@ -64,7 +64,7 @@ public sealed class AbsenceWordsTests
         Assert.DoesNotContain("Reha", scene, StringComparison.Ordinal);
         Assert.Equal("fehlband", strip.GetProperty("bild").GetString());
         Assert.Equal("""[["Luchs",0,17]]""", strip.GetProperty("reihen").GetRawText());
-        // the first of December 2026 is a Tuesday
+        // 1.12.2026 is Tuesday
         Assert.Equal((31, 1, 14), (strip.GetProperty("tage").GetInt32(), strip.GetProperty("start").GetInt32(), strip.GetProperty("heute").GetInt32()));
     }
 
@@ -79,8 +79,6 @@ public sealed class AbsenceWordsTests
         Assert.Equal(words is null, said is null);
         Assert.Contains(words ?? string.Empty, said ?? string.Empty, StringComparison.Ordinal);
     }
-
-    // ---------- the drawings of money and gaps ----------
 
     private static string Script(string name, [CallerFilePath] string here = "")
         => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", "wwwroot", "nr", name));

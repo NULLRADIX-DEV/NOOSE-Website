@@ -4,10 +4,9 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Models.Graph;
 
 /// <summary>A net ready to be drawn: its records with the busiest first, their threads and their places.</summary>
-/// <remarks>Only what the service returned for this viewer goes in, so nothing else reaches page, picture or export.</remarks>
+/// <remarks>Holds only what the service returned for this viewer, export included.</remarks>
 public sealed class GraphPicture
 {
-    // bits the script reads
     private const int Critical = 1;
     private const int Rimmed = 2;
     private const int Key = 4;
@@ -127,7 +126,6 @@ public sealed class GraphPicture
                 .Select(e => new object[] { place[e.Source], place[e.Target], (int)e.Kind, e.Automatic ? 1 : 0, e.Label ?? string.Empty }),
             weg = IsPath,
             gruppen = _groups,
-            // record in the middle of each island
             inseln = _ground.Centres.Select(id => place[id]),
         });
     }

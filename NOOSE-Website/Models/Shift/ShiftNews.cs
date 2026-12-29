@@ -26,7 +26,6 @@ public static class ShiftNews
     /// <summary>Followed records, unread changes first.</summary>
     public static List<WatchedRecord> Watched(IReadOnlyList<FollowedRecord> followed, IReadOnlyList<Notification> changes)
     {
-        // one notice per record
         var byHref = changes
             .Where(n => !string.IsNullOrWhiteSpace(n.Href))
             .GroupBy(n => n.Href!, StringComparer.OrdinalIgnoreCase)
@@ -88,7 +87,7 @@ public static class ShiftNews
     /// <param name="now">Local, like the entries.</param>
     public static List<ShiftLine> Today(IReadOnlyList<CalendarEntry> entries, DateTime now)
         => entries.Where(e => !e.Obsolete && e.Source is CalendarSource.Appointment or CalendarSource.Meeting or CalendarSource.Absence)
-            // the service counts the next midnight in
+            // drops next midnight
             .Where(e => e.StartLocal < now.Date.AddDays(1) && (e.EndLocal ?? e.StartLocal) >= now.Date)
             .OrderBy(e => e.WholeDay || e.StartLocal.Date < now.Date)
             .ThenBy(e => e.StartLocal)

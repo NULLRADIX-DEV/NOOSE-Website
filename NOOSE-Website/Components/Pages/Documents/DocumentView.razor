@@ -1,4 +1,3 @@
-@* A document read like a sheet: its text beside the stage, its headings in the side list, everything about it on pages of its own. *@
 @page "/dokumente/{Id}"
 @using NOOSE_Website.Models.Library
 @using NOOSE_Website.Models.Organisations
@@ -51,7 +50,6 @@ else if (Active.Slug == DocumentRules.Brief)
 }
 else if (Active.Slug == DocumentRules.Readers)
 {
-    @* creator, taskforce lead or leadership: the service decides *@
     <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question" Scene="@Scenes.Figure("auge")">
         <DocumentAccessList DocumentId="@_document.Id" />
     </SectionPage>
@@ -61,7 +59,6 @@ else
     var original = _document.ImportedHtml;
     @if (original is not null)
     {
-        @* a page of its own size needs the width of the stage *@
         <WideClaim />
     }
     <section class="kapitel seite schriftstueck @(original is null ? null : "original")" data-k="0" data-szene="@(original is null ? Sheet.ToAttribute() : null)">
@@ -105,13 +102,12 @@ else
             }
             else if (original is null)
             {
-                @* the sheet on the stage takes its words from here *@
                 <div data-mitlesen><RichHtml Html="@_document.ContentHtml" /></div>
             }
         </article>
         @if (original is not null)
         {
-            @* outside the article: its styles must not reach into the original *@
+            @* styles would bleed *@
             <ImportedDocument Html="@original" />
         }
     </section>
@@ -135,7 +131,6 @@ else
     private List<Tag> _tags = [];
     private IReadOnlyList<(string Id, string Name)> _headings = [];
 
-    // nothing about a document that is not there
     private IReadOnlyList<SectionLink> Links => _document is null
         ? [new(OrgSections.List, "Alle Dokumente", string.Empty, string.Empty, DocumentRules.Address)]
         : DocumentRules.Sections(Id, _isPartner, _canManageAccess);
@@ -154,7 +149,6 @@ else
 
     private Scene Sheet => Scenes.Follow(Kind, _document!.Title, Changed);
 
-    // beside pages without the text
     private Scene Still => Scenes.Paper(Kind, _document!.Title, Changed, RecordEntries.Plain(_document.ContentHtml), true, null);
 
     protected override async Task OnParametersSetAsync()

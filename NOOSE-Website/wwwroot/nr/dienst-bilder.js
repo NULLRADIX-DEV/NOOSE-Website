@@ -1,4 +1,3 @@
-// The pictures of the duty pages: a day with its clock and a table with its seats. A point is [x, y, brightness, size].
 const TAU = Math.PI * 2;
 const GOLD = 2.399963;
 const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -11,10 +10,9 @@ const circle = (x, y, radius, count, light, size = 1.5) => Array.from({ length: 
     return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, light, size];
 });
 
-/* ---------- a day: its number in the middle, the hour on the ring ---------- */
+/* ---------- a day ---------- */
 const ROOM = 220;
 const written = new Map();
-// spots inside the number, from -1 to 1
 function digits(text) {
     const ready = document.fonts.check(`800 ${ROOM}px "Roboto Flex"`, text);
     const known = written.get(text);
@@ -34,9 +32,8 @@ function digits(text) {
     return spots;
 }
 
-// minute: since midnight, below zero for a whole day
+// negative: whole day
 export function tagblatt({ tag, minute, monat, zeit }) {
-    // a low stage keeps room for the hour below the ring
     const middle = h => h * (h < 420 ? 0.4 : 0.47);
     const radius = (w, h) => Math.min(w * 0.38, h * (h < 420 ? 0.27 : 0.36));
     const hour = minute < 0 ? -1 : minute / 60 % 12;
@@ -47,13 +44,11 @@ export function tagblatt({ tag, minute, monat, zeit }) {
             const [cx, cy, r] = [w / 2, middle(h), radius(w, h)];
             const out = digits(String(tag)).map(([x, y], i) =>
                 [cx + x * r * 0.9 + (noise(i) - 0.5) * 2.2, cy + y * r * 0.9 + (noise(i + 9000) - 0.5) * 2.2, 0.62 + 0.38 * noise(i + 400), 1.7]);
-            // a whole day closes the ring
             if (hour < 0) return [...out, ...circle(cx, cy, r, 900, 0.7), ...circle(cx, cy, r + 5, 500, 0.35)];
             for (let k = 0; k < 12; k++) {
                 const [x, y] = [cx + Math.cos(at(k)) * r, cy + Math.sin(at(k)) * r];
                 out.push(...disc(x, y, k % 3 ? 3 : 5, k % 3 ? 14 : 30, 0.45));
             }
-            // the way from twelve to the hour
             const steps = Math.round(560 * hour / 12);
             for (let i = 0; i < steps; i++) {
                 const angle = at(hour * i / steps);
@@ -66,8 +61,7 @@ export function tagblatt({ tag, minute, monat, zeit }) {
     }, 'tagblatt', [{ side: 'u wert gross', value: zeit, text: monat }]];
 }
 
-/* ---------- a table: every seat is one agent ---------- */
-// plaetze: 0 expected, 1 there, 2 signed off, 3 missing
+/* ---------- a table ---------- */
 export function runde({ plaetze, current = -1 }) {
     const FULL = 26;
     const rings = Math.max(1, Math.ceil(plaetze.length / FULL));

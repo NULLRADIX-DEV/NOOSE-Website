@@ -87,7 +87,6 @@ public static class OperationSections
         {
             AllOperations => "/operationen",
             Overview => record,
-            // the editor has its own page
             Edit => $"{record}/bearbeiten",
             _ => $"{record}?tab={section.Slug}",
         };

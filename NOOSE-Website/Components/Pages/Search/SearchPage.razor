@@ -26,7 +26,7 @@
 
 <section class="kapitel seite suchseite @(_searched || _load ? null : "leerlauf")" data-k="0" data-szene="@Picture.ToAttribute()" aria-busy="@(_load ? "true" : null)">
     <h1 class="mittel">Was suchst du?</h1>
-    @* a plain form: Enter works before the circuit does *@
+    @* works pre-circuit *@
     <form class="suche" method="get" action="/suche" role="search" @onsubmit="NewSearchAsync" @onsubmit:preventDefault>
         <label class="visually-hidden" for="suchfeld">Suchbegriff</label>
         <input class="feld" id="suchfeld" name="q" type="search" data-suchfeld autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
@@ -108,7 +108,6 @@
                 Written="Marked" Beside="@(_mayAct ? Pick : null)" NewTab="@(_picked.Count > 0)" />
 }
 
-@* outside the result: the picks survive a running search *@
 @if (_picked.Count > 0)
 {
     <SearchSelectionBar Picked="_picked.Values" OutsideResults="OutsideResults" User="_user" OnAll="PickAllShown" OnShownNone="PickShownNone"
@@ -157,7 +156,7 @@
     private HashSet<string> _newKeys = new(StringComparer.Ordinal);
     private (string Id, string Json)? _pendingSeen;
 
-    // picking: only for agents who may write, and never cleared by a new search
+    // survives new searches
     private bool _mayAct;
     private readonly Dictionary<string, SearchHit> _picked = new(StringComparer.Ordinal);
 
@@ -171,7 +170,6 @@
     protected override void OnInitialized()
     {
         _column = Shell?.UseColumn(ShellPageState.ListView);
-        // no start view before a linked search
         _text = QueryState.Read(Nav, "q") ?? string.Empty;
         _load = _text.Length > 0 || QueryState.Read(Nav, "gespeichert") is not null;
     }
@@ -191,7 +189,7 @@
         Nav.LocationChanged += OnLocationChanged;
     }
 
-    // the address counts once and on real navigations; replaceState raises no LocationChanged
+    // replaceState skips event
     protected override async Task OnParametersSetAsync()
     {
         if (_opened)
@@ -199,14 +197,13 @@
             return;
         }
         _opened = true;
-        // once, in the circuit
         if (RendererInfo.IsInteractive)
         {
             await OpenAddressAsync(Nav.Uri);
         }
     }
 
-    // a second click on the same notice changes no parameter, only the location
+    // parameters stay unchanged
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         if (!string.Equals(new Uri(e.Location).AbsolutePath.TrimEnd('/'), "/suche", StringComparison.OrdinalIgnoreCase))
@@ -266,7 +263,7 @@
         {
             await BeginAsync();
         }
-        // never while prerendering, and only once the hits are on screen: a mark cleared before that is never seen
+        // marks need showing
         if (_pendingSeen is not { } seen || _load || !_searched)
         {
             return;
@@ -281,7 +278,6 @@
         catch { /* best effort */ }
     }
 
-    // the field is what this page is for
     private async Task BeginAsync()
     {
         try
@@ -352,7 +348,6 @@
         return NewSearchAsync();
     }
 
-    // a switch answers at once where something is shown
     private Task TurnAsync(Action change)
     {
         change();
@@ -366,7 +361,6 @@
             return;
         }
         _tagSelection = picked;
-        // tags alone are a search too
         if (_searched || picked.Count > 0)
         {
             await NewSearchAsync();
@@ -439,7 +433,7 @@
             Logger.LogWarning(ex, "Globale Suche fehlgeschlagen.");
             _results = SearchResults.None;
             _searched = true;
-            // only own sentences reach the reader
+            // own messages only
             _failed = ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : "Vielleicht hat die Verbindung kurz gehakt.";
             // nothing was shown, so the new-marks stay for the next look
             _pendingSeen = null;
@@ -482,7 +476,6 @@
         try
         {
             var criteria = BuildCriteria();
-            // the rest belongs to the shown hits
             criteria.Text = _shownQuery;
             criteria.Categories = _results.Incomplete.ToList();
             _results = SearchLines.Completed(_results, await SearchService.SearchAsync(criteria, _user));
@@ -510,7 +503,6 @@
         return new ListPage<SearchLine>(page, _lines.Count);
     }
 
-    // hits without heads beat no hits
     private async Task HeadsAsync(IReadOnlyList<SearchLine> page, CancellationToken cancellationToken)
     {
         var ids = page.Select(l => l.PersonId).OfType<string>().Distinct().Where(id => !_people.ContainsKey(id)).ToList();
@@ -610,7 +602,6 @@
 
     private Task FacetAsync(string? category)
     {
-        // no re-query: the groups are already here
         _facet = category;
         Line();
         return UrlAsync();
@@ -630,7 +621,7 @@
 
     private async Task ApplyAsync(SavedSearch g)
     {
-        // a run may have added marks since the list loaded
+        // marks may grow
         await SavedLoadAsync();
         g = _saved.FirstOrDefault(s => s.Id == g.Id) ?? g;
         if (SavedSearchRules.Parse(g.SearchParameterJson) is not { } k)

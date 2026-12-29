@@ -1,4 +1,3 @@
-@* The side list of the net: whose surroundings, how far, which threads and which kinds of records. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation.Shell
 
@@ -35,7 +34,7 @@
 
     protected override void OnParametersSet()
     {
-        // publishing redraws the shell, so only on a change
+        // publishing redraws shell
         var state = $"{Around}|{Depth}|{Threads}|{string.Join(',', Kinds.Select(k => k.Type))}|{string.Join(',', Picked)}|{string.Join(',', Counts)}";
         if (state == _shown)
         {

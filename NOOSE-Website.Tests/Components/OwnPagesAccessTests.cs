@@ -60,7 +60,7 @@ public sealed class OwnPagesAccessTests
             Context.Services.AddSingleton(Substitute.For<ITextImageService>());
             Context.Services.AddSingleton(Substitute.For<ITextSnippetService>());
             Context.Services.AddSingleton(Substitute.For<IPlaceholderService>());
-            // closes the list of services
+            // locks service registration
             Context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         }
 
@@ -98,7 +98,6 @@ public sealed class OwnPagesAccessTests
         await using var stage = new Stage();
         stage.Disciplinary.GetAsync("d1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Proceeding(DisciplinaryStatus.Decided, false));
 
-        // an address with another part opens nothing either
         var page = stage.Open<DisciplinaryDetail>(Accused, "/administration/disziplinar/d1?tab=kommentare", ("Id", "d1"));
 
         page.WaitForAssertion(() => Assert.Equal("Marder", page.Find("h1").TextContent), Wait);

@@ -22,7 +22,7 @@
 
         @if (Completed)
         {
-            @* running out of time is a neutral fact: it must not read as a verdict the applicant may not learn *@
+            @* no verdict leak *@
             <section class="testfeld" role="status">
                 <h2>Abgegeben</h2>
                 <p class="kern">
@@ -35,7 +35,7 @@
         }
         else if (_test is null && _status is { StartedAt: null, TimeLimitMinutes: int limit })
         {
-            @* the start gate: the clock starts with the click, not with a curious tap from the status page *@
+            @* click starts clock *@
             <section class="testfeld">
                 <h2>Bereit zum Start</h2>
                 <FactGrid Facts="@([new FactView("Bearbeitungszeit", $"{limit} Minuten")])" />
@@ -48,8 +48,7 @@
         }
         else if (_test is null || _paper is null)
         {
-            @* not the start gate: a hand-in that did not go through, or the test was released again.
-               Offering to start would restate a state we do not actually know. *@
+            @* state unknown here *@
             <p class="lead" role="status">Dieser Test steht gerade nicht zur Bearbeitung offen. Bitte laden Sie die Seite neu oder sehen Sie in Ihrer Bewerbung nach.</p>
             <div class="taten"><a class="knopf zwei" href="/portal/status">Zurück</a></div>
         }
@@ -57,8 +56,7 @@
         {
             <p class="nur-druck">Der Fragebogen wird nicht gedruckt. Bitte beantworten Sie den Test online.</p>
 
-            @* rendered without a deadline too: this bar owns the autosave, and an unlimited attempt must
-               not silently lose its answers on a reload *@
+            @* owns the autosave *@
             <div class="pruefleiste">
                 <span class="zahl">@($"{_paper.Answered} von {_paper.Count} beantwortet")</span>
                 <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
@@ -71,7 +69,6 @@
             <TestQuestionList Paper="_paper" Watermark="@Watermark" Disabled="_expiring" ContainerId="@ContainerId"
                               Changed="StateHasChanged" Formal="true" />
 
-            @* a way back while the test is unfinished, or a half-answered test is a trap *@
             <div class="testschluss">
                 <span class="standwort" role="status">
                     <DotSign Kind="@(_paper.OpenRequired.Count == 0 ? DotSign.Sign.Check : DotSign.Sign.Open)" />
@@ -113,7 +110,6 @@
 
     private const string ContainerId = "noose-pruefung-bogen";
 
-    // holds the numbers above and the line below the questions as well
     private const string PageId = "bewerber-test";
     private IJSObjectReference? _module;
     private bool _guarded;
@@ -185,8 +181,7 @@
         _busy = false;
     }
 
-    // a snackbar, not a banner: a banner would still claim "less than 5 minutes" after HRB granted more,
-    // and the clock counting seconds already carries the state
+    // banner goes stale
     private void OnFiveMinutes()
         => Snackbar.Add("Noch 5 Minuten. Danach wird automatisch abgegeben.", Severity.Warning);
 
@@ -243,8 +238,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // deliberately NOT gated on firstRender: behind the start gate the questionnaire first appears on a
-        // later render, and gating on the first one left every timed test without its anti-copy guard
+        // not firstRender: gate
         if (_protectionTried || _module is not null || _test is null || _test.Completed)
         {
             return;

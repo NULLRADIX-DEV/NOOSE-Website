@@ -33,7 +33,6 @@
         _note = InitialNote;
     }
 
-    // the sheet shows a refusal and stays open
     private async Task<bool> SaveAsync()
     {
         await RelationService.UpdateAsync(RelationId, _type, _note, _user);

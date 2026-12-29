@@ -36,8 +36,6 @@ public sealed class TimelineServiceTests
     private static DateTime Utc(int day, int hour = 0)
         => new(2026, 3, day, hour, 0, 0, DateTimeKind.Utc);
 
-    // ---------- newest few ----------
-
     [Theory]
     [InlineData("lead")]
     [InlineData("junior")]
@@ -63,7 +61,7 @@ public sealed class TimelineServiceTests
                     EntityType = "Person", EntityId = "p1", Value = Classification.ReviewCase, Timestamp = Utc(day, 4),
                 });
             }
-            // made long ago, done last: must still come first
+            // must sort first
             db.Followups.Add(new Followup { EntityType = "Person", EntityId = "p1", DueAt = Utc(2), CreatedAt = Utc(1), Done = true, DoneAt = Utc(20) });
             db.SaveChanges();
         }
@@ -79,7 +77,7 @@ public sealed class TimelineServiceTests
         Assert.Equal(all.Take(5).Select(Key).ToList(), newest.Select(Key).ToList());
     }
 
-    // ---------- visibility gate ----------
+    // visibility gate
 
     [Fact]
     public async Task GetTimelineAsync_NonexistentRecord_ReturnsEmpty()

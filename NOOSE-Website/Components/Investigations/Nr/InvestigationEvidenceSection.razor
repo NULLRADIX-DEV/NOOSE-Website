@@ -1,4 +1,3 @@
-@* "Beweismittel": numbered items with owner, securing officer, status, date and pictures. *@
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -65,7 +64,7 @@
 
     private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Evidence);
 
-    // one batch per loaded detail; a reload hands in a new instance
+    // once per detail
     protected override async Task OnParametersSetAsync()
     {
         _entries = InvestigationEntries.Evidence(Detail).Select(e => e with { Href = null }).ToList();
@@ -77,7 +76,6 @@
         _resolved = await InvestigationTexts.ResolveAsync(MentionService, User, Detail.Evidence.Select(e => e.Description));
     }
 
-    // one running index over pieces and their pictures
     private int From(int at) => Detail.Evidence.Count + Detail.Evidence.Take(at).Sum(e => e.PhotoList.Count);
 
     private static RenderFragment Pictures(InvestigationEvidenceView piece, int from) => __builder =>
@@ -106,7 +104,7 @@
     private async Task EditAsync(InvestigationEvidenceView? piece)
     {
         await InvestigationEvidenceSheet.ShowAsync(DialogService, Detail, User, piece);
-        // pictures may have gone even where the sheet was cancelled
+        // even after cancel
         await Changed.InvokeAsync();
     }
 

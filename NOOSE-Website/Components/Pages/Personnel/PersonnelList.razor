@@ -108,11 +108,10 @@ else
         }
     }
 
-    // a move or a dismissal changes more than one page
     private async Task LoadAsync()
     {
         var user = _user!;
-        // the same accounts the global search over personnel files answers with
+        // matches global search
         _agents = (await AgentService.GetAllAsync()).Where(AgentSelection.HasPersonnelFile).ToList();
         Count(user);
         if (StaffPages.Offered(StaffPages.Inactive, user))
@@ -132,7 +131,6 @@ else
         }
     }
 
-    // only for the pages this viewer gets
     private void Count(ClaimsPrincipal user)
     {
         var agents = _agents ?? [];

@@ -69,7 +69,6 @@ public sealed class ChronicleKind(IGlobalChronikService chronicle, ClaimsPrincip
             {
                 await ReadAsync(filter, request.Search, _cursor, cancellationToken);
             }
-            // while older days wait, the period's own figure where it fits these rows
             var known = filter.Span is null && string.IsNullOrWhiteSpace(request.Search) ? _density.Total : 0;
             return new ListPage<ChronicleRow>(_rows.Skip(request.Skip).Take(size).ToList(), _more ? Math.Max(known, _rows.Count + 1) : _rows.Count);
         }
@@ -84,13 +83,12 @@ public sealed class ChronicleKind(IGlobalChronikService chronicle, ClaimsPrincip
         var readAt = DateTime.UtcNow;
         var (first, last) = filter.Period(DateTime.Now);
         var windowFrom = Utc(first);
-        // up to now, where the period ends today
         var windowTo = filter.From is null ? readAt.AddMinutes(1) : Utc(last.AddDays(1));
         _rows.Clear();
         _keys.Clear();
         (_cursor, _more) = (null, false);
 
-        // the drawing keeps the whole period and knows no search
+        // search not counted
         var counted = filter with { Span = null };
         if (_counted != counted)
         {
@@ -109,7 +107,7 @@ public sealed class ChronicleKind(IGlobalChronikService chronicle, ClaimsPrincip
         foreach (var e in result.Events.OrderByDescending(e => e.Timestamp))
         {
             var key = $"{e.Timestamp.Ticks}:{e.EntityType}:{e.EntityId}:{e.Category}";
-            // the same moment may hold several
+            // timestamps collide
             for (var i = 2; !_keys.Add(key); i++)
             {
                 key = $"{e.Timestamp.Ticks}:{e.EntityType}:{e.EntityId}:{e.Category}:{i}";

@@ -11,7 +11,6 @@ public sealed class FluidTests(E2EFixture fixture)
 
     private const string Account = ".kopf-rechts summary[aria-label^='Profilmenü']";
 
-    // the customizer button sits in the account menu
     private static async Task<ILocator> OpenerAsync(IPage page)
     {
         await page.Locator(Account).ClickAsync();

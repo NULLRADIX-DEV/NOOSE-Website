@@ -51,7 +51,6 @@ public sealed class WaitingDeskTests
         Assert.Equal(1, WaitingDesk.Place(items, "konto-b"));
         var left = WaitingDesk.Build(stock with { Accounts = [stock.Accounts[0], stock.Accounts[2]] }, Director, Now);
         Assert.Equal("c", left[WaitingDesk.Place(left, "konto-b", 1)].Name);
-        // the last one was decided
         Assert.Equal(1, WaitingDesk.Place(left, "konto-weg", 5));
         Assert.Equal(0, WaitingDesk.Place([], "konto-weg", 5));
         Assert.Equal(0, WaitingDesk.Place(left, "unsinn"));
@@ -137,7 +136,6 @@ public sealed class WaitingDeskTests
         draft.Rank = Rank.SpecialAgent;
         Assert.NotNull(draft.Missing(mayAssignDepartment: true, anyRank: true));
         Assert.NotNull(draft.Missing(mayAssignDepartment: true, anyRank: false));
-        // who may not assign one is not asked for it
         Assert.Null(draft.Missing(mayAssignDepartment: false, anyRank: true));
         draft.Partner = PartnerAgency.LSPD;
         Assert.NotNull(draft.Missing(mayAssignDepartment: true, anyRank: true));

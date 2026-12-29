@@ -1,5 +1,3 @@
-@* One paragraph in the flow of its section: heading, who it is for, the wording and what one can do with it. *@
-
 <section class="kapitel vorschrift" id="@RegulationPages.Anchor(Row.Id)" tabindex="-1" data-k="@Number" data-szene="@Scene.ToAttribute()">
     <h2 class="dvo-suchbar">@Row.Heading</h2>
     @if (Row.MustAcknowledge || Row.Audience != RegulationAudience.Bureau)
@@ -16,7 +14,7 @@
     {
         <p class="lead ende">Aufgehoben@(Row.RepealedAt is { } at ? $" am {MonthWords.Local(at):dd.MM.yyyy}" : null)@(string.IsNullOrWhiteSpace(Row.RepealReason) ? "." : $": {Row.RepealReason}")</p>
     }
-    @* dvo-suchbar: the only text the search reads, so the only text it highlights *@
+    @* only searched text *@
     <div class="lesen dvo-suchbar"><RichHtml Html="@Row.ShownHtml" User="User" Glossary="false" /></div>
     <div class="taten">
         @if (Row.MustAcknowledge)

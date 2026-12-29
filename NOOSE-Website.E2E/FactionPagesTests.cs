@@ -45,10 +45,9 @@ public sealed class FactionPagesTests(E2EFixture fixture)
     private static Task GoToAsync(IPage page, string address)
         => page.EvaluateAsync("address => window.Blazor.navigateTo(address)", address);
 
-    // pictures for the comparison with the mockup
     private static async Task KeepAsync(IPage page, string name)
     {
-        // the figure needs a moment to gather
+        // particles gather first
         await page.WaitForTimeoutAsync(1500);
         var folder = Path.Combine(E2EFixture.ArtifactsDirectory, "organisation");
         Directory.CreateDirectory(folder);

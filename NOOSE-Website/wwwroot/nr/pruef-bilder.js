@@ -1,4 +1,3 @@
-// The picture of the radio plan: the dial. A point is [x, y, brightness, size].
 import { mix } from './linien.js';
 
 const GOLD = 2.399963;
@@ -11,7 +10,7 @@ const line = ([ax, ay], [bx, by], count, light, size = 1.4) => Array.from({ leng
     return [mix(ax, bx, f), mix(ay, by, f), light, size];
 });
 
-/* ---------- the dial: a mark per frequency, the needle on one, waves around it ---------- */
+/* ---------- the dial ---------- */
 export function skala({ marken, stelle, wert, name }) {
     const FROM = Math.PI * 0.8;
     const SPAN = Math.PI * 1.4;
@@ -27,7 +26,6 @@ export function skala({ marken, stelle, wert, name }) {
         punkte(w, h, t = 0) {
             const f = form(w, h);
             const out = [];
-            // the ring with its fine steps
             for (let i = 0; i <= 420; i++) out.push([...at(f, angle(i / 420 * 1000), f.r), 0.42, 1.5]);
             for (let i = 0; i <= 50; i++) out.push(...line(at(f, angle(i * 20), f.r - (i % 5 ? 6 : 12)), at(f, angle(i * 20), f.r), i % 5 ? 4 : 8, 0.3, 1.3));
             for (const mark of marken) {
@@ -37,7 +35,6 @@ export function skala({ marken, stelle, wert, name }) {
             if (stelle < 0) return out;
             const a = angle(stelle);
             out.push(...line(at(f, a, f.r * 0.58), at(f, a, f.r - 4), 150, 1, 1.9), ...disc(...at(f, a, f.r - 4), 7, 90, 1, 1.8));
-            // waves leave the needle along the ring
             for (let k = 0; k < 4; k++) {
                 const far = (t * 0.22 + k / 4) % 1;
                 const wide = 0.12 + far * 0.5;

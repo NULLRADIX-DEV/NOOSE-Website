@@ -185,7 +185,6 @@ else
         .Select(c => (c.ToString(), ClassificationDisplay.Name(c)))
         .ToList();
 
-    // date and time edit one value; picking a date keeps the time, clearing it clears both
     private DateTime? StartDate
     {
         get => _input?.Start?.Date;
@@ -215,7 +214,7 @@ else
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
         var types = await Suggestions.GetAsync(SuggestionType.OperationType);
-        // the kinds the activity reports used, so a deployment keeps its familiar name
+        // keeps familiar names
         var kinds = await Suggestions.GetActivityKindsAsync();
         _types = OperationTypeSuggestions.Merge(types, kinds.Select(k => k.Value));
     }
@@ -261,14 +260,12 @@ else
         _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, input.SecrecyLevel.GetValueOrDefault(), _user);
         _loaded = OperationInput.From(o);
         _loaded.SapAgentIds = _clearance.StoredIds;
-        // the open page is listed even for who only reads
         _links = OperationSections.For(new OperationSectionContext(o.Id, o.Title, MayWrite: true));
         _scene = OperationScenes.For(o.Type);
         _input = input;
         Show();
     }
 
-    // last step of a load, nothing awaits after it
     private void Show()
     {
         _load = false;
@@ -287,7 +284,7 @@ else
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
-            /* the words stay without focus */
+            /* works without focus */
         }
     }
 

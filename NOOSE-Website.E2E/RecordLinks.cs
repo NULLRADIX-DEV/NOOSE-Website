@@ -8,7 +8,6 @@ public static class RecordLinks
     /// <summary>The page of the shell the tests empty and fill with their own elements.</summary>
     public const string PlainPage = "/leitung";
 
-    // the stage counts chapters and scenes, seen or not
     private const string EmptyScript = """
         () => {
           const main = document.getElementById('inhalt');
@@ -25,7 +24,7 @@ public static class RecordLinks
         await page.WaitForTimeoutAsync(1500);
     }
 
-    /// <summary>Opens a live page of the shell and takes its own content away; every rebuilt page has scenes and lists of its own.</summary>
+    /// <summary>Opens a live page of the shell and removes its own content.</summary>
     public static async Task OpenEmptyAsync(IPage page)
     {
         await OpenAsync(page, PlainPage);
@@ -33,10 +32,7 @@ public static class RecordLinks
     }
 
     /// <summary>Waits until the address is the wanted one.</summary>
-    /// <remarks>
-    /// Not <c>WaitForURLAsync</c>: it compares the address first and listens for changes afterwards, so a replaceState
-    /// that lands in between is never seen and the wait runs into its timeout.
-    /// </remarks>
+    /// <remarks>WaitForURLAsync misses a replaceState right after its first look and times out.</remarks>
     public static async Task AddressAsync(IPage page, Func<string, bool> wanted, int timeout = 15_000)
     {
         var until = Environment.TickCount64 + timeout;
@@ -50,8 +46,7 @@ public static class RecordLinks
         }
     }
 
-    // Clickable things in the page content that are no link or control: table rows and cards/list items with an
-    // @onclick (cursor:pointer). Marked with data-e2e-candidate so the test can click them one by one.
+    // clickable non-controls
     private const string MarkCandidatesScript = """
         () => {
           const root = document.querySelector('#inhalt, .mud-main-content') || document.body;
@@ -81,7 +76,7 @@ public static class RecordLinks
         for (var attempt = 0; attempt < 10; attempt++)
         {
             var hrefs = await page.EvaluateAsync<string[]>(
-                // content only, the shell links records too
+                // skip shell links
                 "() => [...(document.querySelector('#inhalt') || document).querySelectorAll('a[href]')].map(a => a.pathname)");
             var hit = hrefs.FirstOrDefault(h => RouteCatalog.IsDetailPath(h, prefix));
             if (hit is not null)

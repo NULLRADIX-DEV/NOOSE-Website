@@ -1,4 +1,3 @@
-@* Who is missing: a sentence for today, the gaps of a month beside its days. Every agent of the house, never a reason. *@
 @using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Navigation.Shell
@@ -70,7 +69,6 @@
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    // this month and everything after it
     private IReadOnlyList<AbsenceRow>? _base;
     private IReadOnlyList<AbsenceRow>? _rows;
     private DateOnly _month;
@@ -94,7 +92,6 @@
         _rows = await OfAsync(_month);
     }
 
-    // only a past month needs a question of its own
     private async Task<IReadOnlyList<AbsenceRow>> OfAsync(DateOnly month)
         => month >= First(Today) ? _base ?? [] : await AbsenceService.GetListAsync(User, AbsenceViewScope.Team, month, month.AddMonths(1).AddDays(-1));
 
@@ -134,7 +131,7 @@
         }
     }
 
-    // the note of a colleague stays with the leadership page
+    // notes stay private
     private async Task EditAsync(AbsenceRow row)
     {
         if (await AbsenceChanges.EditAsync(DialogService, AbsenceService, Snackbar, User, row, showReason: row.AgentId == User.GetAgentId()))

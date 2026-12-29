@@ -1,4 +1,4 @@
-// shell behaviour that needs no circuit
+// needs no circuit
 (function () {
     'use strict';
 
@@ -12,11 +12,10 @@
         }
     }
 
-    // shared with the particle clock
+    // clock shares it
     var seconds = false;
     try { seconds = localStorage.getItem('uhr-sekunden') === 'ja'; } catch (e) { /* ignore */ }
 
-    // plain digits while the particle clock is off
     function tick() {
         var clock = document.getElementById('uhr');
         if (!clock || document.hidden || clock.hasAttribute('data-partikel')) { return; }
@@ -31,7 +30,7 @@
             + ' Uhr, Sekunden ' + (seconds ? 'ausblenden' : 'einblenden'));
     }
 
-    // the circuit swaps the prerendered nodes
+    // circuit swaps nodes
     function adopt() {
         queued = false;
         var next = document.getElementById('kopf');
@@ -81,7 +80,6 @@
             side(false);
         }
 
-        // the opened row too
         var nav = document.getElementById('nav');
         if (nav && nav.hasAttribute('data-offen') && !nav.contains(target)) {
             nav.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -101,7 +99,6 @@
             return;
         }
 
-        // arrows walk the header rows
         var line = target.closest('.navzeile');
         if (!line) { return; }
         var across = { ArrowRight: 1, ArrowLeft: -1 }[event.key];

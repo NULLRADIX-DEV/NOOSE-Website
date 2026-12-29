@@ -24,7 +24,6 @@
     }
     else
     {
-        @* linked records are not offered; the error text covers a hit that slipped through anyway *@
         <QuickRecordPicker Allowed="RecordTypes" Exclude="Linked" Value="_record" ValueChanged="PickRecord" AutoFocus="true"
                            Label="Akte" Placeholder="Name, Titel oder Aktenzeichen"
                            HelperText="@(_alreadyLinked ? "Schon mit dieser Ermittlung verknüpft." : null)" />

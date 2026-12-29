@@ -1,5 +1,3 @@
-@* One line in a sheet: a new name or a changed one. *@
-
 <FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="SaveAsync" Dirty="@(_text != (Current ?? string.Empty))">
     <label class="zeig" for="name-feld">@Label</label>
     <input class="feld" id="name-feld" autocomplete="off" maxlength="@Max" @bind="_text" @bind:event="oninput" />

@@ -1,6 +1,3 @@
-// The evidence room one walks through: cabinets, doors and things made of dots, drawn by the graphics card.
-// The page hands over shelves and what is chosen in attributes; a click in the picture presses the link of the page,
-// so the picture can do nothing the list of names beside it cannot.
 import { TAU, VOID, clamp, soft, product, lens, minus, dot, mix, facing, stood, DOTS, FACES, build } from './karte.js';
 import { thing } from './kammer-dinge.js';
 import { unpack, trace, face, solid, extent } from './kammer-formen.js';
@@ -8,18 +5,14 @@ import { rotunda, cabinet, door, plinth, place, cell, gridFor, BOARD, PLACES, WI
 
 const FOV = 0.92;
 const OPEN = 1.95;
-// names under the things need this many pixels, amounts beside them some more
 const [NAME, AMOUNT] = [70, 100];
-// dots of a thing by its size on the screen
 const FINE = [[26, 110], [48, 260], [90, 620], [170, 1100], [Infinity, 1e6]];
-// a thing in its own shape: pixels from dot to dot in the hand, and how it stands on the shelf
 const [CLOSE, LEAN] = [2.7, -0.26];
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-// a small one needs its dots closer to be told from others
 const spacing = pixels => 1.05 + 0.35 * clamp((pixels - 20) / 50, 0, 1);
 
-/* ---------- the names on the cabinets ---------- */
+/* ---------- cabinet names ---------- */
 const ATLAS = 2048;
 const [ACROSS, DOWN] = [4, 20];
 const FIELD = [Math.floor(ATLAS / ACROSS), Math.floor(ATLAS / DOWN)];
@@ -58,14 +51,11 @@ export function chamber({ stage, labels, main, calm, phone }) {
 
     let [canvas, gl, ink, sheet] = [null, null, null, null];
     let [stock, buffer, plates, words] = [null, null, null, null];
-    // the shapes of the server, where their dots lie, which are still to be set, and the bodies of the thing in the hand
     let [shapes, sign, slots, dots, todo, bodies] = [null, '', new Map(), null, [], []];
     let carving = 0;
     let [source, told, room] = ['', '', null];
-    // what is open, and what the pointer is on
     let [shelf, held, hits, seeking] = [null, null, null, false];
     let [near, byKey, level] = [null, null, ''];
-    // camera: where it is, where it goes, how the hand turned it
     let eye = { at: [0, 2, 9], look: [0, 1.5, 0] };
     let flight = null;
     let [hand, wish] = [{ yaw: 0, pitch: 0, step: 0 }, { yaw: 0, pitch: 0, step: 0 }];
@@ -88,7 +78,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         on(canvas, 'webglcontextlost', event => { event.preventDefault(); cancelAnimationFrame(request); request = 0; stock = null; });
         on(canvas, 'webglcontextrestored', () => { load(); furnish(); lay(); reshape(); wake(); });
         try { load(); } catch { return false; }
-        // a finger turns the room sideways and scrolls the page up and down
+        // keeps page scrollable
         stage.style.touchAction = 'pan-y';
         return true;
     }
@@ -104,7 +94,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         [buffer, plates, words, dots, bodies] = [null, null, null, null, []];
     }
 
-    // every drawing lies in one buffer, by first dot and count
     function furnish() {
         if (!room) return;
         const kinds = [...new Set(room.shelves.flatMap(s => s.things.map(t => t.kind)).concat(room.extra?.kind ?? []))];
@@ -147,7 +136,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     }
 
-    /* ---------- what the page says ---------- */
+    /* ---------- page state ---------- */
     function arrange(json) {
         const data = JSON.parse(json);
         const shelves = data.regale.map(({ k, n, z, f, mehr = 0, d }) => ({
@@ -171,7 +160,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         return { shelves, plan, bays, extra: null };
     }
 
-    // as many storeys as show the cabinets largest in this window
     function plans(sizes) {
         const most = Math.max(1, Math.min(4, sizes.length));
         return Array.from({ length: most }, (_, k) => rotunda(sizes, k + 1)).map(plan => {
@@ -199,7 +187,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         if (!canvas && !begin()) return fallBack(box);
         if (room) measure();
         else fit();
-        // a stage without room has no picture yet
         if (!width) return true;
         if (json !== source) {
             source = json;
@@ -219,7 +206,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
     function put() {
         const before = room;
         room = arrange(source);
-        // doors stay as they were
         if (before) for (const bay of room.bays) {
             const old = before.bays.find(o => o.shelf.key === bay.shelf.key && o.k === bay.k);
             if (old) [bay.open, bay.light] = [old.open, old.light];
@@ -227,7 +213,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         furnish();
     }
 
-    // the page shows its list when there is no picture to be had
     function fallBack(box) {
         canvas?.remove();
         [canvas, gl] = [null, null];
@@ -242,7 +227,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         hits = treffer ? new Set(treffer) : null;
         const chosen = ding ? find(ding) : null;
         held = chosen ? { thing: chosen[1], bay: room.bays[chosen[0].first + chosen[1].bay], out: held?.thing.id === ding ? held.out : 0 } : null;
-        // one that found no place any more comes from the last cabinet of its shelf
         if (ding && !held && shelf && extra) {
             const [id, name, kind, amount] = extra;
             held = { thing: { id, name, kind, amount, nth: PLACES - 1, light: 1, lift: 0, own: slots.get(id)?.set ? 1 : 0 }, bay: room.bays[shelf.first + shelf.size - 1], out: 0, loose: true };
@@ -260,8 +244,8 @@ export function chamber({ stage, labels, main, calm, phone }) {
         go(way);
     }
 
-    /* ---------- things in the shape of their pictures ---------- */
-    // one answer for the whole stock; until it is there, and without it, the symbols stand
+    /* ---------- picture shapes ---------- */
+    // symbols until then
     async function ask(address) {
         if (!address) return;
         try {
@@ -272,13 +256,12 @@ export function chamber({ stage, labels, main, calm, phone }) {
             if (!room || end.signal.aborted) return;
             [shapes, sign] = [sent, tag];
             lay();
-            // a shape from the picture itself is the better one
+            // symbols stay
             if (!bodies.length) reshape();
             wake();
         } catch { /* the symbols stay */ }
     }
 
-    // a place for the dots of every shape; what one looks at is set first
     function lay() {
         [slots, todo] = [new Map(), []];
         if (!shapes || !gl) return;
@@ -298,7 +281,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         canvas.removeAttribute('data-formen');
     }
 
-    // a few at a time, so that no picture waits
     function set() {
         if (!todo.length) return false;
         const until = performance.now() + 5;
@@ -308,12 +290,11 @@ export function chamber({ stage, labels, main, calm, phone }) {
             gl.bufferSubData(gl.ARRAY_BUFFER, slot.from * 8, face(slot.shape));
             slot.set = true;
         }
-        // tells a test how many things show their own shape
+        // for tests
         if (!todo.length) canvas.setAttribute('data-formen', slots.size);
         return true;
     }
 
-    // the thing in the hand has a front and a back: from the small shape at once, from its picture as soon as that is loaded
     function reshape() {
         for (const { front, back } of bodies) [front, back].forEach(side => gl.deleteBuffer(side));
         bodies = [];
@@ -337,7 +318,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const carve = () => {
             if (mine !== carving || !gl) return;
             let shape = null;
-            try { shape = trace(image); } catch { /* the smaller one stays */ }
+            try { shape = trace(image); } catch { /* smaller one stays */ }
             if (shape) add(shape, still() ? 1 : 0);
         };
         if (image.complete && image.naturalWidth) carve();
@@ -346,7 +327,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
 
     /* ---------- camera ---------- */
     const ratio = () => width / Math.max(1, height);
-    // so far back that the whole room stands in the picture
     function overview(plan) {
         const corners = plan.bays.map(bay => ({ ...bay, front: front(bay.turn), side: side(bay.turn) }))
             .flatMap(bay => [-WIDE / 2, WIDE / 2].flatMap(x => [0, HIGH + 0.1].map(y => spot(bay, [x, y, 0]))));
@@ -354,7 +334,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         let look = plan.look;
         if (!corners.length) return { at: [0, plan.rise, plan.back + 6], look };
         let far = plan.back;
-        // the way back and the height of the view, in turns
         for (let round = 0; round < 4; round++) {
             let [low, high] = [plan.back, 90];
             for (let i = 0; i < 22; i++) {
@@ -375,7 +354,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const from = room.bays[shelf.first + Math.floor(k)];
         const to = room.bays[shelf.first + Math.min(shelf.size - 1, Math.ceil(k))];
         const t = k - Math.floor(k);
-        // room for the name board above and the doors beside
         const far = Math.max((HIGH + 0.2) / 2 / Math.tan(FOV / 2), (WIDE + 0.24) / 2 / Math.tan(FOV / 2) / ratio()) * 1.03;
         const stand = bay => [spot(bay, [0, HIGH / 2 + 0.06, far]), spot(bay, [0, HIGH / 2 + 0.02, 0])];
         const [[a, b], [c, d]] = [stand(from), stand(to)];
@@ -401,7 +379,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         }
         return room.plan.seen;
     }
-    // by air, on arrival from the entrance, or at once
     function go(way) {
         const to = goal();
         if (way !== 'flug' || still()) {
@@ -429,7 +406,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
 
     function camera() {
         let { at, look } = eye;
-        // the hand: turning the head, stepping in
         const ahead = minus(look, at);
         const far = Math.hypot(...ahead);
         const yaw = Math.atan2(ahead[0], -ahead[2]) + hand.yaw + sway[0];
@@ -441,7 +417,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
     }
 
     /* ---------- a picture ---------- */
-    // eases a value and says whether it still moves
     const ease = (from, to, speed, dt) => Math.abs(to - from) < 0.002 ? to : from + (to - from) * (1 - Math.exp(-speed * dt));
 
     function advance(dt) {
@@ -486,7 +461,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         if (held) {
             held.out = move(held.out, 1, 3.4);
             for (const own of bodies) own.shown = move(own.shown, 1, 3);
-            // turns as long as one looks at it
             if (!cut0) { turned += dt * 0.55; moving = true; }
         }
         return moving;
@@ -499,7 +473,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-        /* faces: what lies behind a cabinet stays hidden */
+        /* cabinets hide things */
         gl.useProgram(sheet.program);
         gl.bindBuffer(gl.ARRAY_BUFFER, plates);
         gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
@@ -574,15 +548,13 @@ export function chamber({ stage, labels, main, calm, phone }) {
                 const [, count] = stock.get(`ding ${t.kind}`);
                 const light = t.light * (1 - t.own);
                 draw(`ding ${t.kind}`, at(-0.42 + 0.5 * swung), light, 0.0075, Math.min(1, most / count));
-                // more than one: a second one stands behind
                 if (t.amount > 1 && pixels > 34) draw(`ding ${t.kind}`, product(bay.frame, stood(x + 0.03, y, z - 0.14, -0.42 + 0.5 * swung, big)), light * 0.28, 0.0075, Math.min(1, most / count * 0.5));
             }
         }
-        // as many dots as the size on the screen can keep apart, each as large as its distance to the next
         const shaped = (slot, frame, big, pixels, light, gap) => {
             const count = Math.min(slot.count, Math.max(24, Math.floor(slot.cover * (pixels / gap) ** 2 * density * thin)));
             const apart = Math.sqrt(slot.cover / count);
-            // dots that stand close touch each other, or they would beat against the pixels
+            // avoids moire
             const full = 1.12 - 0.24 * clamp(apart * pixels * density - 1.8, 0, 1);
             gl.uniformMatrix4fv(ink.model, false, frame);
             gl.uniform4f(ink.look, apart * big * full * scale, light, small, 7 * density);
@@ -602,7 +574,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
             const [x, y, z] = mix([px, py, pz], HELD, out);
             const size = from + (0.86 - from) * out;
             const lean = bodies.length ? LEAN : -0.42;
-            // slow where it shows its face, quick where it is thin
             const turn = lean + (turned - 0.3 * Math.sin(2 * turned) - lean) * out;
             const frame = product(held.bay.frame, stood(x, y, z, turn, size));
             use(buffer, gl.FLOAT);
@@ -611,7 +582,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
             if (rest > 0) draw(`ding ${held.thing.kind}`, frame, rest, 0.0075);
             const [, , away] = onScreen(spot(held.bay, [x, y, z]));
             const pixels = size * height / 2 / Math.tan(FOV / 2) / away;
-            // the side turned away shines through a little
             const facing = clamp(0.5 + 1.6 * Math.cos(turn), 0, 1);
             bodies.forEach((body, i) => {
                 const light = body.shown * (1 - (bodies[i + 1]?.shown ?? 0));
@@ -629,7 +599,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         request = 0;
         if (!room || !stock || document.hidden || !width) return void (last = 0);
         const passed = last ? now - last : 1000 / 60;
-        // a weak card draws fewer and larger pixels
+        // weak graphics card
         slow = passed > 26 && passed < 400 ? slow + 1 : Math.max(0, slow - 1);
         if (slow > 45 && (thin > 0.5 || density > 1)) {
             [thin, slow] = [0.5, 0];
@@ -638,7 +608,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const setting = set();
         const moving = advance(Math.min(0.05, passed / 1000)) || setting;
         paint();
-        // tells a test that the picture stands
+        // for tests
         canvas.toggleAttribute('data-ruht', !moving);
         if (moving) {
             last = now;
@@ -652,7 +622,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const [w, h] = [Math.round(width * density), Math.round(height * density)];
         if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     }
-    // the canvas follows its stage; true when it changed
     function fit() {
         const box = canvas.getBoundingClientRect();
         if (box.width === width && box.height === height) return false;
@@ -666,7 +635,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         settle(JSON.parse(told), 'sofort');
     }
 
-    /* ---------- names in the picture ---------- */
+    /* ---------- names in picture ---------- */
     let tags = [];
     let tip = null;
     const tag = (text, amount, [x, y], kind) => {
@@ -723,7 +692,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
     });
     const outline = (bay, x, y, w, h, z = 0) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([s, t]) => onScreen(spot(bay, [x + s * w / 2, y + t * h / 2, z])));
-    // the thing in the hand with a little room around it
     const onHeld = (x, y) => within(outline(held.bay, HELD[0], HELD[1], 1.15, 1.05, HELD[2]), x, y);
     function under(x, y) {
         if (!view || held) return null;
@@ -736,7 +704,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         return { shelf, thing: found ?? null };
     }
     const same = (a, b) => a?.shelf === b?.shelf && a?.thing === b?.thing;
-    // the name beside the picture and the thing in it light up together
     function point(to, fromList = false) {
         if (same(near, to)) return;
         near = to;
@@ -755,7 +722,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         if (ding) {
             const found = find(ding);
             if (!found) return point(null, true);
-            // the cabinet it stands in comes into the picture
             if (found[0] === shelf && !held && slide !== found[1].bay) { slide = found[1].bay; names(); wake(); }
             return point({ shelf: found[0], thing: found[1] }, true);
         }
@@ -813,9 +779,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
     });
     on(stage, 'click', event => {
         if (!room || dragged) return void (dragged = false);
-        // a finger points and opens at once
         const [x, y] = inStage(event);
-        // beside the thing in the hand: back to its shelf
         if (held) return void (view && !onHeld(x, y) && main.querySelector('[data-kammer-zurueck]')?.click());
         open(under(x, y));
     });
@@ -826,7 +790,6 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const by = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
         if (held) turned += by * 0.002;
         else if (shelf) {
-            // one cabinet per turn of the wheel
             if (shelf.size < 2 || event.timeStamp - wheeled < 260) return;
             wheeled = event.timeStamp;
             slide = clamp(Math.round(slide) + Math.sign(by), 0, shelf.size - 1);
@@ -835,7 +798,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         wake();
     }, { passive: false });
 
-    /* ---------- the names beside the picture ---------- */
+    /* ---------- names beside it ---------- */
     on(main, 'pointerover', event => {
         const row = event.pointerType !== 'touch' && event.target.closest?.('[data-regal], [data-ding]');
         if (row) fromRow(row);
@@ -848,7 +811,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const row = event.target.closest?.('[data-regal], [data-ding]');
         if (row && event.target.matches(':focus-visible')) fromRow(row);
     });
-    // a click by key leaves the hand on the keys
+    // keyboard keeps focus
     on(main, 'click', event => {
         const link = event.target.closest?.('[data-regal], [data-ding], [data-kammer-zurueck]');
         if (room && link) byKey = event.detail === 0 && link === document.activeElement ? { from: link.dataset.ding ?? link.dataset.regal ?? held?.thing.id ?? shelf?.key } : null;
@@ -870,7 +833,7 @@ export function chamber({ stage, labels, main, calm, phone }) {
         const box = main.querySelector('[data-kammer]');
         const back = box.querySelector('[data-kammer-zurueck]');
         if (key === 'Escape' && back && (target === document.body || target === main || box.contains(target))) {
-            // a filled search field empties itself first
+            // field empties first
             if (target.matches('input') && target.value) return;
             event.preventDefault();
             back.focus({ preventScroll: true });

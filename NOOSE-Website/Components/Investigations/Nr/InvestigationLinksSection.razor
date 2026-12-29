@@ -1,4 +1,3 @@
-@* The file's own links: records and other files, each only when the viewer may open it. *@
 @inject IInvestigationLinkService Links
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -53,7 +52,6 @@
 
     private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Overview);
 
-    // the order of the record links panel, files last
     private static readonly string[] _order =
     {
         nameof(Person), nameof(Faction), nameof(PersonGroup), nameof(Party), nameof(DrugRoute), nameof(Operation), nameof(Case),

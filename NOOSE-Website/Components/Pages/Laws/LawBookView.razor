@@ -1,5 +1,3 @@
-@* The open book. The server writes the whole text once and in order; the browser cuts it into pages and buch.js turns them.
-   The address of one paragraph opens the same book at its page. *@
 @page "/gesetze/buch/{Abbreviation}"
 @page "/gesetze/{Id}"
 @using NOOSE_Website.Components.Laws.Nr
@@ -66,7 +64,6 @@ else
         <div class="buchplatz">
             <div class="buch" role="group" aria-label="@book.Name" data-buch="@book.Abbreviation" data-name="@book.Name"
                  data-adresse="@address" data-p="@Id">
-                @* names and numbers of the pages, written by the script *@
                 <div class="kopfzeilen" aria-hidden="true"><span class="kopf-l"></span><span class="kopf-r"></span><span class="zahl-l"></span><span class="zahl-r"></span></div>
                 <div class="fenster">
                     <div class="fluss">
@@ -122,7 +119,6 @@ else
                         <div class="ende" aria-hidden="true"></div>
                     </div>
                 </div>
-                @* the leaf in the air *@
                 <div class="blaetter" aria-hidden="true"></div>
                 <button class="blattpfeil" type="button" data-blatt="zurueck" title="Zurückblättern" aria-label="Zurückblättern"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M5 15H54M5 15L18.6 3.2M5 15L18.6 26.8" /></svg></button>
                 <button class="blattpfeil" type="button" data-blatt="vor" title="Weiterblättern" aria-label="Weiterblättern"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M55 15H6M55 15L41.4 3.2M55 15L41.4 26.8" /></svg></button>
@@ -154,7 +150,7 @@ else
     private ClaimsPrincipal _user = default!;
     private IDisposable? _side;
 
-    // one instance serves every book and paragraph
+    // instance is reused
     protected override async Task OnParametersSetAsync()
     {
         var key = $"{Abbreviation}|{Id}";
@@ -172,7 +168,6 @@ else
     private async Task LoadAsync(bool again = false)
     {
         var name = Abbreviation;
-        // the paragraph decides which book, and whether this viewer may see it
         var known = _content?.Paragraphs.FirstOrDefault(l => l.Id == Id);
         if (Id is not null && known is null)
         {
@@ -187,7 +182,6 @@ else
             Show(null, []);
             return;
         }
-        // the open book already holds its text
         if (!again && _content is { } open && string.Equals(open.Book.Abbreviation, name.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             SetTitle();
@@ -213,7 +207,6 @@ else
         => _title = _content is null ? null
             : _content.Paragraphs.FirstOrDefault(l => l.Id == Id) is { } law ? LawShelf.Name(law) : _content.Book.Abbreviation;
 
-    // consecutive runs, so a chapter that recurs further down keeps its place in the book
     private static List<Part> Parts(IReadOnlyList<Law> paragraphs)
     {
         var parts = new List<Part>();
@@ -246,7 +239,6 @@ else
         }
     }
 
-    // the chapter one reads is marked by the script
     private RenderFragment Side => __builder =>
     {
         if (_content is not { } content)
@@ -323,7 +315,6 @@ else
             await LawService.RefreshAsync(law.Id, input, _user);
             await RichTextEditor.DiscardDraftAsync(JS, _user.GetAgentId(), LawDialog.TextDraftKey(law.Id));
             Snackbar.Add("Paragraf gespeichert.", Severity.Success);
-            // a paragraph moved to another book is followed there
             if (!string.Equals(input.LawBook.Trim(), _content?.Book.Abbreviation, StringComparison.OrdinalIgnoreCase))
             {
                 Nav.NavigateTo(LawShelf.Address(input.LawBook, law.Id));

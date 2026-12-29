@@ -263,7 +263,6 @@ public static class MeetingRecord
         return chapters;
     }
 
-    // before the start whoever is away is the news, later whoever is there
     private static List<EntryView> People(IReadOnlyList<MeetingAttendanceRow> rows, bool ahead)
         => rows.Select((row, i) => (row, i))
             .OrderBy(x => x.row.Status == (ahead ? MeetingAttendanceStatus.SignedOff : MeetingAttendanceStatus.Present) ? 0

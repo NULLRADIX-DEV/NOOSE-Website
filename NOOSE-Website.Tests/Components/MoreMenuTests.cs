@@ -22,7 +22,6 @@ public sealed class MoreMenuTests
 
         Assert.Equal(expected, menu.Find("details.menu").HasAttribute("data-mehr"));
         Assert.Equal(title, menu.Find("summary").TextContent.Trim());
-        // opened by the script, above everything else
         Assert.Equal("manual", menu.Find("details.menu > div").GetAttribute("popover"));
     }
 
@@ -49,7 +48,6 @@ public sealed class MoreMenuTests
             .Add(f => f.Details, details));
         var side = context.Render(shell.Side!);
 
-        // an action of its own, not one of the filters
         Assert.DoesNotContain(side.FindAll("li"), li => li.TextContent.Contains("Genauer", StringComparison.Ordinal));
         Assert.StartsWith("Genauer filtern", side.Find(".genauer button").TextContent.Trim(), StringComparison.Ordinal);
         return side.FindAll(".genauer b").SingleOrDefault()?.TextContent;

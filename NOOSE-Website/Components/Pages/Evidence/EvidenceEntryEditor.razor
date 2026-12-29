@@ -57,7 +57,7 @@ else
         }
         <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="PickStep" />
 
-        @* hidden steps stay alive: the scan keeps its pictures and its list *@
+        @* keeps scan alive *@
         <div hidden="@(_step != 1)">
             <FieldRow Index="0" Scene="Way">
                 @if (_mayWithdraw && _input.Source is null)
@@ -104,7 +104,6 @@ else
             <InventoryScanPanel @ref="_scan" HasItems="@(_input.Lines.Any(l => !InventoryScanRules.IsBlank(l)))" Disabled="_saving" OnApply="ApplyScan" />
             @if (IsEdit && _input.Lines.Count > LargeEntry)
             {
-                @* clearings produce entries far larger than this form is comfortable with *@
                 <p class="lead">
                     Dieser Eintrag hat @_input.Lines.Count Positionen, vermutlich eine Räumung.
                     Zum Rückgängigmachen den Eintrag löschen statt ihn hier zu bearbeiten.
@@ -124,7 +123,7 @@ else
                     {
                         <p role="alert">Von „@line.ItemName“ sind nur @OnHandFor(line.ItemName) da, du nimmst @line.Quantity heraus.</p>
                     }
-                    @* a line that still points at an item is never a new one, even if its name no longer resolves *@
+                    @* ItemId beats name *@
                     @if (string.IsNullOrWhiteSpace(line.ItemId) && IsNewItem(line))
                     {
                         <p class="muted">Neu im Katalog. Kategorie und Bild sind freiwillig.</p>
@@ -300,7 +299,6 @@ else
         _ => "Passt alles?",
     };
 
-    // the way of the booking, walked up to the open step
     private Scene Way => Scenes.Process(
     [
         new SceneLabel("neben o", "Von wem"),
@@ -333,7 +331,7 @@ else
             }
             .Concat(_input.Lines.Select(l => $"{l.ItemName}|{l.Quantity}|{l.NewItemCategory}")));
 
-    // the note keeps its own draft
+    // note drafts itself
     private bool Dirty() => !_load && !_booked && _draftError is null && (Signature() != _start || _scan is { HasOpenWork: true });
 
     private void PickFile(string choice) => _ownerNew = choice == "neu";
@@ -354,7 +352,6 @@ else
 
     private void PickType(string type) => _input.Type = Enum.Parse<EvidenceEntryType>(type);
 
-    // the problem is shown beside the step it belongs to
     private void Refuse(int step, string problem)
     {
         _step = step;

@@ -1,4 +1,3 @@
-@* One position of the food catalogue; name, picture and stock come from the evidence room. *@
 @inject IFoodCatalogService Catalog
 @inject IEvidenceService Evidence
 @inject ISnackbar Snackbar
@@ -73,7 +72,6 @@
         }
         _start = Snapshot;
         _items = await Evidence.GetItemsAsync();
-        // before a choice of one's own
         _picked ??= _items.FirstOrDefault(i => i.Item.Id == _input.EvidenceItemId);
         _start = Snapshot;
     }
@@ -99,7 +97,7 @@
             return false;
         }
         _input.EvidenceItemId = _picked.Item.Id;
-        // the fields take a typed value outside their bounds
+        // input ignores bounds
         _input.MaxQuantity = Math.Max(1, _input.MaxQuantity);
         _input.Sorting = Math.Max(0, _input.Sorting);
         try

@@ -151,7 +151,6 @@ else
             }
             @if (lead.Kind == LeadKind.Duplicate && _mayMerge && lead.SecondaryId is not null)
             {
-                @* primary is the older record, the natural target *@
                 <a class="knopf zwei" href="@PeoplePages.MergeHref(lead.SecondaryId, lead.PrimaryId)">Zusammenführen</a>
             }
             @if (_mayWrite)
@@ -195,7 +194,7 @@ else
             await LinkService.CreateAsync(lead.PrimaryType, lead.PrimaryId, lead.SecondaryType, lead.SecondaryId, null, _user);
             try
             {
-                // linked is resolved: the raw candidates stay cached for minutes
+                // candidates stay cached
                 await LeadService.IgnoreAsync(lead.Key, lead.Kind, _user);
             }
             catch (Exception) { /* best effort */ }

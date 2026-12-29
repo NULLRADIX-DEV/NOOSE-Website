@@ -31,7 +31,6 @@ public static class BacklogRows
     private const string ByAgent = "agent";
     private const string ByRecord = "akte";
 
-    // longest delay in days
     private static readonly (string Group, string Short, int Until)[] Spans =
     [
         ("Kommt noch", "Geplant", -1),

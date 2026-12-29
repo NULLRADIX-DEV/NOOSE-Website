@@ -1,11 +1,10 @@
-@* A rank to ask for: which one, then why. Who may assign it alone promotes at once; the caller writes. *@
 @inject IPersonnelTemplateService PersonnelTemplateService
 @inject IPlaceholderService Placeholder
 
 <FormSheet Title="@($"Was soll {Codename} werden?")" Hint="@Hint" Verb="@(_step == 1 ? "Weiter" : IsDirect ? "Befördern" : "Beantragen")" Save="SaveAsync"
            Dirty="@(_target != Current)" Class="noose-dialog-lang">
     <SheetSteps Names="Steps" @bind-Step="_step" />
-    @* hidden steps stay alive: the draft keeps listening *@
+    @* draft keeps listening *@
     <div hidden="@(_step != 1)">
         <ChoiceChips Label="Ziel-Dienstgrad" Choices="Ranks" Value="@_target.ToString()" ValueChanged="r => _target = Enum.Parse<Rank>(r)" />
         @if (NeedsEvaluation)
@@ -83,7 +82,7 @@
         _round++;
         if (_templates.FirstOrDefault(t => t.Id == e.Value as string) is { } template)
         {
-            // {{Name}} resolves to the agent being promoted
+            // name means promotee
             await _editor.SetHtmlAsync(await Placeholder.ApplyAsync(template.ContentHtml, nameof(Agent), AgentId, (await AuthStateTask).User));
         }
     }

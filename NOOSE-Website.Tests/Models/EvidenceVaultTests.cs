@@ -59,7 +59,6 @@ public sealed class EvidenceVaultTests
         var shelf = Assert.Single(EvidenceVault.Arrange(Many(items, "Waffen"), false));
 
         Assert.Equal((bays, more), (shelf.Bays, shelf.More));
-        // the list beside the picture still holds every one
         Assert.Equal(items, shelf.Items.Count);
         using var drawing = JsonDocument.Parse(EvidenceVault.Drawing([shelf]));
         var drawn = drawing.RootElement.GetProperty("regale")[0];
@@ -113,13 +112,10 @@ public sealed class EvidenceVaultTests
     }
 
     [Theory]
-    // nothing asked, nothing chosen: the room, on a phone the list, unknown until the screen is measured
     [InlineData(null, false, false, false, true)]
     [InlineData(null, false, false, true, false)]
     [InlineData(null, false, false, null, null)]
-    // the agent's own choice
     [InlineData(null, false, true, false, false)]
-    // the address wins over both
     [InlineData("raum", false, true, true, true)]
     [InlineData("liste", false, false, false, false)]
     [InlineData(null, true, true, true, true)]

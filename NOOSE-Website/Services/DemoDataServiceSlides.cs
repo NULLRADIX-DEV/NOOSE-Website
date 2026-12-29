@@ -57,7 +57,6 @@ public partial class DemoDataService
         return added;
     }
 
-    // without a place for files the slide says that it has no picture
     private async Task<string?> DrawPlanAsync(AppDbContext db, string slideId, CancellationToken ct)
     {
         if (textImages is null)
@@ -69,7 +68,6 @@ public partial class DemoDataService
         canvas.Clear(new SKColor(0x26, 0x2c, 0x34));
         using var fill = new SKPaint { IsAntialias = true, Color = new SKColor(0x5b, 0x66, 0x72) };
         using var line = new SKPaint { IsAntialias = true, IsStroke = true, StrokeWidth = 14, StrokeCap = SKStrokeCap.Round, Color = new SKColor(0xf4, 0xf4, 0xf0) };
-        // halls along the water, one way in
         for (var i = 0; i < 6; i++)
         {
             canvas.DrawRect(90 + i * 180, 130 + i % 2 * 60, 130, 230, fill);

@@ -22,7 +22,7 @@
     }
     <label class="zeig" for="o-ort">Ort</label>
     <input class="feld" id="o-ort" autocomplete="off" @bind:get="_input.Location" @bind:set="v => _input.Location = v" @bind:event="oninput" />
-    @* an observation has no secrecy flag of its own, so a pasted picture hangs on the person akte *@
+    @* hangs on person *@
     <MentionInput Text="@(_input.Sighting ?? string.Empty)" TextChanged="@(v => _input.Sighting = v)"
                   Label="Beobachtung" Lines="3" HelperText="@MentionInput.Hint"
                   ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
@@ -48,7 +48,7 @@
         </ItemTemplate>
     </MudAutocomplete>
 
-    @* Linked record not resolvable (classified/deleted): preserve, don't silently delete. *@
+    @* keep hidden link *@
     @if (_orgHidden)
     {
         <p class="muted">Verknüpfte Akte ist hier nicht sichtbar (eingestuft oder gelöscht), sie bleibt beim Speichern erhalten.</p>
@@ -227,7 +227,6 @@
             _input.OrgId = _target?.Id;
             _input.OrgType = _target is null ? null : _orgType;
         }
-        // the sheet closes with the input, the caller stores it
         MudDialog.Close(DialogResult.Ok(_input));
         return Task.FromResult(false);
     }

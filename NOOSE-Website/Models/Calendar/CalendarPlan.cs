@@ -71,7 +71,6 @@ public static class CalendarPlan
     /// <summary>A day of <c>?tag=</c>, else today.</summary>
     public static DateOnly ReadDay(string? value, DateOnly today)
         => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            // the edges of the calendar have no neighbours
             && day.Year is > 1900 and < 2200 ? day : today;
 
     public static string WriteDay(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -187,7 +186,6 @@ public static class CalendarPlan
         return items;
     }
 
-    // a due date is a plain day
     private static bool Timeless(CalendarEntry entry) => entry.WholeDay || entry.Source == CalendarSource.Job;
 
     private static DateOnly Last(CalendarEntry entry)
@@ -196,7 +194,6 @@ public static class CalendarPlan
         {
             return DateOnly.FromDateTime(entry.StartLocal);
         }
-        // midnight closes the day before
         return DateOnly.FromDateTime(!entry.WholeDay && end.TimeOfDay == TimeSpan.Zero ? end.AddDays(-1) : end);
     }
 

@@ -6,9 +6,8 @@ namespace NOOSE_Website.Tests.Components;
 /// <summary>The shared blocks look like the template, and rebuilt pages are made of them.</summary>
 public sealed class NrBlocksScanTests
 {
-    // in the template without a rule of their own
     private static readonly string[] Unstyled = ["liste-kopf", "zeilen", "eintraege",
-        // on paper only, styled in app.css
+        // print only
         "druck-foto", "druck-foto-bild", "druck-foto-text"];
 
     private static readonly Regex ClassAttribute = new(@"\bclass=""(?<value>(?:@\((?:[^()]|\([^()]*\))*\)|[^""])*)""",
@@ -29,7 +28,6 @@ public sealed class NrBlocksScanTests
         return files;
     }
 
-    // literal names plus those chosen inside an expression
     private static IEnumerable<string> ClassNames(string razor)
     {
         foreach (Match attribute in ClassAttribute.Matches(razor))

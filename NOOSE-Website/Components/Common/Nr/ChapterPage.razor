@@ -1,4 +1,3 @@
-@* A record page of scroll chapters; their names stand in the side list. *@
 @implements IDisposable
 @inject NavigationManager Nav
 
@@ -29,7 +28,7 @@
     protected override void OnParametersSet()
     {
         _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0];
-        // publishing redraws the layout, so only on a change
+        // publishing redraws layout
         var state = $"{_address}\n{string.Join('|', Chapters.Select(c => $"{c.Key}:{c.Name}"))}";
         if (state == _shown)
         {

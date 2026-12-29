@@ -41,7 +41,6 @@ public static class ApplicationSections
             Section(Sources, "Unterlagen", "Akte", "Worauf stützen wir uns?"),
             Section(Links, "Verknüpfungen", "Akte", "Womit hängt das zusammen?"),
         };
-        // letter-free and without a test
         return oral ? all.Where(s => s.Slug is not (Letter or Test)).ToList() : all;
 
         SectionLink Section(string slug, string label, string group, string question) => new(slug, label, group, question, Address(id, slug));

@@ -16,7 +16,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>The legal texts: open to everyone, with a list that leads to every section, and nothing of the inside.</summary>
+/// <summary>Legal texts are open to everyone, link every section and show nothing internal.</summary>
 public sealed class LegalPagesTests
 {
     private static BunitContext Stage(string address, Action<BunitContext>? register = null)
@@ -40,7 +40,6 @@ public sealed class LegalPagesTests
         var ids = page.FindAll(".lesen h2").Select(h => h.Id).ToList();
         Assert.Equal(sections, ids.Count);
         Assert.Equal(ids.Select(id => $"{address}#{id}"), page.FindAll("aside a").Select(a => a.GetAttribute("href")));
-        // the list counts by itself, the text carries the number
         Assert.Equal(page.FindAll(".lesen h2").Select((h, i) => h.TextContent), page.FindAll("aside a").Select((a, i) => $"{i + 1}. {a.TextContent}"));
         Assert.Single(page.FindAll("h1"));
         Assert.Contains(typeof(TPage).GetCustomAttributes(true), a => a is AllowAnonymousAttribute);
@@ -79,7 +78,6 @@ public sealed class LegalPagesTests
 
         Assert.Equal(open, frame.Find("[aria-current='page']").TextContent);
         string[] legal = [LegalData.ImprintUrl, "/datenschutz", "/nutzungsbedingungen"];
-        // wordmark, then the phone menu and the footer
         Assert.Equal(["/", .. legal, .. legal], frame.FindAll("a").Select(a => a.GetAttribute("href")));
     }
 }

@@ -153,7 +153,6 @@ public sealed class DrugRouteCategoryServiceTests
         using var db = ctx.NewContext();
         Assert.DoesNotContain(db.DrugRouteCategories, c => c.Id == "k-drogen");
         Assert.Equal(new[] { 0, 1 }, db.DrugRouteCategories.OrderBy(c => c.Sorting).Select(c => c.Sorting));
-        // nobody worked on the routes
         Assert.Null(db.DrugRoutes.Single(r => r.Id == "r1").ModifiedAt);
         var note = db.AuditLogs.Single(a => a.EntityType == nameof(DrugRoute) && a.EntityId == "r1");
         var change = Assert.Single(AuditDisplay.Parse(note.ChangesJson, entityType: nameof(DrugRoute)));
@@ -184,8 +183,6 @@ public sealed class DrugRouteCategoryServiceTests
 
         Assert.Equal("k-drogen", CategoryOf(ctx, "r1"));
     }
-
-    // ---- on the route ----
 
     [Fact]
     public async Task An_agent_sets_the_category_of_a_route_and_the_record_names_it()
@@ -231,8 +228,6 @@ public sealed class DrugRouteCategoryServiceTests
 
         Assert.Equal("k-geld", CategoryOf(ctx, "r3"));
     }
-
-    // ---- in the list ----
 
     private static DrugRouteListQuery Query(string? category = null, string? search = null)
         => new DrugRouteListFilter(Category: category).Query(DrugRouteListOrders.FirstRequest() with { Search = search ?? string.Empty });

@@ -129,7 +129,6 @@
     // the server, the agent picks the deck themselves
     private string? KnownFile => File?.SourceKind is ImportSourceKind.Drive ? File.SourceId : null;
 
-    // what is still missing before it can run
     private string? Missing => Chosen switch
     {
         Source.Link => IsRefresh || !string.IsNullOrWhiteSpace(_link) ? null : "Der Link zur Präsentation fehlt noch.",
@@ -174,7 +173,6 @@
         }
     }
 
-    // closes the sheet itself: the caller needs what came of it
     private async Task<bool> RunAsync()
     {
         _problem = _busy ? "Die Datei wird noch gelesen." : Missing;

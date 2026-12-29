@@ -1,4 +1,3 @@
-@* What a message said before its author changed it; for the leadership, the service checks again. *@
 @inject ITaskforceChatService ChatService
 @inject IMentionService MentionService
 
@@ -61,7 +60,6 @@
                 _versions = [];
                 return;
             }
-            // names as this viewer may read them
             var segments = await MentionService.ResolveManyAsync(
                 earlier.Select(v => (string?)v.Text).Prepend(now.Text).ToList(), ViewerScope.From(User));
             _versions = earlier

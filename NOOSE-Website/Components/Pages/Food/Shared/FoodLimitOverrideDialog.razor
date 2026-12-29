@@ -1,5 +1,3 @@
-@* Gives one agent weekly limits of their own, or those of the rank again. *@
-
 <FormSheet Title="@($"Wie viel steht {Status.Codename} in der Woche zu?")" Verb="Speichern" Save="Confirm" Dirty="Changed">
     <SwitchRow Label="Eigenes Limit für Essen" Hint="@Otherwise" Value="_ownFood" ValueChanged="v => (_ownFood, _problem) = (v, null)" />
     @if (_ownFood)

@@ -1,5 +1,3 @@
-@* Agency and unit of the partner list. *@
-
 <FormSheet Title="Welche Partner?" Verb="Zeigen" Save="SaveAsync">
     <label class="zeig" for="p-behoerde">Behörde</label>
     <select class="feld" id="p-behoerde" value="@_agency" @onchange="PickAgency">
@@ -40,7 +38,6 @@
     protected override void OnInitialized()
         => (_agency, _unit) = (Current.Agency?.ToString() ?? string.Empty, Current.UnitId ?? string.Empty);
 
-    // a unit belongs to one agency
     private void PickAgency(ChangeEventArgs e) => (_agency, _unit) = (e.Value as string ?? string.Empty, string.Empty);
 
     private Task<bool> SaveAsync()

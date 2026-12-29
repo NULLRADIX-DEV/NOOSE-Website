@@ -150,7 +150,6 @@ public sealed class DutyPageModelTests
     {
         Assert.DoesNotContain(NoticeRules.Sections(Item("a", 1, must: true).Row), l => l.Slug == NoticeRules.Receipts);
         Assert.Contains(NoticeRules.Sections(Item("a", 1, must: true, manages: true).Row), l => l.Slug == NoticeRules.Receipts);
-        // nobody has to confirm this one
         Assert.DoesNotContain(NoticeRules.Sections(Item("a", 1, manages: true).Row), l => l.Slug == NoticeRules.Receipts);
     }
 
@@ -223,7 +222,6 @@ public sealed class DutyPageModelTests
         Assert.Equal((null, null), ActivityRecord.Split(" "));
         Assert.Equal(("Kurz notiert", null), ActivityRecord.Split("Kurz notiert"));
         Assert.Equal(("Erster Satz.", "Zweiter Satz."), ActivityRecord.Split("Erster Satz. Zweiter Satz."));
-        // a long first sentence is not cut in two
         var (first, after) = ActivityRecord.Split(new string('a', 300) + ". Ende.");
         Assert.Null(first);
         Assert.StartsWith("aaa", after, StringComparison.Ordinal);

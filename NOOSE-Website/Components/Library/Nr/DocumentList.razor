@@ -1,4 +1,3 @@
-@* The documents of the library; the one pointed at lies on the stage as a sheet. *@
 @inject IDocumentService Documents
 @inject IMentionService Mentions
 @inject IDialogService DialogService
@@ -47,7 +46,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _partner = User.IsPartner();
-        // mirrors the import service: partners author documents but never make the server fetch
+        // partners never import
         _mayImport = User.MayWrite() && User.IsInternalAgent();
         _mayPin = User.IsLeadership() && User.MayWrite();
         await LoadAsync();
@@ -78,7 +77,6 @@ else
     private async Task LoadAsync()
         => _items = await Documents.GetListAsync(DocumentViewerScope.From(User), partnerAgency: User.GetPartnerAgency(), partnerAgentId: User.GetAgentId());
 
-    // the sheets of the rows about to show, in one query
     private async Task LoadOpeningsAsync(IReadOnlyList<DocumentListItem> page, ViewerScope scope, CancellationToken cancellationToken)
     {
         var missing = page.Select(i => i.Id).Where(id => !_openings.ContainsKey(id)).ToList();

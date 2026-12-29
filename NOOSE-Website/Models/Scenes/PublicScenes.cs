@@ -29,7 +29,6 @@ public static class PublicScenes
     public static Scene Situation(PublicSituationLevel level)
     {
         var filled = (int)(level + 1) * 100 / PublicSituationLevelDisplay.All.Count;
-        // "DEFCON 3" is too long for the middle, its number is not
         return Scenes.Ring(filled, [filled], 0, PublicSituationLevelDisplay.Name(level).Split(' ')[^1]);
     }
 

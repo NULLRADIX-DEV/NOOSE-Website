@@ -36,7 +36,6 @@ export function schuetzen(containerId) {
     active.set(containerId, container);
 }
 
-// one listener per page, taken off by its controller
 const listening = new Map();
 
 /// Buttons with data-zu lead to the question of that id; repeated calls for the same page are a no-op.
@@ -53,7 +52,7 @@ export function wege(pageId) {
         }
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.nr.calm');
         target.scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' });
-        // a text field would open the keyboard of a phone
+        // spares phone keyboard
         target.querySelector('input')?.focus({ preventScroll: true });
     }, { signal: end.signal });
     listening.set(pageId, end);

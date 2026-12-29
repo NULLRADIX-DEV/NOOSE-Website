@@ -37,7 +37,6 @@ public static class FinancingRows
             && (string.IsNullOrWhiteSpace(search) || row.Request.Lines.Select(l => l.ItemName).Append(row.AgentCodename).Append(row.Request.CaseNumber)
                 .Any(v => v.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)));
 
-    // waits for a decision, then for the money, then the rest
     private static int Turn(FinancingStatus status) => status switch { FinancingStatus.Requested => 0, FinancingStatus.Approved => 1, _ => 2 };
 
     public static IReadOnlyList<FinancingRequestDisplay> Ordered(IEnumerable<FinancingRequestDisplay> rows, string order) => (order switch
@@ -45,7 +44,6 @@ public static class FinancingRows
         "neu" => rows.OrderByDescending(r => r.Request.CreatedAt),
         "betrag" => rows.OrderByDescending(r => FinancingRecord.Amount(r.Request)).ThenByDescending(r => r.Request.CreatedAt),
         "name" => rows.OrderBy(r => r.AgentCodename, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(r => r.Request.CreatedAt),
-        // who waits longest comes first, what is done the other way round
         _ => rows.OrderBy(r => Turn(r.Request.Status))
             .ThenBy(r => Turn(r.Request.Status) < 2 ? r.Request.CreatedAt.Ticks : -r.Request.CreatedAt.Ticks),
     }).ToList();

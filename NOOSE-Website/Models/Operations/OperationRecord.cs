@@ -46,7 +46,7 @@ public sealed class OperationRecordData
     public HashSet<string> Failed { get; } = new(StringComparer.Ordinal);
 }
 
-/// <summary>What facts, pictures and the search of an operation may be made of: only what the viewer's sections show.</summary>
+/// <summary>What facts, pictures and search of an operation may use: only the viewer's sections.</summary>
 public sealed class OperationPicture
 {
     private OperationPicture()
@@ -299,10 +299,9 @@ public static class OperationEntries
 
         Add("einstufung", history?.Count);
         Add(OperationSections.Log, data.Log?.Count);
-        // the newest few say nothing about the number
+        // partial count misleads
         Add(OperationSections.Timeline, data.TimelineComplete ? data.Timeline?.Count : null);
         Add("kommentare", data.Comments?.Count);
-        // what is still to do
         Add("wiedervorlagen", data.Followups?.Count(w => !w.Done));
         Add(OperationSections.Agents, data.Agents?.Count);
         Add(OperationSections.Involved, data.Links?.Count + (data.Investigations?.Count ?? 0));
@@ -361,7 +360,7 @@ public static class OperationEntries
             sections["quellen"] = RecordEntries.Sources(sources);
         }
 
-        // a section the viewer does not get is never searched
+        // visible sections only
         return links.Where(l => sections.ContainsKey(l.Slug))
             .Select(l => new SectionEntries(l, sections[l.Slug]))
             .ToList();

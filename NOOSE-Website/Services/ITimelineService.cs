@@ -11,7 +11,7 @@ public interface ITimelineService
         string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);
 
-    /// <summary>The first <paramref name="count"/> events of <see cref="GetTimelineAsync"/>, without reading every source whole.</summary>
+    /// <summary>The newest timeline events up to a count, without reading every source whole.</summary>
     Task<IReadOnlyList<TimelineEntry>> GetNewestAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, int count,
         CancellationToken cancellationToken = default);

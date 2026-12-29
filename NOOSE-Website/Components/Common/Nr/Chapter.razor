@@ -1,5 +1,3 @@
-@* One scroll chapter; its picture shows while it passes. *@
-
 <section class="kapitel @(Start ? "start" : null) @(Single ? "seite" : null)" id="@($"kapitel-{View.Key}")" data-k="@Number"
          data-szene="@View.Scene?.ToAttribute()" data-vorschau="@Preview?.ToAttribute(_viewer)">
     @if (View.Heading is not null)

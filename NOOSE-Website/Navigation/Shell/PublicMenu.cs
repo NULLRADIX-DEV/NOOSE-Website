@@ -25,7 +25,6 @@ public static class PublicMenu
     private const string Situation = "Lage";
     private const string Agency = "Behörde";
 
-    // the module's own group comes first within an area
     private static readonly (string Name, string[] Modules)[] Areas =
     [
         (Wanted, [PublicModules.Wanted, PublicModules.WantedArchive, PublicModules.Tips]),
@@ -46,7 +45,6 @@ public static class PublicMenu
         {
             var links = entries
                 .Where(m => m.Key != PublicModules.PublicSearch && AreaOf(m.Key) == name)
-                // the agency's own pages before the lists that belong to the manhunt
                 .OrderBy(m => name == Wanted || m.Group == PublicModuleGroup.Behoerde ? 0 : 1)
                 .SelectMany(m => Links(m, snapshot))
                 .Select(l => new PublicLink(l.Label, l.Href, IsAt(path, l.Href)))
@@ -77,7 +75,6 @@ public static class PublicMenu
     {
         if (module.Key == PublicModules.HazardLists)
         {
-            // each list needs the module its rows come from, else the link would lead nowhere
             var people = snapshot.IsEnabled(PublicModules.Wanted);
             var organisations = snapshot.IsEnabled(PublicModules.Organisations);
             if (people)
@@ -90,7 +87,6 @@ public static class PublicMenu
             }
             yield break;
         }
-        // "Lage" would stand twice, once as the area
         var plain = module.Key == PublicModules.HazardLevel && module.LabelOverride is null;
         yield return (plain ? "Gefahrenlage" : module.Label, module.NavRoute!);
     }
@@ -99,11 +95,9 @@ public static class PublicMenu
     private static string HazardLabel(PublicModuleState module, string kind, bool both)
         => module.LabelOverride is not { } own ? $"Gefährliche {kind}" : both ? $"{own}: {kind}" : own;
 
-    // a typed /Gesucht is the same page, and a notice belongs to its board
     private static bool IsAt(string path, string href)
         => path.Equals(href, StringComparison.OrdinalIgnoreCase) || path.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
 
-    // the overview is no parent of its siblings
     private static bool IsMine(string path, string href)
         => href == "/buerger" ? path.Equals(href, StringComparison.OrdinalIgnoreCase) : IsAt(path, href);
 }

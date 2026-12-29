@@ -15,7 +15,7 @@ public sealed record OperationListFilter(OperationPhase? Phase = null, bool Mine
         var archive = this == new OperationListFilter() && !string.IsNullOrWhiteSpace(request.Search)
             ? ArchiveFilter.Including
             : Archive;
-        // "mine" without an id finds nothing
+        // matches nothing
         return new(request, archive, Status, Classification, Recency, Secrecy, Phase,
             Mine ? actingAgentId ?? string.Empty : null);
     }

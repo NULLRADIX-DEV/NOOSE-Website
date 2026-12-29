@@ -55,7 +55,7 @@ public static class ProtocolViews
 
     public static bool Matches(AuditAccessRow row, string? word) => Holds(word, row.AgentName, AuditEntityDisplay.Label(row.EntityType));
 
-    // the type decides the enum: one field name means different things on different records
+    // type decides enum
     public static IReadOnlyList<AuditDisplay.FieldChange> Fields(AuditChangeRow row) => AuditDisplay.Parse(row.ChangesJson, entityType: row.EntityType).ToList();
 
     public static RowView View(AuditChangeRow row, DateTime today, IReadOnlyDictionary<string, string> realNames, string href)

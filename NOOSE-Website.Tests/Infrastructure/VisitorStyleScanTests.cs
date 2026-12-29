@@ -11,10 +11,9 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>What a visitor loads: a small set that says nothing about the inside and is complete for the public pages.</summary>
+/// <summary>Visitor files are a small set, say nothing internal and cover the public pages.</summary>
 public sealed class VisitorStyleScanTests
 {
-    // areas and tools of the inside; none of them may be named in a file a visitor loads
     private static readonly string[] InsideWords =
     [
         "asservat", "kammer", "informant", "vernehm", "ermittlung", "verschluss", "einstufung", "freigabe", "personalakte", "kasse",
@@ -128,7 +127,6 @@ public sealed class VisitorStyleScanTests
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), "class=\"(?<names>[a-z][a-z -]*)\"")
                 .SelectMany(m => m.Groups["names"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 .Select(name => (File: Path.GetFileName(f), Name: name)))
-            // wrappers without a rule of their own
             .Where(c => c.Name is not ("eintraege" or "datei" or "seite"))
             .Where(c => !Regex.IsMatch(css, $@"\.{Regex.Escape(c.Name)}(?![\w-])"))
             .Select(c => $"{c.File}: {c.Name}")
@@ -177,7 +175,6 @@ public sealed class VisitorStyleScanTests
         Assert.Equal(
             publicPages.Concat([typeof(NotFound), typeof(Error), typeof(UnmatchedRoute)]).Select(t => t.FullName).Order(),
             pages.Where(VisitorLook.IsPublicPage).Select(t => t.FullName).Order());
-        // a sheet of paper keeps the old look
         Assert.False(VisitorLook.IsPublicPage(typeof(NOOSE_Website.Components.Pages.Public.WantedPoster)));
         Assert.Equal(typeof(PublicSiteLayout), ((LayoutAttribute)Attribute.GetCustomAttribute(typeof(NOOSE_Website.Components.Pages.Public.Landing), typeof(LayoutAttribute))!).LayoutType);
     }

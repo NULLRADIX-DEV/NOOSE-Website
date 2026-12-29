@@ -1,5 +1,3 @@
-@* Gives one agent a monthly budget of their own, or the one of the rank again. *@
-
 <FormSheet Title="@($"Wie viel darf {Status.Codename} im Monat ausgeben?")" Verb="Speichern" Save="Confirm" Dirty="Changed">
     <SwitchRow Label="Eigenes Budget" Hint="@($"Sonst gilt das Budget für {RankDisplay.Name(Status.Rank)}.")" Value="_own" ValueChanged="v => (_own, _problem) = (v, null)" />
     @if (_own)

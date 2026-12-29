@@ -15,7 +15,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Rows, sentences and sections of warrants and the evidence room follow what the services returned to this viewer.</summary>
+/// <summary>Warrant and evidence room text follows what the viewer may see.</summary>
 public sealed class FieldworkAccessTests : IDisposable
 {
     private const string Inv = "inv-1";
@@ -144,7 +144,6 @@ public sealed class FieldworkAccessTests : IDisposable
         Assert.DoesNotContain("Vera", drawing, StringComparison.Ordinal);
         Assert.DoesNotContain("weg", EvidenceVault.Drawing(EvidenceVault.Arrange(rows, showZero: true)), StringComparison.Ordinal);
 
-        // the leadership reads the name, a trainee neither name nor link
         var seen = EvidenceRecords.Origin(await _evidence.GetEntriesForItemAsync("i1", ViewerScope.From(Reader())))!;
         var hidden = EvidenceRecords.Origin(await _evidence.GetEntriesForItemAsync("i1", ViewerScope.From(Junior())))!;
         Assert.Contains("Vera", seen.Value, StringComparison.Ordinal);

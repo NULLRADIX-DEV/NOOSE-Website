@@ -158,7 +158,7 @@
         _categories = (await Categories.GetAsync(_viewer)).Categories;
     }
 
-    // a stand-in for the picker, kept while the choice stays
+    // stand-in for picker
     private Faction? FactionOf(DrugRouteInput input)
     {
         if (input.FactionId is not { } id)
