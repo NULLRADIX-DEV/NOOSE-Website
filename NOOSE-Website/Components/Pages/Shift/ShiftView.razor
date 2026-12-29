@@ -5,6 +5,7 @@
 @{
     var topic = Topics.FirstOrDefault(t => t.Key == _chosen) ?? Topics.FirstOrDefault();
     var lines = topic?.Shown;
+    var wide = lines is not null && OverviewTopics.Wide(lines.Select(l => OverviewTopics.Row(l.Entry).Side));
 }
 
 <div class="schicht" data-geladen="@(Loaded ? "true" : "false")">
@@ -57,7 +58,7 @@
                 }
                 else if (lines.Count > 0)
                 {
-                    <ul class="eintraege knapp" @key="topic.Key">
+                    <ul class="eintraege knapp @(wide ? "weit" : null)" @key="topic.Key">
                         @for (var i = 0; i < lines.Count; i++)
                         {
                             var line = lines[i];

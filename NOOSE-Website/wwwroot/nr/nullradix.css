@@ -454,12 +454,12 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
 :where(.nr) .knapp .d.alarm { justify-self: start; padding: 0.15rem 0.6rem; color: var(--void); }
 :where(.nr) .start .taten .taten { margin-top: 0; }
 :where(.nr) .start .taten:not(:has(> *)) { display: none; }
-/* on a wide screen the name of a line goes first, the word at its end takes what is left */
+/* on a wide screen the word at the end stays whole, the name gives way */
 @media (min-width: 56.0625rem) {
-    :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, auto) minmax(5.5rem, 1fr); }
+    :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) fit-content(50%); }
     :where(.nr) .knapp .m.satz { display: none; }
     :where(.nr) .knapp .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 6.5rem minmax(0, 1fr); }
-    :where(.nr) .knapp .m { max-width: none; }
+    :where(.nr) .knapp .m { max-width: none; overflow: visible; }
     :where(.nr) .sichten button { min-height: 2.25rem; }
 }
 @media (min-width: 56.0625rem) and (min-height: 53.01rem) { :where(.nr) .start h1.lang { font-size: 4rem; line-height: 0.95; } }
@@ -2396,7 +2396,7 @@ html:has(.nr) .mud-input.mud-input-outlined > .mud-input-outlined-border legend 
 html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-input.mud-input-text.mud-input-text-with-label { margin-top: 0; }
 @media (min-width: 56.0625rem) {
     :where(.nr) .fakten { grid-template-columns: repeat(3, minmax(min-content, auto)); }
-    :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, auto) minmax(5.5rem, 1fr); }
+    :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) fit-content(50%); }
     :where(.nr) .knapp.weit .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 9.5rem minmax(0, 1fr); }
     /* the chosen agent is read above the tree */
     :where(.nr)[data-gross]:has(.hausplan) :is(#buehne, .vorn) { top: calc(var(--head) + 7.5rem); }

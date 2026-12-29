@@ -227,7 +227,7 @@ public static class WarrantRecord
             steps.Add(("Abgelaufen", expired, null));
         }
         var dates = steps.Select(s => RecordEntries.Moment(s.At)).ToList();
-        return steps.Select((s, i) => new EntryView(s.Title, Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i))
+        return steps.Select((s, i) => new EntryView(s.Title, RecordEntries.Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i))
             {
                 Agents = i == 0 ? NamedAgent.Of(w.CreatedById, w.RequesterName) : [],
             })

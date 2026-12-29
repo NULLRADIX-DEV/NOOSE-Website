@@ -73,6 +73,9 @@ public sealed class OverviewTopicsTests
     [InlineData("Ermittlungsleitung", true)]
     [InlineData("Spitzenkandidat", true)]
     [InlineData("fällig 03.01.2027", false)]
+    [InlineData("29.12. 08:09", false)]
+    [InlineData("29.12.2025 08:09", true)]
+    [InlineData("Heute, 23:59 Uhr", true)]
     [InlineData("Dringend", false)]
     [InlineData(null, false)]
     public void Only_a_long_word_widens_the_column_in_front(string? side, bool wide)

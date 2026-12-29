@@ -257,13 +257,13 @@ public static class AbductionRules
         List<EntryView> course = [];
         if (a.Outcome != AbductionOutcome.StillHeld)
         {
-            course.Add(new(AbductionOutcomeDisplay.Name(a.Outcome), a.ReleasedAt is { } end ? KnownTime.Text(end, KnownTime.Of(end, a.ReleaseHasTime)) : null, Scene: path));
+            course.Add(new(AbductionOutcomeDisplay.Name(a.Outcome), a.ReleasedAt is { } end ? RecordEntries.Moment(end, KnownTime.Of(end, a.ReleaseHasTime)) : null, Scene: path));
         }
         if (a.TruthSerum)
         {
             course.Add(new("Wahrheitsserum verabreicht", Scene: path));
         }
-        course.Add(new("Entführt", MonthWords.Moment(a.Timestamp), a.Location, Scene: path));
+        course.Add(new("Entführt", RecordEntries.Moment(a.Timestamp), a.Location, Scene: path));
 
         List<EntryView> leak = [];
         if (a.InformationLeaked)

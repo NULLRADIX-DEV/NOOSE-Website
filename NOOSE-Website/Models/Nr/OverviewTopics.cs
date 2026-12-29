@@ -41,11 +41,14 @@ public static class OverviewTopics
 
     private const int SideLimit = 11;
 
+    private const int StampLimit = 13;
+
     public static bool Long(string name) => name.Length > NameLimit;
 
-    /// <summary>True when a word in front of a line does not fit the usual column.</summary>
+    /// <summary>True when a word or time stamp in front of a line does not fit the usual column.</summary>
     public static bool Wide(IEnumerable<string?> sides)
-        => sides.Any(side => side?.Split(' ', '-').Any(word => word.Length > SideLimit) == true);
+        => sides.Any(side => side?.Split(' ', '-').Any(word => word.Length > SideLimit) == true
+            || side?.Contains(':') == true && side.Length > StampLimit);
 
     public static int Limit(string key) => key == Profile ? ProfileLimit : RowLimit;
 

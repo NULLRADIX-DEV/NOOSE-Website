@@ -5,6 +5,7 @@
 @{
     var topic = Topics.FirstOrDefault(t => t.Key == _chosen) ?? Topics.FirstOrDefault();
     var rows = topic?.Entries?.Take(OverviewTopics.Limit(topic.Key)).Select(e => (Entry: e, Row: OverviewTopics.Row(e))).ToList();
+    var wide = rows is not null && OverviewTopics.Wide(rows.Select(r => r.Row.Side));
 }
 
 <div data-geladen="@(Loaded ? "true" : "false")">
@@ -47,7 +48,7 @@
                 }
                 else if (rows.Count > 0)
                 {
-                    <ul class="eintraege knapp @(OverviewTopics.Wide(rows.Select(r => r.Row.Side)) ? "weit" : null)" @key="topic.Key">
+                    <ul class="eintraege knapp @(wide ? "weit" : null)" @key="topic.Key">
                         @for (var i = 0; i < rows.Count; i++)
                         {
                             var (entry, row) = rows[i];
