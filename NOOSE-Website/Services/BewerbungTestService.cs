@@ -939,7 +939,7 @@ public class BewerbungTestService(
         // answers typed for an older attempt must not land in the fresh one
         if (assignment.AttemptCount != attemptNumber)
         {
-            throw new InvalidOperationException("Dieser Test wurde neu freigegeben. Bitte lade die Seite neu.");
+            throw new InvalidOperationException("Dieser Test wurde neu freigegeben. Bitte laden Sie die Seite neu.");
         }
 
         // past the deadline the answers still count - the decision was auto-submit, not discard - and the

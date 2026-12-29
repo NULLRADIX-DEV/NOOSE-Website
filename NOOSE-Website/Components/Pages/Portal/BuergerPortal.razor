@@ -6,6 +6,7 @@
 @inject ITicketService Tickets
 @inject IObjectionService Objections
 @inject IBewerbungService Applications
+@inject IBewerbungTestService ApplicantTests
 @inject NavigationManager Nav
 
 <PageTitle>Bürgerbereich · FIB</PageTitle>
@@ -102,9 +103,13 @@
         var scene = Scenes.Figure("schild");
         try
         {
-            return await Applications.GetOwnAsync(_user) is { } own
-                ? new(name, BewerbungStatusDisplay.ApplicantName(own.Status), $"Aktenzeichen {own.CaseNumber}", Href: "/portal/status", Scene: scene)
-                : new(name, null, "Sie haben sich noch nicht beworben.", Href: "/portal", Scene: scene);
+            if (await Applications.GetOwnAsync(_user) is not { } own)
+            {
+                return new(name, null, "Sie haben sich noch nicht beworben.", Href: "/portal", Scene: scene);
+            }
+            var waiting = await TestWaitsAsync(own);
+            return new(name, waiting ? "Test offen" : BewerbungStatusDisplay.ApplicantName(own.Status),
+                $"Aktenzeichen {own.CaseNumber}", Href: "/portal/status", Urgent: waiting, Scene: scene);
         }
         catch
         {
@@ -112,4 +117,11 @@
             return new(name, CitizenRows.Unreadable, "Bitte laden Sie die Seite neu.", Href: "/portal", Scene: scene);
         }
     }
+
+    // reading starts no clock
+    private async Task<bool> TestWaitsAsync(Bewerbung own)
+        => own.Kind == BewerbungKind.Schriftlich
+            && BewerbungStatusDisplay.ApplicantStep(own.Status) == BewerbungStatus.ImTest
+            && (await ApplicantTests.GetTestStatusesForApplicantAsync(_user))
+                .Any(t => !t.Completed && !TestDeadline.IsExpired(t.DeadlineAt, DateTime.UtcNow));
 }

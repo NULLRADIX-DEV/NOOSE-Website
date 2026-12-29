@@ -62,7 +62,12 @@
         {
             <div class="taten"><a class="knopf" href="/portal">Neue Bewerbung</a></div>
         }
-        else if (!Ended)
+
+        @* newest first screen *@
+        <h2 class="klein">Kommunikation mit dem FIB</h2>
+        <BewerbungMessagePanel BewerbungId="@_bewerbung.Id" User="_user" IsApplicantView="true" CanWrite="true" />
+
+        @if (!Ended)
         {
             <h2 class="klein">Ihr Weg</h2>
             <ul class="eintraege">
@@ -86,9 +91,6 @@
             }
             <p><a class="leise" href="@($"/dateien/bewerbungen/anhang/{_bewerbung.Id}")" target="_blank">@(_bewerbung.AttachmentOriginalName ?? "Datei herunterladen")</a></p>
         }
-
-        <h2 class="klein">Kommunikation mit dem FIB</h2>
-        <BewerbungMessagePanel BewerbungId="@_bewerbung.Id" User="_user" IsApplicantView="true" CanWrite="true" />
 
         @if (!Ended)
         {

@@ -136,6 +136,42 @@ public sealed class CitizenPagesTests
         Assert.DoesNotContain(Codename, page.Markup);
     }
 
+    [Theory]
+    [InlineData(BewerbungStatus.ImTest, false, true)]
+    [InlineData(BewerbungStatus.ImTest, true, false)]
+    [InlineData(BewerbungStatus.InSicherheitspruefung, false, false)]
+    public async Task A_waiting_test_stands_on_the_overview(BewerbungStatus status, bool completed, bool waits)
+    {
+        await using var stage = new Stage(Profile());
+        stage.Applications.GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(new Bewerbung { CaseNumber = "B-1", Name = "Mara Kern", Status = status });
+        stage.ApplicantTests.GetTestStatusesForApplicantAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(new List<TestStatusView> { new("z1", "Wissenstest", null, completed, null, null, false, null) });
+
+        var text = Read(stage.Open<BuergerPortal>(Viewer("applicant")));
+
+        Assert.Equal(waits, text.Contains("Test offen", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(2, 5, "Alle Meldungen (3 weitere ungelesen)")]
+    [InlineData(0, 4, "Alle Meldungen (4 ungelesen)")]
+    [InlineData(1, 1, "Alle Meldungen")]
+    public async Task The_news_count_what_is_unread_beyond_the_shown(int shown, int unread, string button)
+    {
+        await using var stage = new Stage(Profile());
+        var notices = Enumerable.Range(0, shown).Select(i => new Notification { Title = $"Meldung {i}" }).ToList();
+        // one read notice keeps the list
+        notices.Add(new Notification { Title = "Alt", ReadAt = DateTime.UtcNow });
+        stage.Notifications.GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(notices);
+        stage.Notifications.GetUnreadCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(unread);
+
+        var page = stage.Open<BuergerPortal>(Viewer("citizen"));
+
+        Assert.Equal(button, page.Find(".weiter button[aria-expanded]").TextContent);
+        Assert.Contains("Alle gelesen", Read(page));
+    }
+
     [Fact]
     public async Task A_blocked_citizen_reads_why()
     {

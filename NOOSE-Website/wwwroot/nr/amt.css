@@ -72,6 +72,10 @@ html:has(.nr[data-amt]) body { background: none; }
 :where(.nr)[data-amt] .bild-ohne-schrift img { display: block; width: min(100%, 20rem); margin-bottom: 1.5rem; }
 :where(.nr)[data-amt] .taten > form { margin: 0; }
 :where(.nr)[data-amt] .wichtig { margin: 1.5rem 0; }
+:where(.nr)[data-amt] .taten + .muted { margin-top: 0.75rem; }
+:where(.nr)[data-amt] .meldung-form .bedingung { margin-top: 1.25rem; }
+/* footer is cleared already */
+@media (min-width: 56.0625rem) { :where(.nr)[data-amt] .kapitel.seite { padding-bottom: 0; } }
 
 :where(.nr)[data-amt] .kern + :is(.lead, .dokument-html) { margin-top: 1.25rem; }
 :where(.nr)[data-amt] .dokument-html + .eintraege, :where(.nr)[data-amt] .strafe { margin-top: 1rem; }

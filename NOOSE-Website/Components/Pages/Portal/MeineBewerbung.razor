@@ -71,13 +71,13 @@ else if (_ready)
             </div>
             <div class="paar">
                 <div class="gruppe hoch">
-                    <label for="name">Name</label>
+                    <label for="name">Name (Pflicht)</label>
                     <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
                 </div>
                 <div class="gruppe hoch">
                     <label for="geburt">Geburtsdatum</label>
-                    <MudDatePicker InputId="geburt" @bind-Date="_model.BirthDate" MaxDate="DateTime.Today" Editable="true"
-                                   DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
+                    <MudDatePicker InputId="geburt" @bind-Date="_model.BirthDate" MaxDate="DateTime.Today"
+                                   DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
                 </div>
             </div>
             <div class="gruppe hoch">
@@ -123,8 +123,8 @@ else if (_ready)
                     <div class="paar">
                         <div class="gruppe hoch">
                             <label for="@($"{id}-geburt")">Geburtsdatum</label>
-                            <MudDatePicker InputId="@($"{id}-geburt")" @bind-Date="reference.BirthDate" MaxDate="DateTime.Today" Editable="true"
-                                           DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
+                            <MudDatePicker InputId="@($"{id}-geburt")" @bind-Date="reference.BirthDate" MaxDate="DateTime.Today"
+                                           DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
                         </div>
                         <div class="gruppe hoch">
                             <label for="@($"{id}-telefon")">Telefonnummer</label>
@@ -155,7 +155,7 @@ else if (_ready)
                     </fieldset>
                     @if (answer.Answer == true)
                     {
-                        <label for="@($"angabe-{answer.Key}")">Bitte angeben</label>
+                        <label for="@($"angabe-{answer.Key}")">Bitte angeben (Pflicht)</label>
                         <textarea class="feld" id="@($"angabe-{answer.Key}")" rows="2" maxlength="@ReliabilityQuestions.MaxDetailsLength" aria-required="true" @bind="answer.Details"></textarea>
                     }
                 </div>
