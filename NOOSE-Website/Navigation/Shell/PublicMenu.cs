@@ -95,7 +95,7 @@ public static class PublicMenu
         yield return (plain ? "Gefahrenlage" : module.Label, module.NavRoute!);
     }
 
-    // an own name stands before both
+    // own name first
     private static string HazardLabel(PublicModuleState module, string kind, bool both)
         => module.LabelOverride is not { } own ? $"Gefährliche {kind}" : both ? $"{own}: {kind}" : own;
 

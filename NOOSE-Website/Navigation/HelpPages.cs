@@ -15,7 +15,7 @@ public static class HelpPages
         {
             return AdministrationSections.BySlug(slug)?.HelpKey ?? sectionKey;
         }
-        // hubs share one article
+        // one shared article
         return sectionKey is not null && NavCatalog.ByKey(sectionKey) is { } entry && NavAreaCatalog.IsHub(entry)
             ? "dashboard"
             : sectionKey;

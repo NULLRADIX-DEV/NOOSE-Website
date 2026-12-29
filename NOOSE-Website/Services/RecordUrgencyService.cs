@@ -29,7 +29,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
     private const int SubLimit = 120;
 
-    // null: still to be read
+    // null loads them
     private sealed record News(IReadOnlyList<TimelineEntry>? Entries, DateTime? Since);
 
     public Task<IReadOnlyList<UrgentView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
