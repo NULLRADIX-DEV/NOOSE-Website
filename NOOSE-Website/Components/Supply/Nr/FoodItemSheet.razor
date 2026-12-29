@@ -8,7 +8,7 @@
     <MudAutocomplete T="EvidenceItemDisplay" @bind-Value="_picked" Label="Gegenstand der Asservatenkammer" SearchFunc="SearchItemsAsync"
                      ToStringFunc="@(i => i is null ? string.Empty : i.Item.Name)" MinCharacters="0"
                      Clearable="true" ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="false"
-                     MaxItems="@MaxSuggestions" Variant="Variant.Outlined">
+                     MaxItems="@MaxSuggestions" Variant="Variant.Outlined" form="kein">
         <ItemTemplate Context="item">
             <span>@item.Item.Name <span class="muted">@($"{item.OnHand} auf Lager")</span></span>
         </ItemTemplate>

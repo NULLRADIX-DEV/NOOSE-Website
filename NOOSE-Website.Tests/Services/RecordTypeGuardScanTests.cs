@@ -60,7 +60,7 @@ public sealed partial class RecordTypeGuardScanTests
     }
 
     /// <summary>A panel that writes links, tags, comments or fields, and the record type it is wired to.</summary>
-    [GeneratedRegex(@"<(?:CommentPanel|TagChips|CustomFieldsPanel|RecordLinksPanel|OrgRelationsPanel|LinkSuggestionPanel)\b[^>]*?EntityType=""@nameof\((?<clr>[A-Za-z0-9_]+)\)""", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<(?:CommentPanel|CustomFieldsPanel|OrgRelationsPanel|LinkSuggestionPanel)\b[^>]*?EntityType=""@nameof\((?<clr>[A-Za-z0-9_]+)\)""", RegexOptions.Singleline)]
     private static partial Regex GuardedPanel();
 
     private static string SourceRoot([CallerFilePath] string here = "")

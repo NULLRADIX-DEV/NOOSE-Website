@@ -55,7 +55,7 @@
                     </section>
                 }
                 <label class="zeig" for="freigabe-einheit">Einheit hinzufügen, etwa die SID oder die Staatsanwaltschaft der DoJ</label>
-                <select class="feld" id="freigabe-einheit" value="" @key="_unitShares.Count" @onchange="AddUnitAsync">
+                <select class="feld" id="freigabe-einheit" @bind:get="string.Empty" @bind:set="AddUnitAsync">
                     <option value="">Bitte wählen</option>
                     @foreach (var unit in _units.Where(u => _unitShares.All(s => s.UnitId != u.Id)))
                     {
@@ -164,7 +164,7 @@ else if (_user is not null)
     ];
 
     private RenderFragment Whole(bool value, Func<bool, Task> save) =>
-        @<label class="haken"><input type="checkbox" checked="@value" @onchange="@(e => save(e.Value is true))" /> Ganze Akte</label>;
+        @<label class="haken"><input type="checkbox" @bind:get="value" @bind:set="save" /> Ganze Akte</label>;
 
     private IReadOnlyList<NameChoice> Accounts(IEnumerable<string> taken)
     {
@@ -250,8 +250,8 @@ else if (_user is not null)
         }
     }
 
-    private Task AddUnitAsync(ChangeEventArgs e)
-        => e.Value is string { Length: > 0 } unitId ? ApplyUnitAsync(unitId, true, false, true, _newExpiry) : Task.CompletedTask;
+    private Task AddUnitAsync(string? unitId)
+        => unitId is { Length: > 0 } ? ApplyUnitAsync(unitId, true, false, true, _newExpiry) : Task.CompletedTask;
 
     private async Task AddIndividualAsync()
     {

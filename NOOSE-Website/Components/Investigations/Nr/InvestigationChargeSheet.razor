@@ -5,7 +5,7 @@
            Save="SaveAsync" Dirty="@_dirty">
     <MudAutocomplete T="Law" Value="_law" ValueChanged="PickLaw" SearchFunc="SearchLaws" Label="Aus dem Gesetzbuch übernehmen"
                      ToStringFunc="@(l => l is null ? string.Empty : $"{l.Paragraph} {l.LawBook}: {l.Title}")"
-                     Variant="Variant.Outlined" Clearable="true" ResetValueOnEmptyText="true" />
+                     Variant="Variant.Outlined" Clearable="true" ResetValueOnEmptyText="true" form="kein" />
     <label class="zeig" for="t-paragraf">Paragraf</label>
     <input class="feld" id="t-paragraf" autocomplete="off" maxlength="64" value="@_paragraph" @oninput="e => Set(ref _paragraph, e)" />
     <label class="zeig" for="t-buch">Gesetzbuch</label>

@@ -643,7 +643,7 @@
     }
 
     function headOf(st) {
-        return st.host.closest('.noose-aktenkopf, .noose-kopf-umbruch') || st.host.parentElement;
+        return st.host.closest('.noose-kopf-umbruch') || st.host.parentElement;
     }
 
     function freeLeft(st, hr) {
@@ -673,7 +673,7 @@
 
     function rowTop(st, hr) {
         var head = headOf(st);
-        var title = head ? head.querySelector('.noose-aktenkopf-titel h1, .mud-typography-h4') : null;
+        var title = head ? head.querySelector('.mud-typography-h4') : null;
         var y = DROP_D + DROP_GAP * 2 + 6;
         st.titleBottom = null;
         if (title) {

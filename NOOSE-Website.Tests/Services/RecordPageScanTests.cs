@@ -113,7 +113,7 @@ public sealed class RecordPageScanTests
     public void Skeleton_check_looks_only_at_the_load_branch()
     {
         const string page = "@if (_load)\n{\n    <MudProgressLinear />\n}\nelse\n{\n    <MudProgressLinear Value=\"3\" />\n}";
-        const string fine = "@if (_load)\n{\n    <RecordHeadSkeleton />\n}\nelse\n{\n    <MudProgressLinear Value=\"3\" />\n}";
+        const string fine = "@if (_load)\n{\n    <p>Lädt</p>\n}\nelse\n{\n    <MudProgressLinear Value=\"3\" />\n}";
 
         Assert.Contains("MudProgressLinear", LoadBranch(page), StringComparison.Ordinal);
         Assert.DoesNotContain("MudProgressLinear", LoadBranch(fine), StringComparison.Ordinal);
@@ -165,7 +165,7 @@ public sealed class RecordPageScanTests
             text = Page(Path.Combine("Components", "Common", "Nr", "RecordActions.razor"));
             preloaded = "Preloaded=\"Header\"";
         }
-        var blocks = Regex.Matches(text, @"<(TagChips|FollowButton|ChannelShareButton|CompromisedBadge)\b[^>]*>");
+        var blocks = Regex.Matches(text, @"<(FollowButton|ChannelShareButton|CompromisedBadge)\b[^>]*>");
 
         Assert.NotEmpty(blocks);
         Assert.All(blocks, block => Assert.Contains(preloaded, block.Value, StringComparison.Ordinal));

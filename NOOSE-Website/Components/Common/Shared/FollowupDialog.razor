@@ -14,7 +14,7 @@
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                     HelperText="Leer = du selbst. Zuständiger und Follower der Akte bekommen die Meldung.">
+                     HelperText="Leer = du selbst. Zuständiger und Follower der Akte bekommen die Meldung." form="kein">
         <ItemTemplate Context="a">
             <span>
                 @a.Codename

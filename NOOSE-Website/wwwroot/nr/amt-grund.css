@@ -339,6 +339,8 @@ html:has(.nr) .mud-dialog :is(.nr, .nr form, .nr [role="tabpanel"]) > :is(p, p +
 html:has(.nr) .mud-dialog :is(.nr, .nr form, .nr [role="tabpanel"]) > p[role="alert"] { color: var(--near); font-weight: 560; }
 html:has(.nr) .mud-dialog .nr h3.klein { margin: 1.75rem 0 0.5rem; font: 640 1.125rem/1.3 var(--display); letter-spacing: -0.01em; }
 html:has(.nr) .mud-dialog .nr .fakten { grid-template-columns: repeat(auto-fit, minmax(7rem, auto)); margin: 1.25rem 0 0.5rem; }
+html:has(.nr) .mud-dialog .nr p + span:has(> .knopf) { display: block; margin-top: 0.75rem; }
+html:has(.nr) .mud-dialog .nr .leise { text-align: left; }
 html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
 :where(.nr) .lesen { max-width: 62ch; }
 :where(.nr) .lesen p { margin-bottom: 1rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); }

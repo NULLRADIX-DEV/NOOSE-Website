@@ -9,7 +9,6 @@ public static class ModuleImports
     public const string Praesentation = "./js/praesentation.js";
     public const string Datei = "./js/datei.js";
     public const string GoogleDrive = "./js/google-drive.js";
-    public const string Inline = "./js/inline.js";
     public const string TextBild = "./js/textbild.js";
     public const string FotoEinfuegen = "./js/fotoeinfuegen.js";
     public const string Ladezeit = "./js/ladezeit.js";

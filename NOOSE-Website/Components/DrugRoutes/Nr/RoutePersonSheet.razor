@@ -21,7 +21,7 @@
         {
             <MudAutocomplete T="Person" Label="Person" Value="_person" ValueChanged="PersonPicked" SearchFunc="@SearchPeople"
                              ToStringFunc="@(p => p?.Name ?? string.Empty)" Variant="Variant.Outlined" Clearable="true"
-                             CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" />
+                             CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein" />
         }
     }
     <label class="zeig" for="p-rolle">Rolle (optional)</label>

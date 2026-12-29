@@ -7,7 +7,7 @@
     <MudAutocomplete T="Agent" Label="Neuer Zuständiger" @bind-Value="_agent" @bind-Value:after="() => _problem = null"
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
         <ItemTemplate Context="a">
             <span>
                 @a.Codename

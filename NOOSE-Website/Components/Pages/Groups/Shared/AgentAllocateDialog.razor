@@ -5,7 +5,7 @@
     <MudAutocomplete T="Agent" Label="Agent" @bind-Value="_agent" AutoFocus="true"
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
         <ItemTemplate Context="a">
             <span class="namenzeile"><span>@a.Codename</span><small>@About(a)</small></span>
         </ItemTemplate>

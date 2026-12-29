@@ -25,7 +25,7 @@
         }
         <MudAutocomplete T="Agent" Label="Wer macht es? (leer: du)" @bind-Value="_agent" SearchFunc="@SearchAgents"
                          ToStringFunc="@(a => a is null ? string.Empty : a.Codename)" Variant="Variant.Outlined" Clearable="true" CoerceText="false"
-                         CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+                         CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
             <ItemTemplate Context="a">
                 <span>
                     @a.Codename

@@ -36,7 +36,7 @@ public sealed class MotionTests(E2EFixture fixture)
             await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = CustomizeLabel }).First.ClickAsync();
             var dialog = page.Locator(".mud-dialog");
             await dialog.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
-            await dialog.Locator(".mud-button-close").ClickAsync();
+            await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Schließen", Exact = true }).ClickAsync();
             await Assertions.Expect(dialog).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
             await page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
 

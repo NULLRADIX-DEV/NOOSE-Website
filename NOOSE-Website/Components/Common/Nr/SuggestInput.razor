@@ -4,17 +4,23 @@
 {
     <MudAutocomplete @ref="_auto" T="string" Value="@Value" ValueChanged="@((string? v) => ValueChanged.InvokeAsync(v ?? string.Empty))"
                      SearchFunc="Search" CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="true" MinCharacters="0"
-                     Immediate="true" MaxItems="20" Variant="Variant.Outlined" Placeholder="@Label" aria-label="@Label" />
+                     Immediate="true" MaxItems="20" Variant="Variant.Outlined" InputId="@(Id ?? _ownId)" Placeholder="@(Placeholder ?? Label)" aria-label="@Label" />
 }
 else
 {
-    <input @ref="_input" class="feld" autocomplete="off" aria-label="@Label" placeholder="@Label" value="@Value"
+    <input @ref="_input" class="feld" id="@Id" autocomplete="off" aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@Value"
            @oninput="e => ValueChanged.InvokeAsync(e.Value as string ?? string.Empty)" />
 }
 
 @code {
     /// <summary>Name of the value, also shown while it is empty.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Id of the field, for a label.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>Shown while empty; the name when left out.</summary>
+    [Parameter] public string? Placeholder { get; set; }
 
     [Parameter] public string? Value { get; set; }
 
@@ -27,6 +33,7 @@ else
 
     private MudAutocomplete<string>? _auto;
     private ElementReference _input;
+    private readonly string _ownId = $"wert-{Guid.NewGuid():N}";
 
     public async Task FocusAsync()
     {

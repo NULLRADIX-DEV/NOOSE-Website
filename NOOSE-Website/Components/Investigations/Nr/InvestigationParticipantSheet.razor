@@ -6,7 +6,7 @@
     {
         <MudAutocomplete T="InvestigationTarget" Value="_target" ValueChanged="PickTarget" SearchFunc="Search"
                          ToStringFunc="@(t => t?.Label ?? string.Empty)" Label="Agent, Partnerkonto oder ganze Einheit"
-                         Variant="Variant.Outlined" ResetValueOnEmptyText="true" MinCharacters="0" />
+                         Variant="Variant.Outlined" ResetValueOnEmptyText="true" MinCharacters="0" form="kein" />
         <p class="muted">Partner lassen sich nur aus Behörden beteiligen, die an der Taskforce mitarbeiten (überbehördliche Taskforce, Behörde eingetragen).</p>
     }
     @if (!IsUnit)

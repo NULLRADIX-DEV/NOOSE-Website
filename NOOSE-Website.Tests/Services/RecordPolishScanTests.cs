@@ -14,16 +14,16 @@ public sealed class RecordPolishScanTests
         => File.ReadAllText(Path.Combine([Root(), "Components", .. parts])).ReplaceLineEndings("\n");
 
     [Fact]
-    public void Head_badge_takes_the_tick_time()
+    public void Death_countdown_draws_with_the_tick_time()
     {
         var countdown = Src("Common", "Shared", "DeathCountdown.razor");
-        var badge = Src("Pages", "People", "Shared", "LifeStatusBadge.razor");
+        var section = Src("People", "Nr", "PersonHazardSection.razor");
 
         // tick must change
         Assert.Contains("RenderFragment<DateTime>? ChildContent", countdown, StringComparison.Ordinal);
         Assert.Contains("@ChildContent(DateTime.UtcNow)", countdown, StringComparison.Ordinal);
-        Assert.Contains("[Parameter] public DateTime? Now", badge, StringComparison.Ordinal);
-        Assert.Contains("var now = Now ?? DateTime.UtcNow;", badge, StringComparison.Ordinal);
+        Assert.Contains("LifeStatusLogic.IsDeadWindow(Person.LifeStatus, Person.DeadUntil, now)", section, StringComparison.Ordinal);
+        Assert.Contains("LifeStatusLogic.RemainingMinutes(Person.DeadUntil, now)", section, StringComparison.Ordinal);
     }
 
     private static readonly string[] RecordPages =
@@ -55,14 +55,6 @@ public sealed class RecordPolishScanTests
         var start = text.IndexOf(signature, StringComparison.Ordinal);
         Assert.True(start >= 0, $"{signature} not found");
         return text[start..text.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
-    }
-
-    [Fact]
-    public void Skeleton_head_carries_the_card_classes()
-    {
-        var skeleton = Src("Common", "Shared", "RecordHeadSkeleton.razor");
-
-        Assert.Contains("Class=\"noose-karte noose-aktenkopf\"", skeleton, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -124,7 +116,7 @@ public sealed class RecordPolishScanTests
         // channels known early
         var channel = Regex.Matches(buttons, @"<ChannelShareButton EntityType").Count;
         // slot held
-        var channelHeld = Regex.Matches(buttons, $@"<ChannelShareButton EntityType[^>]*?As(Drop|Plain)=""true"" />\s*\}}\s*else if \({channels}\)\s*\{{\s*(<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />|<button type=""button"" disabled>In Discord teilen</button>)").Count;
+        var channelHeld = Regex.Matches(buttons, $@"<ChannelShareButton EntityType[^>]*? />\s*\}}\s*else if \({channels}\)\s*\{{\s*<button type=""button"" disabled>In Discord teilen</button>").Count;
         Assert.Equal(channel, channelHeld);
         if (channel > 0 && page != "Taskforces/TaskforceDetail")
         {
@@ -168,14 +160,6 @@ public sealed class RecordPolishScanTests
         Assert.False(Changed(LifeStatus.Dead, LifeStatus.Dead));
         Assert.False(Changed(new DateTime(2026, 1, 1), new DateTime(2026, 1, 1)));
         Assert.True(Changed(new DateTime(2026, 1, 1), new DateTime(2026, 1, 2)));
-    }
-
-    [Fact]
-    public void Card_metrics_hold_their_place_while_loading()
-    {
-        var head = Src("Common", "Shared", "RecordHead.razor");
-        Assert.Contains("IReadOnlyList<string> PendingMetrics", head, StringComparison.Ordinal);
-        Assert.Matches(@"@foreach \(var label in PendingMetrics\)[\s\S]*?<MudSkeleton[^>]*Animation=""Animation\.False""[^>]*Width=""2rem"" Height=""1\.5rem""", head);
     }
 
     [Fact]

@@ -50,12 +50,14 @@ public sealed class ShellParityScanTests
         => Assert.Contains(reference, Shell(), StringComparison.Ordinal);
 
     [Fact]
-    public void The_alarm_leads_the_notices()
+    public void The_alarm_is_part_of_the_header_and_no_notice()
     {
-        var notices = Read(Path.Combine("Components", "Layout", "Shell", "ShellNotices.razor"));
+        // the header is measured, so the frame makes room for the alarm
+        var header = Read(Path.Combine("Components", "Layout", "Shell", "ShellHeader.razor"));
 
-        var alarm = notices.IndexOf("<EmergencyAlarmBanner", StringComparison.Ordinal);
-        Assert.True(alarm >= 0 && alarm < notices.IndexOf("<MudAlert", StringComparison.Ordinal));
+        Assert.Matches(@"<EmergencyAlarmBanner />\s*</header>", header);
+        Assert.DoesNotContain("<EmergencyAlarmBanner", Read(Path.Combine("Components", "Layout", "Shell", "ShellNotices.razor")),
+            StringComparison.Ordinal);
     }
 
     [Fact]
