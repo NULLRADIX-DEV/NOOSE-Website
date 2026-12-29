@@ -15,6 +15,6 @@
     {
         var need = rows.Count(r => r.Stale || r.Negative);
         return need == 0 ? "Alle sind in den letzten Wochen gut beurteilt worden."
-            : $"{NumberWords.Part(need, rows.Count, rows.Count == 1 ? "Agent" : "Agenten", "einer")} {NumberWords.Verb(need, "hat", "haben")} seit {EvaluationRules.PromotionValidity.Days} Tagen keine oder zuletzt eine schlechte Note. Das sperrt eine Beförderung.";
+            : $"{(rows.Count == 1 ? "Der einzige Agent" : NumberWords.Part(need, rows.Count, "Agenten", "einer"))} {NumberWords.Verb(need, "hat", "haben")} seit {EvaluationRules.PromotionValidity.Days} Tagen keine oder zuletzt eine schlechte Note. Das sperrt eine Beförderung.";
     }
 }

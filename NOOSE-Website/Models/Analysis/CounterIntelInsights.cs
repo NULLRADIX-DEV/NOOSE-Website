@@ -50,8 +50,10 @@ public static class CounterIntelInsights
                 Preview: new PreviewView("Zugriffe zwischen 22 und 6 Uhr.", null, [])),
         ];
         int[] parts = [4, 1, 0, 2, 3];
+        var only = Math.Max(agents, overview.DistinctAgents) == 1;
         return Insight.Whole("lage", "Lage",
-            flags.Count == 0
+            only ? $"Der einzige aktive Agent fällt {(agents == 1 ? null : "nicht ")}auf."
+                : flags.Count == 0
                 ? $"Keiner von {NumberWords.Count(overview.DistinctAgents, "einem aktiven Agenten", "aktiven Agenten")} fällt auf."
                 : $"{NumberWords.Part(agents, Math.Max(agents, overview.DistinctAgents), "aktiven Agenten", "einer")} {NumberWords.Verb(agents, "fällt", "fallen")} auf.",
             rows, current => AnalysisScenes.Outbreak(overview.DistinctAgents, agents, night, current < 0 ? -1 : parts[current])) with

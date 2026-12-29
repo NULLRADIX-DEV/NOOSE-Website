@@ -279,6 +279,7 @@ public static class WorkspaceRows
         {
             var decided = rows.Count(r => r.Status == DisciplinaryStatus.Decided);
             return rows.Count == 0 ? "Noch kein Verfahren ist abgeschlossen."
+                : rows.Count == 1 ? $"Das einzige Verfahren {(decided == 1 ? "endete mit einer Verfügung" : "wurde eingestellt")}."
                 : $"{NumberWords.Part(decided, rows.Count, "Verfahren", "eines")} {NumberWords.Verb(decided, "endete", "endeten")} mit einer Verfügung.";
         }
         var suspended = rows.Count(r => r.ProvisionallySuspended);

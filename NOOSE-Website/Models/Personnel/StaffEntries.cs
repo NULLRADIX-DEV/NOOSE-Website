@@ -59,7 +59,9 @@ public static class StaffEntries
             return null;
         }
         var done = modules.Count(m => m.IsCompleted);
-        var learned = done == modules.Count ? "Alle Module sind geschafft" : $"{NumberWords.Part(done, modules.Count, modules.Count == 1 ? "Modul" : "Modulen", "eines")} {NumberWords.Verb(done, "ist", "sind")} geschafft";
+        var learned = modules.Count == 1 ? $"Das einzige Modul ist {(done == 1 ? null : "noch nicht ")}geschafft"
+            : done == modules.Count ? "Alle Module sind geschafft"
+            : $"{NumberWords.Part(done, modules.Count, "Modulen", "eines")} {NumberWords.Verb(done, "ist", "sind")} geschafft";
         if (probation is not { IsOpen: true })
         {
             return $"{learned}.";

@@ -42,8 +42,10 @@ public static class RecordInsights
         {
             return Insight.Nothing(key, "Gefahr", "Noch ist keine Akte bewertet.");
         }
-        var sentence = $"{NumberWords.Part(threat.Elevated, threat.ScoredRecords, "bewerteten Akten")} "
-            + $"{NumberWords.Verb(threat.Elevated, "liegt", "liegen")} bei 50 Punkten oder mehr.";
+        var sentence = threat.ScoredRecords == 1
+            ? $"Die einzige bewertete Akte liegt {(threat.Elevated == 1 ? "bei 50 Punkten oder mehr" : "unter 50 Punkten")}."
+            : $"{NumberWords.Part(threat.Elevated, threat.ScoredRecords, "bewerteten Akten")} "
+                + $"{NumberWords.Verb(threat.Elevated, "liegt", "liegen")} bei 50 Punkten oder mehr.";
         return Scale(key, "Gefahr", sentence, histogram) with
         {
             Preview = new PreviewView("Jedes Korn ist ein Teil der bewerteten Akten.", null,
@@ -122,7 +124,8 @@ public static class RecordInsights
             return Insight.Nothing(key, "Aktualität", NoRecords);
         }
         var old = all - fresh;
-        var sentence = $"{NumberWords.Part(old, all, "Akten")} {NumberWords.Verb(old, "wurde", "wurden")} zu lange nicht angefasst.";
+        var sentence = all == 1 ? (old == 1 ? "Die einzige Akte wurde zu lange nicht angefasst." : "Die einzige Akte ist aktuell.")
+            : $"{NumberWords.Part(old, all, "Akten")} {NumberWords.Verb(old, "wurde", "wurden")} zu lange nicht angefasst.";
         var kinds = recency.Select(r => (r.Label, r.Value, r.Total)).ToList();
         return Insight.Whole(key, "Aktualität", sentence,
             recency.Select(r => new InsightRow(NumberWords.Share(r.Value, r.Total), r.Label, $"{NumberWords.Digits(r.Value)} von {NumberWords.Digits(r.Total)}", r.Href,
@@ -141,7 +144,8 @@ public static class RecordInsights
         }
         var top = grid.Labels.Count - 1;
         return Counted("einstufung", "Einstufung",
-            $"{NumberWords.Part(counts[top], total, "Personen")} {NumberWords.Verb(counts[top], "steht", "stehen")} auf „{grid.Labels[top]}“.",
+            total == 1 ? $"Die einzige Person steht {(counts[top] == 1 ? null : "nicht ")}auf „{grid.Labels[top]}“."
+                : $"{NumberWords.Part(counts[top], total, "Personen")} {NumberWords.Verb(counts[top], "steht", "stehen")} auf „{grid.Labels[top]}“.",
             grid.Labels, counts, i => $"/personen?einstufung={ClassificationDisplay.All[i]}");
     }
 
@@ -157,7 +161,8 @@ public static class RecordInsights
         var total = levels.Sum(l => l.Total);
         var high = levels.Take(2).Sum(l => l.Total);
         return Insight.Whole("gefaehrdung", "Gefährdung",
-            $"{NumberWords.Part(high, total, "Akten")} {NumberWords.Verb(high, "ist", "sind")} hoch oder kritisch bewertet.",
+            total == 1 ? $"Die einzige Akte ist {(high == 1 ? null : "nicht ")}hoch oder kritisch bewertet."
+                : $"{NumberWords.Part(high, total, "Akten")} {NumberWords.Verb(high, "ist", "sind")} hoch oder kritisch bewertet.",
             levels.Select(l => new InsightRow(NumberWords.Digits(l.Total), l.Name, NumberWords.Share(l.Total, total),
                 Preview: new PreviewView("Personen liegen unten, Fraktionen leuchten oben drauf.", null,
                     [(grid.Series[0].Name, NumberWords.Digits(l.Count)), (grid.Series[1].Name, NumberWords.Digits(l.Second ?? 0))]))).ToList(),
@@ -187,7 +192,8 @@ public static class RecordInsights
         }
         var open = CaseStatusDisplay.All.Select((status, i) => CaseStatusDisplay.IsOpen(status) ? counts[i] : 0).Sum();
         return Counted("vorgaenge", "Vorgänge",
-            $"{NumberWords.Part(open, total, "Vorgängen", "einer")} {NumberWords.Verb(open, "ist", "sind")} noch nicht abgeschlossen.",
+            total == 1 ? $"Der einzige Vorgang ist {(open == 1 ? "noch nicht " : null)}abgeschlossen."
+                : $"{NumberWords.Part(open, total, "Vorgängen", "einer")} {NumberWords.Verb(open, "ist", "sind")} noch nicht abgeschlossen.",
             grid.Labels, counts, i => $"/vorgaenge?status={CaseStatusDisplay.All[i]}");
     }
 

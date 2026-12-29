@@ -105,7 +105,11 @@ public static class ReportRows
             return own ? "Du hast noch nichts gemeldet." : "Noch hat niemand etwas gemeldet.";
         }
         var (done, fresh) = (rows.Count(r => r.Status == FeedbackStatus.Done), rows.Count(r => r.Status == FeedbackStatus.New));
-        var all = $"{NumberWords.Part(done, rows.Count, rows.Count == 1 ? "Meldung" : "Meldungen")} {NumberWords.Verb(done, "ist", "sind")} umgesetzt";
+        if (rows.Count == 1)
+        {
+            return $"Die einzige Meldung ist {(done == 1 ? "umgesetzt" : fresh == 1 ? "noch neu" : "nicht umgesetzt")}.";
+        }
+        var all = $"{NumberWords.Part(done, rows.Count, "Meldungen")} {NumberWords.Verb(done, "ist", "sind")} umgesetzt";
         return fresh == 0 ? $"{all}." : $"{all}, {(fresh == 1 ? "eine" : NumberWords.Of(fresh))} {NumberWords.Verb(fresh, "ist", "sind")} noch neu.";
     }
 }

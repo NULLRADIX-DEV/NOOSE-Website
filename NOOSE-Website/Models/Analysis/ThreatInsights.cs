@@ -55,7 +55,8 @@ public static class ThreatInsights
                 Urgent: level == (int)HazardLevel.Critical && values[last] > 0);
         }).ToList();
         return Insight.Whole(key, "Verlauf",
-            $"{NumberWords.Part(now, total, "Fraktionen")} {NumberWords.Verb(now, "steht", "stehen")} auf Hoch oder Kritisch{trend}.",
+            total == 1 ? $"Die einzige Fraktion steht {(now == 1 ? null : "nicht ")}auf Hoch oder Kritisch."
+                : $"{NumberWords.Part(now, total, "Fraktionen")} {NumberWords.Verb(now, "steht", "stehen")} auf Hoch oder Kritisch{trend}.",
             rows, current => AnalysisScenes.Swell(period.Labels, bands.Cells, current)) with
         {
             Preview = new PreviewView("Die Linie ist die mittlere Gefahr aller Fraktionen, die in der Zeit bewertet wurden.", null, []),

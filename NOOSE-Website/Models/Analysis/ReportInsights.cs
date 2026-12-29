@@ -31,13 +31,13 @@ public static class ReportInsights
         var chapters = new List<ReportChapter>
         {
             Chapter("ueberblick", "Überblick", Stock(data.Metrics, partner), Months(data.TimeSeries, partner)),
-            Chapter("personen", "Personen", Spread("einstufung", "Einstufung", data.PeopleByClassification, "Personen"),
-                Spread("gefaehrdung", "Gefährdung", Falling(data.PeopleByHazard), "Personen"), Spread("leben", "Lebensstatus", data.PeopleByLifeStatus, "Personen"),
+            Chapter("personen", "Personen", Spread("einstufung", "Einstufung", data.PeopleByClassification, "Personen", "Die einzige Person"),
+                Spread("gefaehrdung", "Gefährdung", Falling(data.PeopleByHazard), "Personen", "Die einzige Person"), Spread("leben", "Lebensstatus", data.PeopleByLifeStatus, "Personen", "Die einzige Person"),
                 partner ? null : Ranking("spitze", "Gefährlichste", data.TopPeople, true)),
-            Chapter("fraktionen", "Fraktionen", Spread("gefaehrdung", "Gefährdung", Falling(data.FactionsByHazard), "Fraktionen"),
+            Chapter("fraktionen", "Fraktionen", Spread("gefaehrdung", "Gefährdung", Falling(data.FactionsByHazard), "Fraktionen", "Die einzige Fraktion"),
                 Ranking("spitze", "Gefährlichste", data.TopFactions, false)),
-            Chapter("arbeit", "Arbeit", Spread("vorgaenge", "Vorgänge", data.CasesByStatus, "Vorgängen", "einer"),
-                partner ? null : Spread("massnahmen", "Maßnahmen", data.MeasureOutcomes, "Maßnahmen")),
+            Chapter("arbeit", "Arbeit", Spread("vorgaenge", "Vorgänge", data.CasesByStatus, "Vorgängen", "Der einzige Vorgang", "einer"),
+                partner ? null : Spread("massnahmen", "Maßnahmen", data.MeasureOutcomes, "Maßnahmen", "Die einzige Maßnahme")),
         };
         if (!partner && report.Financing is { } money)
         {
@@ -106,7 +106,7 @@ public static class ReportInsights
     // most dangerous first
     private static IReadOnlyList<DistributionSegment>? Falling(IReadOnlyList<DistributionSegment>? segments) => segments?.Reverse().ToList();
 
-    private static InsightTopic Spread(string key, string name, IReadOnlyList<DistributionSegment>? segments, string many, string one = "eine")
+    private static InsightTopic Spread(string key, string name, IReadOnlyList<DistributionSegment>? segments, string many, string only, string one = "eine")
     {
         var total = segments?.Sum(s => s.Count) ?? 0;
         if (segments is null || total == 0)
@@ -115,7 +115,8 @@ public static class ReportInsights
         }
         var most = segments.MaxBy(s => s.Count)!;
         return RecordInsights.Counted(key, name,
-            $"{NumberWords.Part(most.Count, total, many, one)} {NumberWords.Verb(most.Count, "stand", "standen")} auf „{most.Designation}“.",
+            total == 1 ? $"{only} stand auf „{most.Designation}“."
+                : $"{NumberWords.Part(most.Count, total, many, one)} {NumberWords.Verb(most.Count, "stand", "standen")} auf „{most.Designation}“.",
             segments.Select(s => s.Designation).ToList(), segments.Select(s => s.Count).ToList());
     }
 
@@ -163,7 +164,8 @@ public static class ReportInsights
         }
         var open = Math.Max(0, money.RequestCount - money.ApprovedCount - money.RejectedCount);
         return RecordInsights.Counted("antraege", "Anträge",
-            $"{NumberWords.Part(money.ApprovedCount, money.RequestCount, "Anträgen", "einer")} {NumberWords.Verb(money.ApprovedCount, "wurde", "wurden")} angenommen.",
+            money.RequestCount == 1 ? $"Der einzige Antrag wurde {(money.ApprovedCount == 1 ? null : "nicht ")}angenommen."
+                : $"{NumberWords.Part(money.ApprovedCount, money.RequestCount, "Anträgen", "einer")} {NumberWords.Verb(money.ApprovedCount, "wurde", "wurden")} angenommen.",
             ["Angenommen", "Abgelehnt", "Noch offen"], [money.ApprovedCount, money.RejectedCount, open]);
     }
 

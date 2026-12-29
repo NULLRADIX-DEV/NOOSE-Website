@@ -101,6 +101,7 @@ public static class MoneyInsights
         var decided = data.RequestCount - data.OpenCount;
         return RecordInsights.Counted("antraege", "Anträge",
             data.OpenCount == 0 ? $"Kein Antrag ist offen. {Rejected(data.RejectedCount, decided)}"
+                : data.RequestCount == 1 ? $"Der einzige Antrag wartet noch. {Rejected(data.RejectedCount, decided)}"
                 : $"{NumberWords.Part(data.OpenCount, data.RequestCount, "Anträgen", "einer")} {NumberWords.Verb(data.OpenCount, "wartet", "warten")} noch. {Rejected(data.RejectedCount, decided)}",
             ["Offen", "Abgelehnt", "Nicht abgelehnt"], [data.OpenCount, data.RejectedCount, decided - data.RejectedCount]);
     }
@@ -120,7 +121,7 @@ public static class MoneyInsights
             (data.RequestCount == 0
                 ? Insight.Nothing("anforderungen", "Anforderungen", nothing)
                 : RecordInsights.Counted("anforderungen", "Anforderungen",
-                    $"{(data.OpenCount == 0 ? "Keine Anforderung ist offen." : $"{NumberWords.Part(data.OpenCount, data.RequestCount, "Anforderungen")} {NumberWords.Verb(data.OpenCount, "wartet", "warten")} noch.")} {Rejected(data.RejectedCount, data.DecidedCount)}",
+                    $"{(data.OpenCount == 0 ? "Keine Anforderung ist offen." : data.RequestCount == 1 ? "Die einzige Anforderung wartet noch." : $"{NumberWords.Part(data.OpenCount, data.RequestCount, "Anforderungen")} {NumberWords.Verb(data.OpenCount, "wartet", "warten")} noch.")} {Rejected(data.RejectedCount, data.DecidedCount)}",
                     data.ByStatus.Select(s => s.Designation).ToList(), data.ByStatus.Select(s => s.Count).ToList())) with { Way = way },
             SeriesInsight.River("verlauf", "Verlauf", data.IssuedOverTime, period, $"{NumberWords.Start(period.Within)} wurde nichts ausgegeben.",
                 $"Am meisten ausgegeben wurde {period.Peak(SeriesInsight.Totals(data.IssuedOverTime))}.") with { Way = way },

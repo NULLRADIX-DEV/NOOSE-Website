@@ -208,7 +208,8 @@ public static class ActivityInsights
         }
         var quick = buckets.Where(b => b.Until <= 7).Sum(b => b.Count);
         return RecordInsights.Counted("dauer", "Dauer",
-            $"{NumberWords.Part(quick, total, "Vorgängen", "einer")} {NumberWords.Verb(quick, "war", "waren")} nach einer Woche fertig.",
+            total == 1 ? $"Der einzige Vorgang war {(quick == 1 ? null : "nicht ")}nach einer Woche fertig."
+                : $"{NumberWords.Part(quick, total, "Vorgängen", "einer")} {NumberWords.Verb(quick, "war", "waren")} nach einer Woche fertig.",
             buckets.Select(Span).ToList(), buckets.Select(b => b.Count).ToList());
     }
 
@@ -227,7 +228,8 @@ public static class ActivityInsights
         var glasses = ratios.Select(r => (r.Label, (double)r.Value, (double)r.Total)).ToList();
         var late = ratios[2].Value;
         return Insight.Whole(key, "Reminder",
-            $"{NumberWords.Part(late, ratios[2].Total, "Remindern", "einer")} {NumberWords.Verb(late, "ist", "sind")} offen und überfällig.",
+            ratios[2].Total == 1 ? $"Der einzige Reminder ist {(late == 1 ? null : "nicht ")}offen und überfällig."
+                : $"{NumberWords.Part(late, ratios[2].Total, "Remindern", "einer")} {NumberWords.Verb(late, "ist", "sind")} offen und überfällig.",
             ratios.Select((r, i) => new InsightRow(NumberWords.Share(r.Value, r.Total), r.Label, $"{NumberWords.Digits(r.Value)} von {NumberWords.Digits(r.Total)}",
                 Preview: new PreviewView(i == 0 ? "Gemessen an den erledigten Remindern." : "Gemessen an allen Remindern.", null, []), Urgent: i == 2 && r.Value > 0)).ToList(),
             current => AnalysisScenes.Glasses(glasses, current));
