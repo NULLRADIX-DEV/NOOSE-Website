@@ -15,9 +15,9 @@ public static class HelpPages
         {
             return AdministrationSections.BySlug(slug)?.HelpKey ?? sectionKey;
         }
-        // one shared article
+        // one article on the layout
         return sectionKey is not null && NavCatalog.ByKey(sectionKey) is { } entry && NavAreaCatalog.IsHub(entry)
-            ? "dashboard"
+            ? NavAreaCatalog.HubKey(NavArea.Akten)
             : sectionKey;
     }
 }

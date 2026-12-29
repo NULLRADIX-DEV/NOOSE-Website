@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Handbook;
+using NOOSE_Website.Infrastructure.Handbook;
 using NOOSE_Website.Models.Handbook;
 
 namespace NOOSE_Website.Services.Handbook;
@@ -78,6 +79,12 @@ public sealed class HandbookService(IDbContextFactory<AppDbContext> dbFactory, I
 
         var article = await db.HandbuchArtikel.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Slug == slug && a.IsVisible, cancellationToken);
+        if (article is null && HandbookContent.SuccessorOf(slug) is { } successor)
+        {
+            // old address
+            article = await db.HandbuchArtikel.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.SeedKey == successor && a.IsVisible, cancellationToken);
+        }
         if (article is null)
         {
             return null;

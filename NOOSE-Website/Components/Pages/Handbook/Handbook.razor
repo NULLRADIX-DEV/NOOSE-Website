@@ -1,6 +1,7 @@
 @page "/handbuch"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Components.Handbook.Nr
+@using NOOSE_Website.Infrastructure.Handbook
 @inject IHandbookService HandbookService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -116,7 +117,8 @@
 
     private bool Searching => !_load && !string.IsNullOrWhiteSpace(_search);
     private bool InGlossary => _tab == HandbookPages.Glossary;
-    private HandbookChapterView? OpenChapter => _chapters.FirstOrDefault(c => string.Equals(c.Slug, _tab, StringComparison.OrdinalIgnoreCase));
+    private HandbookChapterView? OpenChapter => ChapterOf(_tab) ?? ChapterOf(HandbookContent.ChapterAfter(_tab));
+    private HandbookChapterView? ChapterOf(string? slug) => _chapters.FirstOrDefault(c => string.Equals(c.Slug, slug, StringComparison.OrdinalIgnoreCase));
 
     private string Heading => Searching ? "Was suchst du?" : InGlossary ? "Was bedeutet das Wort?"
         : OpenChapter is { } c ? HandbookPages.Name(c.Title, c.IsVisible) : "Wobei brauchst du Hilfe?";

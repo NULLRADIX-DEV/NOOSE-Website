@@ -6,7 +6,7 @@
 
 <PageTitle>@(_article?.Title ?? "Handbuch") · FIB</PageTitle>
 
-<HandbookSide Chapters="_chapters" Chapter="@_article?.ChapterSlug" Article="@Slug" />
+<HandbookSide Chapters="_chapters" Chapter="@_article?.ChapterSlug" Article="@(_article?.Slug ?? Slug)" />
 
 @if (_load)
 {
