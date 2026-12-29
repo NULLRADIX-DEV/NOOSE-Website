@@ -8,10 +8,12 @@
         <p class="hinweiszeile">Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.</p>
     }
     @* maintained by leadership under /einstellungen?tab=system *@
-    @if (!string.IsNullOrWhiteSpace(Configuration?.BannerText))
-    {
-        <p class="@BannerClass">@Configuration!.BannerText</p>
-    }
+    <AuthorizeView Policy="@Policies.ActiveAgent" Context="ansage">
+        @if (!string.IsNullOrWhiteSpace(Configuration?.BannerText))
+        {
+            <p class="@BannerClass">@Configuration!.BannerText</p>
+        }
+    </AuthorizeView>
     @if (Configuration?.MaintenanceModeActive == true && IsAdmin)
     {
         <p class="hinweiszeile dringend">

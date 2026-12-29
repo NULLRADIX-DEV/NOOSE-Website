@@ -13,6 +13,19 @@ public sealed class RecordPolishScanTests
     private static string Src(params string[] parts)
         => File.ReadAllText(Path.Combine([Root(), "Components", .. parts])).ReplaceLineEndings("\n");
 
+    [Fact]
+    public void Death_countdown_draws_with_the_tick_time()
+    {
+        var countdown = Src("Common", "Shared", "DeathCountdown.razor");
+        var section = Src("People", "Nr", "PersonHazardSection.razor");
+
+        // tick must change
+        Assert.Contains("RenderFragment<DateTime>? ChildContent", countdown, StringComparison.Ordinal);
+        Assert.Contains("@ChildContent(DateTime.UtcNow)", countdown, StringComparison.Ordinal);
+        Assert.Contains("LifeStatusLogic.IsDeadWindow(Person.LifeStatus, Person.DeadUntil, now)", section, StringComparison.Ordinal);
+        Assert.Contains("LifeStatusLogic.RemainingMinutes(Person.DeadUntil, now)", section, StringComparison.Ordinal);
+    }
+
     private static readonly string[] RecordPages =
     [
         "People/PersonDetail", "Organisations/OrgRecordFrame",

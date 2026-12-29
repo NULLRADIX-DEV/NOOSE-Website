@@ -6,18 +6,23 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Components.Common.Nr;
 using NOOSE_Website.Components.Common.Shared;
 using NOOSE_Website.Components.Layout;
+using NOOSE_Website.Components.Layout.Shell;
 using NOOSE_Website.Components.Pages.People.Shared;
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Operations;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
+using Tag = NOOSE_Website.Data.Entities.Common.Tag;
 
 namespace NOOSE_Website.Tests.Components;
 
@@ -146,6 +151,133 @@ public sealed class SheetDialogTests
 
         var link = Assert.IsType<LinkInput>((await reference.Result)!.Data);
         Assert.Equal(("Person", "p2", "Zeuge", "Nora Sand"), (link.TargetType, link.TargetId, link.Label, link.Display));
+    }
+
+    [Fact]
+    public async Task A_type_switch_drops_the_running_search()
+    {
+        await using var context = Context();
+        var people = LinkServices(context);
+        var agents = Add<IAgentManagementService>(context);
+        var found = new TaskCompletionSource<List<Person>>();
+        var roster = new TaskCompletionSource<List<Agent>>();
+        people.SearchAsync(default, default!, default, default).ReturnsForAnyArgs(found.Task);
+        agents.GetSelectableAsync(default).ReturnsForAnyArgs(roster.Task);
+
+        var (page, _) = await OpenAsync(context, Viewer("agent"), new DialogParameters<LinkDialog>(), FormSheet.Options);
+
+        page.WaitForAssertion(() => page.Find("#verknuepfen-art"));
+        var switching = page.Find("#verknuepfen-art").ChangeAsync(new ChangeEventArgs { Value = "Agent" });
+        await page.InvokeAsync(() => found.SetResult([new Person { Id = "p1", Name = "Milo Varga", CaseNumber = "FIB-P-2026-0001" }]));
+        await page.InvokeAsync(() => { });
+        Assert.Empty(page.FindAll(".fundliste button"));
+
+        await page.InvokeAsync(() => roster.SetResult([]));
+        await switching;
+    }
+
+    [Fact]
+    public async Task The_role_field_of_the_link_sheet_carries_its_caption()
+    {
+        await using var context = Context();
+        LinkServices(context);
+        context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        context.Render<MudPopoverProvider>();
+        var parameters = new DialogParameters<LinkDialog> { { x => x.SourceType, "Case" } };
+
+        var (page, _) = await OpenAsync(context, Viewer("agent"), parameters, FormSheet.Options);
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".fundliste button").Count));
+        await page.FindAll(".fundliste button")[0].ClickAsync(new MouseEventArgs());
+        Assert.Equal("Rolle im Vorgang (optional)", page.Find("input#verknuepfen-text").GetAttribute("aria-label"));
+    }
+
+    private static ITagService TagServices(BunitContext context)
+    {
+        var tags = Add<ITagService>(context);
+        tags.GetAllAsync(default).ReturnsForAnyArgs(_ => []);
+        tags.CreateAsync(default!, default, default!, default).ReturnsForAnyArgs(new Tag { Id = "t1", Name = "Bankraub" });
+        return tags;
+    }
+
+    private static Task<(IRenderedComponent<MudDialogProvider> Page, IDialogReference Reference)> OpenTagsAsync(BunitContext context)
+        => OpenAsync(context, Viewer("agent"), new DialogParameters<TagPickerDialog> { { x => x.User, Viewer("agent") } }, FormSheet.Options);
+
+    [Fact]
+    public async Task Enter_creates_the_tag_and_keeps_the_sheet()
+    {
+        await using var context = Context();
+        var tags = TagServices(context);
+        var (page, reference) = await OpenTagsAsync(context);
+
+        page.WaitForAssertion(() => page.Find("#tag-neu"));
+        // no implicit submit
+        Assert.Equal("kein", page.Find("#tag-neu").GetAttribute("form"));
+        page.Find("#tag-neu").Input("Bankraub");
+        await page.Find("#tag-neu").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        await tags.Received(1).CreateAsync("Bankraub", null, Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        Assert.False(reference.Result.IsCompleted);
+    }
+
+    [Fact]
+    public async Task Taking_over_creates_a_typed_tag_first()
+    {
+        await using var context = Context();
+        TagServices(context);
+        var (page, reference) = await OpenTagsAsync(context);
+
+        page.WaitForAssertion(() => page.Find("#tag-neu"));
+        page.Find("#tag-neu").Input("Bankraub");
+        await page.Find("form").SubmitAsync(new EventArgs());
+
+        Assert.Equal("t1", Assert.Single(Assert.IsType<List<string>>((await reference.Result)!.Data)));
+    }
+
+    [Fact]
+    public async Task A_tag_that_cannot_be_created_keeps_the_sheet()
+    {
+        await using var context = Context();
+        var tags = TagServices(context);
+        tags.CreateAsync(default!, default, default!, default)
+            .ReturnsForAnyArgs(Task.FromException<Tag>(new InvalidOperationException("Gibt es schon.")));
+        var (page, reference) = await OpenTagsAsync(context);
+
+        page.WaitForAssertion(() => page.Find("#tag-neu"));
+        page.Find("#tag-neu").Input("Bankraub");
+        await page.Find("form").SubmitAsync(new EventArgs());
+
+        Assert.False(reference.Result.IsCompleted);
+    }
+
+    [Fact]
+    public async Task The_name_search_cannot_submit_its_sheet()
+    {
+        await using var context = Context();
+        context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        context.Render<MudPopoverProvider>();
+
+        var names = context.Render<PickNames>(p => p.Add(x => x.Id, "wer")
+            .Add(x => x.Choices, new List<NameChoice>())
+            .Add(x => x.Picked, new List<string>()));
+
+        Assert.Equal("kein", names.Find("input#wer").GetAttribute("form"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_announcement_is_for_active_agents_only(bool active)
+    {
+        await using var context = new BunitContext();
+        string[] policies = active ? [Policies.ActiveAgent] : [];
+        context.AddAuthorization().SetAuthorized("me").SetPolicies(policies);
+        var configuration = new SystemConfiguration(false, null, "Nur fürs Haus", BannerLevels.Info, null, null, null, null, null, false,
+            HazardLevel.Critical, 10, 2, 3);
+
+        var notices = context.Render<ShellNotices>(p => p.Add(x => x.Configuration, configuration));
+
+        Assert.Equal(active, notices.Markup.Contains("Nur fürs Haus", StringComparison.Ordinal));
     }
 
     private static IPartnerShareService ShareServices(BunitContext context)
