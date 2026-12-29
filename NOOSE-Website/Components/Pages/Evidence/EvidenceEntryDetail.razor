@@ -157,7 +157,9 @@ else
 
     // loaded lists only
     private Task NotesChangedAsync()
-        => _comments is null ? Task.CompletedTask : _phases.RunAsync(_run, NotesPart(Id), CoursePart(Id));
+        => _comments is null
+            ? Task.CompletedTask
+            : Task.WhenAll(_phases.RunLatestAsync("notes", _run, NotesPart(Id)), _phases.RunLatestAsync("course", _run, CoursePart(Id)));
 
     public void Dispose() => _phases.Dispose();
 
