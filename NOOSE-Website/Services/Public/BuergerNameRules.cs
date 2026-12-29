@@ -29,7 +29,7 @@ public static class BuergerNameRules
 
     /// <summary>What the form says before the first save, and what the refusal says afterwards.</summary>
     public const string LockWarning =
-        "Dieser Name lässt sich danach nicht mehr selbst ändern. Er muss deinem IC-Namen entsprechen — "
+        "Dieser Name lässt sich danach nicht mehr selbst ändern. Er muss Ihrem IC-Namen entsprechen. "
         + "Fantasie- oder Troll-Namen führen zum dauerhaften Ausschluss von dieser Website. "
         + "Eine spätere Korrektur nimmt nur die Führungsebene vor.";
 
@@ -39,6 +39,6 @@ public static class BuergerNameRules
 
     /// <summary>Refusal of a self-service rename.</summary>
     public const string LockedMessage =
-        "Dein Name steht bereits fest und lässt sich nicht mehr selbst ändern. "
-        + "Wende dich für eine Korrektur an die Führungsebene.";
+        "Ihr Name steht bereits fest und lässt sich nicht mehr selbst ändern. "
+        + "Wenden Sie sich für eine Korrektur an die Führungsebene.";
 }

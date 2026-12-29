@@ -586,7 +586,7 @@ public class BewerbungTestService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Dir wurde ein Test zugewiesen.", $"/portal/test/{assignment.Id}", cancellationToken);
+                "Ihnen wurde ein Test zugewiesen.", $"/portal/test/{assignment.Id}", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestAssigned, cancellationToken);
         }
         catch { /* best effort */ }
@@ -1051,7 +1051,7 @@ public class BewerbungTestService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Deine Bearbeitungszeit wurde verlängert.", $"/portal/test/{assignment.Id}", cancellationToken);
+                "Ihre Bearbeitungszeit wurde verlängert.", $"/portal/test/{assignment.Id}", cancellationToken);
         }
         catch { /* best effort */ }
     }
@@ -1124,7 +1124,7 @@ public class BewerbungTestService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Dein Test wurde neu freigegeben.", $"/portal/test/{assignment.Id}", cancellationToken);
+                "Ihr Test wurde neu freigegeben.", $"/portal/test/{assignment.Id}", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestAssigned, cancellationToken);
         }
         catch { /* best effort */ }
@@ -1163,7 +1163,7 @@ public class BewerbungTestService(
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
         if (bewerbung.ApplicantUserId != userId)
         {
-            throw new UnauthorizedAccessException("Das ist nicht dein Test.");
+            throw new UnauthorizedAccessException("Das ist nicht Ihr Test.");
         }
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
@@ -1224,7 +1224,7 @@ public class BewerbungTestService(
                     $"Testzeit abgelaufen ({bewerbung.CaseNumber})", $"/bewerbungen/{bewerbung.Id}", cancellationToken);
             }
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Deine Bearbeitungszeit ist abgelaufen.", "/portal/status", cancellationToken);
+                "Ihre Bearbeitungszeit ist abgelaufen.", "/portal/status", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestExpired, cancellationToken);
         }
         catch { /* best effort */ }

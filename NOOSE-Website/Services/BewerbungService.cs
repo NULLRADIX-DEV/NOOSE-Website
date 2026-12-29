@@ -67,11 +67,11 @@ public class BewerbungService(
         }
         if (string.IsNullOrWhiteSpace(model.Name))
         {
-            throw new InvalidOperationException("Bitte gib deinen Namen an.");
+            throw new InvalidOperationException("Bitte geben Sie Ihren Namen an.");
         }
         if (model.StreamConsent is null)
         {
-            throw new InvalidOperationException("Bitte gib an, ob deine Bewerbung gestreamt werden darf.");
+            throw new InvalidOperationException("Bitte geben Sie an, ob Ihre Bewerbung gestreamt werden darf.");
         }
         if (ReliabilityQuestions.Validate(model.Reliability) is { } reliabilityProblem)
         {
@@ -95,11 +95,11 @@ public class BewerbungService(
         var ban = await sperren.GetActiveAsync(userId, cancellationToken);
         if (ban is { IsBlacklist: true })
         {
-            throw new InvalidOperationException("Du kannst dich derzeit nicht beim FIB bewerben.");
+            throw new InvalidOperationException("Sie können sich derzeit nicht beim FIB bewerben.");
         }
         if (ban is { BannedUntil: { } until })
         {
-            throw new InvalidOperationException($"Du bist noch bis zum {until.ToLocalTime():dd.MM.yyyy} für Bewerbungen gesperrt.");
+            throw new InvalidOperationException($"Sie sind noch bis zum {until.ToLocalTime():dd.MM.yyyy} für Bewerbungen gesperrt.");
         }
 
         // before any copy or row: only Discord's clear "not on the server" stops an application, an outage never does
@@ -107,7 +107,7 @@ public class BewerbungService(
         {
             var invite = (await discordSettings.GetSettingsAsync(cancellationToken)).InviteLink;
             throw new InvalidOperationException("Bewerbungen nehmen wir nur von Mitgliedern unseres Discord-Servers an. "
-                + $"Tritt ihm bei und sende die Bewerbung dann erneut ab: {invite}");
+                + $"Treten Sie ihm bei und senden Sie die Bewerbung dann erneut ab: {invite}");
         }
 
         string? fileNameSaved = null;
@@ -482,7 +482,7 @@ public class BewerbungService(
             if (BewerbungStatusDisplay.ChangesApplicantView(previous, bewerbung.Status))
             {
                 await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                    passed ? $"Statusänderung: {BewerbungStatusDisplay.ApplicantName(BewerbungStatus.ImTest)}" : "Deine Bewerbung wurde abgeschlossen.",
+                    passed ? $"Statusänderung: {BewerbungStatusDisplay.ApplicantName(BewerbungStatus.ImTest)}" : "Ihre Bewerbung wurde abgeschlossen.",
                     "/portal/status", cancellationToken);
                 await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.StatusChanged, cancellationToken);
             }
@@ -654,7 +654,7 @@ public class BewerbungService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Neue Nachricht zu deiner Bewerbung", "/portal/status", cancellationToken);
+                "Neue Nachricht zu Ihrer Bewerbung", "/portal/status", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.NewMessage, cancellationToken);
         }
         catch { /* best effort */ }
@@ -675,7 +675,7 @@ public class BewerbungService(
         var bewerbung = await GetOrThrow(db, id, cancellationToken);
         if (bewerbung.ApplicantUserId != applicant.GetAgentId())
         {
-            throw new UnauthorizedAccessException("Das ist nicht deine Bewerbung.");
+            throw new UnauthorizedAccessException("Das ist nicht Ihre Bewerbung.");
         }
 
         // sanitize the applicant's rich-text HTML before it is rendered to HRB

@@ -49,7 +49,7 @@ public class TicketService(
         if (text.Length < TicketRules.MinLength)
         {
             throw new InvalidOperationException(
-                $"Bitte beschreibe dein Anliegen mit mindestens {TicketRules.MinLength} Zeichen.");
+                $"Bitte beschreiben Sie Ihr Anliegen mit mindestens {TicketRules.MinLength} Zeichen.");
         }
         if (text.Length > TicketRules.MaxMessageLength)
         {
@@ -69,7 +69,7 @@ public class TicketService(
         if (open >= TicketRules.MaxOpen)
         {
             throw new InvalidOperationException(
-                $"Du hast bereits {TicketRules.MaxOpen} offene Tickets. Bitte warte, bis eines beantwortet ist.");
+                $"Sie haben bereits {TicketRules.MaxOpen} offene Tickets. Bitte warten Sie, bis eines beantwortet ist.");
         }
 
         // IgnoreQueryFilters on purpose: a deleted ticket still spent its slot, otherwise deleting refills the quota
@@ -79,8 +79,8 @@ public class TicketService(
         if (recent >= TicketRules.PerDay)
         {
             throw new InvalidOperationException(
-                $"Du hast dein Kontingent von {TicketRules.PerDay} Tickets in 24 Stunden erreicht. "
-                + "Bitte versuche es später erneut.");
+                $"Sie haben Ihr Kontingent von {TicketRules.PerDay} Tickets in 24 Stunden erreicht. "
+                + "Bitte versuchen Sie es später erneut.");
         }
 
         // read before the transaction, like any other lookup: without an active template no confirmation is
@@ -1571,7 +1571,7 @@ public class TicketService(
                     NotificationType.PublicTicketAnswered, ct);
             }
             await notifications.NotifyOnceAsync(userId, NotificationType.PublicTicketAnswered,
-                $"Neues zu deinem Ticket {row.CaseNumber}", href, ct);
+                $"Neues zu Ihrem Ticket {row.CaseNumber}", href, ct);
         }
         catch
         {

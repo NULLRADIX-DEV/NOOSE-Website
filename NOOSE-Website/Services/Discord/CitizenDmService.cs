@@ -22,12 +22,12 @@ public static class CitizenDmTexts
 {
     public static string Sentence(CitizenDmKind kind, string caseNumber) => kind switch
     {
-        CitizenDmKind.TicketAnswered => $"📨 Es gibt Neues zu deinem Ticket {caseNumber}.",
-        CitizenDmKind.TicketWaiting => $"⏳ Dein Ticket {caseNumber} wartet auf deine Antwort.",
-        CitizenDmKind.TicketClosed => $"📁 Dein Ticket {caseNumber} wurde ohne Rückmeldung abgeschlossen.",
-        CitizenDmKind.TipQuestion => $"💡 Es gibt eine Rückfrage zu deinem Hinweis {caseNumber}.",
-        CitizenDmKind.RewardPaid => $"💰 Für deinen Hinweis {caseNumber} wurde eine Belohnung ausgezahlt.",
-        CitizenDmKind.ObjectionDecided => $"⚖️ Über deinen Einspruch {caseNumber} wurde entschieden.",
+        CitizenDmKind.TicketAnswered => $"📨 Es gibt Neues zu Ihrem Ticket {caseNumber}.",
+        CitizenDmKind.TicketWaiting => $"⏳ Ihr Ticket {caseNumber} wartet auf Ihre Antwort.",
+        CitizenDmKind.TicketClosed => $"📁 Ihr Ticket {caseNumber} wurde ohne Rückmeldung abgeschlossen.",
+        CitizenDmKind.TipQuestion => $"💡 Es gibt eine Rückfrage zu Ihrem Hinweis {caseNumber}.",
+        CitizenDmKind.RewardPaid => $"💰 Für Ihren Hinweis {caseNumber} wurde eine Belohnung ausgezahlt.",
+        CitizenDmKind.ObjectionDecided => $"⚖️ Über Ihren Einspruch {caseNumber} wurde entschieden.",
         _ => "🔔 Es gibt Neues im Bürgerportal.",
     };
 

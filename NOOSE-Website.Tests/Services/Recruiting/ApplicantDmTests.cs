@@ -32,11 +32,11 @@ public sealed class ApplicantDmTests
     // ---------- the table ----------
 
     [Theory]
-    [InlineData(ApplicantDmEvent.Received, "Deine Bewerbung beim FIB ist eingegangen.", "/portal/status")]
-    [InlineData(ApplicantDmEvent.TestAssigned, "Für deine Bewerbung ist ein Test freigegeben.", "/portal/test")]
-    [InlineData(ApplicantDmEvent.TestExpired, "Die Bearbeitungszeit deines Tests ist abgelaufen.", "/portal/status")]
-    [InlineData(ApplicantDmEvent.NewMessage, "Du hast eine neue Nachricht zu deiner Bewerbung.", "/portal/status")]
-    [InlineData(ApplicantDmEvent.StatusChanged, "Es gibt einen neuen Stand zu deiner Bewerbung.", "/portal/status")]
+    [InlineData(ApplicantDmEvent.Received, "Ihre Bewerbung beim FIB ist eingegangen.", "/portal/status")]
+    [InlineData(ApplicantDmEvent.TestAssigned, "Für Ihre Bewerbung ist ein Test freigegeben.", "/portal/test")]
+    [InlineData(ApplicantDmEvent.TestExpired, "Die Bearbeitungszeit Ihres Tests ist abgelaufen.", "/portal/status")]
+    [InlineData(ApplicantDmEvent.NewMessage, "Sie haben eine neue Nachricht zu Ihrer Bewerbung.", "/portal/status")]
+    [InlineData(ApplicantDmEvent.StatusChanged, "Es gibt einen neuen Stand zu Ihrer Bewerbung.", "/portal/status")]
     public void The_table_holds_the_agreed_text_and_route(ApplicantDmEvent e, string text, string route)
     {
         Assert.Equal((text, route), ApplicantDmTexts.For(e));

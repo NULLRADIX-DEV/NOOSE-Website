@@ -53,7 +53,7 @@ public class TipService(
         if (text.Length < TipRules.MinLength)
         {
             throw new InvalidOperationException(
-                $"Bitte beschreibe deine Beobachtung mit mindestens {TipRules.MinLength} Zeichen.");
+                $"Bitte beschreiben Sie Ihre Beobachtung mit mindestens {TipRules.MinLength} Zeichen.");
         }
         if (text.Length > TipRules.MaxLength)
         {
@@ -72,7 +72,7 @@ public class TipService(
             }
             if (input.Handover is null)
             {
-                throw new InvalidOperationException("Gib an, ob du die Person festhältst oder sie übergeben hast.");
+                throw new InvalidOperationException("Geben Sie an, ob Sie die Person festhalten oder sie übergeben haben.");
             }
             handoverLocation = (input.HandoverLocation ?? string.Empty).Trim();
             if (handoverLocation.Length < CaptureRules.MinLocationLength)
@@ -100,8 +100,8 @@ public class TipService(
             if (recentCaptures >= CaptureRules.PerDay)
             {
                 throw new InvalidOperationException(
-                    $"Du hast dein Kontingent von {CaptureRules.PerDay} Ergreifungsmeldungen in 24 Stunden "
-                    + "erreicht. Nutze den Ticket-Bereich, wenn es dringend ist.");
+                    $"Sie haben Ihr Kontingent von {CaptureRules.PerDay} Ergreifungsmeldungen in 24 Stunden "
+                    + "erreicht. Nutzen Sie den Ticket-Bereich, wenn es dringend ist.");
             }
         }
         else
@@ -113,8 +113,8 @@ public class TipService(
             if (recent >= quota)
             {
                 throw new InvalidOperationException(
-                    $"Du hast dein Kontingent von {quota} Hinweisen in 24 Stunden erreicht. "
-                    + "Bitte versuche es später erneut.");
+                    $"Sie haben Ihr Kontingent von {quota} Hinweisen in 24 Stunden erreicht. "
+                    + "Bitte versuchen Sie es später erneut.");
             }
         }
 
@@ -1353,7 +1353,7 @@ public class TipService(
                     NotificationType.PublicTipAnswered, ct);
             }
             await notifications.NotifyAsync(userId, NotificationType.PublicTipAnswered,
-                $"Rückfrage zu deinem Hinweis {row.CaseNumber}", href, ct);
+                $"Rückfrage zu Ihrem Hinweis {row.CaseNumber}", href, ct);
         }
         catch
         {
@@ -1380,7 +1380,7 @@ public class TipService(
                     $"/buerger/hinweise/{target.CaseNumber}", NotificationType.PublicRewardPaid, ct);
             }
             await notifications.NotifyAsync(userId, NotificationType.PublicRewardPaid,
-                $"Belohnung für deinen Hinweis {target.CaseNumber}",
+                $"Belohnung für Ihren Hinweis {target.CaseNumber}",
                 $"/buerger/hinweise/{target.CaseNumber}", ct);
         }
         catch
