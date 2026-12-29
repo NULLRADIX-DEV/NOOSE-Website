@@ -12,7 +12,7 @@
     <label class="zeig" for="ticket-betreff">Betreff</label>
     <input class="feld" id="ticket-betreff" autocomplete="off" maxlength="@TicketRules.SubjectMaxLength" @bind="_subject" @bind:event="oninput" />
     <label class="zeig" for="ticket-text">Ihr Anliegen</label>
-    <textarea class="feld" id="ticket-text" rows="5" maxlength="@TicketRules.MaxMessageLength" @bind="_text" @bind:event="oninput"></textarea>
+    <textarea class="feld" id="ticket-text" rows="4" maxlength="@TicketRules.MaxMessageLength" @bind="_text" @bind:event="oninput"></textarea>
     <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes" Disabled="_busy" />
     <p class="muted small">
         Mindestens @TicketRules.SubjectMinLength Zeichen im Betreff und @TicketRules.MinLength im Text.

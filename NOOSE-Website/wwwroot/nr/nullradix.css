@@ -2274,6 +2274,7 @@ html:has(.nr) .mud-dialog .nr .fakten { grid-template-columns: repeat(auto-fit, 
 html:has(.nr) .mud-dialog .nr .sichten { margin: 0.75rem 0 0.5rem; }
 /* keeps its distance */
 html:has(.nr) .mud-dialog .nr :is(p, .arten, .frist, .felder) + :is(.gruppe.um, .menuezeile, .freigabe) { margin-top: 0.75rem; }
+html:has(.nr) .mud-dialog #menue-blatt > p + .visually-hidden + .feld { margin-top: 0.75rem; }
 html:has(.nr) .mud-dialog .nr p + span:has(> .knopf) { display: block; margin-top: 0.75rem; }
 html:has(.nr) .mud-dialog .nr .leise { text-align: left; }
 /* what cannot be undone, right above the button */
