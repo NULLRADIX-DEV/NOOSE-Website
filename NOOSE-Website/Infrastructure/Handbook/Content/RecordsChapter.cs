@@ -454,8 +454,9 @@ internal static class RecordsChapter
                 "Was andere eingetragen haben, seit du zuletzt drin warst.",
                 """
                 <p>Öffnest du eine Akte, die du schon kennst, steht auf ihrer ersten Seite unter <em>Zu tun</em>
-                eine Zeile wie <em>„Fünf neue Einträge seit deinem letzten Besuch“</em>. Dazu sagt sie, was es ist
-                und wann du zuletzt da warst: <em>„Einstufung geändert, 1 Dok und 3 Notizen. Du warst zuletzt am
+                eine Zeile wie <em>„Fünf neue Einträge seit deinem letzten Besuch“</em>. Zeigst du auf die Zeile,
+                steht rechts, was es ist und wann du zuletzt da warst, auf dem Handy steht es gleich in der
+                Zeile: <em>„Einstufung geändert, 1 Dok und 3 Notizen. Du warst zuletzt am
                 16.09. um 14:20 hier.“</em> Gezählt wird, was <strong>andere</strong> seitdem eingetragen haben.
                 Was du selbst geschrieben hast, zählt nicht mit, das kennst du ja.</p>
                 <p>Ein Klick auf die Zeile springt in den <strong>Zeitstrahl</strong> der Akte. Dort trägt jeder
