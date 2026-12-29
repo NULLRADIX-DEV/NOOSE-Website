@@ -15,8 +15,9 @@ internal static class DutyChapter
                 "To-dos der Dienststelle als Tafel - sichtbar für alle.",
                 """
                 <p>Das <strong>Aufgaben-Board</strong> zeigt die To-dos der Dienststelle in Spalten:
-                <em>Offen</em>, <em>In Arbeit</em>, <em>Erledigt</em>, <em>Verworfen</em>. Du verschiebst eine
-                Karte per Ziehen von einer Spalte in die nächste.</p>
+                <em>Offen</em>, <em>In Bearbeitung</em>, <em>Erledigt</em>, <em>Abgebrochen</em>. Du verschiebst
+                eine Karte per Ziehen oder über <em>Verschieben</em> an der Karte. Auf dem Handy wählst du oben die
+                Spalte. Links zeigst du mit <em>Nur meine</em> oder nach <em>Priorität</em> nur einen Teil.</p>
                 <p>Eine Aufgabe hat einen Zuständigen, eine Frist und eine Priorität. Wird die Frist fällig,
                 bekommt der Zuständige eine Benachrichtigung.</p>
                 <p>Normalerweise sehen <strong>alle</strong> Agenten alle Aufgaben - das ist der Sinn einer
@@ -30,10 +31,10 @@ internal static class DutyChapter
                 "Termine der Behörde in der Monatsansicht.",
                 """
                 <p>Der <strong>Kalender</strong> zeigt die Termine der Dienststelle - Einsätze, Besprechungen,
-                Schulungen, Fristen. Du legst einen Termin direkt im Kalender an, indem du auf einen Tag
-                klickst.</p>
-                <p>Jeder Termin hat eine <strong>Kategorie</strong> (die die Farbe bestimmt), eine
-                Sichtbarkeitsstufe und einen Status. Termine, die aus anderen Bereichen kommen - Operationen,
+                Schulungen, Fristen. Du legst einen mit <em>Termin anlegen</em> an, oder du klickst auf einen Tag
+                und dann auf <em>Eintragen</em>. Die Ansicht <em>Monat</em>, <em>Woche</em>, <em>Tag</em> oder
+                <em>Liste</em> wählst du links, dort blendest du auch einzelne Arten von Einträgen aus.</p>
+                <p>Jeder Termin hat eine <strong>Art</strong>, eine Sichtbarkeit und einen Status. Termine, die aus anderen Bereichen kommen - Operationen,
                 Besprechungen, Reminder - erscheinen automatisch mit.</p>
                 <p>Achte auf die Sichtbarkeit. Ein Termin, der die ganze Dienststelle betrifft, sollte auch für
                 sie sichtbar sein; ein Zugriff, der noch geheim ist, nicht.</p>
@@ -62,7 +63,7 @@ internal static class DutyChapter
                 Anbieter, zum Beispiel Google oder Apple, und das FIB kann sie dort nicht mehr zurückholen. Deshalb
                 heißen Operationen und Reminder im Abo nur <em>Operation</em> und <em>Reminder</em>, ohne
                 Namen und ohne Akte. Termine, Besprechungen und Aufgaben tragen ihren Titel: schreibe dort nichts
-                hinein, was nicht auf ein Handy gehört, oder schalte <em>Titel im Abo neutral halten</em> ein, dann
+                hinein, was nicht auf ein Handy gehört, oder schalte <em>Titel neutral halten</em> ein, dann
                 steht nur <em>Termin</em>, <em>Besprechung</em> und <em>Aufgabe fällig</em> in der App. Teamleitungen
                 und Partnerbehörden haben kein Abo.</p>
                 """,
@@ -105,8 +106,10 @@ internal static class DutyChapter
                 nur die eine Datei, die du im Google-Fenster wählst) oder als hochgeladene PDF-Datei (<em>Datei →
                 Herunterladen → PDF-Dokument</em>). Jede Seite wird eine Folie und sieht aus
                 wie in Google, auch im Vollbild am Beamer; Animationen, Übergänge und eingebettete Videos gehen dabei
-                verloren. Im Editor fügst du so auch Folien in eine bestehende Präsentation ein. Unter
-                <em>Google-Importe</em> holst du eine geänderte Fassung mit <em>Aktualisieren</em>: Jede Folie behält
+                verloren. In eine bestehende Präsentation fügst du Folien im Editor über <em>Folie hinzufügen</em>
+                und <em>Aus Google Slides einfügen</em> ein. Im Editor steht
+                links <em>Aus Google Slides</em>. Dort holst du eine geänderte Fassung über <em>Ändern</em> und
+                <em>Aktualisieren</em>: Jede Folie behält
                 Platz und Notizen ihrer Seitennummer, neue Seiten kommen dahinter. Den Inhalt einer Google-Folie
                 änderst du in Google, hier pflegst du nur ihre Notizen.</p>
                 <p>Wer eine Präsentation sieht, legst du beim Anlegen fest: <strong>öffentlich</strong> für alle
@@ -122,16 +125,17 @@ internal static class DutyChapter
                 <em>Frei blättern</em> dürfen sie vor- und zurückblättern und springen mit einem Knopf zurück zum
                 Vortrag.</p>
                 <p>Willst du jemanden dabeihaben, der die Präsentation sonst nicht sieht, lädst du ihn zur
-                <strong>Vorführung</strong> ein: schon vor dem Start unter <em>Zusätzlich einladen</em> oder während
-                des Vortrags rechts unter <em>Zu dieser Vorführung eingeladen</em>. Eingeladene bekommen den Hinweis
+                <strong>Vorführung</strong> ein: vor dem Start mit <em>Weitere einladen</em>, während des Vortrags
+                mit <em>Agenten einladen</em>. Eingeladene bekommen den Hinweis
                 und die Glocke und schauen live zu wie alle anderen, aber nur die Folien dieser Vorführung (im Modus
                 <em>Frei blättern</em> also alle): keine Notizen, keine Ansicht der Präsentation, keinen Druck,
-                keinen Editor, und in der Suche taucht sie für sie nicht auf. Die Einladung gilt nur für diese eine Vorführung und endet mit ihr; über das
-                Kreuz an einem Namen nimmst du sie vorher zurück.</p>
+                keinen Editor, und in der Suche taucht sie für sie nicht auf. Die Einladung gilt nur für diese eine Vorführung und endet mit ihr; vorher
+                nimmst du sie zurück, indem du denselben Dialog öffnest, den Namen abwählst und <em>Übernehmen</em>
+                klickst.</p>
                 <p>Schließt du die Vortragsseite, endet die Vorführung nach zwei Minuten von selbst. Bearbeiten,
                 vorführen und löschen dürfen nur, wer die Präsentation angelegt hat, und die Führung.</p>
-                <p>Unter den Folien steht <em>Verknüpfte Akten</em>. Mit <em>Akte verknüpfen</em> hängst du die
-                Präsentation an eine andere Akte, etwa einen Vorgang, eine Person oder eine Besprechung; das darf
+                <p>An der Präsentation steht links der Abschnitt <em>Akten</em>. Mit <em>Akte verknüpfen</em> hängst
+                du die Präsentation an eine andere Akte, etwa einen Vorgang, eine Person oder eine Besprechung; das darf
                 jeder mit Schreibrecht, der die Präsentation sieht. Umgekehrt wählst du an einem Vorgang, einer
                 Person, einer Aufgabe, einem Gesetz oder einer Besprechung beim Verknüpfen den Aktentyp
                 <em>Präsentation</em>. Wer die Präsentation nicht sehen darf, findet die Verknüpfung weder in der
@@ -144,18 +148,18 @@ internal static class DutyChapter
                 "Abwesenheit ankündigen, damit niemand auf dich wartet.",
                 """
                 <p>Eine <strong>Abmeldung</strong> meldet, dass du für eine Zeit nicht verfügbar bist -
-                Urlaub, Prüfungen, Krankheit, was auch immer. Du gibst Zeitraum, Kategorie und optional einen
-                Grund an. Ein Klick in <em>Von</em> oder <em>Bis</em> öffnet den Kalender. Liegt der Zeitraum in
+                Urlaub, Prüfungen, Krankheit, was auch immer. Du gibst Zeitraum, Grund und wenn du willst eine
+                Anmerkung an. Ein Klick in <em>Von</em> oder <em>Bis</em> öffnet den Kalender. Liegt der Zeitraum in
                 der Vergangenheit, warnt das Formular deutlich.</p>
                 <p>Deine eigene Abmeldung änderst oder löschst du, solange sie läuft oder noch kommt. Einen
                 falschen Eintrag korrigierst du auch danach noch, bis 24 Stunden nach dem Anlegen. Später ist eine
                 abgelaufene Abmeldung ein Nachweis, dann ändern oder löschen sie nur noch die Führung und die
-                Administration Division. Die beiden bearbeiten auch Abmeldungen anderer Agents. Den Grund zeigt
-                das Formular dabei nicht, er bleibt, wie er ist.</p>
+                Administration Division. Die beiden bearbeiten auch Abmeldungen anderer Agents. Darfst du eine
+                Anmerkung nicht lesen, zeigt das Formular sie nicht, und sie bleibt, wie sie ist.</p>
                 <p>Das ist keine Formalität. Wer abgemeldet ist, trägt beim Zuweisen einer <em>Aufgabe</em>,
                 eines <em>Termins</em> oder eines <em>Reminders</em> den Zusatz <em>abgemeldet bis …</em> -
-                im Anlegen-Formular ebenso wie später im Abschnitt <em>Beteiligte</em> beziehungsweise
-                <em>Teilnehmer</em>. Gefragt wird nach dem Tag, um den es geht: der Fälligkeit, dem Beginn. Steht
+                im Anlegen-Formular ebenso wie später im Abschnitt <em>Agenten</em> einer Aufgabe oder
+                <em>Teilnehmer</em> eines Termins. Gefragt wird nach dem Tag, um den es geht: der Fälligkeit, dem Beginn. Steht
                 dort noch kein Datum, gilt der heutige Tag. Wählbar bleibst du trotzdem - die Seite warnt, sie
                 entscheidet nicht. In der Anwesenheitsliste von Besprechungen taucht die Abmeldung ebenfalls
                 auf.</p>
@@ -181,8 +185,8 @@ internal static class DutyChapter
                 quittiert, erinnert dich die Seite einmal - in der Glocke und, wenn eingerichtet, per Discord-Ping.
                 Bei Ankündigungen an eine Taskforce bleibt es bei der Glocke: Ein gemeinsamer Ping im Kanal würde
                 zeigen, wer in der Taskforce ist.
-                Die Führung sieht oben am Brett, bei welchen Ankündigungen die Frist abgelaufen ist und wer noch
-                fehlt. Wer die Zielgruppe inzwischen verlassen hat, etwa eine Taskforce, schuldet die Quittierung
+                Die Führung findet solche Ankündigungen am Brett unter <em>Bestätigung überfällig</em> und sieht,
+                wer noch fehlt. Wer die Zielgruppe inzwischen verlassen hat, etwa eine Taskforce, schuldet die Quittierung
                 nicht mehr.</p>
                 <p>Das ist kein Schikane-Werkzeug, sondern ein Nachweis: Die Führung kann belegen, dass eine
                 wichtige Ankündigung jeden erreicht hat.</p>
@@ -192,30 +196,32 @@ internal static class DutyChapter
             new Article("art-dienstverordnung", "dienstverordnung", "Dienstverordnung",
                 "Die geltende Fassung lesen, zur Kenntnis nehmen und pflegen.",
                 """
-                <p>Die <strong>Dienstverordnung</strong> hat eine eigene Seite im Menü <em>Wissen</em>. Nur dort
+                <p>Die <strong>Dienstverordnung</strong> hat eine eigene Seite, du findest sie unten unter
+                <em>Hilfe</em>. Nur dort
                 steht ihr geltender Wortlaut. Dieses Handbuch gibt ihn nicht wieder, es erklärt nur, wie die
                 Seite funktioniert.</p>
                 <p>Die Dienstverordnung ist in <strong>Abschnitte</strong> gegliedert, jeder Abschnitt in
-                <strong>Absätze</strong>. Alle Abschnitte stehen untereinander im Reiter <em>Vorschriften</em>,
-                das Inhaltsverzeichnis darüber springt mit einem Klick hin. Aufgehobene Absätze haben einen
-                eigenen Reiter. Gilt ein Absatz nur für eine Einheit, trägt er einen Chip: <em>Administration</em>,
-                <em>ID</em> oder <em>HRT</em>. Ohne Chip gilt er für das ganze FIB. Unter jedem
+                <strong>Absätze</strong>. Die Abschnitte stehen links, ein Klick öffnet einen mit seinen Absätzen.
+                Die Startansicht heißt <em>Überblick</em>, aufgehobene Absätze findest du links unter
+                <em>Aufgehoben</em>. Gilt ein Absatz nur für eine Einheit, steht darüber <em>Zur Kenntnis nehmen
+                muss</em> mit der Einheit. Unter jedem
                 Absatz steht, welche Fassung gilt und ab wann, etwa <em>Fassung 3 ·
                 gültig ab …</em>.</p>
-                <p>Über den Reitern steht das <strong>Suchfeld</strong>. Ab zwei Zeichen zeigt die Seite statt der
-                Reiter alle Absätze, die passen, nach Abschnitten geordnet, und hebt die Fundstellen hervor.
+                <p>Oben steht das <strong>Suchfeld</strong>. Ab zwei Zeichen zeigt die Seite alle Absätze, die
+                passen, nach Abschnitten geordnet, und hebt die Fundstellen hervor.
                 Gesucht wird in Überschriften, Abschnittstiteln und im Text. Jedes Wort muss vorkommen,
-                Groß- und Kleinschreibung und Umlaute spielen keine Rolle. <em>Im Abschnitt zeigen</em> springt
-                zum Absatz an seiner Stelle, der Link dahin lässt sich teilen.</p>
+                Groß- und Kleinschreibung und Umlaute spielen keine Rolle. Ein Klick auf einen Treffer springt zum
+                Absatz an seiner Stelle, den Link dahin kannst du teilen.</p>
                 <p>Jeder Absatz hat eine <strong>Zielgruppe</strong>: das ganze FIB, die Administration
                 Division, die ID oder das HRT. Absätze, die früher an die CTD gingen, richten sich jetzt an die
                 ID. Wer dazugehört, muss den Absatz zur Kenntnis nehmen.
-                Was du noch offen hast, ist auf der Seite markiert und steht als Zahl am Menüeintrag und in
-                <em>Meine Schicht</em>. <em>Alle gelesen</em> nimmt genau die Absätze zur Kenntnis, die dir
-                gerade als offen angezeigt werden, und keinen weiteren. Bekommt ein Absatz eine neue Fassung,
+                Was du noch offen hast, trägt <em>Neu für dich</em> und steht als Zahl beim Menüpunkt und in
+                <em>Meine Schicht</em>. Einen Absatz bestätigst du mit <em>Zur Kenntnis genommen</em>. Im
+                <em>Überblick</em> nimmt <em>Alle gelesen</em> unter <em>Neu für dich</em> genau die Absätze zur
+                Kenntnis, die dort stehen. Bekommt ein Absatz eine neue Fassung,
                 ist er für seine Zielgruppe wieder offen. Eine reine <strong>Schreibkorrektur</strong> fragt
                 niemanden erneut.</p>
-                <p>Ein Klick auf diese Zeile öffnet die eigene Seite des Absatzes. Dort stehen alle
+                <p><em>Fassungen und Verknüpfungen</em> unter einem Absatz öffnet seine eigene Seite. Dort stehen alle
                 <strong>Fassungen</strong> mit ihrer Änderungsnotiz und der Vergleich zweier Fassungen Wort für
                 Wort. Die Führung sieht dort außerdem die Quote, wie viele aus der Zielgruppe die geltende Fassung
                 schon zur Kenntnis genommen haben. Die ganze Dienstverordnung druckst du über die Druckansicht.</p>
@@ -229,11 +235,12 @@ internal static class DutyChapter
                 Steps:
                 [
                     new Step("Description", "Lesen",
-                        "Abschnitt in der Leiste wählen. Ein Chip zeigt, für welche Einheit ein Absatz gilt."),
+                        "Abschnitt links wählen. Über dem Absatz steht, für welche Einheit er gilt."),
                     new Step("Search", "Suchen",
-                        "Begriff ins Suchfeld tippen. „Im Abschnitt zeigen“ springt zum Absatz an seiner Stelle."),
+                        "Begriff ins Suchfeld tippen. Ein Treffer springt zum Absatz an seiner Stelle."),
                     new Step("DoneOutline", "Alle gelesen",
-                        "Nimmt genau die Absätze zur Kenntnis, die als offen angezeigt werden. Die Zahl im Menü geht auf null."),
+                        "Im Überblick unter „Neu für dich“. Nimmt genau die Fassungen zur Kenntnis, die dort
+                        stehen."),
                     new Step("Compare", "Fassungen vergleichen",
                         "Den Absatz öffnen, zwei Fassungen wählen und die Änderungen Wort für Wort ansehen."),
                     new Step("Edit", "Pflegen (Führung)",
@@ -244,23 +251,22 @@ internal static class DutyChapter
                 "Wie der Knopf funktioniert und wer die Meldungen sieht.",
                 """
                 <p>Den Gebrauch einer Schusswaffe in einer Einsatzlage hältst du auf dieser Seite fest. Wer dazu
-                verpflichtet ist, regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>). Melden kann jeder
+                verpflichtet ist, regelt die <em>Dienstverordnung</em> (unten unter <em>Hilfe</em>). Melden kann jeder
                 interne Agent.</p>
-                <p>In der Kopfzeile sitzt neben der <em>Schnellerfassung</em> ein eigener Knopf für den
-                Schusswaffengebrauch. Ein Klick öffnet einen kleinen Dialog mit einem Feld für die
-                <strong>Begründung</strong>. Zwei, drei Sätze genügen: wie war die Lage, warum war der Gebrauch
+                <p>Unten in der Leiste sitzt der Knopf <em>Schusswaffengebrauch melden</em>, auf dem Handy liegt er
+                im <em>Menü</em>. Ein Klick öffnet einen Dialog mit einem Feld für die <strong>Begründung</strong>. Zwei, drei Sätze genügen: wie war die Lage, warum war der Gebrauch
                 nötig, was ist daraus geworden. Gespeichert werden dein Name, der Zeitpunkt und die Begründung.
                 Ein angefangener Text bleibt als Entwurf erhalten, falls du den Dialog schließt, und verschwindet
                 nach dem Speichern.</p>
-                <p>Haben weitere Agenten geschossen, wählst du sie im selben Dialog unter <em>Weitere beteiligte
-                Agenten</em> aus. Jeder von ihnen bekommt einen eigenen Eintrag mit derselben Begründung und
+                <p>Haben weitere Agenten geschossen, wählst du sie im selben Dialog unter <em>Wer hat noch
+                geschossen?</em> aus. Mit <em>Melden</em> schickst du alles ab. Jeder von ihnen bekommt einen eigenen Eintrag mit derselben Begründung und
                 demselben Zeitpunkt, und die Listen zeigen dazu „gemeinsam mit …“. Wähle nur, wer selbst geschossen
                 hat.</p>
                 <p>Trag die Meldung ein, sobald die Lage vorbei ist, solange du dich noch genau erinnerst.</p>
                 <p>Wer die Meldungen sieht, ist bewusst eng gefasst:</p>
                 <ul>
-                <li>Die Übersicht <em>Schusswaffengebrauch</em> im Bereich <em>Leitung</em> zeigt alle
-                Meldungen der Führung und der Aufsicht, filterbar nach Agent, Division und Zeitraum. Die
+                <li>Die Übersicht <em>Schusswaffengebrauch</em> im Bereich <em>Leitung</em> zeigt der Führung und
+                der Aufsicht alle Meldungen, filterbar nach Agent, Division und Zeitraum. Die
                 Administration Division findet dieselbe Übersicht in ihrem eigenen Bereich.</li>
                 <li>Deine eigenen Meldungen stehen in einem eigenen Abschnitt deiner Personalakte. Bei anderen
                 Agenten zeigt die Akte den Abschnitt nur der Führung und der Administration Division.</li>
@@ -278,11 +284,11 @@ internal static class DutyChapter
                 NavKey: "schusswaffengebrauch",
                 Steps:
                 [
-                    new Step("Add", "Knopf in der Kopfzeile",
-                        "Neben der Schnellerfassung auf den Knopf für den Schusswaffengebrauch klicken."),
+                    new Step("Add", "Knopf unten", "Unten auf „Schusswaffengebrauch melden“ klicken, auf dem Handy
+                    im Menü."),
                     new Step("Edit", "Begründung schreiben",
                         "Lage, Anlass und Ergebnis in zwei, drei Sätzen, dazu die weiteren Agenten, die geschossen haben."),
-                    new Step("Save", "Speichern",
+                    new Step("Save", "Melden",
                         "Die Meldung steht danach in deiner Personalakte und in der Übersicht der Führung."),
                 ]),
 
@@ -293,24 +299,26 @@ internal static class DutyChapter
                 Art, Datum und ein Aktivitätsvermerk nach Vorlage. Neue Aktivitäten gibt es nicht mehr. Ein
                 Einsatz ist jetzt eine <em>Operation</em> mit Einsatztagebuch, Beteiligten und Einsatzbericht
                 (siehe <em>Operationen</em>).</p>
-                <p>Die alten Einträge bleiben unter <em>Aktivitäten (Archiv)</em> für alle lesbar, an der
-                Fraktion sichtbar und zählen weiter für ihren Bedrohungs-Score. Bearbeiten darf sie wie bisher
+                <p>Die alten Einträge (<em>Aktivitäten (Archiv)</em>) bleiben für alle lesbar, sind an der Fraktion
+                sichtbar und zählen weiter für ihren Bedrohungs-Score. Einen eigenen Menüpunkt haben sie nicht mehr,
+                unter einem Eintrag führt <em>Alle Aktivitäten</em> zur ganzen Liste. Bearbeiten darf sie wie bisher
                 nur, wer sie geschrieben hat, oder die Führung.</p>
-                <p>Für den schnellen Eintrag zwischendurch nimmst du den Plus-Knopf in der Kopfzeile, Reiter
-                <em>Einsatz</em>.</p>
+                <p>Für den schnellen Eintrag zwischendurch nimmst du <em>Schnellerfassung</em> unten in der Leiste,
+                Reiter <em>Einsatz</em>.</p>
                 """,
                 NavKey: "aktivitaeten"),
 
             new Article("art-bestenliste", "bestenliste", "Bestenliste",
                 "Das Ranking - und was es wirklich misst.",
                 """
-                <p>Die <strong>Bestenliste</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
-                <em>Dienststelle</em>. Sie stellt die Agenten nach Ermittlungsarbeit und Einsätzen gegenüber,
+                <p>Die <strong>Bestenliste</strong> steht bei <em>Personal</em> (Bereich <em>Dienststelle</em>) in
+                der Liste links. Sie stellt die Agenten nach Ermittlungsarbeit und Einsätzen gegenüber,
                 über Woche, Monat oder insgesamt.</p>
                 <p>Jeder Beitrag bringt <strong>Grundpunkte</strong>, und wo du schreibst, kommen
                 <strong>Textpunkte</strong> nach der Länge dazu. Der Zuwachs wird mit der Länge kleiner und hat
                 je Art eine Obergrenze: ein ausführlicher Einsatzbericht bringt viel, ein aufgeblähter nicht
-                unbegrenzt mehr. Die Spalte <em>Texte</em> zeigt, wie viele deiner Punkte aus Texten kommen.</p>
+                unbegrenzt mehr. Links kannst du unter <em>Neben den Punkten</em> die <em>Punkte für Texte</em>
+                wählen, dann siehst du, was aus Texten kommt.</p>
                 <ul>
                 <li><strong>Akten</strong>: Person 3, Fraktion, Personengruppe, Partei oder Route 5,
                 Vorgang 5, Operation und Ermittlung je 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
@@ -345,30 +353,31 @@ internal static class DutyChapter
             new Article("art-benachrichtigungen", "benachrichtigungen", "Benachrichtigungen",
                 "Die Glocke - was dort landet und warum.",
                 """
-                <p>Oben rechts sitzt die <strong>Glocke</strong>. Dort landet alles, was dich persönlich
+                <p>Oben rechts steht <em>Meldungen</em>, die <strong>Glocke</strong>. Dort landet alles, was dich persönlich
                 betrifft: eine Erwähnung in einer Notiz, ein Reminder, eine Änderung an einer
                 Akte, der du folgst, eine Entscheidung über deinen Antrag.</p>
                 <p>Jede Benachrichtigung führt mit einem Klick genau dorthin, wo etwas passiert ist. Gelesene
                 verschwinden aus der Zahl, nicht aus der Liste.</p>
-                <p>Die Glocke zeigt nur die zwanzig neuesten. Alles davor steht unter <em>Alle
-                Benachrichtigungen</em> ganz unten in der Glocke: dort kannst du nach Art und Zeitraum filtern,
+                <p>Die Glocke zeigt nur die zwanzig neuesten. Alles davor steht hinter <em>Alle ansehen</em> ganz
+                unten in der Glocke: dort kannst du nach Art und Zeitraum filtern,
                 nur die ungelesenen zeigen und seitenweise zurückblättern.</p>
-                <p>Hast du etwas versehentlich angeklickt, holst du den Merker dort zurück: <em>Als ungelesen
-                markieren</em>. Die Meldung zählt dann wieder in der Glocke, und unter <em>Nur ungelesene</em>
-                findest du sie im Posteingang auch dann, wenn sie älter als die zwanzig neuesten ist. Solange eine
+                <p>Hast du etwas versehentlich angeklickt, holst du den Merker dort zurück: <em>Als ungelesen</em>
+                an der Zeile. Die Meldung zählt dann wieder in der Glocke, und unter <em>Ungelesen</em> findest du
+                sie im Posteingang auch dann, wenn sie älter als die zwanzig neuesten ist. Solange eine
                 Meldung zu einer beobachteten Akte ungelesen ist, kommt zu dieser Akte keine zweite dazu - die
                 offene sagt ja schon, dass sich dort etwas getan hat.</p>
-                <p>Was die Glocke klingeln lässt, stellst du in deinem <em>Profil</em> unter <em>Meine
-                Benachrichtigungen</em> ein - je Art ein Schalter. Eine ausgeschaltete Art geht nicht verloren:
+                <p>Was die Glocke klingeln lässt, stellst du in deinem <em>Profil</em> unter
+                <em>Benachrichtigungen</em> ein. Die Arten sind nach Themen geordnet, je Art ein Schalter unter
+                <em>App</em>. Eine ausgeschaltete Art geht nicht verloren:
                 sie landet gelesen im Posteingang, nur die Zahl an der Glocke bleibt still. Mit <em>Ruhe während
-                meiner Abmeldung</em> gilt das für alle Arten, solange eine Abmeldung den heutigen Tag abdeckt.
+                meiner Abmeldung</em> unter <em>Allgemein</em> gilt das für alle Arten, solange eine Abmeldung den heutigen Tag abdeckt.
                 Erwähnungen, Meldungen zu deinem Konto und die Bitte der Führung um eine Rückmeldung kommen immer
                 an.</p>
                 <p>Jede Meldung der Glocke kann dich auch auf <strong>Discord</strong> erreichen. Was dort ankommt,
                 ist bewusst inhaltsarm - eine Zeile, die sagt, welche Art von Meldung es gibt, und ein Link, nie der
                 Titel einer Akte.</p>
-                <p>Ob und wann, legst du im selben Abschnitt des Profils unter <em>Pings auf Discord</em> fest, je Art
-                <em>Sofort</em>, <em>Gesammelt</em> oder <em>Nie</em>, nach denselben Gruppen wie die Glocke.
+                <p>Ob und wann, legst du im selben Abschnitt neben dem Schalter fest, je Art <em>Sofort</em>,
+                <em>Gesammelt</em> oder <em>Nie</em>.
                 Erwähnungen, Aufgaben, Einladungen zu einem Termin, Reminder, überfällige Quittierungen,
                 Tests, Treffer gespeicherter Suchen und der Chat deiner Taskforces stehen von Anfang an auf
                 <em>Sofort</em>, alles andere auf <em>Nie</em>, bis du es einschaltest. Neue Nachrichten im Chat einer
@@ -383,9 +392,9 @@ internal static class DutyChapter
                 <p>Die meisten Pings kommen als <strong>Direktnachricht vom Bot</strong> - dem Konto, mit dem die Seite
                 in Discord schreibt -, sobald ein Admin Direktnachrichten an Agenten einschaltet. Nur die Arten von
                 Anfang an haben auch einen eigenen Kanal. Willst du sie lieber dort als Erwähnung, schalte
-                <em>Alles als Direktnachricht vom Bot</em> aus. Alle anderen Arten kommen immer privat, weil ein
+                <em>Alles als Direktnachricht vom Bot</em> unter <em>Allgemein</em> aus. Alle anderen Arten kommen immer privat, weil ein
                 geteilter Kanal sonst zeigen würde, wer welche Meldung bekommt; ohne Direktnachrichten bleiben sie
-                still. Im Profil erkennst du sie am Briefsymbol.</p>
+                still.</p>
                 <p>Dafür muss Discord dem Bot erlauben, dir zu schreiben. Hast du in den Privatsphäre-Einstellungen des
                 Servers Direktnachrichten gesperrt, fallen nur die Pings mit eigenem Kanal für dich dorthin zurück,
                 und dein Profil sagt dir, dass Discord keine Direktnachrichten zulässt. Erlaubst du sie wieder, kommt
@@ -399,12 +408,12 @@ internal static class DutyChapter
                 NavKey: "benachrichtigungen",
                 Steps:
                 [
-                    new Step("Inbox", "Alle Benachrichtigungen öffnen",
-                        "Ganz unten in der Glocke - oder im Menü hinter deinem Namen oben rechts."),
+                    new Step("Inbox", "Alle Meldungen öffnen", "Ganz unten in der Glocke „Alle ansehen“, oder im
+                    Menü hinter deinem Namen „Benachrichtigungen“."),
                     new Step("FilterAlt", "Eingrenzen",
                         "Nach Art, Zeitraum oder nur ungelesene. Den Filter kannst du dir als Ansicht merken."),
                     new Step("MarkEmailUnread", "Merker zurückholen",
-                        "Der Knopf am Zeilenende markiert wieder als ungelesen, ohne die Akte zu öffnen."),
+                        "„Als ungelesen“ an der Zeile holt den Merker zurück, ohne die Akte zu öffnen."),
                 ]),
 
             new Article("art-schnellerfassung", "schnellerfassung", "Schnell etwas festhalten",
@@ -412,6 +421,8 @@ internal static class DutyChapter
                 """
                 <p>Vieles muss nur festgehalten, nicht ausgearbeitet werden. Dafür gibt es die kurzen Wege:</p>
                 <ul>
+                <li><em>Schnellerfassung</em> unten in der Leiste legt eine neue Akte an, schreibt eine Notiz oder
+                hält einen Einsatz fest.</li>
                 <li><strong>Strg+K</strong> öffnet überall die Schnellsuche - der schnellste Weg zu einer
                 Akte, ohne die aktuelle Seite zu verlassen.</li>
                 <li>Eine <strong>Notiz</strong> an der Akte ist immer richtig, wenn du dir nicht sicher
@@ -428,7 +439,7 @@ internal static class DutyChapter
             new Article("art-feedback", "feedback", "Feedback zur Seite",
                 "Wenn etwas fehlt oder nicht funktioniert.",
                 """
-                <p>Unter <em>Feedback</em> hinter dem Fragezeichen oben rechts meldest du, was an dieser Seite
+                <p>Unter <em>Hilfe</em> und dann <em>Feedback</em> meldest du, was an dieser Seite
                 nicht stimmt oder fehlt: ein Fehler, ein Wunsch, eine Verständnisfrage.</p>
                 <p>Schreib dazu, <strong>was du tun wolltest</strong> und was stattdessen passiert ist. Das ist
                 der Unterschied zwischen einer Meldung, die sich beheben lässt, und einer, die zurückkommt.</p>
