@@ -37,7 +37,7 @@ public static class CounterIntelRuleDisplay
         }
         if (definition.TagIds.Count > 0)
         {
-            parts.Add($"{definition.TagIds.Count} Tag(s)");
+            parts.Add($"{definition.TagIds.Count} {(definition.TagIds.Count == 1 ? "Tag" : "Tags")}");
         }
         if (definition.ActorRanks.Count > 0)
         {

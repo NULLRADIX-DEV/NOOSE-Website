@@ -253,7 +253,7 @@ public class AgentTestService(
         if (report.OpenCount > 0)
         {
             throw new InvalidOperationException(
-                $"Noch {report.OpenCount} Frage(n) ohne Wertung. Bitte zuerst alle bewerten.");
+                $"Noch {report.OpenCount} {(report.OpenCount == 1 ? "Frage" : "Fragen")} ohne Wertung. Bitte zuerst alle bewerten.");
         }
 
         // claimed, not checked: two graders closing at once would otherwise both write a personnel entry

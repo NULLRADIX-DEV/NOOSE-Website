@@ -17,7 +17,7 @@ public static class ThreatDetailRedaction
     public const string FactionActivityHeat = "Aktivitäts- & Maßnahmen-Heat";
 
     /// <summary>Faction driver line counting the members' docs.</summary>
-    public const string FactionDocLine = "Maßnahme(n) von Mitgliedern";
+    public const string FactionDocLine = "Maßnahmen von Mitgliedern";
 
     /// <summary>Breakdown JSON without doc- or observation-derived parts; unchanged when nothing relevant is blocked.</summary>
     public static string? WithoutContent(string? detailJson, PartnerContent blocked)

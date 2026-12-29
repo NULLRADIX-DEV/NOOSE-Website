@@ -348,7 +348,7 @@ public static class PersonEntries
                     r.Abduction.CaseNumber,
                     Moment(r.Abduction.Timestamp),
                     r.Abduction.InformationLeaked ? $"Abfluss: {LeakSeverityDisplay.Name(r.Abduction.LeakSeverity)}" : "kein Abfluss",
-                    r.CompromisedActiveCount > 0 ? $"{r.CompromisedActiveCount} kompromittierte Akte(n)" : null,
+                    r.CompromisedActiveCount > 0 ? $"{r.CompromisedActiveCount} kompromittierte {(r.CompromisedActiveCount == 1 ? "Akte" : "Akten")}" : null,
                 }.Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: $"/entfuehrungen/{r.Abduction.Id}", Scene: Scenes.Scenes.Figure("schellen")))
             .ToList();

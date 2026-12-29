@@ -349,7 +349,7 @@ else
             }
             if (error.Count > 0)
             {
-                Snackbar.Add($"Aufgabe {job.CaseNumber} angelegt, aber {error.Count} Verknüpfung(en) schlugen fehl: {string.Join("; ", error)}", Severity.Warning);
+                Snackbar.Add($"Aufgabe {job.CaseNumber} angelegt, aber {(error.Count == 1 ? "eine Verknüpfung schlug" : $"{error.Count} Verknüpfungen schlugen")} fehl: {string.Join("; ", error)}", Severity.Warning);
             }
             else
             {

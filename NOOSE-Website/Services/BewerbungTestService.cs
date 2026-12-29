@@ -668,7 +668,7 @@ public class BewerbungTestService(
         if (evaluation.Report.OpenCount > 0)
         {
             throw new InvalidOperationException(
-                $"Noch {evaluation.Report.OpenCount} Frage(n) ohne Wertung. Bitte zuerst alle bewerten.");
+                $"Noch {evaluation.Report.OpenCount} {(evaluation.Report.OpenCount == 1 ? "Frage" : "Fragen")} ohne Wertung. Bitte zuerst alle bewerten.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

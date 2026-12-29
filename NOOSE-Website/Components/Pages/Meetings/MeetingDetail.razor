@@ -405,7 +405,7 @@ else
                 + "dauerhaft als unentschuldigt fehlend gespeichert und fließen so in die Auffälligkeiten ein.",
                 "Alle als fehlend erfassen")
             : await ConfirmDialog.ShowAsync(DialogService, "Anwesenheit abschließen?",
-                $"{missing} Agent(en) werden als fehlend erfasst. Danach ist die Liste dauerhaft eingefroren und die Besprechung beendet.",
+                $"{(missing == 1 ? "Ein Agent wird" : $"{missing} Agenten werden")} als fehlend erfasst. Danach ist die Liste dauerhaft eingefroren und die Besprechung beendet.",
                 "Abschließen");
         if (ok && await RunAsync(() => MeetingService.CloseAttendanceAsync(Id, everyoneMissing, _user)))
         {
