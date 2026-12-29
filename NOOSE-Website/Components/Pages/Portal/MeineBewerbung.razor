@@ -115,15 +115,17 @@ else if (_ready)
             {
                 var reference = _model.References[i];
                 var id = $"referenz-{i}";
-                <div class="gruppe hoch" @key="reference">
-                    <label for="@id">Name der Referenzperson</label>
-                    <input class="feld" id="@id" maxlength="@ApplicationReferences.MaxNameLength" aria-required="true" @bind="reference.Name" />
+                <div @key="reference">
+                    <div class="gruppe hoch">
+                        <label for="@id">Name der Referenzperson</label>
+                        <input class="feld" id="@id" maxlength="@ApplicationReferences.MaxNameLength" aria-required="true" @bind="reference.Name" />
+                    </div>
                     <div class="paar">
-                        <div>
+                        <div class="gruppe hoch">
                             <label for="@($"{id}-geburt")">Geburtsdatum</label>
                             <input class="feld" id="@($"{id}-geburt")" type="date" max="@Today" @bind="reference.BirthDate" @bind:format="yyyy-MM-dd" />
                         </div>
-                        <div>
+                        <div class="gruppe hoch">
                             <label for="@($"{id}-telefon")">Telefonnummer</label>
                             <input class="feld" id="@($"{id}-telefon")" maxlength="@ApplicationReferences.MaxPhoneLength" aria-required="true" @bind="reference.Phone" />
                         </div>
