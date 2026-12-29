@@ -11,7 +11,7 @@
 </CascadingValue>
 
 <div id="@_shellId">
-    <div class="@(_switch.Switched ? "noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : null)" @key="Active?.Slug">
+    <div class="@(_switch.Switched ? "noose-einblenden" : null)" @key="Active?.Slug">
         @Active?.ChildContent
     </div>
 </div>
@@ -38,13 +38,11 @@
     private RecordSection? Active
         => _sections.FirstOrDefault(s => s.Slug == _activeSlug) ?? _sections.FirstOrDefault();
 
-    private int IndexOfActive() => Active is { } active ? _sections.IndexOf(active) : -1;
-
     private void SetActive(string? slug)
     {
-        _switch.Observe(Active?.Slug, IndexOfActive());
+        _switch.Observe(Active?.Slug);
         _activeSlug = slug;
-        _switch.Observe(Active?.Slug, IndexOfActive());
+        _switch.Observe(Active?.Slug);
     }
 
     protected override void OnInitialized()

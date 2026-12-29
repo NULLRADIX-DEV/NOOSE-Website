@@ -93,7 +93,7 @@
         window.nooseRevealTop = function (id) {
             var element = document.getElementById(id);
             if (!element) { return; }
-            var bar = document.querySelector('.mud-appbar, .kopf');
+            var bar = document.querySelector('.kopf');
             var limit = (bar ? bar.getBoundingClientRect().bottom : 0) + 16;
             var top = element.getBoundingClientRect().top;
             if (top < limit) { window.scrollBy(0, top - limit); }
