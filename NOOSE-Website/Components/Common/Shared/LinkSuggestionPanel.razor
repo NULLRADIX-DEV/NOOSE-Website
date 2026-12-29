@@ -39,7 +39,6 @@
 
     private bool _all;
 
-    private bool _load = true;
     private bool _mayWrite;
     private string? _working;
     private List<LinkSuggestion> _suggestions = new();
@@ -52,9 +51,7 @@
 
     private async Task LoadAsync()
     {
-        _load = true;
         _suggestions = await SuggestionService.GetSuggestionsAsync(EntityType, EntityId, User);
-        _load = false;
     }
 
     private async Task LinkAsync(LinkSuggestion v)
