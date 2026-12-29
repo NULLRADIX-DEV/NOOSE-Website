@@ -132,7 +132,7 @@ Rechte ergeben sich aus drei Achsen, die unabhängig voneinander sind: dem Diens
 | Wert | Dienstgrad | Hinweis |
 |------|------|---------|
 | 1 | Trainee | |
-| 2 | Special Agent | ab hier möglich: HRT und Administration Division |
+| 2 | Special Agent | ab hier möglich: HRT. Bis zum Special Agent in Charge ist ein Department Pflicht |
 | 3 | Senior Special Agent | darf die höchste Einstufung setzen |
 | 4 | Assistant Special Agent in Charge | gleiche Rechte wie der Special Agent in Charge |
 | 5 | Special Agent in Charge | |
@@ -150,16 +150,17 @@ Wer einen Dienstgrad vergeben darf, prüft ein Tor in zwei Stufen. Das grobe (`M
 
 ### Abteilungen und Board
 
-Jeder interne Agent mit Dienstgrad gehört einer Abteilung an: der Criminal Investigation Division (CID), der Counterterrorism Division (CTD) oder dem Hostage Rescue Team (HRT). Die Heimat-Abteilung steht in `Agent.Division`, Spalte `Abteilung`. Das Board of Directors ist keine gespeicherte Abteilung, es folgt aus dem Dienstgrad. `DivisionRules.Of(agent)` liefert beides zusammen. Wer ins Board befördert wird, behält seine Heimat und kehrt bei einer Herabstufung dorthin zurück. Fehlt bei einem internen Konto mit Dienstgrad die gespeicherte Abteilung, leitet `DivisionRules` sie ab: HRT für das alte TRU-Kennzeichen, sonst CID.
+Jeder interne Agent mit Dienstgrad gehört einer Abteilung an: der Investigation Division (ID) oder dem Hostage Rescue Team (HRT). Die Heimat-Abteilung steht in `Agent.Division`, Spalte `Abteilung`. Das Board of Directors ist keine gespeicherte Abteilung, es folgt aus dem Dienstgrad. `DivisionRules.Of(agent)` liefert beides zusammen. Wer ins Board befördert wird, behält seine Heimat und kehrt bei einer Herabstufung dorthin zurück. Fehlt bei einem internen Konto mit Dienstgrad die gespeicherte Abteilung, leitet `DivisionRules` sie ab: HRT für das alte TRU-Kennzeichen, sonst ID. Bis Dezember 2026 bestand die ID aus zwei Abteilungen, CID und CTD.
 
 | Einheit | Zugang ab | Plätze |
 |---------|-----------|--------|
 | Board of Directors | Assistant Director | 4 |
-| CID | Trainee | 21 |
-| CTD | Trainee | 6 |
+| ID | Trainee | 27 |
 | HRT | Special Agent | 9 |
 
 Die Plätze sind eine weiche Grenze. Wer mehr belegen will, bestätigt das ausdrücklich, und der Dienst prüft diese Bestätigung selbst, nicht die Oberfläche. Im HRT heißen die Dienstgrade Special Agent bis Section Chief Operator, Senior Operator, Assistant Leading Operator, Leading Operator, Deputy Commanding Operator und Commanding Operator. Diese Titel sieht nur das Personal. Was das Haus verlässt oder gespeichert wird, nutzt die abteilungsneutralen Titel (`RankDisplay.Name(rank)` statt `Name(rank, division)`), und eine Abteilung erscheint nie auf einer öffentlichen Seite.
+
+Quer zu den Abteilungen liegen die Departments DOA, GIU und CIU (`Agent.Department`). Von Special Agent bis Special Agent in Charge gehört jeder Agent zu genau einem, Trainees und Führung zu keinem. Die Regeln stehen in `Services/DepartmentRules.cs`.
 
 Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusatzkennzeichen quer zu allen. Sie ging aus dem früheren Human Resource Branch hervor.
 
@@ -167,12 +168,12 @@ Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusa
 |------|-----------|
 | `IsAdmin` | Vollzugriff, zählt als Führung und überspringt jede Anforderung an den Dienstgrad |
 | `IsTRU` | altes Kennzeichen der Tactical Response Unit, heute für HRT-Mitglieder unterhalb des Boards. Es bleibt als Spalte, wird aber aus der Abteilung geschrieben und nie von Hand gesetzt |
-| `IsHRB` | Administration Division, ab Special Agent. Zugriff auf Akten der Stufe AAP und auf die Verwaltung des Recruitings |
+| `IsHRB` | Administration Division, ab Trainee. Zugriff auf Akten der Stufe AAP und auf die Verwaltung des Recruitings |
 | `IsTeamLead` | ein Marker ohne eigene Rechte |
 
 Urkunden unterschreibt je Abteilung ein eigener Unterzeichner, sonst der globale. Board und Admins dürfen für jede Abteilung unterschreiben, ein Section Chief oder Deputy Section Chief nur für die eigene (`DecorationRules.MaySign`).
 
-Jeder interne Agent mit Schreibrecht kann einen Schusswaffengebrauch mit einer kurzen Begründung melden. Die Meldung liegt in `FirearmUse`, Tabelle `Schusswaffengebraeuche`. Lesen dürfen sie der Agent selbst, die Führung und die Aufsicht. Die Führung der eigenen Abteilung und das Board bekommen eine Meldung in der Glocke, ohne den Begründungstext.
+Jeder interne Agent mit Schreibrecht kann einen Schusswaffengebrauch mit einer kurzen Begründung melden. Die Meldung liegt in `FirearmUse`, Tabelle `Schusswaffengebraeuche`. Lesen dürfen sie der Agent selbst, die Führung und die Aufsicht. Das Board, die Führung der eigenen Abteilung und die Leitung des eigenen Departments bekommen eine Meldung in der Glocke, ohne den Begründungstext.
 
 Nicht jedes Konto ist ein Agent. Den Unterschied macht `AgentStatus`:
 
