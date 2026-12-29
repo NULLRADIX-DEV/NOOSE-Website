@@ -18,7 +18,7 @@
 else if (_taskforces.Count == 0 && !_withoutTaskforce)
 {
     <section class="kapitel start seite">
-        <p class="lead" role="alert">Du darfst an keiner Taskforce eine Ermittlung anlegen.</p>
+        <p class="lead" role="alert">An keiner Taskforce kann hier eine Ermittlung angelegt werden.</p>
     </section>
 }
 else
@@ -27,7 +27,7 @@ else
         @if (_created is { } created)
         {
             <h1 class="anker mittel">Die Ermittlung steht</h1>
-            <p class="lead">@_summary Trage jetzt die Beteiligten ein.</p>
+            <p class="lead">@_summary Jetzt fehlen die Beteiligten.</p>
             <div class="taten">
                 <a class="knopf" href="@InvestigationSections.Address(created, InvestigationTabs.Participants)">Zur Ermittlung</a>
                 <button class="leise" type="button" @onclick="Restart">Noch eine Datei</button>
@@ -130,7 +130,7 @@ else
         else
         {
             <h1 class="anker mittel">Welche Akte kommt dazu?</h1>
-            <p class="lead">Nimm die Excel-Datei des Department of Justice. Du prüfst alles, bevor etwas entsteht. Die Datei selbst bleibt nicht hier.</p>
+            <p class="lead">Hier gehört die Excel-Datei des Department of Justice hin. Vor dem Anlegen lässt sich alles prüfen. Die Datei selbst bleibt nicht hier.</p>
             <div class="taten">
                 <MudFileUpload T="IBrowserFile" Accept=".xlsx" FilesChanged="UploadAsync" MaximumFileCount="1">
                     <CustomContent>

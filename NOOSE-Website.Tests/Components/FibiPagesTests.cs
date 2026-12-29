@@ -151,7 +151,7 @@ public sealed class FibiPagesTests
 
         var page = stage.Open(Partner);
 
-        Assert.Equal("Was willst du nachschlagen?", page.Find("h1").TextContent);
+        Assert.Equal("Was möchten Sie nachschlagen?", page.Find("h1").TextContent);
         Assert.Contains("nur Rechtsfragen", page.Find(".frageleiste").TextContent);
         Assert.DoesNotContain("Akten", page.Find(".lead").TextContent);
     }

@@ -13,12 +13,12 @@
                          SearchFunc="@SearchFiles" ToStringFunc="@(p => PageText.Commas(p?.Display ?? string.Empty))"
                          Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                          ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                         HelperText="@(EditableOnly ? "Nur Ermittlungen, deren Deckblatt du bearbeiten darfst." : null)" form="kein">
+                         HelperText="@(EditableOnly ? "Nur Ermittlungen mit Schreibrecht auf dem Deckblatt." : null)" form="kein">
             <ItemTemplate Context="p">
                 @PageText.Commas(p.Display)
             </ItemTemplate>
             <NoItemsTemplate>
-                <p class="muted">@(EditableOnly ? "Keine Ermittlung gefunden, deren Deckblatt du bearbeiten darfst." : "Keine Ermittlung gefunden.")</p>
+                <p class="muted">@(EditableOnly ? "Keine Ermittlung mit Schreibrecht auf dem Deckblatt gefunden." : "Keine Ermittlung gefunden.")</p>
             </NoItemsTemplate>
         </MudAutocomplete>
     }
@@ -34,7 +34,7 @@
            placeholder="z. B. Hauptverdächtiger, Tatort, Vorermittlung" @bind:get="_label" @bind:set="v => _label = v" @bind:event="oninput" />
     @if (_missing)
     {
-        <p class="muted" role="alert">Wähle zuerst, was verknüpft werden soll.</p>
+        <p class="muted" role="alert">Bitte zuerst wählen, was verknüpft werden soll.</p>
     }
 </FormSheet>
 

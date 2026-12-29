@@ -119,11 +119,13 @@ public static class FibiWords
         }.OfType<string>().ToList();
 
     /// <summary>Why nothing can be asked right now and what helps; null while asking is possible.</summary>
-    public static string? Closed(bool mayAsk, bool configured, LlmQuotaStatus? quota)
+    public static string? Closed(bool mayAsk, bool configured, LlmQuotaStatus? quota, bool partner = false)
     {
         if (!mayAsk)
         {
-            return "In deiner Rolle antwortet FIBI nicht. Frühere Unterhaltungen kannst du lesen.";
+            return partner
+                ? "In Ihrer Rolle antwortet FIBI nicht. Frühere Unterhaltungen können Sie lesen."
+                : "In deiner Rolle antwortet FIBI nicht. Frühere Unterhaltungen kannst du lesen.";
         }
         if (!configured)
         {
@@ -131,10 +133,13 @@ public static class FibiWords
         }
         if (quota is { IsBlocked: true })
         {
-            return $"Dein Kontingent ist aufgebraucht.{(quota.NextResetLocal is { } reset ? $" Neues gibt es ab {Day(reset)}." : null)} Brauchst du vorher mehr, frag bei Atze nach.";
+            var fresh = quota.NextResetLocal is { } reset ? $" Neues gibt es ab {Day(reset)}." : null;
+            return partner
+                ? $"Ihr Kontingent ist aufgebraucht.{fresh} Brauchen Sie vorher mehr, fragen Sie bei Atze nach."
+                : $"Dein Kontingent ist aufgebraucht.{fresh} Brauchst du vorher mehr, frag bei Atze nach.";
         }
         return quota is { IsDayBlocked: true }
-            ? $"Für heute sind deine {NumberWords.Digits(quota.DailyLimit)} Token verbraucht, morgen früh geht es weiter. Diese Woche bleiben dir noch {NumberWords.Digits(quota.Remaining)}."
+            ? $"Für heute sind {(partner ? "Ihre" : "deine")} {NumberWords.Digits(quota.DailyLimit)} Token verbraucht, morgen früh geht es weiter. Diese Woche bleiben {(partner ? "Ihnen" : "dir")} noch {NumberWords.Digits(quota.Remaining)}."
             : null;
     }
 

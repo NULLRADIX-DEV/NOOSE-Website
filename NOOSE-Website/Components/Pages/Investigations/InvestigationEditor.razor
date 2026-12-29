@@ -162,7 +162,7 @@ else
         {
             if (_taskforces.Count == 0 && !_withoutTaskforce)
             {
-                _denied = "Du darfst an keiner Taskforce eine Ermittlung anlegen. Partner brauchen eine Einheit mit Anlegerecht und eine überbehördliche Taskforce mit Beteiligung ihrer Behörde.";
+                _denied = "An keiner Taskforce kann hier eine Ermittlung angelegt werden. Partner brauchen eine Einheit mit Anlegerecht und eine überbehördliche Taskforce mit Beteiligung ihrer Behörde.";
                 _load = false;
                 return;
             }
@@ -174,7 +174,7 @@ else
 
         if (await Investigations.GetAsync(Id!, _user) is not { } detail || !detail.Access.CanEdit(InvestigationTabs.Overview))
         {
-            _denied = "Das Deckblatt dieser Ermittlung darfst du nicht bearbeiten.";
+            _denied = "Für das Deckblatt dieser Ermittlung fehlt das Schreibrecht.";
             _load = false;
             return;
         }
@@ -249,7 +249,7 @@ else
         }
         if (!IsEdit && _input.TaskforceId is null && !_withoutTaskforce)
         {
-            Say("Wähle eine Taskforce.");
+            Say("Bitte eine Taskforce wählen.");
             return;
         }
         _saves = true;
@@ -266,7 +266,7 @@ else
                     _loaded = fresh;
                     if (conflicts.Count > 0)
                     {
-                        Say($"Inzwischen von jemand anderem geändert: {string.Join(", ", conflicts)}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.");
+                        Say($"Inzwischen von jemand anderem geändert: {string.Join(", ", conflicts)}. Die Eingaben sind noch da. Bitte prüfen und erneut speichern.");
                         _saves = false;
                         return;
                     }
@@ -281,7 +281,7 @@ else
             {
                 var id = await Investigations.CreateAsync(_input.ToInput(), _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"{KindName} angelegt. Trage jetzt die Beteiligten ein.", Severity.Success);
+                Snackbar.Add($"{KindName} angelegt. Jetzt fehlen die Beteiligten.", Severity.Success);
                 _guard?.Release();
                 Nav.NavigateTo(InvestigationSections.Address(id, InvestigationTabs.Participants));
             }

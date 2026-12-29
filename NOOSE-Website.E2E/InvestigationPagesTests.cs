@@ -82,8 +82,8 @@ public sealed class InvestigationPagesTests(E2EFixture fixture)
     }
 
     [E2ETheory]
-    [InlineData("/ermittlungen/neu", "Du darfst an keiner Taskforce", "neu")]
-    [InlineData("/ermittlungen/import", "Du darfst an keiner Taskforce", "einlesen")]
+    [InlineData("/ermittlungen/neu", "An keiner Taskforce kann", "neu")]
+    [InlineData("/ermittlungen/import", "An keiner Taskforce kann", "einlesen")]
     public async Task A_reader_is_told_why_nothing_can_be_created(string address, string words, string picture)
     {
         var page = await fixture.NewPageAsync(1440, 900);

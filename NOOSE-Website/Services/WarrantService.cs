@@ -249,7 +249,7 @@ public class WarrantService(
         }
         else if (actor.IsTeamLead() || !actor.MayContribute())
         {
-            throw new UnauthorizedAccessException("Du darfst keine Anordnung beantragen.");
+            throw new UnauthorizedAccessException("Keine Berechtigung, eine Anordnung zu beantragen.");
         }
         if (!Enum.IsDefined(input.Type))
         {
@@ -374,7 +374,7 @@ public class WarrantService(
                 .Select(p => p.AgentId!)
                 .ToListAsync(cancellationToken);
             await notifications.NotifyManyInAppAsync(prosecutors, NotificationType.WarrantToSign,
-                $"Anordnung {warrant.CaseNumber} wartet auf deine Zeichnung.", $"/anordnungen/{warrant.Id}", actor.GetAgentId(), cancellationToken);
+                $"Anordnung {warrant.CaseNumber} wartet auf die Zeichnung.", $"/anordnungen/{warrant.Id}", actor.GetAgentId(), cancellationToken);
         }
         catch { /* best effort */ }
     }
@@ -405,7 +405,7 @@ public class WarrantService(
         await StampAsync(db, warrant, actor, now, trimmed, cancellationToken);
         await SaveAsync(db, cancellationToken);
 
-        await NotifyRequesterAsync(warrant, actor, $"Deine Anordnung {warrant.CaseNumber} wurde unterzeichnet.", cancellationToken);
+        await NotifyRequesterAsync(warrant, actor, $"Die Anordnung {warrant.CaseNumber} wurde unterzeichnet.", cancellationToken);
     }
 
     public async Task RejectAsync(string id, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -419,7 +419,7 @@ public class WarrantService(
         await StampAsync(db, warrant, actor, DateTime.UtcNow, trimmed, cancellationToken);
         await SaveAsync(db, cancellationToken);
 
-        await NotifyRequesterAsync(warrant, actor, $"Deine Anordnung {warrant.CaseNumber} wurde abgelehnt.", cancellationToken);
+        await NotifyRequesterAsync(warrant, actor, $"Die Anordnung {warrant.CaseNumber} wurde abgelehnt.", cancellationToken);
     }
 
     public async Task CancelAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -448,7 +448,7 @@ public class WarrantService(
         warrant.CancellationReason = trimmed;
         await SaveAsync(db, cancellationToken);
 
-        await NotifyRequesterAsync(warrant, actor, $"Deine Anordnung {warrant.CaseNumber} wurde aufgehoben.", cancellationToken);
+        await NotifyRequesterAsync(warrant, actor, $"Die Anordnung {warrant.CaseNumber} wurde aufgehoben.", cancellationToken);
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -459,7 +459,7 @@ public class WarrantService(
         }
         else if (!actor.MayContribute())
         {
-            throw new UnauthorizedAccessException("Du darfst keine Anordnung löschen.");
+            throw new UnauthorizedAccessException("Keine Berechtigung, eine Anordnung zu löschen.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

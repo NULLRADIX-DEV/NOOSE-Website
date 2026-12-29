@@ -1,7 +1,7 @@
 @* Signing a warrant: the validity period and an optional note. *@
 
 <FormSheet Title="@($"Anordnung {CaseNumber} unterzeichnen")"
-           Hint="Mit deiner Unterschrift gilt die Anordnung ab sofort. Sie trägt deinen Codenamen und deinen Dienstgrad, bei der DoJ deine Funktion."
+           Hint="Mit der Unterschrift gilt die Anordnung ab sofort. Sie trägt Codename und Dienstgrad, bei der DoJ die Funktion."
            Verb="Unterzeichnen" Save="SaveAsync" Dirty="@(!string.IsNullOrEmpty(_note))">
     <ChoiceChips Label="Gültig für" Choices="Choices" Value="@_days.ToString()" ValueChanged="PickDays" />
     <label class="zeig" for="w-notiz">Notiz (optional, nur intern)</label>

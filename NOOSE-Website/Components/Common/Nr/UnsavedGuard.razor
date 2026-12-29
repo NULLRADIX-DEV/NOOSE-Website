@@ -20,7 +20,7 @@
         {
             return;
         }
-        if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern verlassen?", "Deine Änderungen gehen verloren.",
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern verlassen?", "Ungespeicherte Änderungen gehen verloren.",
                 confirmText: "Verlassen", cancelText: "Zurück"))
         {
             context.PreventNavigation();

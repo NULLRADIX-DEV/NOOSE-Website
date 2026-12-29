@@ -30,7 +30,7 @@
 else if (_detail is null || active is null)
 {
     <section class="kapitel start seite">
-        <p class="lead" role="alert">Ermittlung nicht gefunden oder du bist nicht beteiligt.</p>
+        <p class="lead" role="alert">Ermittlung nicht gefunden oder keine Beteiligung.</p>
     </section>
 }
 else if (active.Slug == InvestigationSections.Overview)
@@ -191,7 +191,7 @@ else
     {
         if (_detail is not null && InvestigationSections.ReadsOnly(_detail.Access))
         {
-            <p class="lead">Du liest diese Ermittlung nur.</p>
+            <p class="lead">Nur Lesezugriff auf diese Ermittlung.</p>
         }
     };
 

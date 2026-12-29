@@ -335,16 +335,16 @@ public partial class InvestigationService(
             if (!MayCreateWithoutTaskforce(actor))
             {
                 throw new UnauthorizedAccessException(actor.IsPartner()
-                    ? "Partner legen eine Ermittlung nur an einer Taskforce an." : "Du darfst keine Ermittlung anlegen.");
+                    ? "Partner legen eine Ermittlung nur an einer Taskforce an." : "Keine Berechtigung, eine Ermittlung anzulegen.");
             }
         }
         else
         {
             var creatable = await CreatableTaskforcesAsync(db, actor, cancellationToken)
-                ?? throw new UnauthorizedAccessException("Du darfst keine Ermittlung anlegen.");
+                ?? throw new UnauthorizedAccessException("Keine Berechtigung, eine Ermittlung anzulegen.");
             if (!await creatable.AnyAsync(t => t.Id == input.TaskforceId, cancellationToken))
             {
-                throw new UnauthorizedAccessException("An dieser Taskforce darfst du keine Ermittlung anlegen.");
+                throw new UnauthorizedAccessException("An dieser Taskforce ist keine neue Ermittlung möglich.");
             }
         }
         var meId = actor.GetAgentId()!;
@@ -607,7 +607,7 @@ public partial class InvestigationService(
             }, cancellationToken);
         if (notify is not null && notify != actor.GetAgentId())
         {
-            await NotifyAsync(id, notify, NotificationType.InvestigationTask, "Dir wurde eine Aufgabe zugewiesen", cancellationToken);
+            await NotifyAsync(id, notify, NotificationType.InvestigationTask, "Neue Aufgabe in einer Ermittlung", cancellationToken);
         }
         return rowId;
     }
@@ -735,7 +735,7 @@ public partial class InvestigationService(
             // linking a person file needs that file to be visible; partners link only what was released to them
             if (actor is not null && !await Visibility.IsRecordVisibleAsync(db, "Person", personId, ViewerScope.From(actor), cancellationToken))
             {
-                throw new InvalidOperationException("Diese Personenakte kannst du nicht verknüpfen.");
+                throw new InvalidOperationException("Diese Personenakte lässt sich nicht verknüpfen.");
             }
         }
         row.Name = Clip(name, 200)!;
@@ -921,7 +921,7 @@ public partial class InvestigationService(
         await db.SaveChangesAsync(cancellationToken);
         if (isNew && input.AgentId is { } added && added != actor.GetAgentId())
         {
-            await NotifyAsync(id, added, NotificationType.InvestigationParticipation, "Du wurdest an einer Ermittlung beteiligt", cancellationToken);
+            await NotifyAsync(id, added, NotificationType.InvestigationParticipation, "Neue Beteiligung an einer Ermittlung", cancellationToken);
         }
         return row.Id;
     }

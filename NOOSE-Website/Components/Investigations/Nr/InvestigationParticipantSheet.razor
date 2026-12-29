@@ -113,7 +113,7 @@
     {
         if (Initial is null && _target is null)
         {
-            throw new InvalidOperationException("Wähle zuerst, wer beteiligt wird.");
+            throw new InvalidOperationException("Bitte zuerst wählen, wer beteiligt wird.");
         }
         var agentId = Initial is null ? _target?.AgentId : Initial.AgentId;
         var unitId = Initial is null ? (_target?.AgentId is null ? _target?.PartnerUnitId : null) : Initial.PartnerUnitId;

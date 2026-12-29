@@ -88,7 +88,7 @@ public static class InvestigationRecord
             new FactView("Az. SID", detail.SidCaseNumber),
             new FactView("Az. 5Net", detail.FiveNetCaseNumber),
             new FactView("Anklage", InvestigationEntries.Text(detail.Indictment, FactText)),
-            new FactView("Dein Zugriff", AccessWord(detail.Access)),
+            new FactView("Zugriff", AccessWord(detail.Access)),
         ]);
 
     /// <summary>The fields of the cover sheet; the indictment stands on its own because it carries links.</summary>

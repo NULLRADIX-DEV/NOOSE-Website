@@ -16,7 +16,7 @@
 
 <section class="kapitel seite fibi" data-k="0" data-szene="@Picture.ToAttribute()">
     <div class="kopfzeile">
-        <h1 class="mittel">@(_isPartner ? "Was willst du nachschlagen?" : "Was willst du wissen?")</h1>
+        <h1 class="mittel">@(_isPartner ? "Was möchten Sie nachschlagen?" : "Was willst du wissen?")</h1>
         @if (Current is { } open)
         {
             <MoreMenu Down="true" Label="Mehr zu dieser Unterhaltung">
@@ -56,7 +56,7 @@
                 @if (m.FromUser)
                 {
                     @* verbatim on purpose *@
-                    <p class="frage" @key="m.Id" data-zeile="@m.Id"><span class="visually-hidden">Du: </span><MentionDisplay Text="@m.Text" /></p>
+                    <p class="frage" @key="m.Id" data-zeile="@m.Id"><span class="visually-hidden">@(_isPartner ? "Sie: " : "Du: ")</span><MentionDisplay Text="@m.Text" /></p>
                 }
                 else
                 {
@@ -154,7 +154,7 @@
             @if (!_busy && _trouble is null && Closed is null && FibiWords.FollowUps(_messages.LastOrDefault(), _isPartner) is { Count: > 0 } next)
             {
                 <div class="nachfragen">
-                    <h2 class="klein">Frag weiter</h2>
+                    <h2 class="klein">@(_isPartner ? "Fragen Sie weiter" : "Frag weiter")</h2>
                     @foreach (var question in next)
                     {
                         <button type="button" class="leise" @onclick="() => SuggestAsync(question)">@question</button>
@@ -174,7 +174,7 @@
             <div class="schreiben">
                 <div>
                     <MentionInput InputId="@FieldId" @bind-Text="_input" Lines="1" AutoGrow="true" MaxLines="8" MentionSource="MentionSource.Assistant"
-                                  Placeholder="@(_isPartner ? "Frag nach einem Gesetz oder einer Strafe" : "Frag nach Personen, Orten oder Vorgängen")"
+                                  Placeholder="@(_isPartner ? "Fragen Sie nach einem Gesetz oder einer Strafe" : "Frag nach Personen, Orten oder Vorgängen")"
                                   OnSubmit="SendAsync" Disabled="_busy" />
                 </div>
                 @if (_busy)
@@ -258,10 +258,10 @@
 
     private NooseiConversationRow? Current => _conversationId is null ? null : _conversations.FirstOrDefault(c => c.Id == _conversationId);
 
-    private string? Closed => _user is null ? null : FibiWords.Closed(_mayAsk, Chat.IsConfigured, _quota);
+    private string? Closed => _user is null ? null : FibiWords.Closed(_mayAsk, Chat.IsConfigured, _quota, _isPartner);
 
-    private string? Hint => Closed is not null ? (_messages.Count > 0 ? "FIBI kann sich irren, prüf die Quellen." : null)
-        : _gifted ? "Gerade geschenkt: Fragen kosten dich nichts, und FIBI läuft auf einem stärkeren Modell."
+    private string? Hint => Closed is not null ? (_messages.Count > 0 ? _isPartner ? "FIBI kann sich irren." : "FIBI kann sich irren, prüf die Quellen." : null)
+        : _gifted ? $"Gerade geschenkt: Fragen kosten {(_isPartner ? "Sie" : "dich")} nichts, und FIBI läuft auf einem stärkeren Modell."
         : _isPartner ? "FIBI beantwortet hier nur Rechtsfragen und kann sich irren."
         : "FIBI kann sich irren, prüf die Quellen. Mit @ nennst du eine Akte.";
 
@@ -524,7 +524,7 @@
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException)
         {
-            Snackbar.Add("Der Browser lässt das Kopieren nicht zu. Markier den Text und kopier ihn von Hand.", Severity.Warning);
+            Snackbar.Add(_isPartner ? "Der Browser lässt das Kopieren nicht zu. Bitte den Text markieren und von Hand kopieren." : "Der Browser lässt das Kopieren nicht zu. Markier den Text und kopier ihn von Hand.", Severity.Warning);
         }
     }
 
@@ -575,7 +575,7 @@
             if (turn.ScopeChanged)
             {
                 // explains the reset
-                _note = "Deine Rechte haben sich geändert. Was FIBI in dieser Unterhaltung vorher gelesen hatte, zählt nicht mehr, sie liest neu.";
+                _note = $"{(_isPartner ? "Ihre" : "Deine")} Rechte haben sich geändert. Was FIBI in dieser Unterhaltung vorher gelesen hatte, zählt nicht mehr, sie liest neu.";
             }
             await LoadHeadsAsync();
             await ReloadGiftAsync();
