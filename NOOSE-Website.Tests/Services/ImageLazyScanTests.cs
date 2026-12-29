@@ -14,7 +14,6 @@ public sealed partial class ImageLazyScanTests
         ["InvestigationPrint.razor"] = "print view",
         ["ServiceIdPrint.razor"] = "print view",
         ["SlideView.razor"] = "the slide on show loads at once, its small copies stay lazy",
-        ["SourcesPanel.razor"] = "single attachment preview in a record",
         ["Status.razor"] = "single attachment preview in a portal page",
         ["TipsDetail.razor"] = "single attachment preview in a record",
     };
