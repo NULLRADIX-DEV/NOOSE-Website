@@ -70,7 +70,7 @@
     </header>
 
     <main id="inhalt" tabindex="-1">
-        @if (_modules.KillSwitchActive)
+        @if (ShowsOutage && _modules.KillSwitchActive)
         {
             @* the internal maintenance mode deliberately does not reach out here; this is its public counterpart *@
             <p class="meldezeile" role="status"><span class="alarm">Abgeschaltet</span> <span>Der öffentliche Bereich ist derzeit abgeschaltet. Bitte versuchen Sie es später erneut.</span></p>
@@ -161,6 +161,9 @@
 
     /// <summary>Offers the way back to an agent or partner in the citizens' area.</summary>
     [Parameter] public bool ToDashboard { get; set; }
+
+    /// <summary>Tells that the kill switch is on; the public site only.</summary>
+    [Parameter] public bool ShowsOutage { get; set; }
 
     // everything off until the switches are read
     private PublicModuleSnapshot _modules = new(false, []);

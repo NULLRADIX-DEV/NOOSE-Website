@@ -1,9 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Endpoints;
+using Microsoft.AspNetCore.Http;
 using NOOSE_Website.Components.Layout;
 using NOOSE_Website.Components.Pages;
+using NOOSE_Website.Components.Pages.Public;
 using NOOSE_Website.Infrastructure;
+using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
@@ -125,6 +129,21 @@ public sealed class VisitorStyleScanTests
             .ToList();
 
         Assert.Empty(missing);
+    }
+
+    [Theory]
+    // a circuit leads on to the own area
+    [InlineData(typeof(TipForm), AgentStatus.Civilian, false)]
+    [InlineData(typeof(TipForm), null, true)]
+    [InlineData(typeof(Landing), AgentStatus.Civilian, true)]
+    [InlineData(typeof(Landing), AgentStatus.Active, false)]
+    public void The_small_set_goes_only_to_who_stays_outside(Type page, AgentStatus? status, bool small)
+    {
+        var http = new DefaultHttpContext();
+        http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection([new ComponentTypeMetadata(page), .. page.GetCustomAttributes(inherit: false)]), page.Name));
+        var user = status is { } signedIn ? ClaimsPrincipalBuilder.Agent("c1").WithStatus(signedIn).Build() : ClaimsPrincipalBuilder.Anonymous();
+
+        Assert.Equal(small, VisitorLook.Applies(http, user));
     }
 
     [Fact]

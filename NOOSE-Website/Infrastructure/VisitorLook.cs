@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Endpoints;
+using Microsoft.AspNetCore.Components.Routing;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Components.Layout;
 using NOOSE_Website.Components.Pages;
@@ -26,9 +27,11 @@ public static class VisitorLook
     public static bool IsPublicPage(HttpContext context) => PageOf(context) is { } page && IsPublicPage(page);
 
     /// <summary>True when the visitor's own set is enough: a public page, and nobody who may see the internal shell there.</summary>
-    /// <remarks>An active account can meet the internal shell on the status pages, so it keeps the full set.</remarks>
+    /// <remarks>Signed in, a circuit can lead on to pages that need the full set.</remarks>
     public static bool Applies(HttpContext context, ClaimsPrincipal user)
-        => IsPublicPage(context) && !(user.Identity?.IsAuthenticated == true && user.GetStatus() == AgentStatus.Active);
+        => IsPublicPage(context) && !(user.Identity?.IsAuthenticated == true
+            // status pages may show the internal shell
+            && (user.GetStatus() == AgentStatus.Active || context.AcceptsInteractiveRouting()));
 
     /// <summary>True when the page's layout is the public shell or may turn into it.</summary>
     public static bool IsPublicPage(Type page)

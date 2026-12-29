@@ -80,12 +80,22 @@ public sealed class VisitorPageTests(UnmatchedRouteTests.Site site) : IClassFixt
     {
         await using var context = Stage(On(true, PublicModules.Press, PublicModules.Tips, PublicModules.PublicSearch, PublicModules.CitizenRegistration));
 
-        var frame = context.Render<PublicFrame>(p => p.Add(f => f.ChildContent, Page));
+        var frame = context.Render<PublicFrame>(p => p.Add(f => f.ChildContent, Page).Add(f => f.ShowsOutage, true));
 
         Assert.Contains("Abgeschaltet", frame.Find("main > :first-child").TextContent);
         Assert.Equal(["/"], frame.FindAll("#nav a").Select(a => a.GetAttribute("href")));
         Assert.Empty(frame.FindAll(".kopf-rechts > *"));
         Assert.DoesNotContain("/hinweis", frame.Markup);
+    }
+
+    [Fact]
+    public async Task The_frames_beside_the_public_site_keep_the_kill_switch_to_themselves()
+    {
+        await using var context = Stage(On(true));
+
+        var frame = context.Render<PublicFrame>(p => p.Add(f => f.ChildContent, Page));
+
+        Assert.DoesNotContain("Abgeschaltet", frame.Markup);
     }
 
     [Fact]
