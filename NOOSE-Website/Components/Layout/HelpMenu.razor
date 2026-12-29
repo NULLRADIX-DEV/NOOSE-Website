@@ -15,6 +15,7 @@
     <ChildContent>
         <MenuGroup Title="@NavAreaCatalog.LookUp">
             <AuthorizeView Policy="@Policies.InternalAgent" Context="nachschlagen">
+                <PageHelpLink />
                 <NavEntryMenu Area="NavArea.Hilfe" Group="@NavAreaCatalog.LookUp" />
             </AuthorizeView>
         </MenuGroup>

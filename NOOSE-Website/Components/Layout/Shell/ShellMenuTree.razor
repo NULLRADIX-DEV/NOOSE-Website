@@ -39,6 +39,7 @@
                     <details name="bereich" open="@(Page?.Area == NavArea.Hilfe)">
                         <summary>@Label("Hilfe und Nachschlagen", Sum(help))</summary>
                         <ul>
+                            <PageHelpLink InTree="true" OnFollow="OnClose" />
                             @foreach (var entry in help)
                             {
                                 @Entry(entry)

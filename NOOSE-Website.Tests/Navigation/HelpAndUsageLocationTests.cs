@@ -4,12 +4,13 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>Usage reads the section from the current location.</summary>
+/// <summary>Usage and the help link read the section from the current location.</summary>
 public sealed class HelpAndUsageLocationTests : IDisposable
 {
     private static readonly string[] Components =
     [
         "Components/Layout/UsageStamp.razor",
+        "Components/Layout/PageHelpLink.razor",
     ];
 
     private readonly SqliteTestContext _ctx = new();
@@ -59,8 +60,31 @@ public sealed class HelpAndUsageLocationTests : IDisposable
         Assert.Null(default(NavLocation).SectionKey);
     }
 
+    [Theory]
+    [InlineData("personen/abc", "personen")]
+    [InlineData("", "dashboard")]
+    [InlineData("akten", "dashboard")]
+    [InlineData("leitung", "dashboard")]
+    [InlineData("administration", "administration")]
+    [InlineData("administration/befoerderungen", "administration.beurteilungen")]
+    [InlineData("administration/verfuegungen/abc", "administration.ermittlungsverfahren")]
+    [InlineData("handbuch", null)]
+    [InlineData("handbuch/anmelden", null)]
+    [InlineData("gibt/es/nicht", null)]
+    public void Every_page_finds_its_article_key(string path, string? expected)
+        => Assert.Equal(expected, HelpPages.KeyFor(path, NavCatalog.ByRoute(path)?.Key));
+
     [Fact]
-    public void Usage_reads_the_current_location()
+    public void The_help_link_is_for_internal_agents_only()
+    {
+        var text = Source("Components/Layout/PageHelpLink.razor");
+
+        Assert.Contains("<AuthorizeView Policy=\"@Policies.InternalAgent\"", text, StringComparison.Ordinal);
+        Assert.Contains("IsInternalAgent()", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Usage_and_help_read_the_current_location()
     {
         foreach (var file in Components)
         {

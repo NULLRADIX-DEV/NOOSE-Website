@@ -26,6 +26,8 @@ public sealed class ShellParityScanTests
     [InlineData("<DetaineeRightsButton")]
     [InlineData("href=\"/ki-assistent\"")]
     [InlineData("<HelpMenu")]
+    [InlineData("<PageHelpLink />")]
+    [InlineData("<PageHelpLink InTree=\"true\"")]
     [InlineData("<NotificationBell")]
     [InlineData("<CommandPalette")]
     [InlineData("<KeyboardShortcuts")]
