@@ -162,7 +162,7 @@ public sealed class CitizenPagesTests
     {
         await using var stage = new Stage(Profile());
         var notices = Enumerable.Range(0, shown).Select(i => new Notification { Title = $"Meldung {i}" }).ToList();
-        // one read notice keeps the list
+        // keeps the list
         notices.Add(new Notification { Title = "Alt", ReadAt = DateTime.UtcNow });
         stage.Notifications.GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(notices);
         stage.Notifications.GetUnreadCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(unread);
@@ -374,6 +374,20 @@ public sealed class CitizenPagesTests
         Assert.Contains("B-1", Read(page));
         Assert.DoesNotContain("-intern", page.Markup);
         Assert.DoesNotContain(BewerbungStatusDisplay.Name(BewerbungStatus.ImVorstellungsgespraech), Read(page));
+    }
+
+    [Fact]
+    public async Task The_conversation_stands_above_the_way()
+    {
+        await using var stage = new Stage();
+        stage.Context.ComponentFactories.AddStub<BewerbungMessagePanel>();
+        stage.Context.ComponentFactories.AddStub<PushDevicePanel>();
+        stage.Applications.GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(new Bewerbung { CaseNumber = "B-1", Name = "Mara Kern", Status = BewerbungStatus.ImTest });
+
+        var page = stage.Open<Status>(Viewer("applicant"));
+
+        Assert.Equal(["Kommunikation mit dem FIB", "Ihr Weg"], page.FindAll("h2.klein").Select(h => h.TextContent));
     }
 
     [Fact]

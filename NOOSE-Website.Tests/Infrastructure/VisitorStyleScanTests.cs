@@ -132,7 +132,7 @@ public sealed class VisitorStyleScanTests
     }
 
     [Theory]
-    // a circuit leads on to the own area
+    // circuits lead on
     [InlineData(typeof(TipForm), AgentStatus.Civilian, false)]
     [InlineData(typeof(TipForm), null, true)]
     [InlineData(typeof(Landing), AgentStatus.Civilian, true)]
@@ -145,6 +145,11 @@ public sealed class VisitorStyleScanTests
 
         Assert.Equal(small, VisitorLook.Applies(http, user));
     }
+
+    [Fact]
+    public void Only_the_public_site_names_an_outage()
+        => Assert.Equal(["PublicSiteLayout.razor"], Directory.GetFiles(Path.Combine(Web(), "Components"), "*.razor", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("ShowsOutage=\"true\"", StringComparison.Ordinal)).Select(file => Path.GetFileName(file)));
 
     [Fact]
     public void The_own_areas_draw_with_the_public_script()

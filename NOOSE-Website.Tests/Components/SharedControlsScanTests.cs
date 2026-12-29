@@ -40,6 +40,15 @@ public sealed class SharedControlsScanTests
             .Where(m => !Regex.IsMatch(m.Value, @"class=""feld[ ""]")).Select(m => m.Name));
 
     [Fact]
+    public void Typed_text_is_bound_so_a_late_render_keeps_it()
+    {
+        var fields = Pages.Value.SelectMany(p => Regex.Matches(p.Text, @"<(?:input|textarea)\b(?:""[^""]*""|[^>""])*>").Select(m => (p.Name, m.Value))).ToList();
+
+        Assert.True(fields.Count > 200, $"only {fields.Count} fields found");
+        Assert.Empty(fields.Where(f => Regex.IsMatch(f.Value, @"\s@oninput=") && Regex.IsMatch(f.Value, @"\svalue=")).Select(f => f.Name));
+    }
+
+    [Fact]
     public void Days_use_the_shared_calendar() => Assert.Empty(With(@"type=""(date|datetime-local)""|""datetime-local"""));
 
     [Fact]
