@@ -6,7 +6,6 @@ namespace NOOSE_Website.Tests.Components;
 /// <summary>Dialogs and shared parts are sheets and lines: no card, chip, alert, table or coloured button.</summary>
 public sealed class SheetPartsScanTests
 {
-    // slash means folder
     private static readonly (string Name, string Why)[] Exceptions =
     [
         ("Common/Shared/PrintFrame.razor", "bar of the print pages"),
@@ -39,9 +38,6 @@ public sealed class SheetPartsScanTests
             .Concat(Button.Matches(text).Where(m => Coloured.IsMatch(m.Value)).Select(_ => "coloured MudButton"))
             .Distinct();
 
-    private static bool Covers(string exception, string name)
-        => exception.EndsWith('/') ? name.StartsWith(exception, StringComparison.Ordinal) : name == exception;
-
     [Fact]
     public void No_dialog_or_shared_part_uses_an_old_look()
     {
@@ -49,7 +45,7 @@ public sealed class SheetPartsScanTests
         // guards the path
         Assert.True(parts.Count > 100, $"only {parts.Count} parts found");
 
-        Assert.Empty(parts.Where(p => !Exceptions.Any(e => Covers(e.Name, p.Name)))
+        Assert.Empty(parts.Where(p => !Exceptions.Any(e => e.Name == p.Name))
             .SelectMany(p => Hits(p.Text).Select(hit => $"{p.Name}: {hit}")));
     }
 
@@ -86,7 +82,7 @@ public sealed class SheetPartsScanTests
     {
         var old = Parts().Where(p => Hits(p.Text).Any()).Select(p => p.Name).ToList();
 
-        Assert.All(Exceptions, e => Assert.True(old.Any(name => Covers(e.Name, name)), $"no longer needed: {e.Name} ({e.Why})"));
+        Assert.All(Exceptions, e => Assert.True(old.Contains(e.Name), $"no longer needed: {e.Name} ({e.Why})"));
     }
 
     [Theory]
