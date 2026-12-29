@@ -185,7 +185,7 @@ else
 
     private RenderFragment Whose => __builder =>
     {
-        <p class="muted">@($"Verfahren {_view?.Row.CaseNumber} gegen {_view?.Codename}")</p>
+        <p class="muted">@CaseNumberText.Of($"Verfahren {_view?.Row.CaseNumber} gegen {_view?.Codename}")</p>
     };
 
     private async Task ToggleSuspendAsync()

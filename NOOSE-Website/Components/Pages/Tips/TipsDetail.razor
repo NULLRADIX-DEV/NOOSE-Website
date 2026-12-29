@@ -55,7 +55,7 @@ else
             }
             @if (tip.WantedCaseNumber is not null)
             {
-                <p class="lead">Zur Ausschreibung @tip.WantedDisplayName, <a href="@($"/gesucht/{tip.WantedCaseNumber}")" target="_blank">@tip.WantedCaseNumber</a></p>
+                <p class="lead">Zur Ausschreibung @tip.WantedDisplayName, <a href="@($"/gesucht/{tip.WantedCaseNumber}")" target="_blank">@CaseNumberText.Of(tip.WantedCaseNumber)</a></p>
             }
             @if (_rewards.Count > 0)
             {

@@ -27,7 +27,7 @@ else
     <SectionPage Key="mitteilung" Name="@_view.Title" Scene="@PublicScenes.Page("Pressemitteilung", _view.Title, _view.CaseNumber, _view.Html)">
         <article class="lesen">
             <h1 class="mittel">@_view.Title</h1>
-            <p class="stand">@(_view.PublishedAt is { } at ? $"{at.ToLocalTime():dd.MM.yyyy HH:mm}, {_view.CaseNumber}" : _view.CaseNumber)</p>
+            <p class="stand">@CaseNumberText.Of(_view.PublishedAt is { } at ? $"{at.ToLocalTime():dd.MM.yyyy HH:mm}, {_view.CaseNumber}" : _view.CaseNumber)</p>
             <p class="kern">@_view.Teaser</p>
             <PublicText Html="@_view.Html" />
         </article>

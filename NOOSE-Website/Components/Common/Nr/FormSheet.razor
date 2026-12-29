@@ -5,10 +5,10 @@
     <DialogContent>
         <div class="nr">
             <form novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-                <h2 id="@_headingId">@Title</h2>
+                <h2 id="@_headingId">@CaseNumberText.Of(Title)</h2>
                 @if (!string.IsNullOrWhiteSpace(Hint))
                 {
-                    <p class="muted">@Hint</p>
+                    <p class="muted">@CaseNumberText.Of(Hint)</p>
                 }
                 @ChildContent
                 <div class="taten">

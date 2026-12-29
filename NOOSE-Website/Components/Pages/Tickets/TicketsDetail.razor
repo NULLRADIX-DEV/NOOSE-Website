@@ -40,7 +40,7 @@ else
     {
         <section class="kapitel start seite ticket" id="kapitel-ticket" data-k="0" data-szene="@TicketScene(ticket).ToAttribute()">
             <h1 class="mittel @(ticket.Subject.Length > 44 ? "lang" : null)">@ticket.Subject</h1>
-            <p class="stand">@($"{ticket.CaseNumber}, {(TicketWords.Internal(ticket) ? "aus dem Haus" : $"von {ticket.CitizenName}")}")</p>
+            <p class="stand">@CaseNumberText.Of($"{ticket.CaseNumber}, {(TicketWords.Internal(ticket) ? "aus dem Haus" : $"von {ticket.CitizenName}")}")</p>
             <div class="ticket-lage">
                 <p class="kern" role="status">@TicketWords.Standing(ticket, _waitingSince, DateTime.UtcNow)</p>
                 <FactGrid Facts="TicketWords.Facts(ticket, _people)" />

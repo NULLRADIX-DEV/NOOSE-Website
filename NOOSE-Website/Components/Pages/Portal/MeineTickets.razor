@@ -23,7 +23,7 @@
 else if (_ready && _detail is { } ticket)
 {
     <SectionPage @key="ticket.CaseNumber" Key="ticket" Name="Mein Ticket" Heading="@ticket.Subject" Scene="@Scenes.Figure("umschlag", 1)">
-        <p class="stand">@($"{TicketStatusDisplay.CitizenName(ticket.Status)}, {ticket.CaseNumber}, eröffnet am {PublicRows.Day(ticket.CreatedAt)}")</p>
+        <p class="stand">@CaseNumberText.Of($"{TicketStatusDisplay.CitizenName(ticket.Status)}, {ticket.CaseNumber}, eröffnet am {PublicRows.Day(ticket.CreatedAt)}")</p>
         <Talk Lines="Lines(ticket)" Kind="TalkKind.Outside" Label="Schriftwechsel mit der Führungsebene">
             <Body Context="line">
                 @if (Message(ticket, line) is { IsHtml: true } message)

@@ -1,8 +1,8 @@
 ﻿<MudDialog AriaLabelledBy="@_headingId">
     <DialogContent>
         <div class="nr">
-            <h2 id="@_headingId">@Title</h2>
-            <p class="lead">@Text</p>
+            <h2 id="@_headingId">@CaseNumberText.Of(Title)</h2>
+            <p class="lead">@CaseNumberText.Of(Text)</p>
             <div class="taten">
                 <button class="knopf" type="button" @onclick="Confirm">@ConfirmText</button>
                 <button class="leise" type="button" @onclick="Cancel">@CancelText</button>

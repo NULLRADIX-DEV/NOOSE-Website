@@ -1,11 +1,11 @@
 <li>
     <details class="falte" id="@Anchor" open="@Open">
         <summary class="eintrag" data-i="@(Scene is null ? null : (int?)Index)" data-szene="@Scene?.ToAttribute()">
-            <span class="t">@Title</span>
-            <span class="m">@Meta</span>
+            <span class="t">@CaseNumberText.Of(Title)</span>
+            <span class="m">@CaseNumberText.Of(Meta)</span>
             @if (!string.IsNullOrWhiteSpace(Sub))
             {
-                <span class="s">@Sub</span>
+                <span class="s">@CaseNumberText.Of(Sub)</span>
             }
         </summary>
         <div class="drin">@ChildContent</div>

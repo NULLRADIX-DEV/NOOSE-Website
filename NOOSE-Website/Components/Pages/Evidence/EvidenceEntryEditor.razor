@@ -48,7 +48,7 @@ else
         @if (_input.Source is { } source)
         {
             <p class="lead muted">
-                Aus Beweismittelprotokoll #@(source.Number) der Operation @(source.OperationCaseNumber). Gegenstände und Mengen kannst du noch anpassen.
+                Aus Beweismittelprotokoll #@(source.Number) der Operation @CaseNumberText.Of(source.OperationCaseNumber). Gegenstände und Mengen kannst du noch anpassen.
                 @if (source.Restricted)
                 {
                     <text>Die Operation und ein Halter ohne Personenakte stehen nicht im Eintrag, weil jeder die Asservatenkammer lesen kann.</text>

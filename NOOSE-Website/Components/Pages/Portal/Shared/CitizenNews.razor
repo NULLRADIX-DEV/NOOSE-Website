@@ -96,7 +96,7 @@ else if (_notices is not null)
     private static RenderFragment Words(Notification notice) => __builder =>
     {
         <i class="@(notice.ReadAt is null ? "ja" : null)" aria-hidden="true"></i>
-        <span class="t">@if (notice.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@notice.Title</span>
+        <span class="t">@if (notice.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@CaseNumberText.Of(notice.Title)</span>
         <span class="s">@MonthWords.Moment(notice.CreatedAt)</span>
     };
 

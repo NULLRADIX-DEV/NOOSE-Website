@@ -180,7 +180,7 @@ else
 
     private RenderFragment Whose => __builder =>
     {
-        <p class="muted">@($"{_view?.Row.Title}, {_view?.Row.CaseNumber}")</p>
+        <p class="muted">@CaseNumberText.Of($"{_view?.Row.Title}, {_view?.Row.CaseNumber}")</p>
     };
 
     private async Task AssignMeAsync()

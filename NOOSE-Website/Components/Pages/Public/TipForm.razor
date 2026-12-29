@@ -28,7 +28,7 @@
 <SectionPage Key="hinweis" Name="Hinweis" Heading="@Question" Scene="@Scenes.Figure("auge")">
     @if (_caseNumber is not null)
     {
-        <p class="kern">Wir haben @(_capture ? "Ihre Meldung" : "Ihren Hinweis") unter der Kennung <b>@_caseNumber</b> aufgenommen.</p>
+        <p class="kern">Wir haben @(_capture ? "Ihre Meldung" : "Ihren Hinweis") unter der Kennung <b>@CaseNumberText.Of(_caseNumber)</b> aufgenommen.</p>
         <p class="lead">@(_capture
             ? "Ein Agent meldet sich im Schriftwechsel. Bitte lassen Sie die Seite offen."
             : "Den Stand und Rückfragen finden Sie in Ihrem Bereich.")</p>
@@ -104,7 +104,7 @@
     {
         @if (_reference is not null)
         {
-            <p class="kern">Es geht um @_reference.DisplayName, @_reference.CaseNumber.</p>
+            <p class="kern">Es geht um @_reference.DisplayName, @CaseNumberText.Of(_reference.CaseNumber).</p>
         }
         else if (!string.IsNullOrWhiteSpace(Fahndung))
         {
@@ -134,7 +134,7 @@
                           placeholder="Wo, wann, wer und was" @bind="_input.Text" @bind:event="oninput"></textarea>
                 <p class="muted small">Mindestens @TipRules.MinLength Zeichen.@(_capture
                     ? $" Sie können {CaptureRules.PerDay} Meldungen in 24 Stunden abgeben."
-                    : _quota is { } quota ? $" Sie können {quota} Hinweise in 24 Stunden abgeben." : string.Empty)</p>
+                    : _quota is { } quota ? $" Sie können {quota} {(quota == 1 ? "Hinweis" : "Hinweise")} in 24 Stunden abgeben." : string.Empty)</p>
             </div>
             <div class="gruppe hoch" data-i="3" data-szene="@Eye(3)">
                 <div class="bildzeile" data-einfuegen-zone="1">

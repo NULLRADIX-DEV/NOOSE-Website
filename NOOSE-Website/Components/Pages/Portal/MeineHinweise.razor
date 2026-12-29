@@ -22,7 +22,7 @@ else if (_ready && _detail is { } tip)
 {
     <SectionPage @key="tip.CaseNumber" Key="hinweis" Name="Mein Hinweis" Heading="@CitizenRows.TipTitle(tip.Kind, tip.WantedDisplayName, tip.CreatedAt)"
                  Scene="@Scenes.Figure("auge", 2)">
-        <p class="stand">@Standing(tip)</p>
+        <p class="stand">@CaseNumberText.Of(Standing(tip))</p>
         @foreach (var reward in _rewards.Where(r => r.TipCaseNumber == tip.CaseNumber))
         {
             <p class="kern">Belohnung: @Money.Format(reward.Amount), ausgezahlt am @PublicRows.Day(reward.PaidAt)</p>

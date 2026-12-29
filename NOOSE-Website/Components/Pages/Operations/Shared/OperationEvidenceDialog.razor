@@ -25,7 +25,7 @@
                 <div data-einfuegen-zone="1">
                     @if (_form.Locked)
                     {
-                        <p class="lead muted">Items und Geld sind gesperrt, weil das Protokoll als @_form.EntryCaseNumber in der Asservatenkammer liegt.</p>
+                        <p class="lead muted">Items und Geld sind gesperrt, weil das Protokoll als @CaseNumberText.Of(_form.EntryCaseNumber) in der Asservatenkammer liegt.</p>
                     }
 
                     <h3 class="klein">Bilder</h3>
@@ -84,7 +84,7 @@
                             @foreach (var holder in _holders)
                             {
                                 <p @key="holder.PersonId" class="weiter">
-                                    Das Kennzeichen gehört zu @(holder.Name) (@(holder.CaseNumber)).
+                                    Das Kennzeichen gehört zu @(holder.Name) (@CaseNumberText.Of(holder.CaseNumber)).
                                     <button type="button" class="leise" disabled="@_busy" @onclick="() => _form.TakeHolder(holder)">Als Halter übernehmen</button>
                                 </p>
                             }
