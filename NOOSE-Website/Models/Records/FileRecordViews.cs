@@ -60,12 +60,12 @@ public static class FileRecordEntries
 
     /// <summary>The web around the file with every linked record, the chosen one lit.</summary>
     public static Scene Web(IReadOnlyList<LinkDisplay> links, int current)
-        => RecordEntries.Web(links.Select(l => (l.OtherDesignation, Scene.LocalAddress(l.Href))).ToList(), current);
+        => RecordEntries.Web(links.Select(l => (l.Shown, Scene.LocalAddress(l.Href))).ToList(), current);
 
     /// <summary>Linked records, each lighting its place in the web.</summary>
     public static List<EntryView> Links(IReadOnlyList<LinkDisplay> ordered, int take = int.MaxValue)
         => ordered.Take(take)
-            .Select((l, i) => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
+            .Select((l, i) => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
                 Href: Scene.LocalAddress(l.Href), Scene: Web(ordered, i)))
             .ToList();
 

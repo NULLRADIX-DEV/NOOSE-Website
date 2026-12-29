@@ -24,17 +24,17 @@
                             <span>
                                 @if (Scene.LocalAddress(link.Href) is { } href)
                                 {
-                                    <a href="@href" @onclick="() => MudDialog.Close()">@link.OtherDesignation</a>
+                                    <a href="@href" @onclick="() => MudDialog.Close()">@link.Shown</a>
                                 }
                                 else
                                 {
-                                    @link.OtherDesignation
+                                    @link.Shown
                                 }
                                 <span class="muted">@(string.IsNullOrWhiteSpace(link.Label) ? GraphWords.Kind(link.OtherType).One : link.Label)</span>
                             </span>
                             @if (MayWrite && !link.Automatic)
                             {
-                                <button type="button" class="leise" aria-label="@($"Verknüpfung mit {link.OtherDesignation} lösen")" @onclick="() => RemoveAsync(link)">Lösen</button>
+                                <button type="button" class="leise" aria-label="@($"Verknüpfung mit {link.Shown} lösen")" @onclick="() => RemoveAsync(link)">Lösen</button>
                             }
                         </li>
                     }
@@ -69,7 +69,7 @@
 
     private async Task RemoveAsync(LinkDisplay link)
     {
-        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung lösen?", $"{Node.Designation} und {link.OtherDesignation} hängen danach hier nicht mehr zusammen.", confirmText: "Lösen"))
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung lösen?", $"{Node.Designation} und {link.Shown} hängen danach hier nicht mehr zusammen.", confirmText: "Lösen"))
         {
             return;
         }

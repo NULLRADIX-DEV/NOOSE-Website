@@ -125,9 +125,9 @@ public static class OperationEntries
     public static List<EntryView> Involved(IReadOnlyList<LinkDisplay> links, int take = int.MaxValue)
     {
         var ordered = Ordered(links);
-        var contacts = ordered.Select(l => (l.OtherDesignation, Scene.LocalAddress(l.Href))).ToList();
+        var contacts = ordered.Select(l => (l.Shown, Scene.LocalAddress(l.Href))).ToList();
         return ordered.Take(take)
-            .Select((l, i) => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
+            .Select((l, i) => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
                 Href: Scene.LocalAddress(l.Href), Scene: RecordEntries.Web(contacts, i)))
             .ToList();
     }

@@ -45,9 +45,9 @@ public static class OrgEntries
     {
         var all = conflicts.Select(l => (Link: l, Kind: "Konflikt"))
             .Concat(alliances.Select(l => (Link: l, Kind: "Bündnis"))).ToList();
-        var contacts = all.Select(x => (x.Link.OtherDesignation, Scene.LocalAddress(x.Link.Href))).ToList();
+        var contacts = all.Select(x => (x.Link.Shown, Scene.LocalAddress(x.Link.Href))).ToList();
         return all.Take(take)
-            .Select((x, i) => new EntryView(x.Link.OtherDesignation, x.Kind,
+            .Select((x, i) => new EntryView(x.Link.Shown, x.Kind,
                 string.Join(", ", new[] { RecordTypeDisplay.Name(x.Link.OtherType), x.Link.Label }
                     .Where(t => !string.IsNullOrWhiteSpace(t))),
                 Href: Scene.LocalAddress(x.Link.Href), Scene: RecordEntries.Web(contacts, i)))

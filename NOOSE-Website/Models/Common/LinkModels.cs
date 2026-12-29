@@ -1,3 +1,5 @@
+using NOOSE_Website.Models.Nr;
+
 namespace NOOSE_Website.Models.Common;
 
 /// <summary>Input for a generic link to any target record.</summary>
@@ -20,4 +22,8 @@ public record LinkDisplay(
     string? Label,
     string OtherDesignation,
     bool Automatic = false,
-    string? Href = null);
+    string? Href = null)
+{
+    /// <summary>The designation as a page shows it; prints keep the stored join.</summary>
+    public string Shown => PageText.Commas(OtherDesignation);
+}

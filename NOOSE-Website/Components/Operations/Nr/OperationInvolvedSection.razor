@@ -49,7 +49,7 @@
 
     private Scene Web => _load
         ? Scenes.Figure("frage")
-        : RecordEntries.Web(_links.Select(l => (l.OtherDesignation, Scene.LocalAddress(l.Href))).ToList(), -1);
+        : RecordEntries.Web(_links.Select(l => (l.Shown, Scene.LocalAddress(l.Href))).ToList(), -1);
 
     // same order as the entries
     private async Task LoadAsync()
@@ -109,7 +109,7 @@
     private async Task RemoveAsync(LinkDisplay link)
     {
         if (!await ConfirmDialog.ShowAsync(DialogService, "Beteiligten entfernen?",
-                $"Die Beziehung zu „{link.OtherDesignation}“ wird entfernt."))
+                $"Die Beziehung zu „{link.Shown}“ wird entfernt."))
         {
             return;
         }

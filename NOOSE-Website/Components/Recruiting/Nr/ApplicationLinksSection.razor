@@ -51,7 +51,7 @@
             .OrderBy(l => l.OtherType, StringComparer.Ordinal)
             .ThenBy(l => l.OtherDesignation, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        _entries = _links.Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
+        _entries = _links.Select(l => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
             Href: Scene.LocalAddress(l.Href))).ToList();
         _load = false;
     }
@@ -89,7 +89,7 @@
     private async Task RemoveAsync(LinkDisplay link)
     {
         if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?",
-                $"„{link.OtherDesignation}“ wird entfernt.", "Entfernen"))
+                $"„{link.Shown}“ wird entfernt.", "Entfernen"))
         {
             return;
         }

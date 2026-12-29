@@ -82,7 +82,7 @@
                     @for (var i = 0; i < linked.Count; i++)
                     {
                         var link = linked[i];
-                        <Entry @key="link.LinkId" Item="@(new EntryView(link.OtherDesignation, Href: Scene.LocalAddress(link.Href)))" Index="@(100 + i)"
+                        <Entry @key="link.LinkId" Item="@(new EntryView(link.Shown, Href: Scene.LocalAddress(link.Href)))" Index="@(100 + i)"
                                Still="@(link.Href is null)" Body="@Linked(link)" Tools="@(_mayLink ? LinkTools(link) : null)" />
                     }
                 </ul>
@@ -286,13 +286,13 @@
     private static RenderFragment Linked(LinkDisplay link) => __builder =>
     {
         <span class="d">@RecordTypeDisplay.Name(link.OtherType)</span>
-        <span class="t">@link.OtherDesignation</span>
+        <span class="t">@link.Shown</span>
         <span class="m">@link.Label</span>
     };
 
     private RenderFragment LinkTools(LinkDisplay link) => __builder =>
     {
-        <MoreMenu Down="true" Label="@($"Mehr zu {link.OtherDesignation}")">
+        <MoreMenu Down="true" Label="@($"Mehr zu {link.Shown}")">
             <button type="button" @onclick="() => UnlinkAsync(link)">Verknüpfung entfernen</button>
         </MoreMenu>
     };
@@ -427,7 +427,7 @@
 
     private async Task UnlinkAsync(LinkDisplay link)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.OtherDesignation}“ wird entfernt.", "Entfernen");
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Shown}“ wird entfernt.", "Entfernen");
         if (!ok)
         {
             return;

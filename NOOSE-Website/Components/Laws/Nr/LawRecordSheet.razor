@@ -104,7 +104,7 @@
             return;
         }
         _links = await LinkService.GetForRecordAsync(nameof(Law), Paragraph.Id, ViewerScope.From(_user));
-        _entries = _links.Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label, Href: Scene.LocalAddress(l.Href))).ToList();
+        _entries = _links.Select(l => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label, Href: Scene.LocalAddress(l.Href))).ToList();
     }
 
     private RenderFragment<int> Tools => index => __builder =>

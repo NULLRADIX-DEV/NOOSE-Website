@@ -86,7 +86,7 @@
     private RenderFragment<int> Tools => index => __builder =>
     {
         var link = _links[index];
-        <MoreMenu Down="true" Label="@($"Mehr zu {link.OtherDesignation}")">
+        <MoreMenu Down="true" Label="@($"Mehr zu {link.Shown}")">
             @if (Content)
             {
                 <button type="button" @onclick="() => RenameAsync(link)">Bezeichnung bearbeiten</button>
@@ -133,8 +133,8 @@
     private async Task RemoveAsync(LinkDisplay link)
     {
         var sure = Content
-            ? await ConfirmDialog.ShowAsync(DialogService, "Akte entfernen?", $"„{link.OtherDesignation}“ wird aus dem Vorgang entfernt.", "Entfernen")
-            : await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.OtherDesignation}“ wird entfernt.", "Entfernen");
+            ? await ConfirmDialog.ShowAsync(DialogService, "Akte entfernen?", $"„{link.Shown}“ wird aus dem Vorgang entfernt.", "Entfernen")
+            : await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Shown}“ wird entfernt.", "Entfernen");
         if (!sure)
         {
             return;

@@ -228,13 +228,13 @@ public static class PersonEntries
         int take = int.MaxValue)
     {
         var contacts = relations.Select(r => (Name: r.OtherPersonName, Href: (string?)$"/personen/{Uri.EscapeDataString(r.OtherPersonId)}"))
-            .Concat(links.Select(l => (Name: l.OtherDesignation, Href: Scene.LocalAddress(l.Href))))
+            .Concat(links.Select(l => (Name: l.Shown, Href: Scene.LocalAddress(l.Href))))
             .ToList();
         var entries = relations.Take(take)
             .Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), Plain(r.Note),
                 Href: $"/personen/{Uri.EscapeDataString(r.OtherPersonId)}"))
             .Concat(links.Take(Math.Max(0, take - relations.Count))
-                .Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
+                .Select(l => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
                     Href: Scene.LocalAddress(l.Href))));
         return entries.Select((e, i) => e with { Scene = Web(contacts, i) }).ToList();
     }

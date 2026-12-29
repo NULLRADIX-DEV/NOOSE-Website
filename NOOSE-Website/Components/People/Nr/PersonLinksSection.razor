@@ -94,16 +94,16 @@
         _contacts =
         [
             .. _relations.Select(r => (r.OtherPersonName, (string?)Record(r.OtherPersonId))),
-            .. _manual.Concat(_colleagues).Select(l => (l.OtherDesignation, Scene.LocalAddress(l.Href))),
+            .. _manual.Concat(_colleagues).Select(l => (l.Shown, Scene.LocalAddress(l.Href))),
             .. _derived.Select(d => (d.PersonName, (string?)Record(d.PersonId))),
         ];
         _all =
         [
             .. _readable.Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), r.OtherPersonCaseNumber,
                 PersonEntries.Plain(r.Note), Record(r.OtherPersonId))),
-            .. _manual.Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
+            .. _manual.Select(l => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
                 Href: Scene.LocalAddress(l.Href))),
-            .. _colleagues.Select(l => new EntryView(l.OtherDesignation, l.Label, AutoReason(l.Label), Href: Scene.LocalAddress(l.Href))),
+            .. _colleagues.Select(l => new EntryView(l.Shown, l.Label, AutoReason(l.Label), Href: Scene.LocalAddress(l.Href))),
             .. _derived.Select(d => new EntryView(d.PersonName, d.Kind == LinkKind.Alliance ? "Verbündeter" : "Gegner",
                 $"{d.CaseNumber}, über {d.SourceName} und {d.PartnerName}", DerivedReason(d.Kind == LinkKind.Alliance), Record(d.PersonId))),
         ];
@@ -213,7 +213,7 @@
     private async Task RemoveLinkAsync(LinkDisplay link)
     {
         if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung löschen?",
-                $"Die Verknüpfung zu „{link.OtherDesignation}“ wird in den Papierkorb verschoben."))
+                $"Die Verknüpfung zu „{link.Shown}“ wird in den Papierkorb verschoben."))
         {
             return;
         }
