@@ -48,7 +48,7 @@
                              ToStringFunc="@(d => d?.Title ?? string.Empty)"
                              Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                              ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                             HelperText="Dokument aus der Bibliothek auswählen – oder unten ein neues erstellen.">
+                             HelperText="Dokument aus der Bibliothek auswählen – oder unten ein neues erstellen." form="kein">
                 <ItemTemplate Context="d">
                     <span>@d.Title <span class="muted">@d.Category</span></span>
                 </ItemTemplate>
@@ -67,7 +67,7 @@
                                  SearchFunc="@SearchCases" ToStringFunc="@(c => c is null ? string.Empty : $"{c.CaseNumber} – {c.Title}")"
                                  Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                                  ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 HelperText="Verknüpften Vorgang auswählen.">
+                                 HelperText="Verknüpften Vorgang auswählen." form="kein">
                     <ItemTemplate Context="c">
                         <span>@c.Title (@c.CaseNumber)</span>
                     </ItemTemplate>
@@ -79,7 +79,7 @@
                                  SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
                                  Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                                  ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 HelperText="Verknüpfte Person auswählen.">
+                                 HelperText="Verknüpfte Person auswählen." form="kein">
                     <ItemTemplate Context="p">
                         <span>@p.Name (@p.CaseNumber)</span>
                     </ItemTemplate>

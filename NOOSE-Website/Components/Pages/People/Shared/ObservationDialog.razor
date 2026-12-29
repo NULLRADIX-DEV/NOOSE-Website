@@ -35,7 +35,7 @@
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                     HelperText="Wer die Observation durchgeführt hat – Vorbelegung ist der erfassende Agent.">
+                     HelperText="Wer die Observation durchgeführt hat – Vorbelegung ist der erfassende Agent." form="kein">
         <ItemTemplate Context="a">
             <span>
                 @a.Codename
@@ -60,7 +60,7 @@
                          @bind-Value="_target" SearchFunc="@SearchOrg" ToStringFunc="@(a => a?.Name ?? string.Empty)"
                          Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                          ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                         HelperText="Bestehende Akte verknüpfen – oder leer lassen.">
+                         HelperText="Bestehende Akte verknüpfen – oder leer lassen." form="kein">
             <ItemTemplate Context="a">
                 <span>@a.Name (@a.CaseNumber)</span>
             </ItemTemplate>

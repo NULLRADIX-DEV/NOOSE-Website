@@ -21,7 +21,7 @@
             <MudAutocomplete T="Person" Label="Person" Value="_person" ValueChanged="PersonSelectedAsync"
                              SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
                              Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
                 <ItemTemplate Context="p">
                     <span>@p.Name, @p.CaseNumber</span>
                 </ItemTemplate>

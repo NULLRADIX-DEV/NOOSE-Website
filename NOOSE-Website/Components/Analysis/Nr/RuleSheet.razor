@@ -27,7 +27,7 @@
             <div class="gruppe hoch">
                 <MudAutocomplete T="RecordOption" Label="Bestimmte Akten, etwa ein Köder" Variant="Variant.Outlined" SearchFunc="SearchRecordsAsync" Value="_record"
                                  ValueChanged="AddRecord" ToStringFunc="@(r => r?.Label ?? string.Empty)" Clearable="true" ResetValueOnEmptyText="true"
-                                 CoerceText="false" CoerceValue="false" @key="_recordRound" />
+                                 CoerceText="false" CoerceValue="false" @key="_recordRound" form="kein" />
                 @if (_records.Count > 0)
                 {
                     <ul class="gewaehlt">

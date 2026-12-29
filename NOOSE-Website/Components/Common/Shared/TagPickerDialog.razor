@@ -2,7 +2,7 @@
 @inject ITagService TagService
 @inject ISnackbar Snackbar
 
-<FormSheet Title="@Title" Verb="Übernehmen" Save="@(() => Task.FromResult(true))" Result="@(() => _selected.ToList())">
+<FormSheet Title="@Title" Verb="Übernehmen" Save="CreateAsync" Result="@(() => _selected.ToList())">
     @if (_load)
     {
         <BlankLines Count="2" />
@@ -20,8 +20,10 @@
         }
         <label class="zeig" for="tag-neu">Fehlt einer?</label>
         <div class="reihe">
-            <input class="feld" id="tag-neu" autocomplete="off" placeholder="Name des neuen Tags" @bind="_newName" @bind:event="oninput" />
-            <button class="knopf zwei" type="button" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="CreateAsync">Anlegen</button>
+            @* no implicit submit *@
+            <input class="feld" id="tag-neu" form="kein" autocomplete="off" placeholder="Name des neuen Tags" @bind="_newName" @bind:event="oninput"
+                   @onkeydown="OnNameKeyAsync" />
+            <button class="knopf zwei" type="button" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="() => CreateAsync()">Anlegen</button>
         </div>
     }
 </FormSheet>
@@ -61,11 +63,14 @@
         }
     }
 
-    private async Task CreateAsync()
+    private Task OnNameKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? CreateAsync() : Task.CompletedTask;
+
+    // false: stays open
+    private async Task<bool> CreateAsync()
     {
         if (string.IsNullOrWhiteSpace(_newName))
         {
-            return;
+            return true;
         }
         try
         {
@@ -74,10 +79,12 @@
             _selected.Add(tag.Id);
             _newName = string.Empty;
             await LoadAsync();
+            return true;
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+            return false;
         }
     }
 

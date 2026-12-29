@@ -8,7 +8,7 @@
                  Label="@Label" Placeholder="@Placeholder" HelperText="@HelperText"
                  Variant="Variant.Outlined" Disabled="Disabled" Clearable="true"
                  CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
-                 MinCharacters="2" Immediate="true" AutoFocus="@AutoFocus">
+                 MinCharacters="2" Immediate="true" AutoFocus="@AutoFocus" form="kein">
     <ItemTemplate Context="h">
         <span class="namenzeile"><span>@h.Name</span><small>@(string.IsNullOrEmpty(h.CaseNumber) ? SearchCatalog.German(h.Category) : $"{SearchCatalog.German(h.Category)}, {h.CaseNumber}")</small></span>
     </ItemTemplate>

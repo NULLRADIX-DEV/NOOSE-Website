@@ -2,7 +2,7 @@
 
 <FormSheet Title="Wen lädst du dazu ein?" Hint="Eingeladene sehen nur diese Vorführung, nicht die Präsentation selbst. Die Einladung endet mit ihr."
            Verb="Übernehmen" Save="SaveAsync" Dirty="@(!_chosen.SetEquals(Chosen))" Class="noose-dialog-lang">
-    <input class="feld" type="search" autocomplete="off" placeholder="Agent suchen" aria-label="Agent suchen" @bind="_search" @bind:event="oninput" />
+    <input class="feld" type="search" form="kein" autocomplete="off" placeholder="Agent suchen" aria-label="Agent suchen" @bind="_search" @bind:event="oninput" />
     <div class="auswahl">
         <ChoiceChips Label="Agenten" Multiple="true" Choices="Shown" Values="_chosen" Toggled="Toggle" />
     </div>

@@ -64,6 +64,23 @@ public sealed class SheetPartsScanTests
             .SelectMany(p => Hits(p.Text).Select(hit => $"{p.Name}: {hit}")));
     }
 
+    private static readonly Regex Picker = new(@"<MudAutocomplete\b(?:""[^""]*""|[^>""])*>", RegexOptions.Compiled);
+
+    [Fact]
+    public void No_search_picker_submits_its_sheet()
+    {
+        var pickers = Directory.EnumerateFiles(Root(), "*.razor", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetFileName(f), Text: File.ReadAllText(f)))
+            .Where(f => f.Text.Contains("<FormSheet", StringComparison.Ordinal) || f.Name is "PickNames.razor" or "QuickRecordPicker.razor")
+            // free text may submit
+            .SelectMany(f => Picker.Matches(f.Text).Where(m => !m.Value.Contains("CoerceValue=\"true\"", StringComparison.Ordinal))
+                .Select(m => (f.Name, Tag: m.Value)))
+            .ToList();
+
+        Assert.True(pickers.Count > 20, $"only {pickers.Count} pickers found");
+        Assert.Empty(pickers.Where(p => !p.Tag.Contains("form=\"kein\"", StringComparison.Ordinal)).Select(p => p.Name));
+    }
+
     [Fact]
     public void Every_exception_is_still_needed()
     {

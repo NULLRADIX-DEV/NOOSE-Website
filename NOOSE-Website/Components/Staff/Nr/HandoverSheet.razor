@@ -11,7 +11,7 @@
         {
             <MudAutocomplete T="Agent" Label="Nachfolger für alles" @bind-Value="_successor" SearchFunc="@SearchAgents" ToStringFunc="@Name"
                              Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
-                             MinCharacters="0" Immediate="true">
+                             MinCharacters="0" Immediate="true" form="kein">
                 <ItemTemplate Context="a">@AgentItem(a)</ItemTemplate>
             </MudAutocomplete>
             <p class="muted">Einzelne Einträge kannst du im nächsten Schritt jemand anderem geben.</p>
@@ -51,7 +51,7 @@
                                                  Placeholder="@(_successor is null ? "Nachfolger wählen" : $"wie oben: {_successor.Codename}")"
                                                  SearchFunc="@SearchAgents" ToStringFunc="@Name" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                  Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
-                                                 Immediate="true" aria-label="@($"Nachfolger für {line.Row.Title}")">
+                                                 Immediate="true" aria-label="@($"Nachfolger für {line.Row.Title}")" form="kein">
                                     <ItemTemplate Context="a">@AgentItem(a)</ItemTemplate>
                                 </MudAutocomplete>
                             }

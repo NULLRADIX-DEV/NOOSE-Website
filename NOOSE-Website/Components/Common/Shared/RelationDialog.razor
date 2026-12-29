@@ -5,7 +5,7 @@
                      SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                     HelperText="Gegenüber auswählen.">
+                     HelperText="Gegenüber auswählen." form="kein">
         <ItemTemplate Context="p">
             <span>@p.Name (@p.CaseNumber)</span>
         </ItemTemplate>

@@ -5,7 +5,7 @@
     {
         <MudAutocomplete @ref="_field" @key="_round" T="NameChoice" InputId="@Id" ValueChanged="AddAsync" SearchFunc="FindAsync"
                          ToStringFunc="@(c => c?.Name ?? string.Empty)" Placeholder="@Placeholder" Variant="Variant.Outlined"
-                         CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" MaxItems="null">
+                         CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" MaxItems="null" form="kein">
             <ItemTemplate Context="choice">
                 <span class="namenzeile"><span>@choice.Name</span><small>@choice.Note</small></span>
             </ItemTemplate>

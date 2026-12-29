@@ -56,7 +56,7 @@
                          @bind-Value="_target" SearchFunc="@Search" ToStringFunc="@(a => a?.Name ?? string.Empty)"
                          Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                          ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                         HelperText="Bestehende Akte verknüpfen, oder leer lassen und unten Freitext nutzen.">
+                         HelperText="Bestehende Akte verknüpfen, oder leer lassen und unten Freitext nutzen." form="kein">
             <ItemTemplate Context="a">
                 <span>@a.Name (@a.CaseNumber)</span>
             </ItemTemplate>
