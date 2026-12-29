@@ -61,6 +61,13 @@
         if (tracked.has(e.target)) { remember(e.target, true); }
     }, true);
 
+    // fade plays once
+    function settleFade(e) {
+        if (e.animationName === 'noose-einblenden') { e.target.classList.remove('noose-einblenden'); }
+    }
+    document.addEventListener('animationend', settleFade, true);
+    document.addEventListener('animationcancel', settleFade, true);
+
     function refreshAll() {
         tracked.forEach(function (info, el) { remember(el); });
     }

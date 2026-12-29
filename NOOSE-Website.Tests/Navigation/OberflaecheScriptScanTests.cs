@@ -63,11 +63,7 @@ public sealed class OberflaecheScriptScanTests
     [Fact]
     public void No_computed_style_in_the_flush_path()
     {
-        var script = Script();
-        var rail = script.IndexOf("window.nooseRailFit", StringComparison.Ordinal);
-        Assert.True(rail > 0);
-        Assert.DoesNotContain("getComputedStyle", script[..rail]);
-        Assert.Contains("getComputedStyle", script[rail..]);
+        Assert.DoesNotContain("getComputedStyle", Script());
     }
 
     [Fact]

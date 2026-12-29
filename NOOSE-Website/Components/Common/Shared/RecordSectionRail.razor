@@ -1,106 +1,20 @@
-@* Vertical, grouped section rail for record detail pages; keeps the active section in the ?tab= query. *@
+@* Sections of a page, drawn by the side list; keeps the active one in the ?tab= query. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Navigation.Shell
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject IScrollManager Scroll
 
 @* instantiates the RecordSection children so they can register; they render no markup of their own *@
 <CascadingValue Value="this" IsFixed="true">
     @ChildContent
 </CascadingValue>
 
-@if (Shell is not null)
-{
-    @* the side list draws the sections *@
-    <div id="@_shellId" class="@(Hidden ? "d-none" : null)">
-        <div class="@(_switch.Switched ? "noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : null)" @key="Active?.Slug">
-            @Active?.ChildContent
-        </div>
-    </div>
-}
-else if (HideRailWhenSingle && _sections.Count <= 1)
-{
-    @* a 15rem rail holding one button is just a stripe; give the section the full width instead *@
-    @Active?.ChildContent
-}
-else
-{
-@* Below 960px the rail is a bar pinned under the app bar: the current section, and a menu to switch, reachable
-   anywhere down a long section. From 960px up both stay hidden and the rail stands beside the content as before.
-   The anchor in front of the bar is where a switch scrolls to, so the new section starts at its top. *@
-<div id="@_anchorId" class="@($"record-rail-anker noose-nur-schmal{HiddenClass}")"></div>
-<MudPaper Elevation="2" Class="@($"record-rail-leiste noose-nur-schmal{HiddenClass}")">
-    <MudMenu FullWidth="true" RelativeWidth="DropdownWidth.Relative" MaxHeight="420" Dense="true"
-             AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" AriaLabel="Abschnitt wechseln">
-        <ActivatorContent>
-            @* the button keeps the click to itself, so it has to open the menu; the activator never sees the click *@
-            <MudButton FullWidth="true" Variant="Variant.Text" Class="record-rail-leiste-knopf" OnClick="@context.ToggleAsync"
-                       StartIcon="@Active?.Icon" EndIcon="@Icons.Material.Filled.UnfoldMore">
-                <span class="record-rail-leiste-titel@(_switch.Switched ? " noose-einblenden" : "")" @key="Active?.Slug">@Active?.Label</span>
-            </MudButton>
-        </ActivatorContent>
-        <ChildContent>
-            @foreach (var group in Grouped())
-            {
-                @if (!string.IsNullOrWhiteSpace(group.Key))
-                {
-                    <MudText Typo="Typo.overline" Class="px-4 pt-2 mud-text-secondary d-block">@group.Key</MudText>
-                }
-                @foreach (var entry in group)
-                {
-                    <MudMenuItem Icon="@entry.Icon" OnClick="@(() => SwitchAsync(entry.Slug))"
-                                 Class="@(IsActive(entry) ? "record-rail-leiste-aktiv" : null)"
-                                 aria-current="@(IsActive(entry) ? "true" : null)">
-                        @entry.Label
-                        @if (entry.Badge is > 0)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2 my-0" data-fluid-zahl="true">@entry.Badge</MudChip>
-                        }
-                    </MudMenuItem>
-                }
-            }
-        </ChildContent>
-    </MudMenu>
-</MudPaper>
-@* d-none instead of d-flex, not beside it: both are !important and d-flex comes later in MudBlazor's sheet *@
-<MudPaper Elevation="2" id="@_shellId" Class="@((Hidden ? "d-none record-rail-shell" : "d-flex flex-column flex-md-row record-rail-shell") + ShellClass)">
-    <nav class="record-rail noose-schmal-aus" aria-label="Abschnitte">
-        @* sticky list *@
-        <div class="record-rail-liste noose-gleiter-host" id="@_listeId">
-            @foreach (var group in Grouped())
-            {
-                @if (!string.IsNullOrWhiteSpace(group.Key))
-                {
-                    <span class="record-rail-gruppe">@group.Key</span>
-                }
-                @foreach (var entry in group)
-                {
-                    <MudButton FullWidth="true"
-                               Variant="Variant.Text"
-                               StartIcon="@entry.Icon"
-                               Class="@(IsActive(entry) ? "record-rail-aktiv" : null)"
-                               OnClick="@(() => ActivateAsync(entry.Slug))"
-                               aria-current="@(IsActive(entry) ? "true" : null)">
-                        <span class="record-rail-label">@entry.Label</span>
-                        @if (entry.Badge is > 0)
-                        {
-                            @* badge got clipped *@
-                            <span class="record-rail-badge" data-fluid-zahl="true" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
-                        }
-                    </MudButton>
-                }
-            }
-            <span class="noose-gleiter" aria-hidden="true"></span>
-        </div>
-    </nav>
-    @* fresh per section *@
-    <div class="flex-grow-1 record-rail-content@(_switch.Switched ? " noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : "")" @key="Active?.Slug">
+<div id="@_shellId">
+    <div class="@(_switch.Switched ? "noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : null)" @key="Active?.Slug">
         @Active?.ChildContent
     </div>
-</MudPaper>
-}
+</div>
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -112,45 +26,17 @@ else
     private string? _publishedAs;
     private bool _disposed;
 
-    /// <summary>Keeps the rail mounted but out of sight, e.g. while a page shows search results in its place.</summary>
-    /// <remarks>Mounted rather than removed: a rail built anew reads ?tab= from <see cref="NavigationManager.Uri"/>,
-    /// which lags behind the section the reader picked (<see cref="QueryState"/>), and would open the wrong one.</remarks>
-    [Parameter] public bool Hidden { get; set; }
-
-    private string HiddenClass => Hidden ? " d-none" : string.Empty;
-
-    /// <summary>Extra classes on the rail's paper, e.g. a page that needs a wider rail for its long labels.</summary>
-    /// <remarks>Page by page on purpose: the desktop comparison holds every other rail pixel-equal to master.</remarks>
-    [Parameter] public string? Class { get; set; }
-
-    private string ShellClass => string.IsNullOrWhiteSpace(Class) ? string.Empty : " " + Class;
-
-    /// <summary>Render the lone remaining section without the rail; for pages whose others are gated away.</summary>
-    [Parameter] public bool HideRailWhenSingle { get; set; }
-
-    /// <summary>Lets the page renew section inputs.</summary>
-    [Parameter] public EventCallback Opening { get; set; }
-
-    /// <summary>Tells the page which section is asked for, on every switch.</summary>
-    [Parameter] public EventCallback<string?> Switched { get; set; }
-
     /// <summary>A neighbouring page listed after the first section; the shell draws it as a plain link.</summary>
     [Parameter] public PageSection? Linked { get; set; }
 
     private readonly List<RecordSection> _sections = [];
-    private readonly string _anchorId = $"abschnitt-{Guid.NewGuid():N}";
     private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
-    private readonly string _listeId = $"abschnitte-liste-{Guid.NewGuid():N}";
     private string? _activeSlug;
     private bool _redraw;
-    private bool _fitted;
-    private bool _gleiter;
     private readonly RailSwitchState _switch = new();
 
     private RecordSection? Active
         => _sections.FirstOrDefault(s => s.Slug == _activeSlug) ?? _sections.FirstOrDefault();
-
-    private bool IsActive(RecordSection section) => ReferenceEquals(section, Active);
 
     private int IndexOfActive() => Active is { } active ? _sections.IndexOf(active) : -1;
 
@@ -172,9 +58,7 @@ else
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         => _ = InvokeAsync(async () =>
         {
-            await Opening.InvokeAsync();
             SetActive(QueryState.Read(Nav, "tab"));
-            await Switched.InvokeAsync(_activeSlug);
             StateHasChanged();
         });
 
@@ -246,7 +130,7 @@ else
     }
 
     // children register and update while this component is already rendering, so redraw once they are all in
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
         if (_redraw)
         {
@@ -254,63 +138,16 @@ else
             StateHasChanged();
         }
         PublishSections();
-        // no own rail to fit
-        if (Shell is not null)
-        {
-            return;
-        }
-        if (!_fitted)
-        {
-            try
-            {
-                _fitted = await JS.InvokeAsync<bool>("nooseRailFit", _shellId);
-            }
-            catch (JSDisconnectedException) { /* ignore */ }
-            catch (JSException) { /* best effort */ }
-        }
-        if (HideRailWhenSingle && _sections.Count <= 1)
-        {
-            _gleiter = false;
-        }
-        else if (!_gleiter)
-        {
-            try
-            {
-                _gleiter = await JS.InvokeAsync<bool>("nooseGleiter.attach", _listeId, "rail");
-            }
-            catch (JSDisconnectedException) { /* ignore */ }
-            catch (JSException) { /* best effort */ }
-        }
-    }
-
-    // declaration order decides both group order and the order within a group
-    private IEnumerable<IGrouping<string, RecordSection>> Grouped()
-        => _sections.GroupBy(s => s.Group ?? string.Empty);
-
-    /// <summary>Opens a section on behalf of the page, e.g. a search hit's jump; the page writes the address.</summary>
-    public void Show(string slug)
-    {
-        SetActive(slug);
-        StateHasChanged();
     }
 
     private async Task ActivateAsync(string slug)
     {
-        await Opening.InvokeAsync();
         SetActive(slug);
-        await Switched.InvokeAsync(slug);
         await QueryState.WriteAsync(JS, Nav, ("tab", slug));
         try
         {
             await JS.InvokeVoidAsync("nooseRevealTop", _shellId);
         }
         catch (JSDisconnectedException) { /* ignore */ }
-    }
-
-    // the bar is only on screen below 960px, where a long section leaves the reader far down the page
-    private async Task SwitchAsync(string slug)
-    {
-        await ActivateAsync(slug);
-        await Scroll.ScrollIntoViewAsync($"#{_anchorId}", ScrollBehavior.Auto);
     }
 }

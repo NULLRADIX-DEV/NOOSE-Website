@@ -24,21 +24,19 @@ public sealed class SectionFadeScanTests
     {
         var rail = Rail();
 
-        Assert.Matches(@"<div class=""[^""]*record-rail-content[^""]*""[^>]*@key=""Active\?\.Slug""", rail);
-        Assert.Matches(@"<span class=""[^""]*record-rail-leiste-titel[^""]*""[^>]*@key=""Active\?\.Slug""", rail);
-        Assert.Contains("noose-einblenden", rail);
+        Assert.Matches(@"""noose-einblenden""[^\r\n]*@key=""Active\?\.Slug""", rail);
         Assert.Contains("_switch.Switched", rail);
     }
 
     [Fact]
     public void Fade_class_leaves_once_the_fade_ends()
     {
-        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "gleiter.js"));
+        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "fluid.js"));
 
         Assert.Matches(@"e\.animationName === 'noose-einblenden'\)\s*\{\s*e\.target\.classList\.remove\('noose-einblenden'\)", script);
         Assert.Contains("document.addEventListener('animationend', settleFade, true);", script);
         Assert.Contains("document.addEventListener('animationcancel', settleFade, true);", script);
-        Assert.Contains("@Assets[\"js/gleiter.js\"]", File.ReadAllText(Path.Combine(ProjectDir(), "Components", "App.razor")));
+        Assert.Contains("@Assets[\"js/fluid.js\"]", File.ReadAllText(Path.Combine(ProjectDir(), "Components", "App.razor")));
     }
 
     [Fact]
@@ -68,11 +66,11 @@ public sealed class SectionFadeScanTests
     }
 
     [Fact]
-    public void Section_switch_is_wired_in_all_three_entry_points()
+    public void Section_switch_is_wired_in_both_entry_points()
     {
         var rail = Rail();
 
-        foreach (var method in new[] { "private async Task ActivateAsync", "public void Show", "private void OnLocationChanged|=> _ = InvokeAsync" })
+        foreach (var method in new[] { "private async Task ActivateAsync", "private void OnLocationChanged|=> _ = InvokeAsync" })
         {
             var start = rail.IndexOf(method.Split('|')[0], StringComparison.Ordinal);
             if (start < 0) start = rail.IndexOf(method.Split('|')[1], StringComparison.Ordinal);

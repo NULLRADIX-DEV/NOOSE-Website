@@ -12,7 +12,6 @@ public sealed class SheetPartsScanTests
         ("Common/Shared/ImageAttachmentPicker.razor", "citizen and applicant portal"),
         ("Common/Shared/PasteImageButton.razor", "citizen and applicant portal"),
         ("Common/Shared/PrintFrame.razor", "bar of the print pages"),
-        ("Common/Shared/RecordSectionRail.razor", "settings and Bewerbungen, not rebuilt yet"),
         ("Layout/PublicNav.razor", "public layout"),
         ("Pages/Account/Shared/PushDevicePanel.razor", "also in the portals"),
         ("Pages/Admin/", "settings, not rebuilt yet"),

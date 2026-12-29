@@ -108,8 +108,6 @@ public sealed class FluidScriptScanTests
     {
         Assert.Contains("data-fluid-zahl", Read(Path.Combine("Components", "Layout", "NotificationBell.razor")));
 
-        var rail = Read(Path.Combine("Components", "Common", "Shared", "RecordSectionRail.razor"));
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(rail, "data-fluid-zahl").Count);
     }
 
     private static string SnackAndBellCode(string script)

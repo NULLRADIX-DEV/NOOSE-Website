@@ -186,38 +186,6 @@
     document.addEventListener('pointerdown', hide, true);
     document.addEventListener('scroll', hide, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hide(); } });
-
-    // true when found
-    window.nooseRailFit = function (id) {
-        var shell = document.getElementById(id);
-        if (!shell) { return false; }
-        if (shell.hasAttribute('data-noose-fit')) { return true; }
-        shell.setAttribute('data-noose-fit', '');
-        // pane scrolls
-        if (shell.parentElement.closest('.record-rail-content, .mud-dialog')) {
-            shell.style.setProperty('--record-rail-hoehe', 'auto');
-            return true;
-        }
-        var observer;
-        var fit = function () {
-            if (!shell.isConnected) {
-                observer.disconnect();
-                window.removeEventListener('resize', fit);
-                return;
-            }
-            var container = shell.closest('.mud-container') || document.body;
-            var gap = parseFloat(getComputedStyle(container).paddingBottom) || 0;
-            var top = shell.getBoundingClientRect().top + window.scrollY;
-            var height = Math.max(Math.floor(window.innerHeight - top - gap), 360);
-            shell.style.setProperty('--record-rail-hoehe', height + 'px');
-        };
-        // header may grow
-        observer = new ResizeObserver(fit);
-        observer.observe(shell.parentElement);
-        window.addEventListener('resize', fit);
-        fit();
-        return true;
-    };
 })();
 
 // import map lookup

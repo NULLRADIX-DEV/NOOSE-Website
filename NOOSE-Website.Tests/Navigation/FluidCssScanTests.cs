@@ -236,14 +236,4 @@ public class FluidCssScanTests
         Assert.Contains(Rules(".record-rail-content"), r => r.Body.Contains("var(--noose-fluss-eintritt)", StringComparison.Ordinal) && !r.Body.Contains("420ms", StringComparison.Ordinal));
         Assert.Contains("var(--noose-fluss-eintritt)", Rules(".noose-eintritt").First(r => r.Body.Contains("animation", StringComparison.Ordinal)).Body);
     }
-
-    [Fact]
-    public void Glide_fallback_outlasts_the_glide()
-    {
-        var css = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
-        var krass = double.Parse(Regex.Match(css, @":root\s*\{[^}]*--noose-fluss-gleiten:\s*(\d+)ms").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "gleiter.js"));
-        var fallback = double.Parse(Regex.Match(script, @"FALLBACK_MS\s*=\s*(\d+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.True(fallback > krass + 100, $"FALLBACK_MS {fallback} liegt nicht über {krass} ms plus 100");
-    }
 }

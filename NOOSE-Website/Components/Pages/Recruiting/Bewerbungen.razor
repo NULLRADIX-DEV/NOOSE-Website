@@ -17,27 +17,27 @@
 
 @* the side list names the sections *@
 <RecordSectionRail Linked="Correction">
-    <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox" Badge="_open">
+    <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Badge="_open">
         <ApplicationList />
     </RecordSection>
-    <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Icon="@Icons.Material.Filled.Block" Badge="_bans">
+    <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Badge="_bans">
         <SperrenPanel CountChanged="@(n => _bans = n)" />
     </RecordSection>
 
-    <RecordSection Group="Material" Slug="vorlagen" Label="Vorlagen" Icon="@Icons.Material.Filled.MarkEmailRead" Badge="_templates">
+    <RecordSection Group="Material" Slug="vorlagen" Label="Vorlagen" Badge="_templates">
         <VorlagenPanel CountChanged="@(n => _templates = n)" />
     </RecordSection>
-    <RecordSection Group="Material" Slug="tests" Label="Tests" Icon="@Icons.Material.Filled.Quiz" Badge="_tests">
+    <RecordSection Group="Material" Slug="tests" Label="Tests" Badge="_tests">
         <ApplicationTestsSection CountChanged="@(n => _tests = n)" />
     </RecordSection>
-    <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen" Icon="@Icons.Material.Filled.Checklist">
+    <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen">
         <AnforderungenPanel />
     </RecordSection>
-    <RecordSection Group="Material" Slug="bewertung" Label="Bewertung" Icon="@Icons.Material.Filled.Leaderboard">
+    <RecordSection Group="Material" Slug="bewertung" Label="Bewertung">
         <BewertungskategorienPanel />
     </RecordSection>
 
-    <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik" Icon="@Icons.Material.Filled.AutoMode">
+    <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik">
         <AutomatikPanel />
     </RecordSection>
 </RecordSectionRail>
