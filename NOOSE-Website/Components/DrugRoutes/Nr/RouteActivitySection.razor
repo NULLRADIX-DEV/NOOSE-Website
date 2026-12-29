@@ -128,13 +128,13 @@
 
     private Scene Curve => RouteScenes.Trend(_activity.Trend.Count > 0 ? _activity.Trend[0].Values : []);
 
-    private IReadOnlyList<FactView> Figures =>
-    [
+    private IReadOnlyList<FactView> Figures => new FactView[]
+    {
         new("Sichtungen", _activity.Total.Sightings.ToString()),
         new("Ø Personen", DrugRouteActivityCalculator.Average(_activity.Total)),
         new("Höchstwert", DrugRouteActivityCalculator.Peak(_activity.Total)),
         new("Zuletzt", DrugRouteActivityCalculator.Last(_activity.Total)),
-    ];
+    }.Where(f => f.Value != "—").ToList();
 
     private IEnumerable<int> BusyHours
         => Enumerable.Range(0, _activity.Busy.Columns.Count).Where(h => _activity.Busy.Cells.Any(day => day[h] > 0));

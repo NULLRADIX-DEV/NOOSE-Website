@@ -202,10 +202,16 @@ public static class OperationEntries
         => $"Protokoll {protocol.Number}, {EvidenceOriginDisplay.Name(protocol.Origin)}";
 
     /// <summary>The vehicle, else the person.</summary>
-    public static string ProtocolSubject(EvidenceProtocolView protocol)
-        => protocol.Origin == EvidenceOrigin.Vehicle
-            ? EvidenceProtocolText.Vehicle(protocol.LicensePlate, protocol.VehicleName)
-            : protocol.PersonDisplay ?? "—";
+    public static string? ProtocolSubject(EvidenceProtocolView protocol)
+    {
+        if (protocol.Origin != EvidenceOrigin.Vehicle)
+        {
+            return protocol.PersonDisplay.TrimToNull();
+        }
+        return string.IsNullOrWhiteSpace(protocol.LicensePlate) && string.IsNullOrWhiteSpace(protocol.VehicleName)
+            ? null
+            : EvidenceProtocolText.Vehicle(protocol.LicensePlate, protocol.VehicleName);
+    }
 
     private static string? ProtocolContent(EvidenceProtocolView protocol)
     {

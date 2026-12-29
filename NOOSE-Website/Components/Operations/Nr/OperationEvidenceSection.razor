@@ -82,17 +82,20 @@
         <Entry @key="p.Id" Item="view" Index="index" Tools="@(p.MayEdit || p.MayDelete ? Menu(p) : null)">
             <Below>
                 <p class="muted">Gesichert am @EvidenceProtocolText.Secured(p.SecuredAt, p.SecuredBy)</p>
-                <p>
-                    @EvidenceProtocolText.PersonLabel(p.Origin):
-                    @if (p.PersonHref is not null)
-                    {
-                        <a href="@p.PersonHref">@p.PersonDisplay</a>
-                    }
-                    else
-                    {
-                        @(p.PersonDisplay ?? "—")
-                    }
-                </p>
+                @if (!string.IsNullOrWhiteSpace(p.PersonDisplay))
+                {
+                    <p>
+                        @EvidenceProtocolText.PersonLabel(p.Origin):
+                        @if (p.PersonHref is not null)
+                        {
+                            <a href="@p.PersonHref">@p.PersonDisplay</a>
+                        }
+                        else
+                        {
+                            @p.PersonDisplay
+                        }
+                    </p>
+                }
                 @if (EvidenceProtocolText.Total(p.Items) is { } total)
                 {
                     <p>
