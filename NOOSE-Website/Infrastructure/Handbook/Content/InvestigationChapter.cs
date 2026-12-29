@@ -169,8 +169,8 @@ internal static class InvestigationChapter
                 <p>Sie hat einen eigenen <strong>Chat</strong>, in dem nur die zugeteilten Agenten schreiben.
                 Und sie <em>schließt andere aus</em>: Wer weder zugeteilt ist noch zur Führung oder Aufsicht gehört,
                 sieht die Taskforce gar nicht, weder in der Liste noch in der Suche. Eine eigene Nachricht änderst
-                du über die drei Punkte mit <em>Bearbeiten</em>. Danach steht <em>bearbeitet</em> daran, und die
-                Führung kann frühere Fassungen ansehen.</p>
+                du über die drei Punkte mit <em>Bearbeiten</em>. Danach steht <em>bearbeitet</em> daran. Ein Klick
+                darauf zeigt dir und der Führung, was vorher dastand.</p>
                 <p>Was im Chat neu ist, siehst du, ohne hineinzuschauen: In der Liste steht neben jeder deiner
                 Taskforces, wie viele <strong>Nachrichten anderer</strong> du noch nicht gelesen hast, und in der
                 Akte trägt der Abschnitt <em>Chat</em> dieselbe Zahl. Öffnest du den Chat, trennt eine Linie

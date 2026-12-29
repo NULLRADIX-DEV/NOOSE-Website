@@ -325,7 +325,8 @@ internal static class RecordsChapter
                 """
                 <p>Jede Akte hat einen Abschnitt <em>Notizen</em>. Er ist der richtige Ort für alles, was
                 Einschätzung ist und nicht Tatsache: Vermutungen, offene Fragen, Absprachen. Unter jeder Notiz
-                stehen Datum und Verfasser. Ändern kannst du nur deine eigenen.</p>
+                stehen Datum und Verfasser. Ändern kannst du nur deine eigenen, auch später noch. Danach steht
+                <em>bearbeitet</em> daran, und ein Klick darauf zeigt, was vorher dastand.</p>
                 <p>Mit einem <strong>@</strong> ziehst du jemanden dazu. Du bekommst eine Auswahlliste, wählst
                 den Agenten, und er bekommt eine Benachrichtigung mit Link auf genau diese Akte. Genauso lässt
                 sich eine <strong>andere Akte</strong> erwähnen; sie erscheint dann als anklickbarer Verweis

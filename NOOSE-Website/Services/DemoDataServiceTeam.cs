@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Decorations;
 using NOOSE_Website.Data.Entities.Operations;
@@ -623,8 +624,19 @@ public partial class DemoDataService
                 };
                 db.BewerbungMessages.Add(message);
                 restamps.Add(new Restamp(typeof(BewerbungMessage), message.Id,
-                    submitted.AddHours(step++ * 9), fromApplicant ? spec.Id : spec.AssignedTo ?? DemoIdentity.AgentId));
+                    submitted.AddHours(step * 9), fromApplicant ? spec.Id : spec.AssignedTo ?? DemoIdentity.AgentId));
                 added++;
+                if (fromApplicant && spec.Status == BewerbungStatus.InSicherheitspruefung)
+                {
+                    message.ModifiedAt = submitted.AddHours(step * 9).AddMinutes(3);
+                    db.MessageVersions.Add(new MessageVersion
+                    {
+                        ApplicationMessageId = message.Id, Text = "Danke! Brauchen Sie noch was?", IsHtml = true,
+                        WrittenAt = submitted.AddHours(step * 9), ReplacedAt = message.ModifiedAt.Value,
+                    });
+                    added++;
+                }
+                step++;
             }
         }
         return added;
