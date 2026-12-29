@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -248,7 +247,7 @@ public class RouteAccessServiceTests
 
     [Theory]
     [MemberData(nameof(Viewers))]
-    public async Task EverySectionOfAMergedPageOpensOnlyWithItsPolicy(Rank rank, bool supervision)
+    public async Task EverySectionOfAMergedPageOpensExactlyWithItsPolicy(Rank rank, bool supervision)
     {
         var builder = ClaimsPrincipalBuilder.Agent("viewer").WithRank(rank);
         var viewer = supervision ? builder.AsTeamLead().Build() : builder.Build();
@@ -265,13 +264,13 @@ public class RouteAccessServiceTests
         var authorization = provider.GetRequiredService<IAuthorizationService>();
         foreach (var (route, tabs) in FeedbackPageTabs.ByRoute)
         {
+            var page = await MayOpenAsync(viewer, route);
             foreach (var tab in tabs)
             {
                 var address = $"{route}?tab={Uri.EscapeDataString(tab.Slug)}";
-                if (SectionPolicies.For(route, tab.Slug) is { } policy && !(await authorization.AuthorizeAsync(viewer, policy)).Succeeded)
-                {
-                    Assert.False(await MayOpenAsync(viewer, address), address);
-                }
+                var allowed = page && (SectionPolicies.For(route, tab.Slug) is not { } policy
+                    || (await authorization.AuthorizeAsync(viewer, policy)).Succeeded);
+                Assert.True(allowed == await MayOpenAsync(viewer, address), address);
             }
         }
     }
@@ -279,8 +278,5 @@ public class RouteAccessServiceTests
     [Fact]
     public void TheSearchPaletteListsOnlyOpenSections()
         => Assert.Contains(".Where(s => _openSections?.Contains(s.Url) == true);",
-            File.ReadAllText(Path.Combine(Web(), "Components/Common/Shared/CommandPalette.razor")), StringComparison.Ordinal);
-
-    private static string Web([CallerFilePath] string here = "")
-        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Common", "Shared", "CommandPalette.razor")), StringComparison.Ordinal);
 }
