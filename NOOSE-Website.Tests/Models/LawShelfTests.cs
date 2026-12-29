@@ -55,6 +55,20 @@ public sealed class LawShelfTests
     }
 
     [Theory]
+    [InlineData("Verfassung", "Verf")]
+    [InlineData("verfassung", "Verf")]
+    [InlineData("Verfassung SA", "Verf SA")]
+    [InlineData("Verfassungsschutzgesetz", "Verfassungsschutzgesetz")]
+    [InlineData("StGB", "StGB")]
+    public void Only_the_constitution_is_shortened(string abbreviation, string shown)
+    {
+        var book = Book() with { Abbreviation = abbreviation, Name = abbreviation };
+
+        Assert.Equal(shown, LawShelf.Short(book));
+        Assert.Equal(shown == abbreviation ? null : abbreviation, LawShelf.FullName(book));
+    }
+
+    [Theory]
     [InlineData("raub", true)]
     [InlineData("§ 250", true)]
     [InlineData("§ 250 Raub", true)]

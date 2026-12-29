@@ -118,15 +118,15 @@ export function library({ root, main, calm, phone }) {
         do { g.font = `${weight} ${px}px ${LETTERS}`; px -= 1; } while (px >= to && g.measureText(text).width > room);
         return px + 1;
     };
-    function spineText(g, { t, h, key }) {
+    function spineText(g, { t, h, short }) {
         const [top, foot] = [h * 0.238, h * 0.765];
-        const px = size(g, key, foot - top, Math.min(64, t * 0.62), 10, 720);
+        const px = size(g, short, foot - top, Math.min(50, t * 0.5), 10, 720);
         g.textBaseline = 'middle';
         g.textAlign = 'center';
         g.save();
         g.translate(t / 2, (top + foot) / 2);
         g.rotate(Math.PI / 2);
-        g.fillText(cut(g, key, foot - top), 0, px * 0.05);
+        g.fillText(cut(g, short, foot - top), 0, px * 0.05);
         g.restore();
     }
     function lettered(places) {
@@ -168,7 +168,7 @@ export function library({ root, main, calm, phone }) {
         }
         return { words: picture(canvas), corners: new Float32Array(corners.flat()) };
     }
-    function coverText({ key, name }, wide, high) {
+    function coverText({ short, name }, wide, high) {
         const canvas = document.createElement('canvas');
         const scale = Math.min(2, density * 1.25);
         [canvas.width, canvas.height] = [Math.ceil(wide * scale), Math.ceil(high * 0.4 * scale)];
@@ -177,9 +177,9 @@ export function library({ root, main, calm, phone }) {
         g.fillStyle = '#fff';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        const px = size(g, key, wide * 0.7, 76, 20, 760);
-        g.fillText(cut(g, key, wide * 0.74), wide / 2, high * 0.2);
-        if (name && name.toLowerCase() !== key.toLowerCase()) {
+        const px = size(g, short, wide * 0.7, 76, 20, 760);
+        g.fillText(cut(g, short, wide * 0.74), wide / 2, high * 0.2);
+        if (name && name.toLowerCase() !== short.toLowerCase()) {
             const small = size(g, name, wide * 0.7, 22, 13, 460);
             g.globalAlpha = 0.85;
             g.fillText(cut(g, name, wide * 0.74), wide / 2, high * 0.2 + px * 0.62 + small);
@@ -192,8 +192,8 @@ export function library({ root, main, calm, phone }) {
     function furnish(force) {
         const rows = links();
         const area = box.getBoundingClientRect();
-        const books = rows.map(a => ({ key: a.dataset.buch, name: a.dataset.name ?? '', count: +a.dataset.zahl || 0, hits: a.dataset.treffer }));
-        const now = JSON.stringify([books.map(({ key, name, count }) => [key, name, count]), area.width, area.height, density]);
+        const books = rows.map(a => ({ key: a.dataset.buch, short: a.dataset.kurz || a.dataset.buch, name: a.dataset.name ?? '', count: +a.dataset.zahl || 0, hits: a.dataset.treffer }));
+        const now = JSON.stringify([books.map(({ key, short, name, count }) => [key, short, name, count]), area.width, area.height, density]);
         hits = books.some(b => b.hits !== undefined) ? new Set(books.filter(b => +b.hits > 0).map(b => b.key)) : null;
         if (now === told && !force) return;
         told = now;
@@ -202,7 +202,7 @@ export function library({ root, main, calm, phone }) {
         if (!books.length || area.width < 60 || area.height < 60) { plan = null; return; }
         const before = plan;
         plan = shelve(books.map(b => [b.key, b.count]), area.width, area.height, phone.matches);
-        plan.books = plan.places.map((place, i) => ({ ...place, name: books[i].name, out: before?.books?.[i]?.out ?? 0, light: before?.books?.[i]?.light ?? 1 }));
+        plan.books = plan.places.map((place, i) => ({ ...place, name: books[i].name, short: books[i].short, out: before?.books?.[i]?.out ?? 0, light: before?.books?.[i]?.light ?? 1 }));
         const parts = { regal: bookcase(plan, gap()) };
         if (plan.scales) parts.waage = scales(plan.scales, gap() * 0.85);
         plan.books.forEach((b, i) => { parts[i] = volume(b, plan.deep, gap()); });
@@ -275,7 +275,7 @@ export function library({ root, main, calm, phone }) {
         const page = pages === 2 ? Math.min(640, (r - l) / 2 - 24) : Math.min(640, r - l - 12);
         return { x: (l + r) / 2, y: (top + foot) / 2, page, high: foot - top, pages, margin: 14 };
     }
-    function fly(from, { way, key, name }) {
+    function fly(from, { way, key, short, name, hides = false }) {
         const to = goal();
         const wide = to.page + to.margin;
         const high = to.high + to.margin * 2;
@@ -283,13 +283,16 @@ export function library({ root, main, calm, phone }) {
         const seed = from?.seed ?? [...key].reduce((sum, sign) => Math.imul(sum, 31) + sign.codePointAt(0) | 0, 7);
         drop(flight?.body);
         const body = store(flying({ t, wide, high, seed }, gap() * 1.12));
-        body.title = coverText({ key, name }, wide, high);
-        flight = { key, name, from, to, body, t, wide, high, way, out: way !== 'heim', at: way === 'heim' ? 0.97 : from ? 0 : 0.5, since: 0 };
+        body.title = coverText({ short, name }, wide, high);
+        flight = { key, name, hides, from, to, body, t, wide, high, way, out: way !== 'heim', at: way === 'heim' ? 0.97 : from ? 0 : 0.5, since: 0 };
         if (flight.out) main.querySelector('.regalseite')?.setAttribute('data-geht', '');
         book.hide(true);
         near = null;
+        aloft();
         wake();
     }
+    // contents wait outside
+    const aloft = () => root.toggleAttribute('data-fliegt', !!flight?.hides);
     function land() {
         if (!flight) return;
         const { out, key, body } = flight;
@@ -298,6 +301,7 @@ export function library({ root, main, calm, phone }) {
         outside = out ? key : null;
         if (out) { drop(shelf); [shelf, plan, box, told] = [null, null, null, '']; }
         book.hide(false);
+        aloft();
         describe();
         wake();
     }
@@ -624,7 +628,7 @@ export function library({ root, main, calm, phone }) {
                 if (still()) glow = 1;
                 const place = plan?.books.find(b => b.key === from);
                 if (place && !still()) {
-                    fly(place, { way: 'heim', key: place.key, name: title });
+                    fly(place, { way: 'heim', key: place.key, short: place.short, name: title });
                     for (const b of plan.books) b.light = 0;
                     glow = 0;
                 }
@@ -632,16 +636,17 @@ export function library({ root, main, calm, phone }) {
             }
             describe();
         } else {
-            const first = !book.there;
+            const [first, fromShelf] = [!book.there, !!plan];
             book.read(nextBook);
             if (book.there) {
                 bind();
-                if (first && !flight && !still() && outside !== book.key && !book.seen) fly(null, { way: 'kurz', key: book.key, name: book.name });
+                if (first && !flight && !still() && outside !== book.key && !book.seen) fly(null, { way: 'kurz', key: book.key, short: book.short, name: book.name, hides: fromShelf });
                 else if (first && !flight) { outside = book.key; book.hide(false); }
                 if (first && flight) book.hide(true);
                 if (still() && flight) land();
             }
         }
+        aloft();
         wake();
         return true;
     }
@@ -658,7 +663,7 @@ export function library({ root, main, calm, phone }) {
         if (!a || !plan || still() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
         if (flight) return;
         const place = plan.books.find(b => b.key === a.dataset.buch);
-        if (place) fly(place, { way: 'flug', key: place.key, name: place.name });
+        if (place) fly(place, { way: 'flug', key: place.key, short: place.short, name: place.name, hides: true });
     });
     // skips opening click
     let begun = 0;
@@ -712,6 +717,7 @@ export function library({ root, main, calm, phone }) {
         canvas.remove();
         [canvas, gl, shelf, rest, plan, box, near, flight, outside] = [null, null, null, null, null, null, null, null, null];
         [told, known, width, height, glow] = ['', '', 0, 0, 0];
+        aloft();
         return false;
     }
 

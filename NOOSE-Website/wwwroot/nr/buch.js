@@ -634,6 +634,7 @@ export function reader({ main, still, changed }) {
         /** True once its text could be read before the drawing came; then nothing flies over it. */
         get seen() { return !!box && !box.hasAttribute('data-da') && parseFloat(getComputedStyle(box).opacity) > 0.5; },
         get key() { return box?.dataset.buch ?? null; },
+        get short() { return box?.dataset.kurz || box?.dataset.buch || ''; },
         get name() { return box?.dataset.name ?? ''; },
         /** Middle of the open book, one page of it, and how much cover shows around. */
         rect() {

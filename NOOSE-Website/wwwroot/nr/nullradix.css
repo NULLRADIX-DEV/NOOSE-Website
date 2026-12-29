@@ -2060,6 +2060,9 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
     :where(.nr) main:has(.regalseite) { margin-left: var(--edge); }
     /* the empty list of topics would lie over the first books */
     :where(.nr):has(.regalseite) #register { display: none; }
+    /* the contents come when the book lies open */
+    :where(.nr):has(.buchseite) #register { transition: opacity var(--dur) var(--ease); }
+    :where(.nr)[data-fliegt] #register { opacity: 0; visibility: hidden; transition: none; }
     :where(.nr) main:has(.regalseite, .buchseite) .noose-seite-inhalt, :where(.nr) .regalseite, :where(.nr) .buchseite, :where(.nr) .buchplatz { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     :where(.nr) .regalplatz { display: flex; flex: 1; gap: 2.5rem; min-height: 0; margin-top: 1.25rem; }
     :where(.nr) .regalplatz .regal { flex: 1; min-width: 0; }

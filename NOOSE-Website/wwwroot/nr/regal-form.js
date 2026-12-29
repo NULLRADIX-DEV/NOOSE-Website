@@ -4,19 +4,28 @@ import { seeded } from './kammer-dinge.js';
 const name = text => [...text].reduce((sum, sign) => Math.imul(sum, 31) + sign.codePointAt(0) | 0, 7);
 
 /* ---------- where everything stands ---------- */
-const thick = count => Math.min(0.5, 0.15 + 0.023 * Math.sqrt(Math.max(0, count)));
+const [MIDDLE, SPREAD] = [0.29, 0.22];
+/** Thickness of a spine as a share of its height: the most paragraphs of the shelf thickest, the fewest thinnest. */
+export function thickness(counts) {
+    const roots = counts.map(count => Math.sqrt(Math.max(0, count) + 1));
+    const [few, many] = [Math.min(...roots), Math.max(...roots)];
+    // small gaps stay small
+    const spread = SPREAD * Math.min(1, Math.log(many / few) / Math.log(2.6));
+    return roots.map(root => MIDDLE + spread * (many > few ? (root - few) / (many - few) - 0.5 : 0));
+}
 
 /** Boards and places for books given as [key, paragraphs], as large as the room allows. */
 export function shelve(books, wide, high, phone) {
     const [side, board, cornice, plinth] = phone ? [9, 7, 18, 12] : [16, 11, 34, 22];
     const [least, most] = phone ? [30, 300] : [34, 340];
     const inner = wide - 2 * side - 2 * (phone ? 4 : 14);
-    const width = (count, h) => Math.max(Math.min(least, h * 0.4), thick(count) * h);
+    const thick = thickness(books.map(book => book[1]));
+    const width = (i, h) => Math.max(Math.min(least, h * 0.4), thick[i] * h);
     const pack = h => {
         const rows = [[]];
         let used = 0;
-        for (const book of books) {
-            const t = width(book[1], h);
+        for (const [i, book] of books.entries()) {
+            const t = width(i, h);
             if (used + t > inner && rows.at(-1).length) { rows.push([]); used = 0; }
             rows.at(-1).push([book, t]);
             used += t;

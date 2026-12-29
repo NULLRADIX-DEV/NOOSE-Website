@@ -35,9 +35,12 @@ public static partial class LawShelf
     /// <summary>"§ 12 Diebstahl".</summary>
     public static string Name(Law law) => $"{law.Paragraph} {law.Title}".Trim();
 
+    /// <summary>What a book is called where little room is; the constitution has no short form of its own.</summary>
+    public static string Short(LawBookSummary book) => Constitution().Replace(book.Abbreviation.Trim(), "Verf");
+
     /// <summary>Full name, unless it only repeats the short one.</summary>
     public static string? FullName(LawBookSummary book)
-        => string.Equals(book.Name, book.Abbreviation, StringComparison.OrdinalIgnoreCase) ? null : book.Name;
+        => string.Equals(book.Name, Short(book), StringComparison.OrdinalIgnoreCase) ? null : book.Name;
 
     public static string Count(int paragraphs) => paragraphs == 1 ? "1 Paragraf" : $"{paragraphs} Paragrafen";
 
@@ -135,6 +138,9 @@ public static partial class LawShelf
 
     [GeneratedRegex(@"(?<=[.!?])(?<!\b(?:Abs|Art|Nr|Ziff|Buchst|bzw|ggf|ca|vgl|gem|inkl|Dr|St|[A-Za-z])\.|\d\.)\s+(?=\p{Lu})")]
     private static partial Regex SentenceEnd();
+
+    [GeneratedRegex(@"^Verfassung\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Constitution();
 
     [GeneratedRegex(@"^\s*(?:(?:Kapitel|Abschnitt|Teil|Titel|Buch)\s+)?(?:[IVXLC]+|\d+|[A-Z])\s*[.):]\s*(?:[–—-]\s*)?", RegexOptions.CultureInvariant)]
     private static partial Regex ChapterNumber();

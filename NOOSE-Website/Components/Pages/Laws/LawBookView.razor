@@ -62,13 +62,13 @@ else
             }
         </div>
         <div class="buchplatz">
-            <div class="buch" role="group" aria-label="@book.Name" data-buch="@book.Abbreviation" data-name="@book.Name"
+            <div class="buch" role="group" aria-label="@book.Name" data-buch="@book.Abbreviation" data-kurz="@LawShelf.Short(book)" data-name="@book.Name"
                  data-adresse="@address" data-p="@Id">
                 <div class="kopfzeilen" aria-hidden="true"><span class="kopf-l"></span><span class="kopf-r"></span><span class="zahl-l"></span><span class="zahl-r"></span></div>
                 <div class="fenster">
                     <div class="fluss">
                         <header class="titelblatt">
-                            <h1>@book.Abbreviation</h1>
+                            <h1>@LawShelf.Short(book)</h1>
                             @if (LawShelf.FullName(book) is { } name)
                             {
                                 <p class="kern">@name</p>

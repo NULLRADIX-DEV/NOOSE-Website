@@ -39,9 +39,9 @@
                 @foreach (var book in books)
                 {
                     <li @key="book.Abbreviation">
-                        <a href="@LawShelf.Address(book.Abbreviation)" data-buch="@book.Abbreviation" data-name="@book.Name"
+                        <a href="@LawShelf.Address(book.Abbreviation)" data-buch="@book.Abbreviation" data-kurz="@LawShelf.Short(book)" data-name="@book.Name"
                            data-zahl="@book.ParagraphCount" data-treffer="@(_perBook?.GetValueOrDefault(book.Abbreviation))">
-                            <span class="n">@book.Abbreviation</span>
+                            <span class="n">@LawShelf.Short(book)</span>
                             @if (LawShelf.FullName(book) is { } name)
                             {
                                 <span class="v">@name</span>

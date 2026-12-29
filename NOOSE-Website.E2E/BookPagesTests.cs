@@ -139,6 +139,66 @@ public sealed class BookPagesTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task The_contents_come_when_the_book_lies_open()
+    {
+        var page = await NewAsync(phone: false);
+        try
+        {
+            await page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.NoPreference });
+            await RecordLinks.OpenAsync(page, "/gesetze");
+            var book = page.Locator($"#inhalt ul.regal[data-da] a[data-buch='{Book}']");
+            await Assertions.Expect(book).ToBeVisibleAsync(Seen);
+            await page.EvaluateAsync("""
+                () => {
+                  document.querySelector('.hinweise')?.style.setProperty('display', 'none');
+                  window.early = 0;
+                  const look = () => {
+                    const side = document.querySelector('#register');
+                    if (document.querySelector('.buch[data-flug]') && side.checkVisibility({ visibilityProperty: true })) window.early++;
+                    requestAnimationFrame(look);
+                  };
+                  look();
+                }
+                """);
+            await book.ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
+
+            await Assertions.Expect(page.Locator("#register a[data-abschnitt='']")).ToBeVisibleAsync(Seen);
+            Assert.Equal(0, await page.EvaluateAsync<int>("() => window.early"));
+
+            await page.ReloadAsync();
+            await Assertions.Expect(page.Locator("#register a[data-abschnitt='']")).ToBeVisibleAsync(Seen);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Spines_grow_a_little_with_their_paragraphs()
+    {
+        var page = await NewAsync(phone: false);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/gesetze");
+            var shares = await page.EvaluateAsync<double[]>("""
+                async () => {
+                  const { thickness } = await import('/nr/regal-form.js');
+                  return [...thickness([1, 30, 400]), ...thickness([20, 20]), ...thickness([20, 24])];
+                }
+                """);
+            Assert.True(shares[0] < shares[1] && shares[1] < shares[2], string.Join(' ', shares));
+            Assert.All(shares, share => Assert.InRange(share, 0.17, 0.41));
+            Assert.Equal(shares[3], shares[4]);
+            Assert.InRange(shares[6] - shares[5], 0.001, 0.05);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task A_missing_book_does_not_keep_the_way_back_waiting()
     {
         var page = await NewAsync(phone: false);
