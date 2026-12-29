@@ -657,7 +657,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Aktenzeichen", b.CaseNumber);
         Line(sb, "Konto", KassenKontoDisplay.Name(b.Account));
         Line(sb, "Art", KassenBuchungArtDisplay.Name(b.Kind));
-        Line(sb, "Betrag", b.Amount.ToString("N0") + " $");
+        Line(sb, "Betrag", "$" + b.Amount.ToString("N0"));
         Line(sb, "Zeitpunkt", Fmt(b.Timestamp));
         Line(sb, "Gebucht von", b.BookedById is null ? null : Codename(codenames, b.BookedById));
         Line(sb, "Grund", b.Reason);
@@ -682,9 +682,9 @@ public static partial class DossierContextBuilder
         Line(sb, "Antragsteller", Codename(codenames, r.AgentId));
         Line(sb, "Status", FinancingStatusDisplay.Name(r.Status));
         Line(sb, "Begründung", r.Justification);
-        Line(sb, "Gesamtbetrag", r.RequestedGross.ToString("N0") + " $");
-        Line(sb, "Beantragter Zuschuss", r.RequestedSubsidy.ToString("N0") + " $");
-        Line(sb, "Bewilligter Zuschuss", r.ApprovedSubsidy is { } ok ? ok.ToString("N0") + " $" : null);
+        Line(sb, "Gesamtbetrag", "$" + r.RequestedGross.ToString("N0"));
+        Line(sb, "Beantragter Zuschuss", "$" + r.RequestedSubsidy.ToString("N0"));
+        Line(sb, "Bewilligter Zuschuss", r.ApprovedSubsidy is { } ok ? "$" + ok.ToString("N0") : null);
         Line(sb, "Budgetperiode", r.BudgetYear is { } year ? $"{r.BudgetMonth:00}/{year}" : null);
         Line(sb, "Entschieden am", Fmt(r.DecidedAt));
         Line(sb, "Entschieden von", r.DeciderName);
@@ -705,7 +705,7 @@ public static partial class DossierContextBuilder
                 {
                     sb.Append(" (bewilligt ×").Append(approved).Append(')');
                 }
-                sb.Append(" | ").Append(p.UnitPrice.ToString("N0")).Append(" $")
+                sb.Append(" | ").Append('$').Append(p.UnitPrice.ToString("N0"))
                     .Append(" | Zuschuss ").Append(p.SubsidyPercent).AppendLine(" %");
             }
         }

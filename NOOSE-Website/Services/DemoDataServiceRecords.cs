@@ -162,7 +162,7 @@ public partial class DemoDataService
     [
         new(OperationRaid, "Zugriff", OperationStatus.Completed, -24, 5, "Lagerhalle, Elysian Island",
             "Durchsuchungsbeschluss des Bezirksgerichts", "LSPD (Absperrung), LSMD (Bereitschaft)",
-            "Sechs Festnahmen, 14 Faustfeuerwaffen und 320.000 $ Bargeld sichergestellt. Keine Verletzten auf eigener Seite.",
+            "Sechs Festnahmen, 14 Faustfeuerwaffen und $320.000 Bargeld sichergestellt. Keine Verletzten auf eigener Seite.",
             "Waffen und Bargeld in der Asservatenkammer, Mobiltelefone bei der Technik.",
             [(Wolf, true), (Baer, false), (Dachs, false), (Habicht, false)],
             [
@@ -589,7 +589,7 @@ public partial class DemoDataService
 
         (string Faction, (string Item, string Quantity)[] Weapons, (string Item, string Quantity)[] Inventory)[] stocks =
         [
-            ("Los Santos Vagos", [("Combat Pistol", "ca. 20"), ("Micro SMG", "8 bis 10")], [("Kokain", "4 kg"), ("Bargeld", "ca. 150.000 $")]),
+            ("Los Santos Vagos", [("Combat Pistol", "ca. 20"), ("Micro SMG", "8 bis 10")], [("Kokain", "4 kg"), ("Bargeld", "ca. $150.000")]),
             ("The Lost MC", [("Sawed-off Shotgun", "6"), ("Pistol .50", "12")], [("Methamphetamin", "2 kg")]),
             ("Cartel Madrazo", [("Carbine Rifle", "über 30"), ("Sticky Bomb", "unbekannt")], [("Kokain", "über 50 kg")]),
             ("Bratva Los Santos", [("Assault Rifle", "15")], [("Gefälschte Pässe", "ca. 40")]),

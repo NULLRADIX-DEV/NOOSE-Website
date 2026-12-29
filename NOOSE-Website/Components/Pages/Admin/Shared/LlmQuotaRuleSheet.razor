@@ -11,7 +11,7 @@
         Höchstens @LlmQuotaMath.Ceiling(_base, _carry).ToString("N0") Token in der Woche@(LlmQuotaMath.DailyLimit(_base, _daily) is > 0 and var limit ? $", {limit:N0} am Tag" : "").
         @if (MaySeeCost)
         {
-            <text>Das sind @LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(_base, _carry)).ToString("0.00") $ in der Woche.</text>
+            <text>Das sind $@(LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(_base, _carry)).ToString("0.00")) in der Woche.</text>
         }
     </p>
 </FormSheet>

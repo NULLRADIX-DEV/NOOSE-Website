@@ -162,7 +162,7 @@ public sealed class ReadAreaTool(
             {
                 sb.Append("• ").Append(Fmt(b.Buchung.Timestamp)).Append(" | ")
                     .Append(KassenBuchungArtDisplay.Name(b.Buchung.Kind)).Append(" | ")
-                    .Append(b.Buchung.Amount.ToString("N0")).Append(" $");
+                    .Append('$').Append(b.Buchung.Amount.ToString("N0"));
                 if (Free(b.Buchung.Reason) is { Length: > 0 } why)
                 {
                     sb.Append(" | ").Append(why);
@@ -501,7 +501,7 @@ public sealed class ReadAreaTool(
             pers.Select(t => PersonnelTemplateKindDisplay.Name(t.Kind) + ": " + Label(t.Name, t.IsActive)));
         Section(sb, "Personen-Dok-Vorlagen", max, lib.Count, lib.Select(t => Label(t.Name, t.IsActive)));
         Section(sb, "Kassen-Vorlagen", max, kas.Count,
-            kas.Select(t => $"{Label(t.Name, t.IsActive)} | {KassenBuchungArtDisplay.Name(t.Kind)} {t.Amount:N0} $"));
+            kas.Select(t => $"{Label(t.Name, t.IsActive)} | {KassenBuchungArtDisplay.Name(t.Kind)} ${t.Amount:N0}"));
         Section(sb, "Finanzierungs-Katalog", max, fin.Count, fin.Select(t => Label(t.Name, t.IsActive)));
         Section(sb, "Verpflegungs-Katalog", max, food.Count,
             food.Select(t => $"{Label(t.Name, t.Item.IsActive)} | {FoodKindDisplay.Name(t.Item.Kind)}"));

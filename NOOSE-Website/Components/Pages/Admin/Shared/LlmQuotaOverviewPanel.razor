@@ -9,8 +9,8 @@
     @if (_maySeeCost)
     {
         <dl class="fakten">
-            <div><dt>Höchstens in der Woche</dt><dd>@LlmQuotaMath.ToCost(_maxTokens).ToString("0.00") $</dd></div>
-            <div><dt>Zu erwarten</dt><dd>@(_expected is { } e ? $"{e.CostUsd:0.00} $" : "Noch offen")</dd></div>
+            <div><dt>Höchstens in der Woche</dt><dd>$@(LlmQuotaMath.ToCost(_maxTokens).ToString("0.00"))</dd></div>
+            <div><dt>Zu erwarten</dt><dd>@(_expected is { } e ? $"${e.CostUsd:0.00}" : "Noch offen")</dd></div>
             <div><dt>Schnitt aus</dt><dd>@(_expected is { } h ? h.Weeks == 1 ? "1 Woche" : $"{h.Weeks} Wochen" : "Keiner Woche")</dd></div>
         </dl>
     }

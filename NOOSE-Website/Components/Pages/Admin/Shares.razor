@@ -440,7 +440,7 @@
     private async Task BountyAsync(BountyRequestRow row, bool yes)
     {
         var note = await NoteAsync(yes ? $"Kopfgeld für {row.DisplayName} genehmigen?" : $"Kopfgeld für {row.DisplayName} ablehnen?",
-            yes ? $"{row.Amount:N0} $ zählen danach zur öffentlich sichtbaren Summe. Eine Notiz ist optional."
+            yes ? $"${row.Amount:N0} zählen danach zur öffentlich sichtbaren Summe. Eine Notiz ist optional."
                 : "Der Anteil wird zurückgezogen und zählt nie zur öffentlichen Summe. Eine Notiz ist optional.", yes);
         if (note is not null)
         {

@@ -45,7 +45,7 @@
                 <div><dt>Kontingent</dt><dd>@Detail.Row.QuotaTokens.ToString("N0") Token@(MaySeeCost ? $" ({LlmQuotaMath.ToCents(Detail.Row.QuotaTokens):0.##} ¢)" : "")</dd></div>
                 @if (MaySeeCost)
                 {
-                    <div><dt>Echte Kosten</dt><dd>@Detail.Row.CostUsd.ToString("0.000000") $</dd></div>
+                    <div><dt>Echte Kosten</dt><dd>$@(Detail.Row.CostUsd.ToString("0.000000"))</dd></div>
                 }
                 @if (Detail.Row.ToolRounds > 0)
                 {

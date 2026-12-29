@@ -136,7 +136,7 @@ public sealed class AgentLinkTests
     {
         await using var context = Context();
         IRenderedComponent<RecordOverview> Overview(ClaimsPrincipal user) => context.Render<RecordOverview>(p => p.Add(o => o.Name, "Schutzweste")
-            .Add(o => o.Summary, "500 $ f\u00fcr Falke, genehmigt.").Add(o => o.Named, new List<NamedAgent> { Falke })
+            .Add(o => o.Summary, "$500 f\u00fcr Falke, genehmigt.").Add(o => o.Named, new List<NamedAgent> { Falke })
             .Add(o => o.Facts, new List<FactView> { FactView.Agent("Beantragt von", "agent-falke", "Falke") })
             .Add(o => o.Scene, Scenes.Figure("schrift"))
             .Add(o => o.Topics, new List<OverviewTopic>

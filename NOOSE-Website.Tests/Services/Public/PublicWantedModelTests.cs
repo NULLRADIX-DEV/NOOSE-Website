@@ -370,7 +370,7 @@ public class PublicWantedModelTests
     [Fact]
     public void RankedByBounty_LetsAFixedSumBeatACeilingOfTheSameSize()
     {
-        // "bis 5.000 $" promises less than 5.000 $, so it loses the tie
+        // "bis $5.000" promises less than $5.000, so it loses the tie
         var board = BoardWith(("Deckel", 5_000m, true), ("Fest", 5_000m, false));
         var cards = new[] { Card("Deckel", new DateTime(2026, 6, 1)), Card("Fest", new DateTime(2026, 1, 1)) };
 

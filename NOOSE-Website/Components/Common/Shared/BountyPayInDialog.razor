@@ -2,7 +2,7 @@
 @using NOOSE_Website.Models.Enums
 
 <FormSheet Title="In welches Konto einzahlen?" Verb="Einzahlen" Save="@(() => Task.FromResult(true))" Result="@(() => _account)"
-           Hint="@($"Es wird eine Einzahlung über {Amount:N0} $ gebucht. Die öffentliche Summe ändert sich nicht, der Anteil zählte bereits als zugesagt.")">
+           Hint="@($"Es wird eine Einzahlung über ${Amount:N0} gebucht. Die öffentliche Summe ändert sich nicht, der Anteil zählte bereits als zugesagt.")">
     <label class="zeig" for="einzahlung-konto">Konto</label>
     <select class="feld" id="einzahlung-konto" @bind="_account">
         @foreach (var account in KassenKontoDisplay.All)

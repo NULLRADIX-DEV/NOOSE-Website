@@ -1650,7 +1650,7 @@ public class PublicWantedService(
                 .ToList();
 
             // keyed by case number like everything else the outside addresses; a notice whose shares add up to
-            // nothing gets no entry at all rather than an advertised "0 $"
+            // nothing gets no entry at all rather than an advertised "$0"
             var bountyByCaseNumber = chosen
                 .Where(r => bounties.ContainsKey(r.Id))
                 .ToDictionary(r => r.CaseNumber, r => new PublicBounty(bounties[r.Id], r.BountyIsCap),

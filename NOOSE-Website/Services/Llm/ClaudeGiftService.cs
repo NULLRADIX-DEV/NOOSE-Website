@@ -149,7 +149,7 @@ public class ClaudeGiftService(
             || settings.BoardMonthlyUsd is < 0 or > ClaudeGiftSettings.MaxMonthlyUsd)
         {
             throw new InvalidOperationException(
-                $"Die Monatsgrenzen müssen zwischen 0 und {ClaudeGiftSettings.MaxMonthlyUsd:0} $ liegen.");
+                $"Die Monatsgrenzen müssen zwischen 0 und ${ClaudeGiftSettings.MaxMonthlyUsd:0} liegen.");
         }
         if (settings.BoardMonthlyUsd < settings.MonthlyUsd)
         {

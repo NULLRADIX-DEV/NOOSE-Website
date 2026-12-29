@@ -483,7 +483,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         if (input.Cash is < 0 or > OperationEvidenceRules.MaxMoney || input.BlackMoney is < 0 or > OperationEvidenceRules.MaxMoney)
         {
             throw new InvalidOperationException(
-                $"Bargeld und Schwarzgeld müssen zwischen 0 $ und {Money.Format(OperationEvidenceRules.MaxMoney)} liegen.");
+                $"Bargeld und Schwarzgeld müssen zwischen $0 und {Money.Format(OperationEvidenceRules.MaxMoney)} liegen.");
         }
         var itemIds = input.Lines.Select(l => l.ItemId.TrimToNull()).OfType<string>().Distinct().ToList();
         var catalog = itemIds.Count == 0

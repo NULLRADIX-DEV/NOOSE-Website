@@ -105,7 +105,7 @@ public partial class DemoDataService
             ("Combat Pistol", "Waffen", "Bei der Razzia im Rancho-Lagerhaus sichergestellt.", 14, 2),
             ("Pump Shotgun", "Waffen", "Aus einem Fahrzeugversteck an der Route 68.", 6, 0),
             ("Kevlarweste (FIB-Ausgabe)", "Schutzausrüstung", "Aus einer Lieferung entwendet und wieder aufgefunden.", 9, 3),
-            ("Bargeld, gebündelt", "Wertsachen", "Sicherstellung Containerhafen, Bündel zu je 10.000 $.", 32, 0),
+            ("Bargeld, gebündelt", "Wertsachen", "Sicherstellung Containerhafen, Bündel zu je $10.000.", 32, 0),
             ("Mobiltelefon, entsperrt", "Kommunikation", "Auswertung durch die Technik läuft.", 5, 1),
             ("Amnestie-Spritze", "Medizinisch", "Bestand der Behörde.", 25, 8),
             ("Funkgerät, modifiziert", "Kommunikation", "Abgehört auf einer Behördenfrequenz.", 3, 0),

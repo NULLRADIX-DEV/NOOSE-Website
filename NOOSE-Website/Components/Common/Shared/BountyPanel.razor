@@ -10,10 +10,10 @@
 @inject ISnackbar Snackbar
 
 <h2 class="klein">Kopfgeld</h2>
-<p class="kern">@((_summary.IsCap ? "bis " : string.Empty) + $"{_summary.Advertised:N0} $")</p>
+<p class="kern">@((_summary.IsCap ? "bis " : string.Empty) + $"${_summary.Advertised:N0}")</p>
 @if (_summary.Pending > 0)
 {
-    <p class="muted">@($"{_summary.Pending:N0} $ beantragt")</p>
+    <p class="muted">@($"${_summary.Pending:N0} beantragt")</p>
 }
 <p class="muted">Nach außen geht nur die Gesamtsumme. Ein beantragter Anteil zählt erst nach der Entscheidung.</p>
 @if (MayWrite)
@@ -34,7 +34,7 @@
     @* all open bounties *@
     <p class="lead">
         Deckungslücke der Kasse (alle Ausschreibungen):
-        @string.Join(", ", _shortfalls.Select(c => $"{KassenKontoDisplay.Name(c.Account)} {c.Shortfall:N0} $ zu wenig"))
+        @string.Join(", ", _shortfalls.Select(c => $"{KassenKontoDisplay.Name(c.Account)} ${c.Shortfall:N0} zu wenig"))
     </p>
 }
 
@@ -57,7 +57,7 @@ else
             var mayWithdraw = MayWrite && share.Status is BountyShareStatus.Zugesagt or BountyShareStatus.Beantragt && (share.IsOwn || IsLeadership);
             <li class="@(mayPayIn || mayWithdraw ? "mit-mehr" : null)" @key="share.Id">
                 <div class="eintrag">
-                    <span class="t">@($"{share.Amount:N0} $")</span>
+                    <span class="t">@($"${share.Amount:N0}")</span>
                     <span class="m">@BountyShareStatusDisplay.Name(share.Status)</span>
                     <span class="s">@($"{origin}, seit {share.Timestamp.ToLocalTime():dd.MM.yyyy}")</span>
                     @if (note.Length > 0)
@@ -67,7 +67,7 @@ else
                 </div>
                 @if (mayPayIn || mayWithdraw)
                 {
-                    <MoreMenu Down="true" Label="@($"Mehr zum Anteil über {share.Amount:N0} $")">
+                    <MoreMenu Down="true" Label="@($"Mehr zum Anteil über ${share.Amount:N0}")">
                         @if (mayPayIn)
                         {
                             <button type="button" disabled="@_busy" @onclick="() => PayInAsync(share)">In die Kasse einzahlen</button>
@@ -213,7 +213,7 @@ else if (MayWrite && IsLeadership && _summary.Advertised > 0 && !IsCaptured)
     private async Task WithdrawAsync(BountyShareRow share) => await RunAsync(async () =>
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Anteil zurückziehen?",
-            $"{share.Amount:N0} $ fallen aus der öffentlichen Summe.", "Zurückziehen", "Grund",
+            $"${share.Amount:N0} fallen aus der öffentlichen Summe.", "Zurückziehen", "Grund",
             mandatoryReason: true);
         if (reason is null)
         {

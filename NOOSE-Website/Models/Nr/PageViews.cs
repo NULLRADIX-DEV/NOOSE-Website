@@ -96,9 +96,9 @@ public static class MoneyText
 {
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
-    /// <summary>"150.000 $" or "-640 $" with a real minus sign.</summary>
+    /// <summary>"$150.000" or "-$640" with a real minus sign.</summary>
     public static string Of(decimal amount)
-        => $"{(amount < 0 ? "\u2212" : "")}{Math.Abs(amount).ToString("#,##0.##", German)}\u00a0$";
+        => $"{(amount < 0 ? "\u2212" : "")}${Math.Abs(amount).ToString("#,##0.##", German)}";
 }
 
 /// <summary>One line of a conversation.</summary>

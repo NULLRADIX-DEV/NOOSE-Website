@@ -14,7 +14,7 @@
             Mit @Status.CarryPercent % Übertrag höchstens @LlmQuotaMath.Ceiling(Effective, Status.CarryPercent).ToString("N0") Token.
             @if (MaySeeCost)
             {
-                <text>Das sind @LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(Effective, Status.CarryPercent)).ToString("0.00") $ in der Woche.</text>
+                <text>Das sind $@(LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(Effective, Status.CarryPercent)).ToString("0.00")) in der Woche.</text>
             }
         </p>
     }

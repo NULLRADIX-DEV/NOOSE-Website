@@ -75,7 +75,7 @@ else
         {
             <p class="druck-poster-belohnung">
                 <span class="druck-poster-belohnung-titel">@(bounty.IsCap ? "Belohnung bis zu" : "Belohnung")</span>
-                <span class="druck-poster-belohnung-betrag">@bounty.Total.ToString("N0") $</span>
+                <span class="druck-poster-belohnung-betrag">$@(bounty.Total.ToString("N0"))</span>
             </p>
         }
 

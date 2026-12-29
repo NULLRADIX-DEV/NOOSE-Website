@@ -256,7 +256,7 @@ public sealed class NrPageBlocksTests
     [Fact]
     public void Money_keeps_its_sign_on_one_line()
     {
-        Assert.Equal("1\u00a0$", MoneyText.Of(1));
-        Assert.Equal("\u221212.400\u00a0$", MoneyText.Of(-12400));
+        Assert.Equal("$1", MoneyText.Of(1));
+        Assert.Equal("\u2212$12.400", MoneyText.Of(-12400));
     }
 }

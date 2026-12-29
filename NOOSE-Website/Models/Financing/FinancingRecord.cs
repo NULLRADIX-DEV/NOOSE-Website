@@ -111,7 +111,7 @@ public static class FinancingRecord
             ? (basis.Balance, basis.Balance - (request.ApprovedSubsidy ?? 0m))
             : null;
 
-    /// <summary>"Im Grüngeld liegen 954.920 $, danach 874.920 $."</summary>
+    /// <summary>"Im Grüngeld liegen $954.920, danach $874.920."</summary>
     public static string? PayoutSentence(FinancingRequest request, FinancingBasis? basis)
         => Payout(request, basis) is { } cash ? $"Im Grüngeld liegen {Money.Format(cash.Now)}, danach {Money.Format(cash.After)}." : null;
 

@@ -253,7 +253,7 @@ public class AnalysisInsightTests
         var cash = KasseStatistics.Empty with { TotalDeposits = 240_000, TotalWithdrawals = 180_000, SchwarzgeldBalance = -500 };
         var topic = MoneyInsights.Cash(cash, Year).Topics[0];
 
-        Assert.Equal("In den letzten zwölf Monaten kamen 60.000\u00a0$ mehr rein, als rausgingen.", topic.Sentence);
+        Assert.Equal("In den letzten zwölf Monaten kamen $60.000 mehr rein, als rausgingen.", topic.Sentence);
         Assert.True(topic.Wide);
         Assert.Contains("[\"Schwarzgeld\",0]", topic.SceneOf(0).ToAttribute());
     }

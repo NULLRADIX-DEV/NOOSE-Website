@@ -275,7 +275,7 @@ public sealed class FilterRecordsTool(
         nameof(Data.Entities.Financing.FinancingRequest) => (await financing.GetVisibleAsync(null, actor, cancellationToken))
             .Select(f => new Row(f.Request.Id, $"Antrag {f.AgentCodename}", f.Request.CaseNumber, null,
                 DocumentClassification.None, null, f.Request.ModifiedAt, f.Request.CreatedAt,
-                $"Zuschuss: {f.Request.RequestedSubsidy:N0} $",
+                $"Zuschuss: ${f.Request.RequestedSubsidy:N0}",
                 Status: FinancingStatusDisplay.Name(f.Request.Status)))
             .ToList(),
         nameof(Data.Entities.Food.FoodRequest) => (await food.GetVisibleAsync(null, actor, cancellationToken))

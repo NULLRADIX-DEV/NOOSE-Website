@@ -81,7 +81,7 @@ public static class NoticeListRules
             ("Veröffentlicht", row.PublishedAt is { } at
                 ? string.Join(", ", new[] { MonthWords.Moment(at), row.PublishedByName }.Where(x => !string.IsNullOrWhiteSpace(x)))
                 : string.Empty),
-            ("Kopfgeld", row.Bounty > 0 ? $"{row.Bounty:N0} $" : string.Empty),
+            ("Kopfgeld", row.Bounty > 0 ? $"${row.Bounty:N0}" : string.Empty),
             ("Aufrufe", row.ViewCount > 0 ? $"{row.ViewCount}" : string.Empty),
         ]) { Agents = NamedAgent.Of(row.PublishedById, row.PublishedByName) };
         return new RowView(row.Id, WantedPages.Entry(WantedPages.Notices, row.Id), row.DisplayName,
