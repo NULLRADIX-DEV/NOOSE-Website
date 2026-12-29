@@ -10,7 +10,7 @@ public sealed class PageFocusTests(E2EFixture fixture)
         await RecordLinks.OpenAsync(page, "/dashboard");
 
         await page.EvaluateAsync("""() => document.getElementById('inhalt').insertAdjacentHTML('afterbegin', '<a id="hin" href="/personen">Personen</a>')""");
-        await page.Locator("#hin").ClickAsync();
+        await page.Locator("#hin").DispatchEventAsync("click");
         await RecordLinks.AddressAsync(page, u => u.EndsWith("/personen", StringComparison.Ordinal));
 
         await page.WaitForFunctionAsync("() => !!document.activeElement?.matches('#inhalt :is(h1, h2, h3, h4)')", null, new() { Timeout = 15_000 });
