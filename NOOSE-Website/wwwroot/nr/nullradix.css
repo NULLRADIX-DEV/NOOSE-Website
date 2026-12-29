@@ -2372,6 +2372,7 @@ html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
     :where(.nr) .menuezeile .griff { display: none; }
     :where(.nr) .menuezeile .t, :where(.nr) .menuezeile .t:first-child { grid-column: 1 / -1; }
     :where(.nr) .menuezeile .schritte { margin-left: -0.75rem; }
+    :where(.nr) .menuezeile .t + .leise { grid-column: 2; }
     :where(.nr) .schritte button { width: 2.75rem; }
     :where(.nr) .verteilen > li { grid-template-columns: minmax(0, 1fr); }
 }

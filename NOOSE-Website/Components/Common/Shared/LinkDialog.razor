@@ -54,7 +54,7 @@
         <label class="zeig" for="verknuepfen-text">@(Roles is null ? LabelCaption : RoleCaption)</label>
         @if (Roles is { } roles)
         {
-            <SuggestInput Label="z. B. Zeuge, Beschuldigter" Suggestions="roles" Value="@_label" ValueChanged="@(v => _label = v)" />
+            <SuggestInput Id="verknuepfen-text" Label="@RoleCaption" Placeholder="z. B. Zeuge, Beschuldigter" Suggestions="roles" Value="@_label" ValueChanged="@(v => _label = v)" />
         }
         else
         {
@@ -241,6 +241,9 @@
 
     private async Task TypeSwitchedAsync()
     {
+        // stops old search
+        _search.Begin();
+        var type = _targetType;
         (_hit, _hits, _text) = (null, null, string.Empty);
         if (_targetType == nameof(Agent) && _allAgents is null)
         {
@@ -267,7 +270,10 @@
         {
             _allWarrants = await WarrantService.GetListAsync(null, _user);
         }
-        await FindAsync(_search.Begin());
+        if (_targetType == type)
+        {
+            await FindAsync(_search.Begin());
+        }
     }
 
     private Task PickTypeAsync(string type)

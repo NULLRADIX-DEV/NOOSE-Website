@@ -49,8 +49,8 @@
                         @Steps(context.Label, CanMove(context, -1), CanMove(context, 1), step => MoveMenuAsync(context, step))
                         <button type="button" class="leise" aria-pressed="@(IsFavorite(context) ? "true" : "false")" aria-label="@($"{context.Label} als Favorit anheften")"
                                 @onclick="@(() => ToggleFavoriteAsync(context))">@(IsFavorite(context) ? "Angeheftet" : "Anheften")</button>
-                        <input class="schalter" type="checkbox" role="switch" checked="@(!IsHidden(context))" aria-label="@($"{context.Label} im Menü zeigen")"
-                               @onchange="@(() => ToggleHiddenAsync(context))" />
+                        <input class="schalter" type="checkbox" role="switch" aria-label="@($"{context.Label} im Menü zeigen")"
+                               @bind:get="@(!IsHidden(context))" @bind:set="@((bool _) => ToggleHiddenAsync(context))" />
                     </div>
                 </ItemRenderer>
             </MudDropContainer>
@@ -103,7 +103,7 @@
         else if (_topic == Topic.Start)
         {
             <label class="zeig" for="menue-start">Welche Seite öffnet sich nach dem Anmelden?</label>
-            <select class="feld" id="menue-start" value="@(_prefs.StartRoute ?? "/dashboard")" @onchange="@(e => OnStartRouteChangedAsync(e.Value as string ?? "/dashboard"))">
+            <select class="feld" id="menue-start" @bind:get="@(_prefs.StartRoute ?? "/dashboard")" @bind:set="OnStartRouteChangedAsync">
                 <option value="/dashboard">Dashboard (Standard)</option>
                 @foreach (var e in _startOptions)
                 {
@@ -314,6 +314,8 @@
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+            // switch snaps back
+            _menuContainer?.Refresh();
         }
     }
 
