@@ -122,7 +122,9 @@ public static class OfficeInsights
                 (page, current, from) => AnalysisScenes.Tracks(page.Select(r => new ScenePart(r.Label, (int)Math.Min(int.MaxValue, r.Events))).ToList(), current, from: from));
         var least = rare.Count == 0
             ? Insight.Nothing("kaum", "Kaum benutzt", $"Jede Funktion hatte einen Tag mit {UsageRules.MinShownAgents} oder mehr Agenten.")
-            : Insight.Paged("kaum", "Kaum benutzt", $"{NumberWords.Part(rare.Count, data.Rows.Count, "Funktionen")} {NumberWords.Verb(rare.Count, "findet", "finden")} kaum jemand oder niemand.", rare,
+            : Insight.Paged("kaum", "Kaum benutzt",
+                data.Rows.Count == 1 ? "Die einzige Funktion findet kaum jemand oder niemand."
+                    : $"{NumberWords.Part(rare.Count, data.Rows.Count, "Funktionen")} {NumberWords.Verb(rare.Count, "findet", "finden")} kaum jemand oder niemand.", rare,
                 r => new InsightRow(r.Never ? "0" : "wenig", r.Label, r.Never ? "nie benutzt" : Area(r),
                     Preview: new PreviewView(r.Never ? "Im Zeitraum nie benutzt." : $"An keinem Tag waren es {UsageRules.MinShownAgents} Agenten, darum steht hier keine Zahl.",
                         null, [("Bereich", Area(r))])),

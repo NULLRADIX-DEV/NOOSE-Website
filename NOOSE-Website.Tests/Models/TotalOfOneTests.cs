@@ -94,7 +94,7 @@ public sealed class TotalOfOneTests
     public void One_person_one_hazard_and_one_case()
     {
         var view = RecordInsights.Inventory(Grid(["Prüffall"], ("Personen", [1])), Grid(["Hoch"], ("Personen", [1]), ("Fraktionen", [0])), [],
-            Grid(["Offen"], ("Vorgänge", [1])), ChartGrid.Empty, [], Year);
+            Grid(["Offen", "In Bearbeitung", "Ruht", "Abgeschlossen", "Archiviert"], ("Vorgänge", [1, 0, 0, 0, 0])), ChartGrid.Empty, [], Year);
 
         Assert.Equal("Die einzige Person steht auf „Prüffall“.", view.Topic("einstufung").Sentence);
         Assert.Equal("Die einzige Akte ist hoch oder kritisch bewertet.", view.Topic("gefaehrdung").Sentence);
@@ -126,6 +126,14 @@ public sealed class TotalOfOneTests
     [InlineData("c1", "Das einzige Modul ist geschafft.")]
     public void One_training_module(string? completion, string sentence)
         => Assert.Equal(sentence, StaffEntries.Training([new AgentModuleStatus(new TrainingModule { Id = "m1", Name = "Funk" }, completion, null, null, null)], null));
+
+    [Fact]
+    public void One_function_hardly_used()
+    {
+        var view = OfficeInsights.Usage(UsageStatistics.Empty with { Rows = [new UsageRow("a", "Suche", "Seiten", 0, 0, 0)] });
+
+        Assert.Equal("Die einzige Funktion findet kaum jemand oder niemand.", view.Topic("kaum").Sentence);
+    }
 
     [Fact]
     public void One_agent_to_evaluate()
