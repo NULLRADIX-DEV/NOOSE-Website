@@ -166,15 +166,12 @@ public sealed class CitizenAreaTests(E2EFixture fixture)
             await Assertions.Expect(rows.Nth(3)).ToContainTextAsync("Name fehlt", Told);
 
             // back inside
+            await Assertions.Expect(page.Locator("#kopf a[href='/dashboard']")).ToBeVisibleAsync(Seen);
             if (phone)
             {
                 await page.Locator("details[data-werk='menue'] > summary").ClickAsync();
-                await Assertions.Expect(page.Locator("#baum a[href='/dashboard']")).ToBeVisibleAsync(Seen);
+                await Assertions.Expect(page.Locator("#baum")).ToBeVisibleAsync(Seen);
                 await PictureAsync(page, "menue", phone);
-            }
-            else
-            {
-                await Assertions.Expect(page.Locator("#kopf a[href='/dashboard']")).ToBeVisibleAsync(Seen);
             }
         }
         finally

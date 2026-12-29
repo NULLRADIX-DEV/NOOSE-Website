@@ -91,6 +91,34 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
         }
     }
 
+    [E2ETheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_posting_opens_with_its_lists_and_the_reader_cannot_save(bool phone)
+    {
+        var page = await OpenAsync("/bewerbungen?tab=stellen", phone);
+        try
+        {
+            await ShowsAsync(page, "Welche Stellen schreiben wir aus?", "Ausbildung zum Special Agent");
+            await KeepAsync(page, phone ? "stellen-handy" : "stellen");
+            await page.GotoAsync(await FirstAddressAsync(page, "Ausbildung zum Special Agent"));
+
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Stelle bearbeiten", Worded);
+            await Assertions.Expect(page.Locator("#s-titel")).ToHaveValueAsync("Ausbildung zum Special Agent",
+                new LocatorAssertionsToHaveValueOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#s-auswahl")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex("Eignungstest"));
+            await Assertions.Expect(page.Locator("#s-titel")).ToBeDisabledAsync();
+            await NothingToWriteAsync(page);
+            var measured = await OverflowProbe.MeasureAsync(page);
+            Assert.True(measured.Fits, $"{measured.ScrollWidth}px: {string.Join("; ", measured.Offenders)}");
+            await KeepAsync(page, phone ? "stelle-bearbeiten-handy" : "stelle-bearbeiten");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task A_test_shows_its_pool_and_leads_back()
     {
