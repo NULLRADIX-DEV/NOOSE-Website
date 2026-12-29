@@ -32,7 +32,9 @@ internal static class WantedChapter
                 "Vom Entwurf zur Veröffentlichung - und wieder zurück.",
                 """
                 <p>Die öffentliche Ausschreibung legst du direkt an der Personenakte an, im Abschnitt
-                <em>Öffentliche Fahndung</em>. Du füllst Vorwurf, Foto und Hinweise für die Bevölkerung - und
+                <em>Fahndung</em> mit <em>Ausschreibung anlegen</em>. Alle Ausschreibungen findest du unter
+                <em>Fahndung &amp; Überwachung</em>, links bei <em>Ausschreibungen</em>, jede auf einer eigenen
+                Seite. Du füllst Vorwurf, Foto und Hinweise für die Bevölkerung - und
                 bleibst zunächst im <strong>Entwurf</strong>.</p>
                 <p>Das Foto wählst du aus den Fotos der Akte oder lädst im Dialog direkt ein neues hoch; es
                 landet dann ganz normal in der Foto-Galerie der Akte und ist gleich ausgewählt. Eine Fahrzeug-
@@ -108,10 +110,11 @@ internal static class WantedChapter
                 """
                 <p>Bürger können über ein öffentliches Formular <strong>Hinweise</strong> abgeben - allgemein
                 oder zu einer bestimmten Fahndung. Diese Hinweise landen im internen Eingang unter
-                <em>Bürgerhinweise</em>.</p>
+                <em>Bürgerhinweise</em>. Links liegen sie unter <em>Eingang</em>, <em>In Arbeit</em> und
+                <em>Erledigt</em>.</p>
                 <p>Jeder Hinweis durchläuft feste Zustände: <em>Neu</em> → <em>In Prüfung</em> →
-                <em>Bestätigt</em> oder <em>Verworfen</em>. Braucht ihr eine Antwort vom Hinweisgeber, setzt du
-                <em>Rückfrage</em> und schreibst ihm direkt - er bekommt sie in seinem Bürgerkonto.</p>
+                <em>Bestätigt</em> oder <em>Verworfen</em>. Braucht ihr eine Antwort vom Hinweisgeber, wählst du
+                <em>Rückfrage stellen</em> und schreibst ihm direkt - er bekommt sie in seinem Bürgerkonto.</p>
                 <p>Übernimm einen Hinweis, bevor du daran arbeitest. Dann sieht jeder, dass er nicht liegen
                 bleibt, und ihr schreibt dem Bürger nicht zu zweit.</p>
                 <p>Unter dem Antwortfeld schreibt dir <em>FIBI-Entwurf</em> einen Vorschlag aus dem Hinweis und dem
@@ -123,7 +126,7 @@ internal static class WantedChapter
                 Steps:
                 [
                     new Step("Inbox", "Eingang sichten",
-                        "Neue Hinweise stehen oben. Das Menü zeigt eine Zahl, solange etwas unbearbeitet ist."),
+                        "Neue Hinweise liegen unter Eingang, die dringendsten oben. Das Menü zeigt eine Zahl, solange etwas unbearbeitet ist."),
                     new Step("AssignmentInd", "Übernehmen",
                         "Damit bist du zuständig und niemand schreibt doppelt."),
                     new Step("QuestionAnswer", "Rückfragen",
@@ -131,19 +134,19 @@ internal static class WantedChapter
                     new Step("Link", "Mit der Akte verknüpfen",
                         "Ein Hinweis ohne Verknüpfung ist in zwei Wochen nicht mehr auffindbar."),
                     new Step("Gavel", "Abschließen",
-                        "Bestätigt, verworfen oder „führte zur Ergreifung“. Der letzte Wert ist die Grundlage für eine Belohnung."),
+                        "Bestätigen oder verwerfen. Führte zur Ergreifung entsteht erst durch die Auszahlung einer Belohnung."),
                 ]),
 
             new Article("art-belohnung", "belohnung", "Belohnung",
                 "Wenn ein Hinweis zum Erfolg geführt hat.",
                 """
-                <p>Hat ein Hinweis zur Ergreifung geführt, kann die Behörde eine <strong>Belohnung</strong>
-                auszahlen. Der Weg dorthin ist der Status des Hinweises: erst <em>führte zur Ergreifung</em>,
-                dann die Auszahlung.</p>
+                <p>Hat ein Hinweis zur Ergreifung geführt, kann die Führung eine <strong>Belohnung</strong>
+                auszahlen, in der Ausschreibung beim Kopfgeld mit <em>Auszahlen</em>. Erst die Auszahlung setzt den
+                Hinweis auf <em>Führte zur Ergreifung</em>, von Hand geht das nicht.</p>
                 <p>Die Auszahlung ist eine Buchung in der Kasse und bekommt einen Beleg. Sie ist damit
                 nachvollziehbar, ohne dass irgendwo öffentlich steht, wer das Geld bekommen hat.</p>
-                <p>Ein anonymer Hinweisgeber kann eine Belohnung annehmen, ohne seine Anonymität aufzugeben -
-                die Abwicklung läuft über sein Bürgerkonto.</p>
+                <p>Will der Hinweisgeber anonym bleiben, muss die Führung die Anonymität vor der Auszahlung
+                ausdrücklich aufheben, mit Begründung.</p>
                 """),
 
             new Article("art-ergreifung", "ergreifungsmeldung", "Ergreifungsmeldung",
@@ -162,15 +165,16 @@ internal static class WantedChapter
                 "Wenn ein Bürger sagt: Das bin ich nicht, oder das stimmt nicht.",
                 """
                 <p>Zu jeder öffentlichen Ausschreibung kann ein Bürger <strong>Einspruch</strong> einlegen. Er
-                landet intern in einem eigenen Eingang und hat vier Zustände: <em>Neu</em>, <em>In
+                landet unter <em>Fahndung &amp; Überwachung</em> bei <em>Einsprüche</em> und hat vier Zustände: <em>Neu</em>, <em>In
                 Prüfung</em>, <em>Stattgegeben</em>, <em>Abgelehnt</em>.</p>
                 <p>Ein Einspruch ist kein Ärgernis, sondern eine Kontrolle. Nimm ihn ernst: eine falsche
-                Ausschreibung ist ein Schaden, den die Behörde selbst angerichtet hat. Wird ihm stattgegeben,
-                zieh die Ausschreibung zurück.</p>
+                Ausschreibung ist ein Schaden, den die Behörde selbst angerichtet hat. Stattgeben geht erst, wenn
+                die Ausschreibung zurückgezogen ist, zieh sie also vorher zurück.</p>
                 <p>Der Bürger bekommt in jedem Fall eine Antwort. Formuliere sie so, dass sie ohne Kenntnis der
                 Akte verständlich ist.</p>
-                <p>Dabei hilft <em>FIBI-Entwurf</em> unter dem Begründungsfeld: Schreib deine Gründe in
-                Stichpunkten hinein und wähle, ob du stattgeben oder ablehnen willst. FIBI formuliert daraus den
+                <p>Dabei hilft <em>FIBI-Entwurf</em> unter dem Begründungsfeld: Schreib deine Gründe in Stichpunkten
+                hinein und drück <em>FIBI-Entwurf zum Stattgeben</em> oder <em>FIBI-Entwurf zum Ablehnen</em>. FIBI
+                formuliert daraus den
                 Text, erfindet aber keine Gründe. Entscheiden tust du danach mit den Knöpfen darunter.</p>
                 """),
 
@@ -180,12 +184,12 @@ internal static class WantedChapter
                 <p>Ein <strong>Ticket</strong> ist ein Anliegen eines Bürgers an die Führung: eine Beschwerde,
                 eine Anfrage, ein Anliegen, das in kein anderes Formular passt. Es hat einen Verlauf wie ein
                 Schriftwechsel - beide Seiten schreiben, bis es geschlossen wird. Ein <strong>internes
-                Ticket</strong> legt ein Agent selbst an, mit dem Knopf <em>Internes Ticket</em>, für ein Anliegen
+                Ticket</strong> legt ein Agent selbst an, auf der Seite <em>Tickets</em> mit <em>Eigenes
+                Anliegen</em>, für ein Anliegen
                 an die Führung.</p>
-                <p>Beide Arten liegen auf derselben Seite. Oben schaltest du zwischen <em>Alle Tickets</em>,
-                <em>Extern (Bürger)</em> und <em>Intern</em> um. Der Schalter gilt für jeden Reiter, auch für
-                <em>Beteiligt</em>, und bleibt in der Adresse stehen. In der Gesamtansicht trägt ein internes
-                Ticket den Zusatz <em>Intern</em>.</p>
+                <p>Beide Arten liegen auf derselben Seite. Links wählst du unter <em>Zeigen</em> zwischen
+                <em>Alle</em>, <em>Von Bürgern</em> und <em>Aus dem Haus</em>, auch bei <em>Beteiligt</em>. Die Wahl
+                steht in der Adresse. Ein internes Ticket trägt den Zusatz <em>aus dem Haus</em>.</p>
                 <p>Tickets sind <strong>führungsvertraulich</strong>. Ihr Inhalt taucht deshalb bewusst nicht
                 im Änderungsprotokoll auf; wer nicht beteiligt ist, sieht sie nicht. Mitlesen darf die
                 Administration Division, in ihrem eigenen Bereich unter <em>Tickets</em>. Antworten und
@@ -193,12 +197,12 @@ internal static class WantedChapter
                 <p>Bist du an einem Ticket beteiligt oder als sein Bearbeiter eingetragen, findest du es unter <em>Meine Tickets</em> im Menü hinter
                 deinem Namen oben rechts - auch ohne Führungsrang.</p>
                 <p>Die <em>Antwort an den Bürger</em> schreibst du in einem Textfeld mit Formatierung: fett,
-                kursiv, Listen und Links kommen beim Bürger genau so an. Eine <em>Vorlage</em> oder der
-                <em>FIBI-Entwurf</em> füllt das Feld, gesendet wird erst mit deinem Klick. Bilder hängst du
+                kursiv, Listen und Links kommen beim Bürger genau so an. Eine <em>Vorlage</em> oder <em>FIBI
+                entwirft</em> füllt das Feld, gesendet wird erst mit deinem Klick. Bilder hängst du
                 darunter als Anhang an, im Text selbst nimmt das Feld keine. Der Bürger sieht den Anhang unter
                 einem neutralen Namen und ohne versteckte Angaben wie den Aufnahmeort; animierte Bilder lehnt das
                 Feld ab. Dieselbe Formatierung hat die Nachricht an einen Hinweisgeber.</p>
-                <p><em>Vorgang anlegen</em> macht aus einem Ticket einen Vorgang. Im Titel steht nur das Aktenzeichen
+                <p><em>Vorgang anlegen</em> unter <em>Mehr</em> macht aus einem Ticket einen Vorgang. Im Titel steht nur das Aktenzeichen
                 des Tickets, der Schriftwechsel kommt in die Beschreibung, und der Vorgang beginnt auf der Stufe FAP.</p>
                 """,
                 NavKey: "tickets"),
@@ -223,8 +227,8 @@ internal static class WantedChapter
                 Zahl.</p>
                 <p>Angezeigt wird sie als <strong>DEFCON</strong> in fünf Stufen: DEFCON 5 (Niedrig), DEFCON 4
                 (Erhöht), DEFCON 3 (Hoch), DEFCON 2 (Schwer) und DEFCON 1 (Kritisch). Je niedriger die Zahl,
-                desto ernster die Lage. Was eine Stufe im Dienst ändert, regelt die <em>Dienstverordnung</em>
-                (Menü <em>Wissen</em>).</p>
+                desto ernster die Lage. Was eine Stufe im Dienst ändert, regelt die <em>Dienstverordnung</em> (unter
+                <em>Hilfe</em> in der Fußzeile).</p>
                 <p>Daneben stehen <strong>öffentliche Zahlen</strong> - wie viele Fahndungen laufen, wie viele
                 Hinweise eingegangen sind. Sie sind bewusst grob: aus ihnen darf sich nichts über einzelne
                 Akten ableiten lassen.</p>

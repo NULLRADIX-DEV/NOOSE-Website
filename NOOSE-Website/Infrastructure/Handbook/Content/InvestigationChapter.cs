@@ -35,13 +35,13 @@ internal static class InvestigationChapter
                 "Die Sammelakte, die mehrere andere Akten bündelt.",
                 """
                 <p>Ein <strong>Vorgang</strong> ist die Sammelakte, die mehrere Akten bündelt. Er hat einen Status -
-                <em>Angelegt</em>, <em>Aktiv</em>, <em>Ruhend</em>, <em>Abgeschlossen</em>,
+                <em>Offen</em>, <em>In Bearbeitung</em>, <em>Ruht</em>, <em>Abgeschlossen</em>,
                 <em>Archiviert</em> -, beteiligte Agenten und im Abschnitt <em>Inhalt</em> alles, was dazu
                 gehört.</p>
                 <p>Alles, was du an einen Vorgang verknüpfst - Personen, Fraktionen, Dokumente, Operationen -
                 erscheint gebündelt im Abschnitt <em>Inhalt</em>, nach Aktenart gruppiert. Das ist der Punkt
                 des Vorgangs: eine Stelle, an der der ganze Fall steht.</p>
-                <p>Setze den Status <em>Ruhend</em> statt abzuschließen, wenn ihr auf etwas wartet. Ein
+                <p>Setze den Status <em>Ruht</em> statt abzuschließen, wenn ihr auf etwas wartet. Ein
                 abgeschlossener Vorgang, der wieder aufgemacht wird, verliert seinen Abschlusszeitpunkt.</p>
                 <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, änderst du Titel, Typ, Status
                 und die Texte mit einem Klick auf das Feld, genau wie bei einer Operation.</p>
@@ -64,8 +64,10 @@ internal static class InvestigationChapter
                 auf Wunsch einem Ort. Wer die Akte offen hat, sieht jede Zeile sofort. Schreiben dürfen die
                 zugeteilten Agenten, das HRT und die Führung. Ist die Operation beendet, gehen neue Zeilen als
                 <em>Nachtrag</em> hinein. Mit <em>In Ablauf übernehmen</em> landet das Protokoll im Feld
-                <em>Ablauf</em>; steht dort schon Text, wählst du anhängen oder ersetzen.</p>
-                <p>Was ihr findet, hältst du unter <strong>Beweismittelprotokolle</strong> fest: ein Protokoll je Fahrzeug
+                <em>Ablauf</em>; steht dort schon Text, wählst du anhängen oder ersetzen. Eine Zeile gibst du im
+                Abschnitt <em>Einsatztagebuch</em> mit <em>Meldung schreiben</em> ein.</p>
+                <p>Was ihr findet, hältst du im Abschnitt <strong>Beweisprotokolle</strong> mit <em>Protokoll
+                anlegen</em> fest: ein Protokoll je Fahrzeug
                 oder Person, mit Gegenständen, Geld, Bildern und dem Agenten, der es gesichert hat. Hängst du Screenshots
                 vom Kofferraum oder Inventar an, auch mit Strg+V, füllt <em>Auslesen</em> die Liste aus. Prüf sie, bevor
                 du speicherst. Steht das Kennzeichen in einer Personenakte, schlägt die Seite die Person als Halter vor.
@@ -73,18 +75,20 @@ internal static class InvestigationChapter
                 Protokoll das Aktenzeichen des Eintrags, und Gegenstände und Geld sind gesperrt. Geld wird nie
                 eingelagert, das buchst du in der <em>Kasse</em>. Partnerbehörden sehen die Protokolle nicht.</p>
                 <p>Die Operation ist auch der <strong>Einsatzbericht</strong>, auch für die Lage einer anderen
-                Behörde. Wann einer fällig ist, regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>). Auf
+                Behörde. Wann einer fällig ist, regelt die <em>Dienstverordnung</em> (unter <em>Hilfe</em> in der
+                Fußzeile). Auf
                 der Seite gehören hinein: Beginn mit Uhrzeit, Leitung und beteiligte Agents, bei der Lage einer
                 anderen Behörde die <em>Legitimation</em>, der Sachverhalt im <em>Ablauf</em> und der
                 Abschlussvermerk im <em>Ergebnis</em>. Beteiligte Behörden, Beweismittel, Fahrzeuge oder
                 Forderungen trägst du ein, wenn es sie gibt.</p>
-                <p>Unter <em>Beteiligte / Beziehungen</em> hängst du die Gruppierung an und die Personen mit ihrer
+                <p>Im Abschnitt <em>Beziehungen</em> hängst du mit <em>Beteiligten hinzufügen</em> die Gruppierung
+                an und die Personen mit ihrer
                 Rolle: <em>Beschuldigter</em>, <em>Geisel</em>, <em>Opfer</em>, <em>Zeuge</em> und so weiter. Eine
                 verknüpfte Fraktion zählt den Einsatz für ihren Bedrohungs-Score und ihre Aktualität, sobald er
                 läuft oder vorbei ist, ein geplanter noch nicht. Die Druckansicht gibt das Ganze als Einsatzbericht
                 aus; leere Abschnitte fallen weg.</p>
-                <p>Schnell geht es über den Plus-Knopf in der Kopfzeile, Reiter <em>Einsatz</em>: Titel, Typ,
-                Zeit, Fraktion. Läuft der Einsatz noch, landest du gleich im Einsatztagebuch.</p>
+                <p>Schnell geht es über <em>Schnellerfassung</em> in der Fußzeile, Reiter <em>Einsatz</em>: Titel,
+                Zeit, Art und Fraktion. Läuft der Einsatz noch, landest du gleich im Einsatztagebuch.</p>
                 <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du auf ein Feld,
                 änderst es und verlässt es wieder; gespeichert ist sofort. <em>Strg+Enter</em> speichert ebenso,
                 <em>Esc</em> verwirft. Leere Felder stehen als <em>+ hinzufügen</em> da. Hat ein Kollege dasselbe
@@ -95,7 +99,7 @@ internal static class InvestigationChapter
                 Steps:
                 [
                     new Step("AddCircle", "Operation anlegen",
-                        "Operationen → Neu. Titel, Ort und geplante Zeit reichen für den Anfang."),
+                        "Unter Operationen auf Neue Operation. Titel, Ort und geplante Zeit reichen für den Anfang."),
                     new Step("Group", "Agenten zuteilen",
                         "Nur zugeteilte Agenten erscheinen später im Bericht als beteiligt."),
                     new Step("Hub", "Gruppierung und Personen verknüpfen",
@@ -119,12 +123,12 @@ internal static class InvestigationChapter
                 <strong>Gefahr im Verzug</strong>: dann ist eine Begründung Pflicht, und die Führung wird sofort
                 benachrichtigt. Ein Alarm ohne echten Anlass schadet allen, denn er soll ernst genommen werden.</p>
                 <p>Jeder Gerufene bekommt eine Glocke, die sich nicht stummschalten lässt, und einen Ping im
-                Discord. Oben auf jeder Seite steht ein roter Balken, bis du antwortest: <em>Komme</em> oder
-                <em>Komme nicht</em>. Die Antwort lässt sich ändern, solange der Alarm läuft. Auf der Alarmseite
+                Discord. Oben auf jeder Seite steht ein Balken mit <em>Komme</em> und <em>Komme nicht</em>, bis du
+                antwortest. Auf der Alarmseite heißen die Knöpfe <em>Ich komme</em> und <em>Ich komme nicht</em>. Die Antwort lässt sich ändern, solange der Alarm läuft. Auf der Alarmseite
                 sehen alle live, wer kommt, wer absagt und wer noch offen ist.</p>
-                <p>Wer den Alarm ausgelöst hat, kann die Offenen <strong>einmal</strong> mit <em>Offene
-                nachpingen</em> erneut rufen. Wie lange der Alarm läuft, bestimmst du beim Auslösen im Feld
-                <em>Dauer (Minuten)</em> oder mit <em>dauer</em> bei <code>/alarm</code> im Discord, von 1 bis 120
+                <p>Wer den Alarm ausgelöst hat, kann die Offenen <strong>einmal</strong> mit <em>Offene nochmal
+                rufen</em> erneut rufen. Wie lange der Alarm läuft, bestimmst du beim Auslösen im Feld
+                <em>Dauer in Minuten</em> oder mit <em>dauer</em> bei <code>/alarm</code> im Discord, von 1 bis 120
                 Minuten. Lässt du es leer, gilt die Vorgabe, die ein Admin in den Einstellungen festlegt; ohne eine
                 solche Vorgabe sind es 30 Minuten. Danach schließt sich der Alarm selbst; der Auslöser oder die
                 Führung kann ihn vorher mit <em>Beenden</em> schließen.</p>
@@ -146,11 +150,11 @@ internal static class InvestigationChapter
                 Steps:
                 [
                     new Step("NotificationsActive", "Alarm auslösen",
-                        "Einsatzalarme → Alarm auslösen. Lage, Ort, Ziel und Dauer angeben, bei Gefahr im Verzug die Begründung."),
+                        "Unter Einsatzalarme auf Alarm auslösen. Lage, Ort, Ziel und Dauer angeben, bei Gefahr im Verzug die Begründung."),
                     new Step("Event", "Ping senden",
-                        "Einsatzalarme → Ping senden. Worum es geht, Datum, Uhrzeit, Ort und Ziel angeben."),
+                        "Unter Einsatzalarme bei Mehr auf Ping senden. Worum es geht, Datum, Uhrzeit, Ort und Ziel angeben."),
                     new Step("CheckCircle", "Antworten",
-                        "Im roten Balken oder auf der Alarmseite Komme oder Komme nicht wählen."),
+                        "Im Balken oben Komme oder Komme nicht wählen, auf der Alarmseite Ich komme oder Ich komme nicht."),
                     new Step("Radar", "In eine Operation überführen",
                         "Nach dem Ende eine Operation anlegen oder den Alarm an eine bestehende hängen."),
                 ]),
@@ -160,10 +164,12 @@ internal static class InvestigationChapter
                 """
                 <p>Eine <strong>Taskforce</strong> ist eine Mannschaft für eine bestimmte Aufgabe. Sie wird
                 beantragt und muss von der Führung <strong>genehmigt</strong> werden - der Status geht von
-                <em>Beantragt</em> zu <em>Aktiv</em>, <em>Abgelehnt</em> oder <em>Aufgelöst</em>.</p>
+                <em>Beantragt</em> zu <em>Genehmigt</em>, <em>Abgelehnt</em> oder <em>Aufgelöst</em>.</p>
                 <p>Sie hat einen eigenen <strong>Chat</strong>, in dem nur die zugeteilten Agenten schreiben.
-                Und sie ist die einzige Akte, die andere Agenten <em>ausschließt</em>: Wer nicht zugeteilt
-                ist, sieht die Taskforce gar nicht - weder in der Liste noch in der Suche.</p>
+                Und sie <em>schließt andere aus</em>: Wer weder zugeteilt ist noch zur Führung oder Aufsicht gehört,
+                sieht die Taskforce gar nicht, weder in der Liste noch in der Suche. Eine eigene Nachricht änderst
+                du über die drei Punkte mit <em>Bearbeiten</em>. Danach steht <em>bearbeitet</em> daran, und die
+                Führung kann frühere Fassungen ansehen.</p>
                 <p>Was im Chat neu ist, siehst du, ohne hineinzuschauen: In der Liste steht neben jeder deiner
                 Taskforces, wie viele <strong>Nachrichten anderer</strong> du noch nicht gelesen hast, und in der
                 Akte trägt der Abschnitt <em>Chat</em> dieselbe Zahl. Öffnest du den Chat, trennt eine Linie
@@ -174,12 +180,12 @@ internal static class InvestigationChapter
                 überbehördliche Taskforce ist die Form, in der mit LSPD, DoJ oder LSMD zusammengearbeitet
                 wird. Dort trägst du ein, welche <strong>Behörden beteiligt</strong> sind; das ändern nur die Führung
                 und die Leitung der Taskforce. Partnerkonten sehen die Taskforce nur, wenn sie ihnen freigegeben ist
-                oder ihre Einheitsleitung alles sieht, und die Agentenliste bleibt intern. Im Tab
+                oder ihre Einheitsleitung alles sieht, und die Agentenliste bleibt intern. Im Abschnitt
                 <em>Ermittlungen</em> liegen die gemeinsamen Ermittlungsakten; eine Taskforce mit offenen Ermittlungen
                 lässt sich nicht löschen.</p>
-                <p>Wer in einer Taskforce die <strong>Einsatzleitung</strong> hat, kennt die Seite nicht: Sie
-                kennt nur Dienstgrade und Zuteilungen. Schreib die Leitung deshalb in die Beschreibung der
-                Taskforce.</p>
+                <p>Wer die <strong>Leitung</strong> hat, zeigt die Rolle im Abschnitt <em>Agenten</em>:
+                <em>Chefermittler</em>, <em>ID-Lead</em> oder <em>HRT-Lead</em>, sonst <em>Mitglied</em>. Gesetzt
+                wird sie dort beim jeweiligen Agenten.</p>
                 """,
                 NavKey: "taskforces"),
 
@@ -200,8 +206,9 @@ internal static class InvestigationChapter
                 "Das Protokoll einer Vernehmung oder Maßnahme.",
                 """
                 <p>Ein <strong>Dok</strong> ist das Protokoll einer Maßnahme an einer Person: Vernehmung,
-                Zugriff, Befragung. Es steht im Abschnitt <em>Doks</em> ihrer Akte und hält fest, was
-                geschehen ist und wie es ausging.</p>
+                Zugriff, Befragung. Es steht im Abschnitt <em>Doks</em> ihrer Akte und hält fest, was geschehen ist
+                und wie es ausging. Jedes Dok hat eine eigene Seite mit eigener Adresse, dort bearbeitest und
+                löschst du es auch.</p>
                 <p>Der <strong>Ausgang</strong> kennt vier Werte: <em>Läuft noch</em>, <em>Offiziell
                 entlassen</em>, <em>Amnestie-Spritze</em> und <em>Erschossen</em>. Er ist keine Formalie - er
                 entscheidet mit darüber, wie schwer die Person im Bedrohungs-Score wiegt.</p>
@@ -245,27 +252,29 @@ internal static class InvestigationChapter
                 einer <strong>Taskforce</strong> und bekommt ein Aktenzeichen mit <em>ER</em>. Daneben stehen das
                 Aktenzeichen der SID und der 5Net-Eintrag, der Status (<em>Ermittlung</em>, <em>Anklage erhoben</em>,
                 <em>Hauptverhandlung</em>, <em>Eingestellt</em>, <em>Abgeschlossen</em>) und der Anklage-Vermerk.</p>
-                <p>Die Akte hat feste Tabs: <em>Tatvorwurf</em> (Paragrafen aus dem Gesetzbuch mit Prüfung),
-                <em>Tathergang</em>, <em>Personen</em> (Zeugen und Beschuldigte mit Status), <em>Beweismittel</em>
-                (laufend nummeriert, mit Bildern), <em>Vernehmungen</em> (Frage und Antwort), <em>Aufgaben</em>, <em>Notizen</em>,
-                <em>Anordnungen</em>, <em>Beteiligte</em> und <em>Verlauf</em>.</p>
+                <p>Die Akte hat feste Abschnitte in der Liste links: <em>Deckblatt</em>, <em>Tatvorwurf</em> (Paragrafen aus dem Gesetzbuch mit Prüfung),
+                <em>Tathergang</em>, <em>Zeugen &amp; Beschuldigte</em> (mit Status), <em>Beweismittel</em>
+                (laufend nummeriert, mit Bildern), <em>Vernehmungen</em> (Frage und Antwort, bei mehr als vier
+                Fragen mit Nummern zum Springen), <em>To-Do</em>, <em>Notizen</em>, <em>Anordnungen</em>,
+                <em>Verknüpfungen</em>, <em>Beteiligte &amp; Zugriff</em> und <em>Verlauf</em>.</p>
                 <p>Soll jemand in eine Fraktion <strong>eingeschleust</strong> werden, legst du die Akte mit der Art
-                <em>Infiltration</em> an. Sie ist dieselbe Akte mit denselben Tabs und Rechten, steht aber auf der Liste im
-                eigenen Tab <em>Infiltrationen</em>. Die Art lässt sich auf dem Deckblatt jederzeit ändern.</p>
+                <em>Infiltration</em> an. Sie ist dieselbe Akte mit denselben Abschnitten und Rechten, steht aber in
+                der Liste unter <em>Infiltrationen</em>. Die Art lässt sich unter <em>Bearbeiten</em> jederzeit
+                ändern.</p>
                 <p><strong>Sehen darf sie nur, wer eingetragen ist.</strong> Dazu kommen die Leitung der Taskforce und die
-                Führung (beide bearbeiten alles) sowie die Aufsicht (liest). Wer eingetragen ist, bekommt je Tab
+                Führung (beide bearbeiten alles) sowie die Aufsicht (liest). Wer eingetragen ist, bekommt je Bereich
                 <em>Keine</em>, <em>Lesen</em> oder <em>Bearbeiten</em>. Ohne eigene Einstellung gilt die Vorgabe der
                 Rolle oder der Partner-Einheit; die Ermittlungsleitung kann sie je Beteiligtem überschreiben. Einzelne
-                Einträge lassen sich zusätzlich auf bestimmte Beteiligte beschränken. Den <em>Verlauf</em> sieht nur, wer
-                alle Tabs lesen darf. Eine Person, deren Personenakte du nicht lesen darfst, fehlt für dich auch in der
+                Einträge lassen sich zusätzlich auf bestimmte Beteiligte beschränken. Den <em>Verlauf</em> sieht
+                nur, wer alle Bereiche lesen darf. Eine Person, deren Personenakte du nicht lesen darfst, fehlt für dich auch in der
                 Ermittlung, samt ihren Vernehmungen.</p>
                 <p>Anlegen dürfen Agenten der Taskforce und Partner-Einheiten mit Anlegerecht (bei der DoJ die SID), wenn
                 ihre Behörde an der Taskforce beteiligt ist. Agenten legen eine Ermittlung auch ohne Taskforce an, unter
                 <em>Ermittlungen</em> mit <em>Keine Taskforce</em>. Eine solche Akte bleibt beim FIB: Partner lassen sich
                 erst beteiligen, wenn die Führung sie an eine überbehördliche Taskforce hängt. Die Leitung einer Einheit sieht und bearbeitet, wenn die
                 Einheit es erlaubt, alle Ermittlungen der Taskforces, an denen ihre Behörde beteiligt ist; löschen und die
-                Ermittlungsleitung vergeben kann sie nicht. Eine bisherige
-                Excel-Akte lässt sich unter <em>Import</em> mit Vorschau übernehmen.</p>
+                Ermittlungsleitung vergeben kann sie nicht. Eine bisherige Excel-Akte lässt sich in der Liste unter
+                <em>Mehr</em> mit <em>Aus Excel übernehmen</em> mit Vorschau übernehmen.</p>
                 <p>Die Akte und jeder Eintrag (Tatvorwurf, Person, Beweismittel, Vernehmung, Aufgabe, Notiz) lassen sich
                 per <strong>@</strong> in Texten erwähnen, in der Akte selbst genauso wie in Dokumenten oder den Notizen anderer Akten.
                 Ein Klick springt direkt zum Eintrag. Unter <em>Verknüpfungen</em> hängst du Personen, Fraktionen,
@@ -280,9 +289,9 @@ internal static class InvestigationChapter
                     new Step("Groups", "Taskforce vorbereiten",
                         "Geltungsbereich „Überbehördlich“ und die beteiligten Behörden eintragen."),
                     new Step("NoteAdd", "Ermittlung anlegen",
-                        "Im Tab „Ermittlungen“ der Taskforce, unter „Ermittlungen“ auch ohne Taskforce oder per Excel-Import."),
+                        "Im Abschnitt „Ermittlungen“ der Taskforce mit Neue Ermittlung, unter „Ermittlungen“ auch ohne Taskforce oder per Excel-Import."),
                     new Step("ManageAccounts", "Beteiligte eintragen",
-                        "Agenten, Partnerkonten und Einheiten mit Rolle und Rechten je Tab."),
+                        "Agenten, Partnerkonten und Einheiten mit Rolle und Rechten je Bereich."),
                 ]),
 
             new Article("art-anordnungen", "anordnungen", "Anordnungen",
@@ -313,7 +322,7 @@ internal static class InvestigationChapter
                 Modul <em>Anordnungs-Prüfung</em> bei den Einstellungen des öffentlichen Bereichs ein.</p>
                 <p>Wer eine Anordnung sieht, entscheidet die Personenakte: Sie ist nie weiter sichtbar als die Person
                 und, falls angegeben, der Vorgang, um die es geht. Hängt sie an einer <em>Ermittlung</em>, sieht sie
-                nur, wer dort den Tab <em>Anordnungen</em> lesen darf, auch intern. Andere Anordnungen sehen
+                nur, wer dort den Bereich <em>Anordnungen</em> lesen darf, auch intern. Andere Anordnungen sehen
                 Partnerbehörden nicht.</p>
                 <p>Eine Anordnung an einer Ermittlung unterzeichnet die Führung <strong>oder</strong> der dort
                 eingetragene <strong>Staatsanwalt</strong> der DoJ; einer reicht. Auf dem Papier steht dann seine
@@ -355,6 +364,9 @@ internal static class InvestigationChapter
                 Gegenstände, wählst du stattdessen <em>Ersetzen</em> oder <em>Dazuzählen</em>. <em>Gelesen als</em> unter
                 einem Namen heißt, dass der Gegenstand im Bild anders heißt als im Katalog. Gespeichert wird der
                 Screenshot nicht, und gebucht ist erst, wenn du den Eintrag speicherst.</p>
+                <p>Die Kammer öffnet als Raum mit einem Regal je Kategorie, ein Klick auf einen Gegenstand zeigt
+                Bestand, Herkunft und die letzten Bewegungen. Mit <em>Als Liste</em> bekommst du die Liste. Die
+                Buchungen selbst stehen links unter <em>Ein- und Auslagerungen</em>.</p>
                 <p>Der Bestand ergibt sich aus den Buchungen, er lässt sich nicht direkt setzen. Soll ein
                 Posten auf null, geschieht das über eine Herausnahme - und wenn der Bestand rechnerisch negativ
                 würde, gleicht eine Korrektur-Einlagerung vorher aus.</p>
@@ -370,7 +382,9 @@ internal static class InvestigationChapter
                 "Verbindungen als Netz statt als Liste.",
                 """
                 <p>Der <strong>Beziehungsgraph</strong> zeichnet Akten als Punkte und ihre Verbindungen als
-                Linien. Du kannst ihn von jeder Akte aus öffnen und Schritt für Schritt erweitern.</p>
+                Linien. Du findest ihn unter <em>Analyse</em> und von Personen- und Organisationsakten aus mit
+                <em>Im Beziehungsgraph anzeigen</em>. Links wählst du zwischen <em>Ganzes Netz</em> und <em>Umfeld
+                einer Akte</em>, unten führt <em>Weg finden</em> von einer Akte zur anderen.</p>
                 <p>Er zeigt drei Sorten Verbindung zusammen: <strong>Mitgliedschaften</strong> (Person in
                 Fraktion, Partei, Personengruppe), <strong>Beziehungen zwischen Personen</strong> und die
                 <strong>Verknüpfungen</strong>, die jemand von Hand gesetzt hat.</p>
@@ -393,11 +407,10 @@ internal static class InvestigationChapter
                 75.</p>
                 <p>Aus dem Score wird die <strong>Gefährdungsstufe</strong>: bis 24 niedrig, bis 49 mittel,
                 bis 74 hoch, ab 75 kritisch.</p>
-                <p>Neben der Stufe steht in den Listen, im Lagezentrum und bei deinen beobachteten Akten eine
-                kleine <strong>Verlaufskurve</strong> der letzten Bewertungen. Sie beantwortet, was die nackte
-                Zahl offenlässt: bewegt sich der Wert - und wohin? Fahre mit der Maus darüber, dann nennt sie
-                dir Anfang, Ende und die Differenz. Wurde ein Score erst einmal berechnet, gibt es noch keinen
-                Verlauf; dann steht dort ein Strich.</p>
+                <p>Auf dem <em>Dashboard</em>, bei deinen beobachteten Akten und in der Akte im Abschnitt
+                <em>Gefährdung</em> siehst du auch, wie sich der Wert über die letzten Bewertungen bewegt. Das
+                beantwortet, was die nackte Zahl offenlässt: steigt er oder sinkt er? Wurde ein Score erst einmal
+                berechnet, gibt es noch keinen Verlauf.</p>
                 <p>Fraktionen, deren Score über einer Schwelle liegt (anfangs 90, die Führung stellt sie unter
                 <em>Einstellungen</em> ein), stehen zusätzlich auf einer <strong>Liste im eigenen
                 Discord-Kanal</strong>, die höchste zuerst. Das ist eine einzige Nachricht, die sich selbst
@@ -421,8 +434,8 @@ internal static class InvestigationChapter
                 <p>Eine eigene Sorte sind <strong>mögliche Dubletten</strong>: zwei Personenakten mit gleichem
                 oder gleich klingendem Namen, einem vertippten Namen oder Alias oder derselben Telefonnummer. Der
                 Hinweis nennt den Grund. Die Führung führt die beiden mit <em>Zusammenführen</em> gleich dort zu einer
-                Akte zusammen. Sind es zwei verschiedene Menschen, blendest du den Hinweis mit <em>Nicht dieselbe
-                Person - ignorieren</em> aus; er kommt dann nicht wieder.</p>
+                Akte zusammen. Sind es zwei verschiedene Menschen, blendest du den Hinweis mit <em>Ignorieren</em>
+                aus; er kommt dann nicht wieder.</p>
                 <p>Bei einem Hinweis, der eine Verbindung zwischen zwei Akten vorschlägt, legst du sie mit
                 <em>Verknüpfen</em> direkt an. Jeden anderen Hinweis kannst du ignorieren, wenn er nicht
                 weiterhilft.</p>
@@ -443,7 +456,7 @@ internal static class InvestigationChapter
                 <p>Jedes Dokument trägt eine <strong>Freigabestufe</strong>. Sie entscheidet, wer es lesen darf -
                 Verknüpfungen und Suche richten sich danach. Dasselbe gilt für hochgeladene Dateien.</p>
                 <p>Die <strong>Dienstverordnung</strong> liegt nicht hier, sondern auf ihrer eigenen Seite
-                <em>Dienstverordnung</em> im Menü <em>Wissen</em>. Nur dort steht ihr geltender Wortlaut.</p>
+                <em>Dienstverordnung</em> unter <em>Hilfe</em> in der Fußzeile. Nur dort steht ihr geltender Wortlaut.</p>
                 <p>Ein Dokument aus <strong>Google Docs</strong> holst du mit <em>Aus Google Docs</em>: per
                 Freigabe-Link (in Google auf „Jeder mit dem Link“ stellen), über die <strong>Google-Anmeldung</strong>
                 oder als hochgeladene Datei (<em>Datei → Herunterladen → Webseite (.html, gezippt)</em>). Bei der
@@ -475,8 +488,8 @@ internal static class InvestigationChapter
                 Fraktionsakte, ohne dass du den Deep-Scan einschalten musst.</p>
                 <p>Zwei Kanäle siehst du unter Umständen nicht. Ein Kanal, der an eine <strong>Taskforce</strong>
                 gebunden ist, erscheint nur bei den ihr zugeteilten Agenten - so, wie die Taskforce selbst.
-                Und ein Kanal mit dem Schloss-Zeichen ist <strong>Verschlusssache</strong>: den sieht und
-                ändert nur die Führung.</p>
+                Und ein Kanal mit dem Vermerk <strong>Nur für die Führung</strong> wird nur von der Führung gesehen
+                und geändert.</p>
                 """,
                 RoleplayHtml:
                 """
@@ -494,8 +507,8 @@ internal static class InvestigationChapter
                         "Über Neuer Kanal: Frequenz, Bezeichnung und Bereich. Alles Weitere ist optional."),
                     new Step("Groups2", "Taskforce binden",
                         "Wählst du eine Taskforce, sehen den Kanal nur deren Agenten."),
-                    new Step("Lock", "Verschlusssache setzen",
-                        "Nur die Führung kann den Haken setzen - und nur sie sieht den Kanal danach."),
+                    new Step("Lock", "Nur für die Führung",
+                        "Nur die Führung kann den Schalter setzen, und nur sie sieht den Kanal danach."),
                 ]),
         ]);
 }

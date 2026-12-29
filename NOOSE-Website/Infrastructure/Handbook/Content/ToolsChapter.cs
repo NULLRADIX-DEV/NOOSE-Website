@@ -16,7 +16,8 @@ internal static class ToolsChapter
                 """
                 <p><strong>FIBI</strong> ist die KI der Behörde. Du kannst sie in normaler Sprache nach der
                 Aktenlage fragen - „Was wissen wir über die Vagos?“, „Welche Fahndungen laufen seit mehr als
-                vier Wochen?“ - und sie schlägt selbst in den Akten nach.</p>
+                vier Wochen?“ - und sie schlägt selbst in den Akten nach. Du fragst sie unten in der Fußzeile mit
+                <em>FIBI fragen</em> oder unter <em>Analyse</em> bei <em>FIBI</em>.</p>
                 <p>Zwei Regeln solltest du kennen:</p>
                 <ul>
                 <li><strong>FIBI sieht genau so viel wie du.</strong> Eine Akte, deren Freigabestufe du nicht
@@ -47,10 +48,10 @@ internal static class ToolsChapter
                 [
                     new Step("Chat", "Frage stellen",
                         "Ganze Sätze. Je konkreter die Frage, desto brauchbarer die Antwort."),
-                    new Step("ManageSearch", "Werkzeugspur ansehen",
-                        "Unter der Antwort steht, worin FIBI nachgeschlagen hat."),
+                    new Step("ManageSearch", "Schritte ansehen",
+                        "Unter der Antwort klappst du auf, worin FIBI nachgeschlagen hat."),
                     new Step("FactCheck", "Quellen prüfen",
-                        "Die Quellen-Chips führen direkt in die Akte. Nimm nichts ungeprüft in einen Bericht."),
+                        "Die Zeilen der gelesenen Akten führen direkt in die Akte. Nimm nichts ungeprüft in einen Bericht."),
                     new Step("TaskAlt", "Vorschlag ausführen",
                         "Prüf die Karte unter der Antwort. Erst Ausführen schreibt, Verwerfen schließt sie."),
                     new Step("DataUsage", "Aufs Kontingent achten",
@@ -63,17 +64,17 @@ internal static class ToolsChapter
                 <p>Jeder Agent hat ein wöchentliches <strong>Kontingent</strong> für FIBI. Jede Anfrage
                 verbraucht davon - lange Fragen und Antworten mehr als kurze. Ist es aufgebraucht, wartest du
                 bis zur nächsten Woche oder bittest die Führung um mehr.</p>
-                <p>Das Kontingent wird in Punkten gerechnet, nicht in Geld. Was die Behörde tatsächlich
+                <p>Das Kontingent wird in Token gerechnet, nicht in Geld. Deinen Stand siehst du unter <em>FIBI</em>
+                bei <em>Mein Kontingent</em>. Was die Behörde tatsächlich
                 bezahlt, sieht nur, wer die KI betreibt.</p>
                 <p>Zeitweise ist das Kontingent <strong>geschenkt</strong>: Dann antwortet FIBI über ein sehr
-                starkes Modell, und keine Frage zieht etwas ab. Der Chat sagt das oben neben deinem
-                Kontingent. Ein Rest Kontingent muss trotzdem da sein. Ist das Geschenk für den Monat
+                starkes Modell, und keine Frage zieht etwas ab. Der Chat sagt das beim Eingabefeld. Ein Rest Kontingent muss trotzdem da sein. Ist das Geschenk für den Monat
                 aufgebraucht, läuft FIBI wieder wie gewohnt und zählt normal.</p>
                 <p>Der praktische Rat: Stell eine gute Frage statt fünf ungefährer. Und wenn du nur wissen
                 willst, ob es eine Akte gibt - dafür ist die Suche schneller und kostet nichts.</p>
-                <p>Ungewöhnliche Nutzung fällt auf: Die Führung sieht sie unter <em>Einstellungen</em> im
-                Abschnitt <em>Kontingente</em>, und was in einer Woche neu auffällt, meldet sich von selbst in
-                ihrer <em>Glocke</em>.</p>
+                <p>Ungewöhnliche Nutzung fällt auf: Die Führung sieht sie unter <em>Einstellungen</em> im Bereich
+                <em>FIBI</em> bei <em>Kontingente</em>, und was in einer Woche neu auffällt, meldet sich von selbst
+                oben unter <em>Meldungen</em>.</p>
                 """),
 
             new Article("art-statistik", "statistik", "Statistik",
@@ -85,7 +86,8 @@ internal static class ToolsChapter
                 <p>Alle Auswertungen sind <strong>rechtegefiltert</strong> - du siehst nur Zahlen über Akten,
                 die du auch öffnen dürftest. Zwei Agenten können dieselbe Auswertung mit unterschiedlichen
                 Zahlen sehen; das ist kein Fehler.</p>
-                <p>Jede Auswertung lässt sich als Tabelle herunterladen oder drucken.</p>
+                <p>Links wählst du das Thema und den Zeitraum. Unter <em>Mehr</em> druckst du die Statistik oder
+                lädst Tabellen als CSV herunter.</p>
                 """,
                 NavKey: "statistik"),
 
@@ -132,13 +134,14 @@ internal static class ToolsChapter
             new Article("art-nachweis", "nachweis", "Nachweis: Chronik und Protokolle",
                 "Wer hat wann was getan - und wer hat nachgesehen.",
                 """
-                <p>Unter <em>Nachweis</em> liegen drei verschiedene Blicke auf dasselbe:</p>
+                <p>Unter <em>Nachweis &amp; Gegenaufklärung</em> liegen links drei verschiedene Blicke auf
+                dasselbe:</p>
                 <ul>
                 <li>Die <strong>Chronik</strong> ist der Tagesverlauf der Behörde: was ist heute passiert,
                 über alle Akten hinweg.</li>
-                <li>Das <strong>Änderungsprotokoll</strong> zeigt die Änderungen an den Akten - mit altem und
+                <li>Das Änderungsprotokoll unter <strong>Änderungen</strong> zeigt die Änderungen an den Akten - mit altem und
                 neuem Wert, Zeitpunkt und Agent.</li>
-                <li>Das <strong>Zugriffsprotokoll</strong> zeigt, wer welche Akte geöffnet hat.</li>
+                <li>Das Zugriffsprotokoll unter <strong>Zugriffe</strong> zeigt, wer welche Akte geöffnet hat.</li>
                 </ul>
                 <p>Das ist keine Überwachung der Kollegen, sondern die Grundlage dafür, dass man einer Akte
                 überhaupt glauben kann. Jede Akte hat außerdem ihren eigenen <strong>Zeitstrahl</strong>, der
@@ -155,32 +158,33 @@ internal static class ToolsChapter
                 """
                 <p>Die <strong>Gegenaufklärung</strong> beobachtet das Verhalten innerhalb der Seite: wer
                 ungewöhnlich viel liest, wer nachts in Akten schaut, die ihn nichts angehen, wer kurz vor dem
-                Ausscheiden auffällig aktiv wird.</p>
+                Ausscheiden auffällig aktiv wird. Unter <em>Nachweis &amp; Gegenaufklärung</em> findest du links
+                <em>Lagebild</em>, <em>Agenten-Profil</em>, <em>Auffälligkeiten</em> und <em>Regeln</em>.</p>
                 <p>Was „auffällig“ heißt, ist nicht fest eingebaut, sondern ein <strong>Regel-Baukasten</strong>:
                 die Führung baut eigene Regeln aus Bedingungen - Aktionsart, Menge, Zeitraum, betroffener
                 Bereich. Innerhalb einer Kategorie gilt „oder“, zwischen Kategorien „und“.</p>
                 <p>Eine ausgelöste Regel ist ein <strong>Anlass zum Hinsehen</strong>, kein Vorwurf. Es gibt
                 harmlose Gründe für fast jedes Muster.</p>
                 <p>Niemand muss nachsehen, ob etwas anschlägt: Die Regeln <strong>melden sich selbst</strong>. Was
-                neu auffällt, kommt als Sammelmeldung in die <em>Glocke</em> der Führung. Sie nennt die Regel und
+                neu auffällt, kommt als Sammelmeldung bei der Führung oben unter <em>Meldungen</em> an. Sie nennt die Regel und
                 die Zahl, nie einen Namen - wen es betrifft, steht unter <em>Auffälligkeiten</em>, wo neue Funde
                 die Marke <em>Neu</em> tragen. Gemeldet wird nur, was passiert, seit eine Regel eingeschaltet
                 oder ihre Bedingungen zuletzt geändert wurden, und niemand bekommt eine Meldung über sich selbst.
                 Nur Funde zu anonymen Hinweisen gehen immer an alle, damit kein Hinweisgeber erkennbar wird.
                 Schlägt eine Regel zu oft an, schaltest du im Editor <em>Meldet sich in der Glocke</em> aus - dann
-                meldet sie sich bei niemandem mehr, bleibt aber im Cockpit sichtbar.</p>
+                meldet sie sich bei niemandem mehr, bleibt aber unter <em>Auffälligkeiten</em> sichtbar.</p>
                 """),
 
             new Article("art-gesetze", "gesetzbuch", "Die Gesetzbücher",
                 "Paragrafen nachschlagen - und wie sie nach außen kommen.",
                 """
-                <p>Unter <em>Gesetze</em> stehen die <strong>Gesetzbücher</strong>, nach denen die Behörde
-                arbeitet - zuerst als Karten, eine je Buch. Ein Klick auf ein Buch zeigt alle Paragrafen,
-                geordnet nach den Abschnitten des Buchs. Einen Paragrafen klappst du mit einem Klick auf und
-                liest ihn direkt dort; <em>Akte öffnen</em> bringt dich zu seiner eigenen Seite mit Verknüpfungen
-                und Druckansicht.</p>
+                <p>Unter <em>Gesetzbuch</em> (bei <em>Hilfe</em> in der Fußzeile) stehen die
+                <strong>Gesetzbücher</strong>, nach denen die Behörde arbeitet, als Regal mit einem Rücken je Buch.
+                Ein Klick schlägt das Buch beim Inhaltsverzeichnis auf, die Paragrafen sind nach den Abschnitten des
+                Buchs geordnet. Du blätterst mit den Pfeilen, den Pfeiltasten oder mit einem Wisch. <em>Mehr</em>
+                neben einem Paragrafen zeigt die verknüpften Akten und die Druckansicht und heftet ihn an.</p>
                 <p>Das Suchfeld oben durchsucht alle Bücher auf einmal, das Suchfeld im Buch nur dieses eine.
-                Ein Treffer öffnet das Buch und klappt den Paragrafen gleich auf.</p>
+                Ein Treffer schlägt das Buch gleich beim Paragrafen auf.</p>
                 <p>Die Führung legt Bücher und Paragrafen an. Der Gesetzestext ist ein formatierter Text:
                 Absätze, Aufzählungen und Hervorhebungen bleiben so stehen, wie du sie schreibst. Ein
                 gelöschter Paragraf landet im <em>Papierkorb</em> und lässt sich von dort zurückholen.</p>
@@ -197,7 +201,7 @@ internal static class ToolsChapter
                 """
                 <p>Fast jede Akte hat eine <strong>Druckansicht</strong>. Sie zeigt dieselben Inhalte ohne
                 Menü, ohne Knöpfe, auf eine Seite gebracht - und wird über die Druckfunktion des Browsers
-                ausgegeben, auch als PDF.</p>
+                ausgegeben, auch als PDF. In einer Akte findest du sie unter <em>Mehr</em> bei <em>Drucken</em>.</p>
                 <p>Die Druckansicht ist <strong>ebenfalls rechtegefiltert</strong>: was du auf dem Bildschirm
                 nicht siehst, steht auch nicht auf dem Ausdruck. Ein Ausdruck ist damit nie mehr als das, was
                 du ohnehin lesen durftest - aber er verlässt das Haus. Überleg dir, wer ihn danach in der Hand
@@ -267,13 +271,13 @@ internal static class ToolsChapter
             new Article("art-neuerungen", "neuerungen", "Neuerungen",
                 "Was sich zuletzt geändert hat - in Alltagssprache.",
                 """
-                <p>Unter <em>Neuerungen</em> steht, was an dieser Seite gemacht wurde, nach Updates
-                gegliedert. Das neueste Update steht aufgeklappt oben, ältere öffnest du mit einem Klick. Jede
-                Zeile ist ein Satz, sortiert nach <em>Neu</em>, <em>Verbessert</em> und <em>Behoben</em>.</p>
-                <p>Updates seit deinem letzten Besuch sind ebenfalls aufgeklappt und tragen den Hinweis
-                <em>noch nicht gelesen</em>.</p>
-                <p>Oben steht die Fassung, mit der du gerade arbeitest. Nenn sie, wenn du einen Fehler
-                meldest.</p>
+                <p>Unter <em>Neuerungen</em> steht, was an dieser Seite gemacht wurde, nach Updates gegliedert. Du
+                siehst das neueste Update, ältere wählst du links nach Datum oder unten mit <em>Älteres Update</em>.
+                Jede Zeile ist ein Satz, sortiert nach <em>Neu</em>, <em>Verbessert</em> und <em>Behoben</em>. Über
+                <em>Zeigen</em> und <em>Alle Bereiche</em> grenzt du ein.</p>
+                <p>Zeilen, die seit deinem letzten Besuch dazugekommen sind,
+                sind hervorgehoben, und die Seite sagt, wie viele es sind.</p>
+                <p>Unten steht die Fassung, mit der du gerade arbeitest. Nenn sie, wenn du einen Fehler meldest.</p>
                 <p>Ist seit deinem letzten Besuch etwas dazugekommen, öffnet sich beim ersten Aufruf danach
                 einmal ein kleines Fenster mit den neuen Zeilen. <em>Alle Neuerungen ansehen</em> bringt dich
                 hierher; schließt du es, ist es weg - bis zum nächsten Update.</p>
