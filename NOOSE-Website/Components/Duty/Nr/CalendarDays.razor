@@ -8,10 +8,10 @@
             {
                 <h2 class="klein">@(group.Key == Today ? "Heute, " : null)@group.Key.ToString("dddd, d. MMMM", German)</h2>
             }
-            <ul class="eintraege knapp lange-liste">
-                @{
-                    var lines = CalendarItemView.Ordered(group).ToList();
-                }
+            @{
+                var lines = CalendarItemView.Ordered(group).ToList();
+            }
+            <ul class="eintraege knapp lange-liste @(Wide ? "weit" : null)">
                 @for (var i = 0; i < lines.Count; i++)
                 {
                     var item = lines[i];
@@ -37,6 +37,9 @@
     [Parameter] public bool Headed { get; set; }
 
     [Parameter] public DateOnly? Today { get; set; }
+
+    // days stay aligned
+    private bool Wide => OverviewTopics.Wide(Items.Select(i => i.Span));
 
     private static RenderFragment Line(CalendarItemView item) => __builder =>
     {
