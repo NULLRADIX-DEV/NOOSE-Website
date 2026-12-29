@@ -423,6 +423,8 @@ html:has(.nr) .mud-snackbar .mud-snackbar-content-message { padding: 0; }
 html:has(.nr) .mud-snackbar:not(.noose-nachbild) { animation: auf var(--dur) var(--ease); }
 
 /* === App === */
+html:has(.nr):has(.nr.calm) :is(.mud-dialog, .mud-popover, .mud-snackbar, .mud-overlay),
+html:has(.nr):has(.nr.calm) :is(.mud-dialog, .mud-popover, .mud-snackbar, .mud-overlay) * { animation: none !important; transition: none !important; }
 /* the header script corrects the height */
 html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 @media (max-width: 75rem) { html:has(.nr) { --head: 8.375rem; } }

@@ -5,9 +5,13 @@
     var root = document.documentElement;
 
     function setLevel(next) {
-        var value = next === 'mittel' ? 'mittel' : 'krass';
+        var value = next === 'mittel' || next === 'aus' ? next : 'krass';
         root.setAttribute('data-fluid', value);
         try { localStorage.setItem(KEY, value); } catch (e) { /* ignore */ }
+    }
+
+    function still() {
+        return root.getAttribute('data-fluid') === 'aus';
     }
 
     function spring(k, c) {
@@ -176,7 +180,7 @@
     }
 
     function show(g) {
-        if (!g) { return; }
+        if (!g || still()) { return; }
         document.body.appendChild(g);
         setTimeout(function () { g.remove(); }, 180);
     }
@@ -226,7 +230,7 @@
         var text = el.textContent;
         var before = lastText.get(el);
         lastText.set(el, text);
-        if (before === text || !text.trim()) { return; }
+        if (before === text || !text.trim() || still()) { return; }
         var target = el.querySelector('.mud-badge');
         if (!target && el.classList.contains('mud-badge-root')) { return; }
         target = target || el;
@@ -262,6 +266,7 @@
         rings.set(el, now);
         // rises only
         if (!(now > before)) { return; }
+        if (still()) { return; }
         var svg = el.querySelector('button svg');
         if (!svg || !svg.animate) { return; }
         if (!swingFrames) {
@@ -295,7 +300,7 @@
             var r = snackRect(box, br, s);
             var old = snacks.get(s);
             snacks.set(s, r);
-            if (!flow || !old || !s.animate) { return; }
+            if (!flow || !old || !s.animate || still()) { return; }
             var dy = old.top - r.top;
             if (Math.abs(dy) < 1) { return; }
             if (!snackEase) {
@@ -313,6 +318,7 @@
         if (s.isConnected) { return; }
         var rect = snacks.get(s);
         snacks.delete(s);
+        if (still()) { return; }
         if (!rect || rect.width < 1 || rect.height < 1) { return; }
         var g = build(s, rect);
         if (!g || !g.animate) { return; }

@@ -114,7 +114,8 @@
         var level = _fluid;
         try
         {
-            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Krass ? "krass" : "mittel");
+            var name = level switch { FluidLevel.Aus => "aus", FluidLevel.Mittel => "mittel", _ => "krass" };
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", name);
             _fluidSent = level;
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
