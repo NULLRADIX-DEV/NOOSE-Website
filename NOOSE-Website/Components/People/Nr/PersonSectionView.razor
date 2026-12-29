@@ -32,7 +32,7 @@
         <PersonDocsSection Link="Link" Person="Person" User="User" DokId="@DokId" Changed="Changed" Notices="Notices" />
         break;
     case "verknuepfungen":
-        <PersonLinksSection Link="Link" Person="Person" User="User" IsPartner="IsPartner" Notices="Notices" />
+        <PersonLinksSection Link="Link" Person="Person" User="User" IsPartner="IsPartner" Changed="TiesChanged" Notices="Notices" />
         break;
     case "zugehoerigkeit":
         <PersonAffiliationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" />
@@ -141,4 +141,6 @@
     private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
 
     private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
+
+    private Task TiesChanged() => ListChanged?.Invoke("ties") ?? Task.CompletedTask;
 }

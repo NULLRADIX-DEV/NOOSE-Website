@@ -38,7 +38,7 @@
         <OperationAgentsSection Link="Link" OperationId="@Operation.Id" User="User" Notices="Notices" />
         break;
     case "beziehungen":
-        <OperationInvolvedSection Link="Link" OperationId="@Operation.Id" User="User" Notices="Notices" />
+        <OperationInvolvedSection Link="Link" OperationId="@Operation.Id" User="User" Changed="TiesChanged" Notices="Notices" />
         break;
     case "beweisprotokolle":
         <OperationEvidenceSection Link="Link" OperationId="@Operation.Id" User="User" IsArchived="Operation.IsArchived"
@@ -96,4 +96,6 @@
     private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
 
     private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
+
+    private Task TiesChanged() => ListChanged?.Invoke("ties") ?? Task.CompletedTask;
 }

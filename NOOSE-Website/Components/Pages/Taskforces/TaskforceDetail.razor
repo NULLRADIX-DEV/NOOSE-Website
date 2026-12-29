@@ -300,7 +300,7 @@ else
                 break;
             case TaskforceSections.Relations:
                 <RecordLinkedSection Link="link" EntityType="@nameof(Taskforce)" EntityId="@id" User="_user" AllowedTypes="OrgTypes"
-                                     LabelPlaceholder="z. B. Zielperson, Zeuge, beteiligte Bande" AddWord="Verknüpfung hinzufügen"
+                                     LabelPlaceholder="z. B. Zielperson, Zeuge, beteiligte Bande" AddWord="Verknüpfung hinzufügen" Changed="@(() => ListChangedAsync("links"))"
                                      Empty="Noch keine Verknüpfungen. Agenten werden unter Agenten zugeteilt." Notices="@Notices(head)" />
                 break;
             default:
@@ -661,6 +661,7 @@ else
             "notes" => _data.Comments,
             "followups" => _data.Followups,
             "sources" => _data.Sources,
+            "links" => _data.Links,
             _ => null,
         };
         if (loaded is null || _taskforce is not { } record)

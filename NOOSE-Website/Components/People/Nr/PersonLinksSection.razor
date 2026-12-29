@@ -24,7 +24,7 @@
                               CountChanged="@(n => _fileLinks = n)" />
     @if (!IsPartner)
     {
-        <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" Linked="LoadAsync" />
+        <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" Linked="ReloadAsync" />
     }
     @if (_mayWrite)
     {
@@ -47,6 +47,9 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     [Parameter] public bool IsPartner { get; set; }
+
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
@@ -83,6 +86,12 @@
         _derived = await PersonService.GetDerivedRelationsAsync(Person.Id, scope);
         Build();
         _load = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     private void Build()
@@ -149,7 +158,7 @@
         {
             await RelationService.CreateAsync(Person.Id, input.TargetPersonId, input.Type, input.Note, User);
             Snackbar.Add("Beziehung gespeichert.", Severity.Success);
-            await LoadAsync();
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -161,7 +170,7 @@
     {
         if (await RelationEditDialog.ShowAsync(DialogService, relation.RelationId, relation.OtherPersonName, relation.Type, relation.Note))
         {
-            await LoadAsync();
+            await ReloadAsync();
         }
     }
 
@@ -178,7 +187,7 @@
         {
             await LinkService.CreateAsync(nameof(Person), Person.Id, input.TargetType, input.TargetId, input.Label, User);
             Snackbar.Add("Verknüpfung gespeichert.", Severity.Success);
-            await LoadAsync();
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -197,7 +206,7 @@
         {
             await RelationService.RemoveAsync(relation.RelationId, User);
             Snackbar.Add("Beziehung gelöscht.", Severity.Success);
-            await LoadAsync();
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -216,7 +225,7 @@
         {
             await LinkService.RemoveAsync(link.LinkId, User);
             Snackbar.Add("Verknüpfung gelöscht.", Severity.Success);
-            await LoadAsync();
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
