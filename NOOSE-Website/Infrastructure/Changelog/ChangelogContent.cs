@@ -1301,6 +1301,13 @@ public static class ChangelogContent
             Besser("3.3.32-lesen", "Die Dienstverordnung liest du in einem Zug von oben bis unten. Dokumente haben mehr Platz für den Text.",
                 "Bedienung"),
             Besser("3.3.33-dollar", "Beträge haben das Dollarzeichen jetzt vorn, zum Beispiel $1.250.", "Bedienung"),
+            Neu("3.3.34-nachrichten-aendern", "Eigene Nachrichten kannst du jetzt in jeder Unterhaltung ändern. Sie tragen dann bearbeitet, "
+                + "und wer mit der Unterhaltung arbeitet, kann die frühere Fassung lesen.",
+                "Bedienung"),
+            Besser("3.3.35-beziehungsgraph", "Der Beziehungsgraph ordnet sich wieder wie früher an, und Namen liegen nicht mehr übereinander.",
+                "Analyse"),
+            Neu("3.3.36-drehen", "Bestände und Asservate siehst du jetzt als 3D-Modelle, die du drehen kannst.", "Akten"),
+            Besser("3.3.37-handbuch", "Das Handbuch ist neu geschrieben und passt wieder zur Seite.", "Bedienung"),
         ]),
     ];
 }
