@@ -21,7 +21,7 @@ public enum WarrantState
     Cancelled = 4,
 }
 
-/// <summary>Display labels and chip colours per warrant state.</summary>
+/// <summary>Display labels per warrant state.</summary>
 public static class WarrantStateDisplay
 {
     public static string Name(WarrantState state) => state switch

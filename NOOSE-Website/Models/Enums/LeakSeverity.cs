@@ -10,7 +10,7 @@ public enum LeakSeverity
     Critical = 4,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class LeakSeverityDisplay
 {
     public static string Name(LeakSeverity severity) => severity switch

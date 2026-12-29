@@ -12,7 +12,7 @@ public enum FinancingStatus
     Withdrawn = 4,
 }
 
-/// <summary>Display labels, icons and chip colours per funding-request stage.</summary>
+/// <summary>Display labels and icons per funding-request stage.</summary>
 public static class FinancingStatusDisplay
 {
     public static string Name(FinancingStatus status) => status switch

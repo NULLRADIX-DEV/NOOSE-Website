@@ -13,7 +13,7 @@ public enum AbductionOutcome
     RansomPaid = 5,
 }
 
-/// <summary>Display labels, icons and chip colors.</summary>
+/// <summary>Display labels and icons.</summary>
 public static class AbductionOutcomeDisplay
 {
     public static string Name(AbductionOutcome outcome) => outcome switch

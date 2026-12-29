@@ -10,7 +10,7 @@ public enum EvaluationGrade
     Insufficient = 5,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class EvaluationGradeDisplay
 {
     /// <summary>Every grade, best first.</summary>

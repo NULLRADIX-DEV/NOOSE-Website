@@ -12,7 +12,7 @@ public enum FoodRequestStatus
     Withdrawn = 4,
 }
 
-/// <summary>Display labels, icons and chip colours per food-request stage.</summary>
+/// <summary>Display labels and icons per food-request stage.</summary>
 public static class FoodRequestStatusDisplay
 {
     public static string Name(FoodRequestStatus status) => status switch

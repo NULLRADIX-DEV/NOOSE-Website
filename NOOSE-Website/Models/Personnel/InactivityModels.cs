@@ -66,7 +66,7 @@ public sealed record InactivityRow(
 public sealed record InactivityRadar(InactivityThresholds Thresholds, IReadOnlyList<InactivityRow> Rows,
     DateTime? VisitsCountedFrom);
 
-/// <summary>Display labels and chip colours.</summary>
+/// <summary>Display labels.</summary>
 public static class InactivityDisplay
 {
     public static string Tier(InactivityTier tier) => tier switch

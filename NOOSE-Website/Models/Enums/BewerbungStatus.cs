@@ -12,7 +12,7 @@ public enum BewerbungStatus
     Geschlossen = 6,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class BewerbungStatusDisplay
 {
     public static string Name(BewerbungStatus status) => status switch

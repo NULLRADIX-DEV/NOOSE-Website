@@ -10,7 +10,7 @@ public enum KassenBuchungArt
     Korrektur = 2,
 }
 
-/// <summary>Display labels, icons, chip colors and the arithmetic sign per booking kind.</summary>
+/// <summary>Display labels, icons and the arithmetic sign per booking kind.</summary>
 public static class KassenBuchungArtDisplay
 {
     public static string Name(KassenBuchungArt kind) => kind switch

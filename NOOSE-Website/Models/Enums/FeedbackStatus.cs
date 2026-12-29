@@ -19,7 +19,7 @@ public enum FeedbackStatus
     Deferred = 5,
 }
 
-/// <summary>Display labels, icons and chip colours per feedback stage.</summary>
+/// <summary>Display labels and icons per feedback stage.</summary>
 public static class FeedbackStatusDisplay
 {
     public static string Name(FeedbackStatus status) => status switch

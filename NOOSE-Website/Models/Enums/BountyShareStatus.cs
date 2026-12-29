@@ -16,7 +16,7 @@ public enum BountyShareStatus
     Zurueckgezogen = 4,
 }
 
-/// <summary>Display labels and chip colours per share state.</summary>
+/// <summary>Display labels per share state.</summary>
 public static class BountyShareStatusDisplay
 {
     public static string Name(BountyShareStatus status) => status switch

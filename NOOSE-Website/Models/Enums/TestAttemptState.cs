@@ -9,7 +9,7 @@ public enum TestAttemptState
     Submitted = 3,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class TestAttemptStateDisplay
 {
     public static string Name(TestAttemptState state) => state switch

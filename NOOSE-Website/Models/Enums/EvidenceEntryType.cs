@@ -9,7 +9,7 @@ public enum EvidenceEntryType
     Withdrawal = 1,
 }
 
-/// <summary>Display labels, icons and chip colors.</summary>
+/// <summary>Display labels and icons.</summary>
 public static class EvidenceEntryTypeDisplay
 {
     public static string Name(EvidenceEntryType type) => type switch

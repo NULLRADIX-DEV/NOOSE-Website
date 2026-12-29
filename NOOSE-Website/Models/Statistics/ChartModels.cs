@@ -40,9 +40,6 @@ public record ChartDay(DateOnly Day, int Count);
 /// <summary>A directed weighted edge for a Sankey flow.</summary>
 public record ChartFlow(string From, string To, int Weight);
 
-/// <summary>A ranked row with an optional drill-down target.</summary>
-public record ChartRank(string Name, string? Caption, double Value, string? Href);
-
 /// <summary>A single point for a correlation scatter.</summary>
 public record ChartPoint(double X, double Y, string Label, string? Href);
 

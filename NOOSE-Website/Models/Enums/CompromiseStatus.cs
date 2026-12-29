@@ -7,7 +7,7 @@ public enum CompromiseStatus
     Cleared = 1,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class CompromiseStatusDisplay
 {
     public static string Name(CompromiseStatus status) => status switch

@@ -10,7 +10,7 @@ public enum BountyOrigin
     AgentPrivat = 1,
 }
 
-/// <summary>Display labels, icons and chip colours per bounty origin.</summary>
+/// <summary>Display labels and icons per bounty origin.</summary>
 public static class BountyOriginDisplay
 {
     public static string Name(BountyOrigin origin) => origin switch

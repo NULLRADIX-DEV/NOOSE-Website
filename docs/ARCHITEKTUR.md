@@ -37,7 +37,7 @@ Lokal läuft die App gegen MariaDB oder MySQL, etwa aus XAMPP, in Produktion geg
 | `Authorization/` | Policies, Requirements, Handler, Erweiterungen für `ClaimsPrincipal` |
 | `Infrastructure/` | Interceptors, Broadcaster, Hintergrund-Worker, Audit, Dateiablage, aktueller Nutzer, Seeder |
 | `Navigation/` | Katalog der Navigation, Weiterleitungen alter Routen, Personalisierung der Navigation |
-| `Theme/` | `NooseTheme.cs` mit der dunklen Palette in Anthrazit und Bronze, `ChartPalette.cs` für die Diagramme |
+| `Theme/` | `NooseTheme.cs` mit der dunklen Palette in Anthrazit und Bronze |
 
 ## Muster, die tragen
 
