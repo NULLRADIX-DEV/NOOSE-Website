@@ -94,7 +94,7 @@ public static class ChronikDetails
             {
                 var text = string.IsNullOrWhiteSpace(x.Location)
                     ? TimelineDisplay.Truncate(x.Sighting)
-                    : string.IsNullOrWhiteSpace(x.Sighting) ? x.Location : PageText.Then(x.Location, TimelineDisplay.Truncate(x.Sighting));
+                    : string.IsNullOrWhiteSpace(x.Sighting) ? x.Location : PageText.Then(x.Location, TimelineDisplay.Truncate(x.Sighting) ?? string.Empty);
                 map[(nameof(Observation), x.Id)] = new Detail(text);
             }
         }
