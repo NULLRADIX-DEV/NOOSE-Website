@@ -8,6 +8,12 @@ public static class PageText
 
     private static readonly char[] Gaps = [' ', '\t', '\r', '\n'];
 
+    // their dot stays
+    private static readonly HashSet<string> Shortened = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "usw", "etc", "bzw", "ggf", "evtl", "inkl", "ca", "Nr", "Str", "Tel", "Abs", "Dr", "Jr", "Sr", "St", "Co", "Inc", "Corp", "Ltd",
+    };
+
     /// <summary>Cut at a word within the limit, never inside a surrogate pair.</summary>
     /// <param name="mark">Stands behind a cut text.</param>
     public static string Cut(string text, int limit, string mark = "…")
@@ -42,8 +48,8 @@ public static class PageText
     {
         var trimmed = text.TrimEnd();
         var last = trimmed[(trimmed.LastIndexOfAny(Gaps) + 1)..];
-        // dates and abbreviations
-        return last.Length > 1 && last[^1] == '.' && last.IndexOf('.') == last.Length - 1 && !last[..^1].All(char.IsDigit)
+        // dates, initials, abbreviations
+        return last.Length > 2 && last[^1] == '.' && last.IndexOf('.') == last.Length - 1 && !last[..^1].All(char.IsDigit) && !Shortened.Contains(last[..^1])
             ? trimmed[..^1]
             : trimmed;
     }

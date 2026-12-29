@@ -29,6 +29,8 @@ public class PageTextTests
     [InlineData("Los!", "Los! Seit 27.12.")]
     [InlineData("Treffen am 3.12.", "Treffen am 3.12., seit 27.12.")]
     [InlineData("Waffen u.a.", "Waffen u.a., seit 27.12.")]
+    [InlineData("Waffen, Geld usw.", "Waffen, Geld usw., seit 27.12.")]
+    [InlineData("Max M.", "Max M., seit 27.12.")]
     [InlineData("", "seit 27.12.")]
     public void Joined_words_lose_their_full_stop(string words, string expected)
         => Assert.Equal(expected, PageText.Then(words, "seit 27.12."));
