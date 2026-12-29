@@ -73,6 +73,16 @@ public sealed class TicketDeskModelTests
     }
 
     [Fact]
+    public void A_closed_ticket_waits_for_nobody()
+    {
+        var view = TicketRows.View(Line("zu", TicketStatus.Geschlossen, 400), TicketRows.ByActivity, Now);
+
+        Assert.StartsWith("Geschlossen. ", view.Preview.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("wartet", view.Preview.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.False(view.StatusUrgent);
+    }
+
+    [Fact]
     public void Someone_only_attached_sees_neither_the_name_nor_the_order_of_the_desk()
     {
         var row = TicketLine.Of(new TicketParticipationRow("t1", "T-1", "Anliegen", TicketStatus.Offen, TicketArt.Fuehrungsebene, Now.AddHours(-2), 2));

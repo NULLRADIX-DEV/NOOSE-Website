@@ -130,14 +130,17 @@ public static class TicketRows
             return new RowView(row.Id, $"/tickets/{row.Id}", name, Fresh(row.Unread), $"{row.CaseNumber}, {plain}", null, TicketStatusDisplay.Name(row.Status), false, null,
                 Picture(row, nowUtc), new PreviewView($"{ListWording.Day(row.LastActivityAt, nowUtc)} tat sich zuletzt etwas.", News(row.Unread), facts));
         }
-        var reaction = TicketRules.Reaction(desk.Status, desk.WaitingSince, nowUtc);
+        // a closed ticket waits for nobody
+        var waits = TicketRules.IsOpen(desk.Status) ? desk.WaitingSince : null;
+        var reaction = TicketRules.Reaction(desk.Status, waits, nowUtc);
         var status = reaction == TicketReaction.Keine ? TicketStatusDisplay.Name(desk.Status)
-            : $"Wartet seit {Waited(desk.WaitingSince!.Value, nowUtc)}";
+            : $"Wartet seit {Waited(waits!.Value, nowUtc)}";
         facts.Add(("Bearbeiter", string.IsNullOrWhiteSpace(desk.HandlerCodename) ? "noch niemand" : desk.HandlerCodename));
         facts.Add(("Priorität", desk.PriorityIsManual ? $"{desk.Priority}, von Hand" : $"{desk.Priority}, automatisch"));
         facts.Add(("Zuletzt", MonthWords.Moment(desk.LastActivityAt)));
         var from = desk.Kind == TicketArt.Intern ? $"{desk.CitizenName} aus dem Haus" : desk.CitizenName;
-        var summary = desk.WaitingSince is { } since ? $"{desk.CitizenName} wartet seit {Waited(since, nowUtc)} auf eine Antwort."
+        var summary = waits is { } since ? $"{desk.CitizenName} wartet seit {Waited(since, nowUtc)} auf eine Antwort."
+            : desk.Status == TicketStatus.Geschlossen ? $"Geschlossen. {ListWording.Day(desk.LastActivityAt, nowUtc)} tat sich zuletzt etwas."
             : $"{from}, {TicketStatusDisplay.Name(desk.Status)}.";
         return new RowView(row.Id, $"/tickets/{row.Id}", name, Fresh(row.Unread), $"{from}, {TicketKategorieDisplay.Name(desk.Category)}, {desk.CaseNumber}", null, status,
             reaction is TicketReaction.Faellig or TicketReaction.Ueberfaellig, order == ByWaiting ? TurnWords(row) : null, Picture(row, nowUtc),
