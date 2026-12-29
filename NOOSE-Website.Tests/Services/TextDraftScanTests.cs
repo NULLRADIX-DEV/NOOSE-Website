@@ -15,9 +15,7 @@ public sealed class TextDraftScanTests
     /// <summary>Long fields that keep no draft on purpose, as "file#bound value" with the reason.</summary>
     private static readonly Dictionary<string, string> Exempt = new()
     {
-        ["Common/Shared/BountyDialog.razor#_justification"] = "decision reason; restored on another decision it would be wrong",
         ["Common/Shared/FollowupDialog.razor#_note"] = "one-line note on a reminder",
-        ["Common/Shared/NooseiDialog.razor#_instruction"] = "the answer is what counts, not the question",
         ["Common/Shared/PartnerShareDialog.razor#_reqJustification"] = "decision reason",
         ["Pages/Absences/Shared/AbsenceDialog.razor#_reason"] = "one-line remark",
         ["Pages/Account/Shared/TextSnippetDialog.razor#_text"] = "a snippet is short and written once",
@@ -25,7 +23,6 @@ public sealed class TextDraftScanTests
         ["Pages/Ki/Shared/NooseiChatPanel.razor#_input"] = "the answer is what counts, not the question",
         ["Staff/Nr/TerminationSheet.razor#_reason"] = "decision reason",
         ["Pages/Recruiting/Shared/BewerbungMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
-        ["Pages/Tickets/Shared/InternalTicketOpenDialog.razor#_text"] = "also opened from the citizen portal, which keeps nothing in the browser",
         ["LeadDesk/Nr/TicketThread.razor#_editText"] = "correction of a sent message that stays in the thread",
     };
 

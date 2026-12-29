@@ -108,8 +108,8 @@ public sealed class MobileCssScanTests
     /// <summary>Classes the shared components set and later page migrations rely on, each with its rule in the section.</summary>
     private static readonly string[] BuildingBlocks =
     [
-        "noose-kachel", "noose-kachel-wert", "record-rail-leiste", "record-rail-anker", "noose-steckbrief-kopf",
-        "noose-steckbrief-bild", "noose-steckbrief-zu", "noose-formleiste", "noose-dialog-lang", "noose-filterleiste",
+        "noose-kachel", "noose-kachel-wert", "record-rail-leiste", "record-rail-anker",
+        "noose-formleiste", "noose-dialog-lang", "noose-filterleiste",
         "noose-filter-feld", "noose-filter-zu", "noose-reiter-handy", "noose-eintrag", "noose-eintrag-titel",
         "noose-eintrag-chips", "noose-breite-frei", "noose-min-breite-frei",
     ];

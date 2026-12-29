@@ -75,7 +75,6 @@ public sealed class PersonSectionPagesScanTests
         Assert.Contains("PersonDocPage.Find(_docs, Person.Id, DokId)", text, StringComparison.Ordinal);
     }
 
-    // panels other records use too keep their old form beside the section one
     [Theory]
     [InlineData("Common/Shared/CommentPanel", "_mayWrite", "Notiz schreiben")]
     [InlineData("Common/Shared/SourcesPanel", "_mayWrite", "Quelle hinzufügen")]
@@ -85,11 +84,10 @@ public sealed class PersonSectionPagesScanTests
     public void A_shared_panel_offers_writing_only_behind_its_check(string panel, string check, string action)
     {
         var text = Source($"{panel}.razor".Split('/'));
-        var section = text[text.IndexOf("@if (Section is { } link)", StringComparison.Ordinal)..];
-        var at = section.IndexOf(action, StringComparison.Ordinal);
+        var at = text.IndexOf(action, StringComparison.Ordinal);
         Assert.True(at >= 0, $"{action} missing");
 
-        var conditions = Regex.Matches(section[..at], @"if \((?<test>[^\n]*)\)\n");
+        var conditions = Regex.Matches(text[..at], @"if \((?<test>[^\n]*)\)\n");
         Assert.Contains(conditions, c => c.Groups["test"].Value.Contains(check, StringComparison.Ordinal));
     }
 

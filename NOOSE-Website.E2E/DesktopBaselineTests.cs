@@ -39,7 +39,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         // the Gefährdung column (sixth) is masked. Aliases (third) come in key order, random per database, as on the record.
         ["/personen"] = new("/personen", SortBy: "Aktenzeichen", Masks: ["tbody td:nth-child(3)", "tbody td:nth-child(6)"]),
         // aliases, phones, vehicles, weapons and relations have no order of their own: they come in key order, and
-        // the keys are random per database, so the chip rows (ProfileList) and those print cells are masked
+        // the keys are random per database, so the chip rows and those print cells are masked
         ["/personen/{id}"] = new(SeedList: "/personen", SeedPrefix: "/personen/", SortBy: "Aktenzeichen",
             Masks: [".d-flex.flex-wrap > .d-flex.flex-wrap:has(> .mud-chip-container)"]),
         ["/einstellungen"] = new("/einstellungen"),
@@ -183,7 +183,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             () => {
               const loading = '.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row, .mud-main-content .mud-progress-linear';
               if (document.querySelector(loading)) return false;
-              if (document.querySelector('.noose-aktenkopf[aria-busy="true"], .mud-main-content .mud-skeleton')) return false;
+              if (document.querySelector('.mud-main-content .mud-skeleton')) return false;
               return [...document.querySelectorAll('.mud-data-grid')].every(g => g.querySelector('tbody tr'));
             }
             """, null, new PageWaitForFunctionOptions { Timeout = 15_000 });

@@ -463,7 +463,6 @@ public static class NrPages
         "Components/Common/Shared/TestGradingView.razor",
         "Components/Duty/Nr/OwnTestsPage.razor",
         "Components/Duty/Nr/RadioChannelSheet.razor",
-        "Components/Duty/Nr/ShortLines.razor",
         "Components/Common/Nr/AnswerKey.razor",
         "Components/Common/Nr/DotSign.razor",
         "Components/Pages/Presentations/Shared/SlideView.razor",

@@ -1,11 +1,10 @@
 using System.Security.Claims;
-using MudBlazor;
 using NOOSE_Website.Components.Common.Shared;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>Level filter of the lists and the one colour rule of the chips.</summary>
+/// <summary>Level filter of the lists.</summary>
 public sealed class ClearanceFilterTests
 {
     private static ClaimsPrincipal Giu()
@@ -25,22 +24,5 @@ public sealed class ClearanceFilterTests
     {
         Assert.Equal(DocumentClassification.Leadership, ClearanceFilter.Readable(DocumentClassification.Leadership, null));
         Assert.Null(ClearanceFilter.Readable(null, Giu()));
-    }
-
-    [Fact]
-    public void Without_a_filter_every_level_matches()
-    {
-        Assert.True(ClearanceFilter.Matches(null, DocumentClassification.Sap));
-        Assert.True(ClearanceFilter.Matches(DocumentClassification.None, DocumentClassification.None));
-        Assert.False(ClearanceFilter.Matches(DocumentClassification.None, DocumentClassification.Fap));
-    }
-
-    [Fact]
-    public void Restricted_levels_share_one_colour()
-    {
-        foreach (var level in Enum.GetValues<DocumentClassification>())
-        {
-            Assert.Equal(DocumentClassificationRules.IsRestricted(level) ? Color.Warning : Color.Default, ClearanceChip.Tone(level));
-        }
     }
 }

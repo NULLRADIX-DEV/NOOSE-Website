@@ -185,7 +185,7 @@ public sealed partial class ClearancePickerScanTests
     [Fact]
     public void Chips_are_drawn_in_one_place()
         // rebuilt pages write the level as plain text
-        => Assert.Equal(["ClearanceChip.razor", "ClearanceFilter.razor", "PeopleList.razor"], AllRazor()
+        => Assert.Equal(["PeopleList.razor"], AllRazor()
             .Where(f => f.Text.Contains("DocumentClassificationDisplay.ChipLabel(", StringComparison.Ordinal))
             .Select(f => f.Name).Order(StringComparer.Ordinal));
 
@@ -201,6 +201,6 @@ public sealed partial class ClearancePickerScanTests
     public void Every_print_names_the_level(string page)
         => Assert.Matches(@"SecrecyLevel=""_\w+\.SecrecyLevel""|druck-vs"">@DocumentClassificationDisplay\.Label\(", Page(page));
 
-    [GeneratedRegex(@"<MudSelect(Item)?\b[^>]*T=""DocumentClassification""")]
+    [GeneratedRegex(@"<MudSelect(Item)?\b[^>]*T=""DocumentClassification""|<option value=""@level"">@DocumentClassificationDisplay\.")]
     private static partial Regex LevelSelect();
 }

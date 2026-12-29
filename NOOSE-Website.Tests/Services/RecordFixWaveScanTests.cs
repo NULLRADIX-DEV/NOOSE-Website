@@ -98,15 +98,6 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Fact]
-    public void Lead_display_renders_a_still_skeleton_while_loading()
-    {
-        var text = Page(Path.Combine("Components", "Common", "Shared", "InvestigationLeadDisplay.razor"));
-
-        Assert.Contains("[Parameter] public bool Loading", text, StringComparison.Ordinal);
-        Assert.Contains("Animation=\"Animation.False\"", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Taskforce_chat_state_never_overwrites_a_read_badge()
     {
         var text = Page(Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"));
