@@ -1213,10 +1213,10 @@ public static class ChangelogContent
             Besser("3.3.01-kopfzeile", "Das Menü links ist weg. Oben stehen die Bereiche und darunter ihre Seiten, links wählst du, was die "
                 + "Seite zeigt. Am Handy öffnest du alles unten über Menü oder oben über Bereiche.",
                 "Bedienung"),
-            Besser("3.3.02-fussleiste", "Unten stehen jetzt Werkzeuge wie Schnellerfassung, Rechte des Beschuldigten, FIBI fragen, Favoriten, "
-                + "Hilfe und die Uhr. Ein Klick auf die Uhr blendet die Sekunden ein oder aus.",
+            Besser("3.3.02-fussleiste", "Unten stehen jetzt Werkzeuge wie Schnellerfassung, Schusswaffengebrauch melden, Rechte des "
+                + "Beschuldigten, FIBI fragen, Favoriten, Hilfe und die Uhr. Ein Klick auf die Uhr blendet die Sekunden ein oder aus.",
                 "Bedienung"),
-            Besser("3.3.03-profil-meldungen", "Profil, Navigation anpassen und Abmelden liegen oben rechts hinter deinem Bild. Die Glocke heißt "
+            Besser("3.3.03-profil-meldungen", "Profil, Navigation anpassen und Abmelden liegen oben rechts hinter deinem Namen. Die Glocke heißt "
                 + "jetzt Meldungen, und ein laufender Einsatzalarm steht oben in der Kopfzeile.",
                 "Bedienung"),
             Besser("3.3.04-hilfe", "Die Hilfe zur Seite, das Handbuch, das Gesetzbuch, die Dienstverordnung, den Funkplan und die "
@@ -1231,8 +1231,8 @@ public static class ChangelogContent
             Besser("3.3.07-akten-mehr", "Drucken, Löschen und viele andere Knöpfe, die bisher oben an der Akte standen, findest du jetzt "
                 + "unter Mehr.",
                 "Akten"),
-            Besser("3.3.08-listen", "In vielen Listen wählst du links unter Zeigen und Ordnen. Die Listen der Personen und "
-                + "Fraktionen haben keine Verlaufskurve und keine Spaltenauswahl mehr.",
+            Besser("3.3.08-listen", "In vielen Listen wählst du links unter Zeigen und Ordnen, was dasteht und in welcher Reihenfolge. "
+                + "Spalten wählst du nicht mehr aus, und die Listen der Personen und Fraktionen haben keine Verlaufskurve mehr.",
                 "Akten"),
             Neu("3.3.09-personen", "Personen haben jetzt die Abschnitte Aussehen und Bekannte Orte, die Suche der Personenliste findet "
                 + "auch danach. Zusammengeführt wird auf einer eigenen Seite neben der Liste.",
@@ -1241,12 +1241,13 @@ public static class ChangelogContent
                 + "Das Foto selbst bleibt unverändert.",
                 "Akten"),
             Neu("3.3.11-reminder", "Wiedervorlagen heißen jetzt Reminder. Sie haben auf Wunsch eine Uhrzeit, dann kommt die Meldung zur "
-                + "Zeit selbst oder vorher, ganz wie du es wählst.",
+                + "Zeit selbst oder 10 Minuten, eine Stunde oder einen Tag vorher. In Discord heißen die Befehle /reminder und "
+                + "/meine-reminder.",
                 "Bedienung"),
             Besser("3.3.12-agentennamen", "Ein Klick auf den Namen eines Agenten führt an vielen Stellen direkt zu seiner Personalakte.",
                 "Personal"),
-            Neu("3.3.13-asservatenkammer", "Die Asservatenkammer ist am Rechner ein Raum mit Regalen, durch den du klickst. Mit Als Liste "
-                + "wechselst du zur Liste.",
+            Neu("3.3.13-asservatenkammer", "Die Asservatenkammer ist am Rechner ein Raum mit Regalen, durch den du klickst. Als Liste zeigt "
+                + "alles untereinander, am Handy siehst du zuerst die Liste.",
                 "Asservate"),
             Besser("3.3.14-gesetze-dokumente", "Gesetze stehen als Bücher im Regal und lassen sich durchblättern. Die Dienstverordnung zeigt zuerst, "
                 + "was für dich neu ist.",
@@ -1254,8 +1255,8 @@ public static class ChangelogContent
             Besser("3.3.15-routen-bewerbungen", "Routen sind nach Kategorien geordnet, der Fallführer eines Vorgangs heißt Vorgangsleitung, und eine "
                 + "entschiedene Bewerbung schließt ihren Vorgang von selbst.",
                 "Akten"),
-            Neu("3.3.16-taskforce-chat", "Deine eigenen Nachrichten im Taskforce-Chat kannst du jetzt ändern. Geänderte Nachrichten sind als "
-                + "bearbeitet gekennzeichnet.",
+            Neu("3.3.16-taskforce-chat", "Deine eigenen Nachrichten im Taskforce-Chat kannst du jetzt ändern. Danach steht bearbeitet "
+                + "dabei, und die Führung kann die früheren Fassungen lesen.",
                 "Ermittlung"),
             Neu("3.3.17-folien", "Präsentationen haben eine neue Vorlage und zusätzliche Folienarten wie Große Zahl, Zitat und "
                 + "Schlussfolie. Der Inhalt deiner Folien bleibt gleich.",
@@ -1266,7 +1267,8 @@ public static class ChangelogContent
             Besser("3.3.19-einstellungen", "Die Einstellungen haben eine Suche und sind in Bereiche geordnet. Die frei wählbaren Farben der "
                 + "Seite gibt es nicht mehr.",
                 "Bedienung"),
-            Besser("3.3.20-aktivitaeten-archiv", "Aktivitäten (Archiv) steht nicht mehr im Menü. Die alten Einträge findest du weiter über die Suche.",
+            Besser("3.3.20-aktivitaeten-archiv", "Aktivitäten (Archiv) steht nicht mehr im Menü. Die alten Einträge findest du weiter über die "
+                + "Suche und an der Fraktion.",
                 "Bedienung"),
             Besser("3.3.21-oeffentlich", "Die öffentliche Seite ist neu gestaltet, mit Bereichen und Seiten in zwei Zeilen oben. Die "
                 + "Startseite zeigt zuerst, was gerade wichtig ist.",
@@ -1277,6 +1279,12 @@ public static class ChangelogContent
             Fix("3.3.23-texte-ganz", "Lange Namen, Aktenzeichen und Uhrzeiten werden am Handy und am Rechner seltener abgeschnitten oder "
                 + "getrennt.",
                 "Bedienung"),
+            Besser("3.3.24-bewerbungen", "Eine Bewerbung zeigt auf einen Blick, wo sie steht und was als Nächstes zu tun ist. Das Anschreiben "
+                + "liegt daneben und öffnet sich mit einem Klick.",
+                "Bewerbungen"),
+            Neu("3.3.25-organigramm", "Das Organigramm ist jetzt ein Baum aus Board, Divisions und Departments. Links wählst du einen "
+                + "Teil davon aus.",
+                "Personal"),
         ]),
     ];
 }
