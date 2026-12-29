@@ -9,8 +9,7 @@
     {
         <p class="muted" role="alert">Der Hinweis braucht einen Text.</p>
     }
-    @* an allowlist, not a free value: it is rendered on an anonymous page *@
-    <ChoiceChips Label="Farbe auf der öffentlichen Seite" Choices="Colours" Value="@_colour" ValueChanged="v => _colour = v" />
+    <ChoiceChips Label="Farbe des Punkts in Discord" Choices="Colours" Value="@_colour" ValueChanged="v => _colour = v" />
     <SwitchRow Label="Aktiv" Hint="Aus: Er verschwindet in wenigen Sekunden von allen laufenden Ausschreibungen und steht nicht mehr zur Auswahl." @bind-Value="_isActive" />
     <label class="zeig" for="wa-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
     <NumberInput Id="wa-ordnung" @bind-Value="_sortOrder" Min="0" Max="9999" />

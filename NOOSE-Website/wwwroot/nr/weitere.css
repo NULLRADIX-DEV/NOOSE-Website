@@ -188,10 +188,6 @@
 :where(.nr) .umbruch { white-space: pre-wrap; overflow-wrap: anywhere; }
 :where(.nr) pre.spur { max-height: 18rem; margin: 0.75rem 0; overflow: auto; color: var(--muted); font: 400 0.8125rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 :where(.nr) .logo-probe { display: block; height: 4rem; max-width: 12rem; object-fit: contain; }
-:where(.nr) .farbwahl .reihe { flex-wrap: nowrap; margin: 0; }
-:where(.nr) .farbwahl input[type="color"] { flex: none; width: 2.75rem; height: 2.75rem; padding: 0.25rem; border: 1px solid var(--far); border-radius: 50%; background: none; cursor: pointer; }
-:where(.nr) .farbwahl input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-:where(.nr) .farbwahl input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 :where(.nr) .fakten.fuenf { grid-template-columns: repeat(5, minmax(0, auto)); gap: 1rem 1.5rem; margin: 0.75rem 0 1.25rem; }
 /* a name with one or two numbers behind it */
 :where(.nr) .mengen .reihe > .zahl.menge { width: 8.5rem; }

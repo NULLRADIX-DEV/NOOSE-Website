@@ -37,11 +37,11 @@
     };
 
     private Task NewAsync()
-        => TagSheet.ShowAsync(DialogService, "Neuer Tag", input => RunAsync(() => TagService.CreateAsync(input.Name, input.Colour, User), $"Tag „{input.Name}“ angelegt."));
+        => TagSheet.ShowAsync(DialogService, "Neuer Tag", name => RunAsync(() => TagService.CreateAsync(name, null, User), $"Tag „{name}“ angelegt."));
 
     private Task EditAsync(TagUsage entry)
-        => TagSheet.ShowAsync(DialogService, "Tag bearbeiten", input => RunAsync(() => TagService.RefreshAsync(entry.Tag.Id, input.Name, input.Colour, User), "Tag gespeichert."),
-            entry.Tag.Name, entry.Tag.Colour);
+        => TagSheet.ShowAsync(DialogService, "Tag bearbeiten", name => RunAsync(() => TagService.RefreshAsync(entry.Tag.Id, name, entry.Tag.Colour, User), "Tag gespeichert."),
+            entry.Tag.Name);
 
     private async Task DeleteAsync(TagUsage entry)
     {

@@ -6,14 +6,6 @@
     <input class="feld" id="mo-name" autocomplete="off" placeholder="@Module.DefaultLabel" disabled="@(!MayEdit)" @bind="_label" @bind:event="oninput" />
     <label class="zeig" for="mo-aus">Was steht da, wenn es aus ist?</label>
     <textarea class="feld" id="mo-aus" rows="2" placeholder="@Module.DefaultOfflineText" disabled="@(!MayEdit)" @bind="_offline" @bind:event="oninput"></textarea>
-    <label class="zeig" for="mo-symbol">Symbol</label>
-    <select class="feld" id="mo-symbol" disabled="@(!MayEdit)" @bind="_icon">
-        <option value="">Das übliche</option>
-        @foreach (var choice in PublicModules.IconChoices)
-        {
-            <option value="@choice.Name">@choice.Label</option>
-        }
-    </select>
     <label class="zeig" for="mo-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
     <NumberInput Id="mo-ordnung" @bind-Value="_order" Min="0" Max="9999" Disabled="!MayEdit" />
 </FormSheet>
@@ -28,16 +20,15 @@
     private bool _on;
     private string? _label;
     private string? _offline;
-    private string? _icon;
     private int _order;
-    private (bool, string?, string?, string?, int) _start;
+    private (bool, string?, string?, int) _start;
 
-    private (bool, string?, string?, string?, int) Input => (_on, _label, _offline, _icon, _order);
+    private (bool, string?, string?, int) Input => (_on, _label, _offline, _order);
 
     protected override void OnInitialized()
     {
         var input = Module.Input;
-        (_on, _label, _offline, _icon, _order) = _start = (input.IsEnabled, input.LabelOverride, input.OfflineText, input.IconOverride ?? string.Empty, input.SortOrder);
+        (_on, _label, _offline, _order) = _start = (input.IsEnabled, input.LabelOverride, input.OfflineText, input.SortOrder);
     }
 
     private Task<bool> SaveAsync()
@@ -45,7 +36,7 @@
         if (MayEdit)
         {
             var input = Module.Input;
-            (input.IsEnabled, input.LabelOverride, input.OfflineText, input.IconOverride, input.SortOrder) = (_on, _label, _offline, string.IsNullOrEmpty(_icon) ? null : _icon, _order);
+            (input.IsEnabled, input.LabelOverride, input.OfflineText, input.SortOrder) = (_on, _label, _offline, _order);
             Applied();
         }
         return Task.FromResult(true);

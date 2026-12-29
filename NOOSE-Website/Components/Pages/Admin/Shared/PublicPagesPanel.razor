@@ -23,15 +23,6 @@
                               Hint="Leer entsteht sie aus dem Titel. Ist die Seite veröffentlicht, lässt sie sich erst nach dem Zurückziehen ändern." />
                 <SwitchRow Label="Im Menü zeigen" Hint="Aus: Die Seite ist nur über ihren Link erreichbar." @bind-Value="_edit.ShowInMenu" />
                 <SettingsText Id="ps-menue" Label="Name im Menü" @bind-Value="_edit.MenuTitle" Placeholder="@_edit.Title" Max="@PublicPageRules.MaxMenuTitle" />
-                <SettingsField Label="Symbol" For="ps-symbol">
-                    <select class="feld" id="ps-symbol" @bind="_edit.IconName">
-                        <option value="">Das übliche</option>
-                        @foreach (var choice in PublicModules.IconChoices)
-                        {
-                            <option value="@choice.Name">@choice.Label</option>
-                        }
-                    </select>
-                </SettingsField>
                 <SettingsNumber TValue="int" Id="ps-ordnung" Label="Reihenfolge, kleine Zahlen zuerst" @bind-Value="_edit.SortOrder" Min="0" Max="9999" />
             }
         </SettingsTopics>
@@ -155,8 +146,6 @@
         {
             _edit.Slug = PublicPageSlug.Normalize(_edit.Title);
         }
-        // "Das übliche"
-        _edit.IconName = string.IsNullOrEmpty(_edit.IconName) ? null : _edit.IconName;
         // null would tell the service to keep the stored draft; only send a body once the editor really answered
         _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
 

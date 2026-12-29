@@ -1,6 +1,5 @@
-@* System and appearance: maintenance, banner, colours, logo, thresholds. Saving is admin-only. *@
+@* System and appearance: maintenance, banner, logo, thresholds. Saving is admin-only. *@
 @inherits SettingsSection
-@using MudBlazor.Utilities
 @inject ISystemSettingService SettingService
 @inject IFileStorageService FileStorage
 @inject IDemoDataService DemoData
@@ -18,14 +17,10 @@
                 <ChoiceChips Label="Wie dringend?" Choices="Levels" Value="@_input.BannerLevel" ValueChanged="v => _input.BannerLevel = v" Disabled="!_mayEdit" />
                 break;
             case "aussehen":
-                <p class="muted">Die Farben gelten nur auf den öffentlichen Seiten.</p>
-                @Colour("s-primaer", "Erste Farbe", _input.ThemePrimary, NooseTheme.DefaultPrimary, v => _input.ThemePrimary = v)
-                @Colour("s-sekundaer", "Zweite Farbe", _input.ThemeSecondary, NooseTheme.DefaultSecondary, v => _input.ThemeSecondary = v)
-                @Colour("s-tertiaer", "Dritte Farbe", _input.ThemeTertiary, NooseTheme.DefaultTertiary, v => _input.ThemeTertiary = v)
                 <div class="gruppe hoch" data-einfuegen-zone="1">
-                    <label>Logo in der Kopfzeile</label>
+                    <label>Logo</label>
                     <img class="logo-probe" src="@(_configuration!.HasLogo ? "/system/logo" : "FibIcon.png")" alt="Aktuelles Logo" />
-                    <p class="s">Ersetzt das Wappen. JPG, PNG, WebP oder GIF, wird sofort gespeichert.</p>
+                    <p class="s">Ersetzt das Wappen auf den Urkunden und in deinem Kontomenü. JPG, PNG, WebP oder GIF, wird sofort gespeichert.</p>
                     @if (_mayEdit)
                     {
                         <div class="taten">
@@ -149,30 +144,6 @@
             MeetingAnomalyRed = _configuration.MeetingAnomalyRed,
             InlineEditing = _configuration.InlineEditing,
         };
-    }
-
-    private RenderFragment Colour(string id, string label, string? value, string standard, Action<string?> set) => __builder =>
-    {
-        <div class="gruppe farbwahl">
-            <label for="@id">@label</label>
-            <span class="reihe">
-                <input type="color" id="@id" @bind:get="@Hex(value, standard)" @bind:set="v => set(v)" disabled="@(!_mayEdit)" @bind:event="oninput" />
-                <button type="button" class="leise" disabled="@(!_mayEdit || value is null)" aria-label="@($"{label} zurücksetzen")" @onclick="@(() => set(null))">Zurücksetzen</button>
-            </span>
-        </div>
-    };
-
-    /// <summary>The stored colour, or the default when empty or unreadable.</summary>
-    private static string Hex(string? value, string standard)
-    {
-        try
-        {
-            return new MudColor(string.IsNullOrWhiteSpace(value) ? standard : value.Trim()).ToString(MudColorOutputFormats.Hex);
-        }
-        catch (Exception)
-        {
-            return new MudColor(standard).ToString(MudColorOutputFormats.Hex);
-        }
     }
 
     private Task SaveAsync() => RunAsync(() => SettingService.SaveAsync(_input, User), "Gespeichert, wirksam ab dem nächsten Seitenwechsel.");

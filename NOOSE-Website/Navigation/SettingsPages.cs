@@ -40,8 +40,8 @@ public static class SettingsPages
 
     public static IReadOnlyList<SettingsEntry> All { get; } =
     [
-        new("system", Site, "System und Aussehen", "Wartungsmodus, Ankündigung, Farben, Logo und Schwellen.",
-            "Erscheinungsbild Banner Theme Wappen Demo Fahndung Gefahrenstufe Besprechungen Auffälligkeiten Bearbeiten direkt in der Akte Primärfarbe"),
+        new("system", Site, "System und Aussehen", "Wartungsmodus, Ankündigung, Logo und Schwellen.",
+            "Erscheinungsbild Banner Wappen Demo Fahndung Gefahrenstufe Besprechungen Auffälligkeiten Bearbeiten direkt in der Akte"),
         new("status", Site, "System-Status", "Datenbank, Version und Umgebung.", "Technik Health MySQL Verbindung"),
         new("fehler", Site, "Fehler", "Technische Fehler, gezählt und abgehakt.", "Fehlernummer Absturz Bug"),
         new("neuerungen", Site, "Neuerungen", "Einträge und Versionen der Neuerungen.", "Changelog Version Neu Besser Behoben"),

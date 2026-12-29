@@ -12,9 +12,6 @@
             <label class="zeig" for="k-text">Beschreibung</label>
             <textarea class="feld" id="k-text" maxlength="400" @bind="_description" @bind:event="oninput"></textarea>
             <p class="muted small">Eine Zeile: worum es in diesem Kapitel geht.</p>
-            <label class="zeig" for="k-symbol">Symbol (optional)</label>
-            <input class="feld" id="k-symbol" autocomplete="off" maxlength="64" placeholder="z. B. Start, Radar, Groups" @bind="_iconName" @bind:event="oninput" />
-            <p class="muted small">Name eines Material-Symbols. Unbekannte Namen fallen auf ein Standard-Symbol zurück.</p>
             <label class="zeig" for="k-folge">Reihenfolge</label>
             <NumberInput Id="k-folge" @bind-Value="_sortOrder" />
             <SwitchRow Label="Sichtbar" @bind-Value="_isVisible" />
@@ -39,7 +36,6 @@
     private string _slug = string.Empty;
     private string _title = string.Empty;
     private string? _description;
-    private string? _iconName;
     private int _sortOrder;
     private bool _isVisible = true;
 
@@ -50,7 +46,6 @@
             _slug = p.Slug;
             _title = p.Title;
             _description = p.Description;
-            _iconName = p.IconName;
             _sortOrder = p.SortOrder;
             _isVisible = p.IsVisible;
         }
@@ -60,7 +55,7 @@
 
     private void Save()
         => MudDialog.Close(DialogResult.Ok(
-            new HandbookChapterInput(_slug, _title, _description, _iconName, _sortOrder, _isVisible)));
+            new HandbookChapterInput(_slug, _title, _description, Preset?.IconName, _sortOrder, _isVisible)));
 
     /// <summary>Shows the dialog; returns the input or null if cancelled.</summary>
     public static async Task<HandbookChapterInput?> ShowAsync(

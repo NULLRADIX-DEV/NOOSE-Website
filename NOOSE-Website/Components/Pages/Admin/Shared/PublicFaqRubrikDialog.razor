@@ -11,14 +11,6 @@
     <textarea class="feld" id="fr-kurz" rows="2" maxlength="@PublicFaqRules.MaxDescription" @bind="_description" @bind:event="oninput"></textarea>
     <SwitchRow Label="Öffentlich sichtbar" Hint="Aus: Der Abschnitt und alle seine Fragen fehlen auf /faq." @bind-Value="_isVisible" />
     <SwitchRow Label="Von Anfang an aufgeklappt" @bind-Value="_defaultOpen" />
-    <label class="zeig" for="fr-symbol">Symbol</label>
-    <select class="feld" id="fr-symbol" @bind="_iconName">
-        <option value="">Das übliche</option>
-        @foreach (var choice in PublicModules.IconChoices)
-        {
-            <option value="@choice.Name">@choice.Label</option>
-        }
-    </select>
 </FormSheet>
 
 @code {
@@ -31,19 +23,18 @@
 
     private string _title = string.Empty;
     private string? _description;
-    private string _iconName = string.Empty;
     private bool _isVisible = true;
     private bool _defaultOpen;
     private bool _error;
     private string _start = string.Empty;
 
-    private string Shape() => $"{_title}\n{_description}\n{_iconName}\n{_isVisible}\n{_defaultOpen}";
+    private string Shape() => $"{_title}\n{_description}\n{_isVisible}\n{_defaultOpen}";
 
     protected override void OnInitialized()
     {
         if (Value is not null)
         {
-            (_title, _description, _iconName, _isVisible, _defaultOpen) = (Value.Title, Value.Description, Value.IconName ?? string.Empty, Value.IsVisible, Value.DefaultOpen);
+            (_title, _description, _isVisible, _defaultOpen) = (Value.Title, Value.Description, Value.IsVisible, Value.DefaultOpen);
         }
         _start = Shape();
     }
@@ -56,7 +47,7 @@
             Id = Value?.Id,
             Title = _title.Trim(),
             Description = string.IsNullOrWhiteSpace(_description) ? null : _description.Trim(),
-            IconName = _iconName.Length == 0 ? null : _iconName,
+            IconName = Value?.IconName,
             IsVisible = _isVisible,
             DefaultOpen = _defaultOpen,
         });
