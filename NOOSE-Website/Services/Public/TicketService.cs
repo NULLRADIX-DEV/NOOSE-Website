@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
 using NOOSE_Website.Services.Images;
@@ -130,6 +131,7 @@ public class TicketService(
                 Text = PublicTemplateRenderer.Render(confirmation.Text,
                     new PublicTemplateContext(Name(profile.FirstName, profile.LastName), row.CaseNumber)),
                 AuthorIsCitizen = false,
+                IsAutomatic = true,
             });
         }
         await db.SaveChangesAsync(cancellationToken);
@@ -518,6 +520,77 @@ public class TicketService(
         broadcaster.Report(row.Id, row.CaseNumber);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The gate of <see cref="ReplyAsCitizenAsync"/>, and nothing else it does: a corrected line moves no status, rings
+    /// nobody and keeps its place.
+    /// </remarks>
+    public async Task EditOwnMessageAsync(string caseNumber, int index, string text, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        var profile = await buerger.RequireSubmittingCitizenAsync(actor, cancellationToken);
+        Permission.RequireCitizenSubmission(actor);
+
+        var body = CleanMessage(text);
+        RequireNoMentions(body);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var row = await OwnTicketAsync(db, caseNumber, profile.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Ticket nicht gefunden.");
+        if (!TicketRules.IsOpen(row.Status))
+        {
+            throw new InvalidOperationException("Dieses Ticket ist abgeschlossen. Ihre Nachrichten bleiben, wie sie sind.");
+        }
+        var message = await CitizenLines(db.TicketNachrichten, row.Id).Skip(Math.Max(0, index)).FirstOrDefaultAsync(cancellationToken);
+        if (index < 0 || message is not { AuthorIsCitizen: true } || message.CreatedById is null || message.CreatedById != actor.GetAgentId())
+        {
+            throw new UnauthorizedAccessException("Sie können nur Ihre eigenen Nachrichten bearbeiten.");
+        }
+        if (message.Text == body)
+        {
+            return;
+        }
+
+        MessageVersions.Keep(db, message);
+        message.Text = body;
+        await db.SaveChangesAsync(cancellationToken);
+        // text only
+        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Buerger, listUnchanged: true);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The citizen sees that the desk corrected a line, never what stood there before.</remarks>
+    public async Task<IReadOnlyList<MessageWording>> GetOwnVersionsAsync(string caseNumber, int index, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        var profile = await buerger.GetOwnAsync(actor, cancellationToken);
+        if (profile is null || string.IsNullOrWhiteSpace(caseNumber) || index < 0)
+        {
+            return [];
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await OwnTicketAsync(db, caseNumber, profile.Id, cancellationToken) is not { } row)
+        {
+            return [];
+        }
+        var message = await CitizenLines(db.TicketNachrichten.AsNoTracking(), row.Id).Skip(index).FirstOrDefaultAsync(cancellationToken);
+        if (message is not { AuthorIsCitizen: true })
+        {
+            throw new UnauthorizedAccessException("Frühere Fassungen sehen Sie nur von Ihren eigenen Nachrichten.");
+        }
+        return await MessageVersions.ReadAsync(db, message, cancellationToken);
+    }
+
+    private static Task<Ticket?> OwnTicketAsync(AppDbContext db, string caseNumber, string profileId, CancellationToken ct)
+    {
+        caseNumber = CaseNumbers.Normalize(caseNumber);
+        return db.Tickets.FirstOrDefaultAsync(t => t.CaseNumber == caseNumber && t.CitizenProfileId == profileId, ct);
+    }
+
+    /// <summary>Lines the citizen sees, ordered as in <see cref="GetOwnDetailAsync"/>.</summary>
+    private static IQueryable<TicketNachricht> CitizenLines(IQueryable<TicketNachricht> lines, string ticketId)
+        => lines.Where(m => m.TicketId == ticketId && m.Audience == TicketMessageAudience.Buerger)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id);
+
     public async Task MarkCitizenReadAsync(string caseNumber, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
@@ -780,7 +853,7 @@ public class TicketService(
             .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
             .Select(m => new TicketMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me,
+                me != null && m.CreatedById != null && m.CreatedById == me && !m.IsAutomatic,
                 m.AttachmentFileName != null, m.AttachmentOriginalName, m.IsHtml))
             .ToListAsync(cancellationToken);
     }
@@ -1149,7 +1222,8 @@ public class TicketService(
     ///
     /// A correction, not a message: no status moves, nothing rings, no read mark shifts, and <c>LastActivityAt</c>
     /// stays put — a rewritten line is not something the citizen is waiting on, and it must not push the ticket up
-    /// the desk's sort order. A closed ticket stays editable, unlike <see cref="ReplyToCitizenAsync"/>.
+    /// the desk's sort order. Closed is closed for the citizen thread, like in <see cref="ReplyToCitizenAsync"/>; notes
+    /// of the house stay open. An agent named for the first time is attached and told, exactly as by a new note.
     /// </remarks>
     public async Task EditMessageAsync(string messageId, string text, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
@@ -1189,6 +1263,10 @@ public class TicketService(
         {
             throw new InvalidOperationException("Eine Nachricht des Bürgers kann nicht bearbeitet werden.");
         }
+        if (message.IsAutomatic)
+        {
+            throw new InvalidOperationException("Diese Nachricht hat die Seite geschrieben, sie bleibt so stehen.");
+        }
         // author only; an unowned row belongs to nobody, so a null match must not open it
         if (message.CreatedById is null || message.CreatedById != actor.GetAgentId())
         {
@@ -1201,11 +1279,54 @@ public class TicketService(
         }
 
         var row = await GetOrThrowAsync(db, message.TicketId, cancellationToken);
+        if (citizenLine && !TicketRules.IsOpen(row.Status))
+        {
+            throw new InvalidOperationException("Dieses Ticket ist geschlossen. Bitte öffne es zuerst wieder.");
+        }
+
+        MessageVersions.Keep(db, message);
         message.Text = body;
         message.IsHtml = citizenLine;
+        var named = citizenLine ? [] : await AttachMentionedAsync(db, row, body, actor.GetAgentId(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await NotifyNamedAsync(row, named, cancellationToken);
         // text only
         broadcaster.Report(row.Id, row.CaseNumber, message.Audience, listUnchanged: true);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Whoever writes in the thread reads its history, everyone else only their own.</remarks>
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireTicketParticipation(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.TicketNachrichten.AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        if (message is null || !await db.Tickets.AnyAsync(t => t.Id == message.TicketId, cancellationToken))
+        {
+            return [];
+        }
+        var intern = message.Audience == TicketMessageAudience.Intern;
+        var mayRead = intern
+            ? await TicketVisibility.MayReadInternalAsync(db, message.TicketId, actor, cancellationToken)
+            : await TicketVisibility.MayReadAsync(db, message.TicketId, actor, cancellationToken);
+        if (!mayRead)
+        {
+            throw new UnauthorizedAccessException("Du bist an diesem Ticket nicht beteiligt.");
+        }
+        var own = !message.AuthorIsCitizen && message.CreatedById is not null && message.CreatedById == actor.GetAgentId();
+        if (!own)
+        {
+            if (intern)
+            {
+                Permission.RequireWriteAccess(actor);
+            }
+            else
+            {
+                Permission.RequireTicketHandling(actor);
+            }
+        }
+        return await MessageVersions.ReadAsync(db, message, cancellationToken);
     }
 
     /// <inheritdoc />

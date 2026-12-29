@@ -2,6 +2,7 @@
 @inject IPublicTemplateService Templates
 @inject ICitizenAssistService Assist
 @inject TipsBroadcaster Broadcaster
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @implements IDisposable
 
@@ -12,7 +13,7 @@
 }
 
 <Talk Lines="_lines" Kind="@(IsInternal ? TalkKind.Notes : TalkKind.Outside)" Label="@(IsInternal ? "Interne Notizen" : "Schriftwechsel")"
-      Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId"
+      Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId" OnHistory="HistoryAsync"
       FirstNew="@(IsInternal || Closed || _lines is null ? null : TalkRuns.Unanswered(_lines))" NewWord="Noch ohne Antwort">
     <Body Context="line">
         @if (Message(line) is { IsHtml: true } letter)
@@ -41,14 +42,10 @@
                 <RichTextEditor @key="line.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
             </div>
         }
-        <div class="taten">
-            <button class="knopf zwei" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
-            <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
-        </div>
+        <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" EscapeCancels="true" />
     </Editor>
 </Talk>
 
-@* own stays correctable *@
 @if (CanWrite && !Closed)
 {
     <div class="antwortfeld @(IsInternal ? "im-haus" : null)">
@@ -107,7 +104,7 @@
     [Parameter]
     public bool CanWrite { get; set; }
 
-    /// <summary>Closes the composer only; a handler still corrects his own lines on a finished tip.</summary>
+    /// <summary>Nothing is written or corrected here any more; notes stay open.</summary>
     [Parameter]
     public bool Closed { get; set; }
 
@@ -205,6 +202,7 @@
             message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text)
         {
             EditedAt = message.EditedAt,
+            History = CanWrite,
             Tools = CanEdit(message),
         };
 
@@ -278,7 +276,10 @@
 
     // author only
     private bool CanEdit(TipMessageRow message)
-        => CanWrite && message.Mine && !message.FromCitizen;
+        => CanWrite && !Closed && message.Mine && !message.FromCitizen;
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(DialogService,
+        $"{(IsInternal ? "Notiz" : "Nachricht")} von {line.Who} vom {MonthWords.Moment(line.At)}.", () => Tips.GetVersionsAsync(line.Id, User));
 
     private void BeginEdit(TalkLine line)
     {

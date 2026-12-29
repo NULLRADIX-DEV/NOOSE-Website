@@ -79,7 +79,7 @@
     private RenderFragment EditField => __builder =>
     {
         <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                      Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
+                      Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync" OnCancel="CancelEdit"
                       ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
                       DraftKey='@($"vermerk:{_editingId}")' />
     };
@@ -98,10 +98,7 @@
             <li @key="e.K.Id">
                 <div class="unter">
                     @EditField
-                    <div class="taten">
-                        <button class="knopf" type="button" disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
-                        <button class="leise" type="button" @onclick="CancelEdit">Abbrechen</button>
-                    </div>
+                    <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" />
                 </div>
             </li>
         }
@@ -121,13 +118,17 @@
                     </span>
                     <span class="m">@view.Meta</span>
                     <span class="s">
-                        <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />@(e.K.ModifiedAt is null ? null : ", bearbeitet")
+                        <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
                     </span>
                 </Body>
                 <Below>
                     @if (parts.Rest.Count > 0)
                     {
                         <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                    }
+                    @if (e.K.ModifiedAt is { } at)
+                    {
+                        <div class="tun muted"><EditedMark Words="@($"bearbeitet {MonthWords.Moment(at)}")" Open="@(_mayWrite ? () => HistoryAsync(e.K) : null)" /></div>
                     }
                 </Below>
             </Entry>
@@ -216,6 +217,10 @@
             _editSaving = false;
         }
     }
+
+    private Task HistoryAsync(Comment comment) => MessageHistorySheet.ShowAsync(DialogService,
+        $"Notiz von {(string.IsNullOrWhiteSpace(comment.AuthorName) ? "Unbekannt" : comment.AuthorName)} vom {MonthWords.Moment(comment.CreatedAt)}.",
+        () => CommentService.GetVersionsAsync(comment.Id, User), User);
 
     private async Task DeleteAsync(Comment comment)
     {

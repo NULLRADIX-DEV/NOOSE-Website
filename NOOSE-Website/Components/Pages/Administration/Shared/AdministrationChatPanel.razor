@@ -9,7 +9,8 @@
 @inject ISnackbar Snackbar
 
 <Talk Lines="@(_load ? null : _entries.Select(Line).ToList())" Label="Chat der Administration" Empty="Noch keine Nachrichten, beginne den Chat."
-          FirstNew="@FirstNewId" NewWord="Neu seit deinem letzten Besuch" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync">
+          FirstNew="@FirstNewId" NewWord="Neu seit deinem letzten Besuch" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync"
+          Editing="@_editingId" OnHistory="HistoryAsync">
     <Body Context="line">
         @if (_entries.FirstOrDefault(e => e.Msg.Id == line.Id) is { } entry)
         {
@@ -18,7 +19,16 @@
     </Body>
     <Tools Context="line">
         <button type="button" class="leise" aria-label="Nachricht zurückziehen" @onclick="() => DeleteAsync(_entries.First(e => e.Msg.Id == line.Id).Msg)">Zurückziehen</button>
+        @if (line.Own)
+        {
+            <button type="button" class="leise" aria-label="@($"Deine Nachricht vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+        }
     </Tools>
+    <Editor Context="line">
+        <MentionInput Text="@_editText" TextChanged="@(v => _editText = v)" Lines="2" AutoGrow="true" MaxLines="10" AutoFocus="true" MaxLength="@AdministrationChatRules.MaxLength"
+                      Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync" OnCancel="CancelEdit" />
+        <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaves || string.IsNullOrWhiteSpace(_editText))" />
+    </Editor>
 </Talk>
 
 @if (_mayPost)
@@ -41,10 +51,14 @@
     private const int Page = 50;
     private const int MaxFirstLoad = 200;
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";
+    private const string PlaceholderEdit = "Nachricht ändern … (Strg+Enter speichert, Esc bricht ab)";
     private const string Room = AdministrationWorkspace.SingletonId;
     private bool _load = true;
     private bool _loadsMore;
     private bool _sends;
+    private string? _editingId;
+    private string _editText = string.Empty;
+    private bool _editSaves;
     private bool _morePossible;
     private bool _isBoard;
     private bool _mayPost;
@@ -94,12 +108,16 @@
     }
 
     private TalkLine Line(Entry entry)
-        => new(entry.Msg.Id, string.IsNullOrWhiteSpace(entry.Msg.AuthorName) ? "Unbekannt" : entry.Msg.AuthorName, entry.Msg.CreatedById == _myId, entry.Msg.CreatedAt,
+        => new(entry.Msg.Id, string.IsNullOrWhiteSpace(entry.Msg.AuthorName) ? "Unbekannt" : entry.Msg.AuthorName, IsMine(entry.Msg), entry.Msg.CreatedAt,
             TaskforceChatRules.PlainText(entry.Segments))
         {
             WhoId = entry.Msg.CreatedById,
-            Tools = _mayPost && (entry.Msg.CreatedById == _myId || _isBoard),
+            EditedAt = entry.Msg.ModifiedAt,
+            History = _mayPost,
+            Tools = _mayPost && (IsMine(entry.Msg) || _isBoard),
         };
+
+    private bool IsMine(AdministrationMessage message) => message.CreatedById is not null && message.CreatedById == _myId;
 
     private string? FirstNewId => _state is { Unread: > 0, Since: { } since }
         ? _entries.FirstOrDefault(e => e.Msg.CreatedAt > since && e.Msg.CreatedById != _myId)?.Msg.Id
@@ -166,6 +184,41 @@
         }
         _sends = false;
     }
+
+    private void BeginEdit(TalkLine line)
+    {
+        if (_entries.FirstOrDefault(e => e.Msg.Id == line.Id) is { } entry)
+        {
+            (_editingId, _editText) = (entry.Msg.Id, entry.Msg.Text);
+        }
+    }
+
+    private void CancelEdit() => (_editingId, _editText) = (null, string.Empty);
+
+    private async Task SaveEditAsync()
+    {
+        if (_editSaves || _editingId is not { } id || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _editSaves = true;
+        try
+        {
+            await ChatService.EditAsync(id, _editText, User); // event shows it
+            CancelEdit();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _editSaves = false;
+        }
+    }
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(DialogService,
+        $"Nachricht von {line.Who} vom {MonthWords.Moment(line.At)}.", () => ChatService.GetVersionsAsync(line.Id, User), User);
 
     private async Task DeleteAsync(AdministrationMessage m)
     {

@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Chat;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Taskforces;
 
@@ -269,10 +270,16 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
     }
 
     /// <inheritdoc />
-    /// <remarks>Author only: leadership may retract a message, never restate it. No bell for a corrected line.</remarks>
+    /// <remarks>
+    /// Author only: leadership may retract a message, never restate it. A partner corrects its own lines like everyone
+    /// who may write here. No bell for a corrected line.
+    /// </remarks>
     public async Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireWriteAccess(actor);
+        if (!actor.MayContribute())
+        {
+            throw new UnauthorizedAccessException("Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.");
+        }
         var content = text?.Trim();
         if (string.IsNullOrEmpty(content))
         {
@@ -300,16 +307,8 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
             return;
         }
 
-        var now = DateTime.UtcNow;
-        db.TaskforceMessageVersions.Add(new TaskforceMessageVersion
-        {
-            MessageId = message.Id,
-            Text = before,
-            WrittenAt = message.ModifiedAt ?? message.CreatedAt,
-            ReplacedAt = now,
-        });
+        MessageVersions.Keep(db, message);
         message.Text = content;
-        message.ModifiedAt = now;
         await db.SaveChangesAsync(cancellationToken);
 
         broadcaster.ReportEdited(message.TaskforceId, message.Id);
@@ -323,23 +322,20 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
         catch { /* best effort */ }
     }
 
-    public async Task<List<TaskforceMessageVersion>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireLeadershipNoReader(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // filter hides retracted
-        var taskforceId = await db.TaskforceMessages
-            .Where(n => n.Id == messageId)
-            .Select(n => n.TaskforceId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (taskforceId is null || !await CanReadAsync(db, taskforceId, ViewerScope.From(actor), cancellationToken))
+        var message = await db.TaskforceMessages.AsNoTracking().FirstOrDefaultAsync(n => n.Id == messageId, cancellationToken);
+        if (message?.CreatedById is null || message.CreatedById != actor.GetAgentId())
         {
-            return new();
+            Permission.RequireLeadershipNoReader(actor);
         }
-        return await db.TaskforceMessageVersions.AsNoTracking()
-            .Where(v => v.MessageId == messageId)
-            .OrderByDescending(v => v.ReplacedAt)
-            .ToListAsync(cancellationToken);
+        if (message is null || !await CanReadAsync(db, message.TaskforceId, ViewerScope.From(actor), cancellationToken))
+        {
+            return [];
+        }
+        return await MessageVersions.ReadAsync(db, message, cancellationToken);
     }
 
     private static string Href(string taskforceId) => $"/taskforces/{taskforceId}";

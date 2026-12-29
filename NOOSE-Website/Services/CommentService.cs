@@ -69,6 +69,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
 
     public async Task<Comment> EditAsync(string commentId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
+        Permission.RequireWriteAccess(actor);
         text = (text ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -95,6 +96,11 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         }
 
         var oldText = comment.Text;
+        if (oldText == text)
+        {
+            return comment;
+        }
+        MessageVersions.Keep(db, comment);
         comment.Text = text;
         await db.SaveChangesAsync(cancellationToken);
 
@@ -102,6 +108,19 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
             comment.EntityType, comment.EntityId, actor, cancellationToken, childType: nameof(Comment));
 
         return comment;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string commentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        // internal writers only
+        Permission.RequireWriteAccess(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var comment = await db.Comments.AsNoTracking().FirstOrDefaultAsync(k => k.Id == commentId, cancellationToken);
+        return comment is null
+            || !await Visibility.IsRecordVisibleAsync(db, comment.EntityType, comment.EntityId, ViewerScope.From(actor), cancellationToken)
+            ? []
+            : await MessageVersions.ReadAsync(db, comment, cancellationToken);
     }
 
     public async Task DeleteAsync(string commentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

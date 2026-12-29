@@ -98,7 +98,6 @@ else
                 </div>
                 @* keeps half-typed answers *@
                 <div class="faden-buerger" role="tabpanel" id="gespraech-buerger" aria-labelledby="faden-buerger" hidden="@(_thread != Outside)">
-                    @* closed stays correctable *@
                     <TicketThread TicketId="@ticket.Id" User="_user" Audience="TicketMessageAudience.Buerger" CaseNumber="@ticket.CaseNumber"
                                   CitizenName="@ticket.CitizenName" CanWrite="@_rights.Handle" Closed="@(!TicketRules.IsOpen(ticket.Status))" Loaded="OnAnswers" />
                 </div>

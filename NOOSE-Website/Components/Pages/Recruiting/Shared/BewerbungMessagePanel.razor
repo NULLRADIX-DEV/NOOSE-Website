@@ -4,9 +4,10 @@
 @inject IDocumentTemplateService TemplateService
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="true"
-      Editing="@_editingId">
+      Editing="@_editingId" OnHistory="HistoryAsync">
     <Body Context="line">
         @if (_messages.FirstOrDefault(x => x.Id == line.Id) is { } m)
         {
@@ -28,12 +29,18 @@
         <button type="button" class="leise" @onclick="() => BeginEdit(_messages.First(m => m.Id == line.Id))">Bearbeiten</button>
     </Tools>
     <Editor Context="line">
-        @EditField
-        <div class="taten">
-            <button type="button" class="knopf zwei" @onclick="SaveEditAsync"
-                    disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</button>
-            <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
-        </div>
+        @if (line.Note)
+        {
+            @EditField
+        }
+        else
+        {
+            <div class="bewerbung-chat-editor">
+                <RichTextEditor @key="line.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
+            </div>
+        }
+        <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))"
+                     EscapeCancels="@(!line.Note)" Outside="IsApplicantView" />
     </Editor>
 </Talk>
 
@@ -218,11 +225,18 @@
             Mark = IsApplicantView ? null : Reader(m),
             Note = m.Audience == BewerbungMessageAudience.Intern,
             EditedAt = m.ModifiedAt,
-            Tools = CanWrite && CanEdit(m, IsOwn(m)),
+            // office stays private
+            History = IsApplicantView ? m.AuthorIsApplicant : CanWrite,
+            Tools = CanWrite && CanEdit(m),
         };
 
-    private bool CanEdit(BewerbungMessage m, bool own)
-        => m.Audience == BewerbungMessageAudience.Intern && own && _editingId != m.Id;
+    // author, not side
+    private bool CanEdit(BewerbungMessage m)
+        => m.AuthorIsApplicant == IsApplicantView && !m.IsAutomatic && m.CreatedById is not null && m.CreatedById == _myId;
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(DialogService,
+        IsApplicantView ? $"Ihre Nachricht vom {MonthWords.Moment(line.At)}." : $"Nachricht von {line.Who} vom {MonthWords.Moment(line.At)}.",
+        () => BewerbungService.GetMessageVersionsAsync(line.Id, User), IsApplicantView ? null : User);
 
     private static string Reader(BewerbungMessage m)
         => m.Audience == BewerbungMessageAudience.Intern ? "Nur intern sichtbar"
@@ -234,7 +248,7 @@
     {
         <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true"
                       Placeholder="@PlaceholderEdit"
-                      OnSubmit="SaveEditAsync" />
+                      OnSubmit="SaveEditAsync" OnCancel="CancelEdit" />
     };
 
     private RenderFragment RichField => __builder =>
@@ -273,7 +287,14 @@
         _editSaving = true;
         try
         {
-            await BewerbungService.EditInternalMessageAsync(_editingId, _editText, User);
+            if (IsApplicantView)
+            {
+                await BewerbungService.EditAsApplicantAsync(_editingId, _editText, User);
+            }
+            else
+            {
+                await BewerbungService.EditMessageAsync(_editingId, _editText, User);
+            }
             _editingId = null;
             _editText = string.Empty; // broadcaster refreshes the thread
         }

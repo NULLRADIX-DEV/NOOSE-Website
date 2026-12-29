@@ -94,9 +94,7 @@ public sealed class TaskforcePagesTests(E2EFixture fixture)
             await Assertions.Expect(edited).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
             await edited.ScrollIntoViewIfNeededAsync();
             await KeepAsync(page, phone ? "taskforce-chat-bearbeitet-handy" : "taskforce-chat-bearbeitet");
-            var before = page.Locator("#inhalt .rede .menu > div button").Filter(new LocatorFilterOptions { HasText = "Frühere Fassungen" });
-            await edited.Locator("summary").ClickAsync();
-            await before.ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
+            await edited.Locator(".tun > button").First.ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator(".mud-dialog .fassungen li")).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator(".mud-dialog .fassungen li").Last).ToContainTextAsync("HRT steht für den Zugriff bereit.", Holds);
             await KeepAsync(page, phone ? "taskforce-chat-fassungen-handy" : "taskforce-chat-fassungen");

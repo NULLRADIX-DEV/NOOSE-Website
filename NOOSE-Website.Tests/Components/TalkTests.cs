@@ -42,6 +42,7 @@ public sealed class TalkTests
         context.Services.AddSingleton(Substitute.For<ICitizenAssistService>());
         context.Services.AddSingleton(new TipsBroadcaster());
         context.Services.AddSingleton(Substitute.For<ISnackbar>());
+        context.Services.AddSingleton(Substitute.For<IDialogService>());
         return context.Render<TipThread>(p => p.Add(t => t.TipId, "tip").Add(t => t.User, Agent).Add(t => t.Audience, audience).Add(t => t.CanWrite, write).Add(t => t.Closed, closed));
     }
 
@@ -64,7 +65,21 @@ public sealed class TalkTests
         Assert.DoesNotContain("Luchs", thread.Markup);
         // ids stay server-side
         Assert.DoesNotContain("nachricht-", thread.Markup);
-        Assert.Single(thread.FindAll(".tun button"));
+        // closed to corrections
+        Assert.Empty(thread.FindAll(".tun button"));
+    }
+
+    [Fact]
+    public async Task Only_the_own_line_offers_a_correction_and_escape_leaves_it()
+    {
+        await using var context = Page();
+
+        var thread = Thread(context, TipMessageAudience.Intern, true, false,
+            Row("a", false, true, "Falke", TipMessageAudience.Intern), Row("b", false, false, "Luchs", TipMessageAudience.Intern));
+
+        Assert.Equal("Bearbeiten", Assert.Single(thread.FindAll(".tun button")).TextContent);
+        thread.Find(".tun button").Click();
+        Assert.NotNull(thread.Find(".aendern [data-abbrechen]"));
     }
 
     [Fact]
@@ -105,6 +120,27 @@ public sealed class TalkTests
         Assert.Equal("Vielen Dank.", thread.Find(".aendern textarea").GetAttribute("value"));
         thread.FindAll(".aendern button")[1].Click();
         Assert.Single(thread.FindAll(".gesagt"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_who_may_read_the_history_can_open_it(bool may)
+    {
+        await using var context = Page();
+        TalkLine? asked = null;
+        TalkLine[] lines = [new("a", "Falke", true, Noon, "Eins") { EditedAt = Noon.AddMinutes(3), History = may }];
+        RenderFragment<TalkLine> body = line => builder => builder.AddContent(0, line.Text);
+
+        var talk = context.Render<Talk>(p => p.Add(t => t.Lines, lines).Add(t => t.Body, body).Add(t => t.OnHistory, line => asked = line));
+
+        Assert.StartsWith("bearbeitet ", talk.Find(".tun").TextContent.Trim());
+        Assert.Equal(may ? 1 : 0, talk.FindAll(".tun button").Count);
+        if (may)
+        {
+            talk.Find(".tun button").Click();
+            Assert.Same(lines[0], asked);
+        }
     }
 
     [Fact]

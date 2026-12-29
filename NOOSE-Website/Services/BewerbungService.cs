@@ -427,6 +427,7 @@ public class BewerbungService(
             Audience = BewerbungMessageAudience.Intern,
             Text = trace,
             AuthorName = actor.GetCodename(),
+            IsAutomatic = true,
         });
         await db.SaveChangesAsync(cancellationToken);
 
@@ -623,9 +624,11 @@ public class BewerbungService(
         return message;
     }
 
-    public async Task<BewerbungMessage> EditInternalMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    /// <remarks>Nothing rings; only an agent named for the first time hears of it.</remarks>
+    public async Task<BewerbungMessage> EditMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireStaffing(actor);
+        Permission.RequireStaffingWrite(actor);
         var content = (text ?? string.Empty).Trim();
         if (content.Length == 0)
         {
@@ -633,22 +636,95 @@ public class BewerbungService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var message = await db.BewerbungMessages
-            .FirstOrDefaultAsync(m => m.Id == messageId && m.Audience == BewerbungMessageAudience.Intern, cancellationToken);
-        if (message is null)
+        var message = await db.BewerbungMessages.FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new InvalidOperationException("Die Nachricht wurde nicht gefunden.");
+        var bewerbung = await GetForStaffAsync(db, message.BewerbungId, actor, cancellationToken);
+        if (message.AuthorIsApplicant || message.CreatedById is null || message.CreatedById != actor.GetAgentId())
         {
-            throw new InvalidOperationException("Die Nachricht wurde nicht gefunden.");
+            throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
         }
-        if (message.CreatedById != actor.GetAgentId())
+        if (message.IsAutomatic)
         {
-            throw new InvalidOperationException("Nur eigene Nachrichten können bearbeitet werden.");
+            throw new InvalidOperationException("Diesen Eintrag hat die Seite geschrieben, er bleibt so stehen.");
         }
-        await OwnApplication.RefuseAsync(db, message.BewerbungId, actor, cancellationToken);
+        if (message.Audience == BewerbungMessageAudience.Bewerber)
+        {
+            content = ToApplicant(content, bewerbung);
+        }
 
+        var before = message.Text;
+        if (await RewriteAsync(db, message, content, cancellationToken) && message.Audience == BewerbungMessageAudience.Intern)
+        {
+            await MentionNotify.DeltaAsync(notifications, before, content, "einer Bewerbung",
+                nameof(Bewerbung), message.BewerbungId, actor, cancellationToken);
+        }
+        return message;
+    }
+
+    /// <inheritdoc />
+    public async Task<BewerbungMessage> EditAsApplicantAsync(string messageId, string text, ClaimsPrincipal applicant, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireApplicant(applicant);
+        var content = FromApplicant(text);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.BewerbungMessages.FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        if (message is not { AuthorIsApplicant: true, Audience: BewerbungMessageAudience.Bewerber }
+            || message.CreatedById is null || message.CreatedById != applicant.GetAgentId()
+            || !await OwnApplication.IsAsync(db, message.BewerbungId, applicant, cancellationToken))
+        {
+            throw new UnauthorizedAccessException("Sie können nur Ihre eigenen Nachrichten bearbeiten.");
+        }
+
+        await RewriteAsync(db, message, content, cancellationToken);
+        return message;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>An applicant learns that the office corrected a line, never what stood there before.</remarks>
+    public async Task<IReadOnlyList<MessageWording>> GetMessageVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.BewerbungMessages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        var own = message is { AuthorIsApplicant: true, Audience: BewerbungMessageAudience.Bewerber }
+            && await OwnApplication.IsAsync(db, message.BewerbungId, actor, cancellationToken);
+        if (!own)
+        {
+            Permission.RequireStaffingWrite(actor);
+            if (message is null)
+            {
+                return [];
+            }
+            _ = await GetForStaffAsync(db, message.BewerbungId, actor, cancellationToken);
+        }
+        return await MessageVersions.ReadAsync(db, message!, cancellationToken);
+    }
+
+    /// <summary>Saves a corrected text with the wording before it; false when nothing changed.</summary>
+    private async Task<bool> RewriteAsync(AppDbContext db, BewerbungMessage message, string content, CancellationToken cancellationToken)
+    {
+        if (message.Text == content)
+        {
+            return false;
+        }
+        MessageVersions.Keep(db, message);
         message.Text = content;
         await db.SaveChangesAsync(cancellationToken);
         broadcaster.Report(message.BewerbungId);
-        return message;
+        return true;
+    }
+
+    /// <summary>Sanitizes the rich text and redacts the sender's name.</summary>
+    private static string ToApplicant(string text, Bewerbung bewerbung)
+    {
+        var content = BewerbungTemplateRenderer.Redact(HtmlCleanup.Clean(text), bewerbung.Name);
+        return string.IsNullOrWhiteSpace(content) ? throw new InvalidOperationException("Die Nachricht darf nicht leer sein.") : content;
+    }
+
+    /// <summary>Sanitizes the applicant's rich text before anyone reads it.</summary>
+    private static string FromApplicant(string? text)
+    {
+        var content = HtmlCleanup.Clean((text ?? string.Empty).Trim());
+        return string.IsNullOrWhiteSpace(content) ? throw new InvalidOperationException("Die Nachricht darf nicht leer sein.") : content;
     }
 
     public async Task<BewerbungMessage> PostToApplicantAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -663,13 +739,7 @@ public class BewerbungService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
 
-        // sanitize the rich-text HTML, then redact the sender's name token (the applicant is addressed by name)
-        content = HtmlCleanup.Clean(content);
-        content = BewerbungTemplateRenderer.Redact(content, bewerbung.Name);
-        if (string.IsNullOrWhiteSpace(content))
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
-        }
+        content = ToApplicant(content, bewerbung);
 
         var message = new BewerbungMessage
         {
@@ -697,24 +767,13 @@ public class BewerbungService(
     public async Task<BewerbungMessage> PostAsApplicantAsync(string id, string text, ClaimsPrincipal applicant, CancellationToken cancellationToken = default)
     {
         Permission.RequireApplicant(applicant);
-        var content = (text ?? string.Empty).Trim();
-        if (content.Length == 0)
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
-        }
+        var content = FromApplicant(text);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var bewerbung = await GetOrThrow(db, id, cancellationToken);
         if (bewerbung.ApplicantUserId != applicant.GetAgentId())
         {
             throw new UnauthorizedAccessException("Das ist nicht Ihre Bewerbung.");
-        }
-
-        // sanitize the applicant's rich-text HTML before it is rendered to HRB
-        content = HtmlCleanup.Clean(content);
-        if (string.IsNullOrWhiteSpace(content))
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
         }
 
         var message = new BewerbungMessage

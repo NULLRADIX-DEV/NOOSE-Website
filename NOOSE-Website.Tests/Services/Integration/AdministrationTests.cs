@@ -363,6 +363,36 @@ public class AdministrationTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SendAsync("x", Plain("outsider")));
     }
 
+    [Fact]
+    public async Task Chat_messages_are_changed_by_their_author_only_and_keep_every_wording()
+    {
+        using var ctx = new SqliteTestContext();
+        var notifications = Substitute.For<INotificationService>();
+        var svc = new AdministrationChatService(ctx.Factory, new AdministrationChatBroadcaster(), notifications);
+        await using (var db = ctx.NewContext())
+        {
+            db.AdministrationMessages.AddRange(
+                new AdministrationMessage { Id = "mine", Text = "Eins", CreatedById = Hrb().GetAgentId(), CreatedAt = DateTime.UtcNow.AddHours(-1) },
+                new AdministrationMessage { Id = "nobody", Text = "Alt", CreatedAt = DateTime.UtcNow.AddHours(-2) });
+            await db.SaveChangesAsync();
+        }
+
+        await svc.EditAsync("mine", " Zwei ", Hrb());
+        await svc.EditAsync("mine", "Zwei", Hrb());
+
+        Assert.Equal(["Zwei", "Eins"], (await svc.GetVersionsAsync("mine", Board())).Select(w => w.Text).ToArray());
+        await notifications.DidNotReceiveWithAnyArgs().NotifyManyInAppAsync(default!, default, default!, default, default, default);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditAsync("mine", "Drei", Board()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditAsync("nobody", "Drei", Board()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditAsync("mine", "  ", Hrb()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditAsync("mine", new string('x', AdministrationChatRules.MaxLength + 1), Hrb()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetVersionsAsync("mine", Plain("outsider")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditAsync("mine", "Drei", Plain("outsider")));
+
+        await svc.DeleteAsync("mine", Hrb());
+        Assert.Empty(await svc.GetVersionsAsync("mine", Hrb()));
+    }
+
     // ---- departments ----
 
     [Fact]

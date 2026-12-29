@@ -30,6 +30,9 @@ public sealed record TalkLine(string Id, string Who, bool Own, DateTime At, stri
     /// <summary>UTC time of the last change by its author.</summary>
     public DateTime? EditedAt { get; init; }
 
+    /// <summary>This reader may see what stood there before.</summary>
+    public bool History { get; init; }
+
     /// <summary>Who reads this one, where a conversation mixes readers.</summary>
     public string? Mark { get; init; }
 

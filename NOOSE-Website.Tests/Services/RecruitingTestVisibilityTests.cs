@@ -58,6 +58,10 @@ public class RecruitingTestVisibilityTests
         Path.Combine("Pages", "Public", "Shared", "RequirementPoints.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungssperreCard.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungMessagePanel.razor"),
+        // panel parts
+        Path.Combine("Common", "Nr", "EditActions.razor"),
+        Path.Combine("Common", "Nr", "EditedMark.razor"),
+        Path.Combine("Common", "Nr", "MessageHistorySheet.razor"),
         // the countdown bar of a running attempt: it renders the remaining time and the save state, both of
         // which are the applicant's own clock and their own input. Declared rather than inert, so it is
         // scanned like everything else on the surface.

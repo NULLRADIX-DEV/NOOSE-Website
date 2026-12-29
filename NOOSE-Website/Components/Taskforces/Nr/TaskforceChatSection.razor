@@ -6,7 +6,7 @@
 @inject ISnackbar Snackbar
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
-    <Talk Lines="_lines" Label="Chat der Taskforce" Empty="Noch keine Nachrichten." Editing="@_editingId" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync"
+    <Talk Lines="_lines" Label="Chat der Taskforce" Empty="Noch keine Nachrichten." Editing="@_editingId" HasOlder="_morePossible" OlderBusy="_loadsMore" OnOlder="OlderLoadAsync" OnHistory="HistoryAsync"
           FirstNew="@TaskforceChatRules.FirstNewId(_entries.Select(e => e.Msg), _state, _myId)" NewWord="Neu seit deinem letzten Besuch">
         <Body Context="line">
             <MentionText Segments="@SegmentsOf(line)" />
@@ -21,10 +21,7 @@
             <MentionInput Text="@_editText" TextChanged="@(v => _editText = v)" Lines="2" AutoGrow="true" MaxLines="10" AutoFocus="true" MaxLength="@TaskforceChatRules.MaxLength"
                           Placeholder="@EditPlaceholder" EnterSubmits="true" OnSubmit="SaveEditAsync" OnCancel="CancelEdit"
                           ImageOwnerType="@nameof(Taskforce)" ImageOwnerId="@TaskforceId" />
-            <div class="taten">
-                <button type="button" class="knopf zwei" disabled="@(_editSaves || string.IsNullOrWhiteSpace(_editText))" @onclick="SaveEditAsync">Speichern</button>
-                <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
-            </div>
+            <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaves || string.IsNullOrWhiteSpace(_editText))" />
         </Editor>
     </Talk>
 
@@ -191,18 +188,19 @@
         {
             WhoId = message.CreatedById,
             EditedAt = message.ModifiedAt,
-            Tools = MayEdit(message) || MayRetract(message) || MayHistory(message),
+            History = _mayHistory || IsMine(message),
+            Tools = MayEdit(message) || MayRetract(message),
             Scene = Scenes.Paper("Nachricht", author, MonthWords.Moment(message.CreatedAt), text, false, null),
         };
     }
 
     private IReadOnlyList<MentionSegment> SegmentsOf(TalkLine line) => _entries.FirstOrDefault(e => e.Msg.Id == line.Id)?.Segments ?? [];
 
-    private bool MayEdit(TaskforceMessage message) => _mayWrite && message.CreatedById is not null && message.CreatedById == _myId;
+    private bool IsMine(TaskforceMessage message) => message.CreatedById is not null && message.CreatedById == _myId;
+
+    private bool MayEdit(TaskforceMessage message) => _mayPost && IsMine(message);
 
     private bool MayRetract(TaskforceMessage message) => _mayWrite && (message.CreatedById == _myId || _isLeadership);
-
-    private bool MayHistory(TaskforceMessage message) => _mayHistory && message.ModifiedAt is not null;
 
     private RenderFragment Actions(TaskforceMessage message) => __builder =>
     {
@@ -212,10 +210,6 @@
                 @if (MayEdit(message))
                 {
                     <button type="button" @onclick="() => BeginEdit(message)">Bearbeiten</button>
-                }
-                @if (MayHistory(message))
-                {
-                    <button type="button" @onclick="() => HistoryAsync(message)">Frühere Fassungen</button>
                 }
                 @if (MayRetract(message))
                 {
@@ -252,7 +246,8 @@
         }
     }
 
-    private Task HistoryAsync(TaskforceMessage message) => TaskforceMessageHistory.ShowAsync(DialogService, message, User);
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(DialogService,
+        $"Nachricht von {line.Who} vom {MonthWords.Moment(line.At)}. Das sehen nur der Verfasser und die Führung.", () => ChatService.GetVersionsAsync(line.Id, User), User);
 
     private Task OlderLoadAsync() => GatedAsync(async () =>
     {

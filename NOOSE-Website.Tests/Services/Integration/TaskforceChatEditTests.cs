@@ -69,8 +69,10 @@ public sealed class TaskforceChatEditTests : IDisposable
 
         Assert.Equal("Um zwölf am Pier.", TextOf("mine"));
         var versions = await _chat.GetVersionsAsync("mine", Lead());
-        Assert.Equal(["Um elf am Pier.", "Um zehn am Pier."], versions.Select(v => v.Text).ToArray());
-        Assert.Equal(Written, versions[1].WrittenAt);
+        Assert.Equal(["Um zwölf am Pier.", "Um elf am Pier.", "Um zehn am Pier."], versions.Select(v => v.Text).ToArray());
+        Assert.Null(versions[0].ReplacedAt);
+        Assert.Equal(Written, versions[2].WrittenAt);
+        Assert.Equal(versions[2].ReplacedAt, versions[1].WrittenAt);
         Assert.Equal(versions[1].ReplacedAt, versions[0].WrittenAt);
         Assert.NotNull((await _chat.GetMessageAsync("mine", ViewerScope.From(Agent("other"))))!.ModifiedAt);
     }
@@ -85,7 +87,23 @@ public sealed class TaskforceChatEditTests : IDisposable
     public Task The_read_only_supervision_changes_nothing_not_even_as_author() => RefusedAsync("mine", Supervision("author"));
 
     [Fact]
-    public Task A_partner_posts_but_changes_nothing_afterwards() => RefusedAsync("theirs", Partner());
+    public Task A_partner_changes_no_foreign_message() => RefusedAsync("mine", Partner());
+
+    /// <summary>Through the write barrier, which knows a partner only by the rows it created.</summary>
+    [Fact]
+    public async Task A_partner_changes_the_own_message_and_still_retracts_none()
+    {
+        var chat = Guarded(new CurrentUserInfo("partner", "Ward", false, true, false));
+
+        await chat.EditAsync("theirs", "Wir kommen zu zweit.", Partner());
+
+        Assert.Equal("Wir kommen zu zweit.", TextOf("theirs"));
+        Assert.Equal(["Wir kommen zu zweit.", "Wir kommen."], (await chat.GetVersionsAsync("theirs", Partner())).Select(v => v.Text).ToArray());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => chat.DeleteAsync("theirs", Partner()));
+    }
+
+    private TaskforceChatService Guarded(CurrentUserInfo user)
+        => new(new TestDbContextFactory(AuditChain.Options(_ctx, new AuditChain.FixedUser(user))), _broadcaster, _notifications);
 
     [Fact]
     public Task The_demo_visitor_changes_nothing()
@@ -149,15 +167,16 @@ public sealed class TaskforceChatEditTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_leadership_sees_what_stood_there_before()
+    public async Task Only_the_author_and_the_leadership_see_what_stood_there_before()
     {
         await _chat.EditAsync("mine", "Um elf am Pier.", Agent("author"));
 
-        foreach (var reader in new[] { Agent("author"), Agent("other"), Supervision(), Partner() })
+        foreach (var reader in new[] { Agent("other"), Supervision(), Partner() })
         {
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _chat.GetVersionsAsync("mine", reader));
         }
-        Assert.Single(await _chat.GetVersionsAsync("mine", Lead()));
+        Assert.Equal(2, (await _chat.GetVersionsAsync("mine", Lead())).Count);
+        Assert.Equal(2, (await _chat.GetVersionsAsync("mine", Agent("author"))).Count);
     }
 
     [Fact]
@@ -186,8 +205,7 @@ public sealed class TaskforceChatEditTests : IDisposable
     [Fact]
     public async Task The_protocol_records_the_change_but_no_wording()
     {
-        var options = AuditChain.Options(_ctx, new AuditChain.FixedUser(new CurrentUserInfo("author", "Falke", false, false, false)));
-        var chat = new TaskforceChatService(new TestDbContextFactory(options), _broadcaster, _notifications);
+        var chat = Guarded(new CurrentUserInfo("author", "Falke", false, false, false));
 
         await chat.EditAsync("mine", "Um elf am Pier.", Agent("author"));
 

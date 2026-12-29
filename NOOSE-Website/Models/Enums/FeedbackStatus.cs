@@ -22,6 +22,9 @@ public enum FeedbackStatus
 /// <summary>Display labels and icons per feedback stage.</summary>
 public static class FeedbackStatusDisplay
 {
+    /// <summary>Nothing happens to it any more.</summary>
+    public static bool IsFinished(FeedbackStatus status) => status is FeedbackStatus.Done or FeedbackStatus.Rejected;
+
     public static string Name(FeedbackStatus status) => status switch
     {
         FeedbackStatus.New => "Neu",

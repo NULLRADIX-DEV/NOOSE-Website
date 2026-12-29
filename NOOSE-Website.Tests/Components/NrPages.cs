@@ -201,7 +201,7 @@ public static class NrPages
         "Components/Pages/Taskforces/TaskforceEditor.razor",
         "Components/Taskforces/Nr/TaskforceAgentsSection.razor",
         "Components/Taskforces/Nr/TaskforceChatSection.razor",
-        "Components/Taskforces/Nr/TaskforceMessageHistory.razor",
+        "Components/Common/Nr/MessageHistorySheet.razor", "Components/Common/Nr/EditActions.razor", "Components/Common/Nr/EditedMark.razor",
         "Components/Taskforces/Nr/TaskforceFilterDialog.razor",
         "Components/Taskforces/Nr/TaskforceInvestigationsSection.razor",
         "Components/Pages/Evidence/EvidencePage.razor",

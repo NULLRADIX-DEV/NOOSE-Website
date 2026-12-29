@@ -534,6 +534,55 @@ public sealed class CommentServiceTests
             Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>(), Arg.Any<string?>());
     }
 
+    private static async Task<(CommentService Svc, string Id)> EditedAsync(SqliteTestContext ctx, DocumentClassification level = DocumentClassification.None)
+    {
+        var written = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var comment = MakeComment("Person", "e9", "eins", written, createdById: "lead");
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("e9", configure: p => p.SecrecyLevel = level));
+            db.Comments.Add(comment);
+            await db.SaveChangesAsync();
+        }
+        var (svc, _) = Build(ctx);
+        foreach (var text in new[] { "zwei", "zwei", "drei" })
+        {
+            await svc.EditAsync(comment.Id, text, Leader());
+        }
+        return (svc, comment.Id);
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_keeps_every_wording_in_order_for_whoever_writes_on_the_record()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, id) = await EditedAsync(ctx);
+
+        var wordings = await svc.GetVersionsAsync(id, Junior());
+
+        Assert.Equal(["drei", "zwei", "eins"], wordings.Select(w => w.Text).ToArray());
+        Assert.Equal(new DateTime?[] { null, wordings[0].WrittenAt, wordings[1].WrittenAt }, wordings.Select(w => w.ReplacedAt).ToArray());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetVersionsAsync(id, Partner()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetVersionsAsync(id, OnlyReader()));
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_is_empty_on_a_record_that_stays_hidden_and_for_a_deleted_comment()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, id) = await EditedAsync(ctx, DocumentClassification.Leadership);
+
+        Assert.Empty(await svc.GetVersionsAsync(id, Junior()));
+        Assert.Equal(3, (await svc.GetVersionsAsync(id, Leader())).Count);
+
+        await using (var db = ctx.NewContext())
+        {
+            (await db.Comments.SingleAsync()).IsDeleted = true;
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty(await svc.GetVersionsAsync(id, Leader()));
+    }
+
     /// <summary>Stub acting agent for the interceptor-backed test.</summary>
     private sealed class FixedUser : ICurrentUserService
     {

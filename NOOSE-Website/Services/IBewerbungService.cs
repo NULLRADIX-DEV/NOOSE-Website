@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Recruiting;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
@@ -56,8 +57,14 @@ public interface IBewerbungService
     /// <summary>Post into the HRB-internal thread. HRB/leadership only.</summary>
     Task<BewerbungMessage> PostInternalAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Edit an own message in the HRB-internal thread. Author only, HRB/leadership only.</summary>
-    Task<BewerbungMessage> EditInternalMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Changes an own message of either thread and keeps the wording before it; staffing only.</summary>
+    Task<BewerbungMessage> EditMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>The applicant changes one of their own messages; the wording before it is kept.</summary>
+    Task<BewerbungMessage> EditAsApplicantAsync(string messageId, string text, ClaimsPrincipal applicant, CancellationToken cancellationToken = default);
+
+    /// <summary>All wordings of a message, newest first; the applicant only for their own.</summary>
+    Task<IReadOnlyList<MessageWording>> GetMessageVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Post a message to the applicant; the real name is redacted before persisting. HRB/leadership only.</summary>
     Task<BewerbungMessage> PostToApplicantAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

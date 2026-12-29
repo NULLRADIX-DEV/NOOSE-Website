@@ -24,7 +24,8 @@ else if (_ready && _detail is { } ticket)
 {
     <SectionPage @key="ticket.CaseNumber" Key="ticket" Name="Mein Ticket" Heading="@ticket.Subject" Scene="@Scenes.Figure("umschlag", 1)">
         <p class="stand">@CaseNumberText.Of($"{TicketStatusDisplay.CitizenName(ticket.Status)}, {ticket.CaseNumber}, eröffnet am {PublicRows.Day(ticket.CreatedAt)}")</p>
-        <Talk Lines="Lines(ticket)" Kind="TalkKind.Outside" Label="Schriftwechsel mit der Führungsebene">
+        <Talk Lines="Lines(ticket)" Kind="TalkKind.Outside" Label="Schriftwechsel mit der Führungsebene"
+              Editing="@(ticket.MayReply ? _editingId : null)" OnHistory="HistoryAsync">
             <Body Context="line">
                 @if (Message(ticket, line) is { IsHtml: true } message)
                 {
@@ -40,6 +41,14 @@ else if (_ready && _detail is { } ticket)
                 @* no row id *@
                 <a href="@($"/dateien/tickets/az/{ticket.CaseNumber}/{line.Id}?inline=true")" target="_blank" rel="noopener noreferrer">@(Message(ticket, line)?.AttachmentName ?? "Anhang")</a>
             </Below>
+            <Tools Context="line">
+                <button type="button" class="leise" aria-label="@($"Ihre Nachricht vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+            </Tools>
+            <Editor Context="line">
+                <label class="visually-hidden" for="aendern">Ihre Nachricht</label>
+                <textarea class="feld" id="aendern" rows="3" maxlength="@TicketRules.MaxMessageLength" @bind="_editText" @bind:event="oninput"></textarea>
+                <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" EscapeCancels="true" Outside="true" />
+            </Editor>
         </Talk>
         @if (_loadFailed)
         {
@@ -115,6 +124,9 @@ else if (_ready)
     private bool _loadFailed;
     private CitizenTicketDetail? _detail;
     private string _reply = string.Empty;
+    private string? _editingId;
+    private string _editText = string.Empty;
+    private bool _editSaving;
     private ImageAttachmentPicker.PickedImage? _attachment;
     private bool _ready;
     private bool _busy;
@@ -150,6 +162,7 @@ else if (_ready)
             return;
         }
         _loadedKey = key;
+        CancelEdit();
         await LoadAsync();
     }
 
@@ -210,6 +223,36 @@ else if (_ready)
             Nav.NavigateTo($"/buerger/tickets/{caseNumber}");
         }
     }
+
+    private void BeginEdit(TalkLine line) => (_editingId, _editText) = (line.Id, line.Text);
+
+    private void CancelEdit() => (_editingId, _editText) = (null, string.Empty);
+
+    private async Task SaveEditAsync()
+    {
+        if (_editSaving || CaseNumber is null || !int.TryParse(_editingId, out var index) || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _editSaving = true;
+        try
+        {
+            await Tickets.EditOwnMessageAsync(CaseNumber, index, _editText, _user);
+            CancelEdit();
+            _detail = await Tickets.GetOwnDetailAsync(CaseNumber, _user);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _editSaving = false;
+        }
+    }
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(Dialog, $"Ihre Nachricht vom {MonthWords.Moment(line.At)}.",
+        () => Tickets.GetOwnVersionsAsync(CaseNumber ?? string.Empty, int.Parse(line.Id, System.Globalization.CultureInfo.InvariantCulture), _user));
 
     private async Task ReplyAsync()
     {
@@ -286,7 +329,10 @@ else if (_ready)
         => ticket.Messages.Select((m, i) => new TalkLine($"{i}", m.FromCitizen ? "Sie" : TicketRules.AgencySender, m.FromCitizen, m.CreatedAt,
             m.IsHtml ? HtmlCleanup.PlainText(m.Text) : m.Text)
         {
-            Mark = m.EditedAt is null ? null : "bearbeitet",
+            EditedAt = m.EditedAt,
+            // office stays private
+            History = m.FromCitizen,
+            Tools = m.FromCitizen && ticket.MayReply,
             Attached = m.HasAttachment,
         }).ToList();
 

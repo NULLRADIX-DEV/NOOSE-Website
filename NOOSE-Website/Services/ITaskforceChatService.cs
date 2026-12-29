@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Taskforces;
 
 namespace NOOSE_Website.Services;
@@ -31,8 +32,8 @@ public interface ITaskforceChatService
     /// <summary>Changes the caller's own message at any time and keeps the wording before it.</summary>
     Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Earlier wordings of a message, newest first; leadership only, empty for a retracted message.</summary>
-    Task<List<TaskforceMessageVersion>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>All wordings of a message, newest first, for its author and the leadership.</summary>
+    Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Soft-deletes a message; allowed for the author or leadership.</summary>
     Task DeleteAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

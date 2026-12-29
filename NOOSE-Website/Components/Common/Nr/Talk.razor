@@ -66,7 +66,7 @@
                                     <div class="tun">
                                         @if (edited is not null)
                                         {
-                                            <span>@edited</span>
+                                            <EditedMark Words="@edited" Open="@(line.History && OnHistory.HasDelegate ? () => OnHistory.InvokeAsync(line) : null)" />
                                         }
                                         @if (line.Tools && Tools is not null)
                                         {
@@ -102,6 +102,9 @@
 
     /// <summary>The field in place of the message being changed.</summary>
     [Parameter] public RenderFragment<TalkLine>? Editor { get; set; }
+
+    /// <summary>Asks for the earlier wordings of a message whose history this reader may see.</summary>
+    [Parameter] public EventCallback<TalkLine> OnHistory { get; set; }
 
     /// <summary>Id of the message being changed.</summary>
     [Parameter] public string? Editing { get; set; }

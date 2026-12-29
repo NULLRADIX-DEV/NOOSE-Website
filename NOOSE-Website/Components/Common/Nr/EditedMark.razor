@@ -1,0 +1,16 @@
+@if (Open is null)
+{
+    <span>@Words</span>
+}
+else
+{
+    <button type="button" class="leise" aria-label="@($"{Words}, frühere Fassungen ansehen")" @onclick="Open">@Words</button>
+}
+
+@code {
+    /// <summary>"bearbeitet" with its time.</summary>
+    [Parameter, EditorRequired] public string Words { get; set; } = string.Empty;
+
+    /// <summary>Shows the earlier wordings; null for whoever may only know that there are some.</summary>
+    [Parameter] public Func<Task>? Open { get; set; }
+}

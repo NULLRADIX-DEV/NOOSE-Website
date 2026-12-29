@@ -1,0 +1,23 @@
+@if (Outside)
+{
+    <p class="muted">Das FIB sieht auch die frühere Fassung.</p>
+}
+<div class="taten">
+    <button type="button" class="knopf zwei" disabled="@Blocked" @onclick="() => Save.InvokeAsync()">Speichern</button>
+    <button type="button" class="leise" data-abbrechen="@EscapeCancels" @onclick="() => Cancel.InvokeAsync()">Abbrechen</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EventCallback Save { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback Cancel { get; set; }
+
+    /// <summary>Nothing to save, or a save under way.</summary>
+    [Parameter] public bool Blocked { get; set; }
+
+    /// <summary>The field does not know Escape itself, so the conversation presses this button for it.</summary>
+    [Parameter] public bool EscapeCancels { get; set; }
+
+    /// <summary>A citizen or applicant writes, who should know that the wording before stays readable.</summary>
+    [Parameter] public bool Outside { get; set; }
+}

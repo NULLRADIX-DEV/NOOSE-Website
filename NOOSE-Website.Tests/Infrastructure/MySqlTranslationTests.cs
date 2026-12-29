@@ -73,6 +73,17 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void The_last_correction_of_a_report_translates()
+    {
+        var sql = _db.Feedbacks.OrderByDescending(f => f.CreatedAt)
+            .Select(f => new { f.Id, EditedAt = _db.MessageVersions.Where(v => v.FeedbackId == f.Id).Max(v => (DateTime?)v.ReplacedAt) })
+            .ToQueryString();
+
+        Assert.Contains("MAX(", sql, StringComparison.Ordinal);
+        Assert.Contains("ErsetztAm", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Life_status_rank_translates()
     {
         var rank = NOOSE_Website.Services.Lists.ComputedColumns.LifeStatusRank<NOOSE_Website.Data.Entities.People.Person>(
@@ -1227,7 +1238,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TipMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me))
+                me != null && m.CreatedById != null && m.CreatedById == me && !m.IsAutomatic))
             .ToQueryString();
 
         var ticket = _db.TicketNachrichten.AsNoTracking()
@@ -1235,7 +1246,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TicketMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me,
+                me != null && m.CreatedById != null && m.CreatedById == me && !m.IsAutomatic,
                 m.AttachmentFileName != null, m.AttachmentOriginalName))
             .ToQueryString();
 

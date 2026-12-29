@@ -8,6 +8,7 @@
 @inject IPublicModuleService Modules
 @inject TipsBroadcaster Broadcaster
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject NavigationManager Nav
 
 <PageTitle>Meine Hinweise · FIB</PageTitle>
@@ -38,7 +39,8 @@ else if (_ready && _detail is { } tip)
                 ? "Die Führungsebene hat Ihre Anonymität aufgehoben. Eine Belohnung ist damit möglich."
                 : "Dieser Hinweis ist anonym. Für eine Belohnung muss die Anonymität aufgehoben werden.")</p>
         }
-        <Talk Lines="Lines(tip)" Kind="TalkKind.Outside" Label="Schriftwechsel mit dem FIB">
+        <Talk Lines="Lines(tip)" Kind="TalkKind.Outside" Label="Schriftwechsel mit dem FIB"
+              Editing="@(tip.MayReply ? _editingId : null)" OnHistory="HistoryAsync">
             <Body Context="line">
                 @if (Message(tip, line) is { IsHtml: true } message)
                 {
@@ -54,6 +56,14 @@ else if (_ready && _detail is { } tip)
                 @* no row id *@
                 <a href="@($"/dateien/hinweise/az/{tip.CaseNumber}?inline=true")" target="_blank" rel="noopener noreferrer">@(tip.AttachmentName ?? "Bild")</a>
             </Below>
+            <Tools Context="line">
+                <button type="button" class="leise" aria-label="@($"Ihre Nachricht vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+            </Tools>
+            <Editor Context="line">
+                <label class="visually-hidden" for="aendern">Ihre Nachricht</label>
+                <textarea class="feld" id="aendern" rows="3" maxlength="@TipRules.MaxMessageLength" @bind="_editText" @bind:event="oninput"></textarea>
+                <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" EscapeCancels="true" Outside="true" />
+            </Editor>
         </Talk>
         @if (tip.Messages.Count == 0 && tip.MayReply)
         {
@@ -120,6 +130,9 @@ else if (_ready)
     private IReadOnlyList<CitizenRewardRow> _rewards = Array.Empty<CitizenRewardRow>();
     private CitizenTipDetail? _detail;
     private string _reply = string.Empty;
+    private string? _editingId;
+    private string _editText = string.Empty;
+    private bool _editSaving;
     private bool _ready;
     private bool _busy;
     private bool _moduleOn;
@@ -196,6 +209,7 @@ else if (_ready)
             return;
         }
         _loadedKey = key;
+        CancelEdit();
         await LoadAsync();
     }
 
@@ -238,6 +252,36 @@ else if (_ready)
         _ready = true;
     }
 
+    private void BeginEdit(TalkLine line) => (_editingId, _editText) = (line.Id, line.Text);
+
+    private void CancelEdit() => (_editingId, _editText) = (null, string.Empty);
+
+    private async Task SaveEditAsync()
+    {
+        if (_editSaving || CaseNumber is null || !int.TryParse(_editingId, out var index) || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _editSaving = true;
+        try
+        {
+            await Tips.EditOwnMessageAsync(CaseNumber, index - 1, _editText, _user);
+            CancelEdit();
+            _detail = await Tips.GetOwnDetailAsync(CaseNumber, _user);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _editSaving = false;
+        }
+    }
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(Dialogs, $"Ihre Nachricht vom {MonthWords.Moment(line.At)}.",
+        () => Tips.GetOwnVersionsAsync(CaseNumber ?? string.Empty, int.Parse(line.Id, System.Globalization.CultureInfo.InvariantCulture) - 1, _user));
+
     private async Task ReplyAsync()
     {
         if (CaseNumber is null)
@@ -271,7 +315,10 @@ else if (_ready)
         .. tip.Messages.Select((m, i) => new TalkLine($"{i + 1}", m.FromCitizen ? "Sie" : "FIB", m.FromCitizen, m.CreatedAt,
             m.IsHtml ? HtmlCleanup.PlainText(m.Text) : m.Text)
         {
-            Mark = m.EditedAt is null ? null : "bearbeitet",
+            EditedAt = m.EditedAt,
+            // office stays private
+            History = m.FromCitizen,
+            Tools = m.FromCitizen && tip.MayReply,
         }),
     ];
 

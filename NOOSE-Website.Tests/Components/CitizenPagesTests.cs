@@ -291,6 +291,34 @@ public sealed class CitizenPagesTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_citizen_opens_the_history_of_the_own_lines_and_only_sees_the_mark_on_the_others(bool open)
+    {
+        await using var stage = new Stage(Profile());
+        stage.Context.Services.AddSingleton(Substitute.For<ITicketAttachmentStorageService>());
+        stage.Context.Services.AddSingleton(new TicketBroadcaster());
+        var now = DateTime.UtcNow;
+        stage.Tickets.GetOwnDetailAsync("T-1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(new CitizenTicketDetail(
+            "T-1", "Mein Fahrzeug", open ? TicketStatus.InBearbeitung : TicketStatus.Geschlossen, now, open, false,
+            [new CitizenTicketMessage(now, "Es ist verkauft.", true, now, false, null), new CitizenTicketMessage(now, "Wir prüfen das.", false, now, false, null)]));
+
+        var page = stage.Open<MeineTickets>(Viewer("citizen"), p => p.Add(x => x.CaseNumber, "T-1"));
+
+        Assert.StartsWith("bearbeitet", page.Find(".rede.eigen .tun button").TextContent);
+        Assert.Equal(open ? 2 : 1, page.FindAll(".rede.eigen .tun button").Count);
+        Assert.StartsWith("bearbeitet", page.Find(".rede.fremd .tun span").TextContent);
+        Assert.Empty(page.FindAll(".rede.fremd .tun button"));
+        if (open)
+        {
+            page.FindAll(".rede.eigen .tun button")[1].Click();
+            page.Find(".aendern textarea").Input("Es ist seit Mai verkauft.");
+            page.Find(".aendern .knopf").Click();
+            await stage.Tickets.Received(1).EditOwnMessageAsync("T-1", 0, "Es ist seit Mai verkauft.", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Theory]
     [InlineData("citizen", false)]
     [InlineData("agent", true)]
     [InlineData("partner", false)]

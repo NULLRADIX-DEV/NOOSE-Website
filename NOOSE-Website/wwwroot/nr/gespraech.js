@@ -75,12 +75,17 @@ export function attach(list) {
     frame?.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('[data-enter]')) event.preventDefault();
     }, { signal: end.signal });
+    // Escape cancels
+    frame?.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+        event.target.closest('.aendern')?.querySelector('[data-abbrechen]')?.click();
+    }, { signal: end.signal });
     remember();
 
     return {
         toEnd,
         schreiben(id) { document.getElementById(id)?.focus({ preventScroll: true }); },
-        zurueck(index) { lines()[index]?.querySelector('.tun :is(button, summary)')?.focus({ preventScroll: true }); },
+        zurueck(index) { lines()[index]?.querySelector('.tun > :is(button:last-child, .menu > summary)')?.focus({ preventScroll: true }); },
         dispose() {
             end.abort();
             observer.disconnect();

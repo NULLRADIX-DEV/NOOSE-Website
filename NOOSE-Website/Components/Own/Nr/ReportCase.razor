@@ -19,7 +19,29 @@ else if (_row is not { } row)
 else
 {
     <SectionPage Key="meldung" Name="Meldung" Heading="@($"{ReportRows.Kind(row.Kind)}: {FeedbackStatusDisplay.Name(row.Status)}")" Scene="@ReportRows.Picture(row.Status)">
-        <p class="lead brief"><MentionDisplay Text="@row.Text" User="User" /></p>
+        @if (_editing)
+        {
+            <MentionInput Text="@_editText" TextChanged="@(v => _editText = v)" Lines="2" AutoGrow="true" MaxLines="14" AutoFocus="true" MaxLength="@FeedbackInput.MaxTextLength"
+                          Label="Deine Meldung" OnSubmit="SaveEditAsync" OnCancel="CancelEdit" />
+            <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_saving || string.IsNullOrWhiteSpace(_editText))" />
+        }
+        else
+        {
+            <p class="lead brief"><MentionDisplay Text="@row.Text" User="User" /></p>
+            @if (row.EditedAt is not null || MayEdit)
+            {
+                <div class="tun muted">
+                    @if (row.EditedAt is { } at)
+                    {
+                        <EditedMark Words="@($"bearbeitet {MonthWords.Moment(at)}")" Open="@(MayDecide || IsMine ? HistoryAsync : null)" />
+                    }
+                    @if (MayEdit)
+                    {
+                        <button type="button" class="leise" @onclick="() => (_editing, _editText) = (true, row.Text)">Bearbeiten</button>
+                    }
+                </div>
+            }
+        }
         <FactGrid Facts="Facts(row)" />
         @if (!MayDecide && row.DecidedAt is { } answered)
         {
@@ -70,6 +92,12 @@ else
     private FeedbackStatus _status;
     private string _answer = string.Empty;
     private MentionInput? _answerField;
+    private bool _editing;
+    private string _editText = string.Empty;
+
+    private bool IsMine => _row is { } row && row.AgentId == User.GetAgentId();
+
+    private bool MayEdit => User.MayWrite() && IsMine && _row is { } row && !FeedbackStatusDisplay.IsFinished(row.Status);
 
     private bool MayDecide => User.IsLeadership() && User.MayWrite();
 
@@ -94,6 +122,38 @@ else
         FactView.Agent("Von", row.AgentId, row.AgentCodename),
         new("Gemeldet", MonthWords.Moment(row.CreatedAt)),
     ];
+
+    private void CancelEdit() => (_editing, _editText) = (false, string.Empty);
+
+    private async Task SaveEditAsync()
+    {
+        if (_saving || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _saving = true;
+        try
+        {
+            await FeedbackService.EditAsync(Id, _editText, User);
+            CancelEdit();
+            await ReadAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task HistoryAsync() => MessageHistorySheet.ShowAsync(DialogService,
+        $"Meldung von {_row?.AgentCodename} vom {MonthWords.Moment(_row?.CreatedAt ?? DateTime.UtcNow)}.", () => FeedbackService.GetVersionsAsync(Id, User), User);
 
     private async Task SaveAsync()
     {
