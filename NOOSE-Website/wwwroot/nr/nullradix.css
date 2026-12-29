@@ -456,9 +456,9 @@ html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: 
 :where(.nr) .knapp .d.alarm { justify-self: start; padding: 0.15rem 0.6rem; color: var(--void); }
 :where(.nr) .start .taten .taten { margin-top: 0; }
 :where(.nr) .start .taten:not(:has(> *)) { display: none; }
-/* on a wide screen the word at the end stays whole, the name gives way */
+/* on a wide screen the words at the end wrap before the name is cut */
 @media (min-width: 56.0625rem) {
-    :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) fit-content(50%); }
+    :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr) fit-content(36%); }
     :where(.nr) .knapp .m.satz { display: none; }
     :where(.nr) .knapp .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 6.5rem minmax(0, 1fr); }
     :where(.nr) .knapp .m { max-width: none; overflow: visible; white-space: normal; }
@@ -2402,7 +2402,7 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
     /* facts share rows */
     :where(.nr) .start:has(.sichten) .fakten { display: flex; flex-wrap: wrap; }
     :where(.nr) .anstehend .fakten > div.lang { grid-column: auto; }
-    :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) fit-content(50%); }
+    :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) fit-content(36%); }
     :where(.nr) .knapp.weit .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 9.5rem minmax(0, 1fr); }
     /* the chosen agent is read above the tree */
     :where(.nr)[data-gross]:has(.hausplan) :is(#buehne, .vorn) { top: calc(var(--head) + 7.5rem); }
