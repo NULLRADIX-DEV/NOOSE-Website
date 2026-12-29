@@ -1252,7 +1252,7 @@ public static class ChangelogContent
             Besser("3.3.14-gesetze-dokumente", "Gesetze stehen als Bücher im Regal und lassen sich durchblättern. Die Dienstverordnung zeigt zuerst, "
                 + "was für dich neu ist.",
                 "Dokumente"),
-            Besser("3.3.15-routen-bewerbungen", "Routen sind nach Kategorien geordnet, der Fallführer eines Vorgangs heißt Vorgangsleitung, und eine "
+            Besser("3.3.15-routen-bewerbungen", "Routen sind nach Kategorien geordnet, wer einen Vorgang leitet, heißt jetzt Vorgangsleitung, und eine "
                 + "entschiedene Bewerbung schließt ihren Vorgang von selbst.",
                 "Akten"),
             Neu("3.3.16-taskforce-chat", "Deine eigenen Nachrichten im Taskforce-Chat kannst du jetzt ändern. Danach steht bearbeitet "
