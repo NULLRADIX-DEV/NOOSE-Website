@@ -34,7 +34,7 @@ public static class SearchSnippet
         return (from > 0 ? "…" : string.Empty) + window + (to < plain.Length ? "…" : string.Empty);
     }
 
-    // longer words stay cut
+    // bounded word search
     private const int Reach = 20;
 
     private static int WordStart(string plain, int from, int match)

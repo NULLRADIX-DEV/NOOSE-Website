@@ -3,7 +3,7 @@ namespace NOOSE_Website.Models.Nr;
 /// <summary>Stored or composed words as a page shows them.</summary>
 public static class PageText
 {
-    // never left before the mark
+    // trimmed before mark
     private static readonly char[] Loose = [' ', '\u00a0', '\t', '\r', '\n', ',', ';', ':', '.', '-', '–', '—', '/', '(', '[', '„', '·', '&'];
 
     private static readonly char[] Gaps = [' ', '\t', '\r', '\n'];
@@ -20,7 +20,7 @@ public static class PageText
         var end = limit;
         if (!char.IsWhiteSpace(text[limit]))
         {
-            // a long word is split
+            // split long words
             var gap = text.LastIndexOfAny(Gaps, limit - 1);
             end = gap > limit / 2 ? gap : limit;
         }

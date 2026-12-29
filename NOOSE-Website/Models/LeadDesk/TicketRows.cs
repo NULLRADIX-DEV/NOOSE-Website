@@ -130,7 +130,7 @@ public static class TicketRows
             return new RowView(row.Id, $"/tickets/{row.Id}", name, Fresh(row.Unread), $"{row.CaseNumber}, {plain}", null, TicketStatusDisplay.Name(row.Status), false, null,
                 Picture(row, nowUtc), new PreviewView($"{ListWording.Day(row.LastActivityAt, nowUtc)} tat sich zuletzt etwas.", News(row.Unread), facts));
         }
-        // a closed ticket waits for nobody
+        // only open wait
         var waits = TicketRules.IsOpen(desk.Status) ? desk.WaitingSince : null;
         var reaction = TicketRules.Reaction(desk.Status, waits, nowUtc);
         var status = reaction == TicketReaction.Keine ? TicketStatusDisplay.Name(desk.Status)
