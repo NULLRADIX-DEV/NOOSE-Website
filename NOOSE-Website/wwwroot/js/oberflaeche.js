@@ -1,11 +1,11 @@
-// tooltips, rail height
+// tooltips
 (function () {
     'use strict';
 
     var BUTTON = '.mud-button-root.mud-button';
     var pending = new Set();
     var queued = false;
-    var ICON_ONLY = 'body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *)';
+    var ICON_ONLY = 'body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .mud-snackbar) *)';
     var ICON_BASE = ICON_ONLY.replace(':not(.mud-button-filled:not([data-noose-icon]))', '').replace(':not([data-noose-text])', '');
     var HAS_SUPPORT = !!(window.CSS && CSS.supports && CSS.supports('selector(:has(a))'));
     var OBVIOUS = /^(bearbeiten|abbrechen|schlie\u00dfen|l\u00f6schen|hinzuf\u00fcgen|senden|suchen|filtern|teilen|verwerfen|drucken|druck \/ pdf|zur\u00fcck)$/i;
