@@ -515,6 +515,8 @@ public static class NrPages
         "Components/Pages/Regulation/Shared/RegulationCompareDialog.razor",
         "Components/Handbook/Nr/StepList.razor",
         "Components/Layout/LegalLayout.razor",
+        "Components/Pages/Admin/Shared/ValueNameDialog.razor",
+        "Components/Account/Pages/Login.razor", "Components/Account/Pages/Pending.razor", "Components/Account/Pages/Blocked.razor",
         "Components/Pages/Legal/LegalText.razor",
         "Components/Pages/Legal/Nutzungsbedingungen.razor",
         "Components/Pages/Legal/Privacy.razor",
