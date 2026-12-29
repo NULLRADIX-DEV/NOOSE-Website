@@ -134,8 +134,8 @@
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Ehrung aberkennen",
             $"„{award.DecorationName}“ vom {award.AwardedOn:dd.MM.yyyy} wird aberkannt. Sie bleibt mit deinem Grund "
-            + "in der Personalakte stehen und verschwindet aus Profil, Organigramm, Bestenliste "
-            + "und Lagezentrum; der Eintrag am Schwarzen Brett wandert in den Papierkorb.",
+            + "in der Personalakte stehen und verschwindet aus Profil, Organigramm "
+            + "und Bestenliste. Der Eintrag am Schwarzen Brett wandert in den Papierkorb.",
             confirmText: "Aberkennen", label: "Grund", mandatoryReason: true,
             maxLength: DecorationRules.MaxReasonLength);
         if (reason is null)
