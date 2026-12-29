@@ -40,7 +40,7 @@ html:has(.nr[data-amt]) body { background: none; }
 :where(.nr)[data-amt] .falte .drin > .eintraege { padding-left: 1.25rem; }
 /* jumped to from a search hit */
 :where(.nr)[data-amt] .falte { scroll-margin-top: calc(var(--head) + 1rem); }
-:where(.nr)[data-amt] .eintrag .s, :where(.nr)[data-amt] .eintrag .mehr, :where(.nr)[data-amt] .eintrag .t { min-width: 0; overflow-wrap: anywhere; }
+:where(.nr)[data-amt] .eintrag .s, :where(.nr)[data-amt] .eintrag .mehr { min-width: 0; overflow-wrap: anywhere; }
 :where(.nr)[data-amt] div.eintrag { cursor: default; }
 /* a long name or the words for a thing */
 :where(.nr)[data-amt] .start h1.lang { font-size: clamp(2.25rem, 1.25rem + 2.6vw, 3.75rem); line-height: 0.96; }
@@ -117,6 +117,13 @@ html:has(.nr[data-amt]) #blazor-error-ui .dismiss { float: right; cursor: pointe
     :where(.nr)[data-amt] .suchknopf { min-height: 2.75rem; }
     :where(.nr)[data-amt] .falte .drin > .eintraege { padding-left: 0.75rem; }
     :where(.nr)[data-amt] .fakten { gap: 1rem; }
+    /* the title keeps its longest word, what stands beside it wraps */
+    :where(.nr)[data-amt] .eintraege .eintrag:not(summary) { display: flex; flex-wrap: wrap; }
+    :where(.nr)[data-amt] .eintraege .eintrag:not(summary) > .t { flex: 1 1 0; max-width: 100%; }
+    :where(.nr)[data-amt] .eintraege .eintrag:not(summary) > .m:not(.alarm) { max-width: 50%; white-space: normal; }
+    :where(.nr)[data-amt] .eintraege .eintrag:not(summary) > :is(.s, .mehr) { flex: 0 0 100%; }
+    :where(.nr)[data-amt] .falte > summary { grid-template-columns: minmax(0, 1fr) fit-content(45%) 0.75rem; }
+    :where(.nr)[data-amt] .falte > summary > .m { white-space: normal; }
     html:has(.nr[data-amt]):has([data-werk="menue"][open]) { overflow: hidden; }
 }
 

@@ -339,12 +339,14 @@ html:has(.nr) .mud-dialog .nr .fakten { grid-template-columns: repeat(auto-fit, 
 html:has(.nr) .mud-dialog .nr p + span:has(> .knopf) { display: block; margin-top: 0.75rem; }
 html:has(.nr) .mud-dialog .nr .leise { text-align: left; }
 html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
+:where(.nr) dd .alarm, :where(.nr) .m .alarm, :where(.nr) .t .alarm, :where(.nr) .m.alarm, :where(.nr) .nummer { white-space: nowrap; }
 :where(.nr) .eintrag .m.alarm { justify-self: end; }
 @media (min-width: 56.0625rem) {
     :where(.nr) .fakten { grid-template-columns: repeat(3, minmax(min-content, auto)); }
 }
 @media (max-width: 56rem) {
-    :where(.nr) .fakten { grid-template-columns: repeat(2, minmax(min-content, 1fr)); column-gap: 1.25rem; }
+    :where(.nr) .fakten { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+    :where(.nr) .fakten > div { flex: 1 1 40%; max-width: 100%; }
 }
 :where(.nr) .lesen { max-width: 62ch; }
 :where(.nr) .lesen p { margin-bottom: 1rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); }

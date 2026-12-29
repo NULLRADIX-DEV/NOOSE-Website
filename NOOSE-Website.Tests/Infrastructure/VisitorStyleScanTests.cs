@@ -88,6 +88,13 @@ public sealed class VisitorStyleScanTests
     }
 
     [Theory]
+    [InlineData(":where(.nr) dd .alarm")]
+    [InlineData(":where(.nr) .m.alarm")]
+    [InlineData(":where(.nr) .nummer")]
+    public void A_pill_and_a_case_number_stay_whole_for_visitors_too(string selector)
+        => Assert.Contains(("", selector, "white-space: nowrap;"), Rules(Asset("nr/amt-grund.css")));
+
+    [Theory]
     [InlineData("nr/amt-grund.css")]
     [InlineData("nr/amt.css")]
     [InlineData("nr/huelle.js")]

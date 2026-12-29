@@ -15,7 +15,7 @@ NAMES = set("""
 nr calm kopf marke nav navzeile zeile-1 zeile-2 an kopf-rechts suchknopf nur-amt nur-handy baum
 buehne vorn schwarm labels lab r l o u neben still mittig mitte aktiv zahl-gross uhr uhr-feld leiste
 kapitel start seite anker mittel klein kern lead muted small alias visually-hidden zitat
-fakten taten knopf zwei leise weiter wichtig ja alarm eintraege eintrag t m s mehr werte leer
+fakten taten knopf zwei leise weiter wichtig ja alarm nummer eintraege eintrag t m s mehr werte leer
 feld gruppe hoch um zeig arten schalter lesen gross gross-bild gross-titel gross-fuss gross-zu
 verschluesselt schleier dokument-html inhalt
 noose-kasten noose-kasten-hinweis noose-kasten-warnung noose-kasten-info noose-bildtext
