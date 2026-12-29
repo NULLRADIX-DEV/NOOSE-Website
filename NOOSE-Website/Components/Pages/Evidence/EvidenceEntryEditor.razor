@@ -172,7 +172,7 @@ else
             <FieldRow Index="3" Scene="Way" Label="Datum und Uhrzeit">
                 <div class="reihe">
                     <WhenInput Label="Datum" @bind-Value="DateText" />
-                    <input class="feld" type="time" aria-label="Uhrzeit" value="@TimeText" @onchange="e => TimeText = e.Value as string ?? string.Empty" />
+                    <TimeInput Label="Uhrzeit" Time="_time?.ToTimeSpan()" TimeChanged="t => _time = t is { } at ? TimeOnly.FromTimeSpan(at) : null" />
                 </div>
             </FieldRow>
             <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
@@ -340,12 +340,6 @@ else
     {
         get => _date?.ToString(DateField, CultureInfo.InvariantCulture) ?? string.Empty;
         set => _date = DateTime.TryParseExact(value, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
-    }
-
-    private string TimeText
-    {
-        get => _time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
-        set => _time = TimeOnly.TryParse(value, CultureInfo.InvariantCulture, out var time) ? time : null;
     }
 
     private void PickStep(string step) => _step = int.Parse(step);

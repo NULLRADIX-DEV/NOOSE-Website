@@ -78,6 +78,6 @@ public sealed class LegalPagesTests
 
         Assert.Equal(open, frame.Find("[aria-current='page']").TextContent);
         string[] legal = [LegalData.ImprintUrl, "/datenschutz", "/nutzungsbedingungen"];
-        Assert.Equal(["/", .. legal, .. legal], frame.FindAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["/", LegalData.MakerUrl, .. legal, .. legal], frame.FindAll("a").Select(a => a.GetAttribute("href")));
     }
 }

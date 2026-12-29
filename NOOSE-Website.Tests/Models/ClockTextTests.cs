@@ -8,7 +8,7 @@ public sealed class ClockTextTests
     [InlineData("18:30", "18:30")]
     [InlineData("18.30", "18:30")]
     [InlineData("1830", "18:30")]
-    [InlineData("930", null)]
+    [InlineData("930", "09:30")]
     [InlineData("7", "07:00")]
     [InlineData("7:5", "07:05")]
     [InlineData(" 18 Uhr ", "18:00")]

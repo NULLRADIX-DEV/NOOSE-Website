@@ -348,7 +348,7 @@ public sealed class SheetDialogTests
 
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("section.freigabe").Count));
         page.Find(".neue-frist select").Change(nameof(PartnerShareDuration.SevenDays));
-        page.FindAll("section.freigabe input.schalter")[1].Change(true);
+        page.FindAll("section.freigabe .um input.schalter")[1].Change(true);
 
         var soon = DateTime.UtcNow.AddDays(6);
         await shares.Received(1).SetParentAsync("Person", "p1", PartnerAgency.LSPD, true, false,

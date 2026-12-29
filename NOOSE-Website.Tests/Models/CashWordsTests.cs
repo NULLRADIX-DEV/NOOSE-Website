@@ -78,8 +78,8 @@ public sealed class CashWordsTests
     }
 
     [Theory]
-    [InlineData(100, 40, "Im Grüngeld liegen 100")]
-    [InlineData(100, 100, "Im Grüngeld liegen 100")]
+    [InlineData(100, 40, "Im Grüngeld liegen $100")]
+    [InlineData(100, 100, "Im Grüngeld liegen $100")]
     [InlineData(100, -20, "So viel ist nicht da")]
     public void The_sentence_while_typing_says_what_stays(int now, int after, string start)
         => Assert.StartsWith(start, CashWords.Projection(KassenKonto.Gruengeld, now, after), StringComparison.Ordinal);

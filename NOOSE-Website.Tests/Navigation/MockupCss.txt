@@ -52,7 +52,14 @@ h2 { font: 500 clamp(1.6rem, 1.1rem + 1.4vw, 2.4rem)/1.05 var(--display); letter
 .marke { display: flex; align-items: center; min-height: 2.5rem; font: 800 1.75rem/1 var(--display); font-variation-settings: "wdth" 78; letter-spacing: -0.03em; text-decoration: none; }
 /* Bereich, darunter seine Seiten. Gewählt ist, was weiß ist. */
 .navzeile { display: flex; flex-wrap: wrap; gap: 0 1.75rem; min-height: 2.5rem; font: 500 1.0625rem/1 var(--display); }
-#zeile-1 { padding-right: 20rem; }
+#zeile-1 { padding-right: 30rem; }
+@media (max-width: 109.99rem) { .suchknopf kbd, .ich-name { display: none; } }
+@media (max-width: 109.99rem) { .kopfbild { margin: 0; } }
+@media (max-width: 109.99rem) { .suchknopf { padding-right: 1.125rem; } }
+@media (max-width: 109.99rem) { #zeile-1 { gap: 0 1.375rem; padding-right: 25.25rem; } }
+@media (max-width: 109.99rem) { .kopf-rechts { gap: 1rem; } }
+[data-nachschlagen] summary b { margin-left: 0.4rem; color: var(--near); font: 600 0.8125rem/1 var(--body); font-variant-numeric: tabular-nums; }
+
 #zeile-2 { gap: 0 1.375rem; min-height: 2.125rem; font-size: 0.9375rem; }
 #zeile-2:has(> :nth-child(10)) { column-gap: 1.125rem; }
 @media (max-width: 89.9rem) { #zeile-2:has(> :nth-child(10)) { column-gap: 0.75rem; font-size: 0.84rem; } }
@@ -97,6 +104,8 @@ kbd { min-width: 1.6rem; padding: 0.1rem 0.45rem; border: 1px solid var(--far); 
 #register [aria-current] span, #register [aria-pressed="true"] span { font-weight: 640; }
 #register [aria-current]::before, #register [aria-pressed="true"]::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; margin-right: -0.25rem; border-radius: 50%; background: var(--near); }
 #register li span { flex: 1; }
+#register [role="switch"] { min-height: 1.75rem; }
+#register [aria-checked="true"] { color: var(--near); }
 #register b { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--mid); }
 #register b.null { color: var(--mid); }
 
@@ -208,13 +217,13 @@ textarea.feld { min-height: 6.5rem; padding: 0.8rem 1rem; resize: vertical; }
 label.gruppe { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer; }
 label.gruppe input { width: 1.2rem; height: 1.2rem; margin: 0; }
 .gruppe.hoch { display: block; padding: 1rem 0 1.25rem; }
-.gruppe.hoch > label, .zeig, .arten legend { display: block; margin-bottom: 0.5rem; padding: 0; color: var(--muted); }
+.gruppe.hoch > label, .zeig, .uhrfeld > label, .arten legend { display: block; margin-bottom: 0.5rem; padding: 0; color: var(--muted); }
 .zeig { margin-top: 1.25rem; }
 .gruppe .m { color: var(--muted); font-size: 0.9375rem; }
 .gruppe .lead { margin: 0.5rem 0 1rem; }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--near); }
 .arten { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
-dialog .arten, .kapitel form > .arten { margin-top: 1.25rem; }
+dialog :is(.arten, .umlegen), .kapitel form > :is(.arten, .umlegen) { margin-top: 1.25rem; }
 .arten label { position: relative; display: flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border: 1px solid var(--far); border-radius: 40px; cursor: pointer; transition: border-color var(--fast) var(--ease); }
 .arten label:hover { border-color: var(--near); }
 .arten input { position: absolute; opacity: 0; }
@@ -246,7 +255,8 @@ dialog .arten, .kapitel form > .arten { margin-top: 1.25rem; }
 
 .leiste { position: fixed; z-index: 18; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 0 1.625rem; height: var(--fuss); padding: 0 var(--edge); background: linear-gradient(transparent, var(--void) 35%); pointer-events: none; }
 .leiste > * { pointer-events: auto; }
-.leiste > svg { height: 0.9rem; margin-right: auto; color: var(--mid); }
+.leiste > .macher { margin-right: auto; color: var(--mid); }
+.macher svg { display: block; height: 0.9rem; }
 .leiste > :is(a, button), .leiste summary, .kopf-rechts summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.9063rem; line-height: 1.2; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 .leiste > :is(a, button):hover, .leiste summary:hover, .kopf-rechts summary:hover, .menu[open] summary { color: var(--near); }
 .leiste .menu div { max-height: 70vh; overflow-y: auto; }
@@ -329,12 +339,16 @@ button.lab { border: 0; cursor: pointer; }
 .calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
 
 @media (max-width: 85rem) {
-    .ich-name, .suchknopf kbd { display: none; }
-    .kopfbild { margin: 0; }
-    #zeile-1 { gap: 0 1.25rem; padding-right: 16rem; }
+    
+    
+    
     #zeile-2 { gap: 0 0.75rem; font-size: 0.875rem; }
     .leiste { gap: 0 1.25rem; }
 }
+@media (max-width: 89.99rem) { #zeile-1 { gap: 0 1rem; padding-right: 25rem; font-size: 1rem; } }
+@media (max-width: 83rem) { #zeile-1 { gap: 0 0.75rem; font-size: 0.9375rem; } }
+@media (max-width: 83rem) { .kopf-rechts { gap: 0.875rem; } }
+@media (max-width: 79rem) { #zeile-1 { gap: 0 0.55rem; padding-right: 24rem; font-size: 0.875rem; } }
 /* breit genug: die Navigation beginnt auf der Kante des Inhalts */
 @media (min-width: 100rem) { .marke { width: calc(var(--rail) + 0.75rem); } }
 @media (max-width: 75rem) {
@@ -359,7 +373,7 @@ button.lab { border: 0; cursor: pointer; }
     .marke { font-size: 1.5rem; }
     .nur-handy { display: inline-flex !important; }
     .leiste { justify-content: space-between; gap: 0 1rem; overflow-x: auto; scrollbar-width: none; }
-    .leiste > svg, .leiste > .menu, .leiste > a, .leiste > [data-werk="rechte"], .leiste > [data-werk="schuss"] { display: none; }
+    .menu[data-nachschlagen], .leiste > .menu, .leiste > a, .leiste > [data-werk="rechte"], .leiste > [data-werk="schuss"] { display: none; }
     #bereiche { display: block; min-height: 2.75rem; padding: 0; border: 0; background: none; font-size: 0.9375rem; font-weight: 600; }
     #buehne, .vorn, [data-view="liste"] #buehne, [data-view="liste"] .vorn { right: 0; bottom: auto; left: 0; height: var(--bild); }
     #buehne { background: var(--void); }

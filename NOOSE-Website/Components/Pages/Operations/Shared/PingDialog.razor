@@ -13,7 +13,7 @@
     <MudDatePicker InputId="p-datum" Date="_date?.ToDateTime(TimeOnly.MinValue)" DateChanged="d => _date = d is { } day ? DateOnly.FromDateTime(day) : null"
                    MinDate="DateTime.Today" Editable="true" DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
     <label class="zeig" for="p-zeit">Uhrzeit</label>
-    <input class="feld" id="p-zeit" type="time" @bind="_time" />
+    <TimeInput Id="p-zeit" Time="_time?.ToTimeSpan()" TimeChanged="t => _time = t is { } at ? TimeOnly.FromTimeSpan(at) : null" />
     <label class="zeig" for="p-ort">Ort</label>
     <input class="feld" id="p-ort" autocomplete="off" maxlength="@EmergencyAlarmRules.MaxLocation" @bind="_location" @bind:event="oninput" />
     @if (_mayClassify)

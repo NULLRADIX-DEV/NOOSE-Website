@@ -1618,7 +1618,7 @@ html:has(.nr) .uhrwahl .runden + .rubrik { margin-top: 0.75rem; }
 html:has(.nr) .uhrwahl button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font: 500 1.0625rem/1 var(--display); font-variant-numeric: tabular-nums; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
 html:has(.nr) .uhrwahl button:hover { color: var(--near); background: color-mix(in oklab, var(--near) 12%, transparent); transform: scale(1.12); }
 html:has(.nr) .uhrwahl button[aria-pressed="true"] { background: var(--near); color: var(--void); font-weight: 760; }
-.nr.calm ~ .uhrwahl button { transition: none; }
+html:has(.nr.calm) .uhrwahl button { transition: none; }
 /* several answers in one field */
 :where(.nr) .wahlfeld .zeig { margin-top: 0; }
 :where(.nr) :is(dialog, .mud-dialog) .wahlfeld, :where(.nr) .kapitel form > .wahlfeld, html:has(.nr) .mud-dialog .nr .wahlfeld { margin-top: 1.25rem; }
