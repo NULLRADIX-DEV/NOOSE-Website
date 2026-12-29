@@ -37,7 +37,7 @@ public sealed class SourcesPanelTests
         ClaimsPrincipal reader = ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.Trainee).AsTeamLead().Build();
 
         var panel = context.Render<SourcesPanel>(p => p
-            .Add(x => x.Section, new SectionLink("quellen", "Quellen", "Worauf stützt sich das?"))
+            .Add(x => x.Section, new SectionLink("quellen", "Quellen", "Akte", "Worauf stützt sich das?", "/personen/p1?tab=quellen"))
             .Add(x => x.EntityType, "Person")
             .Add(x => x.EntityId, "p1")
             .Add(x => x.User, reader));
