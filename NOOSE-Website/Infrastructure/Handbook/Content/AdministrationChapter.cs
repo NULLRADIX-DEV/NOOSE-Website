@@ -17,18 +17,21 @@ internal static class AdministrationChapter
                 <p>Die <strong>Administration Division</strong> hat einen eigenen Arbeitsbereich: oben im Bereich
                 <em>Leitung</em> der Eintrag <em>Administration</em>. Ihn sehen die Mitglieder der Administration, das
                 Board und die Admins. Alle anderen sehen den Eintrag gar nicht.</p>
-                <p>Der Bereich öffnet mit der <strong>Übersicht</strong>: eine Liste dessen, was gerade offen ist, etwa laufende Sicherheitsüberprüfungen, offene Anträge, Verfahren oder Anfragen
-                mit Frist. Was drängt, etwa eine überschrittene Frist, ist hervorgehoben. Ein Klick auf eine Zeile
-                öffnet die Seite dazu.</p>
-                <p>Die Liste links ist nach Aufgaben gegliedert, jeder Eintrag ist eine eigene Seite. Die anderen
-                Aufgaben stehen darunter unter <em>Andere Bereiche</em>. Unter
-                <em>Allgemeines</em> findest du neben der Übersicht den <strong>internen Chat</strong> der Administration Division, die <em>Informationen</em>
-                (Zuständigkeiten, Abläufe, Ansprechpartner, frei bearbeitbar, darunter Verweise auf Dokumente und
-                Links), die <em>Zugeteilten Agents</em> und die <em>Personalbeziehungen</em>. Jede Liste hat oben ein
-                Suchfeld. Neue Nachrichten im Chat zeigt
-                der Eintrag <em>Administration</em> im Menü als Zahl, und die Glocke meldet sich einmal, bis du den Chat wieder gelesen hast.</p>
-                <p>Unter <em>Zugeteilte Agents</em> steht außerdem die Gruppe <em>Department steht noch aus</em>: die Agenten von Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die
-                früheren Mitglieder der CID. Die Administration klickt dort je Zeile auf <em>Department wählen</em>.</p>
+                <p>Der Bereich öffnet mit der <strong>Übersicht</strong>: eine Liste dessen, was gerade offen ist, etwa
+                laufende Sicherheitsüberprüfungen, offene Anträge, Verfahren oder Anfragen mit Frist. Was drängt, etwa
+                eine überschrittene Frist, ist hervorgehoben. Ein Klick auf eine Zeile öffnet die Seite dazu.</p>
+                <p>Die Liste links ist nach Aufgaben gegliedert, jeder Eintrag ist eine eigene Seite. Die anderen Aufgaben
+                stehen darunter unter <em>Andere Bereiche</em>. Unter <em>Allgemeines</em> findest du neben der Übersicht
+                den <strong>internen Chat</strong> der Administration Division, die <em>Informationen</em>
+                (Zuständigkeiten, Abläufe, Ansprechpartner, frei bearbeitbar, darunter Verweise auf Dokumente und Links),
+                die Liste <em>Zugeteilte Agents</em> und die <em>Personalbeziehungen</em>. Jede Liste hat oben ein
+                Suchfeld. Neue Nachrichten im Chat zeigt der Eintrag <em>Administration</em> im Menü als Zahl, und die
+                Glocke meldet sich einmal, bis du den Chat wieder gelesen hast.</p>
+                <p>Unter <em>Zugeteilte Agents</em> stehen nach der Administration und dem Board auch die Agenten von
+                Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die früheren
+                Mitglieder der CID. Bei ihnen steht <em>Department steht noch aus</em>, und links zeigst du mit
+                <em>Department offen</em> nur sie. Die Administration klickt dort je Zeile auf <em>Department
+                wählen</em>.</p>
                 <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Reminder</em> und
                 <em>Notizen</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,
                 Ehrungsvorschläge und parlamentarische Anfragen. Disziplinarverfahren haben ihren eigenen.</p>
@@ -42,8 +45,7 @@ internal static class AdministrationChapter
                 [
                     new Step("AssuredWorkload", "Bereich öffnen",
                         "Oben auf Leitung, dann Administration. Die Übersicht zeigt, was offen ist."),
-                    new Step("SpaceDashboard", "Zeile wählen", "Ein Klick auf eine Zeile öffnet die Aufgabe. Den
-                    Chat findest du links unter Chat."),
+                    new Step("SpaceDashboard", "Zeile wählen", "Ein Klick auf eine Zeile öffnet die Aufgabe. Den Chat findest du links."),
                     new Step("Forum", "Chat lesen",
                         "Neue Nachrichten stehen unter der Linie Neu seit deinem letzten Besuch."),
                     new Step("Favorite", "Beziehung erfassen",
@@ -64,9 +66,9 @@ internal static class AdministrationChapter
                 """
                 <p><em>Beurteilungen</em> zeigt je Agent die letzte Note. Markiert ist, wer seit mehr als zwei Wochen
                 keine Beurteilung hat oder zuletzt mangelhaft oder ungenügend beurteilt wurde. Beides sperrt eine Beförderung.</p>
-                <p><em>Beförderungen</em> listet alle offenen Anträge. Stellen kann die Administration einen Antrag in
-                der Personalakte, entscheiden bleibt bei Section Chief, Deputy Section Chief und Board. Läuft gegen den Agenten ein
-                Disziplinarverfahren, ist die Zeile markiert.</p>
+                <p><em>Beförderungen</em> listet alle offenen Anträge. Stellen kann die Administration einen Antrag in der
+                Personalakte, entscheiden bleibt bei Section Chief, Deputy Section Chief und Board. Läuft gegen den
+                Agenten ein Disziplinarverfahren, ist die Zeile markiert.</p>
                 <p>Eine <strong>Versetzung</strong> beantragt der Agent selbst in seiner Personalakte (Abschnitt
                 <em>Administration</em>), die Führung oder die Administration. Die Administration hält die
                 <strong>Anhörung</strong> fest, danach genehmigt oder lehnt das Board ab. Mit der Genehmigung wechselt
@@ -99,11 +101,12 @@ internal static class AdministrationChapter
                 <em>Ermittlungsverfahren</em> ein: Agent wählen, Anlass beschreiben. Bei Trainees und Agents in der
                 Probezeit reicht die <strong>vereinfachte Anhörung</strong>. Das Verfahren bekommt ein Aktenzeichen
                 und eine eigene Akte mit Ermittlungsnotizen, Quellen, Remindern und Zeitstrahl.</p>
-                <p>Läuft wegen derselben Sache ein Strafverfahren, lässt sich das Verfahren <em>aussetzen</em>. Eine
-                vorläufige Suspendierung wird am Verfahren vermerkt. Solange es läuft, ist eine Beförderung gesperrt.</p>
-                <p>Abgeschlossen wird es auf zwei Wegen: <em>Einstellen</em> mit Begründung oder eine
-                <strong>Disziplinarverfügung</strong> mit Maßnahme, Sachverhalt, Begründung und Belehrung. Beides
-                lässt sich drucken.</p>
+                <p>Läuft wegen derselben Sache ein Strafverfahren, lässt sich das Verfahren unter <em>Mehr</em> mit
+                <em>Aussetzen</em> anhalten und später <em>Fortsetzen</em>. Eine vorläufige Suspendierung wird am
+                Verfahren vermerkt. Solange es läuft, ist eine Beförderung gesperrt.</p>
+                <p>Mit <em>Abschließen</em> endet es auf einem von zwei Wegen: <em>Einstellen</em> mit Begründung oder
+                <em>Verfügung erlassen</em>, das ist die <strong>Disziplinarverfügung</strong> mit Maßnahme, Sachverhalt,
+                Begründung und Belehrung. Beides lässt sich drucken.</p>
                 <p>Der betroffene Agent sieht das laufende Verfahren nicht. Nach dem Abschluss bekommt er eine
                 Benachrichtigung und findet das Ergebnis in seiner Personalakte. Verfahren gegen Mitglieder der
                 Administration führt nur das Board, und wer mit dem Agenten in Beziehung steht, sieht das Verfahren
@@ -127,13 +130,13 @@ internal static class AdministrationChapter
                 """
                 <p>Unter <em>Öffentlichkeitsarbeit</em> schreibt und veröffentlicht die Administration
                 <strong>Pressemitteilungen</strong>, genau wie die Führung unter <em>Einstellungen</em>.</p>
-                <p><strong>Parlamentarische Anfragen</strong> stellt das Parlament selbst über sein Partnerkonto,
-                oder die Administration erfasst sie. Sie stehen unter <em>Parlamentarische Arbeit</em>. Jede Anfrage
-                hat eine Frist von sieben Tagen, überschrittene
-                Fristen sind rot. Wer sie bearbeitet, übernimmt sie, schreibt eine Antwort und gibt sie frei. Erst
-                dann sieht das Parlament die Antwort.</p>
-                <p>Unter <em>Tickets</em> liest die Administration alle Anliegen und Beschwerden von Bürgern
-                und die internen Tickets mit. Interne Notizen kann sie dort schreiben, dem Bürger antwortet weiter die Führung.</p>
+                <p><strong>Parlamentarische Anfragen</strong> stellt das Parlament selbst über sein Partnerkonto, oder die
+                Administration erfasst sie. Sie stehen unter <em>Parlamentarische Arbeit</em>. Jede Anfrage hat eine Frist
+                von sieben Tagen, überschrittene Fristen sind hervorgehoben. Wer sie bearbeitet, übernimmt sie, schreibt
+                eine Antwort und gibt sie frei. Erst dann sieht das Parlament die Antwort.</p>
+                <p>Unter <em>Tickets</em> liest die Administration alle Anliegen und Beschwerden von Bürgern und die
+                internen Tickets mit. Interne Notizen kann sie dort schreiben, dem Bürger antwortet weiter die
+                Führung.</p>
                 """,
                 NavKey: "administration.presse"),
 

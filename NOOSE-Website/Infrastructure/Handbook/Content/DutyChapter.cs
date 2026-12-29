@@ -270,9 +270,9 @@ internal static class DutyChapter
                 <li>Nach außen geht nichts. Partnerbehörden sehen keine Meldung, und sie erscheint auf keiner
                 öffentlichen Seite.</li>
                 </ul>
-                <p>Eine Meldung löschen darf nur die Führung, und nie die eigene; sie landet im <em>Papierkorb</em> und
-                lässt sich von dort zurückholen. Wer eine Meldung vergessen hat, trägt sie nach, mit der Begründung, warum
-                erst jetzt.</p>
+                <p>Eine Meldung löschen darf nur die Führung, nie die eigene; sie landet im <em>Papierkorb</em> und lässt
+                sich von dort zurückholen. Wer eine Meldung vergessen hat, trägt sie nach, mit der Begründung, warum erst
+                jetzt.</p>
                 """,
                 NavKey: "schusswaffengebrauch",
                 Steps:
@@ -362,8 +362,8 @@ internal static class DutyChapter
                 ein. Die Arten sind nach Themen geordnet, je Art ein Schalter unter <em>App</em>. Eine ausgeschaltete Art
                 geht nicht verloren: sie landet gelesen im Posteingang, nur die Zahl an der Glocke bleibt still. Mit
                 <em>Ruhe während meiner Abmeldung</em> unter <em>Allgemein</em> gilt das für alle Arten, solange eine
-                Abmeldung den heutigen Tag abdeckt. Erwähnungen, Meldungen zu deinem Konto und die Bitte der Führung um
-                eine Rückmeldung kommen immer an.</p>
+                Abmeldung den heutigen Tag abdeckt. Erwähnungen, Meldungen zu deinem Konto, Einsatzalarme, der Ausgang
+                eines Disziplinarverfahrens gegen dich und die Bitte der Führung um eine Rückmeldung kommen immer an.</p>
                 <p>Jede Meldung der Glocke kann dich auch auf <strong>Discord</strong> erreichen. Was dort ankommt, ist
                 bewusst knapp: eine Zeile, die sagt, welche Art von Meldung es gibt, und ein Link, nie der Titel einer
                 Akte.</p>

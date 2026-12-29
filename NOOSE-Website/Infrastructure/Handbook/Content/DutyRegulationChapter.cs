@@ -20,13 +20,13 @@ internal static class DutyRegulationChapter
                 Chief, Assistant Director, Deputy Director und Director. Im <strong>Hostage Rescue Team</strong>
                 tragen die sechs mittleren eigene Titel: Operator, Senior Operator, Assistant Leading Operator,
                 Leading Operator, Deputy Commanding Operator und Commanding Operator.</p>
-                <p>Die Titel im HRT zeigt die Seite nur im Haus: in der Personalliste, im Profil, im Organigramm
-                und im Menü hinter deinem Namen. Alles, was die Behörde verlässt - Briefe an Bewerber, öffentliche Seiten,
-                Urkunden -, trägt den Dienstgrad ohne HRT-Titel.</p>
+                <p>Die Titel im HRT zeigt die Seite nur im Haus: in der Personalliste, im Profil, im Organigramm und im
+                Menü hinter deinem Namen. Alles, was die Behörde verlässt, also Briefe an Bewerber, öffentliche Seiten und
+                Urkunden, trägt den Dienstgrad ohne HRT-Titel.</p>
                 <p>An einige Dienstgrade knüpft die Seite selbst Rechte:</p>
                 <ul>
-                <li><strong>Special Agent</strong> (Operator): ab hier bis zum Special Agent in Charge gehört jeder Agent zu einem Department,
-                das HRT lässt sich setzen, und die Klarnamen aller Kollegen werden sichtbar.</li>
+                <li><strong>Special Agent</strong> (Operator): ab hier bis zum Special Agent in Charge gehört jeder Agent
+                zu einem Department, das HRT lässt sich setzen, und die Klarnamen aller Kollegen werden sichtbar.</li>
                 <li><strong>Senior Special Agent</strong> (Senior Operator): die höchste Einstufung vergeben,
                 selbst veröffentlichen und aus der Kasse auszahlen.</li>
                 <li><strong>Assistant Special Agent in Charge</strong> und <strong>Special Agent in Charge</strong>
@@ -46,15 +46,14 @@ internal static class DutyRegulationChapter
                 """),
 
             new Article("art-dvo-abteilungen", "abteilungen", "Divisions, Departments und Board",
-                "Wie die Seite Divisions, Departments, Board und Administration Division führt - mit Plätzen und Zugang.",
+                "Wie die Seite Divisions, Departments, Board und Administration Division führt, mit Plätzen und Zugang.",
                 """
                 <p>Jeder Agent mit Dienstgrad gehört auf der Seite <strong>genau einer Division</strong> an: der
                 <strong>Investigation Division (ID)</strong> oder dem <strong>Hostage Rescue Team (HRT)</strong>. Die
                 frühere Criminal Investigation Division (CID) und die Counterterrorism Division (CTD) sind in der ID
-                aufgegangen. Die beiden Divisions schließen einander aus - wer im HRT dient, ist nicht zugleich in
-                der ID. Das HRT lässt sich erst ab dem Dienstgrad Special Agent setzen; ein Trainee gehört deshalb
-                immer zur ID. In den Listen und Auswahlfeldern der Seite heißt die Division noch
-                <em>Abteilung</em>.</p>
+                aufgegangen. Die beiden Divisions schließen einander aus: Wer im HRT dient, ist nicht zugleich in der ID.
+                Das HRT lässt sich erst ab dem Dienstgrad Special Agent setzen; ein Trainee gehört deshalb immer zur ID.
+                In den Listen und Auswahlfeldern der Seite heißt die Division noch <em>Abteilung</em>.</p>
                 <p>Das <strong>Board of Directors</strong> ergibt sich allein aus dem Dienstgrad: Wer Assistant
                 Director oder höher ist, sitzt im Board. Seine bisherige Division merkt sich die Seite trotzdem;
                 wird jemand später wieder unter den Assistant Director gestuft, kehrt er dorthin zurück.</p>
@@ -68,25 +67,24 @@ internal static class DutyRegulationChapter
                 Agents in Charge und die Assistant Special Agents in Charge leiten ihr Department. Aufgaben, die zu
                 keinem Department gehören, sind <strong>innerbehördliche Aufgaben</strong> und stehen allen
                 offen.</p>
-                <p>Wer vom Trainee zum Special Agent befördert wird, bekommt ein Department, sobald die
-                Administration Division oder das Board entscheidet: die Seite fragt danach und lässt sich ohne
-                Auswahl nicht bestätigen. Entscheidet sonst jemand aus der Führung, steht der Agent mit
-                <em>Department offen</em> da. Die früheren Mitglieder der CTD sind der CIU zugeordnet. Wer vorher in
-                der CID war, steht ebenfalls mit <em>Department offen</em> da, bis die Administration Division oder
-                das Board ihm eines gibt. Diese Agenten listet die
-                Administration unter <em>Zugeteilte Agents</em>; in der <em>Agenten-Verwaltung</em> zeigst du sie
-                links unter <em>Zeigen</em> mit <em>Department offen</em>.</p>
+                <p>Wer vom Trainee zum Special Agent befördert wird, bekommt ein Department, sobald die Administration
+                Division oder das Board entscheidet: die Seite fragt danach und lässt sich ohne Auswahl nicht bestätigen.
+                Entscheidet sonst jemand aus der Führung, steht der Agent mit <em>Department offen</em> da. Die früheren
+                Mitglieder der CTD sind der CIU zugeordnet. Wer vorher in der CID war, steht ebenfalls mit <em>Department
+                offen</em> da, bis die Administration Division oder das Board ihm eines gibt. Diese Agenten listet die
+                Administration unter <em>Zugeteilte Agents</em>; in der <em>Agenten-Verwaltung</em> zeigst du sie links
+                unter <em>Zeigen</em> mit <em>Department offen</em>.</p>
                 <p>Die <strong>Administration Division</strong> ist weder Division noch Department, sondern ein
                 zusätzliches Kennzeichen am Konto, das es schon ab Trainee gibt. Wer es trägt, behält Division und
-                Department. Auf der Seite darf er Bewerbungen bearbeiten, Tests zuweisen, Ausbildungsmodule
-                abhaken, Departments zuordnen, das Handbuch pflegen und Akten der Stufe AAP lesen. Bewerbungen, Tests, Einarbeitung und
-                Departments teilt sich die Administration Division nur mit dem Board; die übrige Führung, etwa die
+                Department. Auf der Seite darf er Bewerbungen bearbeiten, Tests zuweisen, Ausbildungsmodule abhaken,
+                Departments zuordnen, das Handbuch pflegen und Akten der Stufe AAP lesen. Bewerbungen, Tests, Einarbeitung
+                und Departments teilt sich die Administration Division nur mit dem Board; die übrige Führung, etwa die
                 Leitung des HRT, hat darauf keinen Zugriff.</p>
                 <p>Die Plätze je Einheit sind ein <strong>weiches Limit</strong>: Board 4, ID 27, HRT 9; die
-                Administration Division und die Departments haben kein festes Limit. Die Seite zählt mit und zeigt
-                im Organigramm je Einheit „besetzt / Limit“. Ist eine Division voll, fragt sie ausdrücklich nach,
-                bevor jemand einen Platz darüber hinaus bekommt, und prüft diese Bestätigung selbst. Möglich ist das
-                also, aber nie aus Versehen.</p>
+                Administration Division und die Departments haben kein festes Limit. Die Seite zählt mit und zeigt im
+                Organigramm je Einheit, wie viele Plätze besetzt sind, etwa „3 von 4“. Ist eine Division voll, fragt sie
+                ausdrücklich nach, bevor jemand einen Platz darüber hinaus bekommt, und prüft diese Bestätigung selbst.
+                Möglich ist das also, aber nie aus Versehen.</p>
                 <p>Die Division eines bestehenden Agenten ändern nur <strong>das Board und Admins</strong>, in der
                 Agenten-Verwaltung. Das Department setzen die Administration Division und das Board.
                 Ein neues Konto gibt das Board oder ein Admin in jede Division frei, ein Section Chief oder
