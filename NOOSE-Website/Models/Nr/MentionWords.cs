@@ -1,3 +1,4 @@
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Presentations;
 using NOOSE_Website.Models.Taskforces;
 using NOOSE_Website.Services;
@@ -18,6 +19,14 @@ public static class MentionWords
         }
         var resolved = await mentions.ResolveManyAsync(texts, viewer, cancellationToken);
         return resolved.Select(s => RecordEntries.Plain(TaskforceChatRules.PlainText(s))).ToList();
+    }
+
+    /// <summary>Relations for reading: their notes plain and with names, never to be saved.</summary>
+    public static async Task<IReadOnlyList<RelationDisplay>> RelationsAsync(IMentionService mentions, IReadOnlyList<RelationDisplay> relations,
+        ViewerScope viewer, CancellationToken cancellationToken = default)
+    {
+        var notes = await ReadAsync(mentions, relations.Select(r => r.Note).ToList(), viewer, cancellationToken);
+        return relations.Select((r, i) => r with { Note = notes[i] }).ToList();
     }
 
     /// <summary>The same with one line per paragraph, for the sheets of the stage.</summary>

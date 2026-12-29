@@ -1,6 +1,7 @@
 @* "Verknüpfungen": relations, linked records, colleagues and suggestions; the web lights the entry pointed at. *@
 @inject ILinkService LinkService
 @inject IRelationService RelationService
+@inject IMentionService Mentions
 @inject IPersonService PersonService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -55,6 +56,8 @@
     private bool _mayGraph;
     private int _fileLinks;
     private List<RelationDisplay> _relations = [];
+    // notes with names
+    private IReadOnlyList<RelationDisplay> _readable = [];
     private List<LinkDisplay> _manual = [];
     private List<LinkDisplay> _colleagues = [];
     private List<DerivedRelation> _derived = [];
@@ -75,6 +78,7 @@
     {
         var scope = ViewerScope.From(User);
         _relations = await RelationService.GetForPersonAsync(Person.Id, scope);
+        _readable = await MentionWords.RelationsAsync(Mentions, _relations, scope);
         // split auto colleagues from manual links
         var links = await LinkService.GetForRecordAsync(nameof(Person), Person.Id, scope, LinkKind.Default);
         _manual = links.Where(v => !v.Automatic).ToList();
@@ -95,7 +99,7 @@
         ];
         _all =
         [
-            .. _relations.Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), r.OtherPersonCaseNumber,
+            .. _readable.Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), r.OtherPersonCaseNumber,
                 PersonEntries.Plain(r.Note), Record(r.OtherPersonId))),
             .. _manual.Select(l => new EntryView(l.OtherDesignation, RecordTypeDisplay.Name(l.OtherType), l.Label,
                 Href: Scene.LocalAddress(l.Href))),

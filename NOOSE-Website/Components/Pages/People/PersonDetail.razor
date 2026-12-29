@@ -21,6 +21,7 @@
 @inject NOOSE_Website.Services.Public.IPublicWantedService PublicWanted
 @inject IRecordUrgencyService Urgency
 @inject IRelationService RelationService
+@inject IMentionService Mentions
 @inject ILinkService LinkService
 @inject IPersonDocService DocService
 @inject IObservationService ObservationService
@@ -650,7 +651,7 @@ else
         if (TabOn("verknuepfungen"))
         {
             yield return Extra("ties", async c => (
-                    Relations: await RelationService.GetForPersonAsync(id, scope, c),
+                    Relations: await MentionWords.RelationsAsync(Mentions, await RelationService.GetForPersonAsync(id, scope, c), scope, c),
                     Links: await LinkService.GetForRecordAsync(nameof(Person), id, scope, LinkKind.Default, c)),
                 ties => (data.Relations, data.Links) = (ties.Relations, ties.Links),
                 () =>
