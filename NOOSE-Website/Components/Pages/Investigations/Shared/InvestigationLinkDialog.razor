@@ -13,7 +13,7 @@
                          SearchFunc="@SearchFiles" ToStringFunc="@(p => p?.Display ?? string.Empty)"
                          Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                          ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                         HelperText="@(EditableOnly ? "Nur Ermittlungen, deren Deckblatt du bearbeiten darfst." : null)">
+                         HelperText="@(EditableOnly ? "Nur Ermittlungen, deren Deckblatt du bearbeiten darfst." : null)" form="kein">
             <ItemTemplate Context="p">
                 @p.Display
             </ItemTemplate>
