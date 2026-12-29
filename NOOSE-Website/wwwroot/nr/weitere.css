@@ -242,3 +242,9 @@
 :where(.nr) .anhang-bild { display: block; margin: 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
 :where(.nr) .anhang-bild img { display: block; max-width: 100%; height: 6rem; border-radius: 6px; object-fit: contain; }
 :where(.nr) .meldung-form .arten + label { margin-top: 1rem; }
+@media (max-width: 56rem) {
+    :where(.nr) .einstellung li.mit-mehr > .eintrag .m.alarm { justify-self: start; white-space: nowrap; }
+    /* label and value share a line, or the value goes below */
+    :where(.nr) dl.zeilen > div { display: flex; flex-wrap: wrap; justify-content: space-between; }
+    :where(.nr) dl.zeilen dd { text-align: left; }
+}

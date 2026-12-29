@@ -2384,3 +2384,32 @@ html:has(.nr) .textbild img { display: block; max-width: 100%; max-height: 15rem
 /* something broke */
 :where(.nr) .panne { margin: 2rem 0; }
 :where(.nr) .panne p { margin: 0.75rem 0 1.5rem; }
+/* a pill and a case number stay whole */
+:where(.nr) :is(dd, .m, .d, .t, .lage) .alarm, :where(.nr) :is(.m, .d, .lage).alarm, :where(.nr) .nummer, :where(.nr) .zeile .stufe { white-space: nowrap; }
+:where(.nr) .eintrag .m.alarm { justify-self: end; }
+/* text keeps its distance from a switch */
+:where(.nr) li.mit-mehr.mit-mehr:has(> div:not(.menu, .unter)) { column-gap: 1.25rem; }
+/* one way for every field: the label above */
+html:has(.nr) .mud-input-control > .mud-input-control-input-container { display: flex; flex-direction: column; }
+html:has(.nr) .mud-input-control > .mud-input-control-input-container > label.mud-input-label.mud-input-label-inputcontrol { position: static; order: -1; max-width: 100%; margin-bottom: 0.35rem; padding: 0 !important; transform: none; color: var(--muted); font: 400 0.875rem/1.4 var(--body); letter-spacing: 0; white-space: normal; pointer-events: auto; }
+html:has(.nr) .mud-input.mud-input-outlined > .mud-input-outlined-border legend { width: 0; padding: 0; }
+@media (min-width: 56.0625rem) {
+    :where(.nr) .fakten { grid-template-columns: repeat(3, minmax(min-content, auto)); }
+    :where(.nr) #sicht .knapp .eintrag { grid-template-columns: 9.5rem minmax(0, auto) minmax(5.5rem, 1fr); }
+    :where(.nr) #sicht .knapp .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 9.5rem minmax(0, 1fr); }
+    /* the chosen agent is read above the tree */
+    :where(.nr)[data-gross]:has(.hausplan) :is(#buehne, .vorn) { top: calc(var(--head) + 7.5rem); }
+    :where(.nr) .hausplan > .stand { max-width: min(40rem, calc(66vw - 22rem)); }
+}
+@media (max-width: 56rem) {
+    :where(.nr) .fakten { grid-template-columns: repeat(2, minmax(min-content, 1fr)); column-gap: 1.25rem; }
+    :where(.nr) #sicht .knapp .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr); }
+    :where(.nr) #sicht .knapp .t { overflow: visible; white-space: normal; }
+    :where(.nr) .knapp .m.alarm { justify-self: start; }
+    :where(.nr) .knapp li.mit-mehr .t { overflow: visible; white-space: normal; }
+    :where(.nr) .zeile .lage { max-width: 100%; text-align: left; }
+    /* the title keeps its longest word, what stands beside it wraps */
+    :where(.nr) :where(.eintraege:not(.knapp, .funde, .aufsicht, .rechte, .meldungen)) .eintrag:where(:not(:has(> .bildchen))) { grid-template-columns: minmax(min-content, 1fr) fit-content(50%); }
+    :where(.nr) :where(.eintraege:not(.knapp, .funde, .aufsicht, .rechte, .meldungen)) .eintrag .m { white-space: normal; }
+    :where(.nr) .lab.wert.gross.paar b { font-size: 2rem; }
+}
