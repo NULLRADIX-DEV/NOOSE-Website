@@ -9,16 +9,8 @@ public sealed class SheetPartsScanTests
     // slash means folder
     private static readonly (string Name, string Why)[] Exceptions =
     [
-        ("Common/Shared/ImageAttachmentPicker.razor", "citizen and applicant portal"),
-        ("Common/Shared/PasteImageButton.razor", "citizen and applicant portal"),
         ("Common/Shared/PrintFrame.razor", "bar of the print pages"),
-        ("Layout/PublicNav.razor", "public layout"),
-        ("Pages/Account/Shared/PushDevicePanel.razor", "also in the portals"),
-        ("Pages/Admin/", "settings, not rebuilt yet"),
         ("Pages/Decorations/Shared/CertificatePage.razor", "certificate to print"),
-        ("Pages/Portal/", "citizen and applicant portal"),
-        ("Pages/Recruiting/Shared/BewerbungMessagePanel.razor", "also in the applicant portal"),
-        ("Pages/Recruiting/Shared/BewerbungssperreCard.razor", "also in the applicant portal"),
     ];
 
     private static readonly Regex OldPart = new(@"<(MudPaper|MudChip|MudAlert|MudTable|MudSimpleTable|MudDataGrid)\b", RegexOptions.Compiled);

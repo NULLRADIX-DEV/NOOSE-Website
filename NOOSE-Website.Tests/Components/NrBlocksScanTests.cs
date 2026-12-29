@@ -68,7 +68,7 @@ public sealed class NrBlocksScanTests
     [Fact]
     public void Built_pages_use_the_blocks()
     {
-        string[] banned = ["<MudTable", "<MudDataGrid", "<MudPaper", "<MudChip", "<MudAlert", "Color=\"Color."];
+        string[] banned = ["<MudTable", "<MudDataGrid", "<MudPaper", "<MudChip", "<MudAlert", "Color=\"Color.", "Typo.h4"];
 
         var offenders = NrPages.Built
             .SelectMany(page =>
