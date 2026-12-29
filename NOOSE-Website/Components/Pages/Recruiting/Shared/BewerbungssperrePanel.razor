@@ -2,6 +2,7 @@
 @inject IBewerbungssperreService SperreService
 @inject ISnackbar Snackbar
 
+<UnsavedGuard IsDirty="() => !string.IsNullOrWhiteSpace(_reason)" />
 <h3 class="klein">Bewerbungssperre</h3>
 @if (_load)
 {

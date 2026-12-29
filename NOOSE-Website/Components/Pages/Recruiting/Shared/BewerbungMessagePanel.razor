@@ -241,7 +241,8 @@
     private RenderFragment RichField => __builder =>
     {
         <div class="bewerbung-chat-editor">
-            <RichTextEditor @ref="_editor" ValueChanged="@(v => _html = v)" Compact="true" />
+            <RichTextEditor @ref="_editor" ValueChanged="@(v => _html = v)" Compact="true"
+                            DraftKey='@(IsApplicantView ? null : $"bewerbung:{BewerbungId}:{BewerbungMessageAudience.Bewerber}")' />
         </div>
     };
 
@@ -369,6 +370,7 @@
                 if (_editor is not null)
                 {
                     await _editor.SetHtmlAsync(string.Empty); // broadcaster refreshes thread
+                    await _editor.MarkSavedAsync();
                 }
             }
         }

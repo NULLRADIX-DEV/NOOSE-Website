@@ -198,6 +198,26 @@ public sealed class TextDraftScanTests
     }
 
     [Fact]
+    public void The_application_chat_keeps_drafts_for_agents_only_and_drops_them_once_sent()
+    {
+        var panel = RazorFiles().Single(f => f.Name == "Pages/Recruiting/Shared/BewerbungMessagePanel.razor").Text;
+
+        foreach (var component in new[] { "RichTextEditor", "MentionInput" })
+        {
+            var keyed = Assert.Single(Tags(panel, component), t => t.Tag.Contains("DraftKey=", StringComparison.Ordinal));
+            Assert.Contains("DraftKey='@(IsApplicantView ? null : $\"bewerbung:{BewerbungId}:", keyed.Tag, StringComparison.Ordinal);
+        }
+        Assert.Contains("await _editor.MarkSavedAsync();", panel, StringComparison.Ordinal);
+        Assert.Contains("await _input.MarkSavedAsync();", panel, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Pages/Recruiting/Shared/ApplicationRatingPanel.razor", "<UnsavedGuard IsDirty=\"() => _dirty\" />")]
+    [InlineData("Pages/Recruiting/Shared/BewerbungssperrePanel.razor", "<UnsavedGuard IsDirty=\"() => !string.IsNullOrWhiteSpace(_reason)\" />")]
+    public void Input_without_a_draft_asks_before_the_section_changes(string name, string guard)
+        => Assert.Contains(guard, RazorFiles().Single(f => f.Name == name).Text, StringComparison.Ordinal);
+
+    [Fact]
     public void The_exemptions_still_name_a_field_that_exists()
     {
         // a renamed binding would otherwise leave a dead entry behind, and the next field of that name slips through

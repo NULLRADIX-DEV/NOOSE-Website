@@ -4,6 +4,8 @@
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
+<UnsavedGuard IsDirty="() => _dirty" />
+
 @if (_view is null)
 {
     <BlankLines Count="3" />
