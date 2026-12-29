@@ -31,6 +31,51 @@ public sealed class RecordPageScanTests
             .ToList();
     }
 
+    /// <summary>Pages with a route to one record that load it in phases.</summary>
+    private static List<string> PhasedPages()
+    {
+        var root = Root();
+        return Directory
+            .EnumerateFiles(Path.Combine(root, "Components"), "*.razor", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetRelativePath(root, f), Text: File.ReadAllText(f)))
+            .Where(p => p.Text.Contains("new RecordPhases(", StringComparison.Ordinal)
+                && Regex.IsMatch(p.Text, @"@page ""[^""]*\{[A-Za-z]*Id[}:]"))
+            .Select(p => p.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public static TheoryData<string> LoadingPages => new(PhasedPages());
+
+    /// <summary>The prerender guard comes before the first await of the parameter load.</summary>
+    private static bool GuardsBeforeFirstAwait(string text)
+    {
+        var load = text.IndexOf("OnParametersSetAsync()", StringComparison.Ordinal);
+        if (load < 0)
+        {
+            return false;
+        }
+        var guard = text.IndexOf("RendererInfo.IsInteractive", load, StringComparison.Ordinal);
+        var firstAwait = text.IndexOf("await ", load, StringComparison.Ordinal);
+        return guard >= 0 && firstAwait >= 0 && guard < firstAwait;
+    }
+
+    [Fact]
+    public void The_prerender_check_finds_the_record_pages()
+        => Assert.True(PhasedPages().Count >= 19, $"only {PhasedPages().Count} record pages found");
+
+    [Theory]
+    [MemberData(nameof(LoadingPages))]
+    public void Record_page_loads_nothing_while_prerendering(string page)
+    {
+        var text = Page(page);
+        var unguarded = text.Replace("!RendererInfo.IsInteractive || ", "", StringComparison.Ordinal)
+            .Replace("if (!RendererInfo.IsInteractive)", "if (false)", StringComparison.Ordinal);
+
+        Assert.True(GuardsBeforeFirstAwait(text), "awaits before the prerender guard");
+        Assert.False(GuardsBeforeFirstAwait(unguarded), "guard check passes without the guard");
+    }
+
     /// <summary>Pages with the rail and a route to one record; list pages are excluded.</summary>
     private static List<(string Name, string Text)> RecordRailPages()
     {
