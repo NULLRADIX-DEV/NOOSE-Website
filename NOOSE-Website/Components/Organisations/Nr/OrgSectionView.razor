@@ -33,7 +33,7 @@ else
             break;
         case "agents":
             <RecordAgentsSection Link="link" User="Args.User" Owner="@($"der {Kind.ShortNoun}")" Load="LoadAgentsAsync"
-                              Allocate="AllocateAsync" SetLead="SetLeadAsync" Remove="RemoveAgentAsync" Changed="Args.LeadChanged"
+                              Allocate="AllocateAsync" SetLead="SetLeadAsync" Remove="RemoveAgentAsync" Changed="AgentsChangedAsync"
                               Notices="Args.Notices" />
             break;
         case "beziehungen":
@@ -103,6 +103,12 @@ else
     private Task SourcesChanged() => Args.ListChanged("sources");
 
     private Task TiesChanged() => Args.ListChanged("ties");
+
+    private async Task AgentsChangedAsync()
+    {
+        await Args.LeadChanged();
+        await Args.ListChanged("agents");
+    }
 
     private string? ClassificationLead
         => Args.User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;

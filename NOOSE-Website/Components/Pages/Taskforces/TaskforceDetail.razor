@@ -289,7 +289,7 @@ else
                 @Details(link, record, head)
                 break;
             case TaskforceSections.Agents:
-                <TaskforceAgentsSection Link="link" TaskforceId="@id" User="_user" Changed="LeadRefreshAsync" Notices="@Notices(head)" />
+                <TaskforceAgentsSection Link="link" TaskforceId="@id" User="_user" Changed="AgentsChangedAsync" Notices="@Notices(head)" />
                 break;
             case TaskforceSections.Chat:
                 var chatId = record.Id;
@@ -662,6 +662,7 @@ else
             "followups" => _data.Followups,
             "sources" => _data.Sources,
             "links" => _data.Links,
+            "agents" => _data.Agents,
             _ => null,
         };
         if (loaded is null || _taskforce is not { } record)
@@ -681,6 +682,12 @@ else
         {
             await _phases.RunLatestAsync("header", _run, HeaderPart(taskforce.Id));
         }
+    }
+
+    private async Task AgentsChangedAsync()
+    {
+        await LeadRefreshAsync();
+        await ListChangedAsync("agents");
     }
 
     private async Task LeadRefreshAsync()

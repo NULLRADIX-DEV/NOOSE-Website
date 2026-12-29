@@ -43,6 +43,9 @@
     /// <summary>An archived operation takes no new protocols.</summary>
     [Parameter] public bool IsArchived { get; set; }
 
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
     [Parameter] public RenderFragment? Notices { get; set; }
 
     private sealed record Card(EvidenceProtocolView Protocol, IReadOnlyList<MentionSegment> Notes);
@@ -71,6 +74,12 @@
         var notes = await MentionService.ResolveManyAsync(protocols.Select(p => p.Notes).ToList(), viewer);
         _cards = protocols.Select((p, i) => new Card(p, notes[i])).ToList();
         _load = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     private RenderFragment Row(Card card, int index) => __builder =>
@@ -170,7 +179,7 @@
     {
         await OperationEvidenceDialog.ShowAsync(DialogService, OperationId, User, protocol);
         // saved before cancelling
-        await LoadAsync();
+        await ReloadAsync();
     }
 
     private async Task DeleteAsync(EvidenceProtocolView protocol)
@@ -190,6 +199,6 @@
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
-        await LoadAsync();
+        await ReloadAsync();
     }
 }

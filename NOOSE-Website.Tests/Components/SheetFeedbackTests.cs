@@ -248,6 +248,33 @@ public sealed class SheetFeedbackTests
     }
 
     [Fact]
+    public async Task The_agents_of_an_operation_report_a_removal()
+    {
+        await using var context = Context();
+        var operations = Add<IOperationService>(context);
+        operations.GetAgentsAsync(default!, default).ReturnsForAnyArgs(new List<OperationAgent>
+        {
+            new() { Id = "z1", AgentId = "me", IsInvestigationLead = true, Agent = new NOOSE_Website.Data.Entities.Agent { Codename = "Luchs" } },
+        });
+        Add<IAgentRealNames>(context);
+        var confirmed = Substitute.For<IDialogReference>();
+        confirmed.Result.Returns(Task.FromResult<DialogResult?>(DialogResult.Ok(true)));
+        Add<IDialogService>(context).ShowAsync<ConfirmDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
+            .Returns(Task.FromResult(confirmed));
+        var reports = 0;
+
+        var section = context.Render<OperationAgentsSection>(p => p
+            .Add(x => x.Link, new SectionLink("agents", "Agenten", "Akte", "Wer ist dabei?", "/operationen/o1"))
+            .Add(x => x.OperationId, "o1")
+            .Add(x => x.User, Agent())
+            .Add(x => x.Changed, () => reports++));
+
+        await section.FindAll("button").First(b => b.TextContent.Trim() == "Zuteilung aufheben").ClickAsync(new());
+        section.WaitForAssertion(() => Assert.Equal(1, reports));
+        await operations.ReceivedWithAnyArgs(1).AgentRemoveAsync(default!, default!, default);
+    }
+
+    [Fact]
     public async Task The_note_panel_reports_adding_and_deleting()
     {
         await using var context = Context();

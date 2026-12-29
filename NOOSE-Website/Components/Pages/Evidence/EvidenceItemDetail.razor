@@ -67,7 +67,8 @@ else
         }
         else if (active.Slug == EvidenceRoomSections.Notes)
         {
-            <CommentPanel Section="active" EntityType="@nameof(EvidenceItem)" EntityId="@shown.Item.Id" User="_user" />
+            <CommentPanel Section="active" EntityType="@nameof(EvidenceItem)" EntityId="@shown.Item.Id" User="_user"
+                          Changed="NotesChangedAsync" />
         }
         else
         {
@@ -91,6 +92,7 @@ else
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
     private RecordPhases _phases = default!;
+    private CancellationToken _run;
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -110,7 +112,7 @@ else
         _comments = null;
         _course = null;
         var id = Id;
-        var run = _phases.Begin();
+        var run = _run = _phases.Begin();
         EvidenceItemDisplay? display;
         try
         {
@@ -133,11 +135,21 @@ else
         StateHasChanged();
         await _phases.RunAsync(run,
             RecordPart.Of(c => Evidence.GetEntriesForItemAsync(id, ViewerScope.From(_user), c), moves => _moves = moves),
-            RecordPart.Of(c => CommentService.GetForRecordAsync(nameof(EvidenceItem), id, ViewerScope.From(_user), c),
-                comments => _comments = comments),
-            RecordPart.Of(c => TimelineService.GetNewestAsync(nameof(EvidenceItem), id, _user, EvidenceRecords.OverviewLimit, c),
-                course => _course = course));
+            NotesPart(id),
+            CoursePart(id));
     }
+
+    private RecordPart NotesPart(string id)
+        => RecordPart.Of(c => CommentService.GetForRecordAsync(nameof(EvidenceItem), id, ViewerScope.From(_user), c),
+            comments => _comments = comments).Keyed("notes");
+
+    private RecordPart CoursePart(string id)
+        => RecordPart.Of(c => TimelineService.GetNewestAsync(nameof(EvidenceItem), id, _user, EvidenceRecords.OverviewLimit, c),
+            course => _course = course).Keyed("course");
+
+    // loaded lists only
+    private Task NotesChangedAsync()
+        => _comments is null ? Task.CompletedTask : _phases.RunAsync(_run, NotesPart(Id), CoursePart(Id));
 
     public void Dispose() => _phases.Dispose();
 

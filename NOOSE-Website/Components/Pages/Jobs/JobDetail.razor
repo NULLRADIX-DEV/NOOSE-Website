@@ -60,10 +60,12 @@ else
                                          Changed="ReloadOverviewAsync" />
                     break;
                 case JobRecord.Comments:
-                    <CommentPanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user" />
+                    <CommentPanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
                     break;
                 case JobRecord.Sources:
-                    <SourcesPanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user" />
+                    <SourcesPanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
                     break;
                 case JobRecord.History:
                     <TimelinePanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user" @key="_historyKey" />

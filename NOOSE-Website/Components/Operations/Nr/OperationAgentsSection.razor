@@ -26,6 +26,9 @@
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
     [Parameter] public RenderFragment? Notices { get; set; }
 
     private bool _load = true;
@@ -101,6 +104,7 @@
             await action();
             Snackbar.Add(done, Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {

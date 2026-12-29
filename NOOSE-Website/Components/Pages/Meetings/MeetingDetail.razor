@@ -73,10 +73,12 @@ else
                                          Empty="Noch nichts verknüpft." Changed="ReloadOverviewAsync" />
                     break;
                 case MeetingRecord.Comments:
-                    <CommentPanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user" />
+                    <CommentPanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
                     break;
                 case MeetingRecord.Sources:
-                    <SourcesPanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user" />
+                    <SourcesPanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
                     break;
                 case MeetingRecord.History:
                     <TimelinePanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user" @key="_historyKey" />

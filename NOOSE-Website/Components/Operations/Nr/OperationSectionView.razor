@@ -35,14 +35,14 @@
                        Changed="FollowupsChanged" />
         break;
     case "agents":
-        <OperationAgentsSection Link="Link" OperationId="@Operation.Id" User="User" Notices="Notices" />
+        <OperationAgentsSection Link="Link" OperationId="@Operation.Id" User="User" Changed="AgentsChanged" Notices="Notices" />
         break;
     case "beziehungen":
         <OperationInvolvedSection Link="Link" OperationId="@Operation.Id" User="User" Changed="TiesChanged" Notices="Notices" />
         break;
     case "beweisprotokolle":
         <OperationEvidenceSection Link="Link" OperationId="@Operation.Id" User="User" IsArchived="Operation.IsArchived"
-                                  Notices="Notices" />
+                                  Changed="ProtocolsChanged" Notices="Notices" />
         break;
     case "quellen":
         <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User"
@@ -98,4 +98,8 @@
     private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
 
     private Task TiesChanged() => ListChanged?.Invoke("ties") ?? Task.CompletedTask;
+
+    private Task AgentsChanged() => ListChanged?.Invoke("agents") ?? Task.CompletedTask;
+
+    private Task ProtocolsChanged() => ListChanged?.Invoke("protocols") ?? Task.CompletedTask;
 }
