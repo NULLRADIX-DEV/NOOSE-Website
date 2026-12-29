@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@inject AuthenticationStateProvider Auth
+<!DOCTYPE html>
 <html lang="de">
 
 <head>
@@ -100,7 +101,7 @@
         };
     </script>
     }
-    @if (!Visitor || HttpContext.User.Identity?.IsAuthenticated == true)
+    @if (!Visitor || _user.Identity?.IsAuthenticated == true)
     {
     @* Drop every unsaved editor draft on sign-out. They hold the full text in the clear, classified
        documents included, and the housekeeping sweep inside richtext.js only runs when an editor is
@@ -144,5 +145,14 @@
     // a page in the public shell; for anyone but an active account it loads the visitor's files only
     private bool PublicPage => VisitorLook.IsPublicPage(HttpContext);
 
-    private bool Visitor => VisitorLook.Applies(HttpContext);
+    private bool Visitor => VisitorLook.Applies(HttpContext, _user);
+
+    private ClaimsPrincipal _user = new();
+
+    // the same source the layouts ask, so shell and files always fit together
+    protected override async Task OnInitializedAsync()
+    {
+        _user = HttpContext.User;
+        _user = (await Auth.GetAuthenticationStateAsync()).User;
+    }
 }

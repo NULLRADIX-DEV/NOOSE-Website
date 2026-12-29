@@ -28,7 +28,7 @@ public sealed class VisitorPageTests(UnmatchedRouteTests.Site site) : IClassFixt
         foreach (var inside in new[]
                  {
                      "nullradix.css", "app.css", "NOOSE-Website.styles.css", "MudBlazor", "blazor.web.js", "buehne.js", "bedienung.js", "fluid.js",
-                     "nooseEntwuerfe", "components-reconnect-modal", "Mein Bereich", "/dashboard", "/Account/Logout",
+                     "kammer", "marken.js", "nooseEntwuerfe", "components-reconnect-modal", "Mein Bereich", "/dashboard", "/Account/Logout",
                  })
         {
             Assert.DoesNotContain(inside, body);

@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The public site on the demo data, as an anonymous visitor sees it, with and without a script.</summary>
+/// <summary>The public site on the demo data, with and without a script. The demo signs everybody in; what an anonymous visitor gets is checked by VisitorPageTests.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class PublicPagesTests(E2EFixture fixture)
 {
@@ -68,7 +68,6 @@ public sealed class PublicPagesTests(E2EFixture fixture)
             ("/info", "info", "Was macht das FIB?"),
             ("/faq", "faq", "Häufige Fragen"),
             ("/suche-oeffentlich?q=Zugriff", "suche", "Wonach suchen Sie?"),
-            ("/gibt-es-nicht", "fehlt", "Seite nicht gefunden"),
         ];
         var data = new TheoryData<string, string, string, bool>();
         foreach (var (address, name, heading) in pages)
@@ -116,7 +115,9 @@ public sealed class PublicPagesTests(E2EFixture fixture)
 
             await page.Locator("#inhalt a.knopf").First.ClickAsync();
             await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath == "/hinweis");
-            await Assertions.Expect(page.Locator("#inhalt form button[type=submit]")).ToBeVisibleAsync(Seen);
+            // the demo account has no name of a citizen, so the page asks for it before the form
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was haben Sie gesehen?", Said);
+            await Assertions.Expect(page.Locator("#inhalt .knopf").First).ToBeVisibleAsync(Seen);
         }
         finally
         {
@@ -165,33 +166,6 @@ public sealed class PublicPagesTests(E2EFixture fixture)
         }
     }
 
-    [E2EFact]
-    public async Task A_visitor_receives_nothing_of_the_inside()
-    {
-        var page = await NewAsync(phone: false);
-        try
-        {
-            var loaded = new List<string>();
-            page.Request += (_, request) => loaded.Add(new Uri(request.Url).AbsolutePath);
-            foreach (var address in new[] { "/", "/gesucht", "/recht" })
-            {
-                await RecordLinks.OpenAsync(page, address);
-                var html = await page.ContentAsync();
-                Assert.DoesNotContain("kammer", html);
-                Assert.DoesNotContain("marken.js", html);
-                Assert.DoesNotContain("/dashboard", html);
-            }
-
-            Assert.Contains(loaded, l => l.Contains("/nr/amt", StringComparison.Ordinal));
-            Assert.DoesNotContain(loaded, l => l.Contains("nullradix", StringComparison.Ordinal) || l.Contains("app.", StringComparison.Ordinal)
-                || l.Contains("buehne", StringComparison.Ordinal) || l.Contains("blazor.web", StringComparison.Ordinal));
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
     [E2ETheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -203,7 +177,6 @@ public sealed class PublicPagesTests(E2EFixture fixture)
             await page.GotoAsync("/");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Defending Our Nation. Securing the Future.", Said);
             await Assertions.Expect(page.Locator("#inhalt a[href='/gesucht']").First).ToBeVisibleAsync(Seen);
-            await Assertions.Expect(page.Locator("#konto form button[type=submit]")).ToBeVisibleAsync(Seen);
             await PictureAsync(page, "ohne-skript-start", phone);
 
             var (name, address) = await NoticeAsync(page);
@@ -215,11 +188,8 @@ public sealed class PublicPagesTests(E2EFixture fixture)
 
             await page.Locator("#inhalt a.knopf").First.ClickAsync();
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was haben Sie gesehen?", Said);
-            // the way in is a plain post with its token
-            var form = page.Locator("#inhalt form[action='/Account/PerformExternalLogin']");
-            await Assertions.Expect(form.Locator("button[type=submit]")).ToBeVisibleAsync(Seen);
-            await Assertions.Expect(form.Locator("input[name='__RequestVerificationToken']")).ToHaveCountAsync(1);
-            await Assertions.Expect(form.Locator("input[name='source']")).ToHaveValueAsync("buerger");
+            // the demo account is asked for its name first, also without a script
+            await Assertions.Expect(page.Locator("#inhalt .knopf").First).ToBeVisibleAsync(Seen);
             await PictureAsync(page, "ohne-skript-hinweis", phone);
         }
         finally

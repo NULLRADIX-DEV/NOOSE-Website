@@ -102,6 +102,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         .Where(RouteCatalog.IsInternal)
         .Select(route => (Route: route, Reason: "internal area rebuilt in the Nullradix design"))
         .Append((Route: "/", Reason: "public site rebuilt in the Nullradix design"))
+        .Append((Route: "/portal", Reason: "leads to the career page of the rebuilt public site"))
         .Append((Route: "/gesucht", Reason: "public site rebuilt in the Nullradix design"))
         .ToDictionary(page => page.Route, page => page.Reason, StringComparer.Ordinal);
 

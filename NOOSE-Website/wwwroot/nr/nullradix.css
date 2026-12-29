@@ -2236,3 +2236,6 @@ html:has(.nr) .noose-rte-entwurf .mud-button-root { min-height: 2.75rem; padding
     :where(.nr) .aenderungen .m { text-align: left; }
     :where(.nr) .feld.schmal { width: 100%; max-width: none; }
 }
+
+/* a heading takes the focus after a change of page, for screen readers; it is nothing to press */
+:where(.nr) :is(h1, h2, h3)[tabindex="-1"]:focus-visible { outline: none; }

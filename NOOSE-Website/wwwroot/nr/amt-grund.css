@@ -331,6 +331,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) ::highlight(treffer-hier) { background-color: rgb(250 250 251); color: rgb(12 12 13); }
 :where(.nr) .lesen .dokument-html img { cursor: zoom-in; }
 :where(.nr) ::highlight(noose-suche) { background-color: rgb(250 250 251); color: rgb(12 12 13); }
+:where(.nr) :is(h1, h2, h3)[tabindex="-1"]:focus-visible { outline: none; }
 :where(.nr) .lesen { max-width: 62ch; }
 :where(.nr) .lesen p { margin-bottom: 1rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
 :where(.nr) .lesen h2 { margin: 2.25rem 0 0.75rem; }

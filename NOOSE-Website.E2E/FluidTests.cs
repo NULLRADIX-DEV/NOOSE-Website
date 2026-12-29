@@ -281,6 +281,8 @@ public sealed class FluidTests(E2EFixture fixture)
         await RecordLinks.OpenAsync(page, "/benachrichtigungen");
         await Assertions.Expect(page.Locator("#inhalt h1").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
         await page.EvaluateAsync("html => document.querySelector('#inhalt').insertAdjacentHTML('beforeend', html)", HeaderMarkup);
+        // the stage of the page would take the pointer
+        await page.EvaluateAsync("() => document.querySelectorAll('#buehne, .vorn').forEach(e => e.style.setProperty('display', 'none', 'important'))");
         await page.EvaluateAsync("() => window.nooseFluid.attachDrops('noose-tropfen-kopf')");
         await ReadyDropAsync(page);
     }

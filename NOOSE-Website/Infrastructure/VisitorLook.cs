@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Endpoints;
 using NOOSE_Website.Authorization;
@@ -26,8 +27,8 @@ public static class VisitorLook
 
     /// <summary>True when the visitor's own set is enough: a public page, and nobody who may see the internal shell there.</summary>
     /// <remarks>An active account can meet the internal shell on the status pages, so it keeps the full set.</remarks>
-    public static bool Applies(HttpContext context)
-        => IsPublicPage(context) && !(context.User.Identity?.IsAuthenticated == true && context.User.GetStatus() == AgentStatus.Active);
+    public static bool Applies(HttpContext context, ClaimsPrincipal user)
+        => IsPublicPage(context) && !(user.Identity?.IsAuthenticated == true && user.GetStatus() == AgentStatus.Active);
 
     /// <summary>True when the page's layout is the public shell or may turn into it.</summary>
     public static bool IsPublicPage(Type page)
