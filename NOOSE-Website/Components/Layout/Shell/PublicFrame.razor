@@ -42,7 +42,7 @@
             <div class="kopf-rechts">
                 @if (PublicMenu.Search(_modules) is { } search)
                 {
-                    <a class="suchknopf nur-amt" href="@search">Suchen</a>
+                    <a class="suchknopf nur-amt" href="@search.Href">@search.Label</a>
                 }
                 @if (_signedIn)
                 {

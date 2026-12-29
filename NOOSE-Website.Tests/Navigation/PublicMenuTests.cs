@@ -32,7 +32,7 @@ public sealed class PublicMenuTests
         foreach (var module in snapshot.NavEntries())
         {
             // the search stands on the right
-            Assert.True(module.Key == PublicModules.PublicSearch ? PublicMenu.Search(snapshot) == module.NavRoute : hrefs.Contains(module.NavRoute!), module.Key);
+            Assert.True(module.Key == PublicModules.PublicSearch ? PublicMenu.Search(snapshot)?.Href == module.NavRoute : hrefs.Contains(module.NavRoute!), module.Key);
         }
     }
 
@@ -86,6 +86,32 @@ public sealed class PublicMenuTests
         var snapshot = new PublicModuleSnapshot(false, [State(law, true, "Gesetze"), State(level, true)]);
 
         Assert.Equal(["Start", "Gefahrenlage", "Gesetze"], Menu(snapshot).Select(a => a.Label));
+    }
+
+    [Fact]
+    public void An_own_name_of_the_search_stands_on_its_button()
+    {
+        var search = PublicModules.Find(PublicModules.PublicSearch)!;
+
+        Assert.Equal("Suchen", PublicMenu.Search(new(false, [State(search, true)]))?.Label);
+        Assert.Equal("Finden", PublicMenu.Search(new(false, [State(search, true, "Finden")]))?.Label);
+    }
+
+    [Theory]
+    [InlineData(null, true, "Gefährliche Personen", "Gefährliche Organisationen")]
+    [InlineData("Gefährder", true, "Gefährder: Personen", "Gefährder: Organisationen")]
+    [InlineData("Gefährder", false, "Gefährder")]
+    public void An_own_name_of_the_hazard_lists_is_kept(string? own, bool organisations, params string[] expected)
+    {
+        var snapshot = new PublicModuleSnapshot(false,
+        [
+            State(PublicModules.Find(PublicModules.HazardLists)!, true, own),
+            State(PublicModules.Find(PublicModules.Wanted)!, true),
+            State(PublicModules.Find(PublicModules.Organisations)!, organisations),
+        ]);
+
+        Assert.Equal(expected, Menu(snapshot).SelectMany(a => a.Links)
+            .Where(l => l.Href.StartsWith("/gefahr/", StringComparison.Ordinal)).Select(l => l.Label));
     }
 
     [Fact]

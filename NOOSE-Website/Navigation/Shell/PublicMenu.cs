@@ -64,8 +64,10 @@ public static class PublicMenu
     }
 
     /// <summary>The search page while its module is on.</summary>
-    public static string? Search(PublicModuleSnapshot snapshot)
-        => snapshot.NavEntries().FirstOrDefault(m => m.Key == PublicModules.PublicSearch)?.NavRoute;
+    public static PublicLink? Search(PublicModuleSnapshot snapshot)
+        => snapshot.NavEntries().FirstOrDefault(m => m.Key == PublicModules.PublicSearch) is { NavRoute: { } route } module
+            ? new PublicLink(module.LabelOverride ?? "Suchen", route, false)
+            : null;
 
     /// <summary>Area a module stands in; one nobody sorted belongs to the agency.</summary>
     public static string AreaOf(string module)
@@ -76,13 +78,15 @@ public static class PublicMenu
         if (module.Key == PublicModules.HazardLists)
         {
             // each list needs the module its rows come from, else the link would lead nowhere
-            if (snapshot.IsEnabled(PublicModules.Wanted))
+            var people = snapshot.IsEnabled(PublicModules.Wanted);
+            var organisations = snapshot.IsEnabled(PublicModules.Organisations);
+            if (people)
             {
-                yield return ("Gefährliche Personen", PeopleHazards);
+                yield return (HazardLabel(module, "Personen", organisations), PeopleHazards);
             }
-            if (snapshot.IsEnabled(PublicModules.Organisations))
+            if (organisations)
             {
-                yield return ("Gefährliche Organisationen", OrganisationHazards);
+                yield return (HazardLabel(module, "Organisationen", people), OrganisationHazards);
             }
             yield break;
         }
@@ -90,6 +94,10 @@ public static class PublicMenu
         var plain = module.Key == PublicModules.HazardLevel && module.LabelOverride is null;
         yield return (plain ? "Gefahrenlage" : module.Label, module.NavRoute!);
     }
+
+    // an own name stands before both
+    private static string HazardLabel(PublicModuleState module, string kind, bool both)
+        => module.LabelOverride is not { } own ? $"Gefährliche {kind}" : both ? $"{own}: {kind}" : own;
 
     // a typed /Gesucht is the same page, and a notice belongs to its board
     private static bool IsAt(string path, string href)
