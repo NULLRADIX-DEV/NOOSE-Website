@@ -5,6 +5,10 @@
     <MentionInput @ref="_input" @bind-Text="_text" Label="Notiz" Lines="4" AutoGrow="true" MaxLines="14" AutoFocus="true"
                   OnSubmit="SubmitKeyAsync" ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
                   DraftKey="@($"vermerk:neu:{EntityType}:{EntityId}")" />
+    @if (_empty && string.IsNullOrWhiteSpace(_text))
+    {
+        <p class="muted" role="alert">Schreib zuerst etwas.</p>
+    }
 </FormSheet>
 
 @code {
@@ -22,10 +26,12 @@
     private string _text = string.Empty;
     private MentionInput? _input;
     private bool _saves;
+    private bool _empty;
 
     private async Task<bool> SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(_text) || _saves)
+        _empty = string.IsNullOrWhiteSpace(_text);
+        if (_empty || _saves)
         {
             return false;
         }

@@ -2,7 +2,7 @@
 @inject IFactionService FactionService
 @inject IPersonGroupService GroupService
 
-<FormSheet Title="Zu wem gehört die Person?" Verb="Hinzufügen" Save="SaveAsync" Dirty="@(_target is not null)">
+<FormSheet Title="Zu wem gehört die Person?" Verb="Hinzufügen" Save="SaveAsync" Blocked="@(_target is null)" Dirty="@(_target is not null)">
     <ChoiceChips Label="Art" Choices="Types" Value="@Type" ValueChanged="v => Type = v" />
     <MudAutocomplete T="RecordHit" Label="@(IsFaction ? "Fraktion" : "Personengruppe")" AutoFocus="true"
                      @bind-Value="_target" SearchFunc="@Search" ToStringFunc="@(a => a?.Name ?? string.Empty)"

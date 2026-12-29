@@ -6,6 +6,10 @@
     <MentionInput @ref="_input" @bind-Text="_text" Label="Meldung" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
                   MaxLength="@OperationLogRules.MaxText" HelperText="@MentionInput.Hint" OnSubmit="SubmitKeyAsync"
                   DraftKey="@($"einsatztagebuch:{OperationId}")" />
+    @if (_empty && string.IsNullOrWhiteSpace(_text))
+    {
+        <p class="muted" role="alert">Schreib zuerst etwas.</p>
+    }
     <label class="zeig" for="meldung-ort">Ort (freiwillig)</label>
     <input class="feld" id="meldung-ort" autocomplete="off" maxlength="@OperationLogRules.MaxLocation" @bind="_location" @bind:event="oninput" />
 </FormSheet>
@@ -36,6 +40,7 @@
     private string _text = string.Empty;
     private MentionInput? _input;
     private bool _sends;
+    private bool _empty;
 
     protected override void OnInitialized()
     {
@@ -45,7 +50,8 @@
 
     private async Task<bool> SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(_text) || _sends)
+        _empty = string.IsNullOrWhiteSpace(_text);
+        if (_empty || _sends)
         {
             return false;
         }
