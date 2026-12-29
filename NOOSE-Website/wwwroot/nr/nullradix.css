@@ -978,8 +978,20 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .lab.fach.mehr { color: var(--near); font-size: 0.875rem; }
 :where(.nr) .lab.fach.tipp { padding: 0.3rem 0.75rem; border-radius: 1.25rem; background: var(--near); color: var(--void); font-size: 0.9375rem; font-weight: 600; text-shadow: none; }
 :where(.nr) .lab.fach.tipp b { color: var(--void); font-weight: 400; }
+/* the same things on the stage of other pages, side by side with their names below */
+:where(.nr) #vitrine { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; animation: raum-auf var(--dur) var(--ease); }
+:where(.nr) .lab.ding { display: flex; flex-direction: column-reverse; align-items: center; padding: 0; background: none; color: var(--mid); font-size: 0.8125rem; line-height: 1.3; pointer-events: none; transform: translate(-50%, 0); }
+:where(.nr) .lab.ding b { max-width: 100%; overflow: hidden; color: var(--muted); font: 500 0.9375rem/1.3 var(--display); text-overflow: ellipsis; }
+:where(.nr) .lab.ding.voran { z-index: 1; color: var(--muted); }
+:where(.nr) .lab.ding.voran b { color: var(--near); font-weight: 720; }
+:where(.nr) .lab.ding.allein { color: var(--muted); font-size: 1rem; }
+:where(.nr) .lab.ding.allein b { color: var(--near); font: 640 1.375rem/1.25 var(--display); letter-spacing: -0.01em; }
+:where(.nr) .lab.ding.rest { color: var(--muted); }
 @media (max-width: 56rem) {
     :where(.nr) #kammer { inset: 0; height: 100%; }
+    :where(.nr) .lab.ding:not(.rest) { font-size: 0; }
+    :where(.nr) .lab.ding b { font-size: 0.75rem; }
+    :where(.nr) .lab.ding.allein b { font-size: 1rem; }
     :where(.nr) .kammerseite .ding, :where(.nr) .kammerseite .eintraege { overflow: visible; }
 }
 

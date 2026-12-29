@@ -408,6 +408,46 @@ public sealed class StageTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task Things_stand_side_by_side_and_turn_with_the_pointer()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            static string Things(int current) => $$$"""{"kind":"statistik","data":{"bild":"dinge","dinge":[["Pistole","waffe","2"],["Messer","messer","1"],["Laptop","rechner","1"]],"current":{{{current}}}}}""";
+            await page.EvaluateAsync(Inject, $"""
+                <section class="kapitel" data-szene='{Things(-1)}'>
+                  <ul class="eintraege">
+                    <li><button type="button" class="eintrag" data-i="0" data-szene='{Things(0)}'>Pistole</button></li>
+                    <li><button type="button" class="eintrag" data-i="1" data-szene='{Things(1)}'>Messer</button></li>
+                    <li><button type="button" class="eintrag" data-i="2" data-szene='{Things(2)}'>Laptop</button></li>
+                  </ul>
+                </section>
+                """);
+            await Assertions.Expect(page.Locator("#vitrine")).ToHaveAttributeAsync("data-dinge", "3");
+            var names = page.Locator("#labels .lab.ding");
+            await Assertions.Expect(names).ToHaveCountAsync(3);
+
+            await page.Locator("#e2e-buehne [data-i='1']").HoverAsync();
+            await Assertions.Expect(names.Nth(1)).ToHaveClassAsync(new Regex("voran"));
+            await Assertions.Expect(names).ToHaveCountAsync(3);
+
+            var laptop = (await names.Nth(2).BoundingBoxAsync())!;
+            var (x, y) = (laptop.X + laptop.Width / 2, laptop.Y - 50);
+            await page.Mouse.MoveAsync(x, y, new MouseMoveOptions { Steps = 6 });
+            await Assertions.Expect(names.Nth(2)).ToHaveClassAsync(new Regex("voran"));
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(x + 80, y, new MouseMoveOptions { Steps = 6 });
+            await Assertions.Expect(page.Locator("#buehne")).ToHaveCSSAsync("cursor", "grabbing");
+            await page.Mouse.UpAsync();
+            await Assertions.Expect(names.Nth(2)).ToHaveClassAsync(new Regex("voran"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task Leaving_a_photo_removes_it_from_the_canvas()
     {
         var page = await OpenAsync();

@@ -70,12 +70,9 @@ public static class EvidenceStock
     {
         var category = string.IsNullOrWhiteSpace(row.Item.Category) ? "Ohne Kategorie" : row.Item.Category;
         var description = RecordEntries.Plain(row.Item.Description, 160);
-        var scene = row.HasImage
-            ? Scenes.Scenes.Photo(EvidenceRoomSections.ImageAddress(row.Item.Id), row.Item.Name)
-            : Scenes.Scenes.Figure("kiste");
         var status = row.OnHand < 0 ? "Bestand unter null" : row.OnHand == 0 ? "Leer" : null;
         return new RowView(row.Item.Id, EvidenceRoomSections.ItemAddress(row.Item.Id), row.Item.Name, null, category,
-            new LevelView($"{row.OnHand} Stück", 0, 0), status, row.OnHand < 0, null, scene,
+            new LevelView($"{row.OnHand} Stück", 0, 0), status, row.OnHand < 0, null, EvidenceRecords.Picture(row),
             new PreviewView(description, null, [("Bestand", $"{row.OnHand} Stück"), ("Kategorie", category)]));
     }
 }

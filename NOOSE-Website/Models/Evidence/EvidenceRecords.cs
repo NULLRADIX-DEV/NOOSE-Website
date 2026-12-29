@@ -1,6 +1,7 @@
 using System.Globalization;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
+using NOOSE_Website.Models.Scenes;
 
 namespace NOOSE_Website.Models.Evidence;
 
@@ -32,23 +33,24 @@ public static class EvidenceRecords
     ];
 
     public static List<EntryView> Lines(EvidenceEntryDisplay entry, int take = int.MaxValue)
-        => entry.Lines.Take(take)
-            .Select(l => new EntryView(l.ItemName, $"{l.Quantity} Stück", Href: EvidenceRoomSections.ItemAddress(l.ItemId),
-                Scene: l.HasImage
-                    ? Scenes.Scenes.Photo(EvidenceRoomSections.ImageAddress(l.ItemId), l.ItemName)
-                    : Scenes.Scenes.Figure("kiste")))
+    {
+        var things = Things(entry);
+        return entry.Lines.Take(take)
+            .Select((l, i) => new EntryView(l.ItemName, $"{l.Quantity} Stück", Href: EvidenceRoomSections.ItemAddress(l.ItemId),
+                Scene: ThingScenes.All(things, i)))
             .ToList();
+    }
 
-    /// <summary>What the stage draws for an entry: the positions around it.</summary>
-    public static Scenes.Scene Picture(EvidenceEntryDisplay entry)
-        => entry.Lines.Count == 0
-            ? Scenes.Scenes.Figure("kiste")
-            : RecordEntries.Web(entry.Lines.Select(l => (l.ItemName, (string?)EvidenceRoomSections.ItemAddress(l.ItemId))).ToList(), -1);
+    /// <summary>The positions of an entry as things for the stage.</summary>
+    public static IReadOnlyList<SceneThing> Things(EvidenceEntryDisplay entry)
+        => entry.Lines.Select(l => new SceneThing(l.ItemName, $"{l.Quantity} Stück")).ToList();
 
-    public static Scenes.Scene Picture(EvidenceItemDisplay item)
-        => item.HasImage
-            ? Scenes.Scenes.Photo(EvidenceRoomSections.ImageAddress(item.Item.Id), item.Item.Name)
-            : Scenes.Scenes.Figure("kiste");
+    /// <summary>What the stage draws for an entry: its positions side by side.</summary>
+    public static Scene Picture(EvidenceEntryDisplay entry) => ThingScenes.All(Things(entry));
+
+    public static Scene Picture(EvidenceItemDisplay item)
+        => ThingScenes.One(new SceneThing(item.Item.Name, $"{item.OnHand} Stück", item.Item.Category),
+            item.HasImage ? EvidenceRoomSections.ImageAddress(item.Item.Id) : null);
 
     /// <summary>Where the item is and who got it last.</summary>
     public static string Sentence(EvidenceItemDisplay item, IReadOnlyList<EvidenceEntryDisplay>? moves)

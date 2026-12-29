@@ -3,14 +3,14 @@ const SOLID = 0.4;
 export const STEPS = 15;
 const DEPTH = 0.055;
 
-/** From the server: id -> { w, h, top, light }; light 0 is nothing, 1 is dark, top is bright. */
+/** From the server: id -> { name, w, h, top, light }; light 0 is nothing, 1 is dark, top is bright. */
 export function unpack(buffer) {
     const long = new DataView(buffer).getUint32(0, true);
     const list = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, long)));
     const shapes = new Map();
     let at = 4 + long;
-    for (const [id, w, h] of list) {
-        shapes.set(id, { w, h, top: STEPS, light: new Uint8Array(buffer, at, w * h) });
+    for (const [id, w, h, name] of list) {
+        shapes.set(id, { name, w, h, top: STEPS, light: new Uint8Array(buffer, at, w * h) });
         at += w * h;
     }
     return shapes;

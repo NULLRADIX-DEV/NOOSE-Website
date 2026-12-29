@@ -3,7 +3,7 @@
 @inject IPhotoMarkService PhotoMarks
 @inject PhotoMarkNews MarkNews
 
-<div id="buehne" aria-hidden="true"></div>
+<div id="buehne" aria-hidden="true" data-formen="@_shapes"></div>
 <canvas id="schwarm" aria-hidden="true"></canvas>
 <canvas id="uhr-feld" aria-hidden="true"></canvas>
 <div class="vorn" aria-hidden="true"><div id="labels"></div><span id="zahl-gross" hidden></span></div>
@@ -37,10 +37,15 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
+    // partners get models only
+    private string? _shapes;
     private DotNetObjectReference<ShellStage>? _self;
     private IJSObjectReference? _module;
     private IJSObjectReference? _stage;
     private bool _gone;
+
+    protected override async Task OnInitializedAsync()
+        => _shapes = (await ViewerAsync()).IsInternalAgent() ? EvidenceRoomSections.ShapesAddress : null;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

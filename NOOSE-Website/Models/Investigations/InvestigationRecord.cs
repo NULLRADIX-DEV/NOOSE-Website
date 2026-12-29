@@ -157,7 +157,7 @@ public static class InvestigationRecord
             InvestigationEntries.PeopleWeb(detail.People, partner, -1), people, people.Count, "Noch niemand eingetragen.");
         var evidence = InvestigationEntries.Evidence(detail);
         Add(InvestigationTabs.Evidence, "beweise", "Beweismittel", "Was ist sichergestellt?", "Beweismittel",
-            Scenes.Scenes.Figure("kiste"), evidence, evidence.Count, "Noch keine Beweismittel.");
+            ThingScenes.All(InvestigationEntries.Things(detail)), evidence, evidence.Count, "Noch keine Beweismittel.");
         var interrogations = InvestigationEntries.Interrogations(detail);
         Add(InvestigationTabs.Interrogations, "vernehmungen", "Vernehmungen", "Wer hat was gesagt?", "Vernehmungen",
             interrogations.FirstOrDefault()?.Scene ?? Scenes.Scenes.Figure("schrift"), interrogations, interrogations.Count,

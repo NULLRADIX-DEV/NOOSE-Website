@@ -1,7 +1,7 @@
 @using NOOSE_Website.Models.Organisations
 @inject IDialogService DialogService
 
-<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("kiste")">
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="ThingScenes.All(_things)">
     @if (!Loaded)
     {
         <BlankLines Count="4" />
@@ -51,6 +51,7 @@
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
+    private IReadOnlyList<SceneThing> _things = [];
     private List<EntryView> _weapons = [];
     private List<EntryView> _inventory = [];
     private List<EntryView> _routes = [];
@@ -59,8 +60,9 @@
 
     protected override void OnParametersSet()
     {
-        _weapons = OrgEntries.Stock(Picture.Weapons, "Waffe");
-        _inventory = OrgEntries.Stock(Picture.Inventory, "Gegenstand");
+        _things = OrgEntries.Things(Picture.Weapons, Picture.Inventory);
+        _weapons = OrgEntries.Stock(Picture.Weapons, "Waffe", _things);
+        _inventory = OrgEntries.Stock(Picture.Inventory, "Gegenstand", _things, Picture.Weapons.Count);
         _routes = OrgEntries.Routes(Routes ?? []);
     }
 

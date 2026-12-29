@@ -192,7 +192,31 @@ public static class OperationEntries
             return e with { Sub = words[0], More = OverviewTopics.Sentences(e.More, words.Length > 1 ? words[1] : null) };
         }).ToList();
 
-    /// <summary>The preview of a protocol's first picture, else the crate.</summary>
+    /// <summary>Items and money of a protocol as things for the stage.</summary>
+    public static IReadOnlyList<SceneThing> ProtocolThings(EvidenceProtocolView protocol)
+    {
+        var things = protocol.Items.Select(i => new SceneThing(i.Name, $"{InventoryScanRules.Number(i.Quantity)} Stück")).ToList();
+        if (protocol.Cash > 0)
+        {
+            things.Add(new SceneThing("Bargeld", Money.Format(protocol.Cash)));
+        }
+        if (protocol.BlackMoney > 0)
+        {
+            things.Add(new SceneThing("Schwarzgeld", Money.Format(protocol.BlackMoney)));
+        }
+        return things;
+    }
+
+    /// <summary>Everything secured, the pointed protocol in front; one without items shows its picture.</summary>
+    public static Scene ProtocolsScene(IReadOnlyList<EvidenceProtocolView> protocols, int current = -1)
+    {
+        var things = protocols.Select(ProtocolThings).ToList();
+        return current >= 0 && things[current].Count == 0
+            ? ProtocolScene(protocols[current])
+            : ThingScenes.Groups(things, current, current < 0 ? null : protocols[current].Photos.FirstOrDefault()?.Url);
+    }
+
+    /// <summary>The preview of one of a protocol's pictures, else the crate.</summary>
     public static Scene ProtocolScene(EvidenceProtocolView protocol, int photo = 0)
         => protocol.Photos.Count > photo
             ? Scenes.Scenes.Photo(protocol.Photos[photo].Url, protocol.Photos[photo].OriginalName, $"Protokoll {protocol.Number}")
@@ -228,8 +252,8 @@ public static class OperationEntries
     {
         var address = $"/operationen/{Uri.EscapeDataString(operationId)}?tab={OperationSections.Protocols}";
         return protocols.Take(take)
-            .Select(p => new EntryView(ProtocolTitle(p), RecordEntries.Moment(p.SecuredAt), ProtocolSubject(p), ProtocolContent(p),
-                address, Scene: ProtocolScene(p)))
+            .Select((p, i) => new EntryView(ProtocolTitle(p), RecordEntries.Moment(p.SecuredAt), ProtocolSubject(p), ProtocolContent(p),
+                address, Scene: ProtocolsScene(protocols, i)))
             .ToList();
     }
 

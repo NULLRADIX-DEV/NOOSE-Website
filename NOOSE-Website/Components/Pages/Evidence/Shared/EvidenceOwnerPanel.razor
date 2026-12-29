@@ -1,6 +1,6 @@
 @inject IEvidenceService Evidence
 
-<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@Scenes.Figure("kiste")">
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="ThingScenes.Groups(_rows.Select(EvidenceRecords.Things).ToList())">
     @if (_load)
     {
         <BlankLines Count="3" />

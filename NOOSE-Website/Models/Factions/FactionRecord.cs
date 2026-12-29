@@ -118,12 +118,15 @@ public static class FactionEntries
     public static List<EntryView> Master(FactionPicture picture) => picture.MasterEntries();
 
     public static List<EntryView> Stock(FactionPicture picture, IReadOnlyList<DrugRoute>? routes)
-        =>
+    {
+        var things = OrgEntries.Things(picture.Weapons, picture.Inventory);
+        return
         [
-            .. OrgEntries.Stock(picture.Weapons, "Waffe"),
-            .. OrgEntries.Stock(picture.Inventory, "Gegenstand"),
+            .. OrgEntries.Stock(picture.Weapons, "Waffe", things),
+            .. OrgEntries.Stock(picture.Inventory, "Gegenstand", things, picture.Weapons.Count),
             .. OrgEntries.Routes(routes ?? []),
         ];
+    }
 
     /// <summary>The shared numbers plus the stock.</summary>
     public static Dictionary<string, int> Counts(FactionPicture picture, FactionRecordData data,

@@ -104,9 +104,18 @@ public static class OrgEntries
                 Href: $"/drogenrouten/{r.Id}", Scene: Scenes.Scenes.Figure("wagen")))
             .ToList();
 
-    public static List<EntryView> Stock(IReadOnlyList<OrgStock> rows, string kind)
-        => rows.Select(r => new EntryView(r.Designation, kind, r.Quantity,
-                Scene: Scenes.Scenes.Figure(kind == "Waffe" ? "waffe" : "kiste")))
+    /// <summary>Weapons, then the inventory, as things for the stage.</summary>
+    public static IReadOnlyList<SceneThing> Things(IReadOnlyList<OrgStock> weapons, IReadOnlyList<OrgStock> inventory)
+        =>
+        [
+            .. weapons.Select(w => new SceneThing(w.Designation, w.Quantity, "Waffe")),
+            .. inventory.Select(i => new SceneThing(i.Designation, i.Quantity)),
+        ];
+
+    /// <param name="things">The whole stock the rows belong to.</param>
+    /// <param name="from">Place of the first row among them.</param>
+    public static List<EntryView> Stock(IReadOnlyList<OrgStock> rows, string kind, IReadOnlyList<SceneThing> things, int from = 0)
+        => rows.Select((r, i) => new EntryView(r.Designation, kind, r.Quantity, Scene: ThingScenes.All(things, from + i)))
             .ToList();
 
     public static List<EntryView> Photos(IReadOnlyList<OrgPhoto> photos, string entityType)

@@ -105,7 +105,7 @@ else
         new(OrgSections.List, "Ganzer Bestand", string.Empty, string.Empty, EvidenceRoomSections.Address),
     ];
 
-    private Scene Picture => Scenes.Figure("kiste");
+    private Scene Picture => ThingScenes.One(new SceneThing(string.IsNullOrWhiteSpace(_input.Name) ? "Gegenstand" : _input.Name.Trim(), Category: _input.Category));
 
     private string Signature() => $"{_input.Name}\n{_input.Description}\n{_input.Category}\n{_file?.Name}";
 

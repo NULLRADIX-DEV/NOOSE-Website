@@ -3,7 +3,7 @@
 @inject ISnackbar Snackbar
 @inject IMentionService MentionService
 
-<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("kiste")">
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="ThingScenes.All(InvestigationEntries.Things(Detail))">
     @if (Detail.Evidence.Count == 0)
     {
         <p class="lead muted">Noch keine Beweismittel.</p>

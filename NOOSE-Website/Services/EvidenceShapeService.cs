@@ -27,7 +27,7 @@ public sealed class EvidenceShapeService(
         {
             sources = await db.EvidenceItems.AsNoTracking()
                 .Where(i => i.ImageFileName != null && i.ImageFileName != "" && i.ImageContentType != null)
-                .Select(i => new ShapeSource(i.Id, i.ImageFileName!, i.ImageContentType!))
+                .Select(i => new ShapeSource(i.Id, i.ImageFileName!, i.ImageContentType!, i.Name))
                 .ToListAsync(cancellationToken);
         }
         return await shapes.GetSheetAsync(sources, storage.OpenRead, cancellationToken);

@@ -64,7 +64,6 @@ public static class EvidenceLedger
     {
         var local = DateTime.SpecifyKind(row.Entry.Timestamp, DateTimeKind.Utc).ToLocalTime();
         var type = EvidenceEntryTypeDisplay.Name(row.Entry.Type);
-        var scene = RecordEntries.Web(row.Lines.Select(l => (l.ItemName, (string?)EvidenceRoomSections.ItemAddress(l.ItemId))).ToList(), -1);
         var preview = new PreviewView(EvidenceDisplay.ItemsSummary(row), null,
         [
             ("Besitzer", row.OwnerDisplay),
@@ -73,7 +72,7 @@ public static class EvidenceLedger
         ]) { Agents = NamedAgent.Of(row.Entry.HandlerAgentId, row.HandlerCodename) };
         return new RowView(row.Entry.Id, EvidenceRoomSections.EntryAddress(row.Entry.Id), What(row), type, row.OwnerDisplay,
             new LevelView(row.Entry.CaseNumber, 0, 0), local.ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture), false,
-            local.ToString("MMMM yyyy", German), scene, preview)
+            local.ToString("MMMM yyyy", German), EvidenceRecords.Picture(row), preview)
         {
             Short = string.Empty,
         };

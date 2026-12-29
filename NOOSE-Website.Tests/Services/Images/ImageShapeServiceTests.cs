@@ -99,6 +99,23 @@ public sealed class ImageShapeServiceTests
     }
 
     [Fact]
+    public async Task A_shape_travels_with_the_name_of_its_item()
+    {
+        _files["disc.png"] = ImageShapeTests.Disc();
+
+        var before = await _service.GetSheetAsync([new ShapeSource("a", "disc.png", "image/png", "Dose")], Open);
+        var after = await _service.GetSheetAsync([new ShapeSource("a", "disc.png", "image/png", "Büchse")], Open);
+
+        Assert.NotEqual(before.Tag, after.Tag);
+        using var zip = new GZipStream(new MemoryStream(after.Packed), CompressionMode.Decompress);
+        using var plain = new MemoryStream();
+        zip.CopyTo(plain);
+        var bytes = plain.ToArray();
+        using var list = JsonDocument.Parse(bytes.AsMemory(4, BinaryPrimitives.ReadInt32LittleEndian(bytes)));
+        Assert.Equal("Büchse", list.RootElement[0][3].GetString());
+    }
+
+    [Fact]
     public async Task A_missing_file_is_left_out_until_it_is_back()
     {
         _files["disc.png"] = ImageShapeTests.Disc();

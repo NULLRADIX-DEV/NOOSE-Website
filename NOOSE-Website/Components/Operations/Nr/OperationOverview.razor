@@ -73,7 +73,7 @@
             {
                 topics.Add(new OverviewTopic("beweise", "Beweise", Protocols,
                     Data.Failed.Contains("protocols") ? "Die Protokolle ließen sich nicht laden." : "Noch nichts sichergestellt.",
-                    Scenes.Figure("kiste"), Way(OperationSections.Protocols, "Alle Protokolle")));
+                    OperationEntries.ProtocolsScene(Data.Protocols ?? []), Way(OperationSections.Protocols, "Alle Protokolle")));
             }
             topics.Add(new OverviewTopic(OverviewTopics.Profile, "Eckdaten", Profile, "Noch nichts eingetragen.", Picture.Figure,
                 Way(OperationSections.Master, "Alle Angaben")));

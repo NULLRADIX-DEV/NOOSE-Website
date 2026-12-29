@@ -317,15 +317,16 @@ public static class PersonEntries
             })
             .ToList();
 
+    /// <summary>Every booking with its things; all of them share one drawing.</summary>
     public static List<EntryView> Evidence(IReadOnlyList<EvidenceEntryDisplay> entries)
-        => entries.Select((e, i) => new EntryView(
+    {
+        var things = entries.Select(EvidenceRecords.Things).ToList();
+        return entries.Select((e, i) => new EntryView(
                 e.Lines.Count == 0 ? e.Entry.CaseNumber : string.Join(", ", e.Lines.Select(l => $"{l.Quantity} x {l.ItemName}")),
                 EvidenceEntryTypeDisplay.Name(e.Entry.Type), $"{e.Entry.CaseNumber}, {Moment(e.Entry.Timestamp)}",
-                Href: $"/asservatenkammer/eintrag/{e.Entry.Id}",
-                Scene: e.Lines.FirstOrDefault(l => l.HasImage) is { } pictured
-                    ? Scenes.Scenes.Photo($"/dateien/asservate/{pictured.ItemId}", pictured.ItemName, Moment(e.Entry.Timestamp))
-                    : Scenes.Scenes.Sheet("Asservat", e.Entry.CaseNumber, i % 2 == 1)))
+                Href: $"/asservatenkammer/eintrag/{e.Entry.Id}", Scene: ThingScenes.Groups(things, i)))
             .ToList();
+    }
 
     public static List<EntryView> Comments(IReadOnlyList<Comment> comments) => RecordEntries.Comments(comments);
 
@@ -376,7 +377,7 @@ public static class PersonEntries
         var all = new List<(DateTime At, EntryView Entry)>();
         all.AddRange(Photos(newestPhotos).Select((e, i) => (newestPhotos[i].CreatedAt, e with { Meta = "Foto", Sub = e.Meta, Thumb = null })));
         all.AddRange(Docs(personId, newestDocs).Select((e, i) => (newestDocs[i].Doc.Timestamp, e with { Meta = "Dok", Sub = e.Meta, More = null })));
-        all.AddRange(Evidence(newestEvidence).Select((e, i) => (newestEvidence[i].Entry.Timestamp, e)));
+        all.AddRange(Evidence(newestEvidence).Select((e, i) => (newestEvidence[i].Entry.Timestamp, e with { Scene = EvidenceRecords.Picture(newestEvidence[i]) })));
         all.AddRange(Warrants(newestWarrants).Select((e, i) => (newestWarrants[i].Warrant.CreatedAt, e)));
         return all.OrderByDescending(x => x.At).Take(take).Select(x => x.Entry).ToList();
     }

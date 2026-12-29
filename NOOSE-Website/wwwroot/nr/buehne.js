@@ -14,12 +14,14 @@ import { LEITUNG } from './leitung-bilder.js';
 import { NACHSCHLAGEN } from './nachschlage-bilder.js';
 import { VERWALTUNG } from './verwaltung-bilder.js';
 import { EIGENES } from './eigenes-bilder.js';
+import { DINGE } from './dinge-bild.js';
 import { EINSTELLUNG } from './pult-bilder.js';
 import { network } from './netz.js';
 import { chamber } from './kammer.js';
 import { kennzeichne, malen, markierer } from './marken.js';
 import { decoder } from './titel.js';
 import { library } from './buecherei.js';
+import { vitrine } from './vitrine.js';
 
 const KNOT = '{"kind":"knoten"}';
 // label screen margin
@@ -45,7 +47,7 @@ function stock(json) {
 }
 
 // keys that only pick
-const PICKS = ['current', 'hell', 'offen', 'stunde'];
+const PICKS = ['current', 'hell', 'offen', 'stunde', 'foto'];
 /** True when two scenes are the same drawing with another part lit; only then a spot of it stands for a row. */
 export function kin(one, other) {
     if (one === other) return true;
@@ -54,6 +56,16 @@ export function kin(one, other) {
         const [mine, theirs] = [a.data ?? {}, b.data ?? {}];
         return a.kind === b.kind && mine.bild === theirs.bild
             && Object.keys(mine).every(key => PICKS.includes(key) || !(key in theirs) || JSON.stringify(mine[key]) === JSON.stringify(theirs[key]));
+    } catch {
+        return false;
+    }
+}
+
+// filtered lists count anew
+function lights(json, i) {
+    try {
+        const { bild, hell, current = -1, von = 0 } = JSON.parse(json).data ?? {};
+        return bild !== 'dinge' || !!hell || current < 0 || current + von === i;
     } catch {
         return false;
     }
@@ -95,6 +107,7 @@ const STATISTICS = {
     ...VERWALTUNG,
     ...EIGENES,
     ...EINSTELLUNG,
+    ...DINGE,
 };
 
 function read(json) {
@@ -128,12 +141,13 @@ function resolve(json, at = { cube: '[]' }) {
     }
 }
 
-function label({ side = '', text = '', value, href, action }, [x, y], on) {
+function label({ side = '', text = '', value, href, action }, [x, y, wide], on) {
     const act = action === 'gross' ? action : null;
     const to = local(href);
     const element = document.createElement(act ? 'button' : to ? 'a' : 'span');
     element.className = `lab ${side}${on ? ' aktiv' : ''}`;
     [element.style.left, element.style.top] = [`${x}px`, `${y}px`];
+    if (wide) element.style.maxWidth = `${wide}px`;
     if (act) [element.type, element.dataset.do] = ['button', act];
     if (to) element.setAttribute('href', to);
     if (act || to) element.tabIndex = -1;
@@ -291,6 +305,7 @@ function stageFor(root, { modus, sichern } = {}) {
     let [title, titleText] = [null, ''];
     const cipher = decoder(calm);
     let [series, spot] = [[], 0];
+    const glass = vitrine({ stage, calm });
     const net = network({ root, stage, labels, main, calm, phone });
     const room = chamber({ stage, labels, main, calm, phone });
     const marks = markierer(gross, { modus, sichern, geaendert: swarm.wake });
@@ -338,7 +353,8 @@ function stageFor(root, { modus, sichern } = {}) {
         drawn = { shape, texts, scene };
         stage.style.cursor = '';
         // no page scroll
-        stage.style.touchAction = shape.net ? 'none' : '';
+        stage.style.touchAction = shape.net ? 'none' : shape.dinge ? 'pan-y' : '';
+        glass.zeige(shape.dinge ? shape : null);
         number.hidden = !scene?.ring;
         if (scene?.ring) {
             number.textContent = scene.count;
@@ -443,6 +459,7 @@ function stageFor(root, { modus, sichern } = {}) {
         if (shown === null) return;
         [shown, asked, drawn] = [null, 'knoten', null];
         wanted++;
+        glass.zeige(null);
         swarm.rest();
         labels.replaceChildren();
         swarm.frei([]);
@@ -585,8 +602,11 @@ function stageFor(root, { modus, sichern } = {}) {
     /* ---------- full screen ---------- */
     function photo(element) {
         const url = local(element.getAttribute('data-gross'));
-        return url ? { kind: 'vorschau', url, title: element.querySelector('.name')?.textContent } : resolve(element.getAttribute('data-szene')).shape;
+        return url ? { kind: 'vorschau', url, title: element.querySelector('.name')?.textContent } : pictured(resolve(element.getAttribute('data-szene')).shape, element);
     }
+    // things keep their photo
+    const pictured = (shape, element) => local(shape.foto)
+        ? { kind: 'vorschau', url: shape.foto, title: shape.dinge.length === 1 ? shape.dinge[0][0] : element?.querySelector('.t')?.textContent } : shape;
     function photos() {
         const found = new Map();
         for (const element of main.querySelectorAll('[data-szene]')) {
@@ -786,7 +806,7 @@ function stageFor(root, { modus, sichern } = {}) {
         if (!row) return null;
         const json = row.getAttribute('data-szene') ?? chapter?.getAttribute('data-szene') ?? '';
         if (related[0] !== json || related[1] !== painted) related = [json, painted, kin(json, painted)];
-        return related[2] ? row : null;
+        return related[2] && lights(json, i) ? row : null;
     }
     // the last one stays
     let lingers = 0;
@@ -798,6 +818,7 @@ function stageFor(root, { modus, sichern } = {}) {
     }
     on(stage, 'pointermove', event => {
         const shape = drawn?.shape;
+        if (glass.dreht) return point(-1);
         if (!shape?.tag && !shape?.treffer && !shape?.zeiger && shape?.kind !== 'vorschau') return;
         const [x, y, w, h] = inStage(event);
         if (shape.tag) {
@@ -816,17 +837,24 @@ function stageFor(root, { modus, sichern } = {}) {
             const hit = shape.treffer(x, y, w, h);
             stage.style.cursor = rowAt(hit) ? 'pointer' : '';
             point(hit);
+            if (shape.dinge) {
+                const at = shape.ding(x, y, w, h);
+                glass.naehe(at);
+                if (at >= 0) stage.style.cursor = local(shape.foto) ? 'zoom-in' : stage.style.cursor || 'grab';
+            }
         }
         if (drawn.shape.zeiger) hint(drawn.shape.zeiger(x, y, w, h));
     }, { passive: true });
     on(stage, 'pointerleave', () => {
         hint(null);
         point(-1);
+        glass.naehe(-1);
     });
     on(stage, 'click', event => {
         const [x, y, w, h] = inStage(event);
         const shape = drawn?.shape;
-        if (shape?.net || room.there) return;
+        if (shape?.net || room.there || glass.gedreht()) return;
+        if (shape?.foto && shape.ding(x, y, w, h) >= 0) return openLarge(pictured(shape));
         if (shape?.kind === 'vorschau' && drawn.scene?.innen(x, y)) {
             if (!shape.papier) return openLarge(shape);
             if (shape.href) return window.Blazor ? window.Blazor.navigateTo(shape.href) : location.assign(shape.href);
@@ -869,6 +897,7 @@ function stageFor(root, { modus, sichern } = {}) {
             net.end();
             room.end();
             marks.ende();
+            glass.ende();
             books.end();
             cipher.end();
             if (gross.open) gross.close();

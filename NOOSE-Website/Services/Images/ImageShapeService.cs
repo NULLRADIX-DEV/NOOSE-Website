@@ -6,11 +6,11 @@ using System.Text.Json;
 
 namespace NOOSE_Website.Services.Images;
 
-/// <summary>A stored picture and the record it belongs to.</summary>
-public sealed record ShapeSource(string Id, string FileName, string ContentType);
+/// <summary>A stored picture and the record it belongs to; other pages find the shape by the record's name.</summary>
+public sealed record ShapeSource(string Id, string FileName, string ContentType, string Name = "");
 
 /// <summary>Many shapes in one answer, packed with gzip; the tag changes with every picture.</summary>
-/// <remarks>Unpacked: list length (4 bytes, low first), JSON list with id and size, masks in that order.</remarks>
+/// <remarks>Unpacked: list length (4 bytes, low first), JSON list with id, size and name, masks in that order.</remarks>
 public sealed record ShapeSheet(byte[] Packed, string Tag, int Count);
 
 /// <summary>Works out the shapes of stored pictures and keeps them until the app stops.</summary>
@@ -96,14 +96,14 @@ public sealed class ImageShapeService(ILogger<ImageShapeService> logger) : IImag
         var names = new StringBuilder($"{ImageShape.Longest}|{ImageShape.MostPlaces}|{ImageShape.Steps}\n");
         foreach (var (source, _) in found)
         {
-            names.Append(source.Id).Append('|').Append(source.FileName).Append('\n');
+            names.Append(source.Id).Append('|').Append(source.FileName).Append('|').Append(source.Name).Append('\n');
         }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(names.ToString())))[..32];
     }
 
     private static byte[] Pack(List<(ShapeSource Source, ImageShape Shape)> found)
     {
-        var list = JsonSerializer.SerializeToUtf8Bytes(found.Select(f => new object[] { f.Source.Id, f.Shape.Width, f.Shape.Height }));
+        var list = JsonSerializer.SerializeToUtf8Bytes(found.Select(f => new object[] { f.Source.Id, f.Shape.Width, f.Shape.Height, f.Source.Name }));
         var length = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(length, list.Length);
         using var packed = new MemoryStream();

@@ -85,10 +85,14 @@ public static class InvestigationEntries
         }.Where(x => x is not null));
 
     public static List<EntryView> Evidence(InvestigationDetail detail)
-        => detail.Evidence.Select(e => new EntryView(e.Name, InvestigationDisplay.Name(e.Status), EvidenceLine(e), Text(e.Description),
+        => detail.Evidence.Select((e, i) => new EntryView(e.Name, InvestigationDisplay.Name(e.Status), EvidenceLine(e), Text(e.Description),
                 InvestigationSections.Address(detail.Id, InvestigationTabs.Evidence, e.Id),
-                Scene: Scenes.Scenes.Figure("kiste")))
+                Scene: ThingScenes.All(Things(detail), i)))
             .ToList();
+
+    /// <summary>The pieces of evidence as things for the stage.</summary>
+    public static IReadOnlyList<SceneThing> Things(InvestigationDetail detail)
+        => detail.Evidence.Select(e => new SceneThing(e.Name)).ToList();
 
     public static List<EntryView> Interrogations(InvestigationDetail detail)
         => detail.Interrogations.Select((v, i) =>
