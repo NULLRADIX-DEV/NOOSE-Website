@@ -846,6 +846,10 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
     :where(.nr) .folienband li > button { min-height: 2.75rem; }
     :where(.nr) .werkbank { display: grid; gap: 1.25rem; }
 }
+/* the live slide from edge to edge, as large as the phone allows */
+@media screen and (max-width: 599.98px) {
+    :where(.nr) .live .vorn-folie { margin-inline: calc(-1 * var(--edge)); }
+}
 
 /* the relation net: the drawing is the page, the names stand beside it, the tools at its foot */
 :where(.nr) main:has(.netzseite) { z-index: auto; }

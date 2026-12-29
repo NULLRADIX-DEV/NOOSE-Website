@@ -111,6 +111,16 @@ public sealed class SlideViewTests
         Assert.Contains(".nr.calm", script, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void On_a_phone_the_live_slide_reaches_both_edges()
+    {
+        Assert.Matches(@"@media screen and \(max-width: 599\.98px\) \{\s*:where\(\.nr\) \.live \.vorn-folie \{ margin-inline: calc\(-1 \* var\(--edge\)\);",
+            Read("wwwroot/nr/nullradix.css"));
+        var page = Read("Components/Pages/Presentations/PresentationLive.razor");
+        Assert.Contains("class=\"ganzseite vortrag live\"", page, StringComparison.Ordinal);
+        Assert.Contains("class=\"vorn-folie\"", page, StringComparison.Ordinal);
+    }
+
     // "89 %" once broke into two lines
     [Fact]
     public void The_figure_in_a_ring_stays_on_one_line()
