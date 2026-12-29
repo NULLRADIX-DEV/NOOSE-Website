@@ -145,8 +145,10 @@ public sealed class RecordUrgencyServiceTests
         Assert.Empty(await service.GetAsync(nameof(Person), "p2", Partner()));
 
         // released record, followups themselves not released
-        var partner = await service.GetAsync(nameof(Person), "p1", Partner());
-        Assert.Equal("/personen/p1?tab=historie", Assert.Single(partner).Href);
+        var partner = Assert.Single(await service.GetAsync(nameof(Person), "p1", Partner()));
+        Assert.Equal("/personen/p1?tab=historie", partner.Href);
+        Assert.Equal("Ein neuer Eintrag seit Ihrem letzten Besuch", partner.Title);
+        Assert.StartsWith("1 Notiz. Sie waren zuletzt ", partner.Sub, StringComparison.Ordinal);
     }
 
     [Fact]

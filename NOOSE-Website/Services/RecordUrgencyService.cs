@@ -103,7 +103,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         if (Shows("historie"))
         {
             var fresh = news ?? await NewsAsync(nameof(Person), id, viewer, cancellationToken);
-            AddNews(lines, fresh, address);
+            AddNews(lines, fresh, address, scope.IsPartner);
         }
 
         if (!scope.IsPartner
@@ -168,7 +168,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         if (Shows("historie"))
         {
             var fresh = news ?? await NewsAsync(nameof(Operation), id, viewer, cancellationToken);
-            AddNews(lines, fresh, address);
+            AddNews(lines, fresh, address, scope.IsPartner);
         }
 
         return lines;
@@ -205,7 +205,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         if (Shows("historie"))
         {
             var fresh = news ?? await NewsAsync(type, id, viewer, cancellationToken);
-            AddNews(lines, fresh, address);
+            AddNews(lines, fresh, address, scope.IsPartner);
         }
 
         return lines;
@@ -266,7 +266,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         if (Shows("historie"))
         {
             var fresh = news ?? await NewsAsync(type, id, viewer, cancellationToken);
-            AddNews(lines, fresh, address);
+            AddNews(lines, fresh, address, scope.IsPartner);
         }
 
         return lines;
@@ -291,14 +291,14 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             UrgencyRules.FollowupDue(f.DueAt, now, f.HasTime), Note(f.Note), address + "wiedervorlagen", true));
     }
 
-    private static void AddNews(List<UrgentView> lines, News fresh, string address)
+    private static void AddNews(List<UrgentView> lines, News fresh, string address, bool partner)
     {
         if (fresh.Entries is { Count: > 0 } entries)
         {
             var visit = fresh.Since is { } since
-                ? $". Du warst zuletzt {RecordVisits.VisitLabel(MeetingTime.Local(since), MeetingTime.Local(DateTime.UtcNow))} hier."
+                ? $". {(partner ? "Sie waren" : "Du warst")} zuletzt {RecordVisits.VisitLabel(MeetingTime.Local(since), MeetingTime.Local(DateTime.UtcNow))} hier."
                 : null;
-            lines.Add(new UrgentView(NewsTitle(entries.Count), RecordVisits.Summarise(entries) + visit, address + "historie", false));
+            lines.Add(new UrgentView(NewsTitle(entries.Count, partner), RecordVisits.Summarise(entries) + visit, address + "historie", false));
         }
     }
 
@@ -312,15 +312,16 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             : null, since);
     }
 
-    private static string NewsTitle(int count)
+    private static string NewsTitle(int count, bool partner)
     {
+        var since = $"seit {(partner ? "Ihrem" : "deinem")} letzten Besuch";
         if (count == 1)
         {
-            return "Ein neuer Eintrag seit deinem letzten Besuch";
+            return $"Ein neuer Eintrag {since}";
         }
 
         var number = ListWording.Count(count);
-        return $"{char.ToUpperInvariant(number[0])}{number[1..]} neue Einträge seit deinem letzten Besuch";
+        return $"{char.ToUpperInvariant(number[0])}{number[1..]} neue Einträge {since}";
     }
 
     // mentions are dropped, a note never names a hidden record
