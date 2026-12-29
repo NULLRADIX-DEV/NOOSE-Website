@@ -146,10 +146,9 @@
     {
         if (_stage == 1)
         {
-            if (!string.IsNullOrWhiteSpace(_pasteText))
-            {
-                await ReconcileAsync();
-            }
+            await ReconcileAsync();
+            // title and verb
+            StateHasChanged();
             return false;
         }
         return await ApplyAsync();

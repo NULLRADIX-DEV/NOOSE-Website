@@ -122,11 +122,13 @@
         if (string.IsNullOrWhiteSpace(_input.Name))
         {
             (_step, _problem) = (1, "Wie heißt die Position?");
+            StateHasChanged();
             return false;
         }
         if (_step == 1 && Item is null)
         {
             _step = 2;
+            StateHasChanged();
             return false;
         }
         // input ignores bounds

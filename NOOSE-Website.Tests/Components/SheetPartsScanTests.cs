@@ -93,4 +93,21 @@ public sealed class SheetPartsScanTests
     [InlineData("<MudButton Color=\"Color.Inherit\">x</MudButton>", false)]
     [InlineData("<button class=\"knopf\">x</button>", false)]
     public void The_scan_tells_old_from_new(string markup, bool old) => Assert.Equal(old, Hits(markup).Any());
+
+    private static readonly Regex Sheet = new(@"<FormSheet\b(?:""[^""]*""|[^>""])*>", RegexOptions.Compiled);
+
+    private static readonly Regex StepWords = new(@"\b(?:Title|Hint|Verb)=""@[^\n]*\b_(?:step|stage)\b", RegexOptions.Compiled);
+
+    [Fact]
+    public void A_sheet_that_words_its_step_draws_itself_again()
+    {
+        var stepped = Directory.EnumerateFiles(Root(), "*.razor", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetFileName(f), Text: File.ReadAllText(f)))
+            .Where(f => Sheet.Matches(f.Text).Any(m => StepWords.IsMatch(m.Value)))
+            .ToList();
+        // guards the pattern
+        Assert.True(stepped.Count > 5, $"only {stepped.Count} sheets found");
+
+        Assert.Empty(stepped.Where(f => !f.Text.Contains("StateHasChanged()", StringComparison.Ordinal)).Select(f => f.Name));
+    }
 }
