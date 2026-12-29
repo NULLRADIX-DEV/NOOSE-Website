@@ -14,22 +14,21 @@ internal static class AdministrationChapter
             new Article("art-administration", "arbeitsbereich-administration", "Der Arbeitsbereich der Administration",
                 "Übersicht, Chat, Informationen und wer zur Administration gehört.",
                 """
-                <p>Die <strong>Administration Division</strong> hat einen eigenen Arbeitsbereich: im Menü links unter
+                <p>Die <strong>Administration Division</strong> hat einen eigenen Arbeitsbereich: oben im Bereich
                 <em>Leitung</em> der Eintrag <em>Administration</em>. Ihn sehen die Mitglieder der Administration, das
                 Board und die Admins. Alle anderen sehen den Eintrag gar nicht.</p>
-                <p>Der Bereich öffnet mit der <strong>Übersicht</strong>: je Aufgabe eine Karte mit der Zahl dessen,
-                was gerade offen ist, etwa laufende Sicherheitsüberprüfungen, offene Anträge, Verfahren oder Anfragen
-                mit Frist. Rot umrandet ist eine Karte, wenn darunter etwas drängt, zum Beispiel eine überschrittene
-                Frist. Ein Klick auf die Karte öffnet die Seite dazu.</p>
-                <p>Die Leiste auf der Seite ist nach Aufgaben gegliedert, jeder Eintrag ist eine eigene Seite. Unter
+                <p>Der Bereich öffnet mit der <strong>Übersicht</strong>: eine Liste dessen, was gerade offen ist, etwa laufende Sicherheitsüberprüfungen, offene Anträge, Verfahren oder Anfragen
+                mit Frist. Was drängt, etwa eine überschrittene Frist, ist hervorgehoben. Ein Klick auf eine Zeile
+                öffnet die Seite dazu.</p>
+                <p>Die Liste links ist nach Aufgaben gegliedert, jeder Eintrag ist eine eigene Seite. Die anderen
+                Aufgaben stehen darunter unter <em>Andere Bereiche</em>. Unter
                 <em>Allgemeines</em> findest du neben der Übersicht den <strong>internen Chat</strong> der Administration Division, die <em>Informationen</em>
                 (Zuständigkeiten, Abläufe, Ansprechpartner, frei bearbeitbar, darunter Verweise auf Dokumente und
                 Links), die <em>Zugeteilten Agents</em> und die <em>Personalbeziehungen</em>. Jede Liste hat oben ein
                 Suchfeld. Neue Nachrichten im Chat zeigt
                 der Eintrag <em>Administration</em> im Menü als Zahl, und die Glocke meldet sich einmal, bis du den Chat wieder gelesen hast.</p>
-                <p>Unter <em>Zugeteilte Agents</em> steht außerdem der Abschnitt <em>Department-Zuordnung
-                ausstehend</em>: die Agenten von Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die
-                früheren Mitglieder der CID. Die Administration wählt dort je Zeile das Department aus.</p>
+                <p>Unter <em>Zugeteilte Agents</em> steht außerdem die Gruppe <em>Department steht noch aus</em>: die Agenten von Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die
+                früheren Mitglieder der CID. Die Administration klickt dort je Zeile auf <em>Department wählen</em>.</p>
                 <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Reminder</em> und
                 <em>Notizen</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,
                 Ehrungsvorschläge und parlamentarische Anfragen. Disziplinarverfahren haben ihren eigenen.</p>
@@ -42,9 +41,9 @@ internal static class AdministrationChapter
                 Steps:
                 [
                     new Step("AssuredWorkload", "Bereich öffnen",
-                        "Im Menü unter Leitung auf Administration. Die Übersicht zeigt, was offen ist."),
-                    new Step("SpaceDashboard", "Karte wählen",
-                        "Ein Klick auf eine Karte öffnet die Aufgabe. Für den Chat in der Leiste auf Chat."),
+                        "Oben auf Leitung, dann Administration. Die Übersicht zeigt, was offen ist."),
+                    new Step("SpaceDashboard", "Zeile wählen", "Ein Klick auf eine Zeile öffnet die Aufgabe. Den
+                    Chat findest du links unter Chat."),
                     new Step("Forum", "Chat lesen",
                         "Neue Nachrichten stehen unter der Linie Neu seit deinem letzten Besuch."),
                     new Step("Favorite", "Beziehung erfassen",
@@ -68,7 +67,7 @@ internal static class AdministrationChapter
                 <p><em>Beförderungen</em> listet alle offenen Anträge. Stellen kann die Administration einen Antrag in
                 der Personalakte, entscheiden bleibt bei Section Chief, Deputy Section Chief und Board. Läuft gegen den Agenten ein
                 Disziplinarverfahren, ist die Zeile markiert.</p>
-                <p>Eine <strong>Versetzung</strong> beantragt der Agent selbst in seiner Personalakte (Reiter
+                <p>Eine <strong>Versetzung</strong> beantragt der Agent selbst in seiner Personalakte (Abschnitt
                 <em>Administration</em>), die Führung oder die Administration. Die Administration hält die
                 <strong>Anhörung</strong> fest, danach genehmigt oder lehnt das Board ab. Mit der Genehmigung wechselt
                 die Division. Jeder Divisionswechsel steht im Versetzungsverlauf.</p>
@@ -129,7 +128,8 @@ internal static class AdministrationChapter
                 <p>Unter <em>Öffentlichkeitsarbeit</em> schreibt und veröffentlicht die Administration
                 <strong>Pressemitteilungen</strong>, genau wie die Führung unter <em>Einstellungen</em>.</p>
                 <p><strong>Parlamentarische Anfragen</strong> stellt das Parlament selbst über sein Partnerkonto,
-                oder die Administration erfasst sie. Jede Anfrage hat eine Frist von sieben Tagen, überschrittene
+                oder die Administration erfasst sie. Sie stehen unter <em>Parlamentarische Arbeit</em>. Jede Anfrage
+                hat eine Frist von sieben Tagen, überschrittene
                 Fristen sind rot. Wer sie bearbeitet, übernimmt sie, schreibt eine Antwort und gibt sie frei. Erst
                 dann sieht das Parlament die Antwort.</p>
                 <p>Unter <em>Tickets</em> liest die Administration alle Anliegen und Beschwerden von Bürgern

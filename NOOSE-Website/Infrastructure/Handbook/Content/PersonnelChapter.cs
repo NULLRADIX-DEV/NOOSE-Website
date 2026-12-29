@@ -662,7 +662,7 @@ internal static class PersonnelChapter
                 mitgeliefert, sondern von der Führung gepflegt, mit Preis, Zuschussanteil und Mindestdienstgrad
                 je Position, getrennt für die ID und das HRT. Was die Fraktionskasse übernimmt und in welcher
                 Menge, regelt die
-                <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
+                <em>Dienstverordnung</em> (unten unter <em>Hilfe</em>).</p>
                 <p>Mit dem <strong>Gehalt</strong> hat das Monatsbudget nichts zu tun: Es ist ein Rahmen für
                 Anträge, kein Lohn. Gehalt zahlt die Seite nicht aus.</p>
                 <p>Begründe den Antrag so, dass er ohne Rückfrage entschieden werden kann. Ein Antrag ohne

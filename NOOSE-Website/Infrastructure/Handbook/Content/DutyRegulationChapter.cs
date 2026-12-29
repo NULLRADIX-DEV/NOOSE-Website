@@ -21,7 +21,7 @@ internal static class DutyRegulationChapter
                 tragen die sechs mittleren eigene Titel: Operator, Senior Operator, Assistant Leading Operator,
                 Leading Operator, Deputy Commanding Operator und Commanding Operator.</p>
                 <p>Die Titel im HRT zeigt die Seite nur im Haus: in der Personalliste, im Profil, im Organigramm
-                und in der Kopfzeile. Alles, was die Behörde verlässt - Briefe an Bewerber, öffentliche Seiten,
+                und im Menü hinter deinem Namen. Alles, was die Behörde verlässt - Briefe an Bewerber, öffentliche Seiten,
                 Urkunden -, trägt den Dienstgrad ohne HRT-Titel.</p>
                 <p>An einige Dienstgrade knüpft die Seite selbst Rechte:</p>
                 <ul>
@@ -42,7 +42,7 @@ internal static class DutyRegulationChapter
                 Beförderungen in allen Divisions und liest Akten jeder Freigabestufe.</li>
                 </ul>
                 <p>Was ein Dienstgrad im Dienst bedeutet, etwa Befugnisse, Freigaben, Ausrüstung und Gehalt,
-                regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
+                regelt die <em>Dienstverordnung</em> (unten unter <em>Hilfe</em>).</p>
                 """),
 
             new Article("art-dvo-abteilungen", "abteilungen", "Divisions, Departments und Board",
@@ -74,8 +74,8 @@ internal static class DutyRegulationChapter
                 <em>Department offen</em> da. Die früheren Mitglieder der CTD sind der CIU zugeordnet. Wer vorher in
                 der CID war, steht ebenfalls mit <em>Department offen</em> da, bis die Administration Division oder
                 das Board ihm eines gibt. Diese Agenten listet die
-                Administration unter <em>Zugeteilte Agents</em>; die <em>Agenten-Verwaltung</em> hat dazu die Spalte
-                <em>Department</em> und den Filter <em>Nur Department offen</em>.</p>
+                Administration unter <em>Zugeteilte Agents</em>; in der <em>Agenten-Verwaltung</em> zeigst du sie
+                links unter <em>Zeigen</em> mit <em>Department offen</em>.</p>
                 <p>Die <strong>Administration Division</strong> ist weder Division noch Department, sondern ein
                 zusätzliches Kennzeichen am Konto, das es schon ab Trainee gibt. Wer es trägt, behält Division und
                 Department. Auf der Seite darf er Bewerbungen bearbeiten, Tests zuweisen, Ausbildungsmodule
@@ -92,8 +92,8 @@ internal static class DutyRegulationChapter
                 Ein neues Konto gibt das Board oder ein Admin in jede Division frei, ein Section Chief oder
                 Deputy Section Chief nur in die eigene. Wird jemand unter Special Agent herabgestuft, wechselt er
                 aus dem HRT in die ID und verliert sein Department.</p>
-                <p>Welche Aufgaben Divisions und Departments haben, regelt die <em>Dienstverordnung</em> (Menü
-                <em>Wissen</em>).</p>
+                <p>Welche Aufgaben Divisions und Departments haben, regelt die <em>Dienstverordnung</em> (unten
+                unter <em>Hilfe</em>).</p>
                 """),
         ]);
 }
