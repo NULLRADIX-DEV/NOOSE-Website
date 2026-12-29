@@ -2397,7 +2397,7 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
 @media (min-width: 56.0625rem) {
     :where(.nr) .fakten { grid-template-columns: repeat(3, minmax(min-content, auto)); }
     :where(.nr) .fakten > div.lang { grid-column: 1 / -1; }
-    /* an overview puts its three facts in one row where they fit */
+    /* facts share rows */
     :where(.nr) .start:has(.sichten) .fakten { display: flex; flex-wrap: wrap; }
     :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) fit-content(50%); }
     :where(.nr) .knapp.weit .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 9.5rem minmax(0, 1fr); }
