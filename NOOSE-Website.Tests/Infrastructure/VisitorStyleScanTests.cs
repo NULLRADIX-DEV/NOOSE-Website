@@ -86,6 +86,16 @@ public sealed class VisitorStyleScanTests
         Assert.True(strangers.Count == 0, "run scripts/amt-grund.py: " + string.Join("; ", strangers.Take(10)));
     }
 
+    [Fact]
+    public void The_small_sheet_prints_dark_on_white()
+    {
+        var print = Rules(Asset("nr/amt-grund.css")).Where(r => r.Item1 == "@media print").ToList();
+
+        Assert.Contains(print, r => r.Item2 == ":where(.nr) .kopf" && r.Item3.Contains("display: none", StringComparison.Ordinal));
+        Assert.Contains(print, r => r.Item2 == "html:has(.nr)" && r.Item3.Contains("--near: black", StringComparison.Ordinal)
+            && r.Item3.Contains("background: white", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(":where(.nr) dd .alarm")]
     [InlineData(":where(.nr) .m.alarm")]

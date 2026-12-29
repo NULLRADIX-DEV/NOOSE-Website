@@ -65,7 +65,7 @@ def wanted(selector):
 
 def pick(path, only=None):
     for context, selectors, body in rules(path.read_text(encoding="utf-8-sig")):
-        if "print" in context or selectors.startswith("@font-face"):
+        if selectors.startswith("@font-face"):
             continue
         if selectors.startswith("@"):
             if only is None:

@@ -65,6 +65,10 @@
 .dokument-html td, .dokument-html th { border: 1px solid var(--mud-palette-lines-default); padding: 6px 10px; vertical-align: top; }
 .dokument-html td contain, .dokument-html th contain, .dokument-html .ql-table-cell-inner { display: block; }
 .dokument-html td p, .dokument-html th p { margin: 0; }
+@media print {
+    .dokument-html, .dokument-html * { color: #000 !important; }
+    .dokument-html blockquote, .dokument-html pre, .dokument-html .noose-kasten-hinweis, .dokument-html .noose-kasten-warnung, .dokument-html .noose-kasten-info { background: #f4f4f4 !important; border-color: #999 !important; }
+}
 html:has(.nr) { color-scheme: dark; --void: #0c0c0d; --ghost: #121214; --surface: #131315; --line: #242428; --far: #46464b; --mid: #84848b; --near: #fafafb; --muted: color-mix(in oklab, var(--near) 60%, var(--void)); --display: "Roboto Flex", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif; --label: "Space Grotesk", ui-sans-serif, system-ui, sans-serif; --fast: 200ms; --dur: 420ms; --slow: 900ms; --ease: cubic-bezier(0.2, 1, 0.3, 1); --edge: 2rem; --head: 6.5rem; --fuss: 3.25rem; --rail: 13.5rem; --text: min(38vw, 40rem); --stage: calc(var(--edge) + var(--rail) + 3rem + var(--text) + 2.5rem); }
 :where(.nr) *, :where(.nr) *::before, :where(.nr) *::after { box-sizing: border-box; }
 :where(.nr) [hidden] { display: none !important; }
@@ -325,6 +329,11 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 }
 :where(.nr) input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 :where(.nr) .lab, :where(.nr) .lab.mitte { background: none; }
+@media print {
+    :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #baum, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld { display: none !important; }
+    :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
+    html:has(.nr), html:has(.nr) body { color-scheme: light; --void: white; --ghost: white; --surface: white; --near: black; --mid: rgb(90 90 90); --muted: rgb(70 70 70); --far: rgb(140 140 140); --line: rgb(200 200 200); background: white; color: black; }
+}
 :where(.nr) #gross[data-markiert] { grid-template-rows: minmax(0, 1fr) auto; }
 :where(.nr) #gross[data-markiert] .gross-fuss { display: none; }
 :where(.nr) ::highlight(treffer) { background-color: rgb(250 250 251 / 0.24); color: rgb(250 250 251); }

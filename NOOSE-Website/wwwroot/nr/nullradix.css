@@ -1738,7 +1738,7 @@ html:has(.nr) .mud-input-number-control .mud-input input { padding-right: 5rem; 
 @media print {
     :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
-    html:has(.nr), html:has(.nr) body { background: white; color: black; }
+    html:has(.nr), html:has(.nr) body { color-scheme: light; --void: white; --ghost: white; --surface: white; --near: black; --mid: rgb(90 90 90); --muted: rgb(70 70 70); --far: rgb(140 140 140); --line: rgb(200 200 200); background: white; color: black; }
     /* a questionnaire stays off paper */
     :where(.nr) .pruefung, :where(.nr) .pruefleiste, :where(.nr) .testschluss { display: none !important; }
     :where(.nr) .nur-druck { display: block; }
