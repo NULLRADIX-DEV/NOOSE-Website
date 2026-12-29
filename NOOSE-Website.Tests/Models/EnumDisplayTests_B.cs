@@ -490,15 +490,6 @@ public class EnumDisplayTests_B
         }
     }
 
-    [Theory]
-    [InlineData(TestAttemptState.NotStarted, Color.Default)]
-    [InlineData(TestAttemptState.Running, Color.Info)]
-    // Warning, never Error: Error is the failed-verdict colour in the grading panel
-    [InlineData(TestAttemptState.Expired, Color.Warning)]
-    [InlineData(TestAttemptState.Submitted, Color.Success)]
-    public void TestAttemptStateChipColor_definedValue_mapsToColour(TestAttemptState state, Color expected)
-        => Assert.Equal(expected, TestAttemptStateDisplay.ChipColor(state));
-
     // ---------------------------------------------------------------------
     // AbsenceCategoryDisplay
     // ---------------------------------------------------------------------

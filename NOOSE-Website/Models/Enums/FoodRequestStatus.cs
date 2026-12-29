@@ -35,16 +35,6 @@ public static class FoodRequestStatusDisplay
         _ => Icons.Material.Filled.Fastfood,
     };
 
-    public static Color ChipColor(FoodRequestStatus status) => status switch
-    {
-        FoodRequestStatus.Requested => Color.Info,
-        FoodRequestStatus.Approved => Color.Warning,
-        FoodRequestStatus.Rejected => Color.Error,
-        FoodRequestStatus.Issued => Color.Success,
-        FoodRequestStatus.Withdrawn => Color.Default,
-        _ => Color.Default,
-    };
-
     /// <summary>Awaiting a decision, so it shows up in the leadership inbox and the nav badge.</summary>
     public static bool IsOpen(FoodRequestStatus status) => status == FoodRequestStatus.Requested;
 

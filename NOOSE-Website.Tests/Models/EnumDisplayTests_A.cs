@@ -278,25 +278,6 @@ public class EnumDisplayTests_A
     }
 
     [Theory]
-    [InlineData(BewerbungStatus.Eingereicht, Color.Info)]
-    [InlineData(BewerbungStatus.InSicherheitspruefung, Color.Warning)]
-    [InlineData(BewerbungStatus.ImTest, Color.Warning)]
-    [InlineData(BewerbungStatus.ImVorstellungsgespraech, Color.Primary)]
-    [InlineData(BewerbungStatus.Angenommen, Color.Success)]
-    [InlineData(BewerbungStatus.Abgelehnt, Color.Error)]
-    [InlineData(BewerbungStatus.Geschlossen, Color.Default)]
-    public void BewerbungStatus_ChipColor_MapsEachValue(BewerbungStatus status, Color expected)
-    {
-        Assert.Equal(expected, BewerbungStatusDisplay.ChipColor(status));
-    }
-
-    [Fact]
-    public void BewerbungStatus_ChipColor_Undefined_ReturnsDefault()
-    {
-        Assert.Equal(Color.Default, BewerbungStatusDisplay.ChipColor((BewerbungStatus)Undefined));
-    }
-
-    [Theory]
     [InlineData(BewerbungStatus.Eingereicht, false)]
     [InlineData(BewerbungStatus.InSicherheitspruefung, false)]
     [InlineData(BewerbungStatus.ImTest, false)]

@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Lifecycle of a job application.</summary>
@@ -27,18 +25,6 @@ public static class BewerbungStatusDisplay
         BewerbungStatus.Abgelehnt => "Abgelehnt",
         BewerbungStatus.Geschlossen => "Geschlossen",
         _ => "—",
-    };
-
-    public static Color ChipColor(BewerbungStatus status) => status switch
-    {
-        BewerbungStatus.Eingereicht => Color.Info,
-        BewerbungStatus.InSicherheitspruefung => Color.Warning,
-        BewerbungStatus.ImTest => Color.Warning,
-        BewerbungStatus.ImVorstellungsgespraech => Color.Primary,
-        BewerbungStatus.Angenommen => Color.Success,
-        BewerbungStatus.Abgelehnt => Color.Error,
-        BewerbungStatus.Geschlossen => Color.Default,
-        _ => Color.Default,
     };
 
     /// <summary>Label shown to the applicant; test and interview stage are merged.</summary>

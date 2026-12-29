@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Grade of a service evaluation, the five steps of the service regulation; the value is the school grade.</summary>
@@ -39,13 +37,4 @@ public static class EvaluationGradeDisplay
     /// <summary>Number and word, e.g. "2 – gut".</summary>
     public static string Name(EvaluationGrade grade)
         => Enum.IsDefined(grade) ? $"{(int)grade} – {Word(grade)}" : "—";
-
-    public static Color ChipColor(EvaluationGrade grade) => grade switch
-    {
-        EvaluationGrade.VeryGood or EvaluationGrade.Good => Color.Success,
-        EvaluationGrade.Satisfactory => Color.Info,
-        EvaluationGrade.Poor => Color.Warning,
-        EvaluationGrade.Insufficient => Color.Error,
-        _ => Color.Default,
-    };
 }

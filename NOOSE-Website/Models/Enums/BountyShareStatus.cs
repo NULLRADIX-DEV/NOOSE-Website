@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Lifecycle state of one share of a bounty; decides whether it counts towards the advertised total.</summary>
@@ -29,16 +27,6 @@ public static class BountyShareStatusDisplay
         BountyShareStatus.Ausgezahlt => "Ausgezahlt",
         BountyShareStatus.Zurueckgezogen => "Zurückgezogen",
         _ => "—",
-    };
-
-    public static Color ChipColor(BountyShareStatus status) => status switch
-    {
-        BountyShareStatus.Beantragt => Color.Info,
-        BountyShareStatus.Zugesagt => Color.Warning,
-        BountyShareStatus.Gesichert => Color.Success,
-        BountyShareStatus.Ausgezahlt => Color.Default,
-        BountyShareStatus.Zurueckgezogen => Color.Error,
-        _ => Color.Default,
     };
 
     // which states count towards the advertised sum is not decided here: BountyShares holds that rule, because it

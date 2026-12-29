@@ -29,14 +29,6 @@ public static class KassenBuchungArtDisplay
         _ => Icons.Material.Filled.SwapVert,
     };
 
-    public static Color ChipColor(KassenBuchungArt kind) => kind switch
-    {
-        KassenBuchungArt.Einzahlung => Color.Success,
-        KassenBuchungArt.Auszahlung => Color.Warning,
-        KassenBuchungArt.Korrektur => Color.Info,
-        _ => Color.Default,
-    };
-
     /// <summary>"+" deposit, "−" withdrawal, "=" correction.</summary>
     public static string Sign(KassenBuchungArt kind) => kind switch
     {

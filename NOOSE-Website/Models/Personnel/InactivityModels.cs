@@ -77,14 +77,6 @@ public static class InactivityDisplay
         _ => "Aktiv",
     };
 
-    public static MudBlazor.Color TierColour(InactivityTier tier) => tier switch
-    {
-        InactivityTier.FollowUp => MudBlazor.Color.Info,
-        InactivityTier.Note => MudBlazor.Color.Warning,
-        InactivityTier.Termination => MudBlazor.Color.Error,
-        _ => MudBlazor.Color.Default,
-    };
-
     public static string Trace(InactivityTraceKind kind) => kind switch
     {
         InactivityTraceKind.Write => "geschrieben",

@@ -26,13 +26,6 @@ public static class EvidenceEntryTypeDisplay
         _ => Icons.Material.Filled.Inventory2,
     };
 
-    public static Color ChipColor(EvidenceEntryType type) => type switch
-    {
-        EvidenceEntryType.Deposit => Color.Success,
-        EvidenceEntryType.Withdrawal => Color.Warning,
-        _ => Color.Default,
-    };
-
     public static readonly IReadOnlyList<EvidenceEntryType> All = new[]
     {
         EvidenceEntryType.Deposit,

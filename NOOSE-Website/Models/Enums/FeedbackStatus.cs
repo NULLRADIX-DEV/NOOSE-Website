@@ -44,17 +44,6 @@ public static class FeedbackStatusDisplay
         _ => Icons.Material.Filled.Feedback,
     };
 
-    public static Color ChipColor(FeedbackStatus status) => status switch
-    {
-        FeedbackStatus.New => Color.Info,
-        FeedbackStatus.Accepted => Color.Primary,
-        FeedbackStatus.InProgress => Color.Warning,
-        FeedbackStatus.Done => Color.Success,
-        FeedbackStatus.Rejected => Color.Error,
-        FeedbackStatus.Deferred => Color.Default,
-        _ => Color.Default,
-    };
-
     public static readonly IReadOnlyList<FeedbackStatus> All = new[]
     {
         FeedbackStatus.New,

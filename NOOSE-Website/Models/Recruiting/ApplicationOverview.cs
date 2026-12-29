@@ -1,4 +1,3 @@
-using MudBlazor;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 
@@ -144,16 +143,6 @@ public static class ApplicationOverview
             _ => "—",
         };
     }
-
-    public static Color TestColor(ApplicationTestStage stage) => stage switch
-    {
-        ApplicationTestStage.Running => Color.Info,
-        ApplicationTestStage.Expired or ApplicationTestStage.ToGrade => Color.Warning,
-        ApplicationTestStage.Passed => Color.Success,
-        ApplicationTestStage.Failed => Color.Error,
-        ApplicationTestStage.Graded => Color.Primary,
-        _ => Color.Default,
-    };
 
     /// <summary>Handed in, or out of time; either way nothing more comes from the applicant.</summary>
     private static bool IsDone(ITestAttempt? attempt, DateTime now)

@@ -35,16 +35,6 @@ public static class FinancingStatusDisplay
         _ => Icons.Material.Filled.RequestQuote,
     };
 
-    public static Color ChipColor(FinancingStatus status) => status switch
-    {
-        FinancingStatus.Requested => Color.Info,
-        FinancingStatus.Approved => Color.Warning,
-        FinancingStatus.Rejected => Color.Error,
-        FinancingStatus.Paid => Color.Success,
-        FinancingStatus.Withdrawn => Color.Default,
-        _ => Color.Default,
-    };
-
     /// <summary>Awaiting a decision, so it shows up in the leadership inbox and the nav badge.</summary>
     public static bool IsOpen(FinancingStatus status) => status == FinancingStatus.Requested;
 

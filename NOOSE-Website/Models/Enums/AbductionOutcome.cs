@@ -38,17 +38,6 @@ public static class AbductionOutcomeDisplay
         _ => Icons.Material.Filled.HelpOutline,
     };
 
-    public static Color ChipColor(AbductionOutcome outcome) => outcome switch
-    {
-        AbductionOutcome.StillHeld => Color.Error,
-        AbductionOutcome.Escaped => Color.Warning,
-        AbductionOutcome.Rescued => Color.Success,
-        AbductionOutcome.Released => Color.Info,
-        AbductionOutcome.Killed => Color.Error,
-        AbductionOutcome.RansomPaid => Color.Warning,
-        _ => Color.Default,
-    };
-
     public static readonly IReadOnlyList<AbductionOutcome> All = new[]
     {
         AbductionOutcome.StillHeld,

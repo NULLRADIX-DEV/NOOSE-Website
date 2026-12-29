@@ -34,16 +34,6 @@ public static class WarrantStateDisplay
         _ => "—",
     };
 
-    public static Color ChipColor(WarrantState state) => state switch
-    {
-        WarrantState.Requested => Color.Info,
-        WarrantState.Valid => Color.Success,
-        WarrantState.Rejected => Color.Error,
-        WarrantState.Expired => Color.Default,
-        WarrantState.Cancelled => Color.Warning,
-        _ => Color.Default,
-    };
-
     public static string Icon(WarrantState state) => state switch
     {
         WarrantState.Requested => Icons.Material.Filled.HourglassEmpty,

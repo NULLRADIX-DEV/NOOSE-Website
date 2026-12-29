@@ -27,13 +27,6 @@ public static class BountyOriginDisplay
         _ => Icons.Material.Filled.Paid,
     };
 
-    public static Color ChipColor(BountyOrigin origin) => origin switch
-    {
-        BountyOrigin.NooseKasse => Color.Primary,
-        BountyOrigin.AgentPrivat => Color.Secondary,
-        _ => Color.Default,
-    };
-
     public static readonly IReadOnlyList<BountyOrigin> All = new[]
     {
         BountyOrigin.NooseKasse,

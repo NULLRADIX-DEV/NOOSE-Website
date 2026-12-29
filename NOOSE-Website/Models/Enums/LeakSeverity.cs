@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Severity of the information disclosed during an abduction.</summary>
@@ -23,16 +21,6 @@ public static class LeakSeverityDisplay
         LeakSeverity.High => "Hoch",
         LeakSeverity.Critical => "Kritisch",
         _ => "—",
-    };
-
-    public static Color ChipColor(LeakSeverity severity) => severity switch
-    {
-        LeakSeverity.None => Color.Default,
-        LeakSeverity.Low => Color.Info,
-        LeakSeverity.Medium => Color.Warning,
-        LeakSeverity.High => Color.Error,
-        LeakSeverity.Critical => Color.Error,
-        _ => Color.Default,
     };
 
     public static readonly IReadOnlyList<LeakSeverity> All = new[]
