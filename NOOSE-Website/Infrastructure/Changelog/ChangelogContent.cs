@@ -1205,5 +1205,78 @@ public static class ChangelogContent
             Fix("3.2.83-fraktionsakte-absturz", "Fraktionsakten stürzen beim Öffnen nicht mehr gelegentlich ab.",
                 "Akten"),
         ]),
+        new("3.3.00", new DateTime(2026, 12, 29), "Ein neues Aussehen",
+        [
+            Besser("3.3.00-aussehen", "Am Bildschirm sieht alles neu aus: helle Schrift auf dunklem Grund, keine Kacheln und Kästen mehr, und "
+                + "auf vielen Seiten zeichnet sich daneben ein Bild aus Punkten.",
+                "Bedienung"),
+            Besser("3.3.01-kopfzeile", "Das Menü links ist weg. Oben stehen die Bereiche und darunter ihre Seiten, links wählst du, was die "
+                + "Seite zeigt. Am Handy öffnest du alles unten über Menü oder oben über Bereiche.",
+                "Bedienung"),
+            Besser("3.3.02-fussleiste", "Unten stehen jetzt Werkzeuge wie Schnellerfassung, Rechte des Beschuldigten, FIBI fragen, Favoriten, "
+                + "Hilfe und die Uhr. Ein Klick auf die Uhr blendet die Sekunden ein oder aus.",
+                "Bedienung"),
+            Besser("3.3.03-profil-meldungen", "Profil, Navigation anpassen und Abmelden liegen oben rechts hinter deinem Bild. Die Glocke heißt "
+                + "jetzt Meldungen, und ein laufender Einsatzalarm steht oben in der Kopfzeile.",
+                "Bedienung"),
+            Besser("3.3.04-hilfe", "Die Hilfe zur Seite, das Handbuch, das Gesetzbuch, die Dienstverordnung, den Funkplan und die "
+                + "Bibliothek findest du jetzt unten unter Hilfe.",
+                "Bedienung"),
+            Besser("3.3.05-dashboard", "Das Dashboard begrüßt dich mit dem, was jetzt wichtig ist. Die weiteren Themen wählst du links, und "
+                + "die Ehrungen findest du nun in deinem Profil unter Leistung und Ehrungen.",
+                "Bedienung"),
+            Besser("3.3.06-akten-ueberblick", "Akten öffnen mit einem Überblick aus Name, wichtigsten Angaben und Themen wie Zuletzt passiert. Die "
+                + "Abschnitte stehen links, dort kannst du auch in der Akte suchen.",
+                "Akten"),
+            Besser("3.3.07-akten-mehr", "Drucken, Löschen und viele andere Knöpfe, die bisher oben an der Akte standen, findest du jetzt "
+                + "unter Mehr.",
+                "Akten"),
+            Besser("3.3.08-listen", "In vielen Listen wählst du links unter Zeigen und Ordnen. Die Listen der Personen und "
+                + "Fraktionen haben keine Verlaufskurve und keine Spaltenauswahl mehr.",
+                "Akten"),
+            Neu("3.3.09-personen", "Personen haben jetzt die Abschnitte Aussehen und Bekannte Orte, die Suche der Personenliste findet "
+                + "auch danach. Zusammengeführt wird auf einer eigenen Seite neben der Liste.",
+                "Akten"),
+            Neu("3.3.10-fotos-markieren", "Fotos in Personenakten lassen sich in der großen Ansicht mit Kreis, Pfeil oder Rechteck markieren. "
+                + "Das Foto selbst bleibt unverändert.",
+                "Akten"),
+            Neu("3.3.11-reminder", "Wiedervorlagen heißen jetzt Reminder. Sie haben auf Wunsch eine Uhrzeit, dann kommt die Meldung zur "
+                + "Zeit selbst oder vorher, ganz wie du es wählst.",
+                "Bedienung"),
+            Besser("3.3.12-agentennamen", "Ein Klick auf den Namen eines Agenten führt an vielen Stellen direkt zu seiner Personalakte.",
+                "Personal"),
+            Neu("3.3.13-asservatenkammer", "Die Asservatenkammer ist am Rechner ein Raum mit Regalen, durch den du klickst. Mit Als Liste "
+                + "wechselst du zur Liste.",
+                "Asservate"),
+            Besser("3.3.14-gesetze-dokumente", "Gesetze stehen als Bücher im Regal und lassen sich durchblättern. Die Dienstverordnung zeigt zuerst, "
+                + "was für dich neu ist.",
+                "Dokumente"),
+            Besser("3.3.15-routen-bewerbungen", "Routen sind nach Kategorien geordnet, der Fallführer eines Vorgangs heißt Vorgangsleitung, und eine "
+                + "entschiedene Bewerbung schließt ihren Vorgang von selbst.",
+                "Akten"),
+            Neu("3.3.16-taskforce-chat", "Deine eigenen Nachrichten im Taskforce-Chat kannst du jetzt ändern. Geänderte Nachrichten sind als "
+                + "bearbeitet gekennzeichnet.",
+                "Ermittlung"),
+            Neu("3.3.17-folien", "Präsentationen haben eine neue Vorlage und zusätzliche Folienarten wie Große Zahl, Zitat und "
+                + "Schlussfolie. Der Inhalt deiner Folien bleibt gleich.",
+                "Bedienung"),
+            Besser("3.3.18-brett-eingestuft", "Am Schwarzen Brett heißt eine Ankündigung jetzt Aushang, und statt zu quittieren bestätigst du ihn. "
+                + "Akten mit Freigabestufe nennen wir an vielen Stellen eingestuft statt Verschlusssache.",
+                "Bedienung"),
+            Besser("3.3.19-einstellungen", "Die Einstellungen haben eine Suche und sind in Bereiche geordnet. Die frei wählbaren Farben der "
+                + "Seite gibt es nicht mehr.",
+                "Bedienung"),
+            Besser("3.3.20-aktivitaeten-archiv", "Aktivitäten (Archiv) steht nicht mehr im Menü. Die alten Einträge findest du weiter über die Suche.",
+                "Bedienung"),
+            Besser("3.3.21-oeffentlich", "Die öffentliche Seite ist neu gestaltet, mit Bereichen und Seiten in zwei Zeilen oben. Die "
+                + "Startseite zeigt zuerst, was gerade wichtig ist.",
+                "Öffentlich"),
+            Besser("3.3.22-buergerbereich", "Bürger und Bewerber haben dieselbe neue Gestaltung. Neues zu ihren Anliegen steht für Bürger unter "
+                + "Mein Bereich bei Neu für Sie, und die Statusseite der Bewerbung hat keinen Knopf Details mehr.",
+                "Öffentlich"),
+            Fix("3.3.23-texte-ganz", "Lange Namen, Aktenzeichen und Uhrzeiten werden am Handy und am Rechner seltener abgeschnitten oder "
+                + "getrennt.",
+                "Bedienung"),
+        ]),
     ];
 }
