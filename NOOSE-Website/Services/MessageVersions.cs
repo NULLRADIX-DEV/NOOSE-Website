@@ -14,7 +14,7 @@ namespace NOOSE_Website.Services;
 /// <summary>Keeps and reads the earlier wordings of messages; the caller checks the rights.</summary>
 public static class MessageVersions
 {
-    /// <summary>Adds the present wording to the history; call it before the text changes.</summary>
+    /// <summary>Adds the present wording to the history; call it before the text changes. The save itself stamps the message.</summary>
     /// <param name="standingSince">UTC time of the present wording, if not the last change of the row.</param>
     public static void Keep(AppDbContext db, IEditableMessage message, DateTime? standingSince = null)
     {
@@ -30,7 +30,6 @@ public static class MessageVersions
             Attach(version, message);
             db.MessageVersions.Add(version);
         }
-        message.ModifiedAt = now;
     }
 
     /// <summary>The present wording, then the earlier ones, newest first; empty when unchanged.</summary>

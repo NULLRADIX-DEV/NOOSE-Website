@@ -1307,8 +1307,8 @@ public static class ChangelogContent
             Besser("3.3.35-beziehungsgraph", "Der Beziehungsgraph ordnet sich wieder wie früher an, und Namen liegen nicht mehr übereinander.",
                 "Analyse"),
             Neu("3.3.36-drehen", "Bestände und Asservate siehst du jetzt als 3D-Modelle, die du drehen kannst.", "Akten"),
-            Besser("3.3.38-markierungen", "Markierungen auf Fotos bestehen jetzt aus vielen feinen Punkten.", "Bilder"),
             Besser("3.3.37-handbuch", "Das Handbuch ist neu geschrieben und passt wieder zur Seite.", "Bedienung"),
+            Besser("3.3.38-markierungen", "Markierungen auf Fotos bestehen jetzt aus vielen feinen Punkten.", "Bilder"),
         ]),
     ];
 }

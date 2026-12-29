@@ -65,7 +65,7 @@ public sealed class PhotoMarkScanTests
         Assert.Contains("overlay?.(g, marken", Script("schwarm.js"), StringComparison.Ordinal);
         Assert.DoesNotContain("marken.js", Script("schwarm.js"), StringComparison.Ordinal);
         Assert.Contains("SaveMarksAsync", Script("buehne.js"), StringComparison.Ordinal);
-        foreach (Match id in Regex.Matches(Script("marken.js"), "'((?:marke|marken)-[a-z]+)'"))
+        foreach (Match id in Regex.Matches(Script("marken.js"), "(?<!className = )'((?:marke|marken)-[a-z]+)'"))
         {
             Assert.Contains($"id=\"{id.Groups[1].Value}\"", stage, StringComparison.Ordinal);
         }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NOOSE_Website.Components.Account.Pages;
 using NOOSE_Website.Components.Layout.Shell;
+using NOOSE_Website.Components.Common.Shared;
 using NOOSE_Website.Components.Pages.Account.Shared;
 using NOOSE_Website.Components.Pages.Portal;
 using NOOSE_Website.Components.Pages.Portal.Shared;
@@ -298,6 +299,7 @@ public sealed class CitizenPagesTests
         await using var stage = new Stage(Profile());
         stage.Context.Services.AddSingleton(Substitute.For<ITicketAttachmentStorageService>());
         stage.Context.Services.AddSingleton(new TicketBroadcaster());
+        stage.Context.ComponentFactories.AddStub<ImageAttachmentPicker>();
         var now = DateTime.UtcNow;
         stage.Tickets.GetOwnDetailAsync("T-1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(new CitizenTicketDetail(
             "T-1", "Mein Fahrzeug", open ? TicketStatus.InBearbeitung : TicketStatus.Geschlossen, now, open, false,
