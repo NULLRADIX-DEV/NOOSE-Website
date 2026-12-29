@@ -65,6 +65,8 @@ public sealed class RecordPart
 public sealed class RecordPhases(Func<Task> rerender) : IDisposable
 {
     private readonly object _gate = new();
+    // spares the pool
+    private readonly SemaphoreSlim _slots = new(6, 6);
     private CancellationTokenSource? _current;
     private readonly Dictionary<string, int> _latest = [];
     private bool _disposed;
@@ -141,7 +143,7 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
         Action apply;
         try
         {
-            apply = await part.Run(ct);
+            apply = await LoadPartAsync(part, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -152,6 +154,19 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
         apply();
         if (ct.IsCancellationRequested) return;
         await rerender();
+    }
+
+    private async Task<Action> LoadPartAsync(RecordPart part, CancellationToken ct)
+    {
+        await _slots.WaitAsync(ct);
+        try
+        {
+            return await part.Run(ct);
+        }
+        finally
+        {
+            _slots.Release();
+        }
     }
 
     private static void Retire(CancellationTokenSource? source)

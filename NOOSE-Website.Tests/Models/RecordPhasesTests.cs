@@ -25,6 +25,87 @@ public sealed class RecordPhasesTests
         await Within(phases.RunAsync(ct, Part(), Part(), Part()));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Only_six_parts_load_at_once(bool oneByOne)
+    {
+        var full = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int running = 0, peak = 0, applied = 0;
+        RecordPart Part() => RecordPart.Of(async _ =>
+        {
+            var now = Interlocked.Increment(ref running);
+            InterlockedMax(ref peak, now);
+            if (now == 6) full.TrySetResult();
+            await release.Task;
+            Interlocked.Decrement(ref running);
+            return 1;
+        }, _ => Interlocked.Increment(ref applied));
+
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        var parts = Enumerable.Range(0, 20).Select(_ => Part()).ToArray();
+        var run = oneByOne
+            ? Task.WhenAll(parts.Select((p, i) => phases.RunLatestAsync($"part{i}", ct, p)))
+            : phases.RunAsync(ct, parts);
+
+        await Within(full.Task);
+        Assert.Equal(6, running);
+        release.SetResult();
+        await Within(run);
+
+        Assert.Equal(6, peak);
+        Assert.Equal(20, applied);
+    }
+
+    private static void InterlockedMax(ref int target, int value)
+    {
+        int seen;
+        while ((seen = Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, seen) != seen)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task A_superseded_part_waiting_for_a_slot_ends_without_loading()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
+        RecordPart Part() => RecordPart.Of(async _ =>
+        {
+            Interlocked.Increment(ref started);
+            await release.Task;
+            return 1;
+        }, _ => { });
+
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var run = phases.RunAsync(phases.Begin(), Enumerable.Range(0, 7).Select(_ => Part()).ToArray());
+        var next = phases.Begin();
+        release.SetResult();
+        await Within(run);
+
+        Assert.Equal(6, started);
+        await Within(phases.RunAsync(next, Enumerable.Range(0, 6).Select(_ => Part()).ToArray()));
+        Assert.Equal(12, started);
+    }
+
+    [Fact]
+    public async Task A_failed_part_gives_its_slot_back()
+    {
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        var failing = Enumerable.Range(0, 6)
+            .Select(_ => RecordPart.Of<int>(_ => throw new InvalidOperationException("boom"), _ => { }))
+            .ToArray();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Within(phases.RunAsync(ct, failing)));
+        var applied = false;
+
+        await Within(phases.RunAsync(ct, RecordPart.Of(_ => Task.FromResult(1), _ => applied = true)));
+
+        Assert.True(applied);
+    }
+
     [Fact]
     public async Task Apply_and_rerender_run_per_finished_part()
     {
