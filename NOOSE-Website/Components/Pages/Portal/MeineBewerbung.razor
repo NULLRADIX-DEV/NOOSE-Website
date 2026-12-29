@@ -1,7 +1,6 @@
 @page "/portal"
 @layout ApplicantPortalLayout
 @attribute [AllowAnonymous]
-@using System.Globalization
 @using NOOSE_Website.Models.Recruiting
 @inject IBewerbungService BewerbungService
 @inject ISourcesStorageService AttachmentStore
@@ -77,7 +76,8 @@ else if (_ready)
                 </div>
                 <div class="gruppe hoch">
                     <label for="geburt">Geburtsdatum</label>
-                    <input class="feld" id="geburt" type="date" max="@Today" @bind="_model.BirthDate" @bind:format="yyyy-MM-dd" />
+                    <MudDatePicker InputId="geburt" @bind-Date="_model.BirthDate" MaxDate="DateTime.Today" Editable="true"
+                                   DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
                 </div>
             </div>
             <div class="gruppe hoch">
@@ -123,7 +123,8 @@ else if (_ready)
                     <div class="paar">
                         <div class="gruppe hoch">
                             <label for="@($"{id}-geburt")">Geburtsdatum</label>
-                            <input class="feld" id="@($"{id}-geburt")" type="date" max="@Today" @bind="reference.BirthDate" @bind:format="yyyy-MM-dd" />
+                            <MudDatePicker InputId="@($"{id}-geburt")" @bind-Date="reference.BirthDate" MaxDate="DateTime.Today" Editable="true"
+                                           DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
                         </div>
                         <div class="gruppe hoch">
                             <label for="@($"{id}-telefon")">Telefonnummer</label>
@@ -187,8 +188,6 @@ else if (_ready)
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private const long MaxBytes = 15 * 1024 * 1024;
-
-    private static string Today => DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private ClaimsPrincipal _user = default!;
     private bool _ready;
