@@ -43,6 +43,14 @@ public sealed class RelationNoteTests
     }
 
     [Fact]
+    public async Task Typed_line_breaks_stay()
+    {
+        var lines = await MentionWords.LinesAsync(Substitute.For<IMentionService>(), ["Erste Zeile\r\nZweite Zeile", "<p>Eins</p><p>Zwei</p>", null], Viewer);
+
+        Assert.Equal(new[] { "Erste Zeile\nZweite Zeile", "Eins\nZwei", null }, lines);
+    }
+
+    [Fact]
     public void The_sheet_still_edits_the_stored_note()
     {
         var section = Source("Components/People/Nr/PersonLinksSection.razor");

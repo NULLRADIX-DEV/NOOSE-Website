@@ -35,9 +35,13 @@ public static class MentionWords
     {
         if (!texts.Any(t => MentionParser.Parse(t).Count > 0))
         {
-            return texts.Select(PresentationRules.Lines).ToList();
+            return texts.Select(Lines).ToList();
         }
         var resolved = await mentions.ResolveManyAsync(texts, viewer, cancellationToken);
-        return resolved.Select(s => PresentationRules.Lines(TaskforceChatRules.PlainText(s))).ToList();
+        return resolved.Select(s => Lines(TaskforceChatRules.PlainText(s))).ToList();
     }
+
+    // typed text too
+    private static string? Lines(string? text)
+        => PresentationRules.Lines(text is null || text.Contains('<', StringComparison.Ordinal) ? text : text.ReplaceLineEndings("<br>"));
 }
