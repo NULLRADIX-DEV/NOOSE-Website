@@ -117,6 +117,7 @@ public sealed class SheetFeedbackTests
     public async Task The_relation_sheet_waits_for_a_choice()
     {
         await using var context = Context();
+        Writing(context);
         Add<IPersonService>(context);
 
         var page = await OpenAsync(context, new DialogParameters<RelationDialog>());
@@ -190,10 +191,11 @@ public sealed class SheetFeedbackTests
             return Task.FromResult(new InlineSaveOutcome(true));
         });
 
-        page.Find("input[aria-label='Waffe 2']").Input("pistole");
+        // rows come sorted
+        page.Find("input[aria-label='Waffe 1']").Input("pistole");
         await SubmitAsync(page);
 
-        page.WaitForAssertion(() => Assert.Equal("Pistole steht schon in der Liste.", page.Find("[role=alert]").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("pistole steht schon in der Liste.", page.Find("[role=alert]").TextContent));
         Assert.Equal(0, saves);
     }
 

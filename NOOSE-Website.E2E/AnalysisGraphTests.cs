@@ -322,11 +322,13 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
         {
             var spot = await page.EvaluateAsync<float[]>(FindNode);
             Assert.Equal(2, spot.Length);
+            // the page needs doubles
+            var point = new double[] { spot[0], spot[1] };
 
             await page.Mouse.MoveAsync(spot[0], spot[1]);
             await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(spot[0] + 90, spot[1] + 60, new MouseMoveOptions { Steps = 8 });
-            await page.EvaluateAsync("([x, y]) => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerId: 78, pointerType: 'touch', button: 0 }))", spot);
+            await page.EvaluateAsync("([x, y]) => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerId: 78, pointerType: 'touch', button: 0 }))", point);
             await page.Mouse.UpAsync();
             await page.EvaluateAsync("() => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 78, pointerType: 'touch' }))");
 
@@ -337,7 +339,7 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
                   stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 77, pointerType: 'mouse' }));
                   return stage.style.cursor === 'pointer';
                 }
-                """, spot, Soon);
+                """, point, Soon);
         }
         finally
         {

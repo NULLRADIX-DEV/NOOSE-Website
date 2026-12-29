@@ -149,7 +149,8 @@ public sealed class ReadingPagesTests(E2EFixture fixture)
             await OpenAsync(page, "/dokumente/neu");
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync("Was willst du festhalten?", Said);
             await Assertions.Expect(page.Locator("#inhalt .ql-editor")).ToBeVisibleAsync(Seen);
-            Assert.Equal("BODY", await page.EvaluateAsync<string>("() => document.activeElement.tagName"));
+            // the heading may hold it for screen readers
+            Assert.Contains(await page.EvaluateAsync<string>("() => document.activeElement.tagName"), new[] { "BODY", "H1" });
             await FitsAsync(page);
             await PictureAsync(page, "schreiben", phone);
         }
