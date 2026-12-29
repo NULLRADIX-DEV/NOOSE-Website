@@ -71,11 +71,11 @@ public sealed class RecordPolishScanTests
         // the rebuilt records say the news in "Jetzt wichtig"
         var news = page switch
         {
-            "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)",
+            "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, _since, c)",
             "Organisations/OrgRecordFrame" or "Records/FileRecordFrame"
-                => "Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c)",
-            "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c)",
-            "Taskforces/TaskforceDetail" => "Urgency.GetWithNewsAsync(nameof(Taskforce), id, user, _sinceEntries, c)",
+                => "Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, _since, c)",
+            "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, _since, c)",
+            "Taskforces/TaskforceDetail" => "Urgency.GetWithNewsAsync(nameof(Taskforce), id, user, _sinceEntries, _since, c)",
             _ => "Preloaded=\"_sinceEntries\"",
         };
         Assert.Contains(news, text, StringComparison.Ordinal);

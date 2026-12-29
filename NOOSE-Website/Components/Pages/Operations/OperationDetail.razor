@@ -480,7 +480,7 @@ else
         var user = _user;
         var parts = new List<RecordPart>
         {
-            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c),
+            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, _since, c),
                 urgent => data.Urgent = urgent, () => data.Urgent = []),
             Extra("recency", c => Recency.AssessAsync(nameof(Operation), _operation?.ModifiedAt ?? _operation?.CreatedAt ?? DateTime.UtcNow, c),
                 level => data.Recency = level, () => { }),

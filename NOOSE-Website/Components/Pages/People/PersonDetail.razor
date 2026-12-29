@@ -644,7 +644,7 @@ else
     {
         var data = _data;
         var user = _user;
-        yield return Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c),
+        yield return Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, _since, c),
             urgent => data.Urgent = urgent, () => data.Urgent = []);
         yield return Extra("recency", c => Recency.AssessAsync(nameof(Person), _person?.ModifiedAt ?? _person?.CreatedAt ?? DateTime.UtcNow, c),
             level => data.Recency = level, () => { });

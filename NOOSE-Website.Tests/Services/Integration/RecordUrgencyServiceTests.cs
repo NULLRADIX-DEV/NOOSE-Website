@@ -115,7 +115,8 @@ public sealed class RecordUrgencyServiceTests
     {
         using var ctx = new SqliteTestContext();
         await SeedAsync(ctx);
-        var service = Build(ctx, Now.AddDays(-2), [Entry("Notiz"), Entry("Foto"), Entry("Dok")],
+        var visit = Now.AddDays(-2);
+        var service = Build(ctx, visit, [Entry("Notiz"), Entry("Foto"), Entry("Dok")],
             new PublicWantedBanner("F-1", PublicWantedStatus.Beantragt, null));
 
         var lines = await service.GetAsync(nameof(Person), "p1", Leader());
@@ -124,7 +125,7 @@ public sealed class RecordUrgencyServiceTests
             new[] { "Reminder seit drei Tagen fällig", "Reminder seit gestern fällig", "Anordnung läuft morgen ab",
                 "Drei neue Einträge seit deinem letzten Besuch", "Öffentliche Ausschreibung ist beantragt" },
             lines.Select(l => l.Title));
-        Assert.Equal(new[] { "Älter", "Jünger", "Festnahmeanordnung noch nicht vollstreckt", "Zuletzt: Notiz", "Wartet auf eine Entscheidung" },
+        Assert.Equal(new[] { "Älter", "Jünger", "Festnahmeanordnung noch nicht vollstreckt", $"3 Notizen. {LastHere(visit)}", "Wartet auf eine Entscheidung" },
             lines.Select(l => l.Sub));
         Assert.Equal(
             new[] { "wiedervorlagen", "wiedervorlagen", "anordnungen", "historie", "oeffentlich" }.Select(t => $"/personen/p1?tab={t}"),
@@ -158,8 +159,32 @@ public sealed class RecordUrgencyServiceTests
         var given = await Build(ctx).GetWithNewsAsync(nameof(Person), "p1", Leader(), [Entry("Notiz")]);
 
         Assert.DoesNotContain(lines, l => l.Href!.EndsWith("historie", StringComparison.Ordinal));
-        Assert.Contains(given, l => l.Title == "Ein neuer Eintrag seit deinem letzten Besuch");
+        Assert.Contains(given, l => l.Title == "Ein neuer Eintrag seit deinem letzten Besuch" && l.Sub == "1 Notiz");
     }
+
+    [Fact]
+    public async Task News_name_their_kinds_and_the_last_visit()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx);
+        var visit = Now.AddDays(-3);
+        TimelineEntry[] news =
+        [
+            Entry("Notiz"),
+            Entry("Verdachtsfall") with { Category = TimelineCategory.Classification },
+            Entry("Verhör") with { Category = TimelineCategory.Doc },
+            Entry("Notiz"),
+        ];
+
+        var lines = await Build(ctx).GetWithNewsAsync(nameof(Person), "p1", Leader(), news, visit);
+
+        var line = Assert.Single(lines, l => l.Href!.EndsWith("historie", StringComparison.Ordinal));
+        Assert.Equal("Vier neue Einträge seit deinem letzten Besuch", line.Title);
+        Assert.Equal($"Einstufung geändert, 1 Dok und 2 Notizen. {LastHere(visit)}", line.Sub);
+    }
+
+    private static string LastHere(DateTime visit)
+        => $"Du warst zuletzt {RecordVisits.VisitLabel(MeetingTime.Local(visit), MeetingTime.Local(DateTime.UtcNow))} hier.";
 
     [Fact]
     public async Task Urgency_reads_the_visit_stamp_without_writing_it()

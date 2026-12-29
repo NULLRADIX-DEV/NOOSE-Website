@@ -433,7 +433,7 @@ else
         var search = Section == SearchSlug;
         var parts = new List<RecordPart>(Kind.RecordParts(id, scope, links, data))
         {
-            Extra("urgent", c => Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c),
+            Extra("urgent", c => Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, _since, c),
                 urgent => data.Urgent = urgent, () => data.Urgent = []),
         };
         if (Shows(Kind.LinkSection))

@@ -581,7 +581,7 @@ else
         var search = Current == TaskforceSections.Search;
         var parts = new List<RecordPart>
         {
-            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Taskforce), id, user, _sinceEntries, c),
+            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Taskforce), id, user, _sinceEntries, _since, c),
                 urgent => data.Urgent = urgent, () => data.Urgent = []),
         };
         if (Shows(TaskforceSections.Agents))

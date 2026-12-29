@@ -12,6 +12,7 @@ public interface IRecordUrgencyService
         CancellationToken cancellationToken = default);
 
     /// <summary>The same, with the news the page has loaded already; null means there is none.</summary>
+    /// <param name="since">When the viewer was here last, named beside the news.</param>
     Task<IReadOnlyList<UrgentView>> GetWithNewsAsync(string entityType, string entityId, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, CancellationToken cancellationToken = default);
+        IReadOnlyList<TimelineEntry>? news, DateTime? since = null, CancellationToken cancellationToken = default);
 }

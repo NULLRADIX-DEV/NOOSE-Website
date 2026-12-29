@@ -427,7 +427,7 @@ else
         var search = Section == OrgSections.Search;
         var parts = new List<RecordPart>
         {
-            Extra("urgent", c => Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, c),
+            Extra("urgent", c => Urgency.GetWithNewsAsync(type, id, user, _sinceEntries, _since, c),
                 urgent => data.Urgent = urgent, () => data.Urgent = []),
         };
         if (TabOn("beziehungen"))

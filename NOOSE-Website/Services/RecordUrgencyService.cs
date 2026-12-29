@@ -29,32 +29,35 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
     private const int SubLimit = 120;
 
+    // null: still to be read
+    private sealed record News(IReadOnlyList<TimelineEntry>? Entries, DateTime? Since);
+
     public Task<IReadOnlyList<UrgentView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
-        => BuildAsync(entityType, entityId, viewer, null, true, cancellationToken);
+        => BuildAsync(entityType, entityId, viewer, null, cancellationToken);
 
     public Task<IReadOnlyList<UrgentView>> GetWithNewsAsync(string entityType, string entityId, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, CancellationToken cancellationToken = default)
-        => BuildAsync(entityType, entityId, viewer, news, false, cancellationToken);
+        IReadOnlyList<TimelineEntry>? news, DateTime? since = null, CancellationToken cancellationToken = default)
+        => BuildAsync(entityType, entityId, viewer, new News(news, since), cancellationToken);
 
     private Task<IReadOnlyList<UrgentView>> BuildAsync(string entityType, string entityId, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        News? news, CancellationToken cancellationToken)
         => entityType switch
         {
-            nameof(Person) => PersonAsync(entityId, viewer, news, loadNews, cancellationToken),
-            nameof(Operation) => OperationAsync(entityId, viewer, news, loadNews, cancellationToken),
-            nameof(Faction) => OrgAsync(entityType, "/fraktionen", entityId, viewer, news, loadNews, cancellationToken),
-            nameof(PersonGroup) => OrgAsync(entityType, "/personengruppen", entityId, viewer, news, loadNews, cancellationToken),
-            nameof(Party) => OrgAsync(entityType, "/parteien", entityId, viewer, news, loadNews, cancellationToken),
-            nameof(Case) => CaseAsync(entityId, viewer, news, loadNews, cancellationToken),
-            nameof(DrugRoute) => RouteAsync(entityId, viewer, news, loadNews, cancellationToken),
+            nameof(Person) => PersonAsync(entityId, viewer, news, cancellationToken),
+            nameof(Operation) => OperationAsync(entityId, viewer, news, cancellationToken),
+            nameof(Faction) => OrgAsync(entityType, "/fraktionen", entityId, viewer, news, cancellationToken),
+            nameof(PersonGroup) => OrgAsync(entityType, "/personengruppen", entityId, viewer, news, cancellationToken),
+            nameof(Party) => OrgAsync(entityType, "/parteien", entityId, viewer, news, cancellationToken),
+            nameof(Case) => CaseAsync(entityId, viewer, news, cancellationToken),
+            nameof(DrugRoute) => RouteAsync(entityId, viewer, news, cancellationToken),
             // follow-ups, tasks and news, like a case
-            nameof(Taskforce) => FileAsync(nameof(Taskforce), "/taskforces", entityId, true, viewer, news, loadNews, cancellationToken),
+            nameof(Taskforce) => FileAsync(nameof(Taskforce), "/taskforces", entityId, true, viewer, news, cancellationToken),
             _ => Task.FromResult<IReadOnlyList<UrgentView>>([]),
         };
 
     private async Task<IReadOnlyList<UrgentView>> PersonAsync(string id, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        News? news, CancellationToken cancellationToken)
     {
         if (viewer.IsCitizen())
         {
@@ -99,7 +102,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
         if (Shows("historie"))
         {
-            var fresh = loadNews ? await NewsAsync(nameof(Person), id, viewer, cancellationToken) : news;
+            var fresh = news ?? await NewsAsync(nameof(Person), id, viewer, cancellationToken);
             AddNews(lines, fresh, address);
         }
 
@@ -114,7 +117,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
     }
 
     private async Task<IReadOnlyList<UrgentView>> OperationAsync(string id, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        News? news, CancellationToken cancellationToken)
     {
         if (viewer.IsCitizen())
         {
@@ -164,7 +167,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
         if (Shows("historie"))
         {
-            var fresh = loadNews ? await NewsAsync(nameof(Operation), id, viewer, cancellationToken) : news;
+            var fresh = news ?? await NewsAsync(nameof(Operation), id, viewer, cancellationToken);
             AddNews(lines, fresh, address);
         }
 
@@ -173,7 +176,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
     // factions, person groups and parties: follow-ups and news
     private async Task<IReadOnlyList<UrgentView>> OrgAsync(string type, string listAddress, string id, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        News? news, CancellationToken cancellationToken)
     {
         if (viewer.IsCitizen())
         {
@@ -201,7 +204,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         }
         if (Shows("historie"))
         {
-            var fresh = loadNews ? await NewsAsync(type, id, viewer, cancellationToken) : news;
+            var fresh = news ?? await NewsAsync(type, id, viewer, cancellationToken);
             AddNews(lines, fresh, address);
         }
 
@@ -210,16 +213,16 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
 
     // overdue follow-ups, overdue tasks and news
     private Task<IReadOnlyList<UrgentView>> CaseAsync(string id, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
-        => FileAsync(nameof(Case), "/vorgaenge", id, true, viewer, news, loadNews, cancellationToken);
+        News? news, CancellationToken cancellationToken)
+        => FileAsync(nameof(Case), "/vorgaenge", id, true, viewer, news, cancellationToken);
 
     // a route has no follow-ups: overdue tasks and news
     private Task<IReadOnlyList<UrgentView>> RouteAsync(string id, ClaimsPrincipal viewer,
-        IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
-        => FileAsync(nameof(DrugRoute), "/drogenrouten", id, false, viewer, news, loadNews, cancellationToken);
+        News? news, CancellationToken cancellationToken)
+        => FileAsync(nameof(DrugRoute), "/drogenrouten", id, false, viewer, news, cancellationToken);
 
     private async Task<IReadOnlyList<UrgentView>> FileAsync(string type, string listAddress, string id, bool followups,
-        ClaimsPrincipal viewer, IReadOnlyList<TimelineEntry>? news, bool loadNews, CancellationToken cancellationToken)
+        ClaimsPrincipal viewer, News? news, CancellationToken cancellationToken)
     {
         if (viewer.IsCitizen())
         {
@@ -262,7 +265,7 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
         }
         if (Shows("historie"))
         {
-            var fresh = loadNews ? await NewsAsync(type, id, viewer, cancellationToken) : news;
+            var fresh = news ?? await NewsAsync(type, id, viewer, cancellationToken);
             AddNews(lines, fresh, address);
         }
 
@@ -288,22 +291,25 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
             UrgencyRules.FollowupDue(f.DueAt, now, f.HasTime), Note(f.Note), address + "wiedervorlagen", true));
     }
 
-    private static void AddNews(List<UrgentView> lines, IReadOnlyList<TimelineEntry>? fresh, string address)
+    private static void AddNews(List<UrgentView> lines, News fresh, string address)
     {
-        if (fresh is { Count: > 0 })
+        if (fresh.Entries is { Count: > 0 } entries)
         {
-            lines.Add(new UrgentView(NewsTitle(fresh.Count), $"Zuletzt: {Cut(fresh[0].Title)}", address + "historie", false));
+            var visit = fresh.Since is { } since
+                ? $". Du warst zuletzt {RecordVisits.VisitLabel(MeetingTime.Local(since), MeetingTime.Local(DateTime.UtcNow))} hier."
+                : null;
+            lines.Add(new UrgentView(NewsTitle(entries.Count), RecordVisits.Summarise(entries) + visit, address + "historie", false));
         }
     }
 
     // reads the stamp, never writes it
-    private async Task<IReadOnlyList<TimelineEntry>?> NewsAsync(string type, string id, ClaimsPrincipal viewer,
+    private async Task<News> NewsAsync(string type, string id, ClaimsPrincipal viewer,
         CancellationToken cancellationToken)
     {
         var since = await accessLog.PreviousVisitAsync(type, id, cancellationToken);
-        return since is { } visit
+        return new News(since is { } visit
             ? await timeline.GetNewSinceAsync(type, id, viewer, visit, cancellationToken)
-            : null;
+            : null, since);
     }
 
     private static string NewsTitle(int count)
