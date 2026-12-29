@@ -395,7 +395,7 @@
         <span class="wo">
             @if (!string.IsNullOrWhiteSpace(view.Side))
             {
-                <b>@view.Side</b>
+                <b>@CaseNumberText.Of(view.Side)</b>
             }
             @Write(view.Place)
         </span>
@@ -412,7 +412,7 @@
         <span class="kurz">@(view.Short ?? view.Preview.Summary)</span>
     };
 
-    private RenderFragment Write(string text) => Written is null ? builder => builder.AddContent(0, text) : Written(text);
+    private RenderFragment Write(string text) => Written is null ? CaseNumberText.Of(text) : Written(text);
 
     public async ValueTask DisposeAsync()
     {

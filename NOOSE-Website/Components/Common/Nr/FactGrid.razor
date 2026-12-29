@@ -15,7 +15,7 @@
                     }
                     else if (Scene.LocalAddress(fact.Href) is { } href)
                     {
-                        <a href="@href">@fact.Value</a>
+                        <a href="@href">@CaseNumberText.Of(fact.Value)</a>
                     }
                     else if (fact.Agents.Count > 0)
                     {
@@ -27,11 +27,11 @@
                     }
                     else if (fact.Urgent)
                     {
-                        <span class="alarm">@fact.Value</span>
+                        <span class="alarm">@CaseNumberText.Of(fact.Value)</span>
                     }
                     else
                     {
-                        @fact.Value
+                        @CaseNumberText.Of(fact.Value)
                     }
                 </dd>
             </div>

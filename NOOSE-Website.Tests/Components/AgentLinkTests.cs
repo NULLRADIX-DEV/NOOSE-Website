@@ -70,6 +70,16 @@ public sealed class AgentLinkTests
     }
 
     [Fact]
+    public async Task A_case_number_in_a_sentence_stays_whole()
+    {
+        await using var context = Context();
+
+        var sentence = context.Render<AgentText>(p => p.Add(a => a.Text, "Siehe FIB-P-2026-0001, offen."));
+
+        Assert.Equal("Siehe <span class=\"nummer\">FIB-P-2026-0001</span>, offen.", sentence.Markup.Trim());
+    }
+
+    [Fact]
     public async Task A_fact_names_its_agents_as_links()
     {
         await using var context = Context();

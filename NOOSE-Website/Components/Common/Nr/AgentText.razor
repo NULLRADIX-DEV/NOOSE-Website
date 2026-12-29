@@ -20,7 +20,7 @@
         {
             if (href is null)
             {
-                builder.AddContent(0, text);
+                CaseNumberText.Write(builder, text);
                 continue;
             }
             builder.OpenElement(1, "a");
