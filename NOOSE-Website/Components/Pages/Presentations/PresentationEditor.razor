@@ -122,7 +122,7 @@ else
                                 <SelectedTemplate />
                             </MudFileUpload>
                             <PasteImageButton OnPasted="@(p => UploadImageAsync(p.ToBrowserFile()))" MaxBytes="ImageStorage.MaxBytes"
-                                              IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" AsPlain="true" NeedsClick="true" />
+                                              IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" NeedsClick="true" />
                             @if (_selected.ImageId is not null)
                             {
                                 <button type="button" class="leise" disabled="@_busy" @onclick="RemoveImageAsync">Bild entfernen</button>

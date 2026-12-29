@@ -33,7 +33,7 @@
                             <SettingsText Id="@($"mf-{row.AgentId}")" Label="Telefonnummer" Value="@_drafts.GetValueOrDefault(row.AgentId)" ValueChanged="v => _drafts[row.AgentId] = v" Max="@PublicLeadershipService.MaxPhoneLength" />
                             <div class="taten">
                                 <button type="button" class="knopf" disabled="@(Busy || !Changed(row))" @onclick="() => SaveAsync(row)">Nummer speichern</button>
-                                <PasteImageButton AsPlain="true" OnPasted="@(p => UploadAsync(row, p.ToBrowserFile()))" MaxBytes="PhotoStorage.MaxBytes"
+                                <PasteImageButton OnPasted="@(p => UploadAsync(row, p.ToBrowserFile()))" MaxBytes="PhotoStorage.MaxBytes"
                                                   IsAllowedType="PhotoStorage.IsAllowedType" Disabled="@Busy" NeedsClick="true" />
                                 <MudFileUpload T="IBrowserFile" FilesChanged="@(f => UploadAsync(row, f))" Accept="image/*" Disabled="@Busy">
                                     <CustomContent>

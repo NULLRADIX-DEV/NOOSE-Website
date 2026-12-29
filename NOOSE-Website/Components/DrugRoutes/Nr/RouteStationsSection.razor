@@ -37,7 +37,7 @@
                         <button type="button" class="leise" disabled="@_busy" @onclick="() => SightingAsync(s)">Sichtung eintragen</button>
                     </p>
                     <div class="taten">
-                        <PasteImageButton AsPlain="true" OnPasted="@(p => UploadAsync(s, [p.ToBrowserFile()]))" MaxBytes="PhotoStorage.MaxBytes"
+                        <PasteImageButton OnPasted="@(p => UploadAsync(s, [p.ToBrowserFile()]))" MaxBytes="PhotoStorage.MaxBytes"
                                           IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" NeedsClick="true" />
                         <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="@(files => UploadAsync(s, files))" Accept="image/*" MaximumFileCount="10">
                             <CustomContent>

@@ -14,7 +14,7 @@
         @if (Images is null)
         {
             <div class="taten">
-                <PasteImageButton AsPlain="true" OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PasteImageButton.TransportMaxBytes"
+                <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PasteImageButton.TransportMaxBytes"
                                   IsAllowedType="IsAllowedType" Disabled="Locked" />
                 <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/*"
                                MaximumFileCount="int.MaxValue" Disabled="Locked">

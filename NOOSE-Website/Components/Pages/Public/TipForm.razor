@@ -145,7 +145,7 @@
                        refused after sending *@
                     <label>Bild anhängen<InputFile OnChange="@(e => OnFileChanged(e.File))" accept="image/jpeg,image/png,image/webp,image/gif" disabled="@_busy" /></label>
                     <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="TipUploadLimit"
-                                      IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" AsPlain="true" />
+                                      IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
                     @if (_file is not null)
                     {
                         <span class="datei">@_file.Name</span>

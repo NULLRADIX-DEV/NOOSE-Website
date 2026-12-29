@@ -48,7 +48,7 @@
             </p>
         }
         <div class="taten">
-            <PasteImageButton AsPlain="true" OnPasted="@(p => PickPhotos([p.ToBrowserFile()]))" MaxBytes="Investigations.PhotoMaxBytes"
+            <PasteImageButton OnPasted="@(p => PickPhotos([p.ToBrowserFile()]))" MaxBytes="Investigations.PhotoMaxBytes"
                               IsAllowedType="Investigations.IsAllowedPhotoType" Disabled="_busy" />
             <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="PickPhotos" Accept="image/jpeg,image/png,image/webp,image/gif"
                            MaximumFileCount="@InvestigationService.MaxPhotosPerEvidence">

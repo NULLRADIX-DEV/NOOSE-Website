@@ -79,7 +79,7 @@ else
                             </CustomContent>
                             <SelectedTemplate />
                         </MudFileUpload>
-                        <PasteImageButton AsPlain="true" OnPasted="@(p => AvatarUploadAsync(p.ToBrowserFile()))" MaxBytes="AvatarMaxBytes"
+                        <PasteImageButton OnPasted="@(p => AvatarUploadAsync(p.ToBrowserFile()))" MaxBytes="AvatarMaxBytes"
                                           IsAllowedType="Avatars.IsAllowedType" Disabled="_avatarBusy" NeedsClick="true" />
                     }
                     <MoreMenu>

@@ -53,7 +53,7 @@
                     }
                     <div class="taten">
                         <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PhotoStorage.MaxBytes"
-                                          IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" AsPlain="true" />
+                                          IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" />
                         <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/jpeg,image/png,image/webp,image/gif"
                                        MaximumFileCount="int.MaxValue" Disabled="_busy">
                             <CustomContent>

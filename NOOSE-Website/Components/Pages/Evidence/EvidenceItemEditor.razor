@@ -59,7 +59,7 @@ else
                          loading="lazy" decoding="async" />
                 }
                 <div class="taten">
-                    <PasteImageButton AsPlain="true" OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                    <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
                                       IsAllowedType="Storage.IsAllowedType" Disabled="_saving" />
                     <MudFileUpload T="IBrowserFile" FilesChanged="OnFileChanged" Accept="image/*">
                         <CustomContent>

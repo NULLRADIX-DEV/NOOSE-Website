@@ -141,7 +141,7 @@ else
                         }
                         else
                         {
-                            <PasteImageButton AsPlain="true" OnPasted="@(p => OnLineImageChangedAsync(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                            <PasteImageButton OnPasted="@(p => OnLineImageChangedAsync(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
                                               IsAllowedType="Storage.IsAllowedType" Disabled="_saving" NeedsClick="true" />
                             <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChangedAsync(line, file))" Accept="image/*" Disabled="_saving">
                                 <CustomContent>

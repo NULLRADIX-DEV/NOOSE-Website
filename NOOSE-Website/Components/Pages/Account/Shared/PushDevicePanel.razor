@@ -4,7 +4,7 @@
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 
-@if (_panel is { Available: true } && AsNr)
+@if (_panel is { Available: true })
 {
     <div @ref="_host" class="geraete">
         <h2 class="klein">Meldungen auf dem Handy</h2>
@@ -55,92 +55,9 @@
         }
     </div>
 }
-else if (_panel is { Available: true })
-{
-    <span @ref="_host" class="d-block">
-        <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Benachrichtigungen auf dem Handy</MudText>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-            Kommt, wann immer Discord dich anpingen würde, auch ohne Discord. Auf dem Sperrbildschirm stehen die Art
-            und der kurze Titel der Meldung. Abmelden schaltet das Gerät ab.
-        </MudText>
-
-        @if (_device is null)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" />
-        }
-        else if (_device.NeedsInstall)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-2">
-                Erst zum Home-Bildschirm hinzufügen, dann hier einschalten.
-            </MudAlert>
-        }
-        else if (!_device.Supported)
-        {
-            <MudText Typo="Typo.body2" Class="mb-2">Dieser Browser kann keine Benachrichtigungen empfangen.</MudText>
-        }
-        else if (ThisDevice is { } mine)
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="mb-2">
-                <MudChip T="string" Color="Color.Success" Size="Size.Small" Icon="@Icons.Material.Filled.NotificationsActive">
-                    Auf diesem Gerät an
-                </MudChip>
-                <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_busy" OnClick="() => SwitchOffHereAsync(mine)">
-                    Hier ausschalten
-                </MudButton>
-            </MudStack>
-        }
-        else
-        {
-            @if (_device.Permission == "denied")
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">
-                    Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Website-Einstellungen.
-                </MudAlert>
-            }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mb-2" Disabled="_busy"
-                       StartIcon="@Icons.Material.Filled.NotificationAdd" data-push-enable="true">
-                Auf diesem Gerät einschalten
-            </MudButton>
-        }
-
-        @if (_panel.Devices.Count > 0)
-        {
-            <MudList T="string" Dense="true" Class="py-0">
-                @foreach (var device in _panel.Devices)
-                {
-                    <MudListItem T="string" Class="px-0 py-1">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                            <MudStack Spacing="0">
-                                <MudText Typo="Typo.body2">
-                                    @device.Name@(device.EndpointHash == _device?.EndpointHash ? " · dieses Gerät" : "")
-                                </MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @(device.LastDeliveredAt is { } at ? $"Zuletzt zugestellt {MeetingTime.Local(at):dd.MM. HH:mm}" : "Noch nichts zugestellt")
-                                </MudText>
-                            </MudStack>
-                            <MudStack Row="true" Spacing="0">
-                                <MudTooltip Text="Testnachricht senden">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Disabled="_busy"
-                                                   aria-label="Testnachricht senden" OnClick="() => TestAsync(device)" />
-                                </MudTooltip>
-                                <MudTooltip Text="Entfernen">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Disabled="_busy"
-                                                   aria-label="Gerät entfernen" OnClick="() => RemoveAsync(device)" />
-                                </MudTooltip>
-                            </MudStack>
-                        </MudStack>
-                    </MudListItem>
-                }
-            </MudList>
-        }
-    </span>
-}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
-
-    /// <summary>The look of the internal area; the portal keeps its own.</summary>
-    [Parameter] public bool AsNr { get; set; }
 
     [Parameter] public bool Formal { get; set; }
 
@@ -224,7 +141,7 @@ else if (_panel is { Available: true })
         {
             "denied" => "Der Browser blockiert Benachrichtigungen für diese Seite.",
             "dismissed" => "Benachrichtigungen wurden nicht erlaubt.",
-            _ => "Einschalten hat nicht geklappt. Versuch es noch einmal.",
+            _ => Formal ? "Einschalten hat nicht geklappt. Versuchen Sie es noch einmal." : "Einschalten hat nicht geklappt. Versuch es noch einmal.",
         }, Severity.Warning);
         return RefreshAsync();
     }

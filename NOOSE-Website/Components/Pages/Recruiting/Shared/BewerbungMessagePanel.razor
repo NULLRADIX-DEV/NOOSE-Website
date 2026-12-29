@@ -5,238 +5,93 @@
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
-@if (AsNr)
-{
-    <Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="true" Editing="@_editingId">
-        <Body Context="line">
-            @if (_messages.FirstOrDefault(x => x.Id == line.Id) is { } m)
+<Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="true"
+      Editing="@_editingId">
+    <Body Context="line">
+        @if (_messages.FirstOrDefault(x => x.Id == line.Id) is { } m)
+        {
+            @if (m.Audience == BewerbungMessageAudience.Bewerber)
             {
-                @if (m.Audience == BewerbungMessageAudience.Bewerber)
-                {
-                    <div class="dokument-html bewerbung-chat-html">@((MarkupString)m.Text)</div>
-                }
-                else if (_segments.TryGetValue(m.Id, out var segments))
-                {
-                    <MentionText Segments="segments" />
-                }
-                else
-                {
-                    <span class="brief">@m.Text</span>
-                }
+                <div class="dokument-html bewerbung-chat-html">@((MarkupString)m.Text)</div>
             }
-        </Body>
-        <Tools Context="line">
-            <button type="button" class="leise" @onclick="() => BeginEdit(_messages.First(m => m.Id == line.Id))">Bearbeiten</button>
-        </Tools>
-        <Editor Context="line">
-            @EditField
-            <div class="taten">
-                <button type="button" class="knopf zwei" @onclick="SaveEditAsync"
-                        disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</button>
-                <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
-            </div>
-        </Editor>
-    </Talk>
+            else if (_segments.TryGetValue(m.Id, out var segments))
+            {
+                <MentionText Segments="segments" />
+            }
+            else
+            {
+                <span class="brief">@m.Text</span>
+            }
+        }
+    </Body>
+    <Tools Context="line">
+        <button type="button" class="leise" @onclick="() => BeginEdit(_messages.First(m => m.Id == line.Id))">Bearbeiten</button>
+    </Tools>
+    <Editor Context="line">
+        @EditField
+        <div class="taten">
+            <button type="button" class="knopf zwei" @onclick="SaveEditAsync"
+                    disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</button>
+            <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
+        </div>
+    </Editor>
+</Talk>
 
-    @if (CanWrite)
+@if (CanWrite)
+{
+    @if (!IsApplicantView)
     {
         <ChoiceChips Label="Wer soll das lesen?" Choices="Readers" Value="@_target.ToString()" ValueChanged="PickReader" />
         <p class="muted" role="status">
             @(_richMode ? "Der Bewerber liest diese Nachricht in seinem Portal." : "Intern: nur Administration Division und Führung lesen das, der Bewerber nie.")
         </p>
-        @* both stay mounted, so switching keeps what was typed *@
-        <div hidden="@(!_richMode)">
-            @if (ShowTemplates && _templates.Count > 0)
-            {
-                <MoreMenu Title="Vorlage einfügen" Down="true">
-                    @foreach (var t in _templates)
-                    {
-                        <button type="button" @onclick="() => InsertTemplate(t)">@t.Name</button>
-                    }
-                </MoreMenu>
-                <p class="muted">Dein Name wird dabei geschwärzt.</p>
-            }
-            @if (_needsDate || _needsTime)
-            {
-                <p class="zeig">Termin der Vorlage</p>
-                @if (_needsDate)
-                {
-                    <MudDatePicker @bind-Date="_pickDate" Label="Datum" DateFormat="dd.MM.yyyy" ShowToolbar="false"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" />
-                }
-                @if (_needsTime)
-                {
-                    <MudTimePicker @bind-Time="_pickTime" Label="Uhrzeit" AmPm="false" ShowToolbar="false"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" />
-                }
-                <button type="button" class="leise" @onclick="ApplyDateTime" disabled="@(!CanApplyDateTime)">Einsetzen</button>
-            }
-            @RichField
-        </div>
-        <div hidden="@_richMode">
-            @PlainField
-        </div>
-        <div class="taten">
-            <button type="button" class="knopf" @onclick="SendAsync" disabled="@(_sends || ComposeEmpty)">
-                @(_richMode ? "An den Bewerber senden" : "Intern festhalten")
-            </button>
-        </div>
     }
-}
-else
-{
-<MudStack Spacing="2" Style="@($"height:{HeightCss};")">
-    <div style="flex:1 1 auto; min-height:0; display:flex; flex-direction:column-reverse; overflow-y:auto; gap:8px; padding:4px;">
-        @if (_load)
+    @* both stay mounted, so switching keeps what was typed *@
+    <div hidden="@(!_richMode)">
+        @if (ShowTemplates && _templates.Count > 0)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <MoreMenu Title="Vorlage einfügen" Down="true">
+                @foreach (var t in _templates)
+                {
+                    <button type="button" @onclick="() => InsertTemplate(t)">@t.Name</button>
+                }
+            </MoreMenu>
+            <p class="muted">Dein Name wird dabei geschwärzt.</p>
         }
-        else
+        @if (_needsDate || _needsTime)
         {
-            @foreach (var m in _messages.AsEnumerable().Reverse())
+            <p class="zeig">Termin der Vorlage</p>
+            @if (_needsDate)
             {
-                var own = IsOwn(m);
-                <div style="@(own ? "align-self:flex-end;" : "align-self:flex-start;")max-width:85%;">
-                    <MudPaper Class="pa-2" Elevation="@(own ? 0 : 1)" Outlined="@(!own)"
-                              Style="@(own ? "background-color:var(--mud-palette-primary-hover);" : "")">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-kopf-umbruch">
-                            <MudText Typo="Typo.caption"><b><AgentLink Id="@AuthorId(m, IsApplicantView)" Name="@AuthorLabel(m)" /></b></MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @m.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                            @if (m.ModifiedAt is not null)
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">· bearbeitet</MudText>
-                            }
-                            @if (CanEdit(m, own))
-                            {
-                                <MudTooltip Text="Bearbeiten">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Default"
-                                                   aria-label="Bearbeiten" OnClick="@(() => BeginEdit(m))" />
-                                </MudTooltip>
-                            }
-                        </MudStack>
-                        @if (_editingId == m.Id)
-                        {
-                            @EditField
-                            <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
-                                <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                                           OnClick="CancelEdit">Abbrechen</MudButton>
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                           StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
-                                           Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</MudButton>
-                            </MudStack>
-                        }
-                        else if (_richMode)
-                        {
-                            <div class="dokument-html bewerbung-chat-html mud-typography-body2">@((MarkupString)m.Text)</div>
-                        }
-                        else if (_segments.TryGetValue(m.Id, out var segments))
-                        {
-                            <MudText Typo="Typo.body2"><MentionText Segments="segments" /></MudText>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@m.Text</MudText>
-                        }
-                    </MudPaper>
-                </div>
+                <MudDatePicker @bind-Date="_pickDate" Label="Datum" DateFormat="dd.MM.yyyy" ShowToolbar="false"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" />
             }
-            @if (_messages.Count == 0)
+            @if (_needsTime)
             {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="align-self:center;">Noch keine Nachrichten.</MudText>
+                <MudTimePicker @bind-Time="_pickTime" Label="Uhrzeit" AmPm="false" ShowToolbar="false"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" />
             }
+            <button type="button" class="leise" @onclick="ApplyDateTime" disabled="@(!CanApplyDateTime)">Einsetzen</button>
         }
+        @RichField
     </div>
-
-    @if (CanWrite)
-    {
-        @if (CollapsibleComposer && !_composerOpen)
-        {
-            <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Default"
-                       StartIcon="@Icons.Material.Filled.Edit" Style="justify-content:flex-start;"
-                       OnClick="@(() => _composerOpen = true)">Antwort schreiben …</MudButton>
-        }
-        else
-        {
-        <div>
-            @if (ShowTemplates && _templates.Count > 0)
-            {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1 noose-kopf-umbruch">
-                    <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" Color="Color.Default" />
-                    <MudMenu Label="Vorlage einfügen" Variant="Variant.Outlined" Size="Size.Small"
-                             EndIcon="@Icons.Material.Filled.ArrowDropDown">
-                        @foreach (var t in _templates)
-                        {
-                            <MudMenuItem OnClick="@(() => InsertTemplate(t))">@t.Name</MudMenuItem>
-                        }
-                    </MudMenu>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Name wird automatisch geschwärzt.</MudText>
-                </MudStack>
-            }
-            @if (_richMode && (_needsDate || _needsTime))
-            {
-                <MudPaper Outlined="true" Class="pa-2 mb-1">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                        <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" Color="Color.Default" />
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Termin der Vorlage:</MudText>
-                        @if (_needsDate)
-                        {
-                            @* below 600px date and time stand one under the other, each the full row *@
-                            <div style="width:160px; max-width:100%;" class="noose-breite-frei">
-                                <MudDatePicker @bind-Date="_pickDate" Label="Datum" DateFormat="dd.MM.yyyy" ShowToolbar="false"
-                                               Variant="Variant.Outlined" Margin="Margin.Dense" />
-                            </div>
-                        }
-                        @if (_needsTime)
-                        {
-                            <div style="width:140px; max-width:100%;" class="noose-breite-frei">
-                                <MudTimePicker @bind-Time="_pickTime" Label="Uhrzeit" AmPm="false" ShowToolbar="false"
-                                               Variant="Variant.Outlined" Margin="Margin.Dense" />
-                            </div>
-                        }
-                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Check" OnClick="ApplyDateTime"
-                                   Disabled="@(!CanApplyDateTime)">Einsetzen</MudButton>
-                    </MudStack>
-                </MudPaper>
-            }
-            @if (_richMode)
-            {
-                @RichField
-            }
-            else
-            {
-                @PlainField
-            }
-            <MudStack Row="true" AlignItems="AlignItems.Center"
-                      Justify="@(CollapsibleComposer ? Justify.SpaceBetween : Justify.FlexEnd)" Class="mt-1">
-                @if (CollapsibleComposer)
-                {
-                    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Close"
-                               OnClick="CloseComposer">Schließen</MudButton>
-                }
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                           OnClick="SendAsync" Disabled="@(_sends || ComposeEmpty)">Senden</MudButton>
-            </MudStack>
-        </div>
-        }
-    }
-</MudStack>
+    <div hidden="@_richMode">
+        @PlainField
+    </div>
+    <div class="taten">
+        <button type="button" class="knopf" @onclick="SendAsync" disabled="@(_sends || ComposeEmpty)">
+            @(IsApplicantView ? "Senden" : _richMode ? "An den Bewerber senden" : "Intern festhalten")
+        </button>
+    </div>
 }
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
-    [Parameter] public BewerbungMessageAudience Audience { get; set; } = BewerbungMessageAudience.Intern;
     [Parameter] public bool IsApplicantView { get; set; }
     [Parameter] public bool CanWrite { get; set; } = true;
     [Parameter] public bool ShowTemplates { get; set; }
     [Parameter] public string? ApplicantName { get; set; }
-    // applicant view fills the page; default keeps the agent-side panel unchanged
-    [Parameter] public string HeightCss { get; set; } = "52vh";
-    // collapse composer to a one-line bar so reading gets the full height
-    [Parameter] public bool CollapsibleComposer { get; set; }
-    // rebuilt record: one conversation of both audiences
-    [Parameter] public bool AsNr { get; set; }
 
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";
     private const string PlaceholderEdit = "Nachricht bearbeiten … (Verlinken per @, Strg+Enter speichert)";
@@ -258,7 +113,6 @@ else
     private string? _myId;
     private bool _isLeadership;
     private bool _mayRealName;
-    private bool _composerOpen;
     private string? _editingId;
     private string _editText = string.Empty;
     private MentionInput? _input;
@@ -268,7 +122,7 @@ else
     private List<DocumentTemplate> _templates = new();
 
     // applicant-facing thread is rich text (formatting preserved); internal thread stays plain text + mentions
-    private BewerbungMessageAudience Target => AsNr ? _target : Audience;
+    private BewerbungMessageAudience Target => IsApplicantView ? BewerbungMessageAudience.Bewerber : _target;
     private bool _richMode => Target == BewerbungMessageAudience.Bewerber;
     private bool ComposeEmpty => _richMode ? string.IsNullOrWhiteSpace(_html) : string.IsNullOrWhiteSpace(_text);
 
@@ -296,11 +150,10 @@ else
 
     private async Task LoadAsync()
     {
-        // the rebuilt list stays while it reloads, so nothing jumps
-        _load = !AsNr || _load;
         try
         {
-            if (AsNr)
+            // applicant: own thread only
+            if (!IsApplicantView)
             {
                 var applicant = await BewerbungService.GetMessagesAsync(BewerbungId, BewerbungMessageAudience.Bewerber, User);
                 var internalOnes = await BewerbungService.GetMessagesAsync(BewerbungId, BewerbungMessageAudience.Intern, User);
@@ -308,7 +161,7 @@ else
             }
             else
             {
-                _messages = await BewerbungService.GetMessagesAsync(BewerbungId, Audience, User);
+                _messages = await BewerbungService.GetMessagesAsync(BewerbungId, BewerbungMessageAudience.Bewerber, User);
             }
             await SegmentsRefreshAsync();
         }
@@ -348,7 +201,7 @@ else
     {
         if (m.AuthorIsApplicant)
         {
-            return IsApplicantView ? "Du" : "Bewerber";
+            return IsApplicantView ? "Sie" : "Bewerber";
         }
         // agent stays anonymous towards the applicant; the agent side mirrors that view
         if (m.Audience == BewerbungMessageAudience.Bewerber || string.IsNullOrWhiteSpace(m.AuthorName))
@@ -363,7 +216,7 @@ else
             : _segments.TryGetValue(m.Id, out var segments) ? TaskforceChatRules.PlainText(segments) : m.Text)
         {
             WhoId = AuthorId(m, IsApplicantView),
-            Mark = Reader(m),
+            Mark = IsApplicantView ? null : Reader(m),
             Note = m.Audience == BewerbungMessageAudience.Intern,
             EditedAt = m.ModifiedAt,
             Tools = CanWrite && CanEdit(m, IsOwn(m)),
@@ -397,7 +250,7 @@ else
     private RenderFragment PlainField => __builder =>
     {
         <MentionInput @ref="_input" @bind-Text="_text" Lines="3" Placeholder="@Placeholder" OnSubmit="SendAsync"
-                      DraftKey='@(IsApplicantView ? null : $"bewerbung:{BewerbungId}:{(AsNr ? BewerbungMessageAudience.Intern : Audience)}")' />
+                      DraftKey='@(IsApplicantView ? null : $"bewerbung:{BewerbungId}:{BewerbungMessageAudience.Intern}")' />
     };
 
     private void BeginEdit(BewerbungMessage m)
@@ -515,11 +368,7 @@ else
                 _needsTime = false;
                 _pickDate = null;
                 _pickTime = null;
-                if (CollapsibleComposer)
-                {
-                    _composerOpen = false; // unmount editor; clean on reopen
-                }
-                else if (_editor is not null)
+                if (_editor is not null)
                 {
                     await _editor.SetHtmlAsync(string.Empty); // broadcaster refreshes the thread
                 }
@@ -530,17 +379,6 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
         }
         _sends = false;
-    }
-
-    private void CloseComposer()
-    {
-        _composerOpen = false;
-        _text = string.Empty;
-        _html = string.Empty;
-        _needsDate = false;
-        _needsTime = false;
-        _pickDate = null;
-        _pickTime = null;
     }
 
     private void OnModified(string bewerbungId)

@@ -92,7 +92,7 @@
 
         case SourceType.Upload:
             <div class="taten" data-einfuegen-zone="1">
-                <PasteImageButton AsPlain="true" OnPasted="@(p => FileSelected(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                <PasteImageButton OnPasted="@(p => FileSelected(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
                                   IsAllowedType="Storage.IsAllowedType" />
                 <MudFileUpload T="IBrowserFile" FilesChanged="FileSelected">
                     <CustomContent>

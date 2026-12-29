@@ -23,7 +23,7 @@
                         <SelectedTemplate />
                     </MudFileUpload>
                     <PasteImageButton OnPasted="@(p => FilesSelected([p.ToBrowserFile()]))" MaxBytes="Storage.MaxBytes"
-                                      IsAllowedType="Storage.IsAllowedType" Disabled="_busy" AsPlain="true" />
+                                      IsAllowedType="Storage.IsAllowedType" Disabled="_busy" />
                 </div>
                 @if (_files.Count > 0)
                 {

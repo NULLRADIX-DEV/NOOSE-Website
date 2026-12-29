@@ -67,7 +67,7 @@ else
                 @if (_mayWrite && _draft.Status != PublicWantedStatus.Gefasst)
                 {
                     <div class="bilder">
-                        <PasteImageButton AsPlain="true" OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
+                        <PasteImageButton OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
                                           IsAllowedType="FileStorage.IsAllowedType" Disabled="_busy" />
                         <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadPhotoAsync" Accept="image/*" MaximumFileCount="1">
                             <CustomContent>

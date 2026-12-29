@@ -277,7 +277,7 @@ else
                 <ApplicationRatingPanel BewerbungId="@application.Id" User="_user" />
                 break;
             case ApplicationSections.Messages:
-                <BewerbungMessagePanel AsNr="true" BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
+                <BewerbungMessagePanel BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
                                        ApplicantName="@picture.Name" />
                 break;
             case ApplicationSections.Decision:
