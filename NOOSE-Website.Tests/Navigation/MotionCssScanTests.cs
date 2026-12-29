@@ -13,7 +13,6 @@ public sealed class MotionCssScanTests
     private const double MinMs = 100;
     private const double MaxMs = 250;
     private const double FluidMaxMs = 900;
-    private const double ShimmerMaxMs = 1500;
 
     private static readonly string[] AllowedProperties =
         ["opacity", "transform", "background-color", "color", "border-color", "outline-color", "grid-template-rows"];
@@ -187,10 +186,8 @@ public sealed class MotionCssScanTests
         return (times, null);
     }
 
-    private static bool InRange(double ms, bool fluid = false, bool shimmer = false)
-        => ms >= MinMs && ms <= (fluid ? shimmer ? ShimmerMaxMs : FluidMaxMs : MaxMs);
-
-    private static bool UsesShimmer(Item item) => item.Tokens.Contains("var(--noose-fluss-schimmer)");
+    private static bool InRange(double ms, bool fluid = false)
+        => ms >= MinMs && ms <= (fluid ? FluidMaxMs : MaxMs);
 
     /// <summary>The visibility step is 0s, then a --noose-dauer token as delay, per R1.</summary>
     private static bool IsVisibilityStep(Item item, List<double> times)
@@ -210,7 +207,7 @@ public sealed class MotionCssScanTests
         if (times.Count == 0)
             return item.File.EndsWith(".razor", StringComparison.Ordinal) && !NoTimeAllowed(item) ? "keine Zeitangabe" : null;
         if (times.Count > 1) return $"Verzögerung nicht erlaubt ({string.Join(", ", times)} ms)";
-        return InRange(times[0], item.Fluid, UsesShimmer(item)) ? null : $"{times[0]} ms";
+        return InRange(times[0], item.Fluid) ? null : $"{times[0]} ms";
     }
 
     /// <summary>The design sheet moves with its own three steps and one curve.</summary>
@@ -547,7 +544,7 @@ public sealed class MotionCssScanTests
                 }
 
                 var ms = double.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
-                if (!InRange(ms, true, name == "schimmer")) offenders.Add($"{token} ({level}) hat {ms} ms");
+                if (!InRange(ms, true)) offenders.Add($"{token} ({level}) hat {ms} ms");
             }
         }
 

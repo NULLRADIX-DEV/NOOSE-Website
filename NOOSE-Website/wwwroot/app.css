@@ -1814,13 +1814,7 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 /* === Handy-Ansicht === */
 /* narrow screens only */
 
-/* desktop and the paper show the wide variant; the gutter is page padding for later components */
-@media screen and (min-width: 960px) {
-    :root {
-        --noose-gutter: 24px;
-    }
-}
-
+/* desktop and the paper show the wide variant */
 @media screen and (min-width: 600px) {
     .noose-nur-handy {
         display: none !important;
@@ -1833,16 +1827,9 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
     }
 }
 
-@media screen and (max-width: 959.98px) {
-    :root {
-        --noose-gutter: 16px;
-    }
-}
-
 @media screen and (max-width: 599.98px) {
     /* html:root outranks the :root block MudThemeProvider writes into the body after this sheet */
     html:root {
-        --noose-gutter: 12px;
         --mud-typography-h3-size: 1.75rem;
         --mud-typography-h4-size: 1.375rem;
         --mud-typography-h5-size: 1.15rem;

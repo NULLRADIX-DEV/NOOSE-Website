@@ -173,9 +173,9 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await WaitForRestAsync(page);
     }
 
-    /// <summary>Wait until only the shimmer runs; the photo shows the rest state.</summary>
+    /// <summary>Wait until nothing moves; the photo shows the rest state.</summary>
     private static Task<IJSHandle> WaitForRestAsync(IPage page) =>
-        page.WaitForFunctionAsync("document.getAnimations().every(a => a.animationName === 'noose-schimmer')", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+        page.WaitForFunctionAsync("document.getAnimations().length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     /// <summary>Wait until grids show rows, nothing loads and no record placeholder remains.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>

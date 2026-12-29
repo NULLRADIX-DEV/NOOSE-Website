@@ -6,7 +6,7 @@ namespace NOOSE_Website.Tests.Navigation;
 /// <summary>The phone rules at the end of app.css only ever apply on narrow screens, so desktop and print stay as they were.</summary>
 /// <remarks>
 /// Everything after the marker sits in one of the two narrow wrappers. The min-width and print wrappers exist only for
-/// the helper classes that hide the narrow variant on desktop and on paper, and for the desktop gutter.
+/// the helper classes that hide the narrow variant on desktop and on paper.
 /// </remarks>
 public sealed class MobileCssScanTests
 {
@@ -20,12 +20,11 @@ public sealed class MobileCssScanTests
 
     private static readonly string[] HelperWrappers =
     [
-        "@media screen and (min-width: 960px)",
         "@media screen and (min-width: 600px)",
         "@media print",
     ];
 
-    private static readonly string[] HelperSelectors = [".noose-nur-handy", ":root"];
+    private static readonly string[] HelperSelectors = [".noose-nur-handy"];
 
     private static readonly string[] HelperClasses = ["noose-mobil-aus", "noose-nur-handy"];
 
@@ -120,7 +119,7 @@ public sealed class MobileCssScanTests
     }
 
     [Fact]
-    public void Helper_classes_and_gutter_exist()
+    public void Helper_classes_exist()
     {
         var section = MobileSection();
 
@@ -128,7 +127,5 @@ public sealed class MobileCssScanTests
         {
             Assert.Contains($".{name}", section, StringComparison.Ordinal);
         }
-
-        Assert.Equal(3, Regex.Matches(section, @"--noose-gutter\s*:").Count);
     }
 }
