@@ -85,7 +85,7 @@ public static class PublicModules
             Icons.Material.Filled.Feed, "/presse", PublicModuleGroup.Behoerde, 120, false, true, OffGeneric),
         // the ONE outward surface that names agents, and it does so automatically: switching it on publishes the
         // real name of every selectable agent at once. Off by default like everything else.
-        new(Leadership, "Mitarbeiter", "Organigramm der Behördenleitung mit Foto und Telefon, dazu alle Agenten mit Namen.",
+        new(Leadership, "Mitarbeiter", "Die Behördenleitung mit Rang, Foto und Telefon.",
             Icons.Material.Filled.Groups, "/fuehrung", PublicModuleGroup.Behoerde, 125, false, true,
             OffGeneric),
         // no nav route: a check is opened from the QR code on a card, not from a tab. It names a codename and a rank,

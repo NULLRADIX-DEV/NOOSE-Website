@@ -52,12 +52,11 @@ public class PublicWantedModelTests
         // the organisation hub and both hazard rankings render these
         typeof(PublicFactionCard),
         typeof(PublicFactionBoard),
-        // the roster on /fuehrung: the one outward surface that names agents — names, and for the leadership
-        // chart the rank wording, phone and photo address
+        // the roster on /fuehrung: the one outward surface that names agents: the leadership with name,
+        // rank wording, phone and photo address
         typeof(PublicRoster),
         typeof(PublicLeadershipTier),
         typeof(PublicLeadershipCard),
-        typeof(PublicRosterMember),
         // the ID check on /ausweis/{Nummer}: validity, the holder's alias and the rank wording, nothing else
         typeof(PublicServiceIdCheck),
         // the warrant check on /anordnung/{Id}: kind, case number, validity and signature, never the person

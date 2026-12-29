@@ -494,7 +494,7 @@ internal static class GlossaryContent
             "Wie viel Essen und wie viele Getränke ein Agent pro Woche über Verpflegung anfordern kann.",
             ArticleKey: "art-verpflegung"),
         new("beg-organigramm", "Organigramm",
-            "Der Aufbau der Behörde nach Board, Division und Dienstgrad. Nach außen geht nur die Mitarbeiterliste mit Klarnamen.",
+            "Der Aufbau der Behörde nach Board, Division und Dienstgrad. Nach außen geht nur die Führung mit Klarnamen.",
             ArticleKey: "art-organigramm"),
         new("beg-dienstausweis", "Dienstausweis",
             "Der gedruckte Ausweis eines Agenten mit Codename, Dienstgrad, Dienstnummer und QR-Code zur Echtheitsprüfung.",

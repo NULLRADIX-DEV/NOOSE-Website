@@ -161,8 +161,8 @@ internal static class GettingStartedChapter
                 Führung sie freigibt.</p>
                 <p>Dein <strong>Klarname</strong> ist etwas anderes. Ihn sehen intern alle ab Special Agent,
                 hinter deinem Codenamen, in jeder Division und jedem Department. Ein Trainee, die Aufsicht und die
-                Partnerbehörden sehen ihn nicht. Nach außen geht er nur, wenn du dich
-                auf die öffentliche Mitarbeiterliste setzt.</p>
+                Partnerbehörden sehen ihn nicht. Nach außen geht er nur bei der
+                Führung ab Deputy Section Chief, und auch dort nur, wenn du dich öffentlich zeigst.</p>
                 <p>Daneben steht deine <strong>Dienstnummer</strong>, eine Zahl von 01 bis 99. Sie ist
                 die interne Kennung, vor allem im Funk, und jede ist nur einmal vergeben.</p>
                 <p>Die Liste links führt zu den Abschnitten, in denen du dir die Seite selbst einrichtest. Zu den meisten gibt es einen
@@ -173,8 +173,8 @@ internal static class GettingStartedChapter
                 <li><em>Textbausteine</em>: Sätze, die du mit einem Schrägstrich abrufst.</li>
                 <li><em>Kalender-Abo</em>: deine Termine als privater Link für das Handy.</li>
                 <li><em>Handy-App</em>: wie du FIB als App auf dein Handy holst.</li>
-                <li><em>Mitarbeiterliste</em>: ob du mit Klarnamen auf der öffentlichen Seite <em>Mitarbeiter</em> stehst. Anfangs
-                bist du dort nicht.</li>
+                <li><em>Mitarbeiterliste</em>: ob dein Dienstausweis öffentlich prüfbar ist und ob du als Führung auf der
+                öffentlichen Seite <em>Mitarbeiter</em> stehst. Anfangs ist beides aus.</li>
                 </ul>
                 <p>Deinen Dienstausweis mit Foto und QR-Code druckst du unter <em>Mehr</em> mit <em>Dienstausweis drucken</em>.</p>
                 """,

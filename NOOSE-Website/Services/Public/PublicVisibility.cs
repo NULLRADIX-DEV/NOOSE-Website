@@ -29,11 +29,10 @@ public static class PublicVisibility
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["OeffentlichesModul"] = "Nur Beschriftung, Icon und Reihenfolge eines Nav-Eintrags; kein Aktenbezug.",
-            ["Agent"] = "Die Mitarbeiterliste auf /fuehrung, solange das Modul läuft: der Klarname jedes "
-                + "auswählbaren Agenten (aktiv, keine Teamleitung, kein Partner) mit hinterlegtem Klarnamen, der "
+            ["Agent"] = "Die Mitarbeiterliste auf /fuehrung, solange das Modul läuft: Klarname und "
+                + "Dienstgradbezeichnung der Führung ab Deputy Section Chief (aktiv, keine Teamleitung, kein Partner), wenn der Agent "
                 + "sich selbst eingeschaltet hat (`HiddenFromPublicRoster` ist standardmäßig gesetzt; die Seite "
-                + "verrät nicht, dass jemand fehlt), und nur für die Führung ab Deputy Section Chief zusätzlich die "
-                + "Dienstgradbezeichnung. "
+                + "verrät nicht, dass jemand fehlt). Wer darunter steht, wird nie genannt. "
                 + "Ein noch nicht bestätigter Klarname geht nicht mit. Codename, Dienstnummer, Abteilung (ID, HRT), Department (DOA, GIU, CIU), Administration Division, "
                 + "Profilbild, Discord-Daten, Kennungen und Flags verlassen das Haus nie, und ohne laufendes "
                 + "Modul bleibt jeder Agent anonym.",

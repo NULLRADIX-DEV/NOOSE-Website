@@ -5,7 +5,7 @@
 @inject NavBadgeState Badges
 
 <header class="kopf" id="kopf">
-    <a class="marke" href="/dashboard" title="Zum Dashboard">FIB</a>
+    <a class="marke" href="/" title="Zur öffentlichen Seite" aria-label="FIB, zur öffentlichen Seite">FIB</a>
     <AuthorizeView Policy="@Policies.ActiveAgent" Context="zeilen">
         <Authorized>
             <nav id="nav" aria-label="Hauptnavigation" data-offen="@(_state.Opened is null ? null : "")" @onkeydown="KeyDown">

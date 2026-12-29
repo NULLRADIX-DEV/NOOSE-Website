@@ -8,7 +8,7 @@
 <PageTitle>Mitarbeiter · FIB</PageTitle>
 
 <LinkPreview Title="Mitarbeiter"
-             Description="Das Organigramm der Führung mit Rang und Telefonnummer und alle Mitarbeiterinnen und Mitarbeiter des FIB mit Namen." />
+             Description="Die Führung des FIB mit Rang und Telefonnummer." />
 
 <PublicModuleGate Module="@PublicModules.Leadership" Title="Mitarbeiter">
 <Chapter View="@(new ChapterView("fuehrung", "Führung", Scene: Scenes.Figure("schild")))" Number="0" Single="true">
@@ -30,22 +30,6 @@
                 {
                     <Entry Item="@(new EntryView(card.Name, string.IsNullOrWhiteSpace(card.Phone) ? null : $"Tel. {card.Phone}", tier.Title, Scene: Picture(card)))" Index="@(place++)" Still="true" />
                 }
-            }
-        </ul>
-    }
-</Chapter>
-<Chapter View="@(new ChapterView("mitarbeiter", "Mitarbeiter", "Wer gehört noch dazu?", Scenes.Figure("gruppe")))" Number="1">
-    @if (_roster.Members.Count == 0)
-    {
-        <p class="lead muted">Derzeit sind keine weiteren Mitarbeiterinnen und Mitarbeiter eingetragen.</p>
-    }
-    else
-    {
-        <p class="lead">Wer beim FIB Dienst tut, steht hier mit Namen.</p>
-        <ul class="namen">
-            @foreach (var member in _roster.Members)
-            {
-                <li>@member.Name</li>
             }
         </ul>
     }

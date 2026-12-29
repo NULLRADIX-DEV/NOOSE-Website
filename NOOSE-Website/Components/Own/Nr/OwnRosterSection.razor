@@ -9,9 +9,9 @@
     }
     else
     {
-        <p class="kern">@(_hidden ? "Nein, auf der öffentlichen Mitarbeiterliste fehlst du." : "Ja, du stehst mit deinem Klarnamen auf der öffentlichen Mitarbeiterliste.")</p>
-        <SwitchRow Label="Mich auf der Mitarbeiterliste zeigen" Value="@(!_hidden)" ValueChanged="ChangeAsync" Disabled="@(!User.MayWrite() || _busy)"
-                   Hint="Als Führung stehen dort auch Dienstgrad, Foto und Telefonnummer." />
+        <p class="kern">@(_hidden ? "Nein, öffentlich findet dich niemand." : _leads ? "Ja, du stehst mit deinem Klarnamen auf der öffentlichen Seite." : "Ja, dein Dienstausweis lässt sich öffentlich prüfen.")</p>
+        <SwitchRow Label="Mich öffentlich zeigen" Value="@(!_hidden)" ValueChanged="ChangeAsync" Disabled="@(!User.MayWrite() || _busy)"
+                   Hint="@(_leads ? "Die Seite zeigt Klarname, Dienstgrad, Foto und Telefonnummer. Dein Ausweis lässt sich dann auch prüfen." : "Wer den Code auf deinem Ausweis scannt, sieht Codename und Dienstgrad. Auf der Mitarbeiterseite steht nur die Führung.")" />
         <p class="muted">Wer fehlt, fehlt einfach. Die Seite verrät es niemandem.</p>
         <p class="weiter"><a href="/fuehrung" target="_blank" rel="noopener">Die öffentliche Seite ansehen</a></p>
     }
@@ -25,6 +25,9 @@
     private bool _hidden;
     private bool _load = true;
     private bool _busy;
+
+    // same floor as the page
+    private bool _leads => User.GetRank() is { } rank && rank >= LeadershipChart.RankFloor;
 
     protected override async Task OnInitializedAsync()
     {

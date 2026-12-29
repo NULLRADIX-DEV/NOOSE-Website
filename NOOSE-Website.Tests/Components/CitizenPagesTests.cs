@@ -412,6 +412,24 @@ public sealed class CitizenPagesTests
         await stage.Notifications.DidNotReceive().GetUnreadCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("agent", true)]
+    [InlineData("partner", true)]
+    [InlineData("citizen", false)]
+    [InlineData("applicant", false)]
+    [InlineData("anonym", false)]
+    public async Task Every_public_page_leads_an_agent_back_to_the_dashboard(string who, bool shown)
+    {
+        RenderFragment body = b => b.AddMarkupContent(0, "<h1>Seite</h1>");
+        foreach (var bare in new[] { false, true })
+        {
+            await using var stage = new Stage();
+            var frame = stage.Open<PublicFrame>(Viewer(who), p => p.Add(f => f.ChildContent, body).Add(f => f.Bare, bare));
+
+            Assert.Equal(shown ? 1 : 0, frame.FindAll("#kopf .kopf-rechts > a[href='/dashboard']").Count);
+        }
+    }
+
     [Fact]
     public async Task The_login_on_the_tip_form_is_the_citizens_and_carries_one_token()
     {

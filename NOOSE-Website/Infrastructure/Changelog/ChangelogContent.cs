@@ -1285,6 +1285,10 @@ public static class ChangelogContent
             Neu("3.3.25-organigramm", "Das Organigramm ist jetzt ein Baum aus Board, Divisions und Departments. Links wählst du einen "
                 + "Teil davon aus.",
                 "Personal"),
+            Besser("3.3.26-wege", "FIB oben links führt jetzt zur öffentlichen Seite. Dort bringt dich der Knopf Dashboard von jeder "
+                + "Seite zurück.",
+                "Öffentlich"),
+            Besser("3.3.27-mitarbeiterseite", "Auf der öffentlichen Seite Mitarbeiter steht nur noch die Führung.", "Öffentlich"),
         ]),
     ];
 }

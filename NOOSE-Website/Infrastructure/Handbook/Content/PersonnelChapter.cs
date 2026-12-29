@@ -87,8 +87,8 @@ internal static class PersonnelChapter
                 eines ausgeschiedenen Agenten gilt dort als ungültig, ohne Namen und Rang.</p>
                 <p>Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; ein Admin schaltet das Modul
                 <em>Dienstausweis-Prüfung</em> in den <em>Einstellungen</em> unter <em>Module und Not-Aus</em> ein. Sie
-                antwortet außerdem nur für Agenten, die sich in ihrem Profil auf die öffentliche Mitarbeiterliste
-                gesetzt haben; für alle anderen, gesperrte Konten eingeschlossen, sagt sie dasselbe wie bei einer
+                antwortet außerdem nur für Agenten, die sich in ihrem Profil unter <em>Mitarbeiterliste</em>
+                öffentlich zeigen; für alle anderen, gesperrte Konten eingeschlossen, sagt sie dasselbe wie bei einer
                 erfundenen Nummer: gibt es nicht.</p>
                 """,
                 RoleplayHtml: """
@@ -604,15 +604,14 @@ internal static class PersonnelChapter
                 <em>Ganzes Haus zeigen</em> bringt dich zurück. Intern zeigt es alle aktiven Agenten mit ihrem Codenamen;
                 im HRT stehen die HRT-Titel wie Operator oder Commanding Operator.</p>
                 <p>Nach außen gibt es stattdessen die öffentliche Seite <strong>Mitarbeiter</strong>. Dort steht
-                jeder aktive Agent mit hinterlegtem Klarnamen, der sich dafür eingeschaltet hat. Die Führung ab
-                Deputy Section Chief steht obenan als Organigramm, eine Ebene je Dienstgrad, jede Karte mit
-                Foto und Telefonnummer. Alle anderen stehen darunter nur mit Klarnamen, ohne Codename, Dienstgrad,
-                Division, Department, Dienstnummer und Foto. Teamleitungen und Partnerbehörden erscheinen nie.</p>
+                nur die Führung ab Deputy Section Chief, nach Dienstgrad geordnet, mit Klarname, Foto und Telefonnummer,
+                und nur, wer sich dafür eingeschaltet hat. Alle anderen Agenten, Teamleitungen und Partnerbehörden
+                erscheinen dort nie.</p>
                 <p>Telefonnummer und Foto trägt die Führung in den <em>Einstellungen</em> unter <em>Mitarbeiterliste</em>
                 ein; ohne Nummer steht keine dabei, ohne Foto zeigt die Karte die Initialen. Das Foto ist eine eigene
                 Kopie, dein Profilbild geht nie nach außen. Wer befördert, degradiert oder entlassen wird, wandert nach
                 spätestens einer halben Minute an die richtige Stelle oder verschwindet, samt Foto.</p>
-                <p>Ob du selbst dort stehst, entscheidest du in deinem <em>Profil</em> unter
+                <p>Ob du als Führung dort stehst, entscheidest du in deinem <em>Profil</em> unter
                 <em>Mitarbeiterliste</em>. Anfangs ist der Schalter aus, du stehst also nicht dort, bis du ihn
                 einschaltest; schaltest du ihn wieder aus, fehlst du sofort, mit Karte und Foto. Die Seite verrät
                 nicht, dass jemand fehlt. So wirkt die Liste vollständig, und ein Name, der draußen die Runde macht,

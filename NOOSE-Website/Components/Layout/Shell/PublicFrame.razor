@@ -13,6 +13,10 @@
         @if (Bare)
         {
             <div></div>
+            @if (_agent)
+            {
+                <div class="kopf-rechts">@ToDashboard</div>
+            }
         }
         else
         {
@@ -42,12 +46,13 @@
                 {
                     <a class="suchknopf nur-amt" href="@search.Href">@search.Label</a>
                 }
-                @if (_signedIn)
+                @if (_agent)
                 {
-                    @if (ToDashboard)
-                    {
-                        <a class="suchknopf nur-amt nur-breit" href="/dashboard">Zum Dashboard</a>
-                    }
+                    @* bell and sign-out are in there *@
+                    @ToDashboard
+                }
+                else if (_signedIn)
+                {
                     @if (_unread > 0)
                     {
                         <a class="suchknopf nur-amt nur-breit" href="/buerger">Meldungen @_unread</a>
@@ -94,10 +99,6 @@
                 @if (!Bare)
                 {
                     <ul>
-                        @if (ToDashboard)
-                        {
-                            <li><a href="/dashboard">Zum Dashboard</a></li>
-                        }
                         @if (_unread > 0)
                         {
                             <li><a href="/buerger">Meldungen @_unread</a></li>
@@ -155,9 +156,6 @@
     /// <summary>The page takes the whole width and has no picture.</summary>
     [Parameter] public bool Wide { get; set; }
 
-    /// <summary>Offers the way back to an agent or partner in the citizens' area.</summary>
-    [Parameter] public bool ToDashboard { get; set; }
-
     /// <summary>Tells that the kill switch is on; the public site only.</summary>
     [Parameter] public bool ShowsOutage { get; set; }
 
@@ -165,10 +163,14 @@
     private PublicModuleSnapshot _modules = new(false, []);
     private IReadOnlyList<CitizenNavEntry> _mine = [];
     private bool _signedIn;
+    // agents and partners only
+    private bool _agent;
     private int _unread;
     private ClaimsPrincipal? _user;
 
     private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+
+    private static readonly RenderFragment ToDashboard = @<a class="suchknopf nur-amt" href="/dashboard">Dashboard</a>;
 
     private string? Here(string path) => CurrentPath == path ? "page" : null;
 
@@ -188,6 +190,7 @@
             return;
         }
         _signedIn = true;
+        _agent = user.GetStatus() == AgentStatus.Active;
         _user = user;
         _mine = CitizenNav.For(user);
         await CountAsync();
@@ -197,7 +200,7 @@
     {
         try
         {
-            _unread = Bare || _user is null ? 0 : await Notifications.GetUnreadCountAsync(_user);
+            _unread = Bare || _agent || _user is null ? 0 : await Notifications.GetUnreadCountAsync(_user);
         }
         catch
         {

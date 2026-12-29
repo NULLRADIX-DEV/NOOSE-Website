@@ -7,7 +7,7 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<PublicFrame ToDashboard="_toDashboard">
+<PublicFrame>
     <PageErrorBoundary>
         @Body
     </PageErrorBoundary>
@@ -20,8 +20,6 @@
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
-
-    private bool _toDashboard;
 
     // OnParametersSet, not OnInitialized: the layout instance survives navigation between citizen pages, so an
     // incomplete profile has to be re-checked on each of them instead of once per shell.
@@ -41,7 +39,6 @@
                 return;
             }
 
-            _toDashboard = !user.IsCitizen() && !user.IsApplicant();
             // only citizens must
             if (!user.IsCitizen())
             {
