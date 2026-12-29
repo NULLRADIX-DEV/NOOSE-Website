@@ -401,7 +401,7 @@
                 @view.Status
             }
         </span>
-        <span class="kurz">@(view.Short ?? view.Preview.Summary)</span>
+        <span class="kurz">@CaseNumberText.Of(view.Under)</span>
     };
 
     private RenderFragment Write(string text) => Written is null ? CaseNumberText.Of(text) : Written(text);

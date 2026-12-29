@@ -13,6 +13,21 @@ public sealed record RowView(string Id, string Href, string Name, string? Side, 
     /// <summary>The line under a phone row where it differs from the summary; empty leaves it out.</summary>
     public string? Short { get; init; }
 
+    /// <summary>The phone line; null where the name or the line above says it already.</summary>
+    public string? Under
+    {
+        get
+        {
+            var detail = Short ?? Preview.Summary;
+            var said = detail?.Trim().TrimEnd('.') ?? string.Empty;
+            var line = Place.Trim().TrimEnd('.');
+            return said.Length > 0 && (said.Equals(Name.Trim().TrimEnd('.'), StringComparison.CurrentCultureIgnoreCase)
+                || line.Equals(said, StringComparison.CurrentCultureIgnoreCase)
+                || line.StartsWith($"{said}, ", StringComparison.CurrentCultureIgnoreCase))
+                ? null : detail;
+        }
+    }
+
     /// <summary>Address of a picture a click opens in full screen, in place of <see cref="Href"/>.</summary>
     public string? Picture { get; init; }
 }
