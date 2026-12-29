@@ -19,12 +19,14 @@ namespace NOOSE_Website.Tests.Components;
 /// <summary>The legal texts: open to everyone, with a list that leads to every section, and nothing of the inside.</summary>
 public sealed class LegalPagesTests
 {
-    private static BunitContext Stage(string address)
+    private static BunitContext Stage(string address, Action<BunitContext>? register = null)
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.ComponentFactories.AddStub<MudThemeProvider>();
         context.ComponentFactories.AddStub<LinkPreview>();
+        // before first read
+        register?.Invoke(context);
         context.Services.GetRequiredService<NavigationManager>().NavigateTo(address);
         return context;
     }
@@ -35,11 +37,11 @@ public sealed class LegalPagesTests
 
         var page = context.Render<TPage>();
 
-        var ids = page.FindAll("main h2").Select(h => h.Id).ToList();
+        var ids = page.FindAll(".lesen h2").Select(h => h.Id).ToList();
         Assert.Equal(sections, ids.Count);
         Assert.Equal(ids.Select(id => $"{address}#{id}"), page.FindAll("aside a").Select(a => a.GetAttribute("href")));
         // the list counts by itself, the text carries the number
-        Assert.Equal(page.FindAll("main h2").Select((h, i) => h.TextContent), page.FindAll("aside a").Select((a, i) => $"{i + 1}. {a.TextContent}"));
+        Assert.Equal(page.FindAll(".lesen h2").Select((h, i) => h.TextContent), page.FindAll("aside a").Select((a, i) => $"{i + 1}. {a.TextContent}"));
         Assert.Single(page.FindAll("h1"));
         Assert.Contains(typeof(TPage).GetCustomAttributes(true), a => a is AllowAnonymousAttribute);
     }
@@ -62,13 +64,15 @@ public sealed class LegalPagesTests
     [InlineData("/nutzungsbedingungen?x=1", "Nutzungsbedingungen")]
     public void The_frame_names_the_open_text_and_shows_only_public_links(string address, string open)
     {
-        using var context = Stage(address);
-        var modules = Substitute.For<IPublicModuleService>();
-        modules.GetAsync(Arg.Any<CancellationToken>()).Returns(new PublicModuleSnapshot(false, []));
-        context.Services.AddSingleton(modules);
-        context.Services.AddSingleton(Substitute.For<INotificationService>());
-        context.Services.AddSingleton<NotificationBroadcaster>();
-        context.AddAuthorization();
+        using var context = Stage(address, c =>
+        {
+            var modules = Substitute.For<IPublicModuleService>();
+            modules.GetAsync(Arg.Any<CancellationToken>()).Returns(new PublicModuleSnapshot(false, []));
+            c.Services.AddSingleton(modules);
+            c.Services.AddSingleton(Substitute.For<INotificationService>());
+            c.Services.AddSingleton<NotificationBroadcaster>();
+            c.AddAuthorization();
+        });
 
         RenderFragment body = b => b.AddMarkupContent(0, "<p>Text</p>");
         var frame = context.Render<LegalLayout>(p => p.Add(l => l.Body, body));

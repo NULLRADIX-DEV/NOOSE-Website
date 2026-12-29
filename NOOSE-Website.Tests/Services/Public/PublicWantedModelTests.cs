@@ -48,6 +48,7 @@ public class PublicWantedModelTests
         typeof(CitizenTicketDetail),
         typeof(CitizenTicketMessage),
         typeof(CitizenObjectionRow),
+        typeof(CitizenMatter),
         // the organisation hub and both hazard rankings render these
         typeof(PublicFactionCard),
         typeof(PublicFactionBoard),

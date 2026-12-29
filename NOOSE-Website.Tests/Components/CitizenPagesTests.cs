@@ -9,6 +9,7 @@ using NOOSE_Website.Components.Account.Pages;
 using NOOSE_Website.Components.Layout.Shell;
 using NOOSE_Website.Components.Pages.Account.Shared;
 using NOOSE_Website.Components.Pages.Portal;
+using NOOSE_Website.Components.Pages.Portal.Shared;
 using NOOSE_Website.Components.Pages.Public;
 using NOOSE_Website.Components.Pages.Recruiting.Shared;
 using NOOSE_Website.Data.Entities.Notifications;
@@ -173,6 +174,27 @@ public sealed class CitizenPagesTests
     }
 
     [Fact]
+    public async Task An_unread_notice_says_so_and_is_marked_on_the_way()
+    {
+        await using var stage = new Stage();
+        var fresh = new Notification { Title = "Neue Antwort", Href = "/buerger/tickets", CreatedAt = DateTime.UtcNow };
+        var old = new Notification { Title = "Alt", CreatedAt = DateTime.UtcNow, ReadAt = DateTime.UtcNow };
+        stage.Notifications.GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Notification> { fresh, old });
+        stage.Notifications.GetUnreadCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(1);
+
+        var news = stage.Context.Render<CitizenNews>(p => p.Add(x => x.User, Viewer("citizen")));
+
+        var line = Assert.Single(news.FindAll("section[aria-labelledby='neues-titel'] li"));
+        Assert.Contains("Ungelesen Neue Antwort", line.TextContent);
+
+        news.Find("section[aria-labelledby='neues-titel'] a").Click();
+
+        await stage.Notifications.Received(1).AsReadMarkAsync(fresh.Id, Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        Assert.Equal("http://localhost/buerger/tickets", stage.Address);
+    }
+
+    [Fact]
     public async Task A_blocked_citizen_reads_why()
     {
         await using var stage = new Stage(Profile(blocked: true));
@@ -199,9 +221,12 @@ public sealed class CitizenPagesTests
     {
         await using var stage = new Stage();
 
+        // leave the root
+        stage.Context.Services.GetRequiredService<NavigationManager>().NavigateTo("/buerger");
+
         stage.Open<BuergerPortal>(Viewer("anonymous"));
 
-        Assert.EndsWith("/", stage.Address);
+        Assert.Equal("http://localhost/", stage.Address);
         await stage.Tips.DidNotReceive().GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
     }
 
