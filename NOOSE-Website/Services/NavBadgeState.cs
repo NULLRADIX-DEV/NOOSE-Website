@@ -66,12 +66,6 @@ public sealed class NavBadgeState(
     public int Count(NavEntry entry, Func<NavEntry, bool> allowed)
         => entry.Bundle is null ? Count(entry.BadgeKey) : NavAreaCatalog.Members(entry, allowed).Sum(e => Count(e.BadgeKey));
 
-    /// <summary>Badge key that colours an entry; a bundle takes its first page with something open.</summary>
-    public string? KeyOf(NavEntry entry, Func<NavEntry, bool> allowed)
-        => entry.Bundle is null
-            ? entry.BadgeKey
-            : NavAreaCatalog.Members(entry, allowed).FirstOrDefault(e => Count(e.BadgeKey) > 0)?.BadgeKey;
-
     // per-viewer gate
     private static bool MayHave(string badgeKey, ClaimsPrincipal user) => badgeKey switch
     {

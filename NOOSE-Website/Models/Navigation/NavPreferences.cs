@@ -17,26 +17,16 @@ public sealed class NavPreferences
     /// <summary>Custom landing route after login; null = "/".</summary>
     public string? StartRoute { get; set; }
 
-    /// <summary>Remembered drawer open state.</summary>
+    /// <summary>Old drawer state; no longer read, kept so a save cannot drop it.</summary>
     public bool DrawerOpen { get; set; } = true;
 
-    /// <summary>Drawer groups kept open, as "open:&lt;NavArea&gt;"; unprefixed values are legacy and ignored.</summary>
+    /// <summary>Old drawer groups; no longer read, kept so a save cannot drop it.</summary>
     public HashSet<string> CollapsedGroups { get; set; } = [];
 
-    /// <summary>Drawer look: <see cref="ClassicStyle"/> for the icon rail with a panel, null for the labelled list.</summary>
+    /// <summary>Old drawer look; no longer read, kept so a save cannot drop it.</summary>
     public string? NavStyle { get; set; }
 
-    /// <summary>Value of <see cref="NavStyle"/> for the icon rail the drawer had before the list.</summary>
-    public const string ClassicStyle = "klassisch";
-
-    /// <summary>True when the agent picked the icon rail.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool UsesClassicNav => NavStyle == ClassicStyle;
-
-    /// <summary>Token for an open drawer group in <see cref="CollapsedGroups"/>.</summary>
-    public static string OpenGroupToken(string area) => "open:" + area;
-
-    /// <summary>Legacy: the icon rail's last area; no longer read, kept so a save cannot drop it.</summary>
+    /// <summary>Old rail area; no longer read, kept so a save cannot drop it.</summary>
     public string? LastArea { get; set; }
 
     /// <summary>Recently visited pages/records, newest first, capped.</summary>
@@ -72,13 +62,6 @@ public sealed class NavPreferences
     /// view from ticking the "menu customised" onboarding step, which reads <see cref="Favorites"/>.
     /// </remarks>
     public List<SavedView> SavedViews { get; set; } = [];
-
-    /// <summary>Columns a list shows on phones, by list key; a list without an entry shows its defaults.</summary>
-    /// <remarks>
-    /// Only below 600px has this any effect; the desktop always shows every column. Read through
-    /// <see cref="MobileColumnSet.Resolve"/>, which drops keys a list no longer has.
-    /// </remarks>
-    public Dictionary<string, List<string>> MobileColumns { get; set; } = [];
 
     /// <summary>Personnel page look: <see cref="PersonnelListView"/> for the table, null for the board.</summary>
     public string? PersonnelView { get; set; }

@@ -163,9 +163,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
         await _state.InitializeAsync(Leader(), live: true);
 
         Assert.Equal(9, _state.Count(inbox, _ => true));
-        Assert.Equal("shares", _state.KeyOf(inbox, _ => true));
         Assert.Equal(5, _state.Count(inbox, e => e.Key == "tickets"));
-        Assert.Equal(NavBadgeState.Tickets, _state.KeyOf(inbox, e => e.Key == "tickets"));
     }
 
     [Fact]

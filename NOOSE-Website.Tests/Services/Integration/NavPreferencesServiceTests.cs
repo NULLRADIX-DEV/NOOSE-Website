@@ -292,113 +292,38 @@ public sealed class NavPreferencesServiceTests : IDisposable
         Assert.Null(Stored("a1").StartRoute);
     }
 
-    // ---------------------------------------------------------------- SetDrawerOpenAsync
+    // ---------------------------------------------------------------- stored blob
 
     [Fact]
-    public async Task SetDrawerOpenAsync_PersistsState()
+    public async Task A_save_keeps_the_old_drawer_fields()
     {
-        SeedAgent("a1");
-        var svc = NewService();
-
-        await svc.SetDrawerOpenAsync("a1", open: false);
-
-        Assert.False(Stored("a1").DrawerOpen);
-    }
-
-    // ---------------------------------------------------------------- SetLastAreaAsync
-
-    [Fact]
-    public async Task SetLastAreaAsync_RemembersTheArea()
-    {
-        SeedAgent("a1");
-        var svc = NewService();
-
-        await svc.SetLastAreaAsync("a1", "Ermittlung");
-
-        Assert.Equal("Ermittlung", Stored("a1").LastArea);
-    }
-
-    [Fact]
-    public async Task SetLastAreaAsync_ClearsOnEmpty()
-    {
-        var seeded = new NavPreferences { LastArea = "Akten" };
-        SeedAgent("a1", seeded);
-        var svc = NewService();
-
-        await svc.SetLastAreaAsync("a1", "  ");
-
-        Assert.Null(Stored("a1").LastArea);
-    }
-
-    [Fact]
-    public async Task SetLastAreaAsync_KeepsLegacyCollapsedGroups()
-    {
-        // the whole preferences blob is rewritten on save, so unused legacy state must survive
-        var seeded = new NavPreferences();
+        var seeded = new NavPreferences { DrawerOpen = false, LastArea = "Akten", NavStyle = "klassisch" };
         seeded.CollapsedGroups.Add("Akten");
         SeedAgent("a1", seeded);
-        var svc = NewService();
 
-        await svc.SetLastAreaAsync("a1", "Verwaltung");
+        await NewService().SetGlossarBlasenAsync("a1", enabled: false);
 
-        Assert.Contains("Akten", Stored("a1").CollapsedGroups);
-    }
-
-    // ---------------------------------------------------------------- SetNavStyleAsync
-
-    [Fact]
-    public async Task SetNavStyleAsync_SwitchesBetweenListAndClassicRail()
-    {
-        SeedAgent("a1");
-        var svc = NewService();
-
-        await svc.SetNavStyleAsync("a1", NavPreferences.ClassicStyle);
-        Assert.True(Stored("a1").UsesClassicNav);
-
-        await svc.SetNavStyleAsync("a1", null);
-        Assert.False(Stored("a1").UsesClassicNav);
-        Assert.Null(Stored("a1").NavStyle);
+        var stored = Stored("a1");
+        Assert.False(stored.DrawerOpen);
+        Assert.Equal("Akten", stored.LastArea);
+        Assert.Equal("klassisch", stored.NavStyle);
+        Assert.Contains("Akten", stored.CollapsedGroups);
     }
 
     [Fact]
-    public async Task SetNavStyleAsync_IgnoresUnknownStyles()
+    public async Task A_blob_with_a_removed_setting_still_loads()
     {
-        SeedAgent("a1");
-        var svc = NewService();
+        using (var db = _ctx.NewContext())
+        {
+            var agent = Seed.Agent("a1");
+            agent.NavPreferencesJson = """{"StartRoute":"/statistik","MobileColumns":{"personen":["name"]}}""";
+            db.Users.Add(agent);
+            db.SaveChanges();
+        }
 
-        await svc.SetNavStyleAsync("a1", "irgendwas");
+        var prefs = await NewService().GetAsync("a1");
 
-        Assert.Null(Stored("a1").NavStyle);
-    }
-
-    // ---------------------------------------------------------------- SetGroupOpenAsync
-
-    [Fact]
-    public async Task SetGroupOpenAsync_RemembersAndForgetsTheGroup()
-    {
-        SeedAgent("a1");
-        var svc = NewService();
-
-        await svc.SetGroupOpenAsync("a1", "Leitung", open: true);
-        Assert.Contains(NavPreferences.OpenGroupToken("Leitung"), Stored("a1").CollapsedGroups);
-
-        await svc.SetGroupOpenAsync("a1", "Leitung", open: false);
-        Assert.DoesNotContain(NavPreferences.OpenGroupToken("Leitung"), Stored("a1").CollapsedGroups);
-    }
-
-    [Fact]
-    public async Task SetGroupOpenAsync_LeavesLegacyEntriesAlone()
-    {
-        // an old collapsed section of the same name must not read as an open group
-        var seeded = new NavPreferences();
-        seeded.CollapsedGroups.Add("Akten");
-        SeedAgent("a1", seeded);
-        var svc = NewService();
-
-        await svc.SetGroupOpenAsync("a1", "Akten", open: true);
-
-        Assert.Contains("Akten", Stored("a1").CollapsedGroups);
-        Assert.Contains("open:Akten", Stored("a1").CollapsedGroups);
+        Assert.Equal("/statistik", prefs.StartRoute);
     }
 
     // ---------------------------------------------------------------- PushRecentAsync
@@ -474,9 +399,9 @@ public sealed class NavPreferencesServiceTests : IDisposable
         var fired = false;
         svc.Changed += () => fired = true;
 
-        // Drawer/area/recents mutate with notify:false.
-        await svc.SetDrawerOpenAsync("a1", open: false);
-        await svc.SetLastAreaAsync("a1", "Akten");
+        // silent: no broadcast
+        await svc.SetUsageStatsOptOutAsync("a1", optOut: true);
+        await svc.SetChronikLastSeenAsync("a1", new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc));
         await svc.PushRecentAsync("a1", PageRecent("/a"));
 
         Assert.False(fired);
