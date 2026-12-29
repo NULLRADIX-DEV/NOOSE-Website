@@ -23,23 +23,26 @@ internal static class PersonnelChapter
                 <strong>Belobigungen</strong> festgehalten - und die <strong>Disziplinarmaßnahmen</strong>. Ein
                 Verweis ist hier ein Vermerk der Art <em>Negativer Vermerk</em>; die Bezeichnung lässt sich
                 überschreiben, wenn <em>Verweis</em> oder <em>Ermahnung</em> genauer trifft. Welche Maßnahme wer
-                verhängen darf, prüft die Seite nicht - das regelt die <em>Dienstverordnung</em> (Menü
-                <em>Wissen</em>).</p>
-                <p>Dienstliche <strong>Beurteilungen</strong> stehen nicht unter den Vermerken, sondern im eigenen
-                Reiter <em>Beurteilungen</em>: ein Titel (vorbelegt mit <em>Beurteilung vom</em> und dem Datum),
-                eine Note von 1 (sehr gut) bis 5 (ungenügend) und ein Text. Den Reiter sehen nur der Agent selbst,
+                verhängen darf, prüft die Seite nicht - das regelt die <em>Dienstverordnung</em> (unten unter
+                <em>Hilfe</em>).</p> <p>Dienstliche <strong>Beurteilungen</strong> stehen nicht unter den Vermerken, sondern
+                im eigenen Abschnitt <em>Beurteilungen</em>: ein Titel (vorbelegt mit <em>Beurteilung vom</em> und dem Datum),
+                eine Note von 1 (sehr gut) bis 5 (ungenügend) und ein Text. Den Abschnitt sehen nur der Agent
+                selbst,
                 die Führung, die Administration Division und die Aufsicht; eintragen und löschen dürfen Führung und
-                Administration Division. Liegt die letzte Beurteilung mehr als vier Wochen zurück, weist der Reiter
-                darauf hin.</p>
-                <p>Die Akte ist in <strong>Reiter</strong> gegliedert: <em>Dienstaufsicht</em> (vorn, für die
-                Führung und die Administration Division), <em>Dienstgrad-Verlauf</em>, <em>Vermerke</em>, <em>Beurteilungen</em>, <em>Beförderungen</em>,
-                <em>Finanzierung</em>, <em>Verpflegung</em>, <em>KI-Kontingent</em>, <em>Module</em>, <em>Auszeichnungen</em>,
-                <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Sicherheitsfreigaben</em>, <em>Administration</em> und <em>Notizen</em>. Oben auf der Akte
-                stehen die Knöpfe für Dienstausweis, Druckansicht und - wenn jemand geht - <em>Arbeit
-                übergeben</em>.</p>
-                <p>Öffnen kann eine Personalakte jeder interne Agent, aber nicht jeder sieht alle Reiter. Dienstaufsicht
-                und Notizen lesen nur die Führung, die Administration Division und die Aufsicht. Persönliche Reiter
-                wie Beurteilungen, Finanzierung oder Sicherheitsfreigaben siehst du bei dir selbst, bei Kollegen nur mit
+                Administration Division. Liegt die letzte Beurteilung mehr als vier Wochen zurück, weist der
+                Abschnitt darauf hin.</p>
+                <p>Die Akte ist in <strong>Abschnitte</strong> gegliedert, die links stehen. Ganz oben ist der
+                <em>Überblick</em>. Unter <em>Laufbahn</em> findest du <em>Dienstgrade</em>, <em>Beförderungen</em>,
+                <em>Module</em>, <em>Interne Tests</em> und <em>Beurteilungen</em>, unter <em>Personal</em> die
+                <em>Vermerke</em>, <em>Ehrenzeichen</em>, <em>Abzeichen</em>, <em>Freigaben</em> und
+                <em>Administration</em>. Dazu kommen <em>Schusswaffengebrauch</em> und <em>Entführungen</em>, die
+                <em>Finanzierung</em>, <em>Verpflegung</em> und das <em>KI-Kontingent</em> sowie unter
+                <em>Führung</em> die <em>Dienstaufsicht</em> und die <em>Notizen</em>. Auf dem Überblick steht ein
+                Knopf für den nächsten Schritt, alles Weitere wie <em>Dienstausweis drucken</em>,
+                <em>Druckansicht</em> oder <em>Arbeit übergeben</em> findest du dort auch unter <em>Mehr</em>.</p>
+                <p>Öffnen kann eine Personalakte jeder interne Agent, aber nicht jeder sieht alle Abschnitte. Dienstaufsicht
+                und Notizen lesen nur die Führung, die Administration Division und die Aufsicht. Persönliche
+                Abschnitte wie Beurteilungen, Finanzierung oder Freigaben siehst du bei dir selbst, bei Kollegen nur mit
                 dem passenden Recht.</p>
                 """,
                 NavKey: "personal"),
@@ -47,12 +50,14 @@ internal static class PersonnelChapter
             new Article("art-personal-board", "personal-board", "Das Personal-Board",
                 "Alle Agenten als Karten - und wer sie verschieben darf.",
                 """
-                <p>Unter <em>Personal</em> steht jeder Agent des FIB als <strong>Karte</strong> in einer Spalte. Über dem
-                Board wählst du, wonach die Spalten geordnet sind: <em>Dienstgrad</em>, <em>Department</em> oder
-                <em>Abteilung</em>. Mit <em>Liste</em> wechselst du zur Tabelle. Die Seite merkt sich deine Wahl. Ein
-                Klick auf eine Karte öffnet die Personalakte.</p>
+                <p>Unter <em>Personal</em> steht jeder Agent des FIB als <strong>Karte</strong> in einer Spalte. Links
+                wählst du unter <em>Spalten nach</em>, wonach sie geordnet sind: <em>Dienstgrad</em>,
+                <em>Department</em> oder <em>Abteilung</em>. Oben suchst du nach Codename oder Dienstnummer. <em>Als
+                Liste zeigen</em> wechselt zur Liste, <em>Als Board zeigen</em> zurück. Die Seite merkt sich deine
+                Wahl. Ein Klick auf eine Karte öffnet die Personalakte.</p>
                 <p>Wer den Wert ändern darf, zieht die Karte in eine andere Spalte oder wählt das Ziel im Menü
-                <em>⋮</em> der Karte, auf dem Handy immer dort:</p>
+                <em>Verschieben</em> der Karte. Auf dem Handy siehst du eine Spalte, die du oben auswählst, und
+                verschiebst über das Menü:</p>
                 <ul>
                 <li><strong>Dienstgrad</strong>: das Board of Directors, dazu Section Chief und Deputy Section Chief in
                 der eigenen Abteilung bis Special Agent in Charge.</li>
@@ -70,7 +75,8 @@ internal static class PersonnelChapter
                 <p>Jeder aktive Agent mit einer <strong>Dienstnummer</strong> von 01 bis 99 hat einen
                 <strong>Dienstausweis</strong>. Du druckst ihn in deinem <em>Profil</em> mit
                 <em>Dienstausweis drucken</em>; die Führung und die Administration Division finden denselben Knopf
-                oben in der <em>Personalakte</em> und drucken ihn für jeden Agenten. Teamleitungen, Partner und
+                in der <em>Personalakte</em>, auf dem Überblick oder unter <em>Mehr</em>, und drucken ihn für jeden
+                Agenten. Teamleitungen, Partner und
                 Konten ohne Dienstnummer haben keinen.</p>
                 <p>Auf dem Ausweis stehen dein Lichtbild (das freigegebene Profilbild, sonst deine Initialen), dein
                 Name, dein Dienstgrad, deine Division (die Zeile heißt noch <em>Abteilung</em>), die Dienstnummer
@@ -82,7 +88,7 @@ internal static class PersonnelChapter
                 heißt und welchen Rang er hat. Vergleiche beides mit dem Ausweis, den dir jemand zeigt. Ein Ausweis
                 eines ausgeschiedenen Agenten gilt dort als ungültig, ohne Namen und Rang.</p>
                 <p>Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; die Führung schaltet das Modul
-                <em>Dienstausweis-Prüfung</em> bei den Einstellungen des öffentlichen Bereichs ein. Sie
+                <em>Dienstausweis-Prüfung</em> unter <em>Einstellungen → Module und Not-Aus</em> ein. Sie
                 antwortet außerdem nur für Agenten, die sich in ihrem Profil auf die öffentliche Mitarbeiterliste
                 gesetzt haben; für alle anderen, gesperrte Konten eingeschlossen, sagt sie dasselbe wie bei einer
                 erfundenen Nummer: gibt es nicht.</p>
@@ -96,11 +102,11 @@ internal static class PersonnelChapter
             new Article("art-inaktivitaet", "inaktivitaets-radar", "Das Inaktivitäts-Radar",
                 "Wer seit Wochen kein Lebenszeichen gibt - und was die Führung dann tut.",
                 """
-                <p>Unter <em>Personal</em> hat die Führung einen Reiter <em>Inaktiv</em>. Er listet Agenten, von
+                <p>Unter <em>Personal</em> hat die Führung links die Seite <em>Inaktiv</em>. Sie listet Agenten, von
                 denen die Seite seit einer Weile nichts gesehen hat. Als <strong>Lebenszeichen</strong> zählt
                 alles, was du hier tust: etwas schreiben, eine Akte öffnen oder die Seite überhaupt aufrufen.
-                Das jüngste davon steht in der Liste; fährst du mit der Maus über das Datum, siehst du alle drei
-                einzeln.</p>
+                Das jüngste davon steht in der Liste. Klickst du auf eine Zeile, siehst du alle drei einzeln. Oben
+                kannst du suchen, nach Stufe filtern und die Reihenfolge wählen.</p>
                 <p><strong>Abgemeldete Tage zählen nicht.</strong> Wer zwei Wochen still war und davon zehn Tage
                 abgemeldet, kommt auf vier Tage ohne Lebenszeichen. Läuft gerade eine Abmeldung, steht in der
                 Zeile <em>abgemeldet bis …</em>. Ein frisch freigegebenes, entsperrtes oder wieder aufgenommenes
@@ -113,7 +119,7 @@ internal static class PersonnelChapter
                 Nachricht lässt sich nicht stummschalten. Die Zeile merkt sich, wer wann nachgefasst hat, und
                 ein zweites Nachfassen geht frühestens nach 24 Stunden - so schreibt niemand doppelt.</li>
                 <li><strong>Vermerk</strong> (ab 30 Tagen): Ein vorausgefüllter Eintrag in der Personalakte, Art
-                <em>Disziplinarisch</em>. Text und Art lassen sich vor dem Eintragen ändern.</li>
+                <em>Negativer Vermerk</em>. Text und Art lassen sich vor dem Eintragen ändern.</li>
                 <li><strong>Kündigung prüfen</strong> (ab 60 Tagen): Der übliche Kündigungsdialog, der Grund ist
                 schon ausgefüllt. Danach öffnet sich <em>Arbeit übergeben</em> (siehe <em>Ausscheiden aus der
                 Behörde</em>).</li>
@@ -133,19 +139,21 @@ internal static class PersonnelChapter
             new Article("art-dienstaufsicht", "dienstaufsicht", "Die Dienstaufsicht",
                 "Ein Blatt mit allem, was vor einem Beförderungs-, Ermahnungs- oder Kündigungsgespräch zählt.",
                 """
-                <p>Der erste Reiter der Personalakte heißt <em>Dienstaufsicht</em>. Er sammelt auf einem Blatt, was
+                <p>In der Personalakte steht links unter <em>Führung</em> die <em>Dienstaufsicht</em>. Sie sammelt
+                auf einem Blatt, was
                 sonst über ein halbes Dutzend Seiten verteilt ist, und stellt jede Zahl neben den
-                <strong>Median</strong> aller aktiven Agenten - die Spalte <em>Team</em>. Oben wählst du den
-                Zeitraum: <strong>30</strong>, <strong>90</strong> oder <strong>365 Tage</strong>.</p>
+                <strong>Median</strong> aller aktiven Agenten, bezeichnet als <em>Team</em>. Oben wählst du den
+                Zeitraum: <strong>30</strong>, <strong>90</strong> oder <strong>365 Tage</strong>. Darunter
+                wechselst du zwischen den Themen.</p>
                 <ul>
                 <li><strong>Aktivität</strong> - das letzte Lebenszeichen, die Tage ohne eines (abgemeldete
-                ausgenommen, wie im Inaktivitäts-Radar) und die Schreibleistung je Woche.</li>
+                ausgenommen, wie im Inaktivitäts-Radar), die Einträge je Woche und die Punkte wie in der
+                Bestenliste.</li>
                 <li><strong>Reminder</strong> - wie viele im Zeitraum pünktlich, verspätet oder gar nicht
                 erledigt wurden.</li>
                 <li><strong>Besprechungen</strong> - anwesend, abgemeldet, gefehlt. Es zählen nur Besprechungen,
-                deren Anwesenheit abgeschlossen ist.</li>
-                <li><strong>Abmeldungen, Punkte, Vermerke</strong> - Abmeldetage, Punkte wie in der Bestenliste,
-                Abzeichen, Belobigungen und Disziplinarvermerke.</li>
+                deren Anwesenheit abgeschlossen ist. Dort stehen auch die Abmeldetage.</li>
+                <li><strong>Akte</strong>: Belobigungen, negative Vermerke und Abzeichen.</li>
                 <li><strong>Gegenaufklärung</strong> - Zugriffe, verschiedene Akten, Zugriffe zwischen 22 und 6 Uhr
                 und welche Regeln bei diesem Agenten anschlagen. Diesen Teil sieht nur die Führung, nicht die
                 Nur-Lese-Aufsicht.</li>
@@ -153,8 +161,7 @@ internal static class PersonnelChapter
                 <p>Das Blatt urteilt nicht. Eine Zahl weit unter dem Team ist ein Grund, nachzufragen, kein Befund:
                 wer viel im Einsatz ist, schreibt wenig. Für das Gespräch gibt es das Blatt auch auf Papier - die
                 <em>Druckansicht</em> der Personalakte nimmt den gewählten Zeitraum mit.</p>
-                <p>Die Dienstaufsicht sehen die Führung und die Nur-Lese-Aufsicht, bei jedem Agenten außer
-                Bewerbern.</p>
+                <p>Die Dienstaufsicht sehen die Führung, die Administration Division und die Nur-Lese-Aufsicht.</p>
                 """),
 
             new Article("art-wiedervorlagen-rueckstand", "wiedervorlagen-rueckstand", "Der Reminder-Rückstand",
@@ -225,14 +232,15 @@ internal static class PersonnelChapter
                 anmelden, damit die neuen Rechte greifen.</p>
                 <p>Eine genehmigte Beförderung erscheint mit Beförderungsgrund im Beförderungskanal auf Discord und
                 pingt den Beförderten, der zusätzlich eine Benachrichtigung bekommt. Eine Herabstufung über einen
-                Antrag und eine Ablehnung erscheinen dort nicht. Im Dienstgrad-Verlauf und am Antrag heißt eine
-                Herabstufung <strong>Degradierung</strong> und zeigt einen Pfeil nach unten.</p>
+                Antrag und eine Ablehnung erscheinen dort nicht. Am Antrag heißt eine Herabstufung
+                <strong>Degradierung</strong>, unter <em>Dienstgrade</em> steht <em>Zurückgestuft zum</em> neuen
+                Grad.</p>
                 <p>Die Seite prüft <strong>nicht</strong>, ob der Zielgrad der nächsthöhere ist - sie lässt auch
                 einen Sprung oder eine Herabstufung zu. Das ist Absicht, denn die Behördenleitung darf einen
                 Agenten auch außer der Reihe einstufen. Ein Section Chief oder Deputy Section Chief darf das nur
                 innerhalb der Grenze von oben.</p>
-                <p>Welche Voraussetzungen für einen Dienstgrad gelten, regelt die <em>Dienstverordnung</em> (Menü
-                <em>Wissen</em>). Diese Voraussetzungen prüft ein Mensch, nicht die Seite; die Begründung des
+                <p>Welche Voraussetzungen für einen Dienstgrad gelten, regelt die <em>Dienstverordnung</em> (unten
+                unter <em>Hilfe</em>). Diese Voraussetzungen prüft ein Mensch, nicht die Seite; die Begründung des
                 Antrags ist der Ort, an dem sie belegt werden.</p>
                 """,
                 DiagramKey: "befoerderung"),
@@ -242,25 +250,24 @@ internal static class PersonnelChapter
                 """
                 <p>Die Führung und die Administration Division können einem Agenten ein <strong>Ehrenzeichen</strong>
                 verleihen - etwa eine Verdienst- oder Tapferkeitsmedaille. Jeder Agent kann einen Kollegen dafür
-                vorschlagen, im Reiter <em>Auszeichnungen</em> seiner Personalakte. Welche es gibt, legt die Führung unter
+                vorschlagen, mit <em>Für eine Ehrung vorschlagen</em> in seiner Personalakte. Welche es gibt, legt die Führung unter
                 <em>Einstellungen → Ehrenzeichen</em> fest. Dort steht zu jedem auch ein Standardtext, der beim
                 Verleihen schon eingetragen ist.</p>
-                <p>Verliehen wird in der Personalakte, Reiter <em>Auszeichnungen</em>, über
-                <em>Ehrenzeichen verleihen</em>: Ehrenzeichen wählen, Tag der Verleihung und Verleihungstext
+                <p>Verliehen wird in der Personalakte unter <em>Ehrenzeichen</em> über <em>Ehrenzeichen
+                verleihen</em>: Ehrenzeichen wählen, Tag der Verleihung und Verleihungstext
                 eintragen. Drei Schalter entscheiden über die Bekanntgabe: ein Eintrag am Schwarzen Brett, ein
                 Beitrag im Discord-Kanal für Ehrungen, der den Geehrten erwähnt, und eine Meldung in seiner Glocke.
                 Genannt wird immer nur der Codename. Dasselbe Ehrenzeichen kann ein Agent mehrfach bekommen; sich
                 selbst kann niemand etwas verleihen.</p>
                 <p>Verliehene Ehrenzeichen erscheinen als kleine <strong>Plaketten</strong> in der Personalakte, im
-                eigenen Profil, im Organigramm, in der Bestenliste und einige Wochen lang im Lagezentrum. Nach außen
-                gehen sie nicht.</p>
+                eigenen Profil, im Organigramm und in der Bestenliste. Nach außen gehen sie nicht.</p>
                 <p>Eine Ehrung lässt sich korrigieren - dann ändert sich auch der Eintrag am Schwarzen Brett - oder
                 <strong>aberkennen</strong>. Eine aberkannte Ehrung bleibt mit dem Grund durchgestrichen und
-                ausgegraut in der Personalakte stehen, verschwindet aber aus Profil, Organigramm, Bestenliste und
-                Lagezentrum, und ihr Eintrag am Schwarzen Brett wandert in den Papierkorb. Über die eigenen Ehrungen
+                ausgegraut in der Personalakte stehen, verschwindet aber aus Profil, Organigramm und Bestenliste,
+                und ihr Eintrag am Schwarzen Brett wandert in den Papierkorb. Über die eigenen Ehrungen
                 entscheidet immer jemand anderes.</p>
                 <p>Zu jeder Ehrung gibt es eine <strong>Urkunde</strong> im Querformat, ebenso zu jeder Ernennung
-                und Beförderung im Dienstgrad-Verlauf. Drucken dürfen die Führung und der Geehrte selbst. Vor dem
+                und Beförderung unter <em>Dienstgrade</em>. Drucken dürfen die Führung und der Geehrte selbst. Vor dem
                 Druck wählst du, ob der Codename oder der Klarname darauf steht. Unterschrieben ist sie von dem
                 Unterzeichner, den die Führung unter <em>Einstellungen → Ehrenzeichen</em> einträgt: einen für die
                 ganze Behörde und auf Wunsch je einen für ID und HRT. Die Urkunde eines Agenten trägt die
@@ -278,7 +285,8 @@ internal static class PersonnelChapter
             new Article("art-ausbildung", "ausbildungsmodule", "Ausbildungsmodule",
                 "Die Abhak-Liste der Einarbeitung.",
                 """
-                <p>In der Personalakte steht eine Liste von <strong>Ausbildungsmodulen</strong> - Schulungen,
+                <p>In der Personalakte steht unter <em>Module</em> eine Liste von
+                <strong>Ausbildungsmodulen</strong> - Schulungen,
                 Unterweisungen, Nachweise, die jeder Agent durchlaufen soll. Jedes Modul wird einzeln
                 abgehakt, mit Datum und dem Namen dessen, der es abgenommen hat.</p>
                 <p>Abhaken dürfen die <strong>Administration Division</strong>, das <strong>Board</strong> und
@@ -294,8 +302,8 @@ internal static class PersonnelChapter
                 In der Personalakte erscheinen sie beim Modul als Link, jeweils nur für Agenten, die das Dokument
                 lesen dürfen.</p>
                 <p>Die Liste wird <strong>leer ausgeliefert</strong>. Welche Module es gibt, entscheidet die
-                Führung, damit sie zur geltenden Fassung der <em>Dienstverordnung</em> passt (Menü
-                <em>Wissen</em>). Dort steht auch, welche Ausbildung Voraussetzung wofür ist.</p>
+                Führung, damit sie zur geltenden Fassung der <em>Dienstverordnung</em> passt (unten unter
+                <em>Hilfe</em>). Dort steht auch, welche Ausbildung Voraussetzung wofür ist.</p>
                 <p>Für den Agenten selbst ist die Liste vor allem eine Orientierung: sie sagt, was von ihm
                 erwartet wird, bevor ihn jemand danach fragt.</p>
                 """),
@@ -307,13 +315,12 @@ internal static class PersonnelChapter
                 <strong>Einarbeitung</strong>. Sie besteht aus drei Dingen: den <strong>Pflichtmodulen</strong>,
                 einem <strong>Paten</strong> und dem Ende der <strong>Probezeit</strong>.</p>
                 <p>Welche Ausbildungsmodule Pflicht sind, legt die Führung in den Einstellungen unter
-                <em>Module</em> fest; dort steht auch, wie viele Tage die Probezeit dauert (vorgegeben sind 14).
+                <em>Ausbildungsmodule</em> fest; dort steht auch, wie viele Tage die Probezeit dauert (vorgegeben sind 14).
                 Den Paten wählst du gleich bei der Freigabe aus, du kannst das Feld aber auch leer lassen und ihn
                 später eintragen. Der Pate bekommt eine Benachrichtigung.</p>
-                <p>In der Personalakte, Reiter <em>Module</em>, zeigt eine <strong>Ampel</strong>, wie es steht:
-                grün, solange die erledigten Pflichtmodule mit der verstrichenen Zeit Schritt halten, gelb, wenn
-                der Agent hinterherhängt, rot, wenn die Probezeit vorbei ist und noch Module offen sind.
-                Pate und Frist ändern die Administration Division und das Board.</p>
+                <p>In der Personalakte sagt dir der Abschnitt <em>Module</em> in einem Satz, wie es steht: wie viele
+                Module geschafft sind und ob die Probezeit im Plan liegt, im Verzug oder abgelaufen ist. Darunter
+                stehen Pate, Ende der Probezeit und Pflichtmodule. Pate und Frist ändern die Administration Division und das Board.</p>
                 <p>Drei Tage vor dem Ende und noch einmal am Ende erinnert die Glocke den Paten, die Section
                 Chiefs und Deputy Section Chiefs der Division und das Board. Abschließen darf nur die Führung:
                 <em>Bestanden</em> oder
@@ -332,7 +339,9 @@ internal static class PersonnelChapter
                 """
                 <p>Unter <em>Interne Tests</em> findest du die Tests, die dir die <strong>Administration
                 Division</strong> oder die <strong>Führung</strong> zugewiesen hat. Es ist derselbe Baukasten wie beim Eignungstest der
-                Bewerber: Auswahlfragen, Ja/Nein und Freitext, auf Wunsch mit Bearbeitungszeit.</p>
+                Bewerber: Auswahlfragen, Ja/Nein und Freitext, auf Wunsch mit Bearbeitungszeit. Deine eigenen Tests
+                stehen unter <em>Meine Tests</em>. Administration Division und Board sehen links außerdem
+                <em>Zuweisungen & Korrektur</em> und den <em>Katalog</em>.</p>
                 <p>Hat ein Test eine Bearbeitungszeit, startet die Uhr erst, wenn du auf <em>Test jetzt
                 starten</em> klickst. Sie läuft dann durch, auch wenn du das Fenster schließt; bei Ablauf wird
                 abgegeben, was du eingetragen hast. Deine Antworten werden laufend gespeichert. Steht eine
@@ -355,11 +364,12 @@ internal static class PersonnelChapter
                 bestandenen Test kannst du ihn <em>erneut zuweisen</em>; der alte Versuch bleibt sichtbar.
                 Den Katalog teilen sich interne Tests und Eignungstests - die <em>Verwendung</em> am Test legt
                 fest, wohin er vergeben werden darf.</p>
-                <p>Im <strong>Test-Editor</strong> stehen links die Fragen so, wie sie im Test erscheinen, die
-                richtigen Antworten grün markiert. Ein Klick auf eine Frage öffnet sie zum Bearbeiten; erst
-                <em>Speichern</em> übernimmt die Änderungen, <em>Abbrechen</em> verwirft sie. Mit
-                <em>Speichern und nächste</em> legst du viele Fragen hintereinander an. Fragen ohne Lösung sind gelb
-                markiert: sie müssen von Hand korrigiert werden. Rechts stehen die Einstellungen des Tests.</p>
+                <p>Im <strong>Test-Editor</strong> stehen links die Fragen, richtige Antworten sind als
+                <em>Richtig</em> gekennzeichnet. Mit <em>Bearbeiten</em> öffnest du eine Frage; erst <em>Frage
+                speichern</em> übernimmt die Änderungen, <em>Abbrechen</em> verwirft sie. Mit <em>Speichern und
+                nächste</em> legst du viele Fragen hintereinander an. Auswahl- und Ja/Nein-Fragen ohne Lösung tragen
+                <em>Unvollständig</em>: sie müssen von Hand korrigiert werden. Rechts stehen die Einstellungen des
+                Tests.</p>
                 <p>Unter <em>Fragen je Versuch</em> legst du fest, ob jeder Versuch alle Fragen bekommt, eine feste
                 Zahl zufälliger Fragen oder je Kategorie eine feste Zahl. Das geht nur bei Tests, die ausschließlich
                 intern verwendet werden.</p>
@@ -373,19 +383,21 @@ internal static class PersonnelChapter
             new Article("art-agenten-verwalten", "agenten-verwalten", "Konten freigeben und verwalten",
                 "Wer hereinkommt, mit welchem Dienstgrad und welchen Kennzeichen.",
                 """
-                <p>Unter <em>Agenten-Verwaltung</em> werden neue Konten freigegeben. Ein frisch angemeldetes
+                <p>Neue Konten gibst du unter <em>Eingang</em> bei den <em>Freigaben</em> mit <em>Freischalten</em>
+                frei. Ein frisch angemeldetes
                 Konto steht auf <strong>ausstehend</strong> und sieht nichts, bis jemand es freigibt und dabei
                 Dienstgrad und Division setzt. Geben die Administration Division oder das Board frei, fragt die
                 Seite von Special Agent bis Special Agent in Charge auch nach dem Department; sonst bleibt es offen.</p>
                 <p>Wer freigeben darf, hängt vom Dienstgrad ab: das Board und Admins geben jeden Dienstgrad in
                 jede Division frei, ein Section Chief oder Deputy Section Chief nur in die eigene Division und
                 nur unterhalb von Deputy Section Chief.</p>
-                <p>Hier werden auch die <strong>Division</strong>, das <strong>Department</strong> und die
-                <strong>Kennzeichen</strong> vergeben; in der Liste heißt die Spalte der Division noch
-                <em>Abteilung</em>. Die Division - ID oder HRT - ändern bei einem bestehenden Agenten nur das
+                <p>In der <em>Agenten-Verwaltung</em> öffnest du ein Konto und änderst mit <em>Rechte ändern</em>
+                Dienstgrad, <strong>Division</strong>, <strong>Department</strong> und <strong>Kennzeichen</strong>.
+                Die Division heißt auf der Seite <em>Abteilung</em>. Unter <em>Mehr</em> sperrst du ein Konto oder
+                änderst den Namen. Die Division - ID oder HRT - ändern bei einem bestehenden Agenten nur das
                 Board und Admins; das Board selbst ergibt sich aus dem Dienstgrad. Das Department - DOA, GIU oder
-                CIU - setzen die Administration Division und das Board, in der Spalte <em>Department</em>.
-                Der Filter <em>Nur Department offen</em> zeigt, wer noch keines hat. Kennzeichen sind Admin, die
+                CIU - setzen die Administration Division und das Board, hier oder im Personal-Board. Unter
+                <em>Zeigen</em> findest du mit <em>Department offen</em>, wer noch keines hat. Kennzeichen sind Admin, die
                 Administration Division und die Nur-Lese-Aufsicht. Sie sind keine Dienstgrade - ein Deputy
                 Director muss nicht in der Administration Division sein, und ein Special Agent kann es sein.</p>
                 <p>Für das <strong>HRT</strong> und ein <strong>Department</strong> gilt dabei eine Schwelle: beides
@@ -417,8 +429,8 @@ internal static class PersonnelChapter
                 <li><strong>RAP</strong> vergeben und entziehen das Board, Admins und die Leitung des HRT, also
                 Commanding Operator und Deputy Commanding Operator.</li>
                 </ul>
-                <p>Du vergibst in der Personalakte unter <em>Sicherheitsfreigaben</em> oder in der
-                <em>Agenten-Verwaltung</em>. Dort trägst du ein Ende mit Datum und Uhrzeit ein oder schaltest
+                <p>Du vergibst in der Personalakte unter <em>Freigaben</em> oder in der <em>Agenten-Verwaltung</em>
+                auf der Seite des Kontos unter <em>Mehr → Freigabe vergeben</em>. Dabei trägst du ein Ende mit Datum und Uhrzeit ein oder schaltest
                 <em>Unbefristet</em> ein. Hat der Agent die Freigabe schon einzeln, ersetzt du damit Ende und
                 Begründung. Dir selbst kannst du nichts vergeben. Bei einer gemeldeten Personalbeziehung lehnt die Seite
                 Vergabe und Entzug ab.</p>
@@ -434,7 +446,8 @@ internal static class PersonnelChapter
                 Steps:
                 [
                     new Step("Badge", "Personalakte öffnen",
-                        "Abschnitt Sicherheitsfreigaben, dann Freigabe vergeben. In der Agenten-Verwaltung steht dieselbe Aktion in der Zeile."),
+                        "Abschnitt Freigaben, dann Freigabe vergeben. In der Agenten-Verwaltung steht es auf dem
+                        Konto unter Mehr."),
                     new Step("Event", "Ende festlegen",
                         "Datum und Uhrzeit eintragen oder Unbefristet einschalten. Mit dem Ende endet der Zugriff von selbst."),
                     new Step("LockOpen", "Entziehen",
@@ -462,7 +475,8 @@ internal static class PersonnelChapter
                 Bewerbung: je Kategorie eine Zahl von 1 bis 10. Daraus entsteht der Score, der Schnitt über alle aktiven
                 Kategorien. Schnitt und die Bögen der anderen siehst du erst, wenn du selbst bewertet hast, damit sich
                 niemand an fremden Noten orientiert; nach der Entscheidung sehen ihn alle. Deinen Bogen änderst du, bis die
-                Bewerbung abgeschlossen ist. Die Kategorien pflegst du unter <em>Bewertungskategorien</em>. Der Bewerber
+                Bewerbung abgeschlossen ist. Die Kategorien pflegst du auf der Seite <em>Bewerbungen</em> links
+                unter <em>Bewertung</em>. Der Bewerber
                 sieht von alldem nichts.</p>
                 <p>Abschicken kann eine Bewerbung nur, wer auf dem Discord-Server des FIB ist; wer es nicht ist, sieht
                 im Formular den Einladungslink, den Admins unter <em>Einstellungen → Direktnachrichten</em>
@@ -506,7 +520,7 @@ internal static class PersonnelChapter
                         "Neue Bewerbungen stehen im Eingang. Lies zuerst, ob eine Sperre am Discord-Konto liegt."),
                     new Step("Security", "Sicherheitsüberprüfung",
                         "Gibt es eine Personenakte? Gibt es Verbindungen, die gegen eine Einstellung sprechen?"),
-                    new Step("Quiz", "Test freigeben",
+                    new Step("Quiz", "Test zuweisen",
                         "Der Eignungstest läuft mit Zeitlimit. Die Uhr startet, wenn der Bewerber auf „Test starten“ klickt."),
                     new Step("RecordVoice", "Gespräch führen",
                         "Termin über den Schriftwechsel abstimmen. Der Bewerber sieht weiter nur „Test“."),
@@ -525,11 +539,13 @@ internal static class PersonnelChapter
                 eine Selbsteinschätzung, musst du nicht bewerten.</p>
                 <p>Der Test hat eine <strong>Bearbeitungszeit</strong>. Sie beginnt in dem Moment, in dem der
                 Bewerber die Fragen zum ersten Mal abruft - nicht, wenn du ihn freigibst. Braucht jemand aus
-                gutem Grund länger, kannst du <strong>Zusatzminuten</strong> gewähren, ohne den Test neu zu
-                starten.</p>
-                <p>Ein <strong>Zurücksetzen</strong> löscht die bisherigen Antworten dieses einen Tests und startet
-                seine Zeit neu. Es gibt je Test nur einen laufenden Versuch - sei also sicher, bevor du zurücksetzt.</p>
-                <p>Über <strong>Anonym korrigieren</strong> in der Bewerbungsliste korrigierst du abgegebene Tests,
+                gutem Grund länger, kannst du in der Bewerbung mit <em>Zeit verlängern</em> Minuten dazugeben, ohne
+                den Test neu zu starten.</p>
+                <p>Mit <em>Test neu freigeben</em> verwirfst du die bisherigen Antworten dieses einen Tests, und
+                seine Zeit beginnt neu. Du musst dafür eine Begründung eintragen. Es gibt je Test nur einen
+                laufenden Versuch, sei also sicher.</p>
+                <p>Mit <em>Korrigieren</em> auf der Seite <em>Bewerbungen</em>, links auch unter <em>Korrektur</em>,
+                korrigierst du abgegebene Tests,
                 ohne zu sehen, von wem sie sind. Jede Abgabe trägt nur ein Kürzel; Name und Aktenzeichen
                 erscheinen erst, wenn du die Korrektur abgeschlossen hast.</p>
                 """),
@@ -581,7 +597,7 @@ internal static class PersonnelChapter
                 kennt nur die Gesetzbücher; ihr Wochenkontingent je Konto legt der KI-Eigner fest. Graph und Funkplan zeigen einem Partner nur, was für ihn
                 freigegeben ist; Lageberichte bekommt er ohne Doks, ohne Namen von Personen und ohne Finanzen.</p>
                 <p>Über <em>Freigaben anfragen</em> bittet eine Behörde in eigenen Worten um weitere Akten. Die
-                Anfrage landet im Eingang unter <em>Anfragen von Partnern</em>. Wer sie genehmigt, wählt die passende
+                Anfrage landet im <em>Eingang</em> bei den <em>Freigaben</em> unter <em>Partner fragen</em>. Wer sie genehmigt, wählt die passende
                 Akte aus und gibt sie damit frei; die Behörde bekommt Bescheid.</p>
                 <p>Partner dürfen wenig schreiben: Dokumente, Quellen, Beiträge im Taskforce-Chat, Anfragen und in
                 <em>Ermittlungen</em>, an denen sie beteiligt sind, die Tabs, die sie bearbeiten dürfen. Alles andere ist
@@ -593,13 +609,11 @@ internal static class PersonnelChapter
             new Article("art-organigramm", "organigramm", "Organigramm",
                 "Wer über wem steht - und wer es nach außen sieht.",
                 """
-                <p>Das <strong>Organigramm</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
-                <em>Dienststelle</em>. Es zeigt den Aufbau der Behörde: oben das <strong>Board of
-                Directors</strong> mit seinen Plätzen („besetzt / 4“), darunter die ID und das HRT als Spalten,
-                jede mit „besetzt / Limit“. Die ID ist nach Departments geteilt: oben ihre Führung, darunter je
-                ein Block für DOA, GIU und CIU, ganz unten Trainees und alle, deren Department noch offen ist. Die
-                Administration Division läuft quer durch die Divisions, die
-                genehmigten Taskforces stehen darunter. Intern zeigt es alle aktiven Agenten mit ihrem
+                <p>Das <strong>Organigramm</strong> findest du auf der Seite <em>Personal</em> links. Es zeigt den
+                Aufbau der Behörde als Baum: oben das <strong>Board of Directors</strong>, darunter die ID und das
+                HRT, jeweils mit den besetzten Plätzen. Unter der ID stehen DOA, GIU, CIU und <em>Ohne
+                Department</em>. Links wählst du einen Teil des Hauses, dort gibt es auch die Administration
+                Division und die genehmigten Taskforces. <em>Ganzes Haus zeigen</em> bringt dich zurück. Intern zeigt es alle aktiven Agenten mit ihrem
                 Codenamen; im HRT stehen die HRT-Titel wie Operator oder Commanding Operator.</p>
                 <p>Nach außen gibt es stattdessen die öffentliche Seite <strong>Mitarbeiter</strong>. Dort steht
                 jeder aktive Agent mit hinterlegtem Klarnamen, der sich dafür eingeschaltet hat. Die Führung ab
@@ -611,8 +625,8 @@ internal static class PersonnelChapter
                 die Initialen. Das Foto ist eine eigene Kopie, dein Profilbild geht nie nach außen. Wer befördert,
                 degradiert oder entlassen wird, wandert nach spätestens einer halben Minute an die richtige Stelle
                 oder verschwindet, samt Foto.</p>
-                <p>Ob du selbst dort stehst, entscheidest du in deinem <em>Profil</em> unter <em>Öffentliche
-                Mitarbeiterliste</em>. Anfangs ist der Schalter aus, du stehst also nicht dort, bis du ihn
+                <p>Ob du selbst dort stehst, entscheidest du in deinem <em>Profil</em> unter
+                <em>Mitarbeiterliste</em>. Anfangs ist der Schalter aus, du stehst also nicht dort, bis du ihn
                 einschaltest; schaltest du ihn wieder aus, fehlst du sofort, mit Karte und Foto. Die Seite verrät
                 nicht, dass jemand fehlt. So wirkt die Liste vollständig, und ein Name, der draußen die Runde macht,
                 aber dort nicht steht, gilt schnell als erfunden.</p>
@@ -689,12 +703,12 @@ internal static class PersonnelChapter
                 Division</strong>. Ohne Führungsrang kündigt die Administration keine Führungskräfte, keine Admins und
                 keine eigenen Mitglieder, das bleibt bei der Führung. Wer mit dem Betroffenen in einer gemeldeten
                 Personalbeziehung steht, kündigt ihn nicht.</p>
-                <p>Was noch an ihm hängt, übergibt die Führung oder die Administration mit <em>Arbeit übergeben</em> oben in seiner
-                Personalakte an Nachfolger. Nach einer Kündigung öffnet sich das Fenster von selbst. Es listet alles
+                <p>Was noch an ihm hängt, übergibt die Führung oder die Administration mit <em>Arbeit übergeben</em>
+                in seiner Personalakte, auf dem Überblick oder unter <em>Mehr</em>, an Nachfolger. Nach einer Kündigung öffnet sich das Fenster von selbst. Es listet alles
                 Offene: seine Reminder und Aufgaben, die Vorgänge, Operationen, Taskforces, Fraktionen,
-                Personengruppen und Parteien, denen er zugeteilt ist, und die V-Personen, die er führt. Der
-                <strong>Nachfolger</strong> oben gilt für alle Zeilen; einzelne Zeilen stellst du auf jemand anderen
-                um oder wählst sie ab. Eine Leitung oder Taskforce-Rolle geht mit über, außer der Nachfolger hat
+                Personengruppen und Parteien, denen er zugeteilt ist, und die V-Personen, die er führt. Zuerst
+                wählst du den <strong>Nachfolger für alles</strong>. Im nächsten Schritt gibst du einzelne Einträge
+                jemand anderem oder wählst sie ab. Eine Leitung oder Taskforce-Rolle geht mit über, außer der Nachfolger hat
                 dort schon eine eigene.</p>
                 <p>Einzeln vergebene Freigaben (<strong>AAP</strong> und <strong>RAP</strong>) enden mit der Kündigung und
                 kommen auch nicht zurück, wenn sie zurückgenommen wird.</p>
@@ -702,8 +716,8 @@ internal static class PersonnelChapter
                 <strong>Finanzierungsanträge</strong> und <strong>Verpflegungsanforderungen</strong> werden zurückgezogen
                 oder abgelehnt, weil Auszahlung und Ausgabe an den Antragsteller gingen, und seine Teilnahme an künftigen <strong>Terminen</strong> wird gestrichen.
                 Einträge in Akten, die du selbst nicht öffnen darfst, zählt das Fenster nur mit und lässt sie, wie
-                sie sind. Abgewählte Zeilen erscheinen beim nächsten Öffnen wieder; mit <em>Später</em> schiebst du
-                die Übergabe auf. Jeder Nachfolger bekommt eine Meldung, was er übernommen hat.</p>
+                sie sind. Abgewählte Zeilen erscheinen beim nächsten Öffnen wieder; mit <em>Abbrechen</em> schiebst
+                du die Übergabe auf und startest sie später wieder in der Personalakte. Jeder Nachfolger bekommt eine Meldung, was er übernommen hat.</p>
                 <p>Die <strong>Dienstnummer</strong> eines Gekündigten ist sofort wieder frei. Wird die Kündigung
                 zurückgenommen und trägt die Nummer inzwischen jemand anderes, wählt der Zurückgekehrte eine neue.</p>
                 <p>Kommt jemand zurück, meldet er sich mit demselben Discord-Konto an und findet seine
@@ -714,9 +728,10 @@ internal static class PersonnelChapter
                 Steps:
                 [
                     new Step("PersonOff", "Kündigung eintragen",
-                        "In der Personalakte, mit Grund und Datum. Das Konto verliert sofort jeden Zugriff."),
+                        "In der Personalakte, mit Begründung. Das Konto verliert sofort jeden Zugriff."),
                     new Step("MoveDown", "Arbeit übergeben",
-                        "Das Fenster öffnet sich danach von selbst. Nachfolger oben wählen, einzelne Zeilen umstellen."),
+                        "Das Fenster öffnet sich danach von selbst. Nachfolger wählen, dann einzelne Einträge
+                        ändern."),
                     new Step("NotificationsActive", "Nachfolger informiert",
                         "Jeder Nachfolger bekommt eine Meldung mit dem, was er übernommen hat."),
                 ]),
