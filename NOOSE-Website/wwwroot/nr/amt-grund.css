@@ -56,6 +56,14 @@
 .dokument-html .ql-indent-6 { padding-left: 12em; }
 .dokument-html .ql-indent-7 { padding-left: 14em; }
 .dokument-html .ql-indent-8 { padding-left: 16em; }
+.dokument-html ul > li.ql-indent-1 { margin-left: 2em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-2 { margin-left: 4em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-3 { margin-left: 6em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-4 { margin-left: 8em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-5 { margin-left: 10em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-6 { margin-left: 12em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-7 { margin-left: 14em; padding-left: 0; }
+.dokument-html ul > li.ql-indent-8 { margin-left: 16em; padding-left: 0; }
 .dokument-html ul[data-checked] > li { list-style: none; }
 .dokument-html ul[data-checked] > li::before { display: inline-block; width: 1.2em; margin-left: -1.5em; margin-right: .3em; text-align: right; }
 .dokument-html ul[data-checked="false"] > li::before { content: '\2610'; }
