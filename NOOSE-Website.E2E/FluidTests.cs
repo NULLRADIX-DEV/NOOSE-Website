@@ -70,7 +70,7 @@ public sealed class FluidTests(E2EFixture fixture)
             var dialog = page.Locator(".mud-dialog:not(.noose-nachbild)");
             await dialog.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
 
-            await dialog.Locator(".mud-button-close").ClickAsync();
+            await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Schließen", Exact = true }).ClickAsync();
             await Assertions.Expect(dialog).ToHaveCountAsync(0, Settle);
 
             await page.WaitForTimeoutAsync(300);
