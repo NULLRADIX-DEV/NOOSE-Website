@@ -21,27 +21,27 @@ public static class NavCatalog
     public static readonly IReadOnlyList<NavEntry> Internal = new[]
     {
         new NavEntry("dashboard", "/dashboard", Icons.Material.Filled.SpaceDashboard, "Dashboard", NavSection.Primary, NavArea.Primary, NavLinkMatch.All,
-            Description: "Lagezentrum mit Kennzahlen und letzten Änderungen"),
+            Description: "Was jetzt wichtig ist, dazu Bestand, Gefährdung und Puls"),
         // the app bar field and Ctrl+K already lead here
         new NavEntry("suche", "/suche", Icons.Material.Filled.Search, "Globale Suche", NavSection.Primary, NavArea.Primary,
             Description: "Durchsucht alle Akten, Dokumente und Inhalte", InDrawer: false),
 
         // one overview per drawer group, opened by the group's name; the section only gates palette and favorites
         Hub(NavArea.Akten, NavSection.Akten, "Alle Aktenarten auf einen Blick"),
-        Hub(NavArea.Ermittlung, NavSection.Fahndung, "Ermittlungen, Einsätze, Fahndung und Befugnisse auf einen Blick"),
+        Hub(NavArea.Ermittlung, NavSection.Fahndung, "Ermittlungen, Einsätze, Fahndung und Asservate auf einen Blick"),
         Hub(NavArea.Analyse, NavSection.Analyse, "Graph, Hinweise, FIBI, Statistik und Nachweis auf einen Blick"),
         Hub(NavArea.Dienststelle, NavSection.Dienststelle, "Brett, Termine, Personal, Kasse und Dienstbetrieb auf einen Blick"),
         Hub(NavArea.Leitung, NavSection.VerwaltungFreigaben, "Freigaben, Bewerbungen, Agenten, Administration und Einstellungen auf einen Blick"),
 
         new NavEntry("personen", "/personen", Icons.Material.Filled.Badge, "Personen-Akten", NavSection.Akten, NavArea.Akten,
-            Description: "Zentrale Akte je Person — alles zu einer Person an einem Ort"),
+            Description: "Zentrale Akte je Person, alles zu ihr an einem Ort"),
         // bundled below
         new NavEntry("fraktionen", "/fraktionen", Icons.Material.Filled.Groups, "Fraktionen", NavSection.Akten, NavArea.Akten,
             Description: "Akten organisierter Gruppierungen mit Mitgliedern und Rängen", InDrawer: false),
         new NavEntry("personengruppen", "/personengruppen", Icons.Material.Filled.Diversity3, "Personengruppen", NavSection.Akten, NavArea.Akten,
             Description: "Lose Zusammenschlüsse ohne feste Fraktionsstruktur", InDrawer: false),
         new NavEntry("parteien", "/parteien", Icons.Material.Filled.AccountBalance, "Parteien", NavSection.Akten, NavArea.Akten,
-            Description: "Politische Parteien mit Mitgliedern und Ausrichtung", InDrawer: false),
+            Description: "Politische Parteien mit Mitgliedern und Zielen", InDrawer: false),
         // after "fraktionen" on purpose: ByRoute keeps the first of two equal routes, so the trail still says Fraktionen
         new NavEntry("organisationen", "/fraktionen", Icons.Material.Filled.Groups, "Organisationen", NavSection.Akten, NavArea.Akten,
             Description: "Fraktionen, Personengruppen und Parteien", Bundle: ["fraktionen", "personengruppen", "parteien"]),
@@ -59,7 +59,7 @@ public static class NavCatalog
         new NavEntry("taskforces", "/taskforces", Icons.Material.Filled.Groups2, "Taskforces", NavSection.VorgaengeEinsaetze, NavArea.Ermittlung,
             Description: "Einheit aus Agenten mit Auftrag und Genehmigung"),
         new NavEntry("fahndung", "/fahndung", Icons.Material.Filled.PersonSearch, "Fahndung & Überwachung", NavSection.Fahndung, NavArea.Ermittlung,
-            Description: "Gesuchte Personen, Observationen und Vernehmungen"),
+            Description: "Gesuchte, Ausschreibungen, Einsprüche, Observationen und Vernehmungen"),
         // key is not "hinweise": that one belongs to the algorithmic Ermittlungshinweise, and stored
         // favourites reference it
         new NavEntry("buergerhinweise", "/hinweise", Icons.Material.Filled.TipsAndUpdates, "Bürgerhinweise",
@@ -77,10 +77,10 @@ public static class NavCatalog
         new NavEntry("graph", "/graph", Icons.Material.Filled.Hub, "Beziehungsgraph", NavSection.Analyse, NavArea.Analyse,
             Description: "Verknüpfungen zwischen Akten als Netzdiagramm"),
         new NavEntry("hinweise", "/ermittlungshinweise", Icons.Material.Filled.Lightbulb, "Ermittlungshinweise", NavSection.Analyse, NavArea.Analyse,
-            Description: "Algorithmische Hinweise: mögliche Verbindungen, Konflikte, veraltete Einstufungen"),
+            Description: "Automatische Hinweise: mögliche Verbindungen, Konflikte, veraltete Einstufungen"),
         // key stays "ki": stored favourites and hidden-entry settings reference it
         new NavEntry("ki", "/ki-assistent", Icons.Material.Filled.SmartToy, "FIBI", NavSection.Analyse, NavArea.Analyse,
-            Description: "Fragen zur Aktenlage mit Zugriff auf die Aktendatenbank, plus Schreibhilfe"),
+            Description: "Fragen an FIBI zu den Akten, mit Quellen unter jeder Antwort"),
         new NavEntry("statistik", "/statistik", Icons.Material.Filled.QueryStats, "Statistik", NavSection.Analyse, NavArea.Analyse,
             Description: "Auswertungen, Kennzahlen und Lageberichte"),
         // key stays "chronik": stored favorites reference it, and LegacyRoutes aliases onto it
@@ -89,11 +89,11 @@ public static class NavCatalog
 
         // at the top beside the dashboard; its section keeps it from partners
         new NavEntry("meine-schicht", "/meine-schicht", Icons.Material.Filled.WorkHistory, "Meine Schicht", NavSection.MeinDienst, NavArea.Primary,
-            Description: "Was heute an dir hängt: Aufgaben, Reminder, Erwähnungen, Brett, Taskforces"),
+            Description: "Was heute an dir hängt: Aufgaben, Reminder, Bestätigungen, Erwähnungen, Taskforces"),
         new NavEntry("brett", "/brett", Icons.Material.Filled.Campaign, "Schwarzes Brett", NavSection.Dienststelle, NavArea.Dienststelle, BadgeKey: "acknowledgments",
-            Description: "Behördliche Ankündigungen, teils quittierungspflichtig", InDrawer: false),
+            Description: "Aushänge der Behörde, manche musst du bestätigen", InDrawer: false),
         new NavEntry("kalender", "/kalender", Icons.Material.Filled.CalendarMonth, "Kalender", NavSection.Dienststelle, NavArea.Dienststelle,
-            Description: "Termine der Behörde in der Monatsansicht", InDrawer: false),
+            Description: "Termine als Monat, Woche, Tag oder Liste", InDrawer: false),
         new NavEntry("besprechungen", "/besprechungen", Icons.Material.Filled.Groups, "Besprechungen", NavSection.Dienststelle, NavArea.Dienststelle,
             Description: "Dienstbesprechungen mit Tagesordnung und Protokoll", InDrawer: false),
         new NavEntry("praesentationen", "/praesentationen", Icons.Material.Filled.CoPresent, "Präsentationen", NavSection.Dienststelle, NavArea.Dienststelle,
@@ -102,7 +102,7 @@ public static class NavCatalog
             Description: "Schwarzes Brett, Kalender, Besprechungen und Präsentationen",
             Bundle: ["brett", "kalender", "besprechungen", "praesentationen"]),
         new NavEntry("aufgaben", "/aufgaben", Icons.Material.Filled.AssignmentTurnedIn, "Aufgaben-Board", NavSection.MeinDienst, NavArea.Dienststelle,
-            Description: "To-dos des Teams als Board — für alle Agenten sichtbar"),
+            Description: "Aufgaben in Spalten nach ihrem Stand"),
         new NavEntry("personal", "/personal", Icons.Material.Filled.People, "Personal", NavSection.Dienststelle, NavArea.Dienststelle,
             Description: "Agenten der Behörde mit Personalakte und Dienstgrad"),
         // sections of /personal now; the keys stay for favourites, shortcuts and the handbook
@@ -117,16 +117,16 @@ public static class NavCatalog
         new NavEntry("verpflegung", "/verpflegung", Icons.Material.Filled.Restaurant, "Verpflegung", NavSection.MeinDienst, NavArea.Dienststelle, BadgeKey: "food",
             Description: "Essen und Trinken anfordern und das eigene Wochenlimit einsehen"),
         new NavEntry("abmeldungen", "/abmeldungen", Icons.Material.Filled.EventBusy, "Abmeldungen", NavSection.MeinDienst, NavArea.Dienststelle,
-            Description: "Eigene Abwesenheiten melden und einsehen"),
+            Description: "Wer gerade fehlt, dazu die eigene Abwesenheit melden"),
         new NavEntry("aktivitaeten", "/aktivitaeten", Icons.Material.Filled.Bolt, "Aktivitäten (Archiv)", NavSection.MeinDienst, NavArea.Dienststelle,
-            Description: "Diensteinträge, die Agenten über sich selbst führen — für alle sichtbar", InDrawer: false, Retired: true),
+            Description: "Diensteinträge, die Agenten über sich selbst führen, für alle sichtbar", InDrawer: false, Retired: true),
         new NavEntry("tests", "/tests", Icons.Material.Filled.Quiz, "Interne Tests", NavSection.MeinDienst, NavArea.Dienststelle,
             Description: "Zugewiesene Tests ablegen; Administration Division und Führung vergeben und korrigieren"),
 
         new NavEntry("admin.freigaben", "/admin/freigaben", Icons.Material.Filled.HowToReg, "Freigaben", NavSection.VerwaltungFreigaben, NavArea.Leitung, BadgeKey: "shares",
             Description: "Posteingang für Anträge, Registrierungen und Freigaben", InDrawer: false),
         new NavEntry("bewerbungen", "/bewerbungen", Icons.Material.Filled.HowToReg, "Bewerbungen", NavSection.VerwaltungBewerbungen, NavArea.Leitung, BadgeKey: NavBadgeState.Applications,
-            Description: "Eingang, Sperren, Anschreiben-Vorlagen und Eignungstests", InDrawer: false),
+            Description: "Eingang, Korrektur, Sperren, Vorlagen und Tests", InDrawer: false),
         new NavEntry("eingang", "/admin/freigaben", Icons.Material.Filled.Inbox, "Eingang", NavSection.VerwaltungFreigaben, NavArea.Leitung,
             Description: "Freigaben, Bewerbungen und Tickets, die auf eine Entscheidung warten",
             Bundle: ["admin.freigaben", "bewerbungen", "tickets"]),
@@ -134,7 +134,7 @@ public static class NavCatalog
             Description: "Dienstgrad, Status und Rechte der Agenten setzen"),
         new NavEntry("tickets", "/tickets", Icons.Material.Filled.Forum, "Tickets",
             NavSection.VerwaltungFuehrung, NavArea.Leitung, BadgeKey: NavBadgeState.Tickets,
-            Description: "Bürger-Tickets und interne Tickets an einer Stelle: umschalten, beantworten, abschließen", InDrawer: false),
+            Description: "Tickets von Bürgern und aus dem Haus beantworten und abschließen", InDrawer: false),
         new NavEntry("schusswaffengebrauch", "/schusswaffengebrauch", Icons.Material.Filled.GpsFixed, "Schusswaffengebrauch",
             NavSection.VerwaltungFuehrung, NavArea.Leitung,
             Description: "Gemeldeter Schusswaffengebrauch aller Agenten, filterbar nach Agent, Abteilung und Zeitraum",
@@ -143,16 +143,16 @@ public static class NavCatalog
             NavSection.VerwaltungFuehrung, NavArea.Leitung,
             Description: "Offene Reminder zu allen Akten, die du sehen darfst: wer was liegen lässt, und umhängen"),
         new NavEntry("einstellungen", "/einstellungen", Icons.Material.Filled.SettingsApplications, "Einstellungen", NavSection.VerwaltungFuehrung, NavArea.Leitung,
-            Description: "System, Vorlagen, Tags, Score, Partner und Protokoll an einer Stelle"),
+            Description: "Website, Meldungen, Akten, Vorlagen, FIBI und öffentliche Seite einstellen"),
         new NavEntry("papierkorb", "/papierkorb", Icons.Material.Filled.Delete, "Papierkorb", NavSection.VerwaltungFuehrung, NavArea.Leitung,
-            Description: "Gelöschte Akten aller Typen wiederherstellen"),
+            Description: "Gelöschte Akten und Einträge wiederherstellen"),
 
         new NavEntry("profil", "/profil", Icons.Material.Filled.AccountCircle, "Mein Profil", NavSection.MeinDienst, NavArea.Ich,
-            Description: "Eigene Stammdaten, Codename und Kontaktangaben"),
+            Description: "Stammdaten, Benachrichtigungen, Textbausteine und Handy-App"),
         new NavEntry("benachrichtigungen", "/benachrichtigungen", Icons.Material.Filled.Notifications, "Benachrichtigungen", NavSection.MeinDienst, NavArea.Ich,
-            Description: "Alle eigenen Benachrichtigungen — filtern, blättern, wieder als ungelesen markieren"),
+            Description: "Deine Meldungen lesen und wieder als ungelesen markieren"),
         new NavEntry("watchlist", "/watchlist", Icons.Material.Filled.Star, "Beobachtete Akten", NavSection.MeinDienst, NavArea.Ich,
-            Description: "Akten, denen du folgst — mit Änderungshinweis"),
+            Description: "Akten, denen du folgst, und was sich darin geändert hat"),
         new NavEntry("wiedervorlagen", FollowupPlanRules.Route, Icons.Material.Filled.EventRepeat, "Meine Reminder", NavSection.MeinDienst, NavArea.Ich,
             Description: "Deine offenen Reminder nach Fälligkeit: verschieben und erledigen mit einem Klick"),
         // the same page, a different section: without an entry of their own an attached agent could only ever
@@ -164,7 +164,7 @@ public static class NavCatalog
         new NavEntry("handbuch", "/handbuch", Icons.Material.Filled.MenuBook, "Handbuch", NavSection.Wissen, NavArea.Hilfe,
             Description: "Anleitungen und Glossar: wie die Seite und die Abläufe funktionieren", Group: NavAreaCatalog.LookUp),
         new NavEntry("neuerungen", "/neuerungen", Icons.Material.Filled.NewReleases, "Neuerungen", NavSection.Wissen, NavArea.Hilfe,
-            Description: "Was sich auf dieser Seite geändert hat, nach Fassungen", Group: NavAreaCatalog.AboutTheApp),
+            Description: "Was sich auf dieser Seite geändert hat, Update für Update", Group: NavAreaCatalog.AboutTheApp),
         new NavEntry("gesetze", "/gesetze", Icons.Material.Filled.Gavel, "Gesetzbuch", NavSection.Wissen, NavArea.Hilfe,
             Description: "Paragrafen und Rechtsgrundlagen zum Nachschlagen", Group: NavAreaCatalog.LookUp),
         new NavEntry("dienstverordnung", "/dienstverordnung", Icons.Material.Filled.Gavel, "Dienstverordnung", NavSection.Wissen, NavArea.Hilfe,
