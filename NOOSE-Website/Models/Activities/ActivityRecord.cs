@@ -110,7 +110,7 @@ public static class ActivityRecord
             return (null, null);
         }
         var length = ListWording.SentenceLength(text);
-        // or the first line
+        // or line end
         var line = text.IndexOf('\n');
         if (line >= 0 && (length is 0 || line < length))
         {
