@@ -139,6 +139,32 @@ public sealed class BookPagesTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task A_missing_book_does_not_keep_the_way_back_waiting()
+    {
+        var page = await NewAsync(phone: false);
+        try
+        {
+            await page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.NoPreference });
+            await RecordLinks.OpenAsync(page, "/gesetze");
+            var book = page.Locator($"#inhalt ul.regal[data-da] a[data-buch='{Book}']");
+            await Assertions.Expect(book).ToBeVisibleAsync(Seen);
+            await page.EvaluateAsync("() => document.querySelector('.hinweise')?.style.setProperty('display', 'none')");
+            await book.EvaluateAsync("a => a.setAttribute('href', '/gesetze/buch/Keins')");
+
+            await book.ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
+            var back = page.Locator("#inhalt .kapitel a.knopf");
+            await Assertions.Expect(back).ToHaveTextAsync("Zum Regal", Said);
+            await back.ClickAsync(new LocatorClickOptions { Timeout = 2_000 });
+
+            await RecordLinks.AddressAsync(page, u => Path(u) == "/gesetze", 2_000);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task No_line_moves_up_or_down_while_a_page_turns()
     {
         var page = await NewAsync(phone: false);

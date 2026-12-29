@@ -593,7 +593,12 @@ export function library({ root, main, calm, phone }) {
         const nextBook = main.querySelector('.buch');
         if (!nextBox && !nextBook) {
             book.read(null);
-            if (flight?.out) return true;
+            if (flight?.out) {
+                // still loading
+                if (!main.querySelector('.kapitel') || main.querySelector('.kapitel[aria-busy="true"]')) return true;
+                drop(flight.body);
+                flight = null;
+            }
             return leave();
         }
         if (!canvas && !begin()) {
