@@ -2300,6 +2300,7 @@ html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
 :where(.nr) .kuerzel { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: baseline; gap: 0.625rem 1rem; margin: 1.25rem 0 0; }
 :where(.nr) .kuerzel dd { color: var(--near); }
 :where(.nr) .kuerzel.zwei { grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem minmax(0, 1fr); }
+@media (max-width: 599.98px) { :where(.nr) .kuerzel.zwei { grid-template-columns: 2.25rem minmax(0, 1fr); } }
 /* find one thing */
 :where(.nr) .fundliste { height: 16.5rem; margin-top: 0.5rem; overflow-y: auto; scrollbar-width: thin; }
 :where(.nr) .fundliste > li.muted { padding: 0.75rem 0; }
