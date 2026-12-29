@@ -27,8 +27,8 @@ else
     @if (_canWrite)
     {
         <label class="zeig" for="person-suche">Person suchen</label>
-        <input class="feld" id="person-suche" type="search" autocomplete="off" value="@_search"
-               @oninput="e => _search = e.Value as string ?? string.Empty" @onkeyup="OnKey" />
+        <input class="feld" id="person-suche" type="search" autocomplete="off" @bind:get="_search" @bind:set="v => _search = v ?? string.Empty"
+               @bind:event="oninput" @onkeyup="OnKey" />
         <div class="taten">
             <button class="knopf zwei" type="button" @onclick="SearchAsync">Suchen</button>
         </div>

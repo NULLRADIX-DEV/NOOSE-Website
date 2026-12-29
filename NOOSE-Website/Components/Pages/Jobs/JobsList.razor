@@ -13,7 +13,7 @@
     <PageBar Title="Was ist zu tun?">
         <label class="visually-hidden" for="aufgaben-suche">Aufgaben suchen</label>
         <input class="feld" id="aufgaben-suche" type="search" autocomplete="off" placeholder="Titel, Aktenzeichen oder Agent"
-               value="@_search" @oninput="e => SearchModified(e.Value as string)" />
+               @bind:get="_search" @bind:set="SearchModified" @bind:event="oninput" />
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <a class="knopf" href="/aufgaben/neu">Aufgabe anlegen</a>
         </AuthorizeView>

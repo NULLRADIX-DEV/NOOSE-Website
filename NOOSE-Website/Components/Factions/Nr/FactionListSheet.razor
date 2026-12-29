@@ -7,7 +7,7 @@
         var row = _rows[index];
         <div class="reihe" @key="row">
             <input class="feld" autocomplete="off" maxlength="200" aria-label="@($"{Noun} {index + 1}")" placeholder="@Noun"
-                   value="@row.Name" @oninput="e => row.Name = e.Value as string ?? string.Empty" />
+                   @bind:get="row.Name" @bind:set="v => row.Name = v ?? string.Empty" @bind:event="oninput" />
             @if (Ordered)
             {
                 <button type="button" class="leise" disabled="@(index == 0)" aria-label="@($"{row.Name} nach oben")" @onclick="() => Move(index, -1)">Nach oben</button>
@@ -16,7 +16,7 @@
             else
             {
                 <input class="feld" autocomplete="off" maxlength="100" aria-label="@($"Menge {index + 1}")" placeholder="Menge (optional)"
-                       value="@row.Extra" @oninput="e => row.Extra = e.Value as string" />
+                       @bind:get="row.Extra" @bind:set="v => row.Extra = v" @bind:event="oninput" />
             }
             <button type="button" class="leise" aria-label="@($"{Noun} entfernen")" @onclick="() => _rows.Remove(row)">Entfernen</button>
         </div>

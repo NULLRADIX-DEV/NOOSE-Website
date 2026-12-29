@@ -7,11 +7,11 @@
                      ToStringFunc="@(l => l is null ? string.Empty : $"{l.Paragraph} {l.LawBook}: {l.Title}")"
                      Variant="Variant.Outlined" Clearable="true" ResetValueOnEmptyText="true" form="kein" />
     <label class="zeig" for="t-paragraf">Paragraf</label>
-    <input class="feld" id="t-paragraf" autocomplete="off" maxlength="64" value="@_paragraph" @oninput="e => Set(ref _paragraph, e)" />
+    <input class="feld" id="t-paragraf" autocomplete="off" maxlength="64" @bind:get="_paragraph" @bind:set="v => Set(ref _paragraph, v)" @bind:event="oninput" />
     <label class="zeig" for="t-buch">Gesetzbuch</label>
-    <input class="feld" id="t-buch" autocomplete="off" maxlength="128" value="@_book" @oninput="e => Set(ref _book, e)" />
+    <input class="feld" id="t-buch" autocomplete="off" maxlength="128" @bind:get="_book" @bind:set="v => Set(ref _book, v)" @bind:event="oninput" />
     <label class="zeig" for="t-text">Beschreibung</label>
-    <input class="feld" id="t-text" autocomplete="off" maxlength="500" value="@_description" @oninput="e => Set(ref _description, e)" />
+    <input class="feld" id="t-text" autocomplete="off" maxlength="500" @bind:get="_description" @bind:set="v => Set(ref _description, v)" @bind:event="oninput" />
     <ChoiceChips Label="Geprüft" Choices="Checks" Value="@_check.ToString()" ValueChanged="PickCheck" />
 </FormSheet>
 
@@ -39,9 +39,9 @@
         }
     }
 
-    private void Set(ref string field, ChangeEventArgs e)
+    private void Set(ref string field, string? value)
     {
-        field = e.Value as string ?? string.Empty;
+        field = value ?? string.Empty;
         _dirty = true;
     }
 

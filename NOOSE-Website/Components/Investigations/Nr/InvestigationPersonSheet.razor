@@ -7,9 +7,9 @@
                            HelperText="Übernimmt den Namen. Nötig, damit eine Anordnung gegen diese Person beantragt werden kann." />
     }
     <label class="zeig" for="e-name">Name</label>
-    <input class="feld" id="e-name" autocomplete="off" maxlength="200" value="@_name" @oninput="e => Set(ref _name, e)" />
+    <input class="feld" id="e-name" autocomplete="off" maxlength="200" @bind:get="_name" @bind:set="v => Set(ref _name, v)" @bind:event="oninput" />
     <label class="zeig" for="e-telefon">Telefon</label>
-    <input class="feld" id="e-telefon" autocomplete="off" maxlength="64" value="@_phone" @oninput="e => Set(ref _phone, e)" />
+    <input class="feld" id="e-telefon" autocomplete="off" maxlength="64" @bind:get="_phone" @bind:set="v => Set(ref _phone, v)" @bind:event="oninput" />
     <MudAutocomplete T="string" Value="_role" ValueChanged="PickRole" Label="Rolle" SearchFunc="Roles" CoerceText="true" CoerceValue="true"
                      Variant="Variant.Outlined" MaxLength="100" />
     <ChoiceChips Label="Status" Choices="Statuses" Value="@_status.ToString()" ValueChanged="PickStatus" />
@@ -52,9 +52,9 @@
         _person = p.PersonId is null ? null : new QuickHit("Person", p.PersonId, p.Name, p.PersonCaseNumber ?? string.Empty);
     }
 
-    private void Set(ref string field, ChangeEventArgs e)
+    private void Set(ref string field, string? value)
     {
-        field = e.Value as string ?? string.Empty;
+        field = value ?? string.Empty;
         _dirty = true;
     }
 

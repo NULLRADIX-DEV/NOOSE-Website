@@ -1,7 +1,7 @@
 @* End date of a partner release: quick presets or a day of your own; the value is a UTC instant, null = unlimited. *@
 <div class="frist">
     <label class="zeig" for="@_id">@Label</label>
-    <select class="feld" id="@_id" disabled="@Disabled" value="@_preset" @onchange="PickAsync">
+    <select class="feld" id="@_id" disabled="@Disabled" @bind:get="_preset" @bind:set="OnPresetAsync">
         @foreach (var d in Options)
         {
             <option value="@d">@Name(d)</option>
@@ -65,9 +65,6 @@
         PartnerShareDuration.Custom => "Bis zu einem Datum",
         _ => "Unbegrenzt",
     };
-
-    private Task PickAsync(ChangeEventArgs e)
-        => Enum.TryParse<PartnerShareDuration>(e.Value as string, out var preset) ? OnPresetAsync(preset) : Task.CompletedTask;
 
     private async Task OnPresetAsync(PartnerShareDuration preset)
     {

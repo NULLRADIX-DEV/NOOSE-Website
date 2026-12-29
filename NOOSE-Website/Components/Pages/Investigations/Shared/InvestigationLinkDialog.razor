@@ -32,7 +32,7 @@
 
     <label class="zeig" for="k-wort">Bezeichnung (optional)</label>
     <input class="feld" id="k-wort" autocomplete="off" maxlength="@InvestigationLinkService.LabelMaxLength"
-           placeholder="z. B. Hauptverdächtiger, Tatort, Vorermittlung" value="@_label" @oninput="e => _label = e.Value as string" />
+           placeholder="z. B. Hauptverdächtiger, Tatort, Vorermittlung" @bind:get="_label" @bind:set="v => _label = v" @bind:event="oninput" />
     @if (_missing)
     {
         <p class="muted" role="alert">Wähle zuerst, was verknüpft werden soll.</p>

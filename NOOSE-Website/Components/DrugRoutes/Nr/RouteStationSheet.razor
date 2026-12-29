@@ -4,10 +4,10 @@
            Save="SaveAsync" Dirty="@_dirty">
     <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKind" />
     <label class="zeig" for="s-ort">Ort</label>
-    <input class="feld" id="s-ort" autocomplete="off" maxlength="200" value="@_location" @oninput="LocationTyped" />
+    <input class="feld" id="s-ort" autocomplete="off" maxlength="200" @bind:get="_location" @bind:set="LocationTyped" @bind:event="oninput" />
     <p class="muted">Wo die Station liegt, z. B. Straße, Gebäude oder Gebiet.</p>
     <label class="zeig" for="s-text">Beschreibung (optional)</label>
-    <textarea class="feld kurz" id="s-text" rows="2" maxlength="4000" value="@_description" @oninput="DescriptionTyped"></textarea>
+    <textarea class="feld kurz" id="s-text" rows="2" maxlength="4000" @bind:get="_description" @bind:set="DescriptionTyped" @bind:event="oninput"></textarea>
     @if (_error is not null)
     {
         <p class="muted" role="alert">@_error</p>
@@ -47,15 +47,15 @@
         _dirty = true;
     }
 
-    private void LocationTyped(ChangeEventArgs e)
+    private void LocationTyped(string? value)
     {
-        _location = e.Value as string ?? string.Empty;
+        _location = value ?? string.Empty;
         _dirty = true;
     }
 
-    private void DescriptionTyped(ChangeEventArgs e)
+    private void DescriptionTyped(string? value)
     {
-        _description = e.Value as string ?? string.Empty;
+        _description = value ?? string.Empty;
         _dirty = true;
     }
 

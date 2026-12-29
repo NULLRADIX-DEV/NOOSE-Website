@@ -14,7 +14,7 @@
         @if (_mode == NewMode)
         {
             <label class="zeig" for="p-neu">Name der neuen Person</label>
-            <input class="feld" id="p-neu" autocomplete="off" maxlength="200" value="@_newName" @oninput="NameTyped" />
+            <input class="feld" id="p-neu" autocomplete="off" maxlength="200" @bind:get="_newName" @bind:set="NameTyped" @bind:event="oninput" />
             <p class="muted">Es wird automatisch eine neue Akte angelegt.</p>
         }
         else
@@ -25,8 +25,8 @@
         }
     }
     <label class="zeig" for="p-rolle">Rolle (optional)</label>
-    <input class="feld" id="p-rolle" autocomplete="off" maxlength="100" placeholder="z. B. Fahrer, Verkäufer, Chemiker" value="@_role"
-           @oninput="RoleTyped" />
+    <input class="feld" id="p-rolle" autocomplete="off" maxlength="100" placeholder="z. B. Fahrer, Verkäufer, Chemiker" @bind:get="_role" @bind:set="RoleTyped"
+           @bind:event="oninput" />
     @if (_error is not null)
     {
         <p class="muted" role="alert">@_error</p>
@@ -75,15 +75,15 @@
         _dirty = true;
     }
 
-    private void NameTyped(ChangeEventArgs e)
+    private void NameTyped(string? value)
     {
-        _newName = e.Value as string ?? string.Empty;
+        _newName = value ?? string.Empty;
         _dirty = true;
     }
 
-    private void RoleTyped(ChangeEventArgs e)
+    private void RoleTyped(string? value)
     {
-        _role = e.Value as string ?? string.Empty;
+        _role = value ?? string.Empty;
         _dirty = true;
     }
 

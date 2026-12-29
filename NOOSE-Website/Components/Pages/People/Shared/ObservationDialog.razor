@@ -21,7 +21,7 @@
         <p class="muted" role="alert">@_error</p>
     }
     <label class="zeig" for="o-ort">Ort</label>
-    <input class="feld" id="o-ort" autocomplete="off" value="@_input.Location" @oninput="e => _input.Location = e.Value as string" />
+    <input class="feld" id="o-ort" autocomplete="off" @bind:get="_input.Location" @bind:set="v => _input.Location = v" @bind:event="oninput" />
     @* an observation has no secrecy flag of its own, so a pasted picture hangs on the person akte *@
     <MentionInput Text="@(_input.Sighting ?? string.Empty)" TextChanged="@(v => _input.Sighting = v)"
                   Label="Beobachtung" Lines="3" HelperText="@MentionInput.Hint"

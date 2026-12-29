@@ -5,7 +5,7 @@
     <div class="zeit">
         <button type="button" class="leise" @onclick="Toggle">@(_playing is null ? "Abspielen" : "Anhalten")</button>
         <output>@Label</output>
-        <input class="regler" type="range" min="0" max="@Last" value="@_at" aria-label="Zeitpunkt" aria-valuetext="@Label" @oninput="MoveAsync" />
+        <input class="regler" type="range" min="0" max="@Last" @bind:get="_at" @bind:set="MoveAsync" aria-label="Zeitpunkt" aria-valuetext="@Label" @bind:event="oninput" />
         <button type="button" class="leise" @onclick="OnClose">Schließen</button>
     </div>
 </aside>
@@ -28,10 +28,10 @@
 
     private string Label => Until is { } until ? $"bis {MonthWords.Moment(until)[..10]}" : "Bis heute";
 
-    private Task MoveAsync(ChangeEventArgs e)
+    private Task MoveAsync(int at)
     {
         Stop();
-        _at = int.TryParse(e.Value as string, out var at) ? Math.Clamp(at, 0, Last) : _at;
+        _at = Math.Clamp(at, 0, Last);
         return UntilChanged.InvokeAsync(Until);
     }
 

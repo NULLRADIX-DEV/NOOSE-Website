@@ -27,7 +27,7 @@
     @if (topic.Lines.Count > GlassPaging.PageSize)
     {
         <label class="visually-hidden" for="g-suche">Agent suchen</label>
-        <input class="feld" id="g-suche" type="search" autocomplete="off" placeholder="Codename" value="@_search" @oninput="Search" />
+        <input class="feld" id="g-suche" type="search" autocomplete="off" placeholder="Codename" @bind:get="_search" @bind:set="Search" @bind:event="oninput" />
     }
     @if (lines.Count > 0)
     {
@@ -75,7 +75,7 @@
 
     protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
 
-    private void Search(ChangeEventArgs args) => (_search, _page) = (args.Value as string, 0);
+    private void Search(string? value) => (_search, _page) = (value, 0);
 
     private RenderFragment Menu(GlassLine line) => __builder =>
     {

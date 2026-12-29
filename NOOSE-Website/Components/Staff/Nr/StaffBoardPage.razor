@@ -11,7 +11,7 @@
     <PageBar Title="Wer gehört dazu?">
         <label class="visually-hidden" for="personal-suche">Agenten suchen</label>
         <input class="feld" id="personal-suche" type="search" autocomplete="off" placeholder="@SearchWords"
-               value="@_search" @oninput="e => _search = e.Value as string" />
+               @bind:get="_search" @bind:set="v => _search = v" @bind:event="oninput" />
         <button class="leise" type="button" @onclick="OnList">Als Liste zeigen</button>
     </PageBar>
     <p class="stand" role="status">@StaffRows.Sentence(Shown.Count, _house.Count, _house.Count(DepartmentRules.IsPending))</p>

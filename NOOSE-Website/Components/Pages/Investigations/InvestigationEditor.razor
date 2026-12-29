@@ -32,7 +32,7 @@ else
                  Lead="@(IsEdit ? null : $"Wer die {KindName} anlegt, leitet sie und trägt danach die Beteiligten ein.")" Scene="Picture">
         <FieldRow Index="0" Scene="Picture" Label="Titel" For="f-name" Error="@_titleProblem">
             <input @ref="_titleField" class="feld" id="f-name" autocomplete="off" maxlength="200" placeholder="z. B. Schusswaffeneinsatz Carter"
-                   value="@_input.Title" @oninput="e => Set(c => c with { Title = Text(e) })" />
+                   @bind:get="_input.Title" @bind:set="v => Set(c => c with { Title = v ?? string.Empty })" @bind:event="oninput" />
         </FieldRow>
         <FieldRow Index="1" Scene="Picture" Label="Taskforce" For="f-taskforce">
             <select class="feld" id="f-taskforce" disabled="@(IsEdit && !_user.IsLeadership())" value="@(_input.TaskforceId ?? NoTaskforce)"
@@ -58,12 +58,12 @@ else
                          ValueChanged="v => Set(c => c with { Status = Enum.Parse<InvestigationStatus>(v) })" />
         </FieldRow>
         <FieldRow Index="4" Scene="Picture" Label="Az. SID" For="f-sid">
-            <input class="feld" id="f-sid" autocomplete="off" maxlength="64" placeholder="IR-9-2026-001" value="@_input.SidCaseNumber"
-                   @oninput="e => Set(c => c with { SidCaseNumber = Text(e) })" />
+            <input class="feld" id="f-sid" autocomplete="off" maxlength="64" placeholder="IR-9-2026-001" @bind:get="_input.SidCaseNumber" @bind:set="v => Set(c => c with { SidCaseNumber = v ?? string.Empty })"
+                   @bind:event="oninput" />
         </FieldRow>
         <FieldRow Index="5" Scene="Picture" Label="Az. 5Net" For="f-5net">
-            <input class="feld" id="f-5net" autocomplete="off" maxlength="64" placeholder="DOC-12345" value="@_input.FiveNetCaseNumber"
-                   @oninput="e => Set(c => c with { FiveNetCaseNumber = Text(e) })" />
+            <input class="feld" id="f-5net" autocomplete="off" maxlength="64" placeholder="DOC-12345" @bind:get="_input.FiveNetCaseNumber" @bind:set="v => Set(c => c with { FiveNetCaseNumber = v ?? string.Empty })"
+                   @bind:event="oninput" />
         </FieldRow>
         <FieldRow Index="6" Scene="Picture" Label="Eröffnet am" For="f-opened">
             <WhenInput Id="f-opened" Value="@_input.Opened.ToString(DateField, CultureInfo.InvariantCulture)"
@@ -225,7 +225,6 @@ else
         }
     }
 
-    private static string Text(ChangeEventArgs e) => e.Value as string ?? string.Empty;
 
     private static string? Picked(ChangeEventArgs e) => e.Value as string is { } id && id != NoTaskforce ? id : null;
 

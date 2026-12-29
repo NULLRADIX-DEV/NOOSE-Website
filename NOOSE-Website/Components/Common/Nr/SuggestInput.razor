@@ -8,8 +8,8 @@
 }
 else
 {
-    <input @ref="_input" class="feld" id="@Id" autocomplete="off" aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@Value"
-           @oninput="e => ValueChanged.InvokeAsync(e.Value as string ?? string.Empty)" />
+    <input @ref="_input" class="feld" id="@Id" autocomplete="off" aria-label="@Label" placeholder="@(Placeholder ?? Label)" @bind:get="Value" @bind:set="v => ValueChanged.InvokeAsync(v ?? string.Empty)"
+           @bind:event="oninput" />
 }
 
 @code {

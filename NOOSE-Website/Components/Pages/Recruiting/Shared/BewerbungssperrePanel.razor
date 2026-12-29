@@ -13,7 +13,7 @@ else if (_info is null)
     @if (_canWrite)
     {
         <label class="zeig" for="sperre-grund">Grund (optional)</label>
-        <input class="feld" id="sperre-grund" autocomplete="off" value="@_reason" @oninput="e => _reason = e.Value as string" />
+        <input class="feld" id="sperre-grund" autocomplete="off" @bind:get="_reason" @bind:set="v => _reason = v" @bind:event="oninput" />
         <div class="taten">
             <button class="knopf zwei" type="button" disabled="@_busy" @onclick="Blacklist">Auf Blacklist setzen</button>
         </div>

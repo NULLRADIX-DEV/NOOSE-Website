@@ -49,7 +49,7 @@
                 else
                 {
                     <textarea class="feld" disabled="@Disabled" placeholder="@(Formal ? "Ihre Antwort" : "Deine Antwort")" aria-labelledby="@($"{Anchor(ContainerId, at)}-text")"
-                              value="@Paper.Written(q)" @oninput="e => WriteAsync(at, e)"></textarea>
+                              @bind:event="oninput" @bind:get="@Paper.Written(q)" @bind:set="v => WriteAsync(at, v)"></textarea>
                 }
             </section>
         }
@@ -84,10 +84,10 @@
     }
 
     // the page around only counts, so not every letter draws it again
-    private Task WriteAsync(int at, ChangeEventArgs e)
+    private Task WriteAsync(int at, string? text)
     {
         var before = Paper.IsAnswered(at);
-        Paper.Write(Paper.Questions[at], e.Value as string);
+        Paper.Write(Paper.Questions[at], text);
         return Paper.IsAnswered(at) == before ? Task.CompletedTask : Changed.InvokeAsync();
     }
 

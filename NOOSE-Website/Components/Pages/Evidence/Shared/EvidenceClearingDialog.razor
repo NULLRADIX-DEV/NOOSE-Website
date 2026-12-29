@@ -23,8 +23,8 @@
                     <p class="lead">In „@EvidenceCategories.Label(_missingCategory)“ liegt nichts, es ist nichts vorausgewählt.</p>
                 }
                 <label class="zeig" for="raeumen-filter">Gegenstand filtern</label>
-                <input class="feld" id="raeumen-filter" type="search" autocomplete="off" disabled="@_busy" value="@_filter"
-                       @oninput="e => FilterChanged(e.Value as string)" />
+                <input class="feld" id="raeumen-filter" type="search" autocomplete="off" disabled="@_busy" @bind:get="_filter" @bind:set="FilterChanged"
+                       @bind:event="oninput" />
                 <p class="weiter">
                     <button class="leise" type="button" disabled="@_busy" @onclick="SelectAllVisible">Alle anhaken</button>
                     <button class="leise" type="button" disabled="@_busy" @onclick="SelectNoneVisible">Keine</button>

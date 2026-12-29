@@ -14,19 +14,19 @@
         }
     </select>
     <label class="zeig" for="v-name">Name</label>
-    <input class="feld" id="v-name" autocomplete="off" maxlength="200" value="@_name" @oninput="e => Set(ref _name, e)" />
+    <input class="feld" id="v-name" autocomplete="off" maxlength="200" @bind:get="_name" @bind:set="v => Set(ref _name, v)" @bind:event="oninput" />
     <label class="zeig" for="v-rolle">Rolle</label>
-    <input class="feld" id="v-rolle" autocomplete="off" maxlength="100" value="@_role" @oninput="e => Set(ref _role, e)" />
+    <input class="feld" id="v-rolle" autocomplete="off" maxlength="100" @bind:get="_role" @bind:set="v => Set(ref _role, v)" @bind:event="oninput" />
     <label class="zeig" for="v-ladung">Vorladung</label>
-    <input class="feld" id="v-ladung" autocomplete="off" maxlength="300" value="@_summons" @oninput="e => Set(ref _summons, e)" />
+    <input class="feld" id="v-ladung" autocomplete="off" maxlength="300" @bind:get="_summons" @bind:set="v => Set(ref _summons, v)" @bind:event="oninput" />
     <label class="zeig" for="v-datum">Wann?</label>
-    <WhenInput Id="v-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
+    <WhenInput Id="v-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, v)" />
     @if (_choices.Count > 0)
     {
         <ChoiceChips Label="Vernehmende Beamte" Multiple="true" Choices="_choices" Values="_officers" Toggled="ToggleOfficer" />
     }
     <label class="zeig" for="v-staatsanwalt">Staatsanwalt anwesend</label>
-    <select class="feld" id="v-staatsanwalt" value="@_prosecutor" @onchange="e => Set(ref _prosecutor, e)">
+    <select class="feld" id="v-staatsanwalt" value="@_prosecutor" @onchange="e => Set(ref _prosecutor, e.Value as string)">
         <option value="">Keiner</option>
         @foreach (var name in _prosecutors)
         {
@@ -34,7 +34,7 @@
         }
     </select>
     <label class="zeig" for="v-verweis">Verweis auf ein Protokoll (z. B. Dokumentnummer aus 5Net)</label>
-    <input class="feld" id="v-verweis" autocomplete="off" maxlength="500" value="@_reference" @oninput="e => Set(ref _reference, e)" />
+    <input class="feld" id="v-verweis" autocomplete="off" maxlength="500" @bind:get="_reference" @bind:set="v => Set(ref _reference, v)" @bind:event="oninput" />
     <SwitchRow Label="Verwertbar" Value="_usable" ValueChanged="SetUsable" />
     <MentionInput Text="@_summary" TextChanged="SummaryTyped" Label="Zusammenfassung" Lines="3"
                   MaxLength="@InvestigationService.SummaryMaxLength" HelperText="@MentionInput.Hint"
@@ -55,13 +55,13 @@
             <span class="ziffer" aria-hidden="true">@number</span>
             <div class="stimme fragt">
                 <label class="wer" for="@($"v-frage-{number}")">Frage @number</label>
-                <textarea class="feld kurz" id="@($"v-frage-{number}")" rows="2" maxlength="2000" value="@qa.Question" @ref="qa.Field"
-                          @oninput="e => SetQuestion(qa, e)"></textarea>
+                <textarea class="feld kurz" id="@($"v-frage-{number}")" rows="2" maxlength="2000" @bind:get="qa.Question" @bind:set="v => SetQuestion(qa, v)" @ref="qa.Field"
+                          @bind:event="oninput"></textarea>
             </div>
             <div class="stimme sagt">
                 <label class="wer" for="@($"v-antwort-{number}")">@(string.IsNullOrWhiteSpace(_name) ? $"Antwort {number}" : $"Antwort {number}, {_name}")</label>
-                <textarea class="feld kurz" id="@($"v-antwort-{number}")" rows="2" maxlength="4000" value="@qa.Answer"
-                          @oninput="e => SetAnswer(qa, e)"></textarea>
+                <textarea class="feld kurz" id="@($"v-antwort-{number}")" rows="2" maxlength="4000" @bind:get="qa.Answer" @bind:set="v => SetAnswer(qa, v)"
+                          @bind:event="oninput"></textarea>
                 <button class="leise" type="button" @onclick="() => RemoveQuestion(qa)">Frage @number entfernen</button>
             </div>
         </li>
@@ -135,15 +135,15 @@
             .ToList();
     }
 
-    private void Set(ref string field, ChangeEventArgs e)
+    private void Set(ref string field, string? value)
     {
-        field = e.Value as string ?? string.Empty;
+        field = value ?? string.Empty;
         _dirty = true;
     }
 
     private void PickPerson(ChangeEventArgs e)
     {
-        Set(ref _personRef, e);
+        Set(ref _personRef, e.Value as string);
         if (Detail.People.FirstOrDefault(p => p.Id == _personRef) is { } p)
         {
             _name = p.Name;
@@ -176,15 +176,15 @@
         _dirty = true;
     }
 
-    private void SetQuestion(Qa qa, ChangeEventArgs e)
+    private void SetQuestion(Qa qa, string? value)
     {
-        qa.Question = e.Value as string ?? string.Empty;
+        qa.Question = value ?? string.Empty;
         _dirty = true;
     }
 
-    private void SetAnswer(Qa qa, ChangeEventArgs e)
+    private void SetAnswer(Qa qa, string? value)
     {
-        qa.Answer = e.Value as string ?? string.Empty;
+        qa.Answer = value ?? string.Empty;
         _dirty = true;
     }
 

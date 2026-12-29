@@ -74,8 +74,8 @@
                     @if (_form.Origin == EvidenceOrigin.Vehicle)
                     {
                         <label class="zeig" for="bp-kennzeichen">Kennzeichen</label>
-                        <input class="feld" id="bp-kennzeichen" autocomplete="off" maxlength="32" disabled="@_busy" value="@_form.LicensePlate"
-                               @oninput="e => PlateChangedAsync(e.Value as string)" />
+                        <input class="feld" id="bp-kennzeichen" autocomplete="off" maxlength="32" disabled="@_busy" @bind:get="_form.LicensePlate" @bind:set="PlateChangedAsync"
+                               @bind:event="oninput" />
                         <label class="zeig" for="bp-fahrzeug">Bezeichnung des Fahrzeugs</label>
                         <input class="feld" id="bp-fahrzeug" autocomplete="off" maxlength="200" disabled="@_busy" @bind="_form.VehicleName" @bind:event="oninput" />
                         <p class="muted">Kennzeichen oder Bezeichnung, eins davon reicht.</p>
@@ -104,8 +104,8 @@
                         @if (_form.FreeName)
                         {
                             <label class="zeig" for="bp-name">Name</label>
-                            <input class="feld" id="bp-name" autocomplete="off" maxlength="200" disabled="@_busy" value="@_form.PersonName"
-                                   @oninput="e => PersonNameChangedAsync(e.Value as string)" />
+                            <input class="feld" id="bp-name" autocomplete="off" maxlength="200" disabled="@_busy" @bind:get="_form.PersonName" @bind:set="PersonNameChangedAsync"
+                                   @bind:event="oninput" />
                         }
                         else
                         {

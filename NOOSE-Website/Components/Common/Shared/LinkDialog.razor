@@ -64,7 +64,7 @@
     else
     {
         <label class="zeig" for="verknuepfen-suche">Name, Aktenzeichen oder Stichwort</label>
-        <input class="feld" id="verknuepfen-suche" type="search" autocomplete="off" value="@_text" @oninput="TypeAsync" />
+        <input class="feld" id="verknuepfen-suche" type="search" autocomplete="off" @bind="_text" @bind:event="oninput" @bind:after="TypeAsync" />
         <ul class="fundliste" aria-label="Gefunden" aria-live="polite">
             @if (_hits is null)
             {
@@ -282,9 +282,8 @@
         return TypeSwitchedAsync();
     }
 
-    private async Task TypeAsync(ChangeEventArgs e)
+    private async Task TypeAsync()
     {
-        _text = e.Value as string ?? string.Empty;
         var token = _search.Begin();
         if (await _search.WaitAsync(token))
         {

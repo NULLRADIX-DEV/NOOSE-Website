@@ -53,8 +53,8 @@
     private RenderFragment Tools(InvestigationTaskView task) => __builder =>
     {
         <div>
-            <input type="checkbox" class="schalter" role="switch" aria-label="@($"Erledigt: {task.Text}")" checked="@task.Done"
-                   disabled="@(!MayEdit)" @onchange="e => SetDoneAsync(task, e.Value is true)" />
+            <input type="checkbox" class="schalter" role="switch" aria-label="@($"Erledigt: {task.Text}")" @bind:get="task.Done" @bind:set="done => SetDoneAsync(task, done)"
+                   disabled="@(!MayEdit)" />
             @if (MayEdit || Detail.Access.MayManage)
             {
                 <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationTask)" ItemId="@task.Id" Name="@task.Text"

@@ -58,7 +58,7 @@ else
                 {
                     <div class="testwahl">
                         <input class="feld" id="q" type="search" autocomplete="off" aria-label="Suche in Fragen und Antworten" placeholder="Suche in Fragen und Antworten"
-                               value="@_search" @oninput="Typed" />
+                               @bind:get="_search" @bind:set="Typed" @bind:event="oninput" />
                         <select class="feld" id="art" aria-label="Art" @onchange="PickKind">
                             @foreach (var (key, label) in Kinds)
                             {
@@ -242,9 +242,9 @@ else
         _size = ApplicationProcess.PoolStep;
     }
 
-    private void Typed(ChangeEventArgs e)
+    private void Typed(string? value)
     {
-        _search = e.Value as string ?? string.Empty;
+        _search = value ?? string.Empty;
         Reset();
     }
 

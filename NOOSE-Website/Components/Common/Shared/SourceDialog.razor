@@ -13,7 +13,7 @@
         }
     </select>
     <label class="zeig" for="q-titel">Titel</label>
-    <input class="feld" id="q-titel" autocomplete="off" value="@_input.Title" @oninput="e => _input.Title = e.Value as string ?? string.Empty" />
+    <input class="feld" id="q-titel" autocomplete="off" @bind:get="_input.Title" @bind:set="v => _input.Title = v ?? string.Empty" @bind:event="oninput" />
     @if (_error is not null)
     {
         <p class="muted" role="alert">@_error</p>

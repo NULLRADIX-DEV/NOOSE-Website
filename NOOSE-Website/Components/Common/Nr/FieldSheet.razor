@@ -19,8 +19,8 @@
     else
     {
         <label class="zeig" for="p-feld">@Label</label>
-        <input class="feld" id="p-feld" autocomplete="off" value="@_value"
-               @oninput="e => _value = e.Value as string ?? string.Empty" />
+        <input class="feld" id="p-feld" autocomplete="off" @bind:get="_value" @bind:set="v => _value = v ?? string.Empty"
+               @bind:event="oninput" />
     }
     @if (_error is not null)
     {

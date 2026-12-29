@@ -36,8 +36,8 @@
                             <span class="t">@name</span>
                             @if (choice.Bell)
                             {
-                                <input class="schalter" type="checkbox" role="switch" aria-label="@($"{name} in der App")" checked="@(!NotificationMutes.IsMuted(_prefs, choice.Type))"
-                                       disabled="@(_isDemo || _busy)" @onchange="e => MuteAsync(choice.Type, e.Value is not true)" />
+                                <input class="schalter" type="checkbox" role="switch" aria-label="@($"{name} in der App")" @bind:get="!NotificationMutes.IsMuted(_prefs, choice.Type)" @bind:set="on => MuteAsync(choice.Type, !on)"
+                                       disabled="@(_isDemo || _busy)" />
                             }
                             else
                             {
@@ -46,7 +46,7 @@
                             @if (choice.Ping)
                             {
                                 var mode = DiscordPings.ModeFor(_prefs, choice.Type);
-                                <select class="feld" aria-label="@($"{name} auf {Outside}")" value="@mode" disabled="@(_isDemo || _busy)" @onchange="e => PingAsync(choice.Type, e.Value)">
+                                <select class="feld" aria-label="@($"{name} auf {Outside}")" @bind:get="mode" @bind:set="picked => PingAsync(choice.Type, picked)" disabled="@(_isDemo || _busy)">
                                     @* a stored choice stays selectable *@
                                     <option value="@DiscordPingMode.Instant" disabled="@(!Reachable(choice.Type) && mode != DiscordPingMode.Instant)">Sofort</option>
                                     <option value="@DiscordPingMode.Digest" disabled="@(!DigestReachable(choice.Type) && mode != DiscordPingMode.Digest)">Gesammelt</option>
@@ -173,8 +173,7 @@
 
     private Task MuteAsync(NotificationType type, bool muted) => SaveAsync(() => NavPrefs.SetNotificationMutedAsync(_agentId, type, muted));
 
-    private Task PingAsync(NotificationType type, object? value)
-        => Enum.TryParse<DiscordPingMode>(value as string, out var mode) ? SaveAsync(() => NavPrefs.SetDiscordPingAsync(_agentId, type, mode)) : Task.CompletedTask;
+    private Task PingAsync(NotificationType type, DiscordPingMode mode) => SaveAsync(() => NavPrefs.SetDiscordPingAsync(_agentId, type, mode));
 
     private bool Reachable(NotificationType type) => _direct || _push || DiscordPings.HasChannel(type);
 

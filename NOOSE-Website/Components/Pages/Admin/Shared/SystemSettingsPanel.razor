@@ -156,7 +156,7 @@
         <div class="gruppe farbwahl">
             <label for="@id">@label</label>
             <span class="reihe">
-                <input type="color" id="@id" value="@Hex(value, standard)" disabled="@(!_mayEdit)" @oninput="@(e => set(e.Value as string))" />
+                <input type="color" id="@id" @bind:get="@Hex(value, standard)" @bind:set="v => set(v)" disabled="@(!_mayEdit)" @bind:event="oninput" />
                 <button type="button" class="leise" disabled="@(!_mayEdit || value is null)" aria-label="@($"{label} zurücksetzen")" @onclick="@(() => set(null))">Zurücksetzen</button>
             </span>
         </div>

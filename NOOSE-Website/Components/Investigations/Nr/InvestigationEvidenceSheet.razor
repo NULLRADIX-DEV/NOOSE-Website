@@ -6,11 +6,11 @@
 <FormSheet Title="@(Initial is null ? "Beweismittel eintragen" : "Beweismittel bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
            Save="SaveAsync" Dirty="@_dirty">
     <label class="zeig" for="m-name">Bezeichnung</label>
-    <input class="feld" id="m-name" autocomplete="off" maxlength="200" value="@_name" @oninput="e => Set(ref _name, e)" />
+    <input class="feld" id="m-name" autocomplete="off" maxlength="200" @bind:get="_name" @bind:set="v => Set(ref _name, v)" @bind:event="oninput" />
     <label class="zeig" for="m-besitzer">Besitzer</label>
-    <input class="feld" id="m-besitzer" autocomplete="off" maxlength="200" value="@_owner" @oninput="e => Set(ref _owner, e)" />
+    <input class="feld" id="m-besitzer" autocomplete="off" maxlength="200" @bind:get="_owner" @bind:set="v => Set(ref _owner, v)" @bind:event="oninput" />
     <label class="zeig" for="m-beamter">Sichernder Beamter</label>
-    <select class="feld" id="m-beamter" value="@_officer" @onchange="e => Set(ref _officer, e)">
+    <select class="feld" id="m-beamter" value="@_officer" @onchange="e => Set(ref _officer, e.Value as string)">
         <option value="">Niemand</option>
         @foreach (var name in _officers)
         {
@@ -22,7 +22,7 @@
                   MentionContext="@Detail.Id" />
     <ChoiceChips Label="Status" Choices="Statuses" Value="@_status.ToString()" ValueChanged="PickStatus" />
     <label class="zeig" for="m-datum">Gesichert am</label>
-    <WhenInput Id="m-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, new ChangeEventArgs { Value = v })" />
+    <WhenInput Id="m-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, v)" />
 
     <div data-einfuegen-zone="1">
         @if (_photos.Count > 0)
@@ -106,9 +106,9 @@
         _officers = InvestigationTexts.OfficerChoices(Detail, [_officer]);
     }
 
-    private void Set(ref string field, ChangeEventArgs e)
+    private void Set(ref string field, string? value)
     {
-        field = e.Value as string ?? string.Empty;
+        field = value ?? string.Empty;
         _dirty = true;
     }
 

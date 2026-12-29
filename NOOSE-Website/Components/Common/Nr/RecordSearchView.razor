@@ -8,7 +8,7 @@
     <h1 class="anker mittel">@Heading</h1>
     <label class="visually-hidden" for="in-akte">In dieser Akte suchen</label>
     <input class="feld" id="in-akte" type="search" autocomplete="off" placeholder="In dieser Akte suchen"
-           value="@_search" @oninput="e => _search = e.Value as string" />
+           @bind:get="_search" @bind:set="v => _search = v" @bind:event="oninput" />
     @if (Loading)
     {
         <BlankLines Count="3" />

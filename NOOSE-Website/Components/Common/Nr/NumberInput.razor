@@ -3,10 +3,20 @@
 @using System.Globalization
 
 <span class="zahl @(Class)">
-    <input class="feld" id="@Id" type="text" role="spinbutton" autocomplete="off" inputmode="@(Places == 0 ? "numeric" : "decimal")"
-           aria-label="@Label" aria-valuenow="@Plain(Read(Value))" aria-valuemin="@Plain(Min)" aria-valuemax="@Plain(Max)"
-           data-schritt="@Plain(Step)" data-stellen="@Places" data-leer="@(Optional ? "" : null)" disabled="@Disabled"
-           value="@_text" @oninput="Typing" @onchange="LeaveAsync" />
+    @if (Immediate)
+    {
+        <input class="feld" id="@Id" type="text" role="spinbutton" autocomplete="off" inputmode="@(Places == 0 ? "numeric" : "decimal")"
+               aria-label="@Label" aria-valuenow="@Plain(Read(Value))" aria-valuemin="@Plain(Min)" aria-valuemax="@Plain(Max)"
+               data-schritt="@Plain(Step)" data-stellen="@Places" data-leer="@(Optional ? "" : null)" disabled="@Disabled"
+               @bind:get="_text" @bind:set="TypeAsync" @bind:event="oninput" @onchange="LeaveAsync" />
+    }
+    else
+    {
+        <input class="feld" id="@Id" type="text" role="spinbutton" autocomplete="off" inputmode="@(Places == 0 ? "numeric" : "decimal")"
+               aria-label="@Label" aria-valuenow="@Plain(Read(Value))" aria-valuemin="@Plain(Min)" aria-valuemax="@Plain(Max)"
+               data-schritt="@Plain(Step)" data-stellen="@Places" data-leer="@(Optional ? "" : null)" disabled="@Disabled"
+               @bind:get="_text" @bind:set="TakeAsync" />
+    }
     <button type="button" tabindex="-1" data-um="-1" aria-label="Verringern" disabled="@Disabled"></button>
     <button type="button" tabindex="-1" data-um="1" aria-label="Erhöhen" disabled="@Disabled"></button>
 </span>
@@ -53,10 +63,6 @@
     private TValue? _known;
     private bool _shown;
 
-    // nothing is sent while typing unless somebody listens
-    private EventCallback<ChangeEventArgs> Typing
-        => Immediate ? EventCallback.Factory.Create<ChangeEventArgs>(this, TypeAsync) : default;
-
     // the typed text stays while it means the value
     protected override void OnParametersSet()
     {
@@ -77,15 +83,17 @@
         }
     }
 
-    private Task TypeAsync(ChangeEventArgs e)
+    private Task TypeAsync(string? text)
     {
-        _text = e.Value as string ?? string.Empty;
+        _text = text ?? string.Empty;
         return Understood(_text, out var value) ? ValueChanged.InvokeAsync(value) : Task.CompletedTask;
     }
 
-    private async Task LeaveAsync(ChangeEventArgs e)
+    private Task LeaveAsync(ChangeEventArgs e) => TakeAsync(e.Value as string);
+
+    private async Task TakeAsync(string? text)
     {
-        _text = e.Value as string ?? string.Empty;
+        _text = text ?? string.Empty;
         if (NumberText.TryRead(_text, out var number))
         {
             _text = NumberText.Write(Math.Max(Min ?? decimal.MinValue, Math.Min(Max ?? decimal.MaxValue, Math.Round(number, Places, MidpointRounding.AwayFromZero))));

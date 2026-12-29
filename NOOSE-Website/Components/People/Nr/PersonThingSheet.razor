@@ -16,12 +16,12 @@
     }
     else
     {
-        <input class="feld" autocomplete="off" aria-label="@Noun" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
+        <input class="feld" autocomplete="off" aria-label="@Noun" @bind:get="_value" @bind:set="v => _value = v ?? string.Empty" @bind:event="oninput" />
     }
     @if (PersonThings.NoteLabel(_kind) is { } label)
     {
         <label class="zeig" for="a-anmerkung">@label</label>
-        <input class="feld" id="a-anmerkung" autocomplete="off" value="@_note" @oninput="e => _note = e.Value as string" />
+        <input class="feld" id="a-anmerkung" autocomplete="off" @bind:get="_note" @bind:set="v => _note = v" @bind:event="oninput" />
     }
     @if (_error is not null)
     {

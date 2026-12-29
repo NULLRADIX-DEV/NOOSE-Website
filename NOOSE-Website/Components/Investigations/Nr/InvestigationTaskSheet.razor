@@ -4,9 +4,9 @@
 <FormSheet Title="@(Initial is null ? "Aufgabe hinzufügen" : "Aufgabe bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
            Save="SaveAsync" Dirty="@_dirty">
     <label class="zeig" for="a-text">Aufgabe (Enter speichert)</label>
-    <input class="feld" id="a-text" autocomplete="off" autofocus maxlength="500" value="@_text" @oninput="e => Set(ref _text, e)" />
+    <input class="feld" id="a-text" autocomplete="off" autofocus maxlength="500" @bind:get="_text" @bind:set="v => Set(ref _text, v)" @bind:event="oninput" />
     <label class="zeig" for="a-wer">Zuständig</label>
-    <select class="feld" id="a-wer" value="@_assignee" @onchange="e => Set(ref _assignee, e)">
+    <select class="feld" id="a-wer" value="@_assignee" @onchange="e => Set(ref _assignee, e.Value as string)">
         <option value="">Niemand</option>
         @foreach (var officer in _choices)
         {
@@ -14,7 +14,7 @@
         }
     </select>
     <label class="zeig" for="a-bis">Fällig</label>
-    <WhenInput Id="a-bis" Optional="true" Value="@_due" ValueChanged="v => Set(ref _due, new ChangeEventArgs { Value = v })" />
+    <WhenInput Id="a-bis" Optional="true" Value="@_due" ValueChanged="v => Set(ref _due, v)" />
 </FormSheet>
 
 @code {
@@ -51,9 +51,9 @@
             : string.Empty;
     }
 
-    private void Set(ref string field, ChangeEventArgs e)
+    private void Set(ref string field, string? value)
     {
-        field = e.Value as string ?? string.Empty;
+        field = value ?? string.Empty;
         _dirty = true;
     }
 

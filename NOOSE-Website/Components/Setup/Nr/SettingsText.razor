@@ -4,12 +4,12 @@
     @if (Lines > 1)
     {
         <textarea class="feld" id="@Id" rows="@Lines" maxlength="@Max" placeholder="@Placeholder" disabled="@Disabled"
-                  value="@Value" @oninput="TypeAsync"></textarea>
+                  @bind:get="Value" @bind:set="v => ValueChanged.InvokeAsync(v)" @bind:event="oninput"></textarea>
     }
     else
     {
         <input class="feld" id="@Id" type="text" autocomplete="off" maxlength="@Max" placeholder="@Placeholder" disabled="@Disabled"
-               value="@Value" @oninput="TypeAsync" />
+               @bind:get="Value" @bind:set="v => ValueChanged.InvokeAsync(v)" @bind:event="oninput" />
     }
 </SettingsField>
 
@@ -31,6 +31,4 @@
     [Parameter] public int Lines { get; set; } = 1;
 
     [Parameter] public bool Disabled { get; set; }
-
-    private Task TypeAsync(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value as string);
 }

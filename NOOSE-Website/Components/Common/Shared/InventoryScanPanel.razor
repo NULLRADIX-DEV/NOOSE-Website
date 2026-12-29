@@ -51,8 +51,7 @@
                                  class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
                         }
                         <label class="gruppe um">
-                            <input type="checkbox" checked="@IsChosen(image)" disabled="@(!MayChoose(image))"
-                                   @onchange="e => Choose(image, e.Value is true)" />
+                            <input type="checkbox" @bind:get="IsChosen(image)" @bind:set="on => Choose(image, on)" disabled="@(!MayChoose(image))" />
                             <span class="t">@image.Name</span>
                         </label>
                         @if (image.AlreadyRead)

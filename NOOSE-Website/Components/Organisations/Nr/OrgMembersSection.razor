@@ -15,8 +15,8 @@
     else
     {
         <label class="visually-hidden" for="mitglied-suche">Mitglied suchen</label>
-        <input class="feld" id="mitglied-suche" type="search" autocomplete="off" placeholder="Name oder Aktenzeichen" value="@_search"
-               @oninput="e => Search(e.Value as string)" />
+        <input class="feld" id="mitglied-suche" type="search" autocomplete="off" placeholder="Name oder Aktenzeichen" @bind:get="_search" @bind:set="Search"
+               @bind:event="oninput" />
         @if (_ranks.Count > 1)
         {
             <ChoiceChips Label="@RankLabel" Choices="_ranks" Value="@_rank" ValueChanged="PickRank" />

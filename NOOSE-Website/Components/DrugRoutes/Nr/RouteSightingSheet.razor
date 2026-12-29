@@ -17,7 +17,7 @@
     <label class="zeig" for="b-zeit">Zeitpunkt</label>
     <WhenInput Id="b-zeit" Clock="true" Value="@_at" ValueChanged="TimePicked" />
     <label class="zeig" for="b-notiz">Notiz (optional)</label>
-    <textarea class="feld kurz" id="b-notiz" rows="2" maxlength="@DrugRouteRules.MaxSightingNote" value="@_note" @oninput="NoteTyped"></textarea>
+    <textarea class="feld kurz" id="b-notiz" rows="2" maxlength="@DrugRouteRules.MaxSightingNote" @bind:get="_note" @bind:set="NoteTyped" @bind:event="oninput"></textarea>
     @if (_error is not null)
     {
         <p class="muted" role="alert">@_error</p>
@@ -82,9 +82,9 @@
         _dirty = true;
     }
 
-    private void NoteTyped(ChangeEventArgs e)
+    private void NoteTyped(string? value)
     {
-        _note = e.Value as string ?? string.Empty;
+        _note = value ?? string.Empty;
         _dirty = true;
     }
 
