@@ -50,6 +50,17 @@ public sealed class StaffFileScanTests
     }
 
     [Fact]
+    public void The_overview_is_read_again_after_another_section()
+    {
+        var page = Page();
+
+        Assert.Matches(@"if \(Active\.Slug != OrgSections\.Overview\)\n\s*\{\n\s*_overviewOf = null;\n\s*return;", page);
+        // newest read wins
+        Assert.Contains("var mine = ++_overviewLoad;", page, StringComparison.Ordinal);
+        Assert.Contains("mine != _overviewLoad", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Sections_come_from_the_offered_links_only()
     {
         var page = Page();

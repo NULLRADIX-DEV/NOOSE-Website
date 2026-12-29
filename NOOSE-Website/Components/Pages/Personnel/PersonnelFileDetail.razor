@@ -128,6 +128,7 @@ else
     private Guid _reloadKey = Guid.NewGuid();
     private string? _loadedId;
     private string? _overviewOf;
+    private int _overviewLoad;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
 
@@ -216,11 +217,18 @@ else
 
     private async Task LoadOverviewAsync()
     {
-        if (_agent is not { } agent || !_access.Internal || Active.Slug != OrgSections.Overview || _overviewOf == agent.Id)
+        // read again later
+        if (Active.Slug != OrgSections.Overview)
+        {
+            _overviewOf = null;
+            return;
+        }
+        if (_agent is not { } agent || !_access.Internal || _overviewOf == agent.Id)
         {
             return;
         }
         _overviewOf = agent.Id;
+        var mine = ++_overviewLoad;
         var run = _run;
         var scope = ViewerScope.From(_user);
         var ranks = PartAsync(() => PersonnelFileService.GetRankHistoryAsync(agent.Id, run), []);
@@ -249,7 +257,7 @@ else
             FirstSteps = (_onboardingDone, _onboardingTotal),
         };
         var marked = (await compromised).Where(c => c.Status == CompromiseStatus.Compromised).ToList();
-        if (run.IsCancellationRequested || _agent?.Id != agent.Id)
+        if (run.IsCancellationRequested || mine != _overviewLoad || _agent?.Id != agent.Id)
         {
             return;
         }
