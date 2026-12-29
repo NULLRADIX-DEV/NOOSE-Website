@@ -35,7 +35,7 @@ public static class PromptRedactor
         if (isClassified && !options.AllowClassifiedEgress)
         {
             throw new InvalidOperationException(
-                "Verschlusssache: dieser Inhalt darf nicht an den externen KI-Endpunkt gesendet werden.");
+                "Eingestuft: Dieser Inhalt darf nicht an den externen KI-Endpunkt gesendet werden.");
         }
     }
 }

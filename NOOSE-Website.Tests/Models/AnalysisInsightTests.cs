@@ -236,7 +236,7 @@ public class AnalysisInsightTests
             [], ChartGrid.Empty, ChartGrid.Empty, []), Year).Topic("bewegung");
 
         Assert.Equal("Muster stieg in 30 Tagen um 22 Punkte, so stark wie sonst niemand.", topic.Sentence);
-        Assert.Equal([("+22", "Verschlusssache"), ("\u22126", "Person")], topic.Rows.Select(r => (r.Figure, r.End!)));
+        Assert.Equal([("+22", "Eingestuft"), ("\u22126", "Person")], topic.Rows.Select(r => (r.Figure, r.End!)));
     }
 
     [Fact]

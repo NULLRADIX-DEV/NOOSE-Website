@@ -22,7 +22,7 @@ public static class ThreatInsights
     private const int HighScore = 50;
     private const int ThinKnowledge = 50;
 
-    private const string Restricted = "Verschlusssache";
+    private const string Restricted = "Eingestuft";
 
     public static InsightView Build(ThreatFigures figures, PeriodWords period)
         => new("Wird es gefährlicher?",

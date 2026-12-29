@@ -58,7 +58,7 @@ public static class AccountWords
         _ => Reach(agent) switch
         {
             AccountReach.Admin => "Darf alles, auch das System ändern.",
-            AccountReach.Leads => "Führt mit und liest auch Verschlusssachen.",
+            AccountReach.Leads => "Führt mit und liest auch eingestufte Akten.",
             AccountReach.Reads => "Liest alles mit und schreibt nichts.",
             _ => "Schreibt in Akten und liest, was die eigenen Freigaben öffnen.",
         },
@@ -88,7 +88,7 @@ public static class AccountWords
         var standing = PromotionStanding.Of(user);
         var rights = new List<(string, string)>
         {
-            ("Akten", user.MayClassifiedRead() ? "Alle lesen und ändern, auch Verschlusssachen" : "Lesen und ändern, Verschlusssachen nur mit Freigabe"),
+            ("Akten", user.MayClassifiedRead() ? "Alle lesen und ändern, auch eingestufte" : "Lesen und ändern, eingestufte nur mit Freigabe"),
             ("Einstufen", user.MayHighestClassification() ? "Bis „Gesichert staatsgefährdend“" : "Die höchste Stufe nur beantragen"),
             ("Befördern", standing.SeesAll ? "Alle Agenten"
                 : standing.MayDecideAny ? $"In der eigenen Abteilung, unter {RankDisplay.DefaultName(PromotionRules.SectionChiefCeiling)}" : "Niemanden"),

@@ -99,7 +99,7 @@ public static class OrgEntries
                 {
                     r.CaseNumber, r.Category?.Name, r.Substance,
                     r.Stations.Count == 0 ? null : r.Stations.Count == 1 ? "1 Station" : $"{r.Stations.Count} Stationen",
-                    DocumentClassificationRules.IsRestricted(r.SecrecyLevel) ? "Verschlusssache" : null,
+                    DocumentClassificationRules.IsRestricted(r.SecrecyLevel) ? "Eingestuft" : null,
                 }.Where(x => !string.IsNullOrWhiteSpace(x))),
                 Href: $"/drogenrouten/{r.Id}", Scene: Scenes.Scenes.Figure("wagen")))
             .ToList();

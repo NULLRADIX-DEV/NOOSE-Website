@@ -39,7 +39,7 @@
             {
                 route.CaseNumber, route.Category?.Name, route.Substance,
                 route.IsArchived ? "Archiviert" : null,
-                DocumentClassificationRules.IsRestricted(route.SecrecyLevel) ? "Verschlusssache" : null,
+                DocumentClassificationRules.IsRestricted(route.SecrecyLevel) ? "Eingestuft" : null,
             }.Where(x => !string.IsNullOrWhiteSpace(x)));
             entries.Add(new EntryView(route.Designation, Sub: about, Href: $"/drogenrouten/{route.Id}",
                 Scene: Scenes.Map(pins, 0)));

@@ -380,7 +380,7 @@ public sealed class NooseiPresentationTests
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Briefs(ctx, Gateway(calls), allowClassifiedEgress: false)
             .GenerateAsync(nameof(Presentation), "priv", Viewer("own"), force: true));
 
-        Assert.Contains("Verschlusssache", refused.Message);
+        Assert.Contains("Eingestuft", refused.Message);
 
         Assert.Empty(calls);
     }
