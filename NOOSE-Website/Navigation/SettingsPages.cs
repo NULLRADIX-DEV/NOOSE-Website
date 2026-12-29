@@ -56,7 +56,7 @@ public static class SettingsPages
         new("einsatzalarm", Messages, "Einsatzalarm", "Wie lange ein Alarm läuft.", "Dauer Minuten Vorgabe"),
 
         new("custom-felder", Records, "Zusatzfelder", "Eigene Felder je Aktentyp.", "Custom-Felder Pflichtfeld Auswahl"),
-        new("tags", Records, "Tags", "Stichwörter, die an Akten hängen.", "Label Farbe"),
+        new("tags", Records, "Tags", "Stichwörter, die an Akten hängen.", "Label"),
         new("routen-kategorien", Records, "Routen-Kategorien", "Wonach Routen geordnet sind.", "Drogen Schwarzgeld Waffen"),
         new("aktualitaet", Records, "Aktualität", "Ab wann eine Akte als veraltet gilt.", "Aktualitäts-Ampel Gelb Rot Tage"),
         new("bedrohungs-score", Records, "Bedrohungs-Score", "Woraus sich der Score zusammensetzt.",

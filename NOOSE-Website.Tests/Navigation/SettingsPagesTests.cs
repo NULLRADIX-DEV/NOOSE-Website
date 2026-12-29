@@ -98,6 +98,10 @@ public sealed class SettingsPagesTests
         => Assert.Equal(first, SettingsPages.Find(text, Everything).FirstOrDefault()?.Slug);
 
     [Fact]
+    public void Tags_offer_no_colour_to_search_for()
+        => Assert.DoesNotContain(SettingsPages.Find("farbe", Everything), e => e.Slug == "tags");
+
+    [Fact]
     public void The_search_never_names_a_closed_section()
     {
         Assert.Empty(SettingsPages.Find("not-aus", Everything.Where(s => s != "oeffentliche-module").ToHashSet()));
