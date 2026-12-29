@@ -4,7 +4,7 @@
 @inject IMentionService Mentions
 
 <SettingsFrame Of="this" Slug="module" Heading="Was lernt ein neuer Agent?" Scene="@SettingsScenes.Slips(_modules.Count)" Lead="@Sentence">
-    <SettingsTopics Topics="Topics" Context="topic">
+    <SettingsTopics Topics="Topics" Keep="true" Context="topic">
         @if (topic == "probezeit")
         {
             <SettingsNumber TValue="int" Id="m-tage" Label="Probezeit in Tagen ab Freigabe" @bind-Value="_probationDays" Min="@ProbationRules.MinDays" Max="@ProbationRules.MaxDays" Disabled="!_mayEdit"
@@ -60,6 +60,11 @@
     protected override async Task ReadAsync()
     {
         _probationDays = await ProbationService.GetDaysAsync();
+        await ReadModulesAsync();
+    }
+
+    private async Task ReadModulesAsync()
+    {
         _modules = await ModuleService.GetAllAsync();
         _documents = await ModuleService.GetDocumentsAsync(_modules.Select(m => m.Id).ToList(), User);
         var about = await MentionWords.ReadAsync(Mentions, _modules.Select(m => m.Description).ToList(), ViewerScope.From(User));
@@ -93,15 +98,22 @@
     {
         if (await ModuleDocumentsDialog.ShowAsync(DialogService, module.Id, module.Name))
         {
-            await LoadAsync();
+            await RunAsync(ReadModulesAsync, reload: false);
         }
     }
 
+    // keep typed days
+    private Task<bool> WriteModuleAsync(Func<Task> write, string done) => RunAsync(async () =>
+    {
+        await write();
+        await ReadModulesAsync();
+    }, done, reload: false);
+
     private Task NewAsync()
-        => ModuleDialog.ShowAsync(DialogService, "Neues Modul", input => RunAsync(() => ModuleService.CreateAsync(input, User), $"Modul „{input.Name}“ angelegt."));
+        => ModuleDialog.ShowAsync(DialogService, "Neues Modul", input => WriteModuleAsync(() => ModuleService.CreateAsync(input, User), $"Modul „{input.Name}“ angelegt."));
 
     private Task EditAsync(TrainingModule module)
-        => ModuleDialog.ShowAsync(DialogService, "Modul bearbeiten", input => RunAsync(() => ModuleService.UpdateAsync(module.Id, input, User), "Modul gespeichert."),
+        => ModuleDialog.ShowAsync(DialogService, "Modul bearbeiten", input => WriteModuleAsync(() => ModuleService.UpdateAsync(module.Id, input, User), "Modul gespeichert."),
             new ModuleInput
             {
                 Name = module.Name,
@@ -115,7 +127,7 @@
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Modul löschen?", $"„{module.Name}“ wird gelöscht und aus allen Personalakten entfernt, samt der Abschlüsse."))
         {
-            await RunAsync(() => ModuleService.DeleteAsync(module.Id, User), "Modul gelöscht.");
+            await WriteModuleAsync(() => ModuleService.DeleteAsync(module.Id, User), "Modul gelöscht.");
         }
     }
 }
