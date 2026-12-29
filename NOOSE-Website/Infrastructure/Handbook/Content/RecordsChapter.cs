@@ -12,18 +12,19 @@ internal static class RecordsChapter
         "Personen, Fraktionen, Einstufungen, Freigabestufen, Verknüpfungen und der Papierkorb.", "FolderShared",
         [
             new Article("art-personenakte", "personenakte", "Die Personenakte",
-                "Die wichtigste Akte der Behörde - und wie sie aufgebaut ist.",
+                "Die wichtigste Akte der Behörde und wie sie aufgebaut ist.",
                 """
                 <p>Zu jeder Person, mit der das FIB zu tun hat, gibt es <strong>genau eine Akte</strong>.
                 Alles, was über sie bekannt ist, läuft dort zusammen: Vernehmungen, Observationen, Fotos,
                 Fraktionszugehörigkeit, Fahndung, Notizen.</p>
                 <p>Eine neue Akte legst du unter <em>Akten</em>, <em>Personen-Akten</em>, mit <em>Neue Person</em> an. Pflicht ist nur
                 der Name. Das <strong>Aktenzeichen</strong>, die feste Nummer der Akte, vergibt das System selbst.</p>
-                <p>Die Akte beginnt mit einer <strong>Übersicht</strong>: ein Satz zur Person, die wichtigsten Angaben und darunter,
-                was zuletzt passiert ist. Links stehen die <strong>Abschnitte</strong>, geordnet in <em>Steckbrief</em>, <em>Gefahr</em>,
+                <p>Die Akte beginnt mit dem <em>Überblick</em>: ein Satz zur Person, die wichtigsten Angaben und darunter die Reiter
+                <em>Zuletzt passiert</em>, <em>Zu tun</em>, <em>Umfeld</em>, <em>Unterlagen</em> und <em>Steckbrief</em>. Links stehen die <strong>Abschnitte</strong>, geordnet in <em>Steckbrief</em>, <em>Gefahr</em>,
                 <em>Umfeld</em>, <em>Orte</em>, <em>Verlauf</em> und <em>Unterlagen</em>. Du siehst nur die Abschnitte, für die deine
-                Rechte reichen. Oben an der Akte stehen <em>Eintrag schreiben</em> für eine Notiz und <em>Mehr</em> für alles andere,
-                etwa Bearbeiten, Drucken oder Akte folgen.</p>
+                Rechte reichen. Mit <em>In dieser Akte suchen</em> findest du ein Wort in allen Abschnitten. Unter dem Überblick stehen
+                <em>Eintrag schreiben</em> für eine Notiz und <em>Mehr</em> für alles andere, etwa <em>Bearbeiten</em>,
+                <em>Drucken</em> oder <em>Akte folgen</em>.</p>
                 <p>Der <em>Zeitstrahl</em> unter <em>Verlauf</em> zeigt zuerst die neuesten Einträge, mit <em>Mehr laden</em> folgen
                 die nächsten.</p>
                 <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
@@ -33,18 +34,18 @@ internal static class RecordsChapter
                 den Bildern unter <em>Quellen</em>. Sind auf einer Seite mehrere davon zu sehen, nimmt
                 Strg+V die, in die du zuletzt geklickt hast, sonst die oberste.</p>
                 <p>Lege lieber <strong>eine</strong> Akte gut an als drei halbe. Wenn du unsicher bist, ob es
-                die Person schon gibt, such zuerst - die Suche findet auch ähnlich klingende Schreibweisen.</p>
+                die Person schon gibt, such zuerst. Die Suche findet auch ähnlich klingende Schreibweisen.</p>
                 <p>Die Seite passt beim Anlegen zusätzlich auf. Gibt es schon eine Akte mit
                 <strong>gleichem Namen</strong>, einem Namen, der <strong>gleich klingt</strong> oder nur
                 <strong>vertippt</strong> ist, oder mit derselben <strong>Telefonnummer</strong>, fragt sie vor dem
-                Speichern nach - auch über die Aliase und archivierte Akten. Ein Klick auf einen Treffer öffnet ihn
+                Speichern nach, auch über die Aliase und archivierte Akten. Ein Klick auf einen Treffer öffnet ihn
                 in einem neuen Tab, deine Eingaben bleiben stehen. Ist es dieselbe Person, brichst du ab; sonst
                 legst du mit <em>Trotzdem anlegen</em> an. Dieselbe Frage kommt, wenn du eine neue Person direkt
                 als Mitglied einer Fraktion, Gruppe oder Partei einträgst.</p>
                 <p>Ist es doch passiert, führt die <strong>Führung</strong> zwei Akten zusammen: bei den
-                <em>Personen-Akten</em> links unter <em>Zusammenführen</em> oder direkt aus den <em>Ermittlungshinweisen</em>.
-                Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Notizen,
-                Mitgliedschaften und Verlauf - wandert in die bleibende. Die doppelte landet im Papierkorb, ihr Name
+                <em>Personen-Akten</em> links unter <em>Zusammenführen</em> oder direkt aus den <em>Ermittlungshinweisen</em> unter <em>Analyse</em>.
+                Alles aus der doppelten Akte wandert in die bleibende: Doks, Observationen, Fotos, Steckbrief,
+                Verknüpfungen, Notizen, Mitgliedschaften und Verlauf. Die doppelte landet im Papierkorb, ihr Name
                 bleibt als Alias stehen. Einstufung und Lebensstatus der bleibenden Akte ändern sich dabei
                 nicht. Bei der Freigabestufe gilt die strengere der beiden, nur Offen und FAP ergeben zusammen Offen. Sind beide eingestuft, aber auf
                 verschiedenen Stufen, wird daraus EAP, bis das Board die Stufe neu setzt.</p>
@@ -54,11 +55,11 @@ internal static class RecordsChapter
                 Steps:
                 [
                     new Step("Search", "Zuerst suchen",
-                        "Tippe den Namen in die Suche. Vielleicht gibt es die Akte längst - eine zweite Akte zur selben Person ist der häufigste Fehler."),
+                        "Tippe den Namen in die Suche. Vielleicht gibt es die Akte längst. Eine zweite Akte zur selben Person ist der häufigste Fehler."),
                     new Step("PersonAdd", "Akte anlegen",
                         "Bei den Personen-Akten auf „Neue Person“. Der Name reicht, alles andere kannst du später ergänzen. Warnt die Seite vor einer Dublette, sieh dir den Treffer erst an."),
                     new Step("ContactPage", "Steckbrief füllen",
-                        "Aliase, Telefonnummer, Fahrzeuge, Waffen - das ist der Teil, den andere am häufigsten brauchen."),
+                        "Aliase, Telefonnummer, Fahrzeuge, Waffen: Das ist der Teil, den andere am häufigsten brauchen."),
                     new Step("Shield", "Einstufung setzen",
                         "Erst wenn es einen Anlass gibt. Eine Einstufung ohne Grund verzerrt später jede Auswertung."),
                     new Step("Link", "Verknüpfen",
@@ -66,7 +67,7 @@ internal static class RecordsChapter
                 ]),
 
             new Article("art-steckbrief", "steckbrief", "Der Steckbrief",
-                "Aliase, Telefon, Fahrzeuge, Waffen - die Merkmale, nach denen gesucht wird.",
+                "Aliase, Telefon, Fahrzeuge, Waffen: die Merkmale, nach denen gesucht wird.",
                 """
                 <p>Zum <strong>Steckbrief</strong> gehören in der Personenakte die Abschnitte <em>Angaben</em>, <em>Aussehen</em>,
                 <em>Fotos</em> und <em>Zusatzfelder</em>. Unter <em>Angaben</em> stehen die harten Merkmale: Aliase und Spitznamen,
@@ -76,17 +77,17 @@ internal static class RecordsChapter
                 niemand den echten Namen kennt.</p>
                 <p>Trag ein, was du <strong>belegen</strong> kannst, und hänge den Beleg als Quelle an. Eine
                 Vermutung gehört in eine Notiz, nicht in den Steckbrief.</p>
-                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Akte
-                einer Person, Fraktion, Personengruppe, Partei oder Route auf ein Feld, änderst es und verlässt es wieder; gespeichert ist sofort. Listen wie
-                Aliasse, Fahrzeuge, Ränge oder Bestände haben dafür die Knöpfe <em>Speichern</em> und
-                <em>Abbrechen</em>. Eine neue Angabe legst du mit <em>Angabe hinzufügen</em> an. Hat ein Kollege dasselbe Feld inzwischen geändert, wird nichts überschrieben: du
-                siehst seinen Stand und entscheidest.</p>
+                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Akte einer Person,
+                Fraktion, Personengruppe, Partei, Route, Operation oder eines Vorgangs auf eine Angabe. Ein kleines Fenster geht auf,
+                du änderst sie und klickst auf <em>Speichern</em>. Eine neue Angabe zu einer Person legst du mit <em>Angabe
+                hinzufügen</em> an. Hat ein Kollege dasselbe inzwischen geändert, wird nichts still überschrieben: Das Fenster sagt es
+                dir, und erst wenn du noch einmal speicherst, gilt deine Änderung.</p>
                 """),
 
             new Article("art-aktenzeichen", "aktenzeichen", "Aktenzeichen",
                 "Woher die Nummer kommt und wozu sie gut ist.",
                 """
-                <p>Jede Akte bekommt beim Anlegen ein <strong>Aktenzeichen</strong> - eine feste,
+                <p>Jede Akte bekommt beim Anlegen ein <strong>Aktenzeichen</strong>, eine feste,
                 menschenlesbare Nummer wie <em>FIB-P-2026-0001</em>. Sie besteht aus der Behörde, einem
                 Buchstaben für die Aktenart, dem Jahr und einer laufenden Nummer.</p>
                 <p>Das Aktenzeichen vergibt das System selbst und es ändert sich nie. Genau deshalb ist es das
@@ -95,20 +96,20 @@ internal static class RecordsChapter
                 """),
 
             new Article("art-einstufung", "einstufung", "Einstufungen",
-                "Prüffall, Verdachtsfall, gesichert staatsgefährdend - und was daran hängt.",
+                "Prüffall, Verdachtsfall, gesichert staatsgefährdend und was daran hängt.",
                 """
                 <p>Die <strong>Einstufung</strong> sagt, wie ernst die Behörde eine Person oder Fraktion nimmt.
                 Es gibt drei Stufen, und sie bauen aufeinander auf:</p>
                 <ul>
-                <li><strong>Prüffall</strong> - es gibt Anhaltspunkte, mehr nicht. Wir schauen hin.</li>
-                <li><strong>Verdachtsfall</strong> - der Verdacht ist belegt genug, um aktiv zu ermitteln.</li>
-                <li><strong>Gesichert staatsgefährdend</strong> - die höchste Stufe. Die Bewertung ist
+                <li><strong>Prüffall</strong>: Es gibt Anhaltspunkte, mehr nicht. Wir schauen hin.</li>
+                <li><strong>Verdachtsfall</strong>: Der Verdacht ist belegt genug, um aktiv zu ermitteln.</li>
+                <li><strong>Gesichert staatsgefährdend</strong>: die höchste Stufe. Die Bewertung ist
                 abgeschlossen.</li>
                 </ul>
                 <p>Eine Einstufung zu setzen ist eine <strong>Entscheidung</strong>, keine Notiz. Jede Änderung
                 wird mit Begründung und Datum festgehalten und ist im Abschnitt <em>Einstufung</em> als
                 Verlauf nachlesbar. Die höchste Stufe darf erst ab Senior Special Agent vergeben werden. Wer
-                eine Einstufung <strong>herabsetzt</strong>, muss das begründen - mehr dazu unter
+                eine Einstufung <strong>herabsetzt</strong>, muss das begründen, mehr dazu unter
                 <em>Begründungspflicht</em>.</p>
                 <p>Die Einstufung hebt außerdem den <strong>Bedrohungs-Score</strong> auf einen festen Sockel.
                 Eine leichtfertige Einstufung färbt also die ganze Lageübersicht ein.</p>
@@ -123,17 +124,17 @@ internal static class RecordsChapter
                 Bibliothek. Eine neue Akte steht auf <em>FAP</em>, es sei denn, eine automatische Freigabe für
                 Partnerbehörden trifft sie, dann steht sie auf <em>Offen</em>. Die neun Stufen und ihre Leser:</p>
                 <ul>
-                <li><strong>Offen</strong> - alle Agenten des FIB. Nur offene Akten sehen
+                <li><strong>Offen</strong>: alle Agenten des FIB. Nur offene Akten sehen
                 Partnerbehörden und die Öffentlichkeit.</li>
-                <li><strong>FAP</strong> (Federal Access Program) - alle Agenten des FIB, nie Partnerbehörden oder
+                <li><strong>FAP</strong> (Federal Access Program): alle Agenten des FIB, nie Partnerbehörden oder
                 die Öffentlichkeit. Das ist der Normalfall.</li>
-                <li><strong>EAP</strong> (Executive Access Program) - das Board of Directors.</li>
-                <li><strong>RAP</strong> (Rescue Access Program) - das HRT und Agenten, denen RAP einzeln vergeben
+                <li><strong>EAP</strong> (Executive Access Program): das Board of Directors.</li>
+                <li><strong>RAP</strong> (Rescue Access Program): das HRT und Agenten, denen RAP einzeln vergeben
                 wurde.</li>
-                <li><strong>AAP</strong> (Administrative Access Program) - die Administration Division und Agenten,
+                <li><strong>AAP</strong> (Administrative Access Program): die Administration Division und Agenten,
                 denen AAP einzeln vergeben wurde.</li>
-                <li><strong>SAP</strong> (Special Access Program) - nur die Agenten auf der SAP-Liste der Akte.</li>
-                <li><strong>DOA intern</strong>, <strong>GIU intern</strong> und <strong>CIU intern</strong> - die
+                <li><strong>SAP</strong> (Special Access Program): nur die Agenten auf der SAP-Liste der Akte.</li>
+                <li><strong>DOA intern</strong>, <strong>GIU intern</strong> und <strong>CIU intern</strong>: die
                 Mitglieder des Departments.</li>
                 </ul>
                 <p>Das Board, Admins und die Nur-Lese-Aufsicht lesen jede Stufe. Für Section Chief und Deputy
@@ -180,10 +181,10 @@ internal static class RecordsChapter
                 <ul>
                 <li>eine <strong>Einstufung herabsetzen</strong>, etwa vom Verdachtsfall zum Prüffall oder
                 zurück auf <em>Unbekannt</em>,</li>
-                <li>eine <strong>Freigabestufe lockern</strong> - von FAP auf Offen oder von einer eingestuften Akte
+                <li>eine <strong>Freigabestufe lockern</strong>, von FAP auf Offen oder von einer eingestuften Akte
                 auf eine andere Stufe als EAP, zum Beispiel von <em>EAP</em> auf <em>RAP</em>. Dasselbe gilt, wenn du
                 die Verschlusssache einer Taskforce aufhebst,</li>
-                <li>eine <strong>Akte löschen</strong> - Person, Fraktion, Personengruppe, Partei, Vorgang,
+                <li>eine <strong>Akte löschen</strong>: Person, Fraktion, Personengruppe, Partei, Vorgang,
                 Operation oder Taskforce,</li>
                 <li>eine <strong>Fahndung aufheben</strong>, die an der Personenakte ausgeschrieben ist.</li>
                 </ul>
@@ -205,14 +206,14 @@ internal static class RecordsChapter
                 "Die Akte einer organisierten Gruppe: Mitglieder, Ränge, Bestände, Beziehungen.",
                 """
                 <p>Eine <strong>Fraktion</strong> ist eine organisierte Gruppe mit eigener Struktur: Ränge, Führung, oft ein
-                Anwesen. Ihre Akte funktioniert wie eine Personenakte mit Übersicht und Abschnitten links, darunter
+                Anwesen. Ihre Akte funktioniert wie eine Personenakte mit Überblick und Abschnitten links, darunter
                 <em>Mitglieder</em>, <em>Bestände</em>, <em>Einsätze</em> und <em>Beziehungen</em>. Du findest sie unter <em>Akten</em>,
                 <em>Organisationen</em>.</p>
                 <p>Mitglieder werden mit ihrer Personenakte verknüpft, nicht als Namen eingetippt. Dadurch
                 sieht man von beiden Seiten dasselbe: die Person zeigt ihre Fraktion, die Fraktion ihre
                 Mitglieder.</p>
                 <p>Beim Hinzufügen lässt sich eine bestehende Person gleich <strong>aus ihrer bisherigen
-                Fraktion entfernen</strong> - praktisch beim Wechsel zwischen Gruppierungen. Ohne diese
+                Fraktion entfernen</strong>, praktisch beim Wechsel zwischen Gruppierungen. Ohne diese
                 Auswahl bleibt sie in beiden Fraktionen. Vor der Bestätigung zeigt die Liste, in welchen
                 Fraktionen die Person derzeit steht. Mehrere auf einmal trägst du mit <em>Per Liste hinzufügen</em> ein.</p>
                 <p>Jedes Mitglied hat einen <strong>Status</strong>: <em>Bestätigtes Mitglied</em> oder
@@ -231,7 +232,7 @@ internal static class RecordsChapter
                 NavKey: "fraktionen"),
 
             new Article("art-personengruppen", "personengruppen", "Personengruppen",
-                "Der lose Zusammenschluss - und warum er im Zweifel die richtige Wahl ist.",
+                "Der lose Zusammenschluss und warum er im Zweifel die richtige Wahl ist.",
                 """
                 <p>Eine <strong>Personengruppe</strong> ist ein loser Zusammenschluss ohne feste Struktur: eine Clique, eine Zelle,
                 eine Gruppe, die zusammen auftritt, aber keine Ränge kennt. Nimm sie, wenn du Leute zusammenfassen willst, ohne eine
@@ -244,7 +245,7 @@ internal static class RecordsChapter
                 NavKey: "personengruppen"),
 
             new Article("art-parteien", "parteien", "Parteien",
-                "Die politische Organisation - getrennt von den Fraktionen geführt.",
+                "Die politische Organisation, getrennt von den Fraktionen geführt.",
                 """
                 <p>Eine <strong>Partei</strong> ist eine politische Organisation mit Mitgliedern. Sie wird getrennt von den Fraktionen
                 geführt, weil politische Arbeit anders bewertet wird als organisierte Kriminalität. Du findest sie unter
@@ -298,7 +299,7 @@ internal static class RecordsChapter
                 einer anderen Akte her, egal welcher Art: Person zu Fraktion, Vorgang zu Dokument, Operation zu Person. Fraktionen,
                 Personengruppen und Parteien halten ihr Verhältnis zueinander unter <em>Beziehungen</em> fest.</p>
                 <p>Eine Verknüpfung ist <strong>immer beidseitig</strong>. Du legst sie einmal an, und sie
-                erscheint auf beiden Akten. Du musst sie also nie doppelt pflegen - und du kannst dich darauf
+                erscheint auf beiden Akten. Du musst sie also nie doppelt pflegen, und du kannst dich darauf
                 verlassen, dass auf der Gegenseite dasselbe steht.</p>
                 <p>Gib jeder Verknüpfung möglichst eine <strong>Bezeichnung</strong> mit, etwa „gehört zu“. Zwischen zwei Personen
                 gibt es zusätzlich <em>Beziehung hinzufügen</em> mit <em>Art der Beziehung</em> und Notiz. Eine Verbindung ohne
@@ -307,29 +308,30 @@ internal static class RecordsChapter
                 DiagramKey: "verknuepfung"),
 
             new Article("art-quellen", "quellen", "Quellen anhängen",
-                "Der Beleg zur Behauptung - Bild, Datei, Link oder Zitat.",
+                "Der Beleg zur Behauptung: Bild, Datei, Link oder Freitext.",
                 """
                 <p>Der Abschnitt <em>Quellen</em> nimmt Belege auf: einen Screenshot, ein Dokument, einen Link
-                oder ein wörtliches Zitat. Jede Quelle bekommt eine Art und eine kurze Beschreibung.</p>
+                oder ein wörtliches Zitat als Freitext. Du fügst sie mit <em>Quelle hinzufügen</em> an, wählst die Art und schreibst
+                eine kurze Beschreibung dazu. Bilder gehen schneller mit <em>Bilder hochladen</em>.</p>
                 <p>Die Faustregel dieser Behörde: <strong>was in der Akte steht, soll belegbar sein</strong>.
-                Eine Beobachtung ohne Quelle ist ein Gerücht - und im Zweifelsfall genau das, was vor Gericht
+                Eine Beobachtung ohne Quelle ist ein Gerücht und im Zweifelsfall genau das, was vor Gericht
                 zusammenbricht.</p>
                 <p>Quellen hängen an der Akte, nicht an dir. Wer die Akte sehen darf, sieht auch die Quellen.
                 Verweist eine Quelle auf eine andere Akte, die du nicht lesen darfst, bleibt deren Name verdeckt.</p>
                 """),
 
             new Article("art-kommentare", "kommentare", "Notizen und Erwähnungen",
-                "Was du zu einer Akte festhältst - und wie du jemanden hinzuziehst.",
+                "Was du zu einer Akte festhältst und wie du jemanden hinzuziehst.",
                 """
                 <p>Jede Akte hat einen Abschnitt <em>Notizen</em>. Er ist der richtige Ort für alles, was
                 Einschätzung ist und nicht Tatsache: Vermutungen, offene Fragen, Absprachen. Unter jeder Notiz
                 stehen Datum und Verfasser. Ändern kannst du nur deine eigenen.</p>
                 <p>Mit einem <strong>@</strong> ziehst du jemanden dazu. Du bekommst eine Auswahlliste, wählst
-                den Agenten - und er bekommt eine Benachrichtigung mit Link auf genau diese Akte. Genauso lässt
+                den Agenten, und er bekommt eine Benachrichtigung mit Link auf genau diese Akte. Genauso lässt
                 sich eine <strong>andere Akte</strong> erwähnen; sie erscheint dann als anklickbarer Verweis
                 mitten im Text.</p>
-                <p>Ein Bild kannst du direkt mit <strong>Strg+V</strong> einfügen. Es wird an der Trägerakte
-                abgelegt, nicht bei dir - wer die Akte nicht sehen darf, sieht auch das Bild nicht.</p>
+                <p>Ein Bild kannst du direkt mit <strong>Strg+V</strong> einfügen. Es wird an der Akte
+                abgelegt, nicht bei dir. Wer die Akte nicht sehen darf, sieht auch das Bild nicht.</p>
                 <p>Du musst die Akte dafür nicht einmal öffnen: die <em>Schnellerfassung</em> unten nimmt unter <em>Notiz</em>
                 denselben Text entgegen, hängt ihn an die Akte, die du dort auswählst, und lässt dich auf der Seite stehen, auf der du
                 gerade arbeitest. In einer Personenakte geht es auch mit <em>Eintrag schreiben</em>.</p>
@@ -342,15 +344,15 @@ internal static class RecordsChapter
                 kannst. Sie sind dafür da, quer durch den Bestand zu filtern: alle Akten zu einem Einsatz, zu
                 einem Stadtteil, zu einem Thema.</p>
                 <p>Damit daraus kein Wildwuchs wird, pflegt die Führung die Liste der Stichworte unter
-                <em>Einstellungen</em> bei <em>Tags</em>. An der Akte setzt du sie unter <em>Mehr</em> mit <em>Tags ändern</em>. Nimm ein vorhandenes, bevor du ein neues erfindest - zwei Stichworte
-                für dieselbe Sache trennen genau die Akten, die zusammengehören.</p>
+                <em>Einstellungen</em> bei <em>Tags</em>. An der Akte setzt du sie unter <em>Mehr</em> mit <em>Tags ändern</em>. Zwei Stichworte für dieselbe Sache trennen genau die
+                Akten, die zusammengehören.</p>
                 <p><strong>Zusatzfelder</strong> sind etwas anderes: eigene, von der Führung definierte Felder,
                 die an jeder Akte einer Art erscheinen. Sie sind die Antwort auf „wir bräuchten hier noch ein
                 Feld für …“, ohne dass die Seite umgebaut werden muss.</p>
                 """),
 
             new Article("art-wiedervorlagen", "wiedervorlagen", "Reminder",
-                "Die Erinnerung an einer Akte - damit nichts liegen bleibt.",
+                "Die Erinnerung an einer Akte, damit nichts liegen bleibt.",
                 """
                 <p>Ein <strong>Reminder</strong> ist eine Erinnerung, die an einer Akte hängt: „am 14. um 18 Uhr
                 nochmal prüfen, ob sich die Fraktionslage geändert hat“. Du setzt Tag, Uhrzeit, Text und wer
@@ -394,8 +396,8 @@ internal static class RecordsChapter
                 <p>Bei Personen, Fraktionen, Personengruppen, Parteien, Routen, Vorgängen und Operationen findest du unter <em>Mehr</em>
                 den Eintrag <em>In Discord teilen</em>. Damit postest du einen kurzen Hinweis auf die Akte in einen Discord-Kanal, den
                 die Führung dafür eingerichtet hat. Auch eine gesuchte Person teilst du so, von ihrer Personenakte aus.</p>
-                <p>Im Beitrag stehen nur Art, Name und Aktenzeichen der Akte, dein <strong>Hinweis</strong> - ein
-                Satz, höchstens 300 Zeichen - und ein Link. Der Link öffnet die Akte erst nach der Anmeldung und
+                <p>Im Beitrag stehen nur Art, Name und Aktenzeichen der Akte, dein <strong>Hinweis</strong> (ein
+                Satz, höchstens 300 Zeichen) und ein Link. Der Link öffnet die Akte erst nach der Anmeldung und
                 zeigt jedem Leser nur, was seine Rechte hergeben. Gepingt wird niemand, und dein Name steht nicht im
                 Beitrag.</p>
                 <p><strong>Teilen lassen sich nur offene Akten und FAP</strong>, auch vom Board. Bei allen anderen
@@ -404,7 +406,7 @@ internal static class RecordsChapter
                 <p>Teilen darf jeder interne Agent mit Schreibrecht, höchstens fünfmal in zehn Minuten. Jedes Teilen
                 steht im Zugriffsprotokoll. Fehlt der Eintrag, hat die Führung noch keinen Kanal eingerichtet oder
                 Discord ist ausgeschaltet.</p>
-                <p>Die Kanäle legt die Führung unter <em>Einstellungen → Discord-Kanäle → Teilen</em> an, mit
+                <p>Die Kanäle legt die Führung in den <em>Einstellungen</em> unter <em>Discord-Kanäle</em> im Teil <em>Akten teilen</em> an, mit
                 einem Namen und der Webhook-URL des Discord-Kanals. Eine gespeicherte URL zeigt die Seite danach
                 nicht mehr an; wer sie ersetzen will, trägt einfach eine neue ein.</p>
                 """,
@@ -419,31 +421,31 @@ internal static class RecordsChapter
                 ]),
 
             new Article("art-akten-export", "akten-exportieren", "Listen und Akten herunterladen",
-                "Eine Liste als CSV, eine ganze Akte als Dossier - und warum beides protokolliert wird.",
+                "Eine Liste als CSV, eine ganze Akte als Dossier und warum beides protokolliert wird.",
                 """
                 <p>Auf den Listen der <em>Personen</em>, <em>Fraktionen</em>, <em>Personengruppen</em>, <em>Parteien</em>,
-                <em>Routen</em>, <em>Vorgänge</em> und <em>Operationen</em> steht unter <em>Mehr</em> der Eintrag <em>CSV
-                herunterladen</em>. Er lädt die Liste <strong>genau so</strong> herunter, wie du sie gerade siehst: mit deinen Filtern,
+                <em>Routen</em>, <em>Vorgänge</em> und <em>Operationen</em> steht neben dem Suchfeld unter <em>Mehr</em> der Eintrag
+                <em>CSV herunterladen</em>. Ist er dort der einzige, steht er gleich als Knopf da. Er lädt die Liste <strong>genau so</strong> herunter, wie du sie gerade siehst: mit deinen Filtern,
                 in deiner Sortierung, mit den Spalten der Liste. Die Datei öffnest du in Excel oder Google Tabellen. Herunterladen darf
                 jeder interne Agent, in der Datei steht nie mehr als auf deinem Bildschirm.</p>
                 <p>Die <strong>Führung</strong> und die Nur-Lese-Aufsicht laden außerdem jede dieser Akten als
                 <strong>Dossier</strong> herunter,
                 auf der Akte unter <em>Mehr</em> mit <em>Dossier herunterladen</em>. Das Dossier ist eine Textdatei (<em>.md</em>) mit allem,
-                was die Akte hergibt - Steckbrief, Einstufung, Doks, Verknüpfungen und so weiter -, aber nur so weit,
+                was die Akte hergibt (Steckbrief, Einstufung, Doks, Verknüpfungen und so weiter), aber nur so weit,
                 wie die Rechte dessen reichen, der es herunterlädt. Im Kopf stehen, wer es wann exportiert hat, die
                 Freigabestufe, wenn die Akte nicht offen ist, und der Satz, dass es nur mit Freigabe der Führung
                 weitergegeben werden darf.</p>
                 <p>Jeder Download steht im <strong>Zugriffsprotokoll</strong>: bei einer Liste die Art und die Zahl
                 der Zeilen, beim Dossier die Akte. Eine Datei verlässt das Haus und lässt sich nicht zurückholen.
-                Lade nur herunter, was du wirklich außerhalb der Seite brauchst - für alles andere gibt es die
-                <em>Druckansicht</em> und den Link auf die Akte.</p>
+                Lade nur herunter, was du wirklich außerhalb der Seite brauchst. Für alles andere gibt es die
+                Druckansicht (<em>Mehr</em>, <em>Drucken</em>) und den Link auf die Akte.</p>
                 """,
                 Steps:
                 [
                     new Step("FilterList", "Liste eingrenzen",
                         "Filter und Sortierung einstellen. Die Datei enthält genau die Zeilen, die du siehst."),
                     new Step("Download", "CSV herunterladen",
-                        "Auf der Liste unter „Mehr“. Jeder Download steht im Zugriffsprotokoll."),
+                        "Auf der Liste neben dem Suchfeld, meist unter „Mehr“. Jeder Download steht im Zugriffsprotokoll."),
                     new Step("FileDownload", "Dossier (Führung)",
                         "Auf der Akte unter „Mehr“ lädt „Dossier herunterladen“ sie ganz als Textdatei."),
                 ]),
@@ -451,7 +453,7 @@ internal static class RecordsChapter
             new Article("art-neu-seit-besuch", "neu-seit-besuch", "Was ist neu an dieser Akte?",
                 "Was andere eingetragen haben, seit du zuletzt drin warst.",
                 """
-                <p>Öffnest du eine Akte, die du schon kennst, steht auf ihrer ersten Seite unter <em>Zu tun</em>
+                <p>Öffnest du eine Akte, die du schon kennst, steht in ihrem Überblick unter <em>Zu tun</em>
                 eine Zeile wie <em>„Fünf neue Einträge seit deinem letzten Besuch“</em>. Zeigst du auf die Zeile,
                 steht rechts, was es ist und wann du zuletzt da warst, auf dem Handy steht es gleich in der
                 Zeile: <em>„Einstufung geändert, 1 Dok und 3 Notizen. Du warst zuletzt am
@@ -461,12 +463,12 @@ internal static class RecordsChapter
                 dieser Einträge ein <em>Neu</em>, und der Filter <em>Neu</em> ganz vorn blendet alles andere
                 aus.</p>
                 <p>Ein <strong>Besuch</strong> ist nicht jeder Seitenaufruf. Wer die Akte öffnet, einer
-                Verknüpfung folgt und zurückkommt, ist noch beim selben Besuch - die Markierungen bleiben
+                Verknüpfung folgt und zurückkommt, ist noch beim selben Besuch. Die Markierungen bleiben
                 stehen, auch nach dem Neuladen. Erst nach einer halben Stunde Pause beginnt ein neuer.</p>
                 <p>Es zählt, <strong>wann</strong> etwas eingetragen wurde, nicht wann es passiert ist. Eine
-                Observation, die jemand heute für letzte Woche nachträgt, steht im Zeitstrahl weit unten - und
+                Observation, die jemand heute für letzte Woche nachträgt, steht im Zeitstrahl weit unten und
                 ist trotzdem neu.</p>
-                <p>Die Zeile gibt es an Personen, Fraktionen, Parteien, Personengruppen, Vorgängen, Operationen
+                <p>Die Zeile gibt es an Personen, Fraktionen, Parteien, Personengruppen, Routen, Vorgängen, Operationen
                 und Taskforces. Beim ersten Öffnen einer Akte erscheint sie nicht, und auch nicht, wenn nichts
                 dazugekommen ist.</p>
                 """,
@@ -483,22 +485,23 @@ internal static class RecordsChapter
             new Article("art-aktualitaet", "aktualitaet", "Die Aktualitäts-Ampel",
                 "Aktuell, wird älter, veraltet: wie alt die Angaben einer Akte sind.",
                 """
-                <p>In der Übersicht einer Fraktionsakte steht unter <em>Stand</em> die <strong>Ampel</strong> in Worten:
-                <em>Aktuell</em>, <em>Wird älter</em> oder <em>Veraltet</em>. Sie misst nicht, wie gut die Akte ist, sondern nur, wann
+                <p>Im Überblick einer Fraktionsakte steht unter <em>Steckbrief</em> beim <em>Stand</em> die <strong>Ampel</strong> in
+                Worten: <em>Aktuell</em>, <em>Wird älter</em> oder <em>Veraltet</em>. Eine veraltete Akte meldet sich außerdem unter
+                <em>Zu tun</em>. Die Ampel misst nicht, wie gut die Akte ist, sondern nur, wann
                 zuletzt jemand nachgesehen hat.</p>
-                <p>Wichtig: Die Ampel hängt an <strong>vier getrennten Stempeln</strong>: Mitglieder, Bestände, Aktivitäten und Doks.
+                <p>Wichtig: Bei Fraktionen hängt die Ampel an <strong>vier getrennten Stempeln</strong>: Mitglieder, Bestände, Aktivitäten und Doks.
                 Du siehst sie in den <em>Stammdaten</em> unter <em>Stand der Akte</em>. Der älteste davon bestimmt die Ampel. Am Namen
                 der Fraktion zu schrauben setzt sie <em>nicht</em> zurück, und das ist Absicht: sonst würde eine Rechtschreibkorrektur
                 eine drei Monate alte Mitgliederliste als frisch ausweisen.</p>
-                <p>Eine veraltete Akte ist kein Vorwurf, sondern eine Arbeitsanweisung.</p>
+                <p>Die anderen Akten haben nur einen Stempel, die letzte Änderung. Eine veraltete Akte ist kein Vorwurf, sondern eine Arbeitsanweisung.</p>
                 """),
 
             new Article("art-aktenfuehrer", "aktenfuehrer", "Der Aktenführer",
-                "Wer eine Personenakte aktuell hält - und wie du eine übernimmst.",
+                "Wer eine Personenakte aktuell hält und wie du eine übernimmst.",
                 """
                 <p>Jede Personenakte kann einen <strong>Aktenführer</strong> und eine <strong>Vertretung</strong>
                 haben. Der Aktenführer hält die Akte aktuell, die Vertretung springt ein, wenn er abwesend ist. Du
-                siehst beide in der Übersicht der Akte unter <em>Aktenführung</em>.</p>
+                siehst beide im Überblick der Akte unter <em>Steckbrief</em> bei <em>Aktenführung</em>.</p>
                 <p>Hat eine Akte keinen Aktenführer, kannst du sie unter <em>Mehr</em> mit <em>Aktenführung übernehmen</em> selbst
                 führen. Mit <em>Aktenführung abgeben</em> trittst du zurück. Bist du Aktenführer und gibt es eine Vertretung, rückt sie
                 nach. Wer Aktenführer und Vertretung ändert, entscheidet die Führung oder der Aktenführer selbst über
@@ -514,16 +517,17 @@ internal static class RecordsChapter
                 """),
 
             new Article("art-papierkorb", "papierkorb", "Der Papierkorb",
-                "Gelöschtes ist nicht weg - und wie du es zurückholst.",
+                "Gelöschtes ist nicht weg, und die Führung holt es zurück.",
                 """
-                <p>Wenn du eine Akte löschst, wird sie nicht vernichtet. Sie wandert in den
+                <p>Akten löscht nur die <strong>Führung</strong>, auf der Akte unter <em>Mehr</em> mit <em>Löschen</em>. Eine gelöschte Akte
+                wird nicht vernichtet. Sie wandert in den
                 <strong>Papierkorb</strong> und verschwindet nur aus Listen, Suche und Verknüpfungen. Der
                 Inhalt bleibt erhalten. Beim Löschen fragt die Seite nach einem <strong>Grund</strong>; er
                 steht danach im Zeitstrahl der Akte.</p>
                 <p>Unter <em>Leitung</em>, <em>Papierkorb</em>, liegen die gelöschten Einträge <strong>aller</strong> Aktenarten an
-                einer Stelle, nach Tagen geordnet und mit dem, der gelöscht hat. Links wählst du die Art. Ein Klick auf
+                einer Stelle, nach Tagen geordnet und mit dem, der gelöscht hat. Links wählst du die Art. Der Papierkorb gehört der Führung, die Aufsicht liest mit. Ein Klick auf
                 <em>Zurückholen</em> holt eine Akte zurück, als wäre nichts gewesen.</p>
-                <p>Deshalb ist Löschen kein Drama - aber auch keine Lösung für „ich will das nicht mehr
+                <p>Deshalb ist Löschen kein Drama, aber auch keine Lösung für „ich will das nicht mehr
                 sehen“. Dafür gibt es das <strong>Archiv</strong>.</p>
                 """,
                 NavKey: "papierkorb"),
@@ -533,13 +537,13 @@ internal static class RecordsChapter
                 """
                 <p>Eine Akte, die niemand mehr braucht, muss nicht gelöscht werden. Du kannst sie
                 <strong>archivieren</strong>: sie verschwindet aus den Listen, aus den Auswahlfeldern und aus
-                der normalen Suche - bleibt aber vollständig erhalten und lesbar.</p>
-                <p><em>Archivieren</em> findest du auf der Akte unter <em>Mehr</em>, neben <em>Löschen</em>. Du
+                der normalen Suche, bleibt aber vollständig erhalten und lesbar.</p>
+                <p><em>Archivieren</em> findest du auf der Akte unter <em>Mehr</em>. Du
                 kannst einen Grund angeben; er steht danach oben auf der Akte und im Nachweis. Zurückholen darf
-                sie jeder, der schreiben darf - ein Klick auf <em>Zurückholen</em> oben auf der Akte.</p>
+                sie jeder, der schreiben darf: ein Klick auf <em>Zurückholen</em> oben auf der Akte.</p>
                 <p><strong>Archiv ist nicht Papierkorb.</strong> Im Papierkorb liegt Gelöschtes, das nur die
                 Führung zurückholt. Das Archiv ist der ruhende Bestand: die Akte ist da, sie steht nur nicht
-                mehr im Weg. Verknüpfungen, Erwähnungen und der Beziehungsgraph zeigen sie weiterhin an - im
+                mehr im Weg. Verknüpfungen, Erwähnungen und der Beziehungsgraph zeigen sie weiterhin an, im
                 Graph blass, damit man sieht, woran man ist.</p>
                 <p>Willst du eine archivierte Akte sehen, wähl in der Liste links <em>Das Archiv</em> oder stell unter <em>Genauer
                 filtern</em> bei <em>Archiv</em> auf <em>Mit Archiv</em>. In der Suche schaltest du links <em>Archiv</em> ein. Eine

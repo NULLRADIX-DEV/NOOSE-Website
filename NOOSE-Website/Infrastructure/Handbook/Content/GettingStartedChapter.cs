@@ -12,7 +12,7 @@ internal static class GettingStartedChapter
         "Anmelden, zurechtfinden, das Menü einrichten und verstehen, wer was sehen darf.", "Start",
         [
             new Article("art-anmelden", "anmelden", "Anmelden und freigeschaltet werden",
-                "Wie du hereinkommst - und warum es beim ersten Mal nicht sofort weitergeht.",
+                "Wie du hereinkommst und warum es beim ersten Mal nicht sofort weitergeht.",
                 """
                 <p>Die Anmeldung läuft über <strong>Discord</strong>. Ein eigenes Passwort gibt es nicht:
                 du klickst auf <em>Mit Discord anmelden</em>, bestätigst dort einmal, und bist zurück auf der
@@ -21,7 +21,7 @@ internal static class GettingStartedChapter
                 der Führung muss dich erst freigeben und dabei deinen Dienstgrad setzen. Bis dahin siehst du
                 nur eine Hinweisseite.</p>
                 <p>Wenn dein Dienstgrad oder deine Kennzeichen später geändert werden, wirst du einmal
-                abgemeldet. Melde dich einfach neu an - das ist so gewollt, damit deine neuen Rechte auch
+                abgemeldet. Melde dich einfach neu an. Das ist so gewollt, damit deine neuen Rechte auch
                 wirklich greifen.</p>
                 """,
                 Steps:
@@ -71,7 +71,7 @@ internal static class GettingStartedChapter
                 <p><em>Meine Schicht</em> oben in der Kopfzeile sammelt auf einer Seite, was sonst verteilt ist: deine
                 <strong>offenen Aufgaben</strong>, deine fälligen und in den nächsten sieben Tagen anstehenden
                 <strong>Reminder</strong>, ungelesene <strong>Erwähnungen</strong>, Aushänge und Absätze der Dienstverordnung, die du
-                noch <strong>quittieren</strong> musst, Änderungen an <strong>beobachteten Akten</strong> und ungelesene Nachrichten
+                noch <strong>bestätigen</strong> musst, Änderungen an <strong>beobachteten Akten</strong> und ungelesene Nachrichten
                 anderer in deinen <strong>Taskforces</strong>. Das ist dieselbe Zahl, die auch die Taskforce-Liste zeigt.</p>
                 <p>Oben unter <em>Als Nächstes</em> steht, was jetzt am meisten drängt, mit einem Knopf, der dich hinbringt. Darunter
                 wählst du zwischen <em>Dran</em>, <em>Heute</em>, <em>Neu</em>, <em>Bestätigen</em>, <em>Akten</em> und <em>Im Haus</em>.
@@ -81,7 +81,7 @@ internal static class GettingStartedChapter
                 als eine halbe Stunde auseinanderliegt, Neuladen löscht den Block also nicht. Beim ersten Besuch zeigt er den letzten
                 Tag, nach einer langen Pause höchstens die letzte Woche.</p>
                 <p>Ein Klick auf eine Erwähnung oder eine beobachtete Akte öffnet sie und markiert die Meldung als gelesen, genau wie
-                unter <em>Meldungen</em>. Was du dort ausgeschaltet hast, kommt schon gelesen an und steht deshalb auch hier nicht.</p>
+                unter <em>Meldungen</em>. Was du im Profil ausgeschaltet hast, kommt schon gelesen an und steht deshalb auch hier nicht.</p>
                 <p>Unter <em>Beobachtete Akten</em> stehen alle Akten, denen du folgst, die geänderten zuerst.</p>
                 <p>Mit <em>Als Startseite</em> unter der Liste öffnet sich die Seite nach jedem Anmelden zuerst. Zurück auf das
                 <em>Dashboard</em> stellst du das unter <em>Navigation anpassen</em>.</p>
@@ -89,7 +89,7 @@ internal static class GettingStartedChapter
                 NavKey: "meine-schicht"),
 
             new Article("art-suchen", "suchen", "Suchen und finden",
-                "Die Suche über alles - und die Schnellsuche mit Strg+K.",
+                "Die Suche über alles und die Schnellsuche mit Strg+K.",
                 """
                 <p>Die Suche durchsucht den <strong>gesamten Bestand</strong>: Personen, Fraktionen, Vorgänge, Dokumente, Gesetze und
                 mehr. Du öffnest sie oben rechts mit <em>Suchen</em> oder mit der Taste <strong>/</strong>. Tippfehler und
@@ -100,7 +100,7 @@ internal static class GettingStartedChapter
                 eine Abmeldung ein, forderst Verpflegung an oder löst einen Einsatzalarm aus, soweit deine Rechte reichen.</p>
                 <p>Findest du nichts, liegt es oft nicht am Suchbegriff, sondern an den Rechten: Akten, die du nicht sehen darfst,
                 tauchen in den Treffern gar nicht erst auf.</p>
-                <p>Aus den Treffern heraus arbeitest du auch <strong>gleich weiter</strong>. Vor den Akten stehen Kästchen. Hake an, was
+                <p>Aus den Treffern heraus arbeitest du auch <strong>gleich weiter</strong>. Vor den Akten steht ein Kreis zum Anhaken. Markiere, was
                 zusammengehört, auch über mehrere Suchen hinweg. Dann erscheint eine Leiste: <em>Verknüpfen</em> hängt alle an eine
                 Akte, etwa einen Vorgang, <em>Stichwort</em> gibt allen dasselbe Stichwort, <em>Beobachten</em> nimmt sie auf deine
                 Beobachtungsliste. Notizen, Quellen und Protokolle lassen sich nicht auswählen, nur die Akten selbst.</p>
@@ -122,7 +122,7 @@ internal static class GettingStartedChapter
                     new Step("FilterAlt", "Auf einen Typ eingrenzen",
                         "Auf der Suchseite grenzt die Liste links unter „Treffer“ auf Personen, Fraktionen und so weiter ein."),
                     new Step("Checklist", "Mehrere Akten auf einmal",
-                        "Kästchen vor den Treffern anhaken, dann in der Leiste verknüpfen, verschlagworten oder beobachten."),
+                        "Den Kreis vor den Treffern anhaken, dann in der Leiste verknüpfen, verschlagworten oder beobachten."),
                     new Step("NotificationsActive", "Eine Suche überwachen lassen",
                         "Suche speichern, dann bei der gespeicherten Suche unter „Mehr“ auf „Überwachen lassen“. Neues steht unter „Meldungen“."),
                 ]),
@@ -145,24 +145,26 @@ internal static class GettingStartedChapter
                     new Step("Tune", "Menü anpassen öffnen",
                         "Oben rechts auf deinen Namen klicken und „Navigation anpassen“ wählen."),
                     new Step("VisibilityOff", "Unnötiges ausblenden",
-                        "Ausgeblendete Einträge sind nicht gesperrt - du erreichst sie weiter über die Suche."),
+                        "Ausgeblendete Einträge sind nicht gesperrt. Du erreichst sie weiter mit Strg+K."),
                     new Step("PushPin", "Favoriten anheften",
                         "Unten „Favoriten“ öffnen und „Diese Seite anheften“ wählen."),
                 ]),
 
             new Article("art-profil", "profil", "Dein Profil",
-                "Codename, Foto, was andere von dir sehen - und was du dir dort selbst einrichtest.",
+                "Codename, Foto, was andere von dir sehen und was du dir dort selbst einrichtest.",
                 """
-                <p>Unter <em>Mein Profil</em>, oben rechts unter deinem Namen, pflegst du deinen <strong>Codename</strong> und dein Foto. Der
-                Codename ist der Name, unter dem dich alle anderen in der Behörde sehen - in Notizen, im
+                <p>Unter <em>Mein Profil</em>, oben rechts unter deinem Namen, stehen dein <strong>Codename</strong> und dein Foto. Der
+                Codename ist der Name, unter dem dich alle anderen in der Behörde sehen: in Notizen, im
                 Protokoll, in Auswahllisten.</p>
+                <p>Codename, Klarname und Dienstnummer änderst du mit <em>Ändern</em>, das Foto mit <em>Bild hochladen</em> oder
+                <em>Neues Bild</em>. Bei der Führung gilt das sofort. Alle anderen reichen die Änderung ein, und sie gilt, sobald die
+                Führung sie freigibt.</p>
                 <p>Dein <strong>Klarname</strong> ist etwas anderes. Ihn sehen intern alle ab Special Agent,
                 hinter deinem Codenamen, in jeder Division und jedem Department. Ein Trainee, die Aufsicht und die
                 Partnerbehörden sehen ihn nicht. Nach außen geht er nur, wenn du dich
                 auf die öffentliche Mitarbeiterliste setzt.</p>
-                <p>Daneben steht deine <strong>Dienstnummer</strong> - eine Zahl von 01 bis 99. Sie ist
-                die interne Kennung, vor allem im Funk, und jede ist nur einmal vergeben. Ändern lässt sie die
-                Führung; unterhalb davon stellst du einen Änderungswunsch.</p>
+                <p>Daneben steht deine <strong>Dienstnummer</strong>, eine Zahl von 01 bis 99. Sie ist
+                die interne Kennung, vor allem im Funk, und jede ist nur einmal vergeben.</p>
                 <p>Die Liste links führt zu den Abschnitten, in denen du dir die Seite selbst einrichtest. Zu den meisten gibt es einen
                 eigenen Artikel:</p>
                 <ul>
@@ -206,7 +208,7 @@ internal static class GettingStartedChapter
                 "Dienstgrad, Division, Department, Kennzeichen und warum alles zusammen zählt.",
                 """
                 <p>Deine Rechte ergeben sich aus <strong>drei Dingen</strong>. Erstens dein
-                <strong>Dienstgrad</strong> - von Trainee bis Director. Zweitens deine
+                <strong>Dienstgrad</strong>, von Trainee bis Director. Zweitens deine
                 <strong>Division</strong>: ID oder HRT, und ab Assistant Director das Board of Directors.
                 Drittens deine <strong>Kennzeichen</strong>: Admin und Administration Division.</p>
                 <p>Dazu kommt dein <strong>Department</strong> (DOA, GIU oder CIU), das jeder Agent ab Special Agent
@@ -217,18 +219,18 @@ internal static class GettingStartedChapter
                 darunter lehnt die Seite beides ab; ein Department endet zudem beim Deputy Section Chief.</p>
                 <p>Ab <strong>Deputy Section Chief</strong> (im HRT <strong>Deputy Commanding Operator</strong>) zählst du zur <strong>Führung</strong>. Das
                 ist die Schwelle, ab der du die meisten Entscheidungen siehst und triffst. Akten jeder Freigabestufe liest
-                aber erst das Board, also ab Assistant Director. Das Kennzeichen <strong>Admin</strong> überspringt jede Rangprüfung - ein Admin gilt
+                aber erst das Board, also ab Assistant Director. Das Kennzeichen <strong>Admin</strong> überspringt jede Rangprüfung. Ein Admin gilt
                 überall als Führung, unabhängig von seinem Dienstgrad.</p>
                 <p>Einzelne Agenten können zusätzlich die Freigabe <strong>AAP</strong> oder <strong>RAP</strong> bekommen,
                 auch befristet. Was die Stufen bedeuten, steht unter <em>Freigabestufen</em>.</p>
-                <p>Es gibt zusätzlich Konten, die <strong>alles lesen, aber nichts schreiben</strong> dürfen -
+                <p>Es gibt zusätzlich Konten, die <strong>alles lesen, aber nichts schreiben</strong> dürfen:
                 die Aufsicht. Und Partnerkonten von LSPD, DoJ, LSMD und Parlament, die nur freigegebene Akten
                 sehen.</p>
                 """,
                 DiagramKey: "rechte-matrix"),
 
             new Article("art-hilfe-finden", "hilfe-finden", "Wo du Hilfe findest",
-                "Handbuch, Glossar, Neuerungen und Feedback - was wofür da ist.",
+                "Handbuch, Glossar, Neuerungen und Feedback: was wofür da ist.",
                 """
                 <p>Dieses <strong>Handbuch</strong> erklärt die Bedienung. Du öffnest es unten unter <em>Hilfe</em>. Das Suchfeld
                 durchsucht Artikel und Glossarbegriffe zugleich, das ist schneller als sich durch die Kapitel zu klicken.</p>
@@ -246,24 +248,24 @@ internal static class GettingStartedChapter
             new Article("art-kurzbefehle", "tastenkuerzel", "Tastenkürzel",
                 "Fünf Tasten, die dir den Weg durch Menü und Maus sparen.",
                 """
-                <p>Neben <strong>Strg+K</strong>, dem Schnellzugriff, gibt es fünf Tasten. Sie greifen überall,
+                <p>Neben <strong>Strg+K</strong>, der Schnellsuche, gibt es fünf Tasten. Sie greifen überall,
                 aber nur, solange du <em>nicht</em> gerade in ein Feld schreibst. Wer einen Namen tippt, tippt
                 einen Namen; kein Kürzel fährt dazwischen.</p>
                 <ul>
-                <li><strong>?</strong> - zeigt diese Liste, jederzeit und mit den Sprungzielen, die du
+                <li><strong>?</strong> zeigt diese Liste, jederzeit und mit den Sprungzielen, die du
                 tatsächlich sehen darfst.</li>
                 <li><strong>/</strong> öffnet die große Suche.</li>
-                <li><strong>g</strong> und dann ein Buchstabe - springt in einen Bereich:
+                <li><strong>g</strong> und dann ein Buchstabe springt in einen Bereich:
                 <em>p</em> Personen, <em>f</em> Fraktionen, <em>v</em> Vorgänge, <em>o</em> Operationen,
                 <em>a</em> Aufgaben, <em>k</em> Kalender, <em>t</em> Taskforces, <em>s</em> Suche,
                 <em>b</em> Brett, <em>h</em> Handbuch, <em>w</em> Beobachtete, <em>d</em> Dashboard. Nach dem
                 <em>g</em> hast du gut eine Sekunde für den zweiten Buchstaben.</li>
-                <li><strong>n</strong> - legt an, was auf die Liste gehört, auf der du stehst. Auf
+                <li><strong>n</strong> legt an, was auf die Liste gehört, auf der du stehst. Auf
                 <em>Personen</em> eine Personenakte, auf <em>Vorgänge</em> einen Vorgang.</li>
-                <li><strong>e</strong> - öffnet die Akte, die du gerade offen hast, im Bearbeiten-Modus:
-                Personen, Fraktionen, Gruppen, Parteien, Vorgänge, Operationen, Taskforces, Entführungen und
-                V-Personen. Bei Besprechungen, Aufgaben, Terminen, Aushängen, Aktivitäten und Dokumenten
-                passiert nichts - dort entscheidet nicht dein Schreibrecht allein, ob du bearbeiten darfst,
+                <li><strong>e</strong> öffnet die Akte, die du gerade offen hast, zum Bearbeiten:
+                Personen, Fraktionen, Gruppen, Parteien, Routen, Vorgänge, Operationen, Taskforces, Entführungen und
+                Informanten. Bei Besprechungen, Aufgaben, Terminen, Aushängen, Aktivitäten und Dokumenten
+                passiert nichts. Dort entscheidet nicht dein Schreibrecht allein, ob du bearbeiten darfst,
                 und die Taste würde dich auf eine Absage schicken.</li>
                 </ul>
                 <p>Es gibt bewusst <strong>kein</strong> Kürzel fürs Folgen. Alle fünf führen dich nur
@@ -302,27 +304,27 @@ internal static class GettingStartedChapter
                 ]),
 
             new Article("art-textbausteine", "textbausteine", "Textbausteine",
-                "Sätze, die du ständig neu tippst - einmal hinterlegen, mit einem Schrägstrich abrufen.",
+                "Sätze, die du ständig neu tippst: einmal hinterlegen, mit einem Schrägstrich abrufen.",
                 """
-                <p>Ein <strong>Textbaustein</strong> ist ein Stück Text, das du immer wieder schreibst -
+                <p>Ein <strong>Textbaustein</strong> ist ein Stück Text, das du immer wieder schreibst:
                 der Kopf eines Protokolls, die Formel „Observation ohne Feststellung“, der Satz, mit
                 dem du einen Kontakt bestätigst. Du hinterlegst ihn einmal und holst ihn danach mit zwei
                 Handgriffen.</p>
                 <p>Angelegt werden Bausteine unter <em>Mein Profil</em> im Abschnitt
-                <em>Textbausteine</em>. Sie gehören <strong>dir allein</strong>: niemand sonst sieht sie,
+                <em>Textbausteine</em> mit <em>Textbaustein anlegen</em>. Sie gehören <strong>dir allein</strong>: niemand sonst sieht sie,
                 niemand sonst kann sie ändern.</p>
                 <p>Abgerufen wird ein Baustein mit einem <strong>Schrägstrich</strong>, gefolgt von den
-                ersten Buchstaben seines Namens. In einem gewöhnlichen Feld - Notiz an der Akte,
-                Taskforce-Chat, Dok, Observation - tippst du ihn am Wortanfang ans Ende dessen, was schon
+                ersten Buchstaben seines Namens. In einem gewöhnlichen Feld (Notiz an der Akte,
+                Taskforce-Chat, Dok, Observation) tippst du ihn am Wortanfang ans Ende dessen, was schon
                 dasteht. Im <strong>Text-Editor</strong> der Dokumente und Berichte stehen die Bausteine in
                 demselben Menü wie Überschriften und Listen: Schrägstrich am <strong>Anfang einer Zeile</strong>.</p>
                 <p>Ein Schrägstrich <strong>mitten in einem Wort</strong> tut nichts. „Vinewood/Ost“
-                bleibt also einfach stehen - sonst klappte dir die Liste beim Tippen dauernd auf.</p>
+                bleibt also einfach stehen, sonst klappte dir die Liste beim Tippen dauernd auf.</p>
                 <p>In einem Baustein darfst du <strong>Platzhalter</strong> benutzen.
                 <em>{{Name}}</em> und <em>{{Aktenzeichen}}</em> beziehen sich auf die Akte, an der du gerade
                 schreibst; <em>{{Datum}}</em>, <em>{{Uhrzeit}}</em>, <em>{{Agent}}</em> und
                 <em>{{Dienstgrad}}</em> auf dich und den Moment. Schreibst du in einem Feld ohne Akte, bleibt
-                <em>{{Name}}</em> sichtbar stehen - dann gehört dort etwas hin, das die Seite nicht wissen
+                <em>{{Name}}</em> sichtbar stehen. Dann gehört dort etwas hin, das die Seite nicht wissen
                 kann. Im Text-Editor ist das immer so: er weiß nicht, an welcher Akte er hängt, also bleiben
                 die beiden Akten-Platzhalter dort stehen und du setzt sie selbst ein.</p>
                 <p>Verwechsle das nicht mit den <em>Vorlagen</em> unter Einstellungen: die pflegt die
@@ -331,15 +333,15 @@ internal static class GettingStartedChapter
                 Steps:
                 [
                     new Step("ShortText", "Baustein anlegen",
-                        "Unter „Mein Profil“ im Abschnitt „Textbausteine“ einen Namen und den Text eintragen."),
+                        "Unter „Mein Profil“ im Abschnitt „Textbausteine“ auf „Textbaustein anlegen“, dann Namen und Text eintragen."),
                     new Step("Keyboard", "Mit Schrägstrich holen",
-                        "„/“ am Wortanfang tippen und weiterschreiben - die Liste grenzt sich mit jedem Buchstaben ein."),
+                        "„/“ am Wortanfang tippen und weiterschreiben. Die Liste grenzt sich mit jedem Buchstaben ein."),
                     new Step("AutoFixHigh", "Platzhalter füllen sich",
                         "Name und Aktenzeichen kommen aus der Akte, Datum, Uhrzeit und Dienstgrad von dir."),
                 ]),
 
             new Article("art-text-editor", "text-editor", "Der Text-Editor",
-                "Überschriften, Listen, Kästen und Bilder - und FIBI, die Rechtschreibung prüft.",
+                "Überschriften, Listen, Kästen, Bilder und FIBI, die Rechtschreibung prüft.",
                 """
                 <p>Dokumente, Aushänge, Besprechungsprotokolle, Vermerke in der Personalakte und viele
                 Beschreibungen schreibst du im <strong>Text-Editor</strong>. Oben hat er eine Werkzeugleiste,
@@ -350,8 +352,8 @@ internal static class GettingStartedChapter
                 <strong>Checklisten</strong> zum Abhaken, Einzüge, Ausrichtung, Zitat, Codeblock, Link, Bild und
                 Tabelle. Rückgängig und Wiederholen haben eigene Knöpfe.</p>
                 <p>Schneller geht es mit dem <strong>Schrägstrich</strong> am Anfang einer Zeile. Das Menü bietet
-                Überschriften, Listen, Zitat und Codeblock, dazu drei farbige Kästen - <em>Hinweis</em>,
-                <em>Warnung</em> und <em>Info</em> -, eine <em>Trennlinie</em>, ein <em>Inhaltsverzeichnis</em> aus
+                Überschriften, Listen, Zitat und Codeblock, dazu drei Kästen (<em>Hinweis-Kasten</em>,
+                <em>Warnung-Kasten</em> und <em>Info-Kasten</em>), eine <em>Trennlinie</em>, ein <em>Inhaltsverzeichnis</em> aus
                 den Überschriften und deine Textbausteine. Markierst du Text, schwebt darüber eine kleine Leiste mit
                 den wichtigsten Formaten.</p>
                 <p>Ein <strong>Bild</strong> fügst du über die Leiste oder mit <strong>Strg+V</strong> ein; große
@@ -366,7 +368,7 @@ internal static class GettingStartedChapter
                 Editor laufend als Entwurf in deinem Browser; wann zuletzt, steht in derselben Zeile.</p>
                 <p>Wo die Seite es anbietet, stehen ganz rechts zwei <strong>FIBI-Knöpfe</strong>. Der erste
                 korrigiert <em>Rechtschreibung und Grammatik</em>: im ganzen Text oder nur in dem, was du markiert
-                hast. Du siehst danach jede Änderung farbig - grün hinzugefügt, rot entfernt - und übernimmst sie
+                hast. Du siehst danach jede Änderung im Text: Neues ist hell hinterlegt, Entferntes durchgestrichen. Du übernimmst sie
                 oder verwirfst sie. Der zweite <em>schreibt</em> nach deiner Beschreibung einen Text, den du an der
                 Schreibmarke einfügst oder gegen die Markierung tauschst. FIBI erfindet dabei keine Namen, Daten oder
                 Aktenzeichen. Beides kostet <strong>Kontingent</strong>, auch ein Ergebnis, das du verwirfst; ist der
@@ -394,7 +396,7 @@ internal static class GettingStartedChapter
                 <em>Mehr</em> und wähle <em>Diese Ansicht merken</em>. Ohne gesetzten Filter ist der Eintrag abgeblendet, die
                 ungefilterte Liste öffnet ohnehin jeder Klick in der Kopfzeile.</p>
                 <p>Gemerkte Ansichten findest du an drei Stellen: im selben <em>Mehr</em> auf ihrer Liste, unten unter
-                <em>Favoriten</em> in der Gruppe <em>Meine Ansichten</em> und im <strong>Schnellzugriff</strong> (Strg+K) mit dem
+                <em>Favoriten</em> in der Gruppe <em>Meine Ansichten</em> und in der <strong>Schnellsuche</strong> (Strg+K) mit dem
                 Hinweis <em>Ansicht</em>. Ein Klick öffnet die Liste genau so, wie du sie gemerkt hast, auch dann, wenn du gerade schon
                 auf ihr bist.</p>
                 <p>Merkst du dir auf einer Liste eine Ansicht unter einem Namen, den <strong>diese Liste</strong> schon hat,
@@ -416,20 +418,20 @@ internal static class GettingStartedChapter
                 ]),
 
             new Article("art-entwuerfe", "entwuerfe", "Nichts geht verloren",
-                "Was du tippst, hebt dein Browser auf - auch wenn die Verbindung abreißt.",
+                "Was du tippst, hebt dein Browser auf, auch wenn die Verbindung abreißt.",
                 """
-                <p>Die Seite hängt an einer ständigen Verbindung zum Server. Reißt sie ab - WLAN weg, Server
-                neu gestartet, Rechner im Ruhezustand -, meldet die Seite <em>Verbindung unterbrochen</em>. Was
+                <p>Die Seite hängt an einer ständigen Verbindung zum Server. Reißt sie ab (WLAN weg, Server
+                neu gestartet, Rechner im Ruhezustand), meldet die Seite <em>Verbindung unterbrochen</em>. Was
                 du bis dahin getippt hast, ist trotzdem nicht weg: jedes längere Textfeld legt deinen Text
                 laufend in <strong>deinem Browser</strong> ab, als <strong>Entwurf</strong>.</p>
-                <p>Öffnest du dasselbe Feld wieder - nach dem Neuladen, beim nächsten <em>Neues Dok</em>, am
-                nächsten Tag -, steht darunter <em>Nicht gespeicherter Entwurf</em> mit seiner Zeit. Mit
+                <p>Öffnest du dasselbe Feld wieder, nach dem Neuladen, beim nächsten Dok oder am
+                nächsten Tag, steht darunter <em>Nicht gespeicherter Entwurf</em> mit seiner Zeit. Mit
                 <em>Wiederherstellen</em> steht der Text wieder im Feld, mit <em>Verwerfen</em> ist er weg.
                 Tippst du einfach weiter, verschwindet der Hinweis: dann gilt, was du jetzt schreibst.</p>
                 <p>Das gilt für den Text-Editor der Dokumente und Berichte und für die gewöhnlichen Textfelder:
                 Doks, Observationen, Notizen, Taskforce-Chat, Schnellerfassung und die Beschreibungen in den
                 Formularen der Akten. Auch ein Dialog, den du aus Versehen mit Escape oder einem Klick daneben
-                schließt, verliert nichts - <em>Abbrechen</em> übrigens auch nicht. Ein Entwurf verschwindet
+                schließt, verliert nichts, <em>Abbrechen</em> übrigens auch nicht. Ein Entwurf verschwindet
                 erst, wenn du <strong>erfolgreich speicherst</strong>. Schlägt das Speichern fehl, bleibt er
                 stehen.</p>
                 <p>Kurze Begründungen in Entscheidungsdialogen hebt die Seite bewusst nicht auf: ein Grund, der
@@ -441,7 +443,7 @@ internal static class GettingStartedChapter
                 Steps:
                 [
                     new Step("CloudOff", "Verbindung weg",
-                        "Einfach weitertippen - das Feld hebt deinen Text im Browser auf."),
+                        "Einfach weitertippen. Das Feld hebt deinen Text im Browser auf."),
                     new Step("Restore", "Wiederherstellen",
                         "Beim nächsten Öffnen des Felds den Hinweis darunter anklicken."),
                     new Step("Save", "Speichern räumt auf",
