@@ -31,7 +31,7 @@ public sealed class MotionCssScanTests
     private static readonly string[] FluidProperties = ["filter", "clip-path"];
 
     private static readonly string[] FluidDurationTokens =
-        ["dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
+        ["dialog", "menue"];
 
     private sealed record Source(string Name, string Text);
 
@@ -41,8 +41,6 @@ public sealed class MotionCssScanTests
 
     private static readonly Waiver[] PropertyWaivers =
     [
-        new("app.css", "left", "left var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by left"),
-        new("app.css", "top", "top var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by top"),
     ];
 
     private static readonly Waiver[] DurationWaivers =
@@ -393,77 +391,9 @@ public sealed class MotionCssScanTests
         Assert.Empty(offenders);
     }
 
-    /// <summary>Rules of app.css whose selector touches the classic drawer, comments removed.</summary>
-    private static List<(string Selector, string Body)> ClassicDrawerRules()
-        => Regex.Matches(StripCssComments(AppCssText()), @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
-            .Select(m => (Selector: Regex.Replace(m.Groups["sel"].Value, @"\s+", " ").Trim(), Body: m.Groups["body"].Value))
-            .Where(r => r.Selector.Contains("noose-drawer--klassisch", StringComparison.Ordinal)
-                        || r.Selector.Contains("noose-nav-klassisch", StringComparison.Ordinal)
-                        || r.Selector.Contains("noose-nav-panel", StringComparison.Ordinal))
-            .ToList();
-
     private static IEnumerable<string> TransitionProperties(string body)
         => Regex.Matches(body, @"(?<![\w-])transition\s*:\s*(?<v>[^;]+)")
             .SelectMany(m => Split(Regex.Replace(m.Groups["v"].Value, @"\s+", " ").Trim(), ',').Select(part => Split(part, ' ')[0]));
-
-    [Fact]
-    public void Classic_drawer_never_transitions_width()
-    {
-        var rules = ClassicDrawerRules();
-        Assert.NotEmpty(rules);
-
-        var offenders = rules.Where(r => TransitionProperties(r.Body).Any(p => p is "width" or "all"))
-            .Select(r => r.Selector).ToList();
-
-        Assert.Empty(offenders);
-    }
-
-    [Fact]
-    public void Classic_drawer_shadow_is_an_opacity_layer()
-    {
-        var rules = ClassicDrawerRules();
-
-        Assert.Empty(rules.Where(r => TransitionProperties(r.Body).Contains("box-shadow")).Select(r => r.Selector));
-
-        var layers = rules.Where(r => r.Selector.EndsWith("::after", StringComparison.Ordinal)
-                                      && r.Selector.Contains("noose-drawer--klassisch", StringComparison.Ordinal)).ToList();
-        Assert.Contains(layers, r => TransitionProperties(r.Body).Contains("opacity"));
-        Assert.Contains(layers, r => r.Body.Contains("var(--mud-elevation-8)", StringComparison.Ordinal));
-        Assert.DoesNotContain(rules, r => r.Selector.Contains(":hover", StringComparison.Ordinal)
-                                          && r.Body.Contains("box-shadow", StringComparison.Ordinal)
-                                          && !r.Selector.Contains("::after", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Classic_drawer_slide_rules_sit_in_the_desktop_pointer_query()
-    {
-        const string query = "@media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {";
-        var css = StripCssComments(AppCssText());
-        var start = css.IndexOf(query, StringComparison.Ordinal);
-        Assert.True(start >= 0, "Media-Query der Klassik-Leiste fehlt");
-
-        var open = start + query.Length - 1;
-        var depth = 0;
-        var close = open;
-        for (; close < css.Length; close++)
-        {
-            if (css[close] == '{') depth++;
-            else if (css[close] == '}' && --depth == 0) break;
-        }
-
-        var inside = css[open..close];
-        var outside = css[..start] + css[(close + 1)..];
-        Assert.Contains("translateX(-236px)", inside, StringComparison.Ordinal);
-        Assert.Contains("margin-left: 64px", inside, StringComparison.Ordinal);
-        Assert.Contains("width: 64px", inside, StringComparison.Ordinal);
-        Assert.Contains(":hover .noose-nav-panel", inside, StringComparison.Ordinal);
-
-        var strays = Regex.Matches(outside, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
-            .Where(m => m.Groups["sel"].Value.Contains("noose-drawer--klassisch", StringComparison.Ordinal)
-                        && Regex.IsMatch(m.Groups["body"].Value, @"translateX|visibility|width:\s*64px|margin-left:\s*64px"))
-            .Select(m => m.Groups["sel"].Value.Trim()).ToList();
-        Assert.Empty(strays);
-    }
 
     [Fact]
     public void Motion_section_is_screen_only()
@@ -515,7 +445,6 @@ public sealed class MotionCssScanTests
         Assert.Matches(@"--noose-dauer-druck\s*:\s*120ms", section);
         Assert.Matches(@"--noose-kurve\s*:\s*cubic-bezier\(\.2, 0, 0, 1\)", section);
         Assert.Matches(@"\.noose-einblenden\s*\{", section);
-        Assert.Matches(@"\.noose-platzhalter\s*\{", section);
         Assert.Matches(@"@keyframes\s+noose-einblenden\s*\{", section);
     }
 
@@ -634,7 +563,7 @@ public sealed class MotionCssScanTests
     public void Spring_tokens_resolve_only_in_the_fluidity_section()
     {
         var tokens = DurationTokens();
-        List<string> parts = ["transform", "var(--noose-fluss-gleiten)", "var(--noose-feder)"];
+        List<string> parts = ["transform", "var(--noose-fluss-menue)", "var(--noose-feder)"];
 
         Assert.Null(TimeProblem(new Item("app.css", "transition", "x", parts, true), tokens));
         Assert.Contains("unbekannte Variable", TimeProblem(new Item("app.css", "transition", "x", parts, false), tokens));

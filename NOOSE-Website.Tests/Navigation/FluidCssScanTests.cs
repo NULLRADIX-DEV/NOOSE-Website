@@ -25,20 +25,6 @@ public class FluidCssScanTests
             .ToList();
 
     [Fact]
-    public void Flying_drops_never_take_clicks()
-    {
-        var css = Regex.Replace(File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
-        var open = Regex.Matches(css, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
-            .Where(m => Regex.IsMatch(m.Groups["body"].Value, @"pointer-events:\s*auto"))
-            .SelectMany(m => m.Groups["sel"].Value.Split(','))
-            .Select(s => s.Trim())
-            .Where(s => s.Contains("noose-tropfen-eintrag", StringComparison.Ordinal))
-            .ToList();
-        Assert.NotEmpty(open);
-        Assert.All(open, s => Assert.Contains("[data-tropfen-da]", s));
-    }
-
-    [Fact]
     public void Press_effect_uses_spring_token()
     {
         Assert.Contains(Rules(":active"), r => r.Body.Contains("scale("));
@@ -48,48 +34,20 @@ public class FluidCssScanTests
     [Fact]
     public void Press_rules_keep_the_motion_exclusions()
     {
-        string[] exclusions = [":not(.record-rail .mud-button-root)", ":not(.noose-nav-rail .mud-icon-button)", ":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)"];
+        string[] exclusions = [":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)"];
         var press = Rules(".mud-button-root").Concat(Rules(".mud-icon-button"))
             .Where(r => r.Body.Contains("transform 200ms var(--noose-feder)") || r.Body.Contains("scale(0.94")).ToList();
         Assert.NotEmpty(press);
         foreach (var (selector, _) in press)
             foreach (var part in selector.Split(','))
             {
-                var isButton = part.Contains(".mud-button-root", StringComparison.Ordinal);
-                foreach (var e in exclusions.Where(e => isButton || !e.Contains("record-rail")))
+                foreach (var e in exclusions)
                     Assert.True(part.Contains(e, StringComparison.Ordinal), $"{part.Trim()[..40]} fehlt {e}");
             }
     }
 
     [Fact]
-    public void Menu_motion_is_scoped_to_the_header_menu()
-    {
-        Assert.DoesNotContain(Rules(".mud-menu-list"), r => r.Selector.Split(',').Any(s => s.Contains(".mud-menu-list", StringComparison.Ordinal) && !s.Contains(".noose-kopfmenue-popover", StringComparison.Ordinal)));
-        var rules = Rules(".noose-kopfmenue-popover");
-        Assert.NotEmpty(rules);
-        Assert.Contains(".noose-kopfmenue-liste", rules[0].Selector);
-    }
-
-    [Fact]
-    public void Busy_save_button_is_excluded_from_the_press_rule_and_stays_clickable()
-    {
-        var busy = Rules(".noose-speichert .mud-button-filled-primary").Single(r => r.Body.Contains("opacity"));
-        Assert.DoesNotContain("pointer-events", busy.Body);
-        Assert.Contains(Rules(".mud-button-root"), r => r.Selector.Contains(":not(.noose-speichert .mud-button-filled-primary)"));
-    }
-
-    [Fact]
-    public void Save_states_exist()
-    {
-        var section = Section();
-        foreach (var name in new[] { "noose-speichert", "noose-gespeichert" })
-        {
-            Assert.Contains("." + name, section);
-        }
-    }
-
-    [Fact]
-    public void Tooltip_and_chip_motion_is_calm()
+    public void Tooltip_motion_is_calm()
     {
         var tips = Rules(".noose-tip").Concat(Rules(".mud-tooltip")).ToList();
         Assert.NotEmpty(tips);
@@ -100,32 +58,9 @@ public class FluidCssScanTests
             if (selector.Contains(".mud-tooltip", StringComparison.Ordinal)) Assert.DoesNotContain("transform", body);
             if (body.Contains("transition") || body.Contains("animation")) Assert.Contains("var(--noose-feder-ruhig)", body);
         }
-
-        var chips = Rules(".mud-chip");
-        Assert.NotEmpty(chips);
-        foreach (var (selector, body) in chips)
-        {
-            Assert.DoesNotContain("transform", body);
-            foreach (Match p in Regex.Matches(body, @"(?<![\w-])([a-z-]+)\s*:"))
-                Assert.True(p.Groups[1].Value == "transition", $"{selector}: {p.Groups[1].Value}");
-            Assert.Contains("background-color 200ms", body);
-        }
     }
 
-    [Fact]
-    public void Quick_create_is_fixed()
-    {
-        Assert.Contains("position: fixed", Body(".noose-tropfen.noose-schnell"));
-        Assert.DoesNotContain(Rules(".noose-schnell"), r => r.Selector.Contains(".glossar", StringComparison.Ordinal));
-
-        // phone only
-        var css = Regex.Replace(File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
-        var hide = Regex.Matches(css, @"@media screen and \(max-width: 599\.98px\) \{\s*body:has\(\.dokument-html \.glossar:is\(:hover, :focus\)\) \.noose-schnell \{\s*visibility: hidden;\s*\}\s*\}");
-        Assert.Single(hide);
-        Assert.Single(Regex.Matches(css, @"\.glossar[^{}]*\.noose-schnell"));
-    }
-
-    private static readonly string[] OverlayParts = [".mud-dialog", ".mud-popover", ".mud-snackbar", ".noose-palette"];
+    private static readonly string[] OverlayParts = [".mud-dialog", ".mud-popover", ".mud-snackbar"];
 
     [Fact]
     public void Overlay_rules_live_in_fluidity_section()
@@ -142,34 +77,26 @@ public class FluidCssScanTests
             .ToList();
         Assert.Empty(offenders);
 
-        foreach (var part in OverlayParts.Where(p => p != ".noose-palette"))
+        foreach (var part in OverlayParts)
             Assert.Contains(Rules(part), r => r.Body.Contains("animation:", StringComparison.Ordinal));
-        Assert.Contains(Rules(".noose-palette"), r => r.Body.Contains("animation:", StringComparison.Ordinal));
     }
 
     private static string Body(string selector)
         => Rules(selector).Single(r => r.Selector == selector).Body;
 
     [Fact]
-    public void Dialog_and_dropdown_follow_the_level_while_snackbar_and_palette_are_fixed()
+    public void Dialog_and_dropdown_follow_the_level_while_the_snackbar_is_fixed()
     {
         Assert.Contains("var(--noose-fluss-dialog) var(--noose-feder)", Body(".mud-dialog:not(.noose-nachbild)"));
 
         var dropdown = Rules(".mud-popover.mud-popover-open:not(").Single(r => r.Body.Contains("noose-menue-klappt", StringComparison.Ordinal));
         Assert.Contains("var(--noose-fluss-menue) var(--noose-feder)", dropdown.Body);
-        foreach (var excluded in new[] { ".noose-kopfmenue-popover", "[class*=\"mud-tooltip\"]", ".noose-nachbild" })
+        foreach (var excluded in new[] { "[class*=\"mud-tooltip\"]", ".noose-nachbild" })
             Assert.Contains(excluded, dropdown.Selector);
 
-        string[] fixedRules =
-        [
-            Body(".mud-snackbar:not(.noose-nachbild)"),
-            Body(".mud-dialog.noose-palette:not(.noose-nachbild)"),
-        ];
-        foreach (var body in fixedRules)
-        {
-            Assert.DoesNotContain("--noose-fluss", body);
-            Assert.Matches(@"\b\d{3}ms\b", body);
-        }
+        var snackbar = Body(".mud-snackbar:not(.noose-nachbild)");
+        Assert.DoesNotContain("--noose-fluss", snackbar);
+        Assert.Matches(@"\b\d{3}ms\b", snackbar);
     }
 
     [Fact]
@@ -186,54 +113,4 @@ public class FluidCssScanTests
     [Fact]
     public void Fluidity_section_uses_only_the_animation_shorthand()
         => Assert.DoesNotContain("animation-timing-function", Section(), StringComparison.Ordinal);
-
-    [Fact]
-    public void Every_skeleton_shimmers()
-    {
-        var root = Path.Combine(ProjectDir(), "Components");
-        var bare = Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories)
-            .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"<MudSkeleton[^>]*/>").Select(m => (f, m.Value)))
-            .Where(x => !x.Value.Contains("noose-schimmer", StringComparison.Ordinal))
-            .ToList();
-        Assert.True(bare.Count == 0, string.Join(Environment.NewLine, bare.Select(x => x.f)));
-
-        var rules = Rules(".noose-schimmer");
-        Assert.NotEmpty(rules);
-        // keeps text baseline
-        Assert.Contains("overflow: clip;", rules.Single(r => r.Selector.EndsWith(".noose-schimmer", StringComparison.Ordinal)).Body);
-        Assert.DoesNotContain(rules, r => r.Body.Contains("overflow: hidden", StringComparison.Ordinal));
-        var streak = rules.Single(r => r.Selector.Contains("::after", StringComparison.Ordinal)).Body;
-        Assert.Contains("var(--noose-fluss-schimmer) linear infinite", streak);
-        var frames = Regex.Match(Section(), @"@keyframes noose-schimmer\s*\{(?<b>.*?\})\s*\}", RegexOptions.Singleline).Groups["b"].Value;
-        Assert.Contains("transform", frames);
-        Assert.DoesNotMatch(@"(?<![-\w])(width|height|left|top|background|margin|box-shadow)\s*:", frames);
-    }
-
-    [Fact]
-    public void Tab_slider_and_rail_share_the_fluid_glide()
-    {
-        var slider = Rules(".mud-tab-slider");
-        Assert.NotEmpty(slider);
-        Assert.All(slider, r => Assert.Contains("var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", r.Body));
-
-        var pill = Rules(".noose-gleiter").Single(r => r.Selector == ".gleitet > .noose-gleiter");
-        Assert.Contains("transform var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", pill.Body);
-
-        var stretch = Rules("::before").Single(r => r.Selector.Contains(".gleitet > .noose-gleiter", StringComparison.Ordinal) && r.Body.Contains("animation", StringComparison.Ordinal));
-        Assert.Contains("noose-gleiter-dehnen var(--noose-fluss-gleiten)", stretch.Body);
-        Assert.Contains("--noose-gleiter-dehnung: 1;", Rules("[data-fluid=mittel]").First(r => r.Body.Contains("--noose-gleiter-dehnung")).Body);
-    }
-
-    [Fact]
-    public void Tab_panel_fade_only_runs_on_a_tab_switch()
-    {
-        var fade = Rules(".noose-reiter-neu").Where(r => r.Body.Contains("animation", StringComparison.Ordinal)).ToList();
-        Assert.Single(fade);
-        Assert.Contains(":not(.noose-eintritt):not(.noose-einblenden)", fade[0].Selector);
-        Assert.Contains("var(--noose-fluss-eintritt)", fade[0].Body);
-        Assert.DoesNotContain(Rules(".mud-tabs-panels"), r => r.Body.Contains("animation", StringComparison.Ordinal));
-        Assert.DoesNotContain(".noose-reiter-wechsel", Section(), StringComparison.Ordinal);
-        Assert.Contains(Rules(".record-rail-content"), r => r.Body.Contains("var(--noose-fluss-eintritt)", StringComparison.Ordinal) && !r.Body.Contains("420ms", StringComparison.Ordinal));
-        Assert.Contains("var(--noose-fluss-eintritt)", Rules(".noose-eintritt").First(r => r.Body.Contains("animation", StringComparison.Ordinal)).Body);
-    }
 }

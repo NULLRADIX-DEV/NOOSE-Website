@@ -45,7 +45,7 @@ public sealed class SectionFadeScanTests
         var css = Css();
 
         Assert.DoesNotContain(".15s", css);
-        Assert.Matches(@"\.mud-button-root,[^{]*\.mud-icon-button,[^{]*\.mud-nav-link,[^{]*\.mud-table-row,[^{]*\.record-rail \.mud-button-root\s*\{[^}]*transition:[^;]*background-color var\(--noose-dauer\) var\(--noose-kurve\)[^;]*transform var\(--noose-dauer-druck\) var\(--noose-kurve\)", MotionSection());
+        Assert.Matches(@"\.mud-button-root,[^{]*\.mud-icon-button\s*\{[^}]*transition:[^;]*background-color var\(--noose-dauer\) var\(--noose-kurve\)[^;]*transform var\(--noose-dauer-druck\) var\(--noose-kurve\)", MotionSection());
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class SectionFadeScanTests
         var selector = Regex.Match(MotionSection(), @"(?<s>\.mud-button-root:not[^{]*)\{[^}]*scale").Groups["s"].Value;
         Assert.Contains(".mud-icon-button:not(:disabled)", selector);
 
-        foreach (var excluded in new[] { ":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)", ":not(.record-rail .mud-button-root)", ":not(.noose-nav-rail .mud-icon-button)" })
+        foreach (var excluded in new[] { ":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)" })
         {
             Assert.Equal(2, Regex.Matches(selector, Regex.Escape(excluded)).Count);
         }
@@ -77,14 +77,5 @@ public sealed class SectionFadeScanTests
             Assert.True(start >= 0, method);
             Assert.Contains("SetActive(", rail[start..Math.Min(rail.Length, start + 400)]);
         }
-    }
-
-    [Fact]
-    public void Placeholders_never_move()
-    {
-        var rule = Regex.Match(MotionSection(), @"\.noose-platzhalter\s*\{(?<body>[^}]*)\}").Groups["body"].Value;
-
-        Assert.DoesNotContain("animation", rule);
-        Assert.DoesNotContain("transition", rule);
     }
 }

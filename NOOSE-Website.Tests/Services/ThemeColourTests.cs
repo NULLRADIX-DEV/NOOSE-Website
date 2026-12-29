@@ -55,7 +55,7 @@ public class ThemeColourTests
     public void Text_on_the_primary_button_is_readable_and_the_bronze_alone_is_too_weak_as_text()
     {
         Assert.True(Contrast("#FFFFFF", NooseTheme.DefaultPrimary) >= 4.5);
-        // why app.css reads the lighter tone for links, mentions and active navigation
+        // lighter tone needed
         Assert.True(Contrast(NooseTheme.DefaultPrimary, "#1C1C1C") < 3);
         Assert.True(Contrast(NooseTheme.AccentOnDark, "#1C1C1C") >= 7);
         Assert.True(Contrast(NooseTheme.AccentOnDark, "#242424") >= 6);
