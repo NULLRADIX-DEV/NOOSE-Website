@@ -11,19 +11,19 @@ internal static class InvestigationChapter
         "kap-ermitteln", "ermitteln", "Ermitteln",
         "Vorgänge, Operationen, Taskforces, Observationen, Doks und die Auswertung.", "Radar",
         [
-            new Article("art-ebenen", "die-vier-ebenen", "Vorgang, Operation, Taskforce - was wofür",
+            new Article("art-ebenen", "die-vier-ebenen", "Vorgang, Operation, Taskforce: was wofür",
                 "Vier Ebenen, die oft verwechselt werden. Ein Bild schafft Klarheit.",
                 """
                 <p>Vier Aktenarten klingen ähnlich und meinen Verschiedenes. Der Unterschied ist die
                 <strong>Größe des Ausschnitts</strong>:</p>
                 <ul>
-                <li><strong>Personen- und Fraktionsakte</strong> - was über ein Subjekt bekannt ist. Sie lebt
+                <li><strong>Personen- und Fraktionsakte</strong>: was über ein Subjekt bekannt ist. Sie lebt
                 dauerhaft.</li>
-                <li><strong>Vorgang</strong> - eine Ermittlung, die mehrere Akten zusammenfasst. Sie hat einen
+                <li><strong>Vorgang</strong>: eine Ermittlung, die mehrere Akten zusammenfasst. Sie hat einen
                 Anfang und ein Ende.</li>
-                <li><strong>Operation</strong> - ein konkreter Einsatz mit Ort, Zeit und Ergebnis. Sie dauert
+                <li><strong>Operation</strong>: ein konkreter Einsatz mit Ort, Zeit und Ergebnis. Sie dauert
                 Stunden, nicht Wochen.</li>
-                <li><strong>Taskforce</strong> - eine Mannschaft, nicht ein Sachverhalt. Sie ist die Antwort
+                <li><strong>Taskforce</strong>: eine Mannschaft, nicht ein Sachverhalt. Sie ist die Antwort
                 auf „wer arbeitet daran“.</li>
                 </ul>
                 <p>Faustregel: Ein <em>Sachverhalt</em> ist ein Vorgang, ein <em>Termin</em> ist eine
@@ -34,17 +34,17 @@ internal static class InvestigationChapter
             new Article("art-vorgaenge", "vorgaenge", "Vorgänge",
                 "Die Sammelakte, die mehrere andere Akten bündelt.",
                 """
-                <p>Ein <strong>Vorgang</strong> ist die Sammelakte, die mehrere Akten bündelt. Er hat einen Status -
-                <em>Offen</em>, <em>In Bearbeitung</em>, <em>Ruht</em>, <em>Abgeschlossen</em>,
-                <em>Archiviert</em> -, beteiligte Agenten und im Abschnitt <em>Inhalt</em> alles, was dazu
+                <p>Ein <strong>Vorgang</strong> ist die Sammelakte, die mehrere Akten bündelt. Er hat einen Status
+                (<em>Offen</em>, <em>In Bearbeitung</em>, <em>Ruht</em>, <em>Abgeschlossen</em>,
+                <em>Archiviert</em>), beteiligte Agenten und im Abschnitt <em>Inhalt</em> alles, was dazu
                 gehört.</p>
-                <p>Alles, was du an einen Vorgang verknüpfst - Personen, Fraktionen, Dokumente, Operationen -
+                <p>Alles, was du an einen Vorgang verknüpfst, also Personen, Fraktionen, Dokumente und Operationen,
                 erscheint gebündelt im Abschnitt <em>Inhalt</em>, nach Aktenart gruppiert. Das ist der Punkt
                 des Vorgangs: eine Stelle, an der der ganze Fall steht.</p>
                 <p>Setze den Status <em>Ruht</em> statt abzuschließen, wenn ihr auf etwas wartet. Ein
                 abgeschlossener Vorgang, der wieder aufgemacht wird, verliert seinen Abschlusszeitpunkt.</p>
                 <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, änderst du Titel, Typ, Status
-                und die Texte mit einem Klick auf das Feld, genau wie bei einer Operation.</p>
+                und die Texte unter <em>Stammdaten</em> einzeln in einem kleinen Fenster, genau wie bei einer Operation.</p>
                 """,
                 NavKey: "vorgaenge"),
 
@@ -89,10 +89,11 @@ internal static class InvestigationChapter
                 aus; leere Abschnitte fallen weg.</p>
                 <p>Schnell geht es über <em>Schnellerfassung</em> in der Fußzeile, Reiter <em>Einsatz</em>: Titel,
                 Zeit, Art und Fraktion. Läuft der Einsatz noch, landest du gleich im Einsatztagebuch.</p>
-                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du auf ein Feld,
-                änderst es und verlässt es wieder; gespeichert ist sofort. <em>Strg+Enter</em> speichert ebenso,
-                <em>Esc</em> verwirft. Leere Felder stehen als <em>+ hinzufügen</em> da. Hat ein Kollege dasselbe
-                Feld inzwischen geändert, wird nichts überschrieben: du siehst seinen Stand und entscheidest. Auch
+                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du unter
+                <em>Stammdaten</em> auf eine Angabe, änderst sie in einem kleinen Fenster und klickst auf <em>Speichern</em>.
+                Die langen Texte haben darunter je einen eigenen Knopf, etwa <em>Ablauf ändern</em> oder <em>Ergebnis
+                eintragen</em>. Hat ein Kollege dasselbe inzwischen geändert, wird nichts still überschrieben: Das Fenster
+                sagt es dir, und erst wenn du noch einmal speicherst, gilt deine Änderung. Auch
                 <em>Bearbeiten</em> speichert nur, was du dort geändert hast.</p>
                 """,
                 NavKey: "operationen",
@@ -132,8 +133,8 @@ internal static class InvestigationChapter
                 Minuten. Lässt du es leer, gilt die Vorgabe, die ein Admin in den Einstellungen festlegt; ohne eine
                 solche Vorgabe sind es 30 Minuten. Danach schließt sich der Alarm selbst; der Auslöser oder die
                 Führung kann ihn vorher mit <em>Beenden</em> schließen.</p>
-                <p>Ist der Alarm beendet, machen der Auslöser oder die Führung daraus mit <em>Operation
-                anlegen</em> eine laufende Operation oder hängen ihn mit <em>An Operation hängen</em> an eine
+                <p>Ist der Alarm beendet, machen der Auslöser oder die Führung mit <em>Operation
+                daraus machen</em> eine laufende Operation oder hängen ihn mit <em>An Operation hängen</em> an eine
                 bestehende. Alle, die <em>Komme</em> gesagt haben, werden dort als Beteiligte eingetragen.
                 Anhängen darfst du nur, wenn du zur Führung gehörst oder Ermittlungsleiter dieser Operation bist.</p>
                 <p>HRT und Führung können einen Alarm als <strong>Verschlusssache</strong> auslösen. Er erreicht dann
@@ -152,7 +153,7 @@ internal static class InvestigationChapter
                     new Step("NotificationsActive", "Alarm auslösen",
                         "Unter Einsatzalarme auf Alarm auslösen. Lage, Ort, Ziel und Dauer angeben, bei Gefahr im Verzug die Begründung."),
                     new Step("Event", "Ping senden",
-                        "Unter Einsatzalarme bei Mehr auf Ping senden. Worum es geht, Datum, Uhrzeit, Ort und Ziel angeben."),
+                        "Unter Einsatzalarme auf Ping senden, neben Alarm auslösen. Worum es geht, Datum, Uhrzeit, Ort und Ziel angeben."),
                     new Step("CheckCircle", "Antworten",
                         "Im Balken oben Komme oder Komme nicht wählen, auf der Alarmseite Ich komme oder Ich komme nicht."),
                     new Step("Radar", "In eine Operation überführen",
@@ -163,7 +164,7 @@ internal static class InvestigationChapter
                 "Eine Einheit mit Auftrag, Genehmigung und eigenem Chat.",
                 """
                 <p>Eine <strong>Taskforce</strong> ist eine Mannschaft für eine bestimmte Aufgabe. Sie wird
-                beantragt und muss von der Führung <strong>genehmigt</strong> werden - der Status geht von
+                beantragt und muss von der Führung <strong>genehmigt</strong> werden. Der Status geht von
                 <em>Beantragt</em> zu <em>Genehmigt</em>, <em>Abgelehnt</em> oder <em>Aufgelöst</em>.</p>
                 <p>Sie hat einen eigenen <strong>Chat</strong>, in dem nur die zugeteilten Agenten schreiben.
                 Und sie <em>schließt andere aus</em>: Wer weder zugeteilt ist noch zur Führung oder Aufsicht gehört,
@@ -192,13 +193,13 @@ internal static class InvestigationChapter
             new Article("art-observationen", "observationen", "Observationen",
                 "Beobachtung festhalten: wer, wann, wo, was gesehen.",
                 """
-                <p>Eine <strong>Observation</strong> hält eine Beobachtung fest - Zeitpunkt, Ort, was
+                <p>Eine <strong>Observation</strong> hält eine Beobachtung fest: Zeitpunkt, Ort, was
                 beobachtet wurde und wer beobachtet hat. Sie hängt an der Personenakte im Abschnitt
-                <em>Überwachung</em>.</p>
+                <em>Überwachung</em>, dort trägst du sie mit <em>Überwachung eintragen</em> ein.</p>
                 <p>Schreib auf, was du <strong>gesehen</strong> hast, nicht was du daraus schließt. „Traf sich
                 um 21:40 vor dem Lager mit zwei Unbekannten“ ist eine Observation. „Übergabe von Ware“ ist
-                eine Schlussfolgerung und gehört in eine Notiz.</p>
-                <p>Observationen zählen in den Bedrohungs-Score ein - allerdings mit abnehmendem Gewicht: eine
+                eine Schlussfolgerung und gehört ins Feld <em>Ergebnis / Folgerung</em>.</p>
+                <p>Observationen zählen in den Bedrohungs-Score ein, allerdings mit abnehmendem Gewicht: eine
                 Beobachtung von gestern wiegt schwerer als eine vom Frühjahr.</p>
                 """),
 
@@ -210,23 +211,23 @@ internal static class InvestigationChapter
                 und wie es ausging. Jedes Dok hat eine eigene Seite mit eigener Adresse, dort bearbeitest und
                 löschst du es auch.</p>
                 <p>Der <strong>Ausgang</strong> kennt vier Werte: <em>Läuft noch</em>, <em>Offiziell
-                entlassen</em>, <em>Amnestie-Spritze</em> und <em>Erschossen</em>. Er ist keine Formalie - er
+                entlassen</em>, <em>Amnestie-Spritze</em> und <em>Erschossen</em>. Er ist keine Formalie: Er
                 entscheidet mit darüber, wie schwer die Person im Bedrohungs-Score wiegt.</p>
                 <p>Ein Dok hat keine eigene Freigabestufe, es folgt der Personenakte. Wer die Akte nicht lesen darf,
                 sieht auch ihre Doks nicht.</p>
                 """),
 
             new Article("art-informanten", "informanten", "Informanten",
-                "V-Personen führen - und warum es hier keine Decknamen gibt.",
+                "V-Personen führen und warum es hier keine Decknamen gibt.",
                 """
                 <p>Ein <strong>Informant</strong> (V-Person) ist eine Quelle aus dem Milieu. Die Akte hält
                 fest, wer die Person ist, welcher Agent sie führt, und protokolliert jedes Treffen mit Datum
                 und Inhalt.</p>
                 <p>Anders als man erwarten würde gibt es <strong>keinen Decknamen und keine zweite
-                Geheimhaltungsstufe</strong>. Ein Informant ist an seine Personenakte gekoppelt, und jeder
+                Geheimhaltungsstufe</strong>. Hat der Informant eine Personenakte, verknüpfst du sie mit ihm, und jeder
                 interne Agent darf mit jeder V-Personen-Akte arbeiten. Partnerkonten sehen davon
                 nichts.</p>
-                <p>Führe die Treffen zeitnah nach. Der Wert eines Informanten liegt im Verlauf - eine einzelne
+                <p>Trag jedes Treffen zeitnah mit <em>Treffen eintragen</em> ein. Der Wert eines Informanten liegt im Verlauf: Eine einzelne
                 Meldung ohne Vorgeschichte lässt sich nicht einordnen.</p>
                 """,
                 NavKey: "informanten"),
@@ -235,8 +236,7 @@ internal static class InvestigationChapter
                 "Wenn ein eigener Agent in fremde Hände gerät.",
                 """
                 <p>Der Bereich <strong>Entführungen</strong> behandelt einen einzigen Fall: ein FIB-Agent
-                wurde entführt. Festgehalten wird, wer die Täter sind, wie lange es dauerte und - das ist der
-                eigentliche Zweck - <strong>welche Informationen abgeflossen sind</strong>.</p>
+                wurde entführt. Festgehalten wird, wer die Täter sind, wie lange es dauerte und vor allem, <strong>welche Informationen abgeflossen sind</strong>.</p>
                 <p>Zu jeder Entführung lassen sich die Akten benennen, die als kompromittiert gelten müssen.
                 Sie werden markiert, damit jeder, der sie später öffnet, weiß, dass die Gegenseite ihren
                 Inhalt womöglich kennt.</p>
@@ -273,8 +273,8 @@ internal static class InvestigationChapter
                 <em>Ermittlungen</em> mit <em>Keine Taskforce</em>. Eine solche Akte bleibt beim FIB: Partner lassen sich
                 erst beteiligen, wenn die Führung sie an eine überbehördliche Taskforce hängt. Die Leitung einer Einheit sieht und bearbeitet, wenn die
                 Einheit es erlaubt, alle Ermittlungen der Taskforces, an denen ihre Behörde beteiligt ist; löschen und die
-                Ermittlungsleitung vergeben kann sie nicht. Eine bisherige Excel-Akte lässt sich in der Liste unter
-                <em>Mehr</em> mit <em>Aus Excel übernehmen</em> mit Vorschau übernehmen.</p>
+                Ermittlungsleitung vergeben kann sie nicht. Eine bisherige Excel-Akte holst du in der Liste neben dem Suchfeld mit
+                <em>Aus Excel übernehmen</em> herein, bei der Führung steht das unter <em>Mehr</em>. Vorher siehst du eine Vorschau.</p>
                 <p>Die Akte und jeder Eintrag (Tatvorwurf, Person, Beweismittel, Vernehmung, Aufgabe, Notiz) lassen sich
                 per <strong>@</strong> in Texten erwähnen, in der Akte selbst genauso wie in Dokumenten oder den Notizen anderer Akten.
                 Ein Klick springt direkt zum Eintrag. Unter <em>Verknüpfungen</em> hängst du Personen, Fraktionen,
@@ -295,7 +295,7 @@ internal static class InvestigationChapter
                 ]),
 
             new Article("art-anordnungen", "anordnungen", "Anordnungen",
-                "Durchsuchung, Beschlagnahme, Festnahme - beantragen, unterzeichnen, vorzeigen.",
+                "Durchsuchung, Beschlagnahme, Festnahme: beantragen, unterzeichnen, vorzeigen.",
                 """
                 <p>Eine <strong>Anordnung</strong> ist das Papier, das du im Rollenspiel vorzeigst: eine
                 <em>Durchsuchungs</em>-, <em>Beschlagnahme</em>- oder <em>Festnahmeanordnung</em> gegen eine Person.
@@ -304,8 +304,8 @@ internal static class InvestigationChapter
                 wird, wer festgenommen wird), mindestens ein Paragraf aus dem Gesetzbuch als
                 <strong>Rechtsgrundlage</strong>, eine Begründung und die gewünschte Gültigkeit.</p>
                 <p>Jede Anordnung bekommt sofort ein eigenes Aktenzeichen, das mit <em>AN</em> beginnt. Gelten tut sie
-                aber erst, wenn die <strong>Führung</strong> sie im Posteingang unter <em>Freigaben</em> oder auf ihrer
-                Seite <em>unterzeichnet</em>. Die eigene Anordnung unterzeichnet immer eine andere Führungskraft. Mit der
+                aber erst, wenn die <strong>Führung</strong> sie unter <em>Freigaben</em> oder auf ihrer
+                Seite mit <em>Unterzeichnen</em> unterschreibt. Die eigene Anordnung unterzeichnet immer eine andere Führungskraft. Mit der
                 Unterschrift läuft die Gültigkeit los; danach ist sie von selbst <strong>abgelaufen</strong>, ohne dass
                 jemand etwas tun muss. Die Führung kann eine gültige Anordnung vorher <strong>aufheben</strong>.</p>
                 <p>Die <em>Druckansicht</em> gibt es nur für unterzeichnete Anordnungen. Sie zeigt Art, Person, Gegenstand,
@@ -318,8 +318,8 @@ internal static class InvestigationChapter
                 die Unterschrift, also nur, was ohnehin auf dem Papier steht. Person, Gegenstand, Rechtsgrundlage und
                 Begründung zeigt sie nie. Ein Antrag, eine abgelehnte oder gelöschte Anordnung und eine erfundene
                 Adresse bekommen dieselbe Antwort: gibt es nicht. Die Adresse lässt sich nicht erraten, sie steht nur
-                auf dem Papier. Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; die Führung schaltet das
-                Modul <em>Anordnungs-Prüfung</em> bei den Einstellungen des öffentlichen Bereichs ein.</p>
+                auf dem Papier. Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; ein Admin schaltet das
+                Modul <em>Anordnungs-Prüfung</em> in den <em>Einstellungen</em> unter <em>Module und Not-Aus</em> ein.</p>
                 <p>Wer eine Anordnung sieht, entscheidet die Personenakte: Sie ist nie weiter sichtbar als die Person
                 und, falls angegeben, der Vorgang, um die es geht. Hängt sie an einer <em>Ermittlung</em>, sieht sie
                 nur, wer dort den Bereich <em>Anordnungen</em> lesen darf, auch intern. Andere Anordnungen sehen
@@ -359,20 +359,21 @@ internal static class InvestigationChapter
                 <p>Den Inhalt eines Kofferraums oder Inventars musst du nicht abtippen. Füge im Eintrag unter
                 <em>Screenshot auslesen</em> bis zu fünf <strong>Screenshots</strong> ein, auch mit Strg+V, und klicke
                 auf <em>Auslesen</em>. FIBI liest die Bilder, gleiche Gegenstände werden zusammengezählt. Vergleiche die
-                Liste mit dem Bild, bevor du sie mit <em>Übernehmen</em> in den Eintrag holst: Ein Haken heißt, dass die
+                Liste mit dem Bild, bevor du sie mit <em>Übernehmen</em> in den Eintrag holst: <em>Summe stimmt</em> heißt, dass die
                 gelesene Menge zur Anzeige im Bild passt, sonst steht eine Warnung dabei. Stehen im Eintrag schon
-                Gegenstände, wählst du stattdessen <em>Ersetzen</em> oder <em>Dazuzählen</em>. <em>Gelesen als</em> unter
+                Gegenstände, wählst du stattdessen <em>Ersetzen</em> oder <em>Dazuzählen</em>. <em>gelesen als</em> unter
                 einem Namen heißt, dass der Gegenstand im Bild anders heißt als im Katalog. Gespeichert wird der
                 Screenshot nicht, und gebucht ist erst, wenn du den Eintrag speicherst.</p>
                 <p>Die Kammer öffnet als Raum mit einem Regal je Kategorie, ein Klick auf einen Gegenstand zeigt
                 Bestand, Herkunft und die letzten Bewegungen. Mit <em>Als Liste</em> bekommst du die Liste. Die
                 Buchungen selbst stehen links unter <em>Ein- und Auslagerungen</em>.</p>
-                <p>Der Bestand ergibt sich aus den Buchungen, er lässt sich nicht direkt setzen. Soll ein
-                Posten auf null, geschieht das über eine Herausnahme - und wenn der Bestand rechnerisch negativ
-                würde, gleicht eine Korrektur-Einlagerung vorher aus.</p>
-                <p>Jeder Gegenstand kann einem <strong>Besitzer</strong> zugeordnet werden - einer Person oder
-                einer Fraktion. Dort taucht er dann im Abschnitt <em>Asservate</em> auf.</p>
-                <p>Hat der Besitzer noch keine Personenakte, wählst du bei <em>Personenakte</em> die Option
+                <p>Der Bestand ergibt sich aus den Buchungen, er lässt sich nicht direkt setzen. Herausnehmen
+                kannst du nur, was da ist. Soll ein ganzes Regal auf null, räumt die Führung es unter <em>Mehr</em>; die nötigen
+                Buchungen entstehen dabei von selbst.</p>
+                <p>Bei jeder Buchung gibst du an, <strong>von wem</strong> die Gegenstände kommen oder an wen sie gehen: das
+                <em>FIB</em>, ein <em>Agent</em> oder eine <em>Personenakte</em>. In der Personenakte stehen sie dann im Abschnitt
+                <em>Asservate</em>, und die Akte einer Fraktion zeigt dort, was ihren Mitgliedern abgenommen wurde.</p>
+                <p>Hat der Besitzer noch keine Akte, wählst du <em>Personenakte</em> und darunter
                 <em>Neue Akte anlegen</em> und gibst seinen Namen ein. Beim Speichern entsteht die Akte mit
                 eigenem Aktenzeichen. Gibt es schon eine Akte mit ähnlichem Namen, fragt die Seite vorher nach.</p>
                 """,
@@ -389,17 +390,17 @@ internal static class InvestigationChapter
                 Fraktion, Partei, Personengruppe), <strong>Beziehungen zwischen Personen</strong> und die
                 <strong>Verknüpfungen</strong>, die jemand von Hand gesetzt hat.</p>
                 <p>Der Graph ist ein Suchwerkzeug, keine Dokumentation. Was du dort entdeckst, gehört als
-                Verknüpfung mit Begründung in die Akte - sonst ist die Erkenntnis mit dem Schließen des
+                Verknüpfung mit Begründung in die Akte, sonst ist die Erkenntnis mit dem Schließen des
                 Fensters weg.</p>
                 """,
                 NavKey: "graph"),
 
             new Article("art-score", "bedrohungs-score", "Der Bedrohungs-Score",
-                "Die Zahl zwischen 0 und 100 - was sie misst und was nicht.",
+                "Die Zahl zwischen 0 und 100: was sie misst und was nicht.",
                 """
                 <p>Jede Person und jede Fraktion hat einen <strong>Bedrohungs-Score</strong> (auch
                 EHK-Score): eine Zahl von 0 bis 100, die das System selbst berechnet. Daneben steht eine
-                <strong>Konfidenz</strong> - wie gut die Datenlage ist, auf der die Zahl beruht.</p>
+                <strong>Konfidenz</strong>. Sie sagt, wie gut die Datenlage ist, auf der die Zahl beruht.</p>
                 <p>Die Zahl entsteht aus dem, was in der Akte steht: Einsätze und frühere Aktivitäten, Doks und Observationen
                 (frische wiegen schwerer als alte), Größe und Struktur einer Fraktion, Konflikte und
                 Bündnisse, die Stellung im Beziehungsnetz. Die <strong>Einstufung</strong> setzt zusätzlich
@@ -411,14 +412,14 @@ internal static class InvestigationChapter
                 <em>Gefährdung</em> siehst du auch, wie sich der Wert über die letzten Bewertungen bewegt. Das
                 beantwortet, was die nackte Zahl offenlässt: steigt er oder sinkt er? Wurde ein Score erst einmal
                 berechnet, gibt es noch keinen Verlauf.</p>
-                <p>Fraktionen, deren Score über einer Schwelle liegt (anfangs 90, die Führung stellt sie unter
-                <em>Einstellungen</em> ein), stehen zusätzlich auf einer <strong>Liste im eigenen
+                <p>Fraktionen, deren Score über einer Schwelle liegt (anfangs 90, die Führung stellt sie in den
+                <em>Einstellungen</em> unter <em>Discord-Kanäle</em> ein), stehen zusätzlich auf einer <strong>Liste im eigenen
                 Discord-Kanal</strong>, die höchste zuerst. Das ist eine einzige Nachricht, die sich selbst
-                aktualisiert, kein neuer Post - ein Neuzugang pingt deshalb niemanden. Es stehen nur
-                Fraktionen darauf, deren Akte offen oder FAP ist.</p>
+                aktualisiert, kein neuer Post. Ein Neuzugang pingt deshalb niemanden. Es stehen nur
+                Fraktionen darauf, deren Akte offen oder FAP ist, und keine Staatsfraktionen.</p>
                 <p>Zwei Dinge solltest du wissen. Erstens: Eine niedrige Konfidenz heißt nicht „ungefährlich“,
                 sondern „wir wissen zu wenig“. Zweitens: Der Score misst, was <em>dokumentiert</em> ist. Eine
-                gefährliche Fraktion mit leerer Akte hat eine niedrige Zahl - das ist ein Befund über uns,
+                gefährliche Fraktion mit leerer Akte hat eine niedrige Zahl. Das ist ein Befund über uns,
                 nicht über sie.</p>
                 """,
                 DiagramKey: "ehk-score"),
@@ -427,14 +428,15 @@ internal static class InvestigationChapter
                 "Was dem System an deinem Bestand auffällt.",
                 """
                 <p><strong>Ermittlungshinweise</strong> sind Beobachtungen, die das System selbst am Bestand
-                macht: zwei Personen tauchen auffällig oft gemeinsam auf, eine Einstufung passt nicht mehr zur
-                Aktenlage, eine Fraktionsakte ist seit Monaten unberührt.</p>
+                macht: Zwei Personen haben gemeinsame Kontakte, sind aber nicht verknüpft. Ein Konflikt wurde gerade erst
+                eingetragen. Eine hoch eingestufte Akte hat seit mehr als 30 Tagen niemand angefasst. Links wählst du, welche Sorte
+                du sehen willst.</p>
                 <p>Das sind <strong>Vorschläge, keine Feststellungen</strong>. Jeder Hinweis nennt, worauf er
                 sich stützt, und verlinkt die betroffenen Akten. Was du daraus machst, entscheidest du.</p>
                 <p>Eine eigene Sorte sind <strong>mögliche Dubletten</strong>: zwei Personenakten mit gleichem
                 oder gleich klingendem Namen, einem vertippten Namen oder Alias oder derselben Telefonnummer. Der
-                Hinweis nennt den Grund. Die Führung führt die beiden mit <em>Zusammenführen</em> gleich dort zu einer
-                Akte zusammen. Sind es zwei verschiedene Menschen, blendest du den Hinweis mit <em>Ignorieren</em>
+                Hinweis nennt den Grund. Die Führung öffnet mit <em>Zusammenführen</em> die Seite, auf der aus beiden eine
+                Akte wird. Sind es zwei verschiedene Menschen, blendest du den Hinweis mit <em>Ignorieren</em>
                 aus; er kommt dann nicht wieder.</p>
                 <p>Bei einem Hinweis, der eine Verbindung zwischen zwei Akten vorschlägt, legst du sie mit
                 <em>Verknüpfen</em> direkt an. Jeden anderen Hinweis kannst du ignorieren, wenn er nicht
@@ -445,56 +447,57 @@ internal static class InvestigationChapter
                 NavKey: "hinweise"),
 
             new Article("art-dokumente", "dokumenten-bibliothek", "Dokumenten-Bibliothek",
-                "Die zentrale Ablage - und die Vorlagen dahinter.",
+                "Die zentrale Ablage und die Vorlagen dahinter.",
                 """
                 <p>Die <strong>Dokumenten-Bibliothek</strong> ist die Ablage für alles Schriftliche, das nicht
-                an einer einzelnen Akte hängt: Berichte, Vermerke, Anordnungen, Konzepte.</p>
-                <p>Ein Dokument wird im Editor geschrieben - mit Formatierung, Tabellen und eingefügten
-                Bildern. Beim Anlegen kannst du eine <strong>Vorlage</strong> wählen; die Platzhalter darin
+                an einer einzelnen Akte hängt: Berichte, Vermerke, Konzepte.</p>
+                <p>Ein Dokument wird im Editor geschrieben, mit Formatierung, Tabellen und eingefügten
+                Bildern. Beim Anlegen kannst du <em>Mit Vorlage beginnen</em>; die Platzhalter darin
                 werden beim Einsetzen automatisch gefüllt (Name, Aktenzeichen, Datum, Uhrzeit, dein Codename,
                 dein Dienstgrad).</p>
-                <p>Jedes Dokument trägt eine <strong>Freigabestufe</strong>. Sie entscheidet, wer es lesen darf -
-                Verknüpfungen und Suche richten sich danach. Dasselbe gilt für hochgeladene Dateien.</p>
+                <p>Jedes Dokument trägt eine <strong>Freigabestufe</strong>. Sie entscheidet, wer es lesen darf.
+                Verknüpfungen und Suche richten sich danach. Dasselbe gilt für hochgeladene Dateien, sie stehen links unter <em>Dateien</em>.</p>
                 <p>Die <strong>Dienstverordnung</strong> liegt nicht hier, sondern auf ihrer eigenen Seite
                 <em>Dienstverordnung</em> unter <em>Hilfe</em> in der Fußzeile. Nur dort steht ihr geltender Wortlaut.</p>
-                <p>Ein Dokument aus <strong>Google Docs</strong> holst du mit <em>Aus Google Docs</em>: per
+                <p>Ein Dokument aus <strong>Google Docs</strong> holst du mit <em>Aus Google holen</em>: per
                 Freigabe-Link (in Google auf „Jeder mit dem Link“ stellen), über die <strong>Google-Anmeldung</strong>
-                oder als hochgeladene Datei (<em>Datei → Herunterladen → Webseite (.html, gezippt)</em>). Bei der
+                oder als hochgeladene Datei (in Google <em>Datei</em>, <em>Herunterladen</em>, <em>Webseite (.html, gezippt)</em>). Bei der
                 Anmeldung meldest du dich im Google-Fenster an und wählst das Dokument; das geht auch, wenn es nicht
                 freigegeben ist. Das FIB darf dabei nur diese eine Datei lesen und merkt sich keinen Zugang, zum
                 Aktualisieren meldest du dich wieder an. Als <strong>Original</strong> sieht es
-                aus wie in Google, der Text bleibt dort und kommt mit <em>Aktualisieren</em> neu. Als
+                aus wie in Google, der Text bleibt dort. Den neuen Stand holst du unter <em>Bearbeiten</em>, je nach Herkunft mit <em>Neu aus Google
+                holen</em>, <em>Über Google aktualisieren</em> oder <em>Neue Fassung als Zip-Datei</em>. Als
                 <strong>bearbeitbare Kopie</strong> wird es ein normales Dokument; Schriften und Abstände, die der
-                Editor nicht kennt, gehen dabei verloren. Ein Original lässt sich später noch in eine Kopie
-                umwandeln, zurück geht es nicht.</p>
+                Editor nicht kennt, gehen dabei verloren. Ein Original machst du dort später mit <em>In bearbeitbare Kopie
+                umwandeln</em> zur Kopie, zurück geht es nicht.</p>
                 """,
                 NavKey: "dokumente"),
 
             new Article("art-funkplan", "funkplan", "Funkplan",
-                "Wer auf welchem Kanal funkt - und zu wem eine aufgeschnappte Frequenz gehört.",
+                "Wer auf welchem Kanal funkt und zu wem eine aufgeschnappte Frequenz gehört.",
                 """
                 <p>Der <strong>Funkplan</strong> beantwortet zwei Fragen. Von oben nach unten gelesen: auf
                 welchem Kanal erreiche ich wen. Rückwärts gelesen: wem gehört die Frequenz, die ich eben
                 aufgeschnappt habe.</p>
-                <p>Er zeigt vier Blöcke - <em>Eigene Kanäle</em>, <em>Partnerbehörden</em>, <em>Sonstige</em>
-                und die <em>Fraktionen</em>. Die ersten drei pflegst du hier über <em>Neuer Kanal</em>. Die
+                <p>Er zeigt vier Blöcke: <em>Eigene Kanäle</em>, <em>Partnerbehörden</em>, <em>Sonstige Kanäle</em>
+                und <em>Fraktionen</em>. Die ersten drei pflegst du hier über <em>Neuer Kanal</em>. Die
                 Fraktionsfrequenzen stehen <strong>nicht</strong> hier, sondern werden direkt aus den
                 Fraktionsakten gelesen: geändert wird eine Fraktionsfrequenz im Feld <em>Funk</em> der
                 jeweiligen Akte, und der Funkplan zieht das sofort nach. So gibt es je Frequenz nur eine
                 Stelle, an der sie steht.</p>
                 <p>Das Suchfeld oben durchsucht alle Blöcke gleichzeitig. <strong>Komma und Punkt sind
-                gleichwertig</strong> - wer <em>411,7</em> tippt, findet <em>411.7</em>. Dasselbe gilt für die
+                gleichwertig</strong>: Wer <em>411,7</em> tippt, findet <em>411.7</em>. Dasselbe gilt für die
                 große Suche und für Strg+K: eine eingetippte Frequenz führt dich zum Kanal oder zur
                 Fraktionsakte, ohne dass du den Deep-Scan einschalten musst.</p>
                 <p>Zwei Kanäle siehst du unter Umständen nicht. Ein Kanal, der an eine <strong>Taskforce</strong>
-                gebunden ist, erscheint nur bei den ihr zugeteilten Agenten - so, wie die Taskforce selbst.
-                Und ein Kanal mit dem Vermerk <strong>Nur für die Führung</strong> wird nur von der Führung gesehen
-                und geändert.</p>
+                gebunden ist, erscheint nur bei den ihr zugeteilten Agenten, bei der Führung und der Aufsicht, so wie die Taskforce selbst.
+                Und einen Kanal mit dem Vermerk <strong>Nur für die Führung</strong> sehen nur Führung und Aufsicht, ändern kann ihn
+                nur die Führung.</p>
                 """,
                 RoleplayHtml:
                 """
                 <p>Ein Kanal im Plan heißt nicht, dass er frei ist. Wer auf einer fremden Frequenz mithört,
-                tut das im Spiel auf eigenes Risiko - und wer dort sendet, gibt sich zu erkennen.</p>
+                tut das im Spiel auf eigenes Risiko. Und wer dort sendet, gibt sich zu erkennen.</p>
                 <p>Eine Frequenz, die du im Einsatz aufschnappst, gehört in die Akte, bevor du sie hier
                 einträgst: der Funkplan ist ein Verzeichnis, kein Ermittlungsergebnis.</p>
                 """,
@@ -502,13 +505,13 @@ internal static class InvestigationChapter
                 Steps:
                 [
                     new Step("Search", "Frequenz eintippen",
-                        "Tippe die Zahl ins Suchfeld - mit Komma oder Punkt, beides findet dasselbe."),
+                        "Tippe die Zahl ins Suchfeld. Mit Komma oder Punkt, beides findet dasselbe."),
                     new Step("Add", "Kanal anlegen",
-                        "Über Neuer Kanal: Frequenz, Bezeichnung und Bereich. Alles Weitere ist optional."),
+                        "Über Neuer Kanal: Frequenz, Wofür und Bereich. Alles Weitere ist optional."),
                     new Step("Groups2", "Taskforce binden",
-                        "Wählst du eine Taskforce, sehen den Kanal nur deren Agenten."),
+                        "Bei einem eigenen Kanal kannst du eine Taskforce wählen. Dann sehen ihn nur ihre Agenten, die Führung und die Aufsicht."),
                     new Step("Lock", "Nur für die Führung",
-                        "Nur die Führung kann den Schalter setzen, und nur sie sieht den Kanal danach."),
+                        "Nur die Führung kann den Schalter setzen. Danach sehen den Kanal nur noch sie und die Aufsicht."),
                 ]),
         ]);
 }
