@@ -114,7 +114,7 @@ public static class FoodRows
         return rows.Count == 0 ? "Sobald Agenten freigegeben sind, stehen hier ihre Wochenlimits."
             : over > 0 ? $"{NumberWords.Start(NumberWords.Count(over, "ein Agent", "Agenten"))} {NumberWords.Verb(over, "liegt", "liegen")} diese Woche über dem Limit."
             : used == 0 ? "Diese Woche hat noch niemand etwas geholt."
-            : $"Diese Woche {NumberWords.Verb(used, "hat", "haben")} {NumberWords.Count(used, "ein Agent", "Agenten")} etwas geholt, über dem Limit liegt niemand.";
+            : $"Diese Woche {NumberWords.Verb(used, "hat", "haben")} {NumberWords.Count(used, "ein Agent", "Agenten")} etwas geholt.";
     }
 
     // ---------- catalogue ----------

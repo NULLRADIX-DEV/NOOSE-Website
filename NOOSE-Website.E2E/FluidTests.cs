@@ -262,7 +262,7 @@ public sealed class FluidTests(E2EFixture fixture)
 
     // markup of ActionDrops in a page head; no rebuilt page has one any more
     private const string HeaderMarkup = """
-        <div style="position:absolute;top:140px;right:40px;z-index:5">
+        <div style="position:absolute;top:140px;left:0;right:40px;z-index:5;display:flex;justify-content:flex-end">
           <div class="noose-tropfen no-print" id="noose-tropfen-kopf" data-tropfen-stufe="mittel">
             <div class="noose-tropfen-goo" aria-hidden="true"><span class="noose-tropfen-anker"></span></div>
             <span class="noose-tropfen-feld" aria-hidden="true"></span>

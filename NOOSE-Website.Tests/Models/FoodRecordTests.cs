@@ -141,6 +141,7 @@ public sealed class FoodRecordTests
         Assert.Equal(new[] { "essen", "trinken" }, topics.Select(t => t.Key));
         Assert.Equal(new[] { "Bär", "Luchs" }, topics[0].Lines.Select(l => l.Name));
         Assert.Equal(new[] { "Luchs", "Bär" }, topics[1].Lines.Select(l => l.Name));
+        Assert.Equal("Diese Woche hat ein Agent etwas geholt.", FoodRows.LimitSentence([Limit(5, 0)]));
         Assert.StartsWith("Ein Agent liegt diese Woche über dem Limit", FoodRows.LimitSentence([Limit(5, 0), Limit(-1, 5)]), StringComparison.Ordinal);
     }
 

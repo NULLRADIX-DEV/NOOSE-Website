@@ -177,7 +177,8 @@ export function speise({ speisen: list, current = -1 }) {
         },
         orte: (w, h) => plan(w, h).map(c => [c.x, c.y - c.r * 1.28]),
         treffer: (x, y, w, h) => plan(w, h).findIndex(c => Math.abs(x - c.x) < c.wide / 2 && Math.abs(y - c.y) < c.r * 1.4),
-    }, 'speise', list.map(([text, left, limit]) => ({ side: `o wert${n <= 2 ? ' gross' : ''}`, value: left < 0 ? `${-left} zu viel` : `${left} von ${limit}`, text }))];
+        // many stand close, so only what is left fits above each
+    }, 'speise', list.map(([text, left, limit]) => ({ side: `o wert${n <= 2 ? ' gross' : ''}`, value: n > 2 ? `${left}`.replace('-', '\u2212') : left < 0 ? `${-left} zu viel` : `${left} von ${limit}`, text }))];
 }
 
 /* ---------- absences: a month, a band for every gap ---------- */
