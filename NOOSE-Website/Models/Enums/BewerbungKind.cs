@@ -6,13 +6,3 @@ public enum BewerbungKind
     Schriftlich = 0,
     Muendlich = 1,
 }
-
-/// <summary>Display labels for the application kind.</summary>
-public static class BewerbungKindDisplay
-{
-    public static string Name(BewerbungKind kind) => kind switch
-    {
-        BewerbungKind.Muendlich => "Mündlich",
-        _ => "Schriftlich",
-    };
-}

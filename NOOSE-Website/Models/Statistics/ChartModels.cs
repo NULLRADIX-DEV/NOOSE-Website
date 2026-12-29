@@ -46,9 +46,6 @@ public record ChartRank(string Name, string? Caption, double Value, string? Href
 /// <summary>A single point for a correlation scatter.</summary>
 public record ChartPoint(double X, double Y, string Label, string? Href);
 
-/// <summary>A before/after pair for one record, rendered as a dumbbell.</summary>
-public record ChartMove(string Name, string? Caption, double From, double To, string? Href);
-
 /// <summary>A part-of-limit reading for a meter: how many of <paramref name="Total"/> are in the good state.</summary>
 public record ChartRatio(string Label, int Value, int Total, string? Href)
 {

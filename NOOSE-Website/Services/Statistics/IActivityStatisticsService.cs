@@ -19,10 +19,6 @@ public interface IActivityStatisticsService
     Task<IReadOnlyList<ChartDay>> GetDailyDensityAsync(ClaimsPrincipal actor, StatisticsScope scope,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Edits per bucket, one series per record type; shows where the effort goes.</summary>
-    Task<ChartGrid> GetByRecordTypeAsync(ClaimsPrincipal actor, StatisticsScope scope,
-        CancellationToken cancellationToken = default);
-
     /// <summary>Record type by bucket, so neglected record kinds become visible as cold rows.</summary>
     Task<ChartMatrix> GetCaptureGapsAsync(ClaimsPrincipal actor, StatisticsScope scope,
         CancellationToken cancellationToken = default);

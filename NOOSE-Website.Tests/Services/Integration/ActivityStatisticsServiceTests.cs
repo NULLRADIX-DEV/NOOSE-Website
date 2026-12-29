@@ -56,16 +56,6 @@ public sealed class ActivityStatisticsServiceTests
     }
 
     [Fact]
-    public async Task GetByRecordTypeAsync_NonLeadership_IsRejected()
-    {
-        using var ctx = new SqliteTestContext();
-        var svc = Build(ctx);
-
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.GetByRecordTypeAsync(RankAndFile(), Scope()));
-    }
-
-    [Fact]
     public async Task GetCaptureGapsAsync_NonLeadership_IsRejected()
     {
         using var ctx = new SqliteTestContext();
@@ -206,24 +196,5 @@ public sealed class ActivityStatisticsServiceTests
         var matrix = await svc.GetCaptureGapsAsync(Leader(), Scope());
 
         Assert.Equal(0, matrix.Max);
-    }
-
-    [Fact]
-    public async Task GetByRecordTypeAsync_DropsSeriesWithNoActivity()
-    {
-        using var ctx = new SqliteTestContext();
-        var svc = Build(ctx);
-
-        using (var db = ctx.NewContext())
-        {
-            db.AuditLogs.Add(Entry(DateTime.UtcNow.AddDays(-1), "Person"));
-            db.SaveChanges();
-        }
-
-        var grid = await svc.GetByRecordTypeAsync(Leader(), Scope());
-
-        // an all-zero series would only add a dead legend entry
-        Assert.Single(grid.Series);
-        Assert.Equal("Personen", grid.Series[0].Name);
     }
 }
