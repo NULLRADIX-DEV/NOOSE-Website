@@ -74,7 +74,8 @@ else
         {
             <FileSharedSection Link="view.Active" EntityType="@Kind.EntityType" Head="view.Head" User="_user"
                                Scene="view.Shown.Scene" Notices="args.Notices" ClassificationHistory="_classificationHistory"
-                               ClassificationSet="ClassificationSetAsync" Since="_since" HistoryKey="_historyKey" />
+                               ClassificationSet="ClassificationSetAsync" Since="_since" HistoryKey="_historyKey"
+                               ListChanged="ListChangedAsync" />
         }
     </div>
 }
@@ -477,6 +478,27 @@ else
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(Kind.EntityType, id, _user, c), header => _header = header);
+
+    // loaded lists only
+    private async Task ListChangedAsync(string key)
+    {
+        object? loaded = key switch
+        {
+            "notes" => _data.Comments,
+            "followups" => _data.Followups,
+            "sources" => _data.Sources,
+            _ => null,
+        };
+        if (loaded is null || _record is not { } record)
+        {
+            return;
+        }
+        var part = RecordExtras(record, ViewerScope.From(_user)).FirstOrDefault(p => p.Key == key);
+        if (part is not null)
+        {
+            await _phases.RunLatestAsync(key, _run, part);
+        }
+    }
 
     private async Task ReloadHeaderAsync()
     {

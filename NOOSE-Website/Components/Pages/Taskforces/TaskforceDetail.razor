@@ -305,7 +305,7 @@ else
                 break;
             default:
                 <FileSharedSection Link="link" EntityType="@EntityType" Head="head" User="_user" Scene="TaskforceRecord.Picture"
-                                   Notices="@Notices(head)" Since="_since" HistoryKey="_historyKey" />
+                                   Notices="@Notices(head)" Since="_since" HistoryKey="_historyKey" ListChanged="ListChangedAsync" />
                 break;
         }
     };
@@ -652,6 +652,27 @@ else
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Taskforce), id, _user, c), header => _header = header);
+
+    // loaded lists only
+    private async Task ListChangedAsync(string key)
+    {
+        object? loaded = key switch
+        {
+            "notes" => _data.Comments,
+            "followups" => _data.Followups,
+            "sources" => _data.Sources,
+            _ => null,
+        };
+        if (loaded is null || _taskforce is not { } record)
+        {
+            return;
+        }
+        var part = RecordExtras(record, ViewerScope.From(_user)).FirstOrDefault(p => p.Key == key);
+        if (part is not null)
+        {
+            await _phases.RunLatestAsync(key, _run, part);
+        }
+    }
 
     private async Task ReloadHeaderAsync()
     {

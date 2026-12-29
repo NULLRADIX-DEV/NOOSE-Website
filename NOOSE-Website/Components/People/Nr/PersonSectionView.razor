@@ -60,16 +60,19 @@
         <PersonInvestigationsSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
         break;
     case "kommentare":
-        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User"
+                      Changed="NotesChanged" />
         break;
     case "wiedervorlagen":
-        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User"
+                       Changed="FollowupsChanged" />
         break;
     case "asservate":
         <EvidenceOwnerPanel Section="Link" Notices="Notices" OwnerType="@nameof(Person)" OwnerId="@Person.Id" />
         break;
     case "quellen":
-        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User"
+                      Changed="SourcesChanged" />
         break;
     case "anordnungen":
         <WarrantsPanel Section="Link" Notices="Notices" PersonId="@Person.Id" User="User" />
@@ -129,4 +132,13 @@
 
     /// <summary>The dok of <c>?dok=</c>.</summary>
     [Parameter] public string? DokId { get; set; }
+
+    /// <summary>Raised with the key of a written list.</summary>
+    [Parameter] public Func<string, Task>? ListChanged { get; set; }
+
+    private Task NotesChanged() => ListChanged?.Invoke("notes") ?? Task.CompletedTask;
+
+    private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
+
+    private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
 }

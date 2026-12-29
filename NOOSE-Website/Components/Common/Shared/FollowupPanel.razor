@@ -61,6 +61,9 @@
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
     private bool _load = true;
     private bool _canShareChildren;
     private List<FollowupItem> _open = new();
@@ -194,6 +197,7 @@
             await action();
             Snackbar.Add(success, Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {

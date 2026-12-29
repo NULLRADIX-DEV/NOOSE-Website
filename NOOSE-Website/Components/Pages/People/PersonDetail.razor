@@ -78,7 +78,7 @@ else
 {
     <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}:{Dok}")" Link="view.Active" Person="_person" Picture="view.Picture" User="_user" IsPartner="_isPartner"
                        ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" MayInline="_mayInline" Patch="PatchAsync"
-                       Changed="NewLoadAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
+                       Changed="NewLoadAsync" ListChanged="ListChangedAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
                        ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden" Since="_since" HistoryKey="_historyKey"
                        SaveLook="SaveLookAsync" Notices="@Notices(view.Head)" Detail="view.Detail" DokId="@Dok"
                        Published="@(_publicBanner is { Status: PublicWantedStatus.Veroeffentlicht })" />
@@ -514,6 +514,27 @@ else
                 await NewLoadAsync();
             }
         });
+
+    // loaded lists only
+    private async Task ListChangedAsync(string key)
+    {
+        object? loaded = key switch
+        {
+            "notes" => _data.Comments,
+            "followups" => _data.Followups,
+            "sources" => _data.Sources,
+            _ => null,
+        };
+        if (loaded is null || _person is not { } record)
+        {
+            return;
+        }
+        var part = RecordExtras(record.Id, ViewerScope.From(_user)).FirstOrDefault(p => p.Key == key);
+        if (part is not null)
+        {
+            await _phases.RunLatestAsync(key, _run, part);
+        }
+    }
 
     private async Task NewLoadAsync()
     {

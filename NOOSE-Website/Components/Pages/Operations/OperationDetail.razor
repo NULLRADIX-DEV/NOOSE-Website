@@ -66,7 +66,7 @@ else
 {
     <OperationSectionView @key="@($"{_operation.Id}:{view.Active.Slug}")" Link="view.Active" Operation="_operation" Picture="view.Picture"
                           User="_user" BodyLoaded="_bodyLoaded" MayInline="_mayInline" Patch="PatchAsync" Changed="NewLoadAsync"
-                          ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync" Since="_since"
+                          ListChanged="ListChangedAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync" Since="_since"
                           HistoryKey="_historyKey" Notices="@Notices(view.Head)" />
 }
 
@@ -530,6 +530,27 @@ else
         parts.Add(Extra<IReadOnlyList<EvidenceProtocolView>>("protocols", async c => await Evidence.GetAsync(id, scope, user, c),
             protocols => data.Protocols = protocols, () => data.Protocols = []));
         return parts;
+    }
+
+    // loaded lists only
+    private async Task ListChangedAsync(string key)
+    {
+        object? loaded = key switch
+        {
+            "notes" => _data.Comments,
+            "followups" => _data.Followups,
+            "sources" => _data.Sources,
+            _ => null,
+        };
+        if (loaded is null || _operation is not { } record)
+        {
+            return;
+        }
+        var part = RecordExtras(record.Id, ViewerScope.From(_user)).FirstOrDefault(p => p.Key == key);
+        if (part is not null)
+        {
+            await _phases.RunLatestAsync(key, _run, part);
+        }
     }
 
     private RecordPart LogPart(string id, ViewerScope scope)

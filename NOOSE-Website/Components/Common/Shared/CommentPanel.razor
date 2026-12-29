@@ -41,6 +41,9 @@
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
     private const string PlaceholderEdit = "Notiz bearbeiten (verlinken per @, Strg+Enter speichert)";
 
     private bool _load = true;
@@ -68,6 +71,7 @@
         if (await dialog.Result is { Canceled: false })
         {
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
     }
 
@@ -201,6 +205,7 @@
             _editText = string.Empty;
             Snackbar.Add("Notiz gespeichert.", Severity.Success);
             await LoadAsync(); // re-resolves the mentions in the new text
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -223,6 +228,7 @@
         await CommentService.DeleteAsync(comment.Id, User);
         Snackbar.Add("Notiz gelöscht.", Severity.Success);
         await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     private bool MayDelete(Comment k)

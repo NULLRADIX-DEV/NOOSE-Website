@@ -17,17 +17,20 @@
         </SectionPage>
         break;
     case "quellen":
-        <SourcesPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User" />
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                      Changed="SourcesChanged" />
         break;
     case "historie":
         <TimelinePanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
                        NewSince="Since" @key="HistoryKey" />
         break;
     case "kommentare":
-        <CommentPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User" />
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                      Changed="NotesChanged" />
         break;
     case "wiedervorlagen":
-        <FollowupPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User" />
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                       Changed="FollowupsChanged" />
         break;
     case "ki-kurzbrief":
         <KiBriefPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User" />
@@ -59,4 +62,13 @@
 
     private string? ClassificationLead
         => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
+
+    /// <summary>Raised with the key of a written list.</summary>
+    [Parameter] public Func<string, Task>? ListChanged { get; set; }
+
+    private Task NotesChanged() => ListChanged?.Invoke("notes") ?? Task.CompletedTask;
+
+    private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
+
+    private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
 }

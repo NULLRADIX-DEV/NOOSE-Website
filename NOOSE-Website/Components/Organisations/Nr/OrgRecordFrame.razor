@@ -145,6 +145,7 @@ else
         {
             Changed = NewLoadAsync,
             MembersChanged = MembersModifiedAsync,
+            ListChanged = ListChangedAsync,
             LeadChanged = InvestigationLeadRefreshAsync,
             RunLatest = (key, part) => _phases.RunLatestAsync(key, _run, part),
         };
@@ -518,6 +519,28 @@ else
         if (_record is { } record)
         {
             await _phases.RunLatestAsync("lead", _run, LeadPart(record.Id, ViewerScope.From(_user)));
+        }
+    }
+
+    // loaded lists only
+    private async Task ListChangedAsync(string key)
+    {
+        object? loaded = key switch
+        {
+            "notes" => _data.Comments,
+            "followups" => _data.Followups,
+            "sources" => _data.Sources,
+            "ties" => _data.Conflicts,
+            _ => null,
+        };
+        if (loaded is null || _record is not { } record)
+        {
+            return;
+        }
+        var part = RecordExtras(record.Id, ViewerScope.From(_user)).FirstOrDefault(p => p.Key == key);
+        if (part is not null)
+        {
+            await _phases.RunLatestAsync(key, _run, part);
         }
     }
 

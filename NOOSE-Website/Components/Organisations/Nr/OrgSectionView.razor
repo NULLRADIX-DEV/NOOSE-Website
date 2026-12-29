@@ -37,7 +37,7 @@ else
                               Notices="Args.Notices" />
             break;
         case "beziehungen":
-            <OrgRelationsSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" Notices="Args.Notices" />
+            <OrgRelationsSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" Changed="TiesChanged" Notices="Args.Notices" />
             break;
         case "doks":
             <OrgDocsSection Link="link" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" Changed="Args.Changed"
@@ -56,17 +56,20 @@ else
                               Notices="Args.Notices" />
             break;
         case "quellen":
-            <SourcesPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            <SourcesPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User"
+                          Changed="SourcesChanged" />
             break;
         case "historie":
             <TimelinePanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User"
                            NewSince="Since" @key="HistoryKey" />
             break;
         case "kommentare":
-            <CommentPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            <CommentPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User"
+                          Changed="NotesChanged" />
             break;
         case "wiedervorlagen":
-            <FollowupPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
+            <FollowupPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User"
+                           Changed="FollowupsChanged" />
             break;
         case "ki-kurzbrief":
             <KiBriefPanel Section="link" Notices="Args.Notices" EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
@@ -92,6 +95,14 @@ else
     [Parameter] public EventCallback PhotosChanged { get; set; }
 
     private string RecordId => Args.Record.Id;
+
+    private Task NotesChanged() => Args.ListChanged("notes");
+
+    private Task FollowupsChanged() => Args.ListChanged("followups");
+
+    private Task SourcesChanged() => Args.ListChanged("sources");
+
+    private Task TiesChanged() => Args.ListChanged("ties");
 
     private string? ClassificationLead
         => Args.User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;

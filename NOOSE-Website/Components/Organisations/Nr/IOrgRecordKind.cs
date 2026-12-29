@@ -20,6 +20,8 @@ public sealed record OrgSectionArgs<TRecord>(SectionLink Link, TRecord Record, O
 
     public required Func<Task> MembersChanged { get; init; }
 
+    public required Func<string, Task> ListChanged { get; init; }
+
     public required Func<Task> LeadChanged { get; init; }
 
     /// <summary>Loads one part again; of two runs with one key the newest wins.</summary>

@@ -64,6 +64,9 @@
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
     private bool _load = true;
     private bool _mayWrite;
     private bool _isPartner;
@@ -176,6 +179,7 @@
             await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), draftScope);
             Snackbar.Add("Quelle gespeichert.", Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -211,6 +215,7 @@
             await SourceService.CreateAsync(EntityType, EntityId, input, User);
             Snackbar.Add("Bild aus der Zwischenablage eingefügt.", Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -264,6 +269,7 @@
             {
                 Snackbar.Add(uploaded == 1 ? "Bild hochgeladen." : $"{uploaded} Bilder hochgeladen.", Severity.Success);
                 await LoadAsync();
+                await Changed.InvokeAsync();
             }
         }
         catch (Exception ex)
@@ -289,6 +295,7 @@
         await SourceService.RemoveAsync(source.Id, User);
         Snackbar.Add("Quelle gelöscht.", Severity.Success);
         await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     private async Task PinToggleAsync(Source source)
@@ -299,6 +306,7 @@
             await SourceService.PinSetAsync(source.Id, @new, User);
             Snackbar.Add(@new ? "Quelle angepinnt." : "Anpinnen gelöst.", Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {

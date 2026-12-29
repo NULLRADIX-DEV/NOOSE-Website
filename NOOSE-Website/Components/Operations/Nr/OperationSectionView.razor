@@ -19,18 +19,20 @@
         </SectionPage>
         break;
     case "einsatztagebuch":
-        <OperationLogSection Link="Link" OperationId="@Operation.Id" User="User" Expiry="@Picture.Expiry" Status="Operation.Status"
-                             Applied="Changed" Notices="Notices" />
+        <OperationLogSection Link="Link" OperationId="@Operation.Id" User="User" Expiry="@Picture.Expiry"
+                             Status="Operation.Status" Applied="Changed" Notices="Notices" />
         break;
     case "historie":
         <TimelinePanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User"
                        NewSince="Since" @key="HistoryKey" />
         break;
     case "kommentare":
-        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User"
+                      Changed="NotesChanged" />
         break;
     case "wiedervorlagen":
-        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User"
+                       Changed="FollowupsChanged" />
         break;
     case "agents":
         <OperationAgentsSection Link="Link" OperationId="@Operation.Id" User="User" Notices="Notices" />
@@ -43,7 +45,8 @@
                                   Notices="Notices" />
         break;
     case "quellen":
-        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User"
+                      Changed="SourcesChanged" />
         break;
     case "ki-kurzbrief":
         <KiBriefPanel Section="Link" Notices="Notices" EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
@@ -84,4 +87,13 @@
 
     private string? ClassificationLead
         => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
+
+    /// <summary>Raised with the key of a written list.</summary>
+    [Parameter] public Func<string, Task>? ListChanged { get; set; }
+
+    private Task NotesChanged() => ListChanged?.Invoke("notes") ?? Task.CompletedTask;
+
+    private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
+
+    private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
 }
