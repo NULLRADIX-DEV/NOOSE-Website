@@ -40,6 +40,14 @@ public static class VisitorLook
                 || type == typeof(UnmatchedRoute);
         });
 
+    /// <summary>True when the page draws with the public script: public pages and the own areas.</summary>
+    public static bool Draws(HttpContext context) => IsPublicPage(context) || PageOf(context) is { } page && IsOwnArea(page);
+
+    /// <summary>True for a page of the own area or of the applicant portal.</summary>
+    public static bool IsOwnArea(Type page)
+        => page.GetCustomAttribute<LayoutAttribute>()?.LayoutType is { } layout
+            && (layout == typeof(BuergerLayout) || layout == typeof(ApplicantPortalLayout));
+
     /// <summary>The import map without the names of internal scripts.</summary>
     public static ImportMapDefinition ImportMap(ResourceAssetCollection assets)
     {

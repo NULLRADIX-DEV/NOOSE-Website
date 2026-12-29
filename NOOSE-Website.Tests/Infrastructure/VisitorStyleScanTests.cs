@@ -128,6 +128,14 @@ public sealed class VisitorStyleScanTests
     }
 
     [Fact]
+    public void The_own_areas_draw_with_the_public_script()
+    {
+        Assert.True(VisitorLook.IsOwnArea(typeof(NOOSE_Website.Components.Pages.Portal.BuergerPortal)));
+        Assert.True(VisitorLook.IsOwnArea(typeof(NOOSE_Website.Components.Pages.Portal.MeineBewerbung)));
+        Assert.False(VisitorLook.IsOwnArea(typeof(NOOSE_Website.Components.Pages.Portal.RewardReceipt)));
+    }
+
+    [Fact]
     public void Every_public_page_and_no_other_gets_the_small_set()
     {
         var pages = typeof(VisitorLook).Assembly.GetTypes().Where(t => t.IsDefined(typeof(RouteAttribute), inherit: false)).ToList();

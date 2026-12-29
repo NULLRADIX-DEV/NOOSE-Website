@@ -69,7 +69,7 @@
         <script src="@Assets["nr/bedienung.js"]"></script>
     }
     <script src="@Assets["nr/huelle.js"]"></script>
-    @if (PublicPage)
+    @if (Draws)
     {
         <script type="module" src="@Assets["nr/amt.js"]"></script>
     }
@@ -144,6 +144,8 @@
 
     // a page in the public shell; for anyone but an active account it loads the visitor's files only
     private bool PublicPage => VisitorLook.IsPublicPage(HttpContext);
+
+    private bool Draws => VisitorLook.Draws(HttpContext);
 
     private bool Visitor => VisitorLook.Applies(HttpContext, _user);
 
