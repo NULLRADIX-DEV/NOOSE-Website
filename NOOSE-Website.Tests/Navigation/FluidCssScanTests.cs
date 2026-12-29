@@ -68,8 +68,6 @@ public class FluidCssScanTests
         var rules = Rules(".noose-kopfmenue-popover");
         Assert.NotEmpty(rules);
         Assert.Contains(".noose-kopfmenue-liste", rules[0].Selector);
-        var razor = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Common", "Shared", "HeaderMenu.razor"));
-        Assert.Contains("PopoverClass=\"noose-kopfmenue-popover\"", razor);
     }
 
     [Fact]
@@ -84,11 +82,9 @@ public class FluidCssScanTests
     public void Save_states_exist()
     {
         var section = Section();
-        var razor = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Common", "Shared", "FormActions.razor"));
         foreach (var name in new[] { "noose-speichert", "noose-gespeichert" })
         {
             Assert.Contains("." + name, section);
-            Assert.Contains(name, razor);
         }
     }
 
@@ -239,14 +235,6 @@ public class FluidCssScanTests
         Assert.DoesNotContain(".noose-reiter-wechsel", Section(), StringComparison.Ordinal);
         Assert.Contains(Rules(".record-rail-content"), r => r.Body.Contains("var(--noose-fluss-eintritt)", StringComparison.Ordinal) && !r.Body.Contains("420ms", StringComparison.Ordinal));
         Assert.Contains("var(--noose-fluss-eintritt)", Rules(".noose-eintritt").First(r => r.Body.Contains("animation", StringComparison.Ordinal)).Body);
-
-        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "fluid.js"));
-        Assert.Contains("new MutationObserver", script[script.IndexOf("function startTabSwitch", StringComparison.Ordinal)..]);
-        Assert.Contains("r.addedNodes.forEach", script);
-        Assert.Contains("attributeFilter: ['style', 'hidden']", script);
-        Assert.Contains("classList.add('noose-reiter-neu')", script);
-        Assert.DoesNotContain("noose-reiter-wechsel", script, StringComparison.Ordinal);
-        Assert.Contains("var key = e.key || '';", script);
     }
 
     [Fact]

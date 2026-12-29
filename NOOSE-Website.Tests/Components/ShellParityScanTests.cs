@@ -92,6 +92,19 @@ public sealed class ShellParityScanTests
     }
 
     [Fact]
+    public void Quick_capture_sits_outside_the_page_boundary_behind_write_access()
+    {
+        var layout = Read(Path.Combine("Components", "Layout", "MainLayout.razor"));
+        var tools = layout.IndexOf("<ShellTools", StringComparison.Ordinal);
+        var boundaryEnd = layout.IndexOf("</PageErrorBoundary>", StringComparison.Ordinal);
+
+        Assert.True(boundaryEnd >= 0, "no page boundary in MainLayout");
+        Assert.True(tools > boundaryEnd, "tools inside the page boundary");
+        Assert.Matches(@"<AuthorizeView Policy=""@Policies\.WriteAccess""[^>]*>\s*<button [^>]*data-werk=""erfassen""",
+            Read(Path.Combine("Components", "Layout", "Shell", "ShellTools.razor")));
+    }
+
+    [Fact]
     public void The_old_shell_is_gone_from_the_layout()
     {
         var layout = Read(Path.Combine("Components", "Layout", "MainLayout.razor"));

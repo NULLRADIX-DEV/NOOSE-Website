@@ -9,7 +9,6 @@ public sealed class GleiterWiringScanTests
     private static readonly string[] AttachingFiles =
     [
         Path.Combine("Components", "Common", "Shared", "RecordSectionRail.razor"),
-        Path.Combine("Components", "Layout", "NavMenu.razor"),
     ];
 
     private static string ProjectDir([CallerFilePath] string here = "")
@@ -108,7 +107,7 @@ public sealed class GleiterWiringScanTests
             }
         }
 
-        Assert.Equal(4, attaches);
+        Assert.Equal(1, attaches);
     }
 
     [Fact]

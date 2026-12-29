@@ -325,7 +325,7 @@ public class AnnouncementService(
         row.AcknowledgedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
 
-        // Live-refresh the acknowledger's own NavMenu badge.
+        // own badge refreshes
         acknowledgmentBroadcaster.Report(meId);
     }
 

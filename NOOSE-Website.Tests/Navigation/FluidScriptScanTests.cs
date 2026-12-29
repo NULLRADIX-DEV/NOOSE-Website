@@ -106,8 +106,7 @@ public sealed class FluidScriptScanTests
     [Fact]
     public void Badges_carry_the_number_marker()
     {
-        foreach (var file in new[] { "NavBadgeChip.razor", "NotificationBell.razor" })
-            Assert.Contains("data-fluid-zahl", Read(Path.Combine("Components", "Layout", file)));
+        Assert.Contains("data-fluid-zahl", Read(Path.Combine("Components", "Layout", "NotificationBell.razor")));
 
         var rail = Read(Path.Combine("Components", "Common", "Shared", "RecordSectionRail.razor"));
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(rail, "data-fluid-zahl").Count);
@@ -116,8 +115,8 @@ public sealed class FluidScriptScanTests
     private static string SnackAndBellCode(string script)
     {
         var start = script.IndexOf("var SNACK_OUT = ", StringComparison.Ordinal);
-        var end = script.IndexOf("function enterRows(", StringComparison.Ordinal);
-        Assert.True(start > 0 && end > start, "snackbar and bell code not before the rows");
+        var end = script.IndexOf("function markDirty(", StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "snackbar and bell code not before the overlays");
         return script[start..end];
     }
 
@@ -190,19 +189,6 @@ public sealed class FluidScriptScanTests
     }
 
     [Fact]
-    public void Row_entry_stays_within_its_limits()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-
-        Assert.Contains("var ROW_STEP = 30;", script);
-        Assert.Contains("var ROW_MAX = 8;", script);
-        Assert.Contains("var ROW_TOTAL = 280;", script);
-        Assert.Contains("duration: ROW_TOTAL - delay", script);
-        Assert.Contains("var ROW_FADE = 120;", script);
-        Assert.Contains("inPrint(", script);
-    }
-
-    [Fact]
     public void Page_changes_appear_at_once()
     {
         var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
@@ -212,113 +198,5 @@ public sealed class FluidScriptScanTests
         Assert.DoesNotContain("history.pushState", script);
         Assert.DoesNotContain("view-transition", css);
         Assert.DoesNotContain("pageReady", script);
-    }
-
-    private static string DropsCode(string script)
-    {
-        var start = script.IndexOf("var DROP_LEVEL = {", StringComparison.Ordinal);
-        var end = script.IndexOf("window.nooseFluid = {", StringComparison.Ordinal);
-        Assert.True(start > 0 && end > start, "drop code missing");
-        return script[start..end];
-    }
-
-    [Fact]
-    public void Drops_are_wired_and_clean_up()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-        var drops = DropsCode(script);
-
-        Assert.Contains("attachDrops: attachDrops,", script);
-        Assert.Contains("detachDrops: detachDrops,", script);
-        Assert.DoesNotContain("attachDrops: noop", script);
-        // removable listeners only
-        Assert.Equal(0, System.Text.RegularExpressions.Regex.Matches(drops, @"(?<!target)\.addEventListener\(").Count);
-        Assert.Contains("st.off.forEach(function (f) { f(); });", drops);
-        Assert.Contains("st.observer.disconnect();", drops);
-        Assert.Contains("window.clearTimeout(st.timer);", drops);
-        Assert.Contains("var DROP_CLOSE = 300;", drops);
-        Assert.Contains("if (e.pointerType !== 'mouse') { return; }", drops);
-        // survives re-renders
-        Assert.DoesNotContain("d.el.classList", drops);
-        Assert.Contains("d.el.toggleAttribute('data-tropfen-da', st.open && rest < 8);", drops);
-        Assert.Contains("placeField(st, targets.length ? f : null);", drops);
-        Assert.Contains("var away = !host.contains(e.target) || e.target === st.field;", drops);
-    }
-
-    [Fact]
-    public void Closed_drops_leave_the_tab_order()
-    {
-        var drops = DropsCode(Read(Path.Combine("wwwroot", "js", "fluid.js")));
-
-        Assert.Contains("st.list.setAttribute('inert', '');", drops);
-        Assert.Contains("st.list.setAttribute('aria-hidden', 'true');", drops);
-        Assert.Contains("b.tabIndex = -1;", drops);
-        Assert.Contains("st.trig.setAttribute('aria-expanded', 'false');", drops);
-        Assert.Contains("if (inside || focusTrigger) { st.trig.focus(); }", drops);
-        // arrow keys only
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(drops, "preventDefault"));
-        Assert.Contains("if (!st.open || DROP_KEYS.indexOf(e.key) < 0) { return; }", drops);
-    }
-
-    [Fact]
-    public void Quick_create_drops_open_upward_at_mittel()
-    {
-        var drops = DropsCode(Read(Path.Combine("wwwroot", "js", "fluid.js")));
-
-        Assert.Contains("up: host.getAttribute('data-tropfen-richtung') === 'oben',", drops);
-        Assert.Contains("return DROP_LEVEL[st.fixed || level()];", drops);
-        Assert.DoesNotContain("DROP_LEVEL[level()]", drops);
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(drops, @"var cfg = dropCfg\(st\);").Count);
-        // upward beats phone
-        var up = drops.IndexOf("if (st.up) {", StringComparison.Ordinal);
-        Assert.True(up > 0 && up < drops.IndexOf("phoneQuery.matches", StringComparison.Ordinal));
-        Assert.Contains("targets.push({ x: 0, y: -((i + 1) * rise + 4 + lead) });", drops);
-        // below app bar
-        Assert.Contains("var space = hr.top - (bar ? bar.getBoundingClientRect().bottom : 0) - DROP_GAP - 4;", drops);
-        Assert.Contains("var rise = Math.max(DROP_D + 4, Math.min(step, space / Math.max(n, 1)));", drops);
-
-        var host = Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor"));
-        Assert.Contains("data-tropfen-richtung=\"@Direction\" data-tropfen-stufe=\"@Level\"", host);
-        var quick = Read(Path.Combine("Components", "Common", "Shared", "QuickCreateButton.razor"));
-        Assert.Contains("Direction=\"oben\" Level=\"mittel\"", quick);
-        Assert.Contains("<ErrorContent />", quick);
-    }
-
-    [Fact]
-    public void Quick_markup_in_the_phone_test_matches_the_components()
-    {
-        var test = File.ReadAllText(Path.Combine(ProjectDir(), "..", "NOOSE-Website.E2E", "FluidTests.cs"));
-        var markup = Regex.Match(test, "QuickMarkup = \"\"\"(?<m>.*?)\"\"\";", RegexOptions.Singleline).Groups["m"].Value;
-        Assert.False(string.IsNullOrWhiteSpace(markup), "QuickMarkup fehlt in FluidTests.cs");
-        var drops = Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor"));
-        var drop = Read(Path.Combine("Components", "Common", "Shared", "ActionDrop.razor"));
-        var quick = Read(Path.Combine("Components", "Common", "Shared", "QuickCreateButton.razor"));
-        drops = drops[..drops.IndexOf("@code", StringComparison.Ordinal)];
-
-        static List<string> Classes(string text) => Regex.Matches(text, @"\bnoose-tropfen(?:-[a-z]+)?\b")
-            .Select(m => m.Value).Distinct().ToList();
-        var injected = Classes(markup);
-        Assert.Contains("? \"noose-tropfen\" : \"noose-tropfen \" + Class", Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor")));
-        List<string> host = ["noose-tropfen", .. Classes(drops)];
-        Assert.Equal(host, injected.Take(host.Count));
-        string[] menuOnly = ["noose-tropfen-an", "noose-tropfen-menue"];
-        Assert.Equal(Classes(drop).Except(menuOnly).Order(), injected.Skip(host.Count).Order());
-
-        // root attributes
-        Assert.Contains("data-tropfen-richtung=\"@Direction\" data-tropfen-stufe=\"@Level\"", drops);
-        var root = Regex.Match(markup, "<div class=\"noose-tropfen (?<c>[^\"]+)\"[^>]*data-tropfen-richtung=\"(?<r>\\w+)\" data-tropfen-stufe=\"(?<s>\\w+)\">");
-        Assert.True(root.Success, "Wurzel von QuickMarkup weicht ab");
-        Assert.Contains($"Class=\"{root.Groups["c"].Value}\" Direction=\"{root.Groups["r"].Value}\" Level=\"{root.Groups["s"].Value}\"", quick);
-        foreach (var part in new[] { "aria-haspopup=\"true\" aria-expanded=\"false\"", "role=\"menu\"", "aria-hidden=\"true\" inert" })
-        {
-            Assert.Contains(part, drops);
-            Assert.Contains(part, markup);
-        }
-
-        var entries = Regex.Matches(markup, "href=\"(?<h>[^\"]+)\" aria-label=\"(?<l>[^\"]+)\" role=\"menuitem\"");
-        Assert.Equal(4, entries.Count);
-        foreach (Match e in entries)
-            Assert.Contains($"Label=\"{e.Groups["l"].Value}\" Href=\"{e.Groups["h"].Value}\"", quick);
-        Assert.Contains("role=\"menuitem\"", drop);
     }
 }

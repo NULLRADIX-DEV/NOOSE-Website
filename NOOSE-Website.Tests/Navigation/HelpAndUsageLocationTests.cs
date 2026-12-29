@@ -1,16 +1,14 @@
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>Help and usage read the section from the current location.</summary>
+/// <summary>Usage reads the section from the current location.</summary>
 public sealed class HelpAndUsageLocationTests : IDisposable
 {
     private static readonly string[] Components =
     [
-        "Components/Common/Shared/HandbookHelpButton.razor",
         "Components/Layout/UsageStamp.razor",
     ];
 
@@ -62,7 +60,7 @@ public sealed class HelpAndUsageLocationTests : IDisposable
     }
 
     [Fact]
-    public void Help_and_usage_read_the_current_location()
+    public void Usage_reads_the_current_location()
     {
         foreach (var file in Components)
         {
@@ -73,14 +71,5 @@ public sealed class HelpAndUsageLocationTests : IDisposable
             Assert.DoesNotContain("RecordName", text, StringComparison.Ordinal);
             Assert.DoesNotContain("EntityId", text, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void Help_with_its_own_key_skips_the_location_lookup()
-    {
-        var text = Source(Components[0]);
-
-        Assert.Single(Regex.Matches(text, @"Location\.InitializeAsync\("));
-        Assert.Matches(new Regex(@"if \(NavKey is null\)\s*\{\s*await Location\.InitializeAsync\("), text);
     }
 }
