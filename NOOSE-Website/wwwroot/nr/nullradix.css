@@ -1388,7 +1388,7 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .antwortzeile.gilt > .feld { border-color: var(--near); background: var(--near); color: var(--void); font-weight: 600; }
 :where(.nr) .urteilssatz { margin-bottom: 0.5rem; font: 640 1.0625rem/1.4 var(--display); }
 
-/* a row of the list with a line of actions below */
+/* actions below rows */
 :where(.nr) .zeilen li:has(> .handgriffe) { padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); transition: border-color var(--dur) var(--ease); }
 :where(.nr) .zeilen li:has(> .handgriffe) > .zeile { padding-bottom: 0.15rem; border-bottom: 0; }
 :where(.nr) .zeilen li:has(> .handgriffe):has(> .aktiv) { border-color: var(--near); }

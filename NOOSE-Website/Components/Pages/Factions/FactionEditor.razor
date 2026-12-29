@@ -109,6 +109,7 @@
     public string? ListProblem(FactionInput input, FactionInput loaded)
         => FactionEditorRules.RepeatedProblem(input.WeaponStock.Select(w => w.Designation), loaded.WeaponStock.Select(w => w.Designation))
             ?? FactionEditorRules.RepeatedProblem(input.Inventory.Select(w => w.Designation), loaded.Inventory.Select(w => w.Designation));
+
     public string Noun => "Fraktion";
     public string ListAddress => FactionSections.ListAddress;
     public string DraftPrefix => "fraktion";
