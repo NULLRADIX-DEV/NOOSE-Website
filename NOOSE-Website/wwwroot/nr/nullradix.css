@@ -2110,9 +2110,12 @@ html:has(.nr)[data-ohne-marken] .bildchen .marken { display: none; }
 :where(.nr) .handbuch .dokument-html :is(ul, ol) { margin-bottom: 1rem; }
 :where(.nr) .handbuch .dokument-html ul { list-style: disc; }
 :where(.nr) .handbuch .dokument-html > :first-child { margin-top: 0; }
+:where(.nr) .handbuch .dokument-html table { display: block; margin-bottom: 1rem; overflow-x: auto; border-collapse: collapse; font-size: 1rem; }
+:where(.nr) .handbuch .dokument-html :is(th, td) { padding: 0.45rem 1.5rem 0.45rem 0; border: 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+:where(.nr) .handbuch .dokument-html th { background: none; color: var(--mid); font-weight: 600; }
 :where(.nr) .handbuch .dokument-html .glossar { border-bottom-color: var(--mid); }
-/* the drawings were made for a wide card: they get the room of the page and lines one can see */
-:where(.nr) .handbuch-bild { --mud-palette-lines-default: var(--far); --mud-palette-text-secondary: color-mix(in oklab, var(--near) 76%, var(--void)); --mud-palette-surface: var(--surface); --mud-palette-background: var(--void); --mud-palette-primary: var(--near); --mud-palette-warning: var(--near); width: min(52rem, 100cqw); margin: 1.75rem 0 2.25rem; }
+/* the drawings get the room of the page */
+:where(.nr) .handbuch-bild { width: min(52rem, 100cqw); margin: 1.75rem 0 2.25rem; }
 :where(.nr) .handbuch { container-type: inline-size; }
 :where(.nr) .handbuch-bild .handbuch-diagramm-rahmen > svg { max-width: 100% !important; font-family: var(--body); }
 :where(.nr) ol.schrittfolge { margin: 0; padding: 0; list-style: none; }

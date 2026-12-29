@@ -1,59 +1,36 @@
-@* Three nested rings: the whole store, what you may read, and what NOOSEI can therefore answer. *@
+@* Which records FIBI looks at: the reader's share of the store and nothing beside it. *@
 
-<svg viewBox="0 0 640 300" role="img" aria-labelledby="nooseiScopeTitle nooseiScopeDesc"
+<svg viewBox="0 0 640 238" role="img" aria-labelledby="nooseiScopeTitle nooseiScopeDesc"
      style="width:100%;height:auto;max-width:640px;">
-    <title id="nooseiScopeTitle">Was FIBI sieht</title>
+    <title id="nooseiScopeTitle">Was FIBI liest</title>
     <desc id="nooseiScopeDesc">
-        Der gesamte Bestand, darin der Ausschnitt, den du lesen darfst, und darin deckungsgleich das, worüber
-        FIBI antwortet. FIBI schreibt nicht selbst; eine Änderung schlägt sie nur vor.
+        Von allen Akten liest FIBI nur die, die du selbst lesen darfst. Eine Änderung schlägt sie vor, eintragen tust du sie.
     </desc>
 
-    <!-- everything -->
-    <rect x="16" y="24" width="380" height="228" rx="10"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <text x="32" y="46" font-size="12" fill="var(--mud-palette-text-secondary)">Gesamter Aktenbestand</text>
+    @for (var i = 0; i < Records; i++)
+    {
+        var (column, row) = (i % Columns, i / Columns);
+        var open = column < Readable;
+        @* one dot per record *@
+        <circle cx="@(10 + (column * 26))" cy="@(12 + (row * 26))" r="@(open ? 6 : 5)"
+                fill="@(open ? "var(--near)" : "none")" stroke="@(open ? "var(--near)" : "var(--far)")" stroke-width="1.5" />
+    }
 
-    <!-- what you may read -->
-    <rect x="44" y="62" width="324" height="168" rx="10"
-          fill="var(--mud-palette-primary)" opacity="0.14"
-          stroke="var(--mud-palette-primary)" stroke-width="1.5" />
-    <text x="60" y="86" font-size="12" fill="var(--mud-palette-text-primary)">Was du lesen darfst</text>
+    <line x1="0" y1="138" x2="@(20 + ((Readable - 1) * 26))" y2="138" stroke="var(--near)" stroke-width="1.5" />
+    <text x="0" y="162" font-size="15" font-weight="640" fill="var(--near)">Was du lesen darfst</text>
+    <text x="0" y="182" font-size="12" fill="var(--muted)">Genau das liest auch FIBI.</text>
 
-    <!-- what noosei answers on -->
-    <rect x="72" y="102" width="268" height="110" rx="10"
-          fill="var(--mud-palette-primary)" opacity="0.3"
-          stroke="var(--mud-palette-primary)" stroke-width="2" stroke-dasharray="6 4" />
-    <text x="206" y="140" font-size="13" text-anchor="middle" fill="var(--mud-palette-text-primary)">
-        Worüber FIBI antwortet
-    </text>
-    <text x="206" y="162" font-size="11" text-anchor="middle" fill="var(--mud-palette-text-secondary)">
-        deckungsgleich mit deinen Rechten
-    </text>
-    <text x="206" y="184" font-size="10" text-anchor="middle" fill="var(--mud-palette-text-secondary)">
-        nachgeschlagen, nicht gewusst
-    </text>
+    <line x1="@(Readable * 26)" y1="138" x2="@(20 + ((Columns - 1) * 26))" y2="138" stroke="var(--far)" stroke-width="1.5" />
+    <text x="@(Readable * 26)" y="162" font-size="15" font-weight="640" fill="var(--near)">Alles andere</text>
+    <text x="@(Readable * 26)" y="182" font-size="12" fill="var(--muted)">Darauf schaut FIBI für dich nicht.</text>
 
-    <!-- the two rules -->
-    <rect x="416" y="24" width="208" height="104" rx="8"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <text x="432" y="48" font-size="12" fill="var(--mud-palette-text-primary)">FIBI liest</text>
-    <text x="432" y="70" font-size="10" fill="var(--mud-palette-text-secondary)">Eine eingestufte Akte,</text>
-    <text x="432" y="86" font-size="10" fill="var(--mud-palette-text-secondary)">die du nicht sehen darfst,</text>
-    <text x="432" y="102" font-size="10" fill="var(--mud-palette-text-secondary)">schlägt FIBI für dich nicht nach</text>
-    <text x="432" y="118" font-size="10" fill="var(--mud-palette-warning)">und nennt sie nicht beim Namen.</text>
-
-    <rect x="416" y="148" width="208" height="104" rx="8"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <text x="432" y="172" font-size="12" fill="var(--mud-palette-text-primary)">FIBI schlägt nur vor</text>
-    <text x="432" y="194" font-size="10" fill="var(--mud-palette-text-secondary)">Eine Änderung kommt als Karte</text>
-    <text x="432" y="210" font-size="10" fill="var(--mud-palette-text-secondary)">unter die Antwort.</text>
-    <text x="432" y="232" font-size="10" fill="var(--mud-palette-warning)">Erst dein Klick schreibt,</text>
-    <text x="432" y="246" font-size="10" fill="var(--mud-palette-warning)">mit deinen Rechten.</text>
-
-    <text x="16" y="278" font-size="11" fill="var(--mud-palette-text-primary)">
-        Unter jeder Antwort stehen die Quellen. Klick sie an und prüf nach.
-    </text>
-    <text x="16" y="294" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Eine Antwort ohne Quelle ist eine Formulierung, kein Befund.
+    <text x="0" y="224" font-size="12" fill="var(--muted)">
+        Eine Änderung schlägt FIBI nur vor. Erst dein Klick auf „Übernehmen“ trägt sie ein.
     </text>
 </svg>
+
+@code {
+    private const int Columns = 24;
+    private const int Readable = 14;
+    private const int Records = Columns * 5;
+}

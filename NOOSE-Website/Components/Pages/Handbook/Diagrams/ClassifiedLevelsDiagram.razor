@@ -1,7 +1,8 @@
+@* Who reads and who sets each access level. *@
 
-<svg viewBox="0 0 640 372" role="img" aria-labelledby="vsLevelsTitle vsLevelsDesc"
+<svg viewBox="0 0 640 338" role="img" aria-labelledby="vsLevelsTitle vsLevelsDesc"
      style="width:100%;height:auto;max-width:640px;">
-    <title id="vsLevelsTitle">Die neun Freigabestufen</title>
+    <title id="vsLevelsTitle">Die Freigabestufen</title>
     <desc id="vsLevelsDesc">
         Offen und FAP lesen alle Agenten des FIB, EAP das Board, RAP das HRT, AAP die Administration Division,
         SAP die Agenten auf der Liste der Akte, die drei Department-Stufen die Mitglieder des Departments.
@@ -11,43 +12,35 @@
     @{
         var levels = new[]
         {
-            ("Offen", "Alle Agenten des FIB", "Jeder mit Schreibrecht", false),
-            ("FAP", "Alle Agenten des FIB, nie Partner", "Jeder mit Schreibrecht", false),
-            ("EAP", "Board of Directors", "Board of Directors", true),
-            ("RAP", "HRT und einzeln vergeben", "Wer RAP liest", true),
-            ("AAP", "Administration und einzeln vergeben", "Wer AAP liest", true),
-            ("SAP", "Agenten auf der SAP-Liste der Akte", $"Ab {RankDisplay.DefaultName(RankRules.LeadershipFloor)}", true),
-            ("DOA, GIU, CIU intern", "Mitglieder des Departments", "Mitglieder des Departments", true),
+            ("Offen", "Alle Agenten, freigegeben auch Partner", "Jeder mit Schreibrecht"),
+            ("FAP", "Alle Agenten, nie Partner", "Jeder mit Schreibrecht"),
+            ("EAP", "Board of Directors", "Board of Directors"),
+            ("RAP", "HRT und einzeln vergeben", "Wer RAP liest"),
+            ("AAP", "Administration und einzeln vergeben", "Wer AAP liest"),
+            ("SAP", "Nur wer auf der Liste der Akte steht", $"Ab {RankDisplay.DefaultName(RankRules.LeadershipFloor)}"),
+            ("DOA, GIU, CIU intern", "Mitglieder des Departments", "Mitglieder des Departments"),
         };
     }
 
-    <text x="32" y="16" font-size="11" fill="var(--mud-palette-text-secondary)">Stufe</text>
-    <text x="196" y="16" font-size="11" fill="var(--mud-palette-text-secondary)">Lesen</text>
-    <text x="432" y="16" font-size="11" fill="var(--mud-palette-text-secondary)">Setzen</text>
+    <text x="0" y="16" font-size="12" fill="var(--muted)">Stufe</text>
+    <text x="180" y="16" font-size="12" fill="var(--muted)">Wer liest?</text>
+    <text x="440" y="16" font-size="12" fill="var(--muted)">Wer setzt sie?</text>
 
     @for (var i = 0; i < levels.Length; i++)
     {
-        var (name, readers, setters, restricted) = levels[i];
-        var y = 26 + (i * 42);
+        var (name, readers, setters) = levels[i];
+        var y = 28 + (i * 38);
         @* wrapped in a group: Razor claims a bare <text> inside a code block for its own use *@
         <g>
-            <rect x="16" y="@y" width="608" height="34" rx="6"
-                  fill="@(restricted ? "var(--mud-palette-primary)" : "var(--mud-palette-surface)")"
-                  opacity="@(restricted ? "0.22" : "1")"
-                  stroke="@(restricted ? "var(--mud-palette-primary)" : "var(--mud-palette-lines-default)")"
-                  stroke-width="1.5" />
-            <text x="32" y="@(y + 21)" font-size="13" fill="var(--mud-palette-text-primary)">@name</text>
-            <text x="196" y="@(y + 21)" font-size="11" fill="var(--mud-palette-text-primary)">@readers</text>
-            <text x="432" y="@(y + 21)" font-size="11" fill="var(--mud-palette-text-secondary)">@setters</text>
+            <line x1="0" y1="@y" x2="640" y2="@y" stroke="var(--line)" />
+            <text x="0" y="@(y + 24)" font-size="14" font-weight="640" fill="var(--near)">@name</text>
+            <text x="180" y="@(y + 24)" font-size="12" fill="var(--near)">@readers</text>
+            <text x="440" y="@(y + 24)" font-size="12" fill="var(--muted)">@setters</text>
         </g>
     }
 
-    <line x1="16" y1="330" x2="624" y2="330"
-          stroke="var(--mud-palette-lines-default)" stroke-width="1" stroke-dasharray="4 4" />
-    <text x="16" y="348" font-size="11" fill="var(--mud-palette-text-primary)">
-        Board und Admins lesen und setzen jede Stufe, die Nur-Lese-Aufsicht liest jede.
-    </text>
-    <text x="16" y="364" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Partnerbehörden sehen nur offene Akten, die für sie freigegeben sind.
+    <line x1="0" y1="294" x2="640" y2="294" stroke="var(--line)" />
+    <text x="0" y="320" font-size="12" fill="var(--muted)">
+        Board und Admins lesen und setzen jede Stufe. Die Aufsicht liest jede.
     </text>
 </svg>

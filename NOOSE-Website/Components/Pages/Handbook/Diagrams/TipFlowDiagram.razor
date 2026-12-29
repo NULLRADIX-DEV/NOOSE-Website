@@ -3,16 +3,15 @@
 <FlowDiagram Caption="Der Weg eines Bürgerhinweises"
              Description="Vom öffentlichen Formular über Übernahme und Rückfrage bis zum Abschluss."
              Steps="_steps"
-             Footnote="Die Anonymitätszusage gilt über den gesamten Weg, auch im Zeitstrahl und in der Chronik." />
+             Footnote="Wer anonym bleiben will, dessen Name steht auf dem ganzen Weg nirgends." />
 
 @code {
     private static readonly IReadOnlyList<FlowDiagram.FlowStep> _steps =
     [
-        new("Eingegangen", "Ein Bürger füllt das öffentliche Formular aus.", "Status: Neu"),
-        new("Übernommen", "Ein Agent macht sich zuständig, damit niemand doppelt schreibt.", "In Prüfung"),
-        new("Rückfrage", "Optional: Nachfrage an den Hinweisgeber über sein Bürgerkonto.", "Rückfrage"),
-        new("Mit der Akte verknüpft", "Ohne Verknüpfung ist der Hinweis in zwei Wochen nicht mehr auffindbar."),
-        new("Abgeschlossen", "Bestätigt, verworfen oder führte zur Ergreifung.",
-            "Grundlage der Belohnung", Accent: true),
+        new("Gemeldet", "Ein Bürger füllt das Formular aus.", "Neu"),
+        new("Übernommen", "Ein Agent kümmert sich, damit niemand doppelt schreibt.", "In Prüfung"),
+        new("Nachgefragt", "Nur wenn etwas fehlt. Der Bürger antwortet in seinem Konto.", "Rückfrage"),
+        new("In eine Akte gebracht", "Sonst findet den Hinweis später niemand mehr."),
+        new("Abgeschlossen", "Die Belohnung macht daraus „Führte zur Ergreifung“.", "Bestätigt oder Verworfen"),
     ];
 }
