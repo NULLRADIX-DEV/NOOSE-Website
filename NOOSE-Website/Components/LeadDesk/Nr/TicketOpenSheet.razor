@@ -6,7 +6,9 @@
     <label class="zeig" for="tn-betreff">Betreff</label>
     <input class="feld" id="tn-betreff" autocomplete="off" maxlength="@TicketRules.SubjectMaxLength" @bind="_subject" @bind:event="oninput" />
     <label class="zeig" for="tn-text">Dein Anliegen</label>
-    <textarea class="feld" id="tn-text" rows="5" maxlength="@TicketRules.MaxMessageLength" @bind="_text" @bind:event="oninput"></textarea>
+    <TextDraft @ref="_draft" DraftKey="ticket:neu:anliegen" OnRestore="@(t => _text = t)">
+        <textarea class="feld" id="tn-text" rows="5" maxlength="@TicketRules.MaxMessageLength" @bind="_text" @bind:event="oninput"></textarea>
+    </TextDraft>
     <TicketAgentsPick Label="Wer soll mitlesen? (optional)" Id="tn-agent" Picked="_picked" RealNames="RealNameScope.For(User)" Changed="StateHasChanged" />
     @if (_problem is not null)
     {
@@ -21,6 +23,7 @@
     private string _subject = string.Empty;
     private string _text = string.Empty;
     private string? _problem;
+    private TextDraft? _draft;
 
     private async Task<bool> SaveAsync()
     {
@@ -32,6 +35,10 @@
             {
                 var caseNumber = await Tickets.OpenAsAgentAsync(new TicketInput { Subject = _subject, Text = _text }, _picked, User);
                 Snackbar.Add($"Ticket {caseNumber} eröffnet.", Severity.Success);
+                if (_draft is not null)
+                {
+                    await _draft.MarkSavedAsync();
+                }
                 return true;
             }
             catch (Exception ex)

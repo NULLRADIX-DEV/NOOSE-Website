@@ -15,14 +15,23 @@ public sealed class TextDraftScanTests
     /// <summary>Long fields that keep no draft on purpose, as "file#bound value" with the reason.</summary>
     private static readonly Dictionary<string, string> Exempt = new()
     {
+        ["Common/Shared/BountyDialog.razor#_justification"] = "decision reason; restored on another decision it would be wrong",
         ["Common/Shared/FollowupDialog.razor#_note"] = "one-line note on a reminder",
+        ["Common/Shared/NooseiDialog.razor#_instruction"] = "the answer is what counts, not the question",
         ["Common/Shared/PartnerShareDialog.razor#_reqJustification"] = "decision reason",
         ["Pages/Absences/Shared/AbsenceDialog.razor#_reason"] = "one-line remark",
         ["Pages/Account/Shared/TextSnippetDialog.razor#_text"] = "a snippet is short and written once",
+        ["Pages/Admin/Shared/ChangelogEntryDialog.razor#_title"] = "one short sentence",
+        ["Pages/Admin/Shared/CustomFieldDefinitionDialog.razor#_input.Options"] = "configuration, not prose",
+        ["Pages/Admin/Shared/DocTemplateDialog.razor#_input.DefaultReceivedInformation"] = "template default, not prose",
+        ["Pages/Admin/Shared/LlmQuotaRulesPanel.razor#_addendum"] = "configuration, not prose",
+        ["Pages/Factions/Shared/BulkMemberDialog.razor#_pasteText"] = "pasted list, pasted again in a second",
         ["Pages/Meetings/Shared/MeetingMeasureDialog.razor#_note"] = "short note on a measure, like a reminder note",
         ["Pages/Ki/Shared/NooseiChatPanel.razor#_input"] = "the answer is what counts, not the question",
+        ["Pages/Tickets/Shared/InternalTicketOpenDialog.razor#_text"] = "also opened from the citizen portal, which keeps nothing in the browser",
         ["Staff/Nr/TerminationSheet.razor#_reason"] = "decision reason",
         ["Pages/Recruiting/Shared/BewerbungMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
+        ["LeadDesk/Nr/TicketCloseSheet.razor#_note"] = "decision note",
         ["LeadDesk/Nr/TicketThread.razor#_editText"] = "correction of a sent message that stays in the thread",
     };
 
@@ -80,12 +89,12 @@ public sealed class TextDraftScanTests
         }
     }
 
-    private static int LinesOf(string tag, int fallback)
-        => Regex.Match(tag, "Lines=\"(\\d+)\"") is { Success: true } m ? int.Parse(m.Groups[1].Value) : fallback;
+    private static int LinesOf(string tag, int fallback, string attribute = "Lines")
+        => Regex.Match(tag, attribute + "=\"(\\d+)\"") is { Success: true } m ? int.Parse(m.Groups[1].Value) : fallback;
 
     private static string BindingOf(string tag)
     {
-        foreach (var pattern in new[] { "@bind-Text=\"([^\"]+)\"", "@bind-Value=\"([^\"]+)\"", @"\bText=""@\(([^?)]+?)\s*\?\?" })
+        foreach (var pattern in new[] { "@bind-Text=\"([^\"]+)\"", "@bind-Value=\"([^\"]+)\"", @"\bText=""@\(([^?)]+?)\s*\?\?", "@bind=\"([^\"]+)\"", "@bind:get=\"([^\"]+)\"" })
         {
             if (Regex.Match(tag, pattern) is { Success: true } m)
             {
@@ -139,6 +148,14 @@ public sealed class TextDraftScanTests
                     offenders.Add($"{name}#{BindingOf(tag)}");
                 }
             }
+            foreach (var (start, tag) in Tags(text, "textarea").Where(t => LinesOf(t.Tag, 1, "rows") >= 3)
+                         .Concat(Tags(text, "SettingsText").Where(t => LinesOf(t.Tag, 1) >= 3)))
+            {
+                if (!InsideTextDraft(text, start) && !Exempt.ContainsKey($"{name}#{BindingOf(tag)}"))
+                {
+                    offenders.Add($"{name}#{BindingOf(tag)}");
+                }
+            }
         }
 
         Assert.Empty(offenders);
@@ -185,7 +202,8 @@ public sealed class TextDraftScanTests
     {
         // a renamed binding would otherwise leave a dead entry behind, and the next field of that name slips through
         var fields = RazorFiles()
-            .SelectMany(f => Tags(f.Text, "MentionInput").Concat(Tags(f.Text, "MudTextField"))
+            .SelectMany(f => new[] { "MentionInput", "MudTextField", "textarea", "SettingsText" }
+                .SelectMany(c => Tags(f.Text, c))
                 .Select(t => $"{f.Name}#{BindingOf(t.Tag)}"))
             .ToHashSet();
 

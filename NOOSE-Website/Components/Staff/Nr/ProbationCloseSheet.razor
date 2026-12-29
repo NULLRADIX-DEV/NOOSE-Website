@@ -4,7 +4,9 @@
 <FormSheet Title="Hat es gepasst?" Hint="Das Ergebnis steht danach als Vermerk in der Personalakte." Verb="Abschließen" Save="SaveAsync" Dirty="@(_note.Length > 0)">
     <ChoiceChips Label="Probezeit" Choices="Outcomes" Value="@_outcome?.ToString()" ValueChanged="o => _outcome = Enum.Parse<ProbationOutcome>(o)" />
     <label class="zeig" for="ez-vermerk">Vermerk (optional)</label>
-    <textarea class="feld" id="ez-vermerk" rows="3" maxlength="2000" @bind="_note"></textarea>
+    <TextDraft @ref="_draft" DraftKey="@($"probezeit:{AgentId}:vermerk")" OnRestore="@(t => _note = t)">
+        <textarea class="feld" id="ez-vermerk" rows="3" maxlength="2000" @bind="_note"></textarea>
+    </TextDraft>
     @if (_problem is not null)
     {
         <p class="lead" role="alert">@_problem</p>
@@ -22,6 +24,7 @@
     private ProbationOutcome? _outcome;
     private string _note = string.Empty;
     private string? _problem;
+    private TextDraft? _draft;
 
     private async Task<bool> SaveAsync()
     {
@@ -37,6 +40,10 @@
             return false;
         }
         await ProbationService.CloseAsync(AgentId, outcome, _note, (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
         return true;
     }
 
