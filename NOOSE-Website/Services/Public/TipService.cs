@@ -1229,7 +1229,7 @@ public class TipService(
         var body = (text ?? string.Empty).Trim();
         if (body.Length == 0)
         {
-            throw new InvalidOperationException("Bitte gib einen Text ein.");
+            throw new InvalidOperationException("Es fehlt noch ein Text.");
         }
         if (body.Length > TipRules.MaxMessageLength)
         {

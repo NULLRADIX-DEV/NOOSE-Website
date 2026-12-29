@@ -287,6 +287,8 @@ public sealed class TicketServiceTests
         Assert.NotNull(detail);
         await host.Service.ReplyAsCitizenAsync(caseNumber, "Ich habe den Kaufvertrag gefunden.", Citizen());
         Assert.Equal(2, (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages.Count);
+        var empty = await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyAsCitizenAsync(caseNumber, " ", Citizen()));
+        Assert.Equal("Es fehlt noch ein Text.", empty.Message);
     }
 
     [Fact]

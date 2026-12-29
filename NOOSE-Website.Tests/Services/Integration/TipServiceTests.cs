@@ -427,6 +427,8 @@ public sealed class TipServiceTests
 
         await host.Service.ReplyAsCitizenAsync(caseNumber, "Es war ein weißer Van, HB 42 XY.", Citizen());
         Assert.Equal(2, (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages.Count);
+        var empty = await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyAsCitizenAsync(caseNumber, " ", Citizen()));
+        Assert.Equal("Es fehlt noch ein Text.", empty.Message);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => SubmitAsync(host));
     }

@@ -490,7 +490,7 @@ public class TicketService(
         if (!TicketRules.IsOpen(row.Status))
         {
             throw new InvalidOperationException(
-                "Dieses Ticket ist abgeschlossen. Bitte öffne für ein neues Anliegen ein neues Ticket.");
+                "Dieses Ticket ist abgeschlossen. Für ein neues Anliegen öffnen Sie bitte ein neues.");
         }
 
         var file = await StoreAttachmentAsync(db, row.Id, attachment, cancellationToken);
@@ -1424,7 +1424,7 @@ public class TicketService(
         var body = (text ?? string.Empty).Trim();
         if (body.Length == 0)
         {
-            throw new InvalidOperationException("Bitte gib einen Text ein.");
+            throw new InvalidOperationException("Es fehlt noch ein Text.");
         }
         if (body.Length > TicketRules.MaxMessageLength)
         {
