@@ -241,3 +241,7 @@
     :where(.nr) .mengen.regeln .reihe > label.haken { grid-column: 2; }
     :where(.nr) dl.platzhalter > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the applicant's own picture, opened on a click */
+:where(.nr) .anhang-bild { display: block; margin: 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
+:where(.nr) .anhang-bild img { display: block; max-width: 100%; height: 6rem; border-radius: 6px; object-fit: contain; }

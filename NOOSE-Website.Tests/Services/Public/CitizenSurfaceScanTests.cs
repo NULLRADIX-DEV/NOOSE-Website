@@ -204,7 +204,7 @@ public partial class CitizenSurfaceScanTests
             + string.Join(", ", offenders));
     }
 
-    [GeneratedRegex(@"ArrowBack|BackHref|[Hh]ref=""/buerger""|[Hh]ref=""/portal""|[Hh]ref=""/karriere""|[Hh]ref=""/""",
+    [GeneratedRegex(@"ArrowBack|BackHref|[Hh]ref=""/buerger""|[Hh]ref=""/portal(/status)?""|[Hh]ref=""/karriere""|[Hh]ref=""/""",
         RegexOptions.Singleline)]
     private static partial Regex BackAffordance();
 
