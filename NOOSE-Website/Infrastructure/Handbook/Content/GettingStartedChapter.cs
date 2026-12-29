@@ -35,43 +35,32 @@ internal static class GettingStartedChapter
                 ]),
 
             new Article("art-oberflaeche", "oberflaeche", "Aufbau der Oberfläche",
-                "Was wo liegt: Menü mit Bereichen, Kopfzeile, Profil- und Hilfe-Menü.",
+                "Was wo liegt: Kopfzeile mit Bereichen, Liste links, Leiste unten.",
                 """
-                <p>Links steht das <strong>Menü</strong>: oben das <em>Dashboard</em>, <em>Meine Schicht</em> und
-                deine <em>Favoriten</em>, darunter die Bereiche <em>Akten</em>, <em>Ermittlung &amp; Einsatz</em>,
-                <em>Analyse</em>, <em>Dienststelle</em> und, wenn deine Rechte reichen, <em>Leitung</em>. Ein Klick
-                auf den <strong>Namen</strong> eines Bereichs öffnet seine <strong>Übersicht</strong>: alle Seiten
-                des Bereichs, die du öffnen darfst, als Kacheln mit dem, was dort offen ist. Der <strong>Pfeil</strong>
-                daneben klappt den Bereich nur auf oder zu. Der Bereich der Seite, auf der du gerade bist, steht immer
-                offen, und ein zugeklappter Bereich zeigt, wie viel darin offen ist. Über der Seite führt die
-                Pfadzeile ebenfalls zur Übersicht zurück.</p>
-                <p>Einige Einträge fassen mehrere Seiten zusammen: <em>Organisationen</em>, <em>Termine &amp;
-                Aushänge</em> (Schwarzes Brett, Kalender, Besprechungen, Präsentationen) und in der Leitung der
-                <em>Eingang</em> (Freigaben, Bewerbungen, Tickets). Oben auf der Seite wechselst du mit einem Klick
-                zwischen ihnen. Die Zahl am Eintrag zählt alles zusammen, die Knöpfe zeigen, wo es liegt. Darfst du
-                nur eine dieser Seiten öffnen, steht sie direkt im Menü.</p>
-                <p>Weißt du auf einer Seite nicht weiter? Im Menü <em>Hilfe</em> steht ganz oben <em>Hilfe zu dieser
-                Seite</em> und führt zum Artikel, der sie erklärt. Auf dem Handy steht der Eintrag im Menü unter
-                <em>Hilfe und Nachschlagen</em>.</p>
-                <p>Oben rechts findest du die Schnellerfassung, den Knopf für den Schusswaffengebrauch, die
-                <em>Rechte des Beschuldigten</em> zum Vorlesen bei einer Festnahme, die Suche, <em>FIBI</em>, das
-                <strong>Fragezeichen</strong> und die Glocke. Hinter dem Fragezeichen liegt alles zum Nachschlagen:
-                Handbuch, Neuerungen, Gesetzbuch, Dienstverordnung, Funkplan, Dokumente und Feedback. Ein Klick auf
-                <strong>deinen Namen</strong> öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Reminder und Tickets,
-                <em>Navigation anpassen</em> und <em>Abmelden</em>.</p>
-                <p>Auf dem <strong>Handy</strong> ist das Menü eingeklappt: Der Knopf oben links klappt es auf, nach
-                einem Tipp auf eine Seite geht es wieder zu. Oben rechts bleiben Suche, Glocke und dein Profilbild.
-                Ein Tipp auf das Profilbild öffnet zusätzlich die Schnellerfassung, den Schusswaffengebrauch, die
-                Rechte des Beschuldigten und die Seiten zum Nachschlagen.</p>
-                <p>Passen die Knöpfe einer Seite nicht in die Zeile, stehen sie hinter den <strong>drei Punkten</strong>
-                im Seitenkopf (<em>Weitere Aktionen</em>). Es fehlt keiner: Was nicht in der Zeile steht, steht im
-                Menü, und auch dort nur, wofür deine Rechte reichen. Im Kopf vieler Akten und Listen stecken die
-                selteneren Aktionen hinter dem Knopf <strong>⋯</strong>: Fährst du darüber oder tippst ihn an, gehen
-                sie als runde Knöpfe auf, auf dem Handy nach unten und mit Beschriftung. In Listen wählst du auf dem Handy über <em>Spalten</em>, welche Spalten
-                stehen bleiben; die Wahl merkt sich die Seite für dich, am Rechner siehst du weiter alle.</p>
-                <p>Was du im Menü nicht siehst, darfst du meistens auch nicht öffnen: das Menü zeigt nur,
-                wofür deine Rechte reichen. Selten gebrauchte Seiten stehen nicht im Menü, aber
-                <strong>Strg+K</strong> findet jede Seite, die du öffnen darfst.</p>
+                <p>Oben steht die <strong>Kopfzeile</strong>. In ihrer ersten Zeile liegen <em>Dashboard</em>, <em>Meine Schicht</em> und
+                die Bereiche <em>Akten</em>, <em>Ermittlung &amp; Einsatz</em>, <em>Analyse</em>, <em>Dienststelle</em> und, wenn deine
+                Rechte reichen, <em>Leitung</em>. Ein Klick auf einen Bereich zeigt in der zweiten Zeile seine Seiten. Die Zahl an einem
+                Eintrag sagt, wie viel dort offen ist.</p>
+                <p>Links steht eine <strong>Liste</strong>. Darin findest du die Abschnitte der Seite, bei vielen Listen auch Filter und
+                den <em>Papierkorb</em>. Einige Einträge fassen mehrere Seiten zusammen: <em>Organisationen</em>, <em>Termine &amp;
+                Aushänge</em> (Schwarzes Brett, Kalender, Besprechungen, Präsentationen) und in der Leitung der <em>Eingang</em>
+                (Freigaben, Bewerbungen, Tickets). Zwischen ihnen wechselst du links. In der Mitte steht der Inhalt, rechts ein
+                gezeichnetes Bild dazu.</p>
+                <p>Oben rechts findest du <em>Suchen</em>, die <em>Meldungen</em> und <strong>deinen Namen</strong>. Unter dem Namen
+                liegen dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Reminder und Tickets, <em>Navigation
+                anpassen</em> und <em>Abmelden</em>.</p>
+                <p>Unten steht eine <strong>Leiste</strong>: <em>Schnellerfassung</em>, <em>Schusswaffengebrauch melden</em>, die
+                <em>Rechte des Beschuldigten</em> zum Vorlesen bei einer Festnahme, <em>FIBI fragen</em>, <em>Favoriten</em>,
+                <em>Hilfe</em> und die Uhr. Unter <em>Hilfe</em> liegen Handbuch, Gesetzbuch, Dienstverordnung, Funkplan, Dokumente,
+                Neuerungen, Feedback und die Tastenkürzel. Ganz oben steht dort <em>Hilfe zu dieser Seite</em> und führt zum Artikel,
+                der die Seite erklärt.</p>
+                <p>Auf dem <strong>Handy</strong> stehen unten <em>Menü</em> und <em>Suchen</em>, oben <em>Bereiche</em>. Im
+                <em>Menü</em> findest du alle Seiten, die Favoriten, die Rechte des Beschuldigten und unter <em>Hilfe und
+                Nachschlagen</em> auch <em>Hilfe zu dieser Seite</em>.</p>
+                <p>Passen die Knöpfe einer Seite nicht in die Zeile, stehen sie unter <em>Mehr</em>. Dort steht nur, wofür deine Rechte
+                reichen.</p>
+                <p>Was du nicht siehst, darfst du meistens auch nicht öffnen. Selten gebrauchte Seiten stehen nicht in der Kopfzeile,
+                aber <strong>Strg+K</strong> findet jede Seite, die du öffnen darfst.</p>
                 """,
                 DiagramKey: "oberflaeche",
                 NavKey: "dashboard"),
@@ -79,52 +68,49 @@ internal static class GettingStartedChapter
             new Article("art-meine-schicht", "meine-schicht", "Meine Schicht",
                 "Eine Seite für die Frage, was gerade an dir hängt.",
                 """
-                <p><em>Meine Schicht</em> ganz oben im Menü sammelt auf einer Seite, was sonst auf
-                fünf verteilt ist: deine <strong>offenen Aufgaben</strong>, deine fälligen und in den nächsten sieben
-                Tagen anstehenden <strong>Reminder</strong>, ungelesene <strong>Erwähnungen</strong>, Einträge
-                am Brett und Absätze der Dienstverordnung, die du noch <strong>quittieren</strong> musst, Änderungen an
-                <strong>beobachteten Akten</strong> und ungelesene Nachrichten anderer in deinen <strong>Taskforces</strong> - dieselbe
-                Zahl, die auch die Taskforce-Liste zeigt.</p>
-                <p>Ganz unten steht, was <strong>im Haus</strong> passiert ist, seit du zuletzt hier warst: wie viele
-                Akten sich geändert haben und die neuesten Einträge aus der Chronik. Deine eigenen Änderungen zählen
-                nicht mit - die kennst du schon. Als ein Besuch zählt alles, was weniger als eine halbe Stunde
-                auseinanderliegt - Neuladen löscht den Block also nicht. Beim ersten Besuch zeigt er den letzten Tag,
-                nach einer langen Pause höchstens die letzte Woche.</p>
-                <p>Ein Klick auf eine Erwähnung oder eine beobachtete Akte öffnet sie und markiert die Meldung als
-                gelesen, genau wie in der Glocke. Was du für die Glocke ausgeschaltet hast, kommt schon gelesen an
-                und steht deshalb auch hier nicht.</p>
-                <p>Der Block <em>Beobachtete Akten</em> listet alle Akten, denen du folgst. Akten mit einer Änderung,
-                die du noch nicht gelesen hast, stehen fett ganz oben.</p>
-                <p>Mit <em>Als Startseite</em> oben rechts öffnet sich die Seite nach jedem Anmelden zuerst. Zurück
-                aufs Lagezentrum stellst du das unter <em>Navigation anpassen</em>.</p>
+                <p><em>Meine Schicht</em> oben in der Kopfzeile sammelt auf einer Seite, was sonst verteilt ist: deine
+                <strong>offenen Aufgaben</strong>, deine fälligen und in den nächsten sieben Tagen anstehenden
+                <strong>Reminder</strong>, ungelesene <strong>Erwähnungen</strong>, Aushänge und Absätze der Dienstverordnung, die du
+                noch <strong>quittieren</strong> musst, Änderungen an <strong>beobachteten Akten</strong> und ungelesene Nachrichten
+                anderer in deinen <strong>Taskforces</strong>. Das ist dieselbe Zahl, die auch die Taskforce-Liste zeigt.</p>
+                <p>Oben unter <em>Als Nächstes</em> steht, was jetzt am meisten drängt, mit einem Knopf, der dich hinbringt. Darunter
+                wählst du zwischen <em>Dran</em>, <em>Heute</em>, <em>Neu</em>, <em>Bestätigen</em>, <em>Akten</em> und <em>Im Haus</em>.
+                Links führen <em>Deine Listen</em> zu den ganzen Listen.</p>
+                <p><em>Im Haus</em> zeigt, was passiert ist, seit du zuletzt hier warst: wie viele Akten sich geändert haben und die
+                neuesten Einträge aus der Chronik. Deine eigenen Änderungen zählen nicht mit. Als ein Besuch zählt alles, was weniger
+                als eine halbe Stunde auseinanderliegt, Neuladen löscht den Block also nicht. Beim ersten Besuch zeigt er den letzten
+                Tag, nach einer langen Pause höchstens die letzte Woche.</p>
+                <p>Ein Klick auf eine Erwähnung oder eine beobachtete Akte öffnet sie und markiert die Meldung als gelesen, genau wie
+                unter <em>Meldungen</em>. Was du dort ausgeschaltet hast, kommt schon gelesen an und steht deshalb auch hier nicht.</p>
+                <p>Unter <em>Beobachtete Akten</em> stehen alle Akten, denen du folgst, die geänderten zuerst.</p>
+                <p>Mit <em>Als Startseite</em> unter der Liste öffnet sich die Seite nach jedem Anmelden zuerst. Zurück auf das
+                <em>Dashboard</em> stellst du das unter <em>Navigation anpassen</em>.</p>
                 """,
                 NavKey: "meine-schicht"),
 
             new Article("art-suchen", "suchen", "Suchen und finden",
                 "Die Suche über alles - und die Schnellsuche mit Strg+K.",
                 """
-                <p>Die Suche durchsucht den <strong>gesamten Bestand</strong>: Personen, Fraktionen, Vorgänge,
-                Dokumente, Gesetze und mehr. Sie verzeiht Tippfehler und findet auch klangähnliche Namen -
-                „Meier“ findet also auch „Mayer“.</p>
-                <p>Für den schnellen Sprung brauchst du die Seite gar nicht: <strong>Strg+K</strong> öffnet
-                überall ein Suchfeld. Tippen, mit den Pfeiltasten auswählen, Enter. Dort legst du auch Akten an, meldest
-                einen Schusswaffengebrauch, trägst eine Abmeldung ein, forderst Verpflegung an oder löst einen
-                Einsatzalarm aus, soweit deine Rechte reichen.</p>
-                <p>Findest du nichts, liegt es oft nicht am Suchbegriff, sondern an den Rechten: Akten, die du
-                nicht sehen darfst, tauchen in den Treffern gar nicht erst auf.</p>
-                <p>Aus den Treffern heraus arbeitest du auch <strong>gleich weiter</strong>: <em>Auswählen</em> setzt
-                Kästchen an die Akten. Hake an, was zusammengehört - auch über mehrere Suchen hinweg - und nutze die
-                Leiste unten: <em>Verknüpfen</em> hängt alle an eine Akte, etwa einen Vorgang, <em>Stichwort</em> gibt
-                allen dasselbe Stichwort, <em>Beobachten</em> nimmt sie auf deine Beobachtungsliste. Notizen,
-                Quellen und Protokolle lassen sich nicht auswählen, nur die Akten selbst.</p>
-                <p>Eine Suche, die du öfter brauchst, <strong>speicherst</strong> du unter einem Namen; sie steht dann
-                als Knopf über den Treffern. Über das Regler-Symbol daneben lässt du bis zu fünf gespeicherte Suchen
-                <strong>überwachen</strong>: Sie laufen etwa stündlich in deinem Namen, mit deinen Rechten von heute,
-                und die Glocke meldet dir, was sie noch nie gefunden hatten - eine neue Akte zu „Ballas“ etwa
-                oder ein Kennzeichen, das plötzlich auftaucht. Der erste Lauf merkt sich nur, was es schon gibt.
-                Öffnest du die Suche, sind die neuen Treffer mit <em>Neu</em> markiert. Überwacht werden Akten, ihre
-                Inhalte und die Verwaltung, nicht deine eigenen Einträge und keine Protokolle. Wie Discord dich dazu
-                anpingt, stellst du im Profil ein wie bei Erwähnungen.</p>
+                <p>Die Suche durchsucht den <strong>gesamten Bestand</strong>: Personen, Fraktionen, Vorgänge, Dokumente, Gesetze und
+                mehr. Du öffnest sie oben rechts mit <em>Suchen</em> oder mit der Taste <strong>/</strong>. Tippfehler und
+                klangähnliche Namen findet sie, wenn links <em>Smart-Suche</em> eingeschaltet ist. Dann findet „Meier“ auch „Mayer“.
+                <em>Deep-Scan</em> liest zusätzlich die Nebenfelder, <em>Archiv</em> nimmt Abgelegtes dazu.</p>
+                <p>Für den schnellen Sprung brauchst du die Seite gar nicht: <strong>Strg+K</strong> öffnet überall ein Suchfeld.
+                Tippen, mit den Pfeiltasten auswählen, Enter. Dort legst du auch Akten an, meldest einen Schusswaffengebrauch, trägst
+                eine Abmeldung ein, forderst Verpflegung an oder löst einen Einsatzalarm aus, soweit deine Rechte reichen.</p>
+                <p>Findest du nichts, liegt es oft nicht am Suchbegriff, sondern an den Rechten: Akten, die du nicht sehen darfst,
+                tauchen in den Treffern gar nicht erst auf.</p>
+                <p>Aus den Treffern heraus arbeitest du auch <strong>gleich weiter</strong>. Vor den Akten stehen Kästchen. Hake an, was
+                zusammengehört, auch über mehrere Suchen hinweg. Dann erscheint eine Leiste: <em>Verknüpfen</em> hängt alle an eine
+                Akte, etwa einen Vorgang, <em>Stichwort</em> gibt allen dasselbe Stichwort, <em>Beobachten</em> nimmt sie auf deine
+                Beobachtungsliste. Notizen, Quellen und Protokolle lassen sich nicht auswählen, nur die Akten selbst.</p>
+                <p>Eine Suche, die du öfter brauchst, speicherst du unter <em>Mehr</em> mit <em>Suche speichern</em>. Du findest sie
+                dort unter <em>Gespeicherte Suchen</em>. Im <em>Mehr</em> einer gespeicherten Suche steht <em>Überwachen lassen</em>,
+                höchstens fünf gleichzeitig. Eine überwachte Suche läuft etwa stündlich in deinem Namen, mit deinen Rechten von heute,
+                und unter <em>Meldungen</em> erfährst du, was sie noch nie gefunden hatte, etwa eine neue Akte zu „Ballas“ oder ein
+                Kennzeichen, das plötzlich auftaucht. Der erste Lauf merkt sich nur, was es schon gibt. Öffnest du die Suche, sind die
+                neuen Treffer mit <em>Neu</em> markiert. Überwacht werden Akten, ihre Inhalte und die Verwaltung, nicht deine eigenen
+                Einträge und keine Protokolle. Wie Discord dich dazu anpingt, stellst du im Profil ein wie bei Erwähnungen.</p>
                 """,
                 NavKey: "suche",
                 Steps:
@@ -134,41 +120,40 @@ internal static class GettingStartedChapter
                     new Step("Keyboard", "Tippen statt klicken",
                         "Schon nach wenigen Buchstaben erscheinen Treffer. Pfeiltasten wählen aus, Enter öffnet."),
                     new Step("FilterAlt", "Auf einen Typ eingrenzen",
-                        "Auf der Suchseite grenzt die Leiste über den Treffern auf Personen, Fraktionen und so weiter ein."),
+                        "Auf der Suchseite grenzt die Liste links unter „Treffer“ auf Personen, Fraktionen und so weiter ein."),
                     new Step("Checklist", "Mehrere Akten auf einmal",
-                        "Über den Treffern „Auswählen“ drücken, anhaken und unten verknüpfen, verschlagworten oder beobachten."),
+                        "Kästchen vor den Treffern anhaken, dann in der Leiste verknüpfen, verschlagworten oder beobachten."),
                     new Step("NotificationsActive", "Eine Suche überwachen lassen",
-                        "Suche speichern, dann über das Regler-Symbol „überwachen“ einschalten. Neues meldet die Glocke."),
+                        "Suche speichern, dann bei der gespeicherten Suche unter „Mehr“ auf „Überwachen lassen“. Neues steht unter „Meldungen“."),
                 ]),
 
             new Article("art-menue-anpassen", "menue-anpassen", "Das Menü anpassen",
-                "Favoriten setzen, Einträge ausblenden, Startseite wählen.",
+                "Favoriten setzen, Einträge ausblenden, Startseite und Bewegung wählen.",
                 """
-                <p>Du musst nicht mit dem Menü leben, wie es ist. Über den Knopf <em>Navigation anpassen</em>
-                oben im Menü (drei Schieberegler) kannst du <strong>Einträge ausblenden</strong>, die du nie brauchst, und die Reihenfolge ändern.</p>
-                <p>Seiten und einzelne Akten lassen sich als <strong>Favorit</strong> anheften; sie stehen
-                danach ganz oben. Und du kannst festlegen, welche Seite nach dem Anmelden zuerst erscheint -
-                nicht jeder fängt sinnvollerweise im Lagezentrum an.</p>
-                <p>Im Reiter <em>Lesen</em> stellst du außerdem ein, wie kräftig sich die Seite bewegt. Steht
-                <em>Bewegung: Krass</em> an, wie es von Haus aus ist, schwingen Dialoge, Menüs und die
-                Markierungen in Menü und Abschnittsleiste deutlich nach. Schaltest du es aus, gilt
-                <strong>Mittel</strong>: dieselben Bewegungen, nur kürzer und ruhiger. Eine neue Seite erscheint in
-                beiden Fällen sofort, ohne Übergang. Ganz ohne Bewegung geht es nicht. Die Wahl hängt an deinem Konto.</p>
+                <p>Du musst nicht mit dem Menü leben, wie es ist. Klick oben rechts auf deinen Namen und dann auf <em>Navigation
+                anpassen</em>. Im Reiter <em>Menü</em> kannst du <strong>Einträge ausblenden</strong>, die du nie brauchst, und die
+                Reihenfolge ändern.</p>
+                <p>Seiten und einzelne Akten lassen sich als <strong>Favorit</strong> anheften. Du findest sie unten unter
+                <em>Favoriten</em>. Im Reiter <em>Startseite</em> legst du fest, welche Seite nach dem Anmelden zuerst erscheint. Von
+                Haus aus ist es das <em>Dashboard</em>.</p>
+                <p>Im Reiter <em>Lesen</em> schaltest du <em>Fachwörter erklären</em> ein oder aus und wählst unter <em>Bewegung</em>,
+                wie sehr sich die Seite bewegt: <em>Krass</em>, wie es von Haus aus ist, <em>Mittel</em> mit ruhigeren Übergängen oder
+                <em>Aus</em>, dann steht alles still. Die Wahl hängt an deinem Konto.</p>
                 """,
                 Steps:
                 [
                     new Step("Tune", "Menü anpassen öffnen",
-                        "Der Knopf „Navigation anpassen“ oben im Menü (drei Schieberegler) öffnet die Einstellungen der Navigation."),
+                        "Oben rechts auf deinen Namen klicken und „Navigation anpassen“ wählen."),
                     new Step("VisibilityOff", "Unnötiges ausblenden",
                         "Ausgeblendete Einträge sind nicht gesperrt - du erreichst sie weiter über die Suche."),
                     new Step("PushPin", "Favoriten anheften",
-                        "Das Stecknadel-Symbol an einer Akte oder Seite heftet sie oben an die Menüleiste."),
+                        "Unten „Favoriten“ öffnen und „Diese Seite anheften“ wählen."),
                 ]),
 
             new Article("art-profil", "profil", "Dein Profil",
                 "Codename, Foto, was andere von dir sehen - und was du dir dort selbst einrichtest.",
                 """
-                <p>Unter <em>Mein Profil</em> pflegst du deinen <strong>Codename</strong> und dein Foto. Der
+                <p>Unter <em>Mein Profil</em>, oben rechts unter deinem Namen, pflegst du deinen <strong>Codename</strong> und dein Foto. Der
                 Codename ist der Name, unter dem dich alle anderen in der Behörde sehen - in Notizen, im
                 Protokoll, in Auswahllisten.</p>
                 <p>Dein <strong>Klarname</strong> ist etwas anderes. Ihn sehen intern alle ab Special Agent,
@@ -178,20 +163,18 @@ internal static class GettingStartedChapter
                 <p>Daneben steht deine <strong>Dienstnummer</strong> - eine Zahl von 01 bis 99. Sie ist
                 die interne Kennung, vor allem im Funk, und jede ist nur einmal vergeben. Ändern lässt sie die
                 Führung; unterhalb davon stellst du einen Änderungswunsch.</p>
-                <p>Weiter unten richtest du dir die Seite selbst ein. Zu jedem dieser Abschnitte gibt es einen
+                <p>Die Liste links führt zu den Abschnitten, in denen du dir die Seite selbst einrichtest. Zu den meisten gibt es einen
                 eigenen Artikel:</p>
                 <ul>
-                <li><em>Dienstausweis drucken</em> - dein Ausweis mit Foto und QR-Code.</li>
-                <li><em>Meine Leistung</em> - was du angelegt und erledigt hast, dazu deine Abzeichen und
-                Ehrenzeichen.</li>
-                <li><em>Textbausteine</em> - Sätze, die du mit einem Schrägstrich abrufst.</li>
-                <li><em>Meine Benachrichtigungen</em> - was die Glocke klingeln lässt und wann Discord dich
-                anpingt, im Kanal oder privat.</li>
-                <li><em>Kalender-Abo</em> - deine Termine als privater Link für das Handy.</li>
-                <li><em>Handy-App</em> - wie du FIB als App auf dein Handy holst.</li>
-                <li><em>Öffentliche Mitarbeiterliste</em> - ob du mit Klarnamen auf der öffentlichen Seite
-                <em>Mitarbeiter</em> stehst. Anfangs bist du dort nicht.</li>
+                <li><em>Leistung und Ehrungen</em>: was du angelegt und erledigt hast, dazu deine Abzeichen und Ehrenzeichen.</li>
+                <li><em>Benachrichtigungen</em>: was dir gemeldet wird und wann Discord dich anpingt, im Kanal oder privat.</li>
+                <li><em>Textbausteine</em>: Sätze, die du mit einem Schrägstrich abrufst.</li>
+                <li><em>Kalender-Abo</em>: deine Termine als privater Link für das Handy.</li>
+                <li><em>Handy-App</em>: wie du FIB als App auf dein Handy holst.</li>
+                <li><em>Mitarbeiterliste</em>: ob du mit Klarnamen auf der öffentlichen Seite <em>Mitarbeiter</em> stehst. Anfangs
+                bist du dort nicht.</li>
                 </ul>
+                <p>Deinen Dienstausweis mit Foto und QR-Code druckst du unter <em>Mehr</em> mit <em>Dienstausweis drucken</em>.</p>
                 """,
                 NavKey: "profil"),
 
@@ -208,7 +191,7 @@ internal static class GettingStartedChapter
                 hinzufügen</em>.</p>
                 <p><strong>iPhone:</strong> Öffne die Seite in Safari, tippe unten auf <em>Teilen</em> und dann
                 auf <em>Zum Home-Bildschirm</em>. Einen Knopf dafür gibt es auf dem iPhone nicht.</p>
-                <p>Als Bewerber findest du dieselbe Anleitung auf deiner Statusseite unter <em>Details</em>. Die
+                <p>Als Bewerber findest du dieselbe Anleitung auf deiner Statusseite unter <em>Das FIB aufs Handy</em>. Die
                 App öffnet dann direkt deine Bewerbung.</p>
                 <p><strong>Benachrichtigungen:</strong> Unter <em>Handy-App</em> schaltest du mit <em>Auf diesem Gerät
                 einschalten</em> Meldungen auf dem Sperrbildschirm ein. Sie kommen genau dann, wenn Discord dich
@@ -247,85 +230,75 @@ internal static class GettingStartedChapter
             new Article("art-hilfe-finden", "hilfe-finden", "Wo du Hilfe findest",
                 "Handbuch, Glossar, Neuerungen und Feedback - was wofür da ist.",
                 """
-                <p>Dieses <strong>Handbuch</strong> erklärt die Bedienung. Oben steht ein Suchfeld, das
-                gleichzeitig Artikel und Glossarbegriffe durchsucht - schneller als sich durch die Kapitel zu
-                klicken.</p>
-                <p>Das <strong>Glossar</strong> am Ende des Handbuchs erklärt jedes Fachwort in einem Satz.
-                Wenn dir irgendwo ein Begriff begegnet, den du nicht kennst, schlag ihn dort nach, bevor du
-                rätst.</p>
-                <p>Im Lagezentrum steht für den Anfang eine Karte <strong>Erste Schritte</strong> mit sechs
-                Punkten. Die haken sich von selbst ab, sobald du die jeweilige Sache einmal gemacht hast -
-                niemand muss dich freigeben, und wenn alle sechs erledigt sind, verschwindet die Karte.</p>
-                <p>Unter <em>Neuerungen</em> steht in Alltagssprache, was sich zuletzt geändert hat. Und wenn
-                etwas nicht funktioniert oder dir fehlt: <em>Feedback</em> hinter dem Fragezeichen oben rechts.
-                Das landet direkt bei denen, die die Seite pflegen.</p>
+                <p>Dieses <strong>Handbuch</strong> erklärt die Bedienung. Du öffnest es unten unter <em>Hilfe</em>. Das Suchfeld
+                durchsucht Artikel und Glossarbegriffe zugleich, das ist schneller als sich durch die Kapitel zu klicken.</p>
+                <p>Das <strong>Glossar</strong> am Ende des Handbuchs erklärt jedes Fachwort in einem Satz. Wenn dir irgendwo ein
+                Begriff begegnet, den du nicht kennst, schlag ihn dort nach, bevor du rätst.</p>
+                <p>Auf dem <em>Dashboard</em> steht für den Anfang unter <em>Jetzt wichtig</em> die Zeile <strong>Erste
+                Schritte</strong> mit sechs Punkten. Die haken sich von selbst ab, sobald du die jeweilige Sache einmal gemacht hast.
+                Niemand muss dich freigeben, und wenn alle sechs erledigt sind, verschwindet die Zeile.</p>
+                <p>Unter <em>Neuerungen</em> steht in Alltagssprache, was sich zuletzt geändert hat. Und wenn etwas nicht funktioniert
+                oder dir fehlt: <em>Feedback</em>, ebenfalls unter <em>Hilfe</em>. Das landet direkt bei denen, die die Seite
+                pflegen.</p>
                 """,
                 NavKey: "handbuch"),
 
             new Article("art-kurzbefehle", "tastenkuerzel", "Tastenkürzel",
-                "Vier Tasten, die dir den Weg durch Menü und Maus sparen.",
+                "Fünf Tasten, die dir den Weg durch Menü und Maus sparen.",
                 """
-                <p>Neben <strong>Strg+K</strong>, dem Schnellzugriff, gibt es vier Tasten. Sie greifen überall -
+                <p>Neben <strong>Strg+K</strong>, dem Schnellzugriff, gibt es fünf Tasten. Sie greifen überall,
                 aber nur, solange du <em>nicht</em> gerade in ein Feld schreibst. Wer einen Namen tippt, tippt
                 einen Namen; kein Kürzel fährt dazwischen.</p>
                 <ul>
                 <li><strong>?</strong> - zeigt diese Liste, jederzeit und mit den Sprungzielen, die du
                 tatsächlich sehen darfst.</li>
+                <li><strong>/</strong> öffnet die große Suche.</li>
                 <li><strong>g</strong> und dann ein Buchstabe - springt in einen Bereich:
                 <em>p</em> Personen, <em>f</em> Fraktionen, <em>v</em> Vorgänge, <em>o</em> Operationen,
                 <em>a</em> Aufgaben, <em>k</em> Kalender, <em>t</em> Taskforces, <em>s</em> Suche,
-                <em>b</em> Brett, <em>h</em> Handbuch, <em>w</em> Beobachtete, <em>d</em> Lagezentrum. Nach dem
+                <em>b</em> Brett, <em>h</em> Handbuch, <em>w</em> Beobachtete, <em>d</em> Dashboard. Nach dem
                 <em>g</em> hast du gut eine Sekunde für den zweiten Buchstaben.</li>
                 <li><strong>n</strong> - legt an, was auf die Liste gehört, auf der du stehst. Auf
                 <em>Personen</em> eine Personenakte, auf <em>Vorgänge</em> einen Vorgang.</li>
                 <li><strong>e</strong> - öffnet die Akte, die du gerade offen hast, im Bearbeiten-Modus:
                 Personen, Fraktionen, Gruppen, Parteien, Vorgänge, Operationen, Taskforces, Entführungen und
-                V-Personen. Bei Besprechungen, Aufgaben, Terminen, Ankündigungen, Aktivitäten und Dokumenten
+                V-Personen. Bei Besprechungen, Aufgaben, Terminen, Aushängen, Aktivitäten und Dokumenten
                 passiert nichts - dort entscheidet nicht dein Schreibrecht allein, ob du bearbeiten darfst,
                 und die Taste würde dich auf eine Absage schicken.</li>
                 </ul>
-                <p>Es gibt bewusst <strong>kein</strong> Kürzel fürs Folgen. Alle vier hier führen dich nur
+                <p>Es gibt bewusst <strong>kein</strong> Kürzel fürs Folgen. Alle fünf führen dich nur
                 irgendwohin; keines ändert etwas an einer Akte. Ein verrutschter Finger soll nichts
                 anrichten.</p>
                 """),
 
             new Article("art-plus-knopf", "schnell-erfassen", "Schnell erfassen",
-                "Der Plus-Knopf in der Kopfzeile - und was er außer neuen Akten noch kann.",
+                "Die Schnellerfassung unten in der Leiste und was sie außer neuen Akten noch kann.",
                 """
-                <p>Oben in der Kopfzeile sitzt ein <strong>Plus-Knopf</strong>. Er öffnet die
-                <em>Schnellerfassung</em>, und die hat drei Reiter: <em>Neue Akte</em>, <em>Notiz</em> und
-                <em>Aktivität</em>. Auf dem Handy steht sie im Menü hinter deinem Profilbild.</p>
-                <p>Unter <em>Neue Akte</em> wählst du den Aktentyp, tippst die Bezeichnung, fertig. Danach
-                stehst du auf der neuen Akte und füllst sie in Ruhe aus. Darfst du Akten anlegen, sitzt auf den Listen
-                und Akten von Personen, Fraktionen, Vorgängen und Operationen zusätzlich unten rechts ein runder
-                Plus-Knopf: Er öffnet <em>Neu anlegen</em>
-                und führt dich mit einem Klick zum Formular für eine neue Akte dieser vier Typen.</p>
-                <p>Unter <em>Notiz</em> hängst du eine Notiz an eine Akte, ohne sie zu öffnen. Erst
-                suchst du die Akte und wählst sie aus, dann tippst du den Text. Diese Reihenfolge ist so
-                gewollt: Jemanden mit dem <strong>@</strong> dazuziehen und ein Bild mit
-                <strong>Strg+V</strong> einfügen geht genau wie im Abschnitt <em>Notizen</em> der Akte -
-                und dafür muss vorher feststehen, an welcher Akte du gerade schreibst.</p>
-                <p>Erreichbar sind darüber Personen, Fraktionen, Personengruppen, Parteien, Vorgänge,
-                Operationen, Taskforces, Aufgaben und Besprechungen. Was du nicht sehen darfst, findest du
-                auch hier nicht.</p>
-                <p>Eine Kante, über die du sonst stolperst: Hast du ein <strong>Bild eingefügt</strong>,
-                lässt sich die Akte nicht mehr wechseln. Das Bild hängt in dem Moment schon an ihr.</p>
-                <p>Unter <em>Aktivität</em> hältst du eine <strong>Dienst-Aktivität</strong> fest - einen
-                kurzen Eintrag über deinen eigenen Dienst: Titel, Art, ein paar Sätze. Die Zeit steht schon
-                auf jetzt, und du kannst eine Fraktion oder eine Personengruppe verknüpfen. Wer mehr Felder
-                braucht, eine Vorlage oder formatierten Text, nimmt den Link
-                <em>Ausführlich erfassen</em>.</p>
-                <p>Notiz und Aktivität nehmen dich <strong>nie von der Seite</strong>, auf der du gerade
-                arbeitest. Genau dafür sind die beiden Reiter da.</p>
+                <p>Unten in der Leiste steht <em>Schnellerfassung</em>. Sie hat drei Reiter: <em>Neue Akte</em>, <em>Notiz</em> und
+                <em>Einsatz</em>. Du siehst sie, wenn du etwas anlegen darfst.</p>
+                <p>Unter <em>Neue Akte</em> wählst du den Aktentyp, tippst die Bezeichnung und klickst auf <em>Anlegen</em>. Danach
+                stehst du auf der neuen Akte und füllst sie in Ruhe aus.</p>
+                <p>Unter <em>Notiz</em> hängst du eine Notiz an eine Akte, ohne sie zu öffnen. Erst suchst du die Akte und wählst sie
+                aus, dann tippst du den Text. Diese Reihenfolge ist so gewollt: Jemanden mit dem <strong>@</strong> dazuziehen und ein
+                Bild mit <strong>Strg+V</strong> einfügen geht genau wie im Abschnitt <em>Notizen</em> der Akte, und dafür muss vorher
+                feststehen, an welcher Akte du gerade schreibst.</p>
+                <p>Erreichbar sind darüber Personen, Fraktionen, Personengruppen, Parteien, Vorgänge, Operationen, Taskforces, Aufgaben
+                und Besprechungen. Was du nicht sehen darfst, findest du auch hier nicht.</p>
+                <p>Eine Kante, über die du sonst stolperst: Hast du ein <strong>Bild eingefügt</strong>, lässt sich die Akte nicht mehr
+                wechseln. Das Bild hängt in dem Moment schon an ihr.</p>
+                <p>Unter <em>Einsatz</em> hältst du einen Einsatz fest: Titel, Zeit, Art und ein paar Sätze. Daraus wird eine Operation.
+                Die Zeit steht schon auf jetzt, und du kannst eine Fraktion oder eine Personengruppe verknüpfen. Mit <em>Läuft
+                noch</em> öffnet sich danach das Einsatztagebuch. Wer mehr Felder braucht, nimmt <em>Ausführlich erfassen</em>.</p>
+                <p>Eine Notiz nimmt dich <strong>nie von der Seite</strong>, auf der du gerade arbeitest.</p>
                 """,
                 Steps:
                 [
-                    new Step("Add", "Plus-Knopf öffnen",
-                        "Der Knopf sitzt oben in der Kopfzeile und ist von jeder Seite aus erreichbar."),
+                    new Step("Add", "Schnellerfassung öffnen",
+                        "Sie steht unten in der Leiste und ist von jeder Seite aus erreichbar."),
                     new Step("Search", "Erst die Akte wählen",
                         "Im Reiter „Notiz“ suchst du die Akte und wählst sie aus, bevor du tippst."),
                     new Step("Save", "Speichern und weiterarbeiten",
-                        "Ein Hinweis nennt die Akte, an der dein Eintrag steht - und du bleibst, wo du warst."),
+                        "Nach einer Notiz nennt ein Hinweis die Akte, und du bleibst, wo du warst."),
                 ]),
 
             new Article("art-textbausteine", "textbausteine", "Textbausteine",
@@ -368,7 +341,7 @@ internal static class GettingStartedChapter
             new Article("art-text-editor", "text-editor", "Der Text-Editor",
                 "Überschriften, Listen, Kästen und Bilder - und FIBI, die Rechtschreibung prüft.",
                 """
-                <p>Dokumente, Ankündigungen, Besprechungsprotokolle, Vermerke in der Personalakte und viele
+                <p>Dokumente, Aushänge, Besprechungsprotokolle, Vermerke in der Personalakte und viele
                 Beschreibungen schreibst du im <strong>Text-Editor</strong>. Oben hat er eine Werkzeugleiste,
                 unten eine Zeile mit Wortzahl und Stand. Fährst du mit der Maus über einen Knopf, steht dort,
                 was er tut.</p>
@@ -414,22 +387,20 @@ internal static class GettingStartedChapter
             new Article("art-listen-ansichten", "listen-ansichten", "Listen-Ansichten",
                 "Eine gefilterte Liste unter einem Namen merken und mit einem Klick wieder öffnen.",
                 """
-                <p>Wer jeden Tag dieselbe Auswahl braucht - etwa alle <em>Verdachtsfälle</em>, deren Akte
-                <em>rot</em> ist -, muss die Filter nicht jedes Mal neu einstellen. Eine
+                <p>Wer jeden Tag dieselbe Auswahl braucht, etwa alle veralteten <em>Verdachtsfälle</em>, muss die Filter nicht jedes Mal neu einstellen. Eine
                 <strong>Ansicht</strong> merkt sich die Liste zusammen mit ihren Filtern.</p>
-                <p>Das geht auf den Listen der <em>Personen</em>, <em>Fraktionen</em>, <em>Vorgänge</em> und
-                <em>Operationen</em> und auf dem <em>Aufgaben-Board</em>. Stell die Filter ein, öffne oben
-                rechts <em>Ansichten</em> und wähle <em>Diese Ansicht merken</em>. Ohne gesetzten Filter ist
-                der Eintrag abgeblendet - die ungefilterte Liste öffnet ohnehin jeder Klick im Menü.</p>
-                <p>Gemerkte Ansichten findest du an drei Stellen: im selben Menü auf ihrer Liste, im Menü
-                links unter den <em>Favoriten</em> in der Gruppe <em>Meine Ansichten</em> und im
-                <strong>Schnellzugriff</strong> (Strg+K) mit dem Hinweis <em>Ansicht</em>. Ein Klick öffnet
-                die Liste genau so, wie du sie gemerkt hast - auch dann, wenn du gerade schon auf ihr bist.</p>
-                <p>Merkst du dir auf einer Liste eine Ansicht unter einem Namen, den <strong>diese Liste</strong>
-                schon hat, <strong>ersetzt</strong> sie die alte; der Dialog sagt dir das vorher. Auf einer
-                anderen Liste darf derselbe Name ruhig noch einmal vorkommen. Löschen kannst du eine Ansicht
-                mit dem Papierkorb im Menü ihrer Liste oder über den Knopf <em>Navigation anpassen</em> oben
-                im Menü links, Reiter <em>Ansichten</em>. Mehr als zwanzig Ansichten sind nicht vorgesehen.</p>
+                <p>Das geht auf den Listen der <em>Personen</em>, <em>Fraktionen</em>, <em>Vorgänge</em> und <em>Operationen</em>, auf
+                dem <em>Aufgaben-Board</em> und bei den <em>Benachrichtigungen</em>. Stell die Filter ein, öffne oben bei der Liste
+                <em>Mehr</em> und wähle <em>Diese Ansicht merken</em>. Ohne gesetzten Filter ist der Eintrag abgeblendet, die
+                ungefilterte Liste öffnet ohnehin jeder Klick in der Kopfzeile.</p>
+                <p>Gemerkte Ansichten findest du an drei Stellen: im selben <em>Mehr</em> auf ihrer Liste, unten unter
+                <em>Favoriten</em> in der Gruppe <em>Meine Ansichten</em> und im <strong>Schnellzugriff</strong> (Strg+K) mit dem
+                Hinweis <em>Ansicht</em>. Ein Klick öffnet die Liste genau so, wie du sie gemerkt hast, auch dann, wenn du gerade schon
+                auf ihr bist.</p>
+                <p>Merkst du dir auf einer Liste eine Ansicht unter einem Namen, den <strong>diese Liste</strong> schon hat,
+                <strong>ersetzt</strong> sie die alte. Der Dialog sagt dir das vorher. Auf einer anderen Liste darf derselbe Name ruhig
+                noch einmal vorkommen. Löschen kannst du eine Ansicht im <em>Mehr</em> ihrer Liste oder unter <em>Navigation
+                anpassen</em>, Reiter <em>Ansichten</em>. Mehr als zwanzig Ansichten sind nicht vorgesehen.</p>
                 <p>Ansichten gehören <strong>dir allein</strong>, so wie deine Favoriten. Wer eine Ansicht
                 öffnet, sieht darin trotzdem nur, was er auch ohne sie sehen dürfte. Im öffentlichen
                 Demo-Zugang gibt es keine Ansichten: dort teilen sich alle Besucher ein Konto.</p>
@@ -439,20 +410,20 @@ internal static class GettingStartedChapter
                     new Step("FilterList", "Filter einstellen",
                         "Auf der Liste Einstufung, Freigabe, Aktualität, Status oder Suchbegriff wählen."),
                     new Step("BookmarkAdd", "Ansicht merken",
-                        "Oben rechts „Ansichten“ öffnen, „Diese Ansicht merken“ wählen und einen Namen vergeben."),
+                        "Bei der Liste „Mehr“ öffnen, „Diese Ansicht merken“ wählen und einen Namen vergeben."),
                     new Step("Bolt", "Wieder öffnen",
-                        "Unter den Favoriten im Menü oder mit Strg+K - die Liste steht sofort wieder so da."),
+                        "Unten unter „Favoriten“ oder mit Strg+K steht die Liste sofort wieder so da."),
                 ]),
 
             new Article("art-entwuerfe", "entwuerfe", "Nichts geht verloren",
                 "Was du tippst, hebt dein Browser auf - auch wenn die Verbindung abreißt.",
                 """
                 <p>Die Seite hängt an einer ständigen Verbindung zum Server. Reißt sie ab - WLAN weg, Server
-                neu gestartet, Rechner im Ruhezustand -, meldet sich oben der Hinweis zum Wiederverbinden. Was
+                neu gestartet, Rechner im Ruhezustand -, meldet die Seite <em>Verbindung unterbrochen</em>. Was
                 du bis dahin getippt hast, ist trotzdem nicht weg: jedes längere Textfeld legt deinen Text
                 laufend in <strong>deinem Browser</strong> ab, als <strong>Entwurf</strong>.</p>
                 <p>Öffnest du dasselbe Feld wieder - nach dem Neuladen, beim nächsten <em>Neues Dok</em>, am
-                nächsten Tag -, steht darunter <em>Nicht gespeicherter Entwurf gefunden</em>. Mit
+                nächsten Tag -, steht darunter <em>Nicht gespeicherter Entwurf</em> mit seiner Zeit. Mit
                 <em>Wiederherstellen</em> steht der Text wieder im Feld, mit <em>Verwerfen</em> ist er weg.
                 Tippst du einfach weiter, verschwindet der Hinweis: dann gilt, was du jetzt schreibst.</p>
                 <p>Das gilt für den Text-Editor der Dokumente und Berichte und für die gewöhnlichen Textfelder:
