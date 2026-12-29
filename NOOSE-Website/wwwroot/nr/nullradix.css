@@ -752,7 +752,8 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 :where(.nr) .monat .jetzt { position: relative; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; color: var(--near); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 :where(.nr) .monat .jetzt::after { content: ""; flex: 1; height: 1px; background: var(--near); }
 :where(.nr) .tageliste { max-width: 60rem; }
-:where(.nr) .tageliste section.vorbei { opacity: 0.6; }
+:where(.nr) .tageliste section.vorbei :is(h2, .t) { color: var(--muted); }
+:where(.nr) .tageliste section.vorbei :is(.d, .m, .t.matt, .t.hinfaellig) { color: var(--mid); }
 :where(.nr) .tageliste section:first-child h2.klein { margin-top: 0; }
 @media screen and (min-width: 56.0625rem) {
     :where(.nr) .kalenderseite .raster { display: flex; flex: 1; min-height: 0; }
