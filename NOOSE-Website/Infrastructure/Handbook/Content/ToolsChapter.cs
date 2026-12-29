@@ -35,7 +35,7 @@ internal static class ToolsChapter
                 <p>Viele Akten haben außerdem den Abschnitt <em>Kurzbrief</em>. <em>Kurzbrief erstellen</em> schreibt dort eine
                 kurze Zusammenfassung der Akte. Das ist praktisch, wenn du eine fremde Akte zum ersten Mal
                 öffnest.</p>
-                <p>Im <strong>Text-Editor</strong> von Dokumenten, Ankündigungen, Protokollen und Vermerken hat FIBI
+                <p>Im <strong>Text-Editor</strong> von Dokumenten, Aushängen, Protokollen und Vermerken hat FIBI
                 zwei eigene Knöpfe: Rechtschreibung korrigieren und einen Text nach deiner Beschreibung schreiben. Das
                 Ergebnis siehst du vorher und übernimmst es selbst. Mehr dazu steht im Artikel <em>Der Text-Editor</em>.</p>
                 <p>Partnerbehörden, für die FIBI freigeschaltet ist, bekommen eine eigene

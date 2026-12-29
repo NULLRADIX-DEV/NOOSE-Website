@@ -104,8 +104,8 @@ internal static class DutyChapter
                 <p>Liegt die Präsentation schon in <strong>Google Slides</strong>, holst du sie mit <em>Aus Google Slides
                 importieren</em>: per Freigabe-Link (in Google „Jeder mit dem Link“), über die
                 <strong>Google-Anmeldung</strong> (auch für Präsentationen, die nicht freigegeben sind; das FIB liest nur
-                die eine Datei, die du im Google-Fenster wählst) oder als hochgeladene PDF-Datei (<em>Datei →
-                Herunterladen → PDF-Dokument</em>). Jede Seite wird eine Folie und sieht aus wie in Google, auch im
+                die eine Datei, die du im Google-Fenster wählst) oder als hochgeladene PDF-Datei (in Google unter
+                <em>Datei</em>, <em>Herunterladen</em>, <em>PDF-Dokument</em>). Jede Seite wird eine Folie und sieht aus wie in Google, auch im
                 Vollbild am Beamer; Animationen, Übergänge und eingebettete Videos gehen dabei verloren. In eine
                 bestehende Präsentation fügst du Folien im Editor über <em>Folie hinzufügen</em> und <em>Aus Google Slides
                 einfügen</em> ein. Im Editor steht links <em>Aus Google Slides</em>. Dort holst du eine geänderte Fassung
@@ -375,7 +375,7 @@ internal static class DutyChapter
                 erst wieder, wenn du den Chat geöffnet hast. Gesammeltes kommt einmal am Tag um 18 Uhr als
                 <em>Tagesüberblick</em>, eine Zeile mit der Zahl der Meldungen, die du bis dahin noch nicht gelesen hast.
                 Was du vorher in der Glocke liest, pingt dich also gar nicht mehr. Eine Art, die du für die Glocke
-                ausgeschaltet hast, kommt schon gelesen an und fehlt deshalb auch im Tagesüberblick. Ankündigungen am
+                ausgeschaltet hast, kommt schon gelesen an und fehlt deshalb auch im Tagesüberblick. Aushänge am
                 Brett, Besprechungen und andere Rundrufe pingen zusätzlich eine ganze Rolle im Kanal; die schaltest du in
                 Discord selbst stumm. Bittet dich die Führung um eine Rückmeldung, weil sie lange nichts von dir gesehen
                 hat, pingt das immer sofort. Abgemeldet bekommst du diese Bitte gar nicht erst.</p>

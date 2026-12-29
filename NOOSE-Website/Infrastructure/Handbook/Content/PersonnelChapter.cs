@@ -85,8 +85,8 @@ internal static class PersonnelChapter
                 <em>/ausweis/Nummer</em>. Sie sagt nur drei Dinge: ob der Ausweis gültig ist, wie sein Inhaber
                 heißt und welchen Rang er hat. Vergleiche beides mit dem Ausweis, den dir jemand zeigt. Ein Ausweis
                 eines ausgeschiedenen Agenten gilt dort als ungültig, ohne Namen und Rang.</p>
-                <p>Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; die Führung schaltet das Modul
-                <em>Dienstausweis-Prüfung</em> unter <em>Einstellungen → Module und Not-Aus</em> ein. Sie
+                <p>Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; ein Admin schaltet das Modul
+                <em>Dienstausweis-Prüfung</em> in den <em>Einstellungen</em> unter <em>Module und Not-Aus</em> ein. Sie
                 antwortet außerdem nur für Agenten, die sich in ihrem Profil auf die öffentliche Mitarbeiterliste
                 gesetzt haben; für alle anderen, gesperrte Konten eingeschlossen, sagt sie dasselbe wie bei einer
                 erfundenen Nummer: gibt es nicht.</p>
@@ -123,7 +123,7 @@ internal static class PersonnelChapter
                 Kündigungsdialog, der Grund ist schon ausgefüllt. Danach öffnet sich <em>Arbeit übergeben</em> (siehe
                 <em>Ausscheiden aus der Behörde</em>).</li>
                 </ul>
-                <p>Die drei Schwellen stellt die Führung unter <em>Einstellungen → Inaktivität</em> ein.
+                <p>Die drei Schwellen stellt die Führung in den <em>Einstellungen</em> unter <em>Inaktivität</em> ein.
                 Das Radar entscheidet nichts von selbst: es meldet sich nicht in der Glocke und kündigt niemanden.
                 Sobald der Agent wieder ein Lebenszeichen gibt, verschwindet er aus der Liste.</p>
                 <p>Die Seite sieht nur, was auf der Seite passiert. Wer im Spiel aktiv ist, aber nie hier hereinschaut,
@@ -245,7 +245,7 @@ internal static class PersonnelChapter
                 <p>Die Führung und die Administration Division können einem Agenten ein <strong>Ehrenzeichen</strong>
                 verleihen, etwa eine Verdienst- oder Tapferkeitsmedaille. Jeder Agent kann einen Kollegen dafür
                 vorschlagen, mit <em>Für eine Ehrung vorschlagen</em> in seiner Personalakte. Welche es gibt, legt die
-                Führung unter <em>Einstellungen → Ehrenzeichen</em> fest. Dort steht zu jedem auch ein Standardtext, der
+                Führung in den <em>Einstellungen</em> unter <em>Ehrenzeichen</em> fest. Dort steht zu jedem auch ein Standardtext, der
                 beim Verleihen schon eingetragen ist.</p>
                 <p>Verliehen wird in der Personalakte unter <em>Ehrenzeichen</em> über <em>Ehrenzeichen
                 verleihen</em>: Ehrenzeichen wählen, Tag der Verleihung und Verleihungstext
@@ -264,7 +264,7 @@ internal static class PersonnelChapter
                 <p>Zu jeder Ehrung gibt es eine <strong>Urkunde</strong> im Querformat, ebenso zu jeder Ernennung und
                 Beförderung unter <em>Dienstgrade</em>. Drucken dürfen die Führung und der Geehrte selbst. Vor dem Druck
                 wählst du, ob der Codename oder der Klarname darauf steht. Unterschrieben ist sie von dem Unterzeichner,
-                den die Führung unter <em>Einstellungen → Ehrenzeichen</em> einträgt: einen für die ganze Behörde und auf
+                den die Führung in den <em>Einstellungen</em> unter <em>Ehrenzeichen</em> einträgt: einen für die ganze Behörde und auf
                 Wunsch je einen für ID und HRT. Die Urkunde eines Agenten trägt die Unterschrift seiner Division, und wo
                 dort keiner steht, die der Behörde. Unterzeichner kann das Board sein oder in der eigenen Division ein
                 Section Chief oder Deputy Section Chief. Eine Ehrungs-Urkunde behält die Unterschrift vom Tag der
@@ -290,8 +290,8 @@ internal static class PersonnelChapter
                 <p>Die <strong>Liste der Module</strong> selbst ist etwas anderes: sie anzulegen, zu ändern oder
                 zu löschen bleibt der Führung vorbehalten. Ein gelöschtes Modul nimmt die Haken aller Agenten mit.</p>
                 <p>Die Führung kann an ein Modul <strong>Dokumente</strong> aus der Bibliothek hängen, etwa
-                Ausbildungsunterlagen oder Prüfbögen, über <em>Mehr → Dokumente</em> neben dem Modul unter
-                <em>Einstellungen → Ausbildungsmodule</em>. In der Personalakte erscheinen sie beim Modul als Link,
+                Ausbildungsunterlagen oder Prüfbögen, in den <em>Einstellungen</em> unter
+                <em>Ausbildungsmodule</em>: neben dem Modul auf <em>Mehr</em> und dann auf <em>Dokumente</em>. In der Personalakte erscheinen sie beim Modul als Link,
                 jeweils nur für Agenten, die das Dokument lesen dürfen.</p>
                 <p>Die Liste wird <strong>leer ausgeliefert</strong>. Welche Module es gibt, entscheidet die
                 Führung, damit sie zur geltenden Fassung der <em>Dienstverordnung</em> passt (unten unter
@@ -421,7 +421,7 @@ internal static class PersonnelChapter
                 Commanding Operator und Deputy Commanding Operator.</li>
                 </ul>
                 <p>Du vergibst in der Personalakte unter <em>Freigaben</em> oder in der <em>Agenten-Verwaltung</em> auf
-                der Seite des Kontos unter <em>Mehr → Freigabe vergeben</em>. Dabei trägst du ein Ende mit Datum und
+                der Seite des Kontos unter <em>Mehr</em> mit <em>Freigabe vergeben</em>. Dabei trägst du ein Ende mit Datum und
                 Uhrzeit ein oder schaltest <em>Unbefristet</em> ein. Hat der Agent die Freigabe schon einzeln, ersetzt du
                 damit Ende und Begründung. Dir selbst kannst du nichts vergeben. Bei einer gemeldeten Personalbeziehung
                 lehnt die Seite Vergabe und Entzug ab.</p>
@@ -448,11 +448,11 @@ internal static class PersonnelChapter
                 "Der Weg von außen in die Behörde.",
                 """
                 <p>Wer zum FIB will, bewirbt sich über den öffentlichen Bereich. Die Bewerbung durchläuft
-                feste Stufen: <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Test</em> →
-                <em>Vorstellungsgespräch</em> → <em>Angenommen</em> oder <em>Abgelehnt</em>.</p>
+                feste Stufen: <em>Eingereicht</em>, <em>Sicherheitsüberprüfung</em>, <em>Test</em>,
+                <em>Vorstellungsgespräch</em> und am Ende <em>Angenommen</em> oder <em>Abgelehnt</em>.</p>
                 <p>Daneben gibt es die <strong>mündliche Bewerbung</strong>: dasselbe Formular ohne Anschreiben und ohne
-                Anhang. Sie läuft <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Vorstellungsgespräch</em> →
-                <em>Angenommen</em>, ganz ohne Test. Wie bei der schriftlichen entsteht das Dokument zur
+                Anhang. Ihre Stufen sind <em>Eingereicht</em>, <em>Sicherheitsüberprüfung</em>, <em>Vorstellungsgespräch</em>
+                und <em>Angenommen</em>, ganz ohne Test. Wie bei der schriftlichen entsteht das Dokument zur
                 Sicherheitsüberprüfung, sobald du sie übernimmst oder die Überprüfung startest; für mündliche Bewerbungen
                 kannst du unter <em>Automatik</em> eine eigene, kürzere Vorlage wählen. Ist sie bestanden, geht es zum
                 Gespräch, und erst dann kann sie angenommen werden. Ältere mündliche Bewerbungen, die schon im Gespräch
@@ -467,8 +467,8 @@ internal static class PersonnelChapter
                 die Bewerbung abgeschlossen ist. Die Kategorien pflegst du auf der Seite <em>Bewerbungen</em> links unter
                 <em>Bewertung</em>. Der Bewerber sieht von alldem nichts.</p>
                 <p>Abschicken kann eine Bewerbung nur, wer auf dem Discord-Server des FIB ist; wer es nicht ist, sieht
-                im Formular den Einladungslink, den Admins unter <em>Einstellungen → Direktnachrichten</em>
-                pflegen. Antwortet Discord nicht, geht die Bewerbung trotzdem durch.</p>
+                im Formular den Einladungslink, den Admins in den <em>Einstellungen</em> unter
+                <em>Direktnachrichten</em> pflegen. Antwortet Discord nicht, geht die Bewerbung trotzdem durch.</p>
                 <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und dem Board. Es gibt einen
                 Schriftwechsel mit dem Bewerber; er sieht dabei nie den Namen des Agenten, der ihm schreibt: Die
                 Anschreiben sind so gebaut, dass der Name automatisch geschwärzt wird.</p>
@@ -492,7 +492,7 @@ internal static class PersonnelChapter
                 <strong>Stream</strong> seiner Bewerbung zugestimmt hat. Steht an der Bewerbung <em>Nicht streamen</em>,
                 bleibt die Bearbeitung, auch das Gespräch, aus dem Stream heraus. Ältere Bewerbungen zeigen <em>Keine
                 Angabe</em>; dann fragst du im Schriftwechsel nach.</p>
-                <p>Ist <em>Bewerber</em> unter <em>Einstellungen → Direktnachrichten</em> eingeschaltet, schreibt der Bot
+                <p>Ist <em>Bewerber</em> in den <em>Einstellungen</em> unter <em>Direktnachrichten</em> eingeschaltet, schreibt der Bot
                 dem Bewerber kurz in Discord: wenn seine Bewerbung eingegangen ist, ein Test freigegeben wurde oder
                 abgelaufen ist, eine neue Nachricht da ist und wenn es einen neuen Stand gibt. Jede Nachricht ist ein
                 fester Satz mit Link ins Portal. Sie nennt nie einen Namen, einen Dienstgrad, ein Ergebnis oder einen
@@ -577,7 +577,7 @@ internal static class PersonnelChapter
                 1 Tag, 7 Tage, 30 Tage, ein Datum oder unbegrenzt. Mit dem Ablauf endet der Zugriff sofort; im
                 Verlauf der Akte steht, dass die Freigabe abgelaufen ist. Die Frist lässt sich später
                 verlängern oder verkürzen. Wer eine Freigabe beantragt, kann ein Ende vorschlagen.</p>
-                <p>Unter <em>Einstellungen → Partnerbehörden</em> steht außerdem, welche Inhalte eine Behörde
+                <p>In den <em>Einstellungen</em> unter <em>Partnerbehörden</em> steht außerdem, welche Inhalte eine Behörde
                 <strong>nie</strong> sieht, zum Beispiel Doks und Befragungen. Das schlägt jede Freigabe, auch eine
                 Einzelfreigabe mit „Ganze Akte“.</p>
                 <p>Je Behörde lassen sich dort auch <strong>Funktionen</strong> freischalten: die FIBI-Rechtsauskunft,
