@@ -43,6 +43,7 @@ public sealed class VisitorPageTests(UnmatchedRouteTests.Site site) : IClassFixt
         modules.GetAsync(Arg.Any<CancellationToken>()).Returns(snapshot);
         context.Services.AddSingleton(modules);
         context.Services.AddSingleton(Substitute.For<INotificationService>());
+        context.Services.AddSingleton<NOOSE_Website.Infrastructure.Notifications.NotificationBroadcaster>();
         var user = context.AddAuthorization();
         if (signedIn)
         {

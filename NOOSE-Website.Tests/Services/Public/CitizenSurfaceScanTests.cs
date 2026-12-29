@@ -58,8 +58,8 @@ public partial class CitizenSurfaceScanTests
     /// <remarks>A dictionary rather than a list, so the next exemption is a decision with a reason.</remarks>
     private static readonly Dictionary<string, string> BackExempt = new(StringComparer.Ordinal)
     {
-        ["Privacy.razor"] = "LegalLayout carries the back button for both legal pages",
-        ["Nutzungsbedingungen.razor"] = "LegalLayout carries the back button for both legal pages",
+        ["Privacy.razor"] = "the wordmark of the frame leads back from both legal pages",
+        ["Nutzungsbedingungen.razor"] = "the wordmark of the frame leads back from both legal pages",
         ["MeinEinspruch.razor"] = "BuergerLayout carries the citizen section nav",
         ["MeineBewerbung.razor"] = "ApplicantPortalLayout carries the wordmark link and the career-page link",
         ["BuergerPortal.razor"] = "the citizen hub itself; its tiles are the navigation",

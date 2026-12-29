@@ -18,7 +18,7 @@
 
     private string Heading => IsTerminated ? "Konto gekündigt" : "Konto gesperrt";
 
-    // a blocked account may be a citizen's, so no address at all
+    // may be citizens
     private string Said => IsTerminated
         ? "Dein Dienstverhältnis beim FIB wurde beendet, deshalb ist eine Anmeldung nicht mehr möglich. Falls du das für einen Irrtum hältst, wende dich bitte an die FIB-Administration."
         : "Der Zugang wurde durch die Führung gesperrt. Ein Irrtum lässt sich mit der FIB-Administration klären.";

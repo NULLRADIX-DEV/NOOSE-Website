@@ -370,7 +370,7 @@ public sealed class BookPagesTests(E2EFixture fixture)
         {
             await page.GotoAsync(address, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60_000 });
             await Assertions.Expect(page.Locator(".rechtstext h1")).ToBeVisibleAsync(Seen);
-            Assert.Equal(0, await page.Locator("#kopf, #register").CountAsync());
+            Assert.Equal(0, await page.Locator("#nav, #register").CountAsync());
             await FitsAsync(page);
             await PictureAsync(page, $"recht-{address.Trim('/')}{(phone ? "-handy" : string.Empty)}");
 
@@ -384,7 +384,7 @@ public sealed class BookPagesTests(E2EFixture fixture)
             await RecordLinks.AddressAsync(page, u => Path(u) == address && new Uri(u).Fragment == target);
             await Assertions.Expect(page.Locator(target)).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Timeout = 15_000 });
 
-            await page.Locator(".rechtskopf .knopf").ClickAsync();
+            await page.Locator("#kopf .marke").ClickAsync();
             await RecordLinks.AddressAsync(page, u => Path(u) != address);
         }
         finally

@@ -111,6 +111,7 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
             builder.Services.AddSingleton(modules);
             builder.Services.AddSingleton(Substitute.For<INotificationService>());
+            builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Notifications.NotificationBroadcaster>();
             // the router's test-lock gate wraps every page
             builder.Services.AddSingleton(Substitute.For<ITestLockService>());
             builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Chat.AgentTestBroadcaster>();

@@ -6,7 +6,13 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NOOSE_Website.Components.Common.Shared;
 using NOOSE_Website.Components.Layout;
+using NOOSE_Website.Components.Layout.Shell;
 using NOOSE_Website.Components.Pages.Legal;
+using NOOSE_Website.Infrastructure.Notifications;
+using NOOSE_Website.Models.Public;
+using NOOSE_Website.Services;
+using NOOSE_Website.Services.Public;
+using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
@@ -57,11 +63,19 @@ public sealed class LegalPagesTests
     public void The_frame_names_the_open_text_and_shows_only_public_links(string address, string open)
     {
         using var context = Stage(address);
+        var modules = Substitute.For<IPublicModuleService>();
+        modules.GetAsync(Arg.Any<CancellationToken>()).Returns(new PublicModuleSnapshot(false, []));
+        context.Services.AddSingleton(modules);
+        context.Services.AddSingleton(Substitute.For<INotificationService>());
+        context.Services.AddSingleton<NotificationBroadcaster>();
+        context.AddAuthorization();
 
         RenderFragment body = b => b.AddMarkupContent(0, "<p>Text</p>");
         var frame = context.Render<LegalLayout>(p => p.Add(l => l.Body, body));
 
         Assert.Equal(open, frame.Find("[aria-current='page']").TextContent);
-        Assert.Equal(["/", LegalData.ImprintUrl, "/datenschutz", "/nutzungsbedingungen", "/"], frame.FindAll("a").Select(a => a.GetAttribute("href")));
+        string[] legal = [LegalData.ImprintUrl, "/datenschutz", "/nutzungsbedingungen"];
+        // wordmark, then the phone menu and the footer
+        Assert.Equal(["/", .. legal, .. legal], frame.FindAll("a").Select(a => a.GetAttribute("href")));
     }
 }

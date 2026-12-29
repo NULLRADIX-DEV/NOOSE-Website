@@ -131,8 +131,8 @@
                 }
                 <ul class="rechtliches">
                     <li><a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a></li>
-                    <li><a href="/datenschutz">Datenschutz</a></li>
-                    <li><a href="/nutzungsbedingungen">Nutzungsbedingungen</a></li>
+                    <li><a href="/datenschutz" aria-current="@Here("/datenschutz")">Datenschutz</a></li>
+                    <li><a href="/nutzungsbedingungen" aria-current="@Here("/nutzungsbedingungen")">Nutzungsbedingungen</a></li>
                 </ul>
             </nav>
         </details>
@@ -141,8 +141,8 @@
             <a class="nur-amt" href="/hinweis">Hinweis geben</a>
         }
         <a class="nur-amt nur-breit" href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
-        <a class="nur-amt nur-breit" href="/datenschutz">Datenschutz</a>
-        <a class="nur-amt nur-breit" href="/nutzungsbedingungen">Nutzungsbedingungen</a>
+        <a class="nur-amt nur-breit" href="/datenschutz" aria-current="@Here("/datenschutz")">Datenschutz</a>
+        <a class="nur-amt nur-breit" href="/nutzungsbedingungen" aria-current="@Here("/nutzungsbedingungen")">Nutzungsbedingungen</a>
         @* the script writes the time *@
         <button type="button" id="uhr" aria-pressed="false" title="Uhrzeit"></button>
     </footer>
@@ -170,6 +170,8 @@
     private ClaimsPrincipal? _user;
 
     private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+
+    private string? Here(string path) => CurrentPath == path ? "page" : null;
 
     protected override async Task OnInitializedAsync()
     {
