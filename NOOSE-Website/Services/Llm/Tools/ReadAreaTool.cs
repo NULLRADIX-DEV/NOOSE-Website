@@ -204,14 +204,14 @@ public sealed class ReadAreaTool(
             return;
         }
         sb.AppendLine("Schwarzes Brett");
-        sb.Append("— Ankündigungen (").Append(Math.Min(max, rows.Count)).Append(" von ").Append(rows.Count).AppendLine(") —");
+        sb.Append("— Aushänge (").Append(Math.Min(max, rows.Count)).Append(" von ").Append(rows.Count).AppendLine(") —");
         foreach (var a in rows.Take(max))
         {
             sb.Append("• ").Append(Fmt(a.CreatedAt)).Append(a.Important ? " [wichtig] " : " ")
                 .Append(Free(a.Title)).Append(" | Zielgruppe: ").Append(a.TargetDisplay);
             if (a.MustAcknowledge)
             {
-                sb.Append(" | von dir noch nicht quittiert");
+                sb.Append(" | von dir noch nicht bestätigt");
             }
             sb.AppendLine();
         }

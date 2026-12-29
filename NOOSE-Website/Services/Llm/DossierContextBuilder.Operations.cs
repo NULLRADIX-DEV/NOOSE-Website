@@ -773,13 +773,13 @@ public static partial class DossierContextBuilder
         var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
 
         var sb = new StringBuilder();
-        sb.AppendLine("Ankündigung");
+        sb.AppendLine("Aushang");
         Line(sb, "Aktenzeichen", a.CaseNumber);
         Line(sb, "Titel", a.Title);
         Line(sb, "Wichtig", a.Important);
         Line(sb, "Zielgruppe", AnnouncementAudienceDisplay.Name(a.Audience));
         Line(sb, "Mindest-Dienstgrad", a.MinRank is { } rank ? RankDisplay.Name(rank) : null);
-        Line(sb, "Quittierung erforderlich", a.AcknowledgmentRequired);
+        Line(sb, "Bestätigung erforderlich", a.AcknowledgmentRequired);
         Line(sb, "Veröffentlicht", Fmt(a.CreatedAt));
         Line(sb, "Inhalt", StripHtml(a.Content));
 
@@ -790,7 +790,7 @@ public static partial class DossierContextBuilder
             var total = await db.AnnouncementAcknowledgments.CountAsync(k => k.AnnouncementId == id, ct);
             var done = await db.AnnouncementAcknowledgments
                 .CountAsync(k => k.AnnouncementId == id && k.AcknowledgedAt != null, ct);
-            Line(sb, "Quittierungen", $"{done} von {total}");
+            Line(sb, "Bestätigungen", $"{done} von {total}");
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Announcement), id, includeClassificationHistory: false, view, ct);

@@ -20,7 +20,7 @@ public class EnumDisplayTests_B
     [InlineData(NotificationType.Account, "Konto")]
     [InlineData(NotificationType.RecordModified, "Beobachtete Akte geändert")]
     [InlineData(NotificationType.JobAssigned, "Aufgabe")]
-    [InlineData(NotificationType.Announcement, "Ankündigung")]
+    [InlineData(NotificationType.Announcement, "Aushang")]
     [InlineData(NotificationType.Followup, "Reminder")]
     [InlineData(NotificationType.AppointmentAssigned, "Termin")]
     [InlineData(NotificationType.AppointmentScheduled, "Neuer Termin")]

@@ -252,7 +252,7 @@ public class AnnouncementService(
         if (announcement.AsBroadcast)
         {
             await notifications.NotifyManyAsync(recipient, NotificationType.Announcement,
-                $"Neue Ankündigung: „{announcement.Title}“.", $"/brett/{announcement.Id}", creatorId, cancellationToken);
+                $"Neuer Aushang: „{announcement.Title}“.", $"/brett/{announcement.Id}", creatorId, cancellationToken);
         }
 
         return announcement;
@@ -262,7 +262,7 @@ public class AnnouncementService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var a = await db.Announcements.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Ankündigung '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Aushang '{id}' nicht gefunden.");
         RequireCreatorOrLeadership(a, actor);
 
         // Only content is editable; audience/push/acknowledgment are fixed after creation.
@@ -284,7 +284,7 @@ public class AnnouncementService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var a = await db.Announcements.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Ankündigung '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Aushang '{id}' nicht gefunden.");
         RequireCreatorOrLeadership(a, actor);
         db.Announcements.Remove(a); // interceptor rewrites to soft-delete
         await db.SaveChangesAsync(cancellationToken);
@@ -297,7 +297,7 @@ public class AnnouncementService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var a = await db.Announcements.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Ankündigung '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Aushang '{id}' nicht gefunden.");
 
         a.IsDeleted = false;
         a.DeletedAt = null;
@@ -316,7 +316,7 @@ public class AnnouncementService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.AnnouncementAcknowledgments
             .FirstOrDefaultAsync(q => q.AnnouncementId == id && q.AgentId == meId, cancellationToken)
-            ?? throw new UnauthorizedAccessException("Diese Ankündigung erfordert keine Quittierung von dir.");
+            ?? throw new UnauthorizedAccessException("Dieser Aushang verlangt keine Bestätigung von dir.");
 
         if (row.AcknowledgedAt is not null)
         {
@@ -404,7 +404,7 @@ public class AnnouncementService(
                 break;
             }
 
-            var title = $"Bitte quittieren: „{a.Title}“ – die Frist ist abgelaufen.";
+            var title = $"Bitte bestätigen: „{a.Title}“. Die Frist ist abgelaufen.";
             try
             {
                 // claim first, so a second instance or a retry never reminds twice; once claimed, finish it
@@ -493,6 +493,6 @@ public class AnnouncementService(
         {
             return;
         }
-        throw new UnauthorizedAccessException("Diese Ankündigung darf nur ihr Verfasser oder die Führung bearbeiten.");
+        throw new UnauthorizedAccessException("Diesen Aushang darf nur sein Verfasser oder die Führung bearbeiten.");
     }
 }

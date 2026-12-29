@@ -61,7 +61,7 @@ public sealed class PersonalCommands(
             DiscordCards.Row(
                 DiscordCards.Button(BotIds.Make("hub", "jobs"), "Aufgaben", "📌", ButtonStyle.Primary),
                 DiscordCards.Button(BotIds.Make("hub", "fu"), "Reminder", "⏰", ButtonStyle.Primary),
-                DiscordCards.Button(BotIds.Make("hub", "ack"), "Quittieren", "✍️", acks > 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
+                DiscordCards.Button(BotIds.Make("hub", "ack"), "Bestätigen", "✍️", acks > 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
                 DiscordCards.Button(BotIds.Make("hub", "dates"), "Termine", "🗓️")),
             DiscordCards.Row(
                 absent is null
@@ -173,12 +173,12 @@ public sealed class PersonalCommands(
         var baseUrl = await records.BaseUrlAsync(call.Ct);
         var parts = new List<IComponentContainerComponentProperties?>
         {
-            DiscordCards.Header("✍️", "Offene Kenntnisnahmen", $"{board.Count} Ankündigungen · {paragraphs.Count} Absätze der Dienstverordnung"),
+            DiscordCards.Header("✍️", "Offene Kenntnisnahmen", $"{board.Count} Aushänge · {paragraphs.Count} Absätze der Dienstverordnung"),
             DiscordCards.Line(),
         };
         if (board.Count == 0 && paragraphs.Count == 0)
         {
-            parts.Add(DiscordCards.Text("Alles quittiert. ✅"));
+            parts.Add(DiscordCards.Text("Alles bestätigt. ✅"));
         }
         var shownBoard = board.Take(5).ToList();
         var shownParagraphs = paragraphs.Take(8 - shownBoard.Count).ToList();
@@ -187,7 +187,7 @@ public sealed class PersonalCommands(
             parts.Add(DiscordCards.WithButton(
                 $"{(item.Important ? "❗" : "📣")} **{DiscordCards.Inline(item.Title, 90)}**\n-# vom {DiscordCards.When(item.CreatedAt, 'd')}"
                 + (item.DueAt is { } due ? $" · bis {DiscordCards.When(due)}" : "") + $" · [lesen]({baseUrl}/brett)",
-                DiscordCards.Button(BotIds.Make("ack", item.AnnouncementId), "Quittieren", "✅", ButtonStyle.Success)));
+                DiscordCards.Button(BotIds.Make("ack", item.AnnouncementId), "Bestätigen", "✅", ButtonStyle.Success)));
         }
         foreach (var item in shownParagraphs)
         {

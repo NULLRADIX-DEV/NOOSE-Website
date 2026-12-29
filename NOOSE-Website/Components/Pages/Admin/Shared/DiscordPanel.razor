@@ -11,7 +11,7 @@
             case "grundlage":
                 <SwitchRow Label="Weiterleitung" Hint="Aus: Es geht nichts nach Discord." @bind-Value="_input.Enabled" />
                 <SwitchRow Label="Überschrift mitsenden" @bind-Value="_input.IncludeHeadline"
-                           Hint="An: Der Titel einer Ankündigung, der Name eines Bewerbers und der Kopf eines Termins stehen in der Nachricht. Alles andere bleibt neutral." />
+                           Hint="An: Der Titel eines Aushangs, der Name eines Bewerbers und der Kopf eines Termins stehen in der Nachricht. Alles andere bleibt neutral." />
                 <SettingsText Id="d-adresse" Label="Adresse vor den Links" @bind-Value="_input.SiteBaseUrl" Placeholder="@DiscordWebhookConfig.DefaultBaseUrl" />
                 <SettingsBar Of="this" Save="SaveAsync" />
                 break;

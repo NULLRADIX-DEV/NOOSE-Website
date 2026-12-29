@@ -37,7 +37,7 @@ public static class AuditEntityDisplay
         "Law" => "Gesetz",
         "LawBook" => "Gesetzbuch",
         "RadioChannel" => "Funkkanal",
-        "Announcement" => "Ankündigung",
+        "Announcement" => "Aushang",
         "Agent" => "Agent",
         "Meeting" => "Besprechung",
         "MeetingAgendaItem" => "Tagesordnungspunkt",
@@ -141,7 +141,7 @@ public static class AuditEntityDisplay
         // child rows below: the audit row carries the child's id, so none of them has a route
         "AbductionCompromise" => "Entführung: Kompromittierte Akte",
         "AgentTestAnswer" => "Test: Antwort",
-        "AnnouncementAcknowledgment" => "Ankündigung: Kenntnisnahme",
+        "AnnouncementAcknowledgment" => "Aushang: Kenntnisnahme",
         "AppointmentAssignment" => "Termin: Teilnehmer",
         "BewerbungMessage" => "Bewerbung: Nachricht",
         "Bewertungsbogen" => "Bewerbung: Bewertungsbogen",

@@ -369,7 +369,7 @@ internal static class DutyChapter
                 Akte.</p>
                 <p>Ob und wann, legst du im selben Abschnitt neben dem Schalter fest, je Art <em>Sofort</em>,
                 <em>Gesammelt</em> oder <em>Nie</em>. Erwähnungen, Aufgaben, Einladungen zu einem Termin, Reminder,
-                überfällige Quittierungen (Aushänge, die du noch nicht bestätigt hast), Tests, Treffer gespeicherter
+                überfällige Bestätigungen (Aushänge, die du noch nicht bestätigt hast), Tests, Treffer gespeicherter
                 Suchen und der Chat deiner Taskforces stehen von Anfang an auf <em>Sofort</em>, alles andere auf
                 <em>Nie</em>, bis du es einschaltest. Neue Nachrichten im Chat einer Taskforce pingen dich einmal, danach
                 erst wieder, wenn du den Chat geöffnet hast. Gesammeltes kommt einmal am Tag um 18 Uhr als

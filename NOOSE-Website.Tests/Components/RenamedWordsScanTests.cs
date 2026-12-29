@@ -10,6 +10,8 @@ public sealed class RenamedWordsScanTests
 
     private static readonly Regex OldRoute = new("Drogenroute", RegexOptions.CultureInvariant);
 
+    private static readonly Regex OldNotice = new(@"Ankündigung|[Qq]uittier(?!enAsync)", RegexOptions.CultureInvariant);
+
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
@@ -47,6 +49,20 @@ public sealed class RenamedWordsScanTests
             "Services/Llm/HiddenNames.cs"];
 
         Assert.Empty(Lines().Where(l => !Stored(l.Line) && !kept.Contains(l.File) && OldRoute.IsMatch(l.Line)).Select(l => $"{l.File}: {l.Line.Trim()}"));
+    }
+
+    [Fact]
+    public void A_notice_is_called_Aushang_and_is_confirmed()
+    {
+        // banner, print, old texts
+        string[] kept = ["Infrastructure/Changelog/ChangelogContent.cs", "Infrastructure/Handbook/Content/GlossaryContent.cs",
+            "Services/Llm/HiddenNames.cs", "Navigation/SettingsPages.cs", "Components/Pages/Admin/Shared/SystemSettingsPanel.razor",
+            "Components/Pages/Board/AnnouncementPrint.razor"];
+        static bool Silent(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal)
+            || line.TrimStart().StartsWith("@*", StringComparison.Ordinal) || line.Contains("\"quittieren\"", StringComparison.Ordinal);
+
+        Assert.Empty(Lines().Where(l => !Stored(l.Line) && !Silent(l.Line) && !kept.Contains(l.File) && OldNotice.IsMatch(l.Line))
+            .Select(l => $"{l.File}: {l.Line.Trim()}"));
     }
 
     [Theory]

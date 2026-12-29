@@ -35,7 +35,7 @@ else
             s => $"{s.FactionChannelId}", (s, id) => s with { FactionChannelId = DiscordBotSettingsService.ParseId(id) }),
         new("Befehlsliste", "Aus", "Alle Befehle mit Aufruf, Zweck und Feldern. Ändert sich ein Befehl, passt der Bot die Liste von selbst an.",
             s => $"{s.CommandsChannelId}", (s, id) => s with { CommandsChannelId = DiscordBotSettingsService.ParseId(id) }),
-        new(Regulation, "Aus", "Geänderte, neue und aufgehobene Absätze der Dienstverordnung, gesammelt 15 Minuten nach der letzten Änderung, mit Ping der Ankündigungsrolle. Korrekturen stehen kurz unter „Sonstiges“.",
+        new(Regulation, "Aus", "Geänderte, neue und aufgehobene Absätze der Dienstverordnung, gesammelt 15 Minuten nach der letzten Änderung, mit Ping der Aushang-Rolle. Korrekturen stehen kurz unter „Sonstiges“.",
             s => $"{s.DvoChannelId}", (s, id) => s with { DvoChannelId = DiscordBotSettingsService.ParseId(id) }),
         new("Teilen erlaubt in", "Jedem Kanal", "Kanal-IDs durch Komma getrennt. Leer heißt: in jedem Kanal des FIB-Servers. Eine geteilte Karte sieht jeder im Kanal.",
             s => string.Join(", ", s.ShareChannelIds), (s, ids) => s with { ShareChannelIds = DiscordBotSettingsService.ParseIds(ids) }, 2000),

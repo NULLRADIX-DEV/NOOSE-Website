@@ -950,7 +950,7 @@ public partial class DiscordWebhookService(
 
     internal static string Notice(NotificationType type) => type switch
     {
-        NotificationType.Announcement => "📢 Neue Ankündigung im Schwarzen Brett.",
+        NotificationType.Announcement => "📢 Neuer Aushang am Schwarzen Brett.",
         NotificationType.Followup => "⏰ Ein Reminder steht an.",
         NotificationType.SituationReport => "📊 Ein neuer Lagebericht liegt vor.",
         NotificationType.Recruiting => "📝 Neue Aktivität im Bewerbungswesen.",
@@ -970,7 +970,7 @@ public partial class DiscordWebhookService(
         NotificationType.PublicCaptureReported => "🚨 Ein Bürger meldet die Ergreifung einer gesuchten Person.",
         NotificationType.PublicTipCreated => "💡 Ein neuer Bürgerhinweis liegt im Eingang.",
         NotificationType.PingDigest => "🗞️ Dein Tagesüberblick liegt bereit.",
-        NotificationType.AcknowledgmentReminder => "📋 Eine Ankündigung wartet noch auf deine Quittierung.",
+        NotificationType.AcknowledgmentReminder => "📋 Ein Aushang wartet noch auf deine Bestätigung.",
         NotificationType.SavedSearchHit => "🔍 Eine deiner gespeicherten Suchen hat neue Treffer.",
         NotificationType.InactivityNudge => "👋 Die Führung bittet dich um eine kurze Rückmeldung.",
         NotificationType.FactionThreatBoard => "🚨 Gefahrenlage der Fraktionen.",

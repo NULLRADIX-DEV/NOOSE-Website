@@ -2,7 +2,7 @@
 @inject ITopAgentAwardService Awards
 
 <SettingsFrame Of="this" Slug="bester-agent" Heading="Wer war der Beste?" Scene="@SettingsScenes.Desk([SettingsScenes.Share(_intervalDays, 0, 31)], [_enabled, _createNote])" Help="About"
-               Lead="@(!_enabled ? "Die drei mit den meisten Punkten werden gerade nicht genannt." : _lastRun is { } last ? $"Die drei mit den meisten Punkten stehen in den Ankündigungen, zuletzt am {last.ToLocalTime():dd.MM.yyyy} um {last.ToLocalTime():HH:mm} Uhr." : "Die drei mit den meisten Punkten stehen in den Ankündigungen.")">
+               Lead="@(!_enabled ? "Die drei mit den meisten Punkten werden gerade nicht genannt." : _lastRun is { } last ? $"Die drei mit den meisten Punkten stehen in den Aushängen, zuletzt am {last.ToLocalTime():dd.MM.yyyy} um {last.ToLocalTime():HH:mm} Uhr." : "Die drei mit den meisten Punkten stehen in den Aushängen.")">
     <SwitchRow Label="Von selbst ankündigen" @bind-Value="_enabled" />
     <SettingsNumber TValue="int" Id="b-tage" Label="Alle wie viele Tage?" @bind-Value="_intervalDays" Min="1" Max="366" Hint="@($"Die Überschrift lautet dann „{Span}“.")" />
     <SwitchRow Label="Vermerk in der Personalakte" Hint="Jeder der drei bekommt einen positiven Eintrag für den Zeitraum." @bind-Value="_createNote" />
@@ -15,7 +15,7 @@
     private static readonly IReadOnlyList<string> About =
     [
         "Die Führungsebene steht darunter außer Wertung: Sie belegt keinen der drei Plätze und bekommt keinen Vermerk.",
-        "Der Beitrag nutzt den Kanal und die Rolle der Meldung „Ankündigung“ aus den Discord-Kanälen.",
+        "Der Beitrag nutzt den Kanal und die Rolle der Meldung „Aushang“ aus den Discord-Kanälen.",
     ];
 
     private bool _enabled;
@@ -59,8 +59,8 @@
     {
         { Ranked: 0, OutOfCompetition: 0 } => ("Keine Agenten mit Punkten im Zeitraum, nichts gesendet.", Severity.Info),
         { Ranked: 0 } => ("Nur die Führungsebene hat Punkte gesammelt. Sie steht außer Wertung, es wurde nichts gesendet.", Severity.Info),
-        { Posted: false, Announced: true } => ("Discord-Ankündigungen sind aus, es wurde nichts gepostet.", Severity.Info),
+        { Posted: false, Announced: true } => ("Discord-Aushänge sind aus, es wurde nichts gepostet.", Severity.Info),
         { Posted: false } => ($"Top {result.Ranked} ermittelt, aber Discord hat den Beitrag nicht angenommen.", Severity.Warning),
-        _ => ($"Ankündigung gesendet ({result.Ranked} gewertete Agenten).", Severity.Success),
+        _ => ($"Aushang gesendet ({result.Ranked} gewertete Agenten).", Severity.Success),
     };
 }

@@ -40,7 +40,7 @@ public static class BotCommandCatalog
             Str("kanal", "Kanal oder Frequenz (leer = ganzer Plan)", autocomplete: true), Share()),
 
         // me
-        Slash("fib", "Deine Dienst-Zentrale: Aufgaben, Reminder, Quittierungen, Termine"),
+        Slash("fib", "Deine Dienst-Zentrale: Aufgaben, Reminder, Bestätigungen, Termine"),
         new SlashCommandProperties("abmeldung", "Abmeldung eintragen oder beenden")
         {
             Contexts = Where, IntegrationTypes = Install,
@@ -57,7 +57,7 @@ public static class BotCommandCatalog
         },
         Slash("termine", "Deine Termine und Besprechungen",
             Choice("zeitraum", "Zeitraum", ("Heute", "heute"), ("Diese Woche", "woche"), ("Nächste 14 Tage", "14"))),
-        Slash("quittieren", "Offene Kenntnisnahmen quittieren"),
+        Slash("quittieren", "Offene Kenntnisnahmen bestätigen"),
         Slash("aufgaben", "Deine offenen Aufgaben"),
         Slash("meine-reminder", "Deine fälligen und kommenden Reminder"),
 

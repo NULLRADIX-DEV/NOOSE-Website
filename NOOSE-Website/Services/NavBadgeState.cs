@@ -125,7 +125,7 @@ public sealed class NavBadgeState(
 
     // errors only logged
     private Task LoadAcknowledgmentsAsync(ClaimsPrincipal user)
-        => Set("acknowledgments", () => boardService.GetOpenAcknowledgmentsCountAsync(user), "Quittierungs-Badge", true);
+        => Set("acknowledgments", () => boardService.GetOpenAcknowledgmentsCountAsync(user), "Bestätigungs-Badge", true);
 
     private Task LoadRegulationAsync(ClaimsPrincipal user)
         => Set("regulation", () => regulationService.GetOpenCountAsync(user), "Badge der Dienstverordnung", true);
