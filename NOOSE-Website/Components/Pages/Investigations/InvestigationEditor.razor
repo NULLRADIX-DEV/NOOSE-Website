@@ -225,7 +225,6 @@ else
         }
     }
 
-
     private static string? Picked(ChangeEventArgs e) => e.Value as string is { } id && id != NoTaskforce ? id : null;
 
     private static DateTime Day(string value, DateTime old)

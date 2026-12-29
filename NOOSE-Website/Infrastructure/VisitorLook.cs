@@ -30,7 +30,6 @@ public static class VisitorLook
     /// <remarks>Signed in, a circuit can lead on to pages that need the full set.</remarks>
     public static bool Applies(HttpContext context, ClaimsPrincipal user)
         => IsPublicPage(context) && !(user.Identity?.IsAuthenticated == true
-            // status pages may show the internal shell
             && (user.GetStatus() == AgentStatus.Active || context.AcceptsInteractiveRouting()));
 
     /// <summary>True when the page's layout is the public shell or may turn into it.</summary>

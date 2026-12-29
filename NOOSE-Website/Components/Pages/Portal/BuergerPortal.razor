@@ -118,7 +118,7 @@
         }
     }
 
-    // reading starts no clock
+    // starts no clock
     private async Task<bool> TestWaitsAsync(Bewerbung own)
         => own.Kind == BewerbungKind.Schriftlich
             && BewerbungStatusDisplay.ApplicantStep(own.Status) == BewerbungStatus.ImTest

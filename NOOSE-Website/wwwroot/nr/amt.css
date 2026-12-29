@@ -74,7 +74,7 @@ html:has(.nr[data-amt]) body { background: none; }
 :where(.nr)[data-amt] .wichtig { margin: 1.5rem 0; }
 :where(.nr)[data-amt] .taten + .muted { margin-top: 0.75rem; }
 :where(.nr)[data-amt] .meldung-form .bedingung { margin-top: 1.25rem; }
-/* footer is cleared already */
+/* footer already cleared */
 @media (min-width: 56.0625rem) { :where(.nr)[data-amt] .kapitel.seite { padding-bottom: 0; } }
 
 :where(.nr)[data-amt] .kern + :is(.lead, .dokument-html) { margin-top: 1.25rem; }

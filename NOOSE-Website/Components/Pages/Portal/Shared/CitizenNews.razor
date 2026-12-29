@@ -55,7 +55,7 @@ else if (_notices is not null)
 
     private List<Notification>? _notices;
     private bool _all;
-    // beyond the newest too
+    // counts older ones
     private int _unread;
 
     private IReadOnlyList<Notification> Unread => _notices?.Where(n => n.ReadAt is null).ToList() ?? [];
