@@ -503,7 +503,7 @@
             {
                 if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne das Ausgelesene speichern?",
                         "Beim Auslesen ist noch etwas offen und nicht übernommen. Trotzdem speichern?",
-                        confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
+                        confirmText: "Trotzdem speichern", cancelText: "Zurück"))
                 {
                     return;
                 }
@@ -554,7 +554,7 @@
         try
         {
             if (!await ConfirmDialog.ShowAsync(DialogService, "Protokoll neu laden?", "Deine Änderungen und neuen Bilder gehen dabei verloren.",
-                    confirmText: "Neu laden", colour: Color.Warning, cancelText: "Zurück"))
+                    confirmText: "Neu laden", cancelText: "Zurück"))
             {
                 return;
             }
@@ -610,7 +610,7 @@
         }
         return await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern schließen?",
             scanning ? "Beim Auslesen ist noch etwas offen. Das und alle Änderungen gehen verloren." : "Deine Änderungen gehen verloren.",
-            confirmText: "Schließen", colour: Color.Warning, cancelText: "Zurück");
+            confirmText: "Schließen", cancelText: "Zurück");
     }
 
     public void Dispose()

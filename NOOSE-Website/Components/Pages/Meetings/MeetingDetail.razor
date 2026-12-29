@@ -403,10 +403,10 @@ else
             ? await ConfirmDialog.ShowAsync(DialogService, "Wirklich alle als fehlend erfassen?",
                 $"Es wurde niemand als anwesend oder abgemeldet erfasst. Alle {_rows.Count} Agenten werden "
                 + "dauerhaft als unentschuldigt fehlend gespeichert und fließen so in die Auffälligkeiten ein.",
-                "Alle als fehlend erfassen", Color.Warning)
+                "Alle als fehlend erfassen")
             : await ConfirmDialog.ShowAsync(DialogService, "Anwesenheit abschließen?",
                 $"{missing} Agent(en) werden als fehlend erfasst. Danach ist die Liste dauerhaft eingefroren und die Besprechung beendet.",
-                "Abschließen", Color.Primary);
+                "Abschließen");
         if (ok && await RunAsync(() => MeetingService.CloseAttendanceAsync(Id, everyoneMissing, _user)))
         {
             Snackbar.Add("Anwesenheit abgeschlossen.", Severity.Success);
@@ -418,7 +418,7 @@ else
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Anwesenheit wieder öffnen?",
             "Die erfassten Zeilen werden verworfen und die Besprechung zählt nicht mehr in der Auswertung.",
-            "Wieder öffnen", Color.Primary);
+            "Wieder öffnen");
         if (ok)
         {
             await RunAsync(() => MeetingService.ReopenAttendanceAsync(Id, _user));

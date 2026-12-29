@@ -18,7 +18,7 @@ public static class EvaluationOverridePrompt
         {
             reason = await ReasonDialog.ShowAsync(dialog, "Trotz Sperre befördern?",
                 ex.Reason + " Du kannst trotzdem befördern. Deine Begründung steht danach im Protokoll.",
-                "Trotzdem befördern", mandatoryReason: true, colour: Color.Warning, maxLength: EvaluationRules.MaxOverrideLength);
+                "Trotzdem befördern", mandatoryReason: true, maxLength: EvaluationRules.MaxOverrideLength);
         }
         return reason is not null && await write(reason);
     }

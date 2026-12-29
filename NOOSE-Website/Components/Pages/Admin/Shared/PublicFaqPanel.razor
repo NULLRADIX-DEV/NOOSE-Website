@@ -171,7 +171,7 @@
             var dirty = !string.Equals(HtmlCleanup.Clean(await editor.GetHtmlAsync()), _editAnswer, StringComparison.Ordinal)
                 || !string.Equals(_editQuestion.Trim(), entry.Question, StringComparison.Ordinal);
             if (dirty && !await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern zurück?", "Die Änderungen an dieser Frage sind noch nicht öffentlich.",
-                    confirmText: "Zurück zur Liste", colour: Color.Warning, cancelText: "Weiter bearbeiten"))
+                    confirmText: "Zurück zur Liste", cancelText: "Weiter bearbeiten"))
             {
                 return;
             }

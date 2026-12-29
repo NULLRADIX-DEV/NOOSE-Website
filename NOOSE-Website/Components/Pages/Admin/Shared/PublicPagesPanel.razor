@@ -171,7 +171,7 @@
     private async Task PublishAsync(PublicPageEdit row)
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Seite veröffentlichen?",
-                $"Der aktuelle Entwurf von „{row.Title}“ wird unter {PublicFaq.PageHref(row.Slug)} öffentlich sichtbar.", "Veröffentlichen", Color.Success))
+                $"Der aktuelle Entwurf von „{row.Title}“ wird unter {PublicFaq.PageHref(row.Slug)} öffentlich sichtbar.", "Veröffentlichen"))
         {
             await RunAsync(() => PageService.PublishAsync(row.Id, User), "Seite veröffentlicht.");
         }
@@ -180,7 +180,7 @@
     private async Task RetractAsync(PublicPageEdit row)
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Seite zurückziehen?",
-                $"„{row.Title}“ ist danach öffentlich nicht mehr erreichbar. Der Entwurf bleibt erhalten.", "Zurückziehen", Color.Warning))
+                $"„{row.Title}“ ist danach öffentlich nicht mehr erreichbar. Der Entwurf bleibt erhalten.", "Zurückziehen"))
         {
             await RunAsync(() => PageService.RetractAsync(row.Id, User), "Seite zurückgezogen.");
         }

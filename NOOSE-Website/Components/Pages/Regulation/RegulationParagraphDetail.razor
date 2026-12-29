@@ -309,7 +309,7 @@ else
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Absatz aufheben?",
             "Danach schuldet niemand mehr die Kenntnisnahme. Der Absatz bleibt unter Aufgehoben lesbar.",
-            confirmText: "Aufheben", label: "Grund", mandatoryReason: true, colour: Color.Warning,
+            confirmText: "Aufheben", label: "Grund", mandatoryReason: true,
             maxLength: CriticalChange.MaxReasonLength);
         if (reason is null)
         {

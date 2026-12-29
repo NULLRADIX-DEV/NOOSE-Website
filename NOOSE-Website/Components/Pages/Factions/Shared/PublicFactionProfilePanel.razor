@@ -195,7 +195,7 @@
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Profil zurückziehen?",
             "Das Profil verschwindet sofort von der öffentlichen Seite.", "Zurückziehen", "Grund",
-            mandatoryReason: true, colour: Color.Warning);
+            mandatoryReason: true);
         if (string.IsNullOrWhiteSpace(reason))
         {
             return;

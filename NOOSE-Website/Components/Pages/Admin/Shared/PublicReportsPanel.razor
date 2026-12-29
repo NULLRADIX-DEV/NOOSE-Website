@@ -150,7 +150,7 @@
     private async Task PublishAsync(PublicReportEdit row)
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Lagebericht veröffentlichen?",
-                $"„{row.Title}“ ist danach unter /berichte/{ReportPeriod.Format(row.Year, row.Month)} öffentlich lesbar.", "Veröffentlichen", Color.Success))
+                $"„{row.Title}“ ist danach unter /berichte/{ReportPeriod.Format(row.Year, row.Month)} öffentlich lesbar.", "Veröffentlichen"))
         {
             await RunAsync(() => Reports.PublishAsync(row.Id, User), "Lagebericht veröffentlicht.");
         }
@@ -159,7 +159,7 @@
     private async Task RetractAsync(PublicReportEdit row)
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Lagebericht zurückziehen?",
-                $"„{row.Title}“ ist danach öffentlich nicht mehr sichtbar. Der Entwurf bleibt erhalten.", "Zurückziehen", Color.Warning))
+                $"„{row.Title}“ ist danach öffentlich nicht mehr sichtbar. Der Entwurf bleibt erhalten.", "Zurückziehen"))
         {
             await RunAsync(() => Reports.RetractAsync(row.Id, User), "Lagebericht zurückgezogen.");
         }

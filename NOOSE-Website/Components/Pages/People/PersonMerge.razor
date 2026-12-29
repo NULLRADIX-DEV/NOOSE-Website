@@ -142,7 +142,7 @@
         {
             if (!await ConfirmDialog.ShowAsync(DialogService, "Akten zusammenführen?",
                     $"{source.Name} ({source.CaseNumber}) wird in {target.Name} ({target.CaseNumber}) überführt und landet im Papierkorb. Trennen lassen sich die Inhalte danach nicht mehr.",
-                    confirmText: "Zusammenführen", colour: Color.Error))
+                    confirmText: "Zusammenführen"))
             {
                 return;
             }

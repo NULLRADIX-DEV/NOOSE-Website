@@ -404,7 +404,7 @@
     private async Task DeleteArticleAsync(HandbookArticleCard article)
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Artikel löschen",
-            $"„{article.Title}“ in den Papierkorb legen?", "Löschen", Color.Error);
+            $"„{article.Title}“ in den Papierkorb legen?", "Löschen");
         if (!ok)
         {
             return;

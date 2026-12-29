@@ -442,7 +442,7 @@ else
         var reason = await ReasonDialog.ShowAsync(DialogService, "Partnerzugang beenden?",
             $"{display} wird wieder Bürger: Der Bürgerbereich und eine neue Bewerbung bleiben offen, "
             + "der Zugriff als Partner endet sofort. Das ist keine Kündigung.",
-            "Beenden", "Grund", mandatoryReason: true, colour: Color.Warning);
+            "Beenden", "Grund", mandatoryReason: true);
         if (reason is null)
         {
             return;

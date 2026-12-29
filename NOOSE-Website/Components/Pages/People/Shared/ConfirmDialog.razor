@@ -30,10 +30,10 @@
     /// <remarks>
     /// The destructive default stays: 62 call sites are deletions and lean on it. Every other action passes its own
     /// verb — a publish confirmation labelled "Löschen" is what this parameter exists to prevent
-    /// (ConfirmDialogLabelTests pins it). The colour is only read by callers: the button has none.
+    /// (ConfirmDialogLabelTests pins it).
     /// </remarks>
     public static async Task<bool> ShowAsync(IDialogService dialog, string title, string text,
-        string confirmText = "Löschen", Color colour = Color.Error, string cancelText = "Abbrechen")
+        string confirmText = "Löschen", string cancelText = "Abbrechen")
     {
         var parameters = new DialogParameters<ConfirmDialog>
         {

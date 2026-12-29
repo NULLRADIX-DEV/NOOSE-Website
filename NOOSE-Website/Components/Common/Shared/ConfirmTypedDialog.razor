@@ -17,7 +17,7 @@
 
     /// <summary>Shows the dialog; returns true only if the operator typed the exact confirm phrase.</summary>
     public static async Task<bool> ShowAsync(IDialogService dialog, string title, string? text,
-        string confirmPhrase, string confirmText = "Löschen", Color colour = Color.Error)
+        string confirmPhrase, string confirmText = "Löschen")
     {
         var parameters = new DialogParameters<ConfirmTypedDialog>
         {

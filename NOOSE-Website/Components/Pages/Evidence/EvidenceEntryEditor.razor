@@ -485,7 +485,7 @@ else
         var key = _loadedKey;
         var scope = DraftScope;
         if (_saving || !await ConfirmDialog.ShowAsync(DialogService, "Protokoll neu laden?", "Deine Änderungen an diesem Eintrag gehen dabei verloren.",
-                confirmText: "Neu laden", colour: Color.Warning, cancelText: "Zurück") || _loadedKey != key)
+                confirmText: "Neu laden", cancelText: "Zurück") || _loadedKey != key)
         {
             return;
         }
@@ -750,7 +750,7 @@ else
         {
             if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne das Ausgelesene speichern?",
                     "Beim Auslesen ist noch etwas offen und nicht übernommen. Trotzdem speichern?",
-                    confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
+                    confirmText: "Trotzdem speichern", cancelText: "Zurück"))
             {
                 return;
             }

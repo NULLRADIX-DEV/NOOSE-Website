@@ -178,7 +178,7 @@
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Woche zurücksetzen?",
             $"Der Verbrauch von {row.Codename} in {row.PeriodLabel} wird auf null gesetzt.",
-            confirmText: "Zurücksetzen", mandatoryReason: true, colour: Color.Warning);
+            confirmText: "Zurücksetzen", mandatoryReason: true);
         if (!string.IsNullOrWhiteSpace(reason))
         {
             await RunAsync(() => Quota.ResetAsync(row.AgentId, reason, User), "Woche zurückgesetzt.");

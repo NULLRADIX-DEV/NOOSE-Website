@@ -297,7 +297,7 @@
         {
             var ok = await ConfirmDialog.ShowAsync(DialogService, "Ausführlich erfassen?",
                 "Titel, Typ und Text nimmt das ausführliche Formular nicht mit, nur die gewählte Organisation.",
-                "Zum Formular", Color.Warning);
+                "Zum Formular");
             if (!ok)
             {
                 return;

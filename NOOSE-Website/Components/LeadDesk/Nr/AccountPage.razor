@@ -313,7 +313,7 @@ else
         var name = StaffWords.Name(account);
         var reason = await ReasonDialog.ShowAsync(DialogService, $"{name} sperren?",
             "Die Sperre beendet alle laufenden Sitzungen des Agents sofort (Kill-Switch).",
-            confirmText: "Sperren", label: "Begründung (optional)", colour: Color.Error);
+            confirmText: "Sperren", label: "Begründung (optional)");
         if (reason is not null)
         {
             await RunAsync(() => AgentService.BlockAsync(account.Id, string.IsNullOrWhiteSpace(reason) ? "Notfall-Sperre durch Führung/Admin" : reason, User),

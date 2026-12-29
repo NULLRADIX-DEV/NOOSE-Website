@@ -97,7 +97,7 @@
     private async Task CancelAsync()
     {
         if (Dirty && !await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern schließen?", "Deine Änderungen gehen verloren.",
-                confirmText: "Schließen", colour: Color.Warning, cancelText: "Zurück"))
+                confirmText: "Schließen", cancelText: "Zurück"))
         {
             return;
         }

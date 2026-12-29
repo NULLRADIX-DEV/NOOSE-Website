@@ -64,7 +64,7 @@
             return;
         }
         if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern verlassen?",
-                "Das Protokoll ist noch nicht gespeichert. Dein Entwurf bleibt in diesem Browser.", confirmText: "Verlassen", colour: Color.Warning,
+                "Das Protokoll ist noch nicht gespeichert. Dein Entwurf bleibt in diesem Browser.", confirmText: "Verlassen",
                 cancelText: "Zurück"))
         {
             context.PreventNavigation();

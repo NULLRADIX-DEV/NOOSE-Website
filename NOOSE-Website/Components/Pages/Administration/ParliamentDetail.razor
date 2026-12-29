@@ -205,7 +205,7 @@ else
     private async Task AnswerAsync(bool publish)
     {
         if (publish && !await ConfirmDialog.ShowAsync(DialogService, "Antwort freigeben?",
-                "Das Parlament sieht die Antwort danach, und die Anfrage gilt als beantwortet.", "Freigeben", Color.Primary))
+                "Das Parlament sieht die Antwort danach, und die Anfrage gilt als beantwortet.", "Freigeben"))
         {
             return;
         }

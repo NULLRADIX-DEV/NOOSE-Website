@@ -134,7 +134,7 @@
         if (status.CompletionId is { } completion)
         {
             if (!await ConfirmDialog.ShowAsync(DialogService, "Abschluss zurücksetzen?", $"Der Abschluss von „{status.Module.Name}“ wird entfernt.",
-                    "Zurücksetzen", Color.Warning))
+                    "Zurücksetzen"))
             {
                 return;
             }

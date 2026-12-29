@@ -141,7 +141,7 @@
         {
             var demotion = PromotionRules.IsDemotion(agent.Rank, rank);
             if (!await AskAsync($"{name}: Dienstgrad ändern?",
-                    $"Von {RankDisplay.Name(agent.Rank)} zu {RankDisplay.Name(rank)}.", demotion ? "Degradieren" : "Befördern", demotion))
+                    $"Von {RankDisplay.Name(agent.Rank)} zu {RankDisplay.Name(rank)}.", demotion ? "Degradieren" : "Befördern"))
             {
                 return false;
             }
@@ -159,7 +159,7 @@
             var change = agent.Department is { } held
                 ? $"Von {DepartmentDisplay.Short(held)} zu {DepartmentDisplay.Short(target)}."
                 : $"Neu in {DepartmentDisplay.Short(target)}.";
-            if (!await AskAsync($"{name}: Department ändern?", change, "Zuordnen", false))
+            if (!await AskAsync($"{name}: Department ändern?", change, "Zuordnen"))
             {
                 return false;
             }
@@ -170,7 +170,7 @@
         if (PersonnelBoard.DivisionOf(key) is { } division)
         {
             if (!await AskAsync($"{name}: Abteilung ändern?",
-                    $"Von {DivisionRules.Label(DivisionRules.Of(agent))} zu {DivisionDisplay.Short(division)}.", "Versetzen", false)
+                    $"Von {DivisionRules.Label(DivisionRules.Of(agent))} zu {DivisionDisplay.Short(division)}.", "Versetzen")
                 || !await DivisionLimitConfirm.RunAsync(DialogService, confirm => AgentService.DivisionSetAsync(agent.Id, division, confirm, User)))
             {
                 return false;
@@ -181,7 +181,7 @@
         return false;
     }
 
-    private Task<bool> AskAsync(string title, string change, string verb, bool warn)
+    private Task<bool> AskAsync(string title, string change, string verb)
         => ConfirmDialog.ShowAsync(DialogService, title,
-            change + " Der Agent wird dabei abgemeldet und muss sich neu anmelden.", verb, warn ? Color.Warning : Color.Primary);
+            change + " Der Agent wird dabei abgemeldet und muss sich neu anmelden.", verb);
 }

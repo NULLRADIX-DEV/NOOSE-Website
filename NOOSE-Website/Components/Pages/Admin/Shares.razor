@@ -286,11 +286,10 @@
     private static string? Blank(string note) => string.IsNullOrWhiteSpace(note) ? null : note;
 
     private Task<string?> NoteAsync(string title, string text, bool yes, bool mentions = false)
-        => ReasonDialog.ShowAsync(DialogService, title, text, confirmText: yes ? "Genehmigen" : "Ablehnen", label: "Notiz (optional)",
-            colour: yes ? Color.Success : Color.Error, mentions: mentions);
+        => ReasonDialog.ShowAsync(DialogService, title, text, confirmText: yes ? "Genehmigen" : "Ablehnen", label: "Notiz (optional)", mentions: mentions);
 
     private Task<string?> RefusalAsync(string title, string text)
-        => ReasonDialog.ShowAsync(DialogService, title, text, confirmText: "Ablehnen", label: "Begründung (optional)", colour: Color.Error);
+        => ReasonDialog.ShowAsync(DialogService, title, text, confirmText: "Ablehnen", label: "Begründung (optional)");
 
     private async Task AccountAsync(Agent agent, string name, bool yes)
     {
@@ -483,7 +482,7 @@
         {
             var note = await ReasonDialog.ShowAsync(DialogService, "Anfrage ablehnen?",
                 $"„{inquiry.TargetDesignation}“ wird abgelehnt. Eine Notiz sieht die anfragende Behörde.",
-                confirmText: "Ablehnen", label: "Notiz (optional)", colour: Color.Error);
+                confirmText: "Ablehnen", label: "Notiz (optional)");
             if (note is not null)
             {
                 await RunAsync(() => PartnerShareService.RejectPartnerInquiryAsync(_user, inquiry.Id, Blank(note)), "Anfrage abgelehnt.", Severity.Info);

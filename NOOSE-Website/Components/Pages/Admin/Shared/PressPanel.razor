@@ -142,7 +142,7 @@
     private async Task PublishAsync(PressEdit row)
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung veröffentlichen?",
-                $"„{row.Title}“ wird öffentlich sichtbar{(row.DiscordPushedAt is null ? " und einmalig im Discord-Kanal gemeldet" : string.Empty)}.", "Veröffentlichen", Color.Success))
+                $"„{row.Title}“ wird öffentlich sichtbar{(row.DiscordPushedAt is null ? " und einmalig im Discord-Kanal gemeldet" : string.Empty)}.", "Veröffentlichen"))
         {
             await RunAsync(() => Press.PublishAsync(row.Id, User), "Pressemitteilung veröffentlicht.");
         }
@@ -151,7 +151,7 @@
     private async Task RetractAsync(PressEdit row)
     {
         if (await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung zurückziehen?",
-                $"„{row.Title}“ ist danach öffentlich nicht mehr erreichbar. Entwurf und Aktenzeichen bleiben erhalten.", "Zurückziehen", Color.Warning))
+                $"„{row.Title}“ ist danach öffentlich nicht mehr erreichbar. Entwurf und Aktenzeichen bleiben erhalten.", "Zurückziehen"))
         {
             await RunAsync(() => Press.RetractAsync(row.Id, User), "Pressemitteilung zurückgezogen.");
         }

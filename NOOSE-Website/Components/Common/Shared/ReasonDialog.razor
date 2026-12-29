@@ -62,7 +62,7 @@
     /// <summary>Shows the dialog; returns the reason or null on cancel.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, string title, string? text,
         string confirmText = "Bestätigen", string label = "Begründung", bool mandatoryReason = false,
-        Color colour = Color.Primary, bool mentions = false, string? preset = null, int lines = 2, int? maxLength = null)
+        bool mentions = false, string? preset = null, int lines = 2, int? maxLength = null)
     {
         var parameters = new DialogParameters<ReasonDialog>
         {
