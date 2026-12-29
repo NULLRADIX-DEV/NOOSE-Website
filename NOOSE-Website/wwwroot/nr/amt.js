@@ -58,7 +58,7 @@ function page(root) {
     const swarm = schwarm($('schwarm'), stage, calm);
     const title = decoder(calm);
     let [shown, wanted, drawn, clock, gone] = [null, 0, null, null, false];
-    let [hovered, chapter, queued] = [null, null, 0];
+    let [hovered, chapter, queued, renewed, said] = [null, null, 0, false, null];
 
     /* ---------- picture ---------- */
     function names() {
@@ -134,14 +134,30 @@ function page(root) {
     }
     function follow() {
         queued = 0;
+        // the circuit took away what was pointed at
+        if (hovered && !hovered.isConnected) hovered = null;
         const next = atChapter();
         const moved = next !== chapter;
         chapter = next;
         const row = passing();
         if (row) choose(row);
         else if (moved) choose(null);
-        if (moved || row) show(hovered ?? chapter);
+        if (moved || row || renewed) show(hovered ?? chapter);
+        if (renewed) head();
+        renewed = false;
     }
+    // a new question is deciphered once
+    function head() {
+        const heading = main.querySelector('h1');
+        if (heading === said) return;
+        said = heading;
+        if (heading) title.show(heading);
+    }
+    // a page with a circuit changes in place
+    const swapped = new MutationObserver(() => {
+        renewed = true;
+        queued ||= requestAnimationFrame(follow);
+    });
 
     on(main, 'pointerover', event => { if (event.pointerType !== 'touch') touched(event.target); });
     on(main, 'focusin', event => { if (event.target.matches(':focus-visible, input, textarea')) touched(event.target); });
@@ -227,7 +243,12 @@ function page(root) {
         }
     }
 
-    const resized = new ResizeObserver(() => { if (drawn) apply(drawn.shape, drawn.texts); else follow(); });
+    const resized = new ResizeObserver(() => {
+        if (!stage.offsetWidth) return;
+        if (drawn) return void apply(drawn.shape, drawn.texts);
+        renewed = true;
+        follow();
+    });
     on(phone, 'change', watch);
     on(still, 'change', () => {
         root.classList.toggle('calm', calm());
@@ -254,14 +275,15 @@ function page(root) {
         show(hovered ?? chapter);
         resized.observe(stage);
         watch();
-        const heading = main.querySelector('h1');
-        if (heading) title.show(heading);
+        head();
+        swapped.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene'] });
     });
 
     return () => {
         gone = true;
         end.abort();
         resized.disconnect();
+        swapped.disconnect();
         cancelAnimationFrame(queued);
         title.end();
         clock?.end();

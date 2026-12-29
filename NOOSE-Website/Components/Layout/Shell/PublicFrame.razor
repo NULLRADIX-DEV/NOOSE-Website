@@ -6,8 +6,10 @@
 @inject NavigationManager Nav
 @inject IPublicModuleService ModuleService
 @inject INotificationService Notifications
+@inject NotificationBroadcaster Broadcaster
+@implements IDisposable
 
-<div class="@(_signedIn ? "nr angemeldet" : "nr")" data-amt data-view="@ShellPageState.RecordView">
+<div class="@(_signedIn ? "nr angemeldet" : "nr")" data-amt data-view="@ShellPageState.RecordView" data-breit="@(Wide ? "" : null)">
     <header class="kopf" id="kopf">
         <a class="marke" href="/" title="Zur Startseite" aria-label="FIB, zur Startseite">FIB</a>
         @if (Bare)
@@ -44,6 +46,10 @@
                 }
                 @if (_signedIn)
                 {
+                    @if (ToDashboard)
+                    {
+                        <a class="suchknopf nur-amt nur-breit" href="/dashboard">Zum Dashboard</a>
+                    }
                     @if (_unread > 0)
                     {
                         <a class="suchknopf nur-amt nur-breit" href="/buerger">Meldungen @_unread</a>
@@ -92,6 +98,10 @@
                 @if (!Bare)
                 {
                     <ul>
+                        @if (ToDashboard)
+                        {
+                            <li><a href="/dashboard">Zum Dashboard</a></li>
+                        }
                         @if (_unread > 0)
                         {
                             <li><a href="/buerger">Meldungen @_unread</a></li>
@@ -146,11 +156,18 @@
     /// <summary>Without navigation: a page that is reached by one link only.</summary>
     [Parameter] public bool Bare { get; set; }
 
+    /// <summary>The page takes the whole width and has no picture.</summary>
+    [Parameter] public bool Wide { get; set; }
+
+    /// <summary>Offers the way back to an agent or partner in the citizens' area.</summary>
+    [Parameter] public bool ToDashboard { get; set; }
+
     // everything off until the switches are read
     private PublicModuleSnapshot _modules = new(false, []);
     private IReadOnlyList<CitizenNavEntry> _mine = [];
     private bool _signedIn;
     private int _unread;
+    private ClaimsPrincipal? _user;
 
     private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
 
@@ -171,14 +188,45 @@
             return;
         }
         _signedIn = true;
+        _user = user;
         _mine = CitizenNav.For(user);
+        await CountAsync();
+    }
+
+    private async Task CountAsync()
+    {
         try
         {
-            _unread = Bare ? 0 : await Notifications.GetUnreadCountAsync(user);
+            _unread = Bare || _user is null ? 0 : await Notifications.GetUnreadCountAsync(_user);
         }
         catch
         {
             /* best effort */
         }
     }
+
+    // runs in a circuit only; a static page counts once
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Broadcaster.Received += OnReceived;
+        }
+    }
+
+    // only this account's own signal
+    private void OnReceived(string recipientId)
+    {
+        if (_user is null || recipientId != _user.GetAgentId())
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            await CountAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Broadcaster.Received -= OnReceived;
 }

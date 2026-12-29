@@ -1,4 +1,4 @@
-﻿@page "/buerger/profil"
+@page "/buerger/profil"
 @layout BuergerLayout
 @attribute [AllowAnonymous]
 @inject IBuergerService BuergerService
@@ -9,102 +9,73 @@
 
 @if (_ready)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.h4">Mein Konto</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="max-width:620px;">
-                    Vor- und Nachname sind für jede Einreichung im öffentlichen Bereich verpflichtend. Gib den Namen
-                    an, unter dem du auftrittst — eine Belohnung kann nur an eine benannte Person ausgezahlt werden.
-                </MudText>
-            </MudStack>
-
-            @if (_locked)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true"
-                          Icon="@Icons.Material.Filled.Lock">
-                    @BuergerNameRules.LockedMessage
-                </MudAlert>
-            }
-            else
-            {
-                @if (_isNew)
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        @(_mustComplete
-                            ? "Bitte vervollständige deine Angaben, um den Bürgerbereich nutzen zu können."
-                            : "Ohne diese Angaben kannst du den Bürgerbereich ansehen, aber nichts einreichen.")
-                    </MudAlert>
-                }
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Filled"
-                          Icon="@Icons.Material.Filled.WarningAmber">
-                    @BuergerNameRules.LockWarning
-                </MudAlert>
-            }
-
-            @* width-bounded grid, not a flexing row: two name fields in the full 860px shell grew to half the
-               viewport each. One column below sm, two above, and never wider than a name needs. *@
-            <div style="max-width:640px;">
-                <MudGrid Spacing="3">
-                    <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_firstName" Label="Vorname" Variant="Variant.Outlined"
-                                      MaxLength="64" Immediate="true" Required="true" autocomplete="given-name"
-                                      ReadOnly="_locked" Disabled="_locked" />
-                    </MudItem>
-                    <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_lastName" Label="Nachname" Variant="Variant.Outlined"
-                                      MaxLength="64" Immediate="true" Required="true" autocomplete="family-name"
-                                      ReadOnly="_locked" Disabled="_locked" />
-                    </MudItem>
-                </MudGrid>
-            </div>
-
+    <SectionPage Key="konto" Name="Mein Konto" Heading="@(_locked ? "Ihr Konto" : "Wie heißen Sie?")" Scene="@Scenes.Figure("schluessel")">
+        @if (_blocked)
+        {
+            <p class="kern">Dieses Konto ist für Einreichungen gesperrt.</p>
+            <p class="lead">Wenden Sie sich an die Führungsebene.</p>
+        }
+        @if (_locked)
+        {
+            <FactGrid Facts="@([new("Vorname", _firstName), new("Nachname", _lastName)])" />
+            <p class="lead muted">@BuergerNameRules.LockedMessage</p>
+            <h2 class="klein">Das FIB auf dem Handy</h2>
+            <p class="lead">Als App öffnet sich direkt Ihr Bereich.</p>
+            <FactGrid Facts="Ways" />
+            @* renders nothing for an account that may not hold a device *@
+            <PushDevicePanel Formal="true" />
+            <div class="taten"><a class="knopf zwei" href="/buerger">Zur Übersicht</a></div>
+        }
+        else
+        {
+            <p class="lead">@Why</p>
             @if (!_maySubmit)
             {
-                @* SaveOwnAsync holds RequireCitizenSubmission, so the demo visitor can read this page but never
-                   save it. An enabled button would only ever produce a red toast. *@
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Nur-Lese-Modus: In dieser Rolle lässt sich keine Zivil-Identität anlegen oder ändern.
-                </MudAlert>
+                @* SaveOwnAsync holds RequireCitizenSubmission, so the demo visitor can read this page but never save it.
+                   An enabled button would only ever produce an error *@
+                <p class="lead muted">In dieser Rolle können Sie die Seite nur ansehen. Einen Namen festlegen können Sie hier nicht.</p>
             }
-            @if (!_locked && _maySubmit)
-            {
-                <MudCheckBox T="bool" @bind-Value="_consented" Color="Color.Warning" Dense="true"
-                             Label="@BuergerNameRules.LockConsent" />
-            }
-
-            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                @if (!_locked)
+            <form class="meldung-form" @onsubmit="SaveAsync">
+                <div class="paar">
+                    <div class="gruppe hoch" data-i="0" data-szene="@Key(0)">
+                        <label for="vorname">Vorname</label>
+                        <input class="feld" id="vorname" maxlength="64" autocomplete="given-name" disabled="@(!_maySubmit)" @bind="_firstName" @bind:event="oninput" />
+                    </div>
+                    <div class="gruppe hoch" data-i="1" data-szene="@Key(1)">
+                        <label for="nachname">Nachname</label>
+                        <input class="feld" id="nachname" maxlength="64" autocomplete="family-name" disabled="@(!_maySubmit)" @bind="_lastName" @bind:event="oninput" />
+                    </div>
+                </div>
+                <p class="lead bedingung">@BuergerNameRules.LockWarning</p>
+                @if (_maySubmit)
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                               Disabled="@(_saving || !_maySubmit || !_consented)"
-                               OnClick="SaveAsync">Namen festlegen</MudButton>
+                    <label class="gruppe"><input type="checkbox" @bind="_consented" /><span class="t">@BuergerNameRules.LockConsent</span></label>
                 }
-                @if (_locked || !_isNew || !_mustComplete)
-                {
-                    <MudButton Href="/buerger" Variant="Variant.Text" Color="Color.Default">Zurück</MudButton>
-                }
-            </MudStack>
-
-            @if (_blocked)
-            {
-                <MudDivider />
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-                    Dieses Konto ist für Einreichungen gesperrt. Wende dich an die Führungsebene.
-                </MudAlert>
-            }
-        </MudStack>
-    </MudPaper>
+                <div class="taten">
+                    <button type="submit" class="knopf" disabled="@(_saving || !_maySubmit || !_consented)">Namen festlegen</button>
+                    @if (!_mustComplete)
+                    {
+                        <a class="leise" href="/buerger">Zurück</a>
+                    }
+                </div>
+            </form>
+        }
+    </SectionPage>
 }
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private static readonly IReadOnlyList<FactView> Ways =
+    [
+        new("iPhone", "In Safari auf Teilen, dann auf Zum Home-Bildschirm"),
+        new("Android", "In Chrome auf das Menü, dann auf App installieren"),
+    ];
+
     private ClaimsPrincipal _user = default!;
     private bool _ready;
     private bool _saving;
-    private bool _isNew;
     private bool _mustComplete;
     private bool _blocked;
     private bool _maySubmit;
@@ -112,6 +83,12 @@
     private bool _consented;
     private string _firstName = string.Empty;
     private string _lastName = string.Empty;
+
+    private string Why => _mustComplete
+        ? "Geben Sie den Namen an, unter dem Sie auftreten. Ohne ihn können wir weder nachfragen noch eine Belohnung auszahlen."
+        : "Den Bürgerbereich können Sie auch so ansehen. Für einen Hinweis oder ein Ticket brauchen wir Ihren Namen.";
+
+    private static string Key(int field) => Scenes.Figure("schluessel", field).ToAttribute();
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,7 +103,6 @@
         _firstName = profile?.FirstName ?? string.Empty;
         _lastName = profile?.LastName ?? string.Empty;
         _blocked = profile?.IsBlocked ?? false;
-        _isNew = string.IsNullOrWhiteSpace(_firstName) || string.IsNullOrWhiteSpace(_lastName);
         // the twin of the refusal in BuergerService.SaveOwnAsync; both ask BuergerNameRules
         _locked = BuergerNameRules.IsLocked(profile);
         // only a citizen account is held on this page until the names are there

@@ -1,28 +1,11 @@
 @inherits LayoutComponentBase
-@using NOOSE_Website.Components.Pages.Legal
 
-@* Public shell for the legal texts in the app's design: the mark, the way back, the three texts. Static, open to everyone,
-   so it shows nothing of the internal navigation. No HeadContent here: the page's link preview would lose against it. *@
-<MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
-
-<div class="nr recht">
-    <header class="rechtskopf">
-        <a class="marke" href="/"><img src="FibIcon-128.png" alt="" width="34" height="34" /><span>FIB<small>Federal Investigation Bureau</small></span></a>
-        <nav aria-label="Rechtliches">
-            <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
-            <a href="/datenschutz" aria-current="@Here("datenschutz")">Datenschutz</a>
-            <a href="/nutzungsbedingungen" aria-current="@Here("nutzungsbedingungen")">Nutzungsbedingungen</a>
-        </nav>
-        <a class="knopf zwei" href="/">Zurück</a>
-    </header>
+@* The legal texts stand in the public frame. Static, open to everyone. No HeadContent here: the page's link preview
+   would lose against it. *@
+<PublicFrame>
     @Body
-</div>
+</PublicFrame>
 
 @code {
     // no [Authorize]/[AllowAnonymous] here on purpose; each page controls its own visibility
-
-    [Inject] private NavigationManager Nav { get; set; } = default!;
-
-    private string? Here(string page)
-        => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').Equals(page, StringComparison.OrdinalIgnoreCase) ? "page" : null;
 }

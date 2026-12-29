@@ -1,4 +1,4 @@
-﻿@page "/buerger/tickets"
+@page "/buerger/tickets"
 @page "/buerger/tickets/{CaseNumber}"
 @layout BuergerLayout
 @attribute [AllowAnonymous]
@@ -16,181 +16,94 @@
 
 @if (_anonymous)
 {
-    <CitizenSignInPanel Title="Meine Tickets"
-                        Text="Melde dich mit Discord an, um deine Anliegen an die Führungsebene zu sehen."
+    <CitizenSignInPanel Title="Was hat die Führung geantwortet?"
+                        Text="Melden Sie sich mit Discord an, um Ihre Anliegen an die Führungsebene zu sehen."
                         ReturnUrl="@ReturnUrl()" />
 }
-else if (_ready)
+else if (_ready && _detail is { } ticket)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2">
-                <MudStack Spacing="1">
-                    <MudText Typo="Typo.h4">Meine Tickets</MudText>
-                </MudStack>
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (_moduleOn && _detail is null && !_needsIdentity)
-                    {
-                        <MudButton OnClick="OpenNewAsync" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Add">Neues Ticket</MudButton>
-                    }
-                    @* agents took their own questions to leadership over Discord; the same desk answers both *@
-                    @if (_isAgent && _detail is null)
-                    {
-                        <MudButton OnClick="OpenInternalAsync" Variant="Variant.Outlined" Color="Color.Secondary"
-                                   StartIcon="@Icons.Material.Filled.Lock">Internes Ticket</MudButton>
-                    }
-                </MudStack>
-            </MudStack>
-
-            @if (!_moduleOn && _detail is null)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Der Ticket-Chat ist derzeit geschlossen. Bestehende Tickets kannst du weiterhin lesen.
-                </MudAlert>
-            }
-
-            @* a citizen has a name by the time they get here; every other account may not, and the desk needs one
-               behind the ticket. Without this the button led straight into a red toast *@
-            @if (_needsIdentity && _moduleOn && _detail is null)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Für ein Ticket brauchst du zuerst eine Zivil-Identität: Lege unter
-                    <MudLink Href="/buerger/profil">Mein Konto</MudLink> Vor- und Nachnamen fest.
-                </MudAlert>
-            }
-
-            @if (_detail is not null)
-            {
-                <MudButton Href="/buerger/tickets" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.ArrowBack" Class="align-self-start">Zur Übersicht</MudButton>
-
-                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@_detail.CaseNumber</MudChip>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@StatusColour(_detail.Status)">
-                        @TicketStatusDisplay.CitizenName(_detail.Status)
-                    </MudChip>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        eröffnet am @_detail.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                    </MudText>
-                </MudStack>
-
-                <MudText Typo="Typo.h6">@_detail.Subject</MudText>
-                <MudDivider />
-
-                <MudStack Spacing="2">
-                    @* indexed, because an attachment is addressed by its position in exactly this list *@
-                    @for (var index = 0; index < _detail.Messages.Count; index++)
-                    {
-                        var message = _detail.Messages[index];
-                        <MudPaper Outlined="true" Class="pa-3"
-                                  Style="@(message.FromCitizen ? "margin-left:15%;" : "margin-right:15%;")">
-                            <MudStack Spacing="1">
-                                @* a line you may already have read can be corrected; saying so costs no identity *@
-                                <MudText Typo="Typo.caption" Color="@(message.FromCitizen ? Color.Default : Color.Primary)">
-                                    @(message.FromCitizen ? "Du" : TicketRules.AgencySender)
-                                    · @message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                    @if (message.EditedAt is not null)
-                                    {
-                                        <span> · bearbeitet</span>
-                                    }
-                                </MudText>
-                                @if (message.IsHtml)
-                                {
-                                    @* sanitized on save *@
-                                    <div class="dokument-html buerger-nachricht-html mud-typography-body2">@((MarkupString)message.Text)</div>
-                                }
-                                else
-                                {
-                                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@message.Text</MudText>
-                                }
-                                @if (message.HasAttachment)
-                                {
-                                    @* addressed by case number and position: the outward record carries no row id *@
-                                    <MudButton Href="@($"/dateien/tickets/az/{_detail.CaseNumber}/{index}?inline=true")"
-                                               Target="_blank" Variant="Variant.Text" Color="Color.Default"
-                                               Size="Size.Small" StartIcon="@Icons.Material.Filled.Image">
-                                        @(message.AttachmentName ?? "Anhang")
-                                    </MudButton>
-                                }
-                            </MudStack>
-                        </MudPaper>
-                    }
-                </MudStack>
-
-                @if (_loadFailed)
+    <SectionPage @key="ticket.CaseNumber" Key="ticket" Name="Mein Ticket" Heading="@ticket.Subject" Scene="@Scenes.Figure("umschlag", 1)">
+        <p class="stand">@($"{TicketStatusDisplay.CitizenName(ticket.Status)}, {ticket.CaseNumber}, eröffnet am {PublicRows.Day(ticket.CreatedAt)}")</p>
+        <Talk Lines="Lines(ticket)" Kind="TalkKind.Outside" Label="Schriftwechsel mit der Führungsebene">
+            <Body Context="line">
+                @if (Message(ticket, line) is { IsHtml: true } message)
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                        Deine Tickets konnten nicht geladen werden. Bitte lade die Seite neu.
-                    </MudAlert>
-                }
-                else if (_detail.MayReply)
-                {
-                    <MudTextField @bind-Value="_reply" Label="Antwort" Lines="3" Variant="Variant.Outlined"
-                                  MaxLength="@TicketRules.MaxMessageLength" />
-                    <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes"
-                                           Disabled="_busy" />
-                    <div>
-                        <MudButton OnClick="ReplyAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Send">Antwort senden</MudButton>
-                    </div>
-                }
-                else if (_detail.IsBlocked)
-                {
-                    @* the real reason: one collapsed flag told a blocked account its OPEN ticket was closed *@
-                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                        Dieses Konto ist für Einreichungen gesperrt. Antworten ist derzeit nicht möglich.
-                    </MudAlert>
+                    @* sanitized on save *@
+                    <div class="dokument-html buerger-nachricht-html">@((MarkupString)message.Text)</div>
                 }
                 else
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Dieses Ticket ist abgeschlossen. Für ein neues Anliegen öffne bitte ein neues Ticket.
-                    </MudText>
+                    <span class="brief">@line.Text</span>
                 }
-            }
-            else if (_rows.Count == 0)
+            </Body>
+            <Below Context="line">
+                @* addressed by case number and position: the outward record carries no row id *@
+                <a href="@($"/dateien/tickets/az/{ticket.CaseNumber}/{line.Id}?inline=true")" target="_blank" rel="noopener noreferrer">@(Message(ticket, line)?.AttachmentName ?? "Anhang")</a>
+            </Below>
+        </Talk>
+        @if (_loadFailed)
+        {
+            <p class="lead" role="alert">Ihre Tickets konnten nicht geladen werden. Bitte laden Sie die Seite neu.</p>
+        }
+        else if (ticket.MayReply)
+        {
+            <form class="antwortfeld" @onsubmit="ReplyAsync">
+                <label class="visually-hidden" for="antwort">Ihre Antwort</label>
+                <textarea class="feld" id="antwort" rows="2" placeholder="Ihre Antwort" maxlength="@TicketRules.MaxMessageLength" @bind="_reply" @bind:event="oninput"></textarea>
+                <div class="taten">
+                    <button type="submit" class="knopf" disabled="@_busy">Antwort senden</button>
+                    <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes" Disabled="_busy" />
+                    <a class="leise" href="/buerger/tickets">Alle Tickets</a>
+                </div>
+            </form>
+        }
+        else
+        {
+            @* the real reason: one collapsed flag told a blocked account its OPEN ticket was closed *@
+            <div class="antwortfeld">
+                <p class="lead muted">@(ticket.IsBlocked
+                    ? "Dieses Konto ist für Einreichungen gesperrt. Antworten ist derzeit nicht möglich."
+                    : "Dieses Ticket ist abgeschlossen. Für ein neues Anliegen öffnen Sie bitte ein neues.")</p>
+                <div class="taten"><a class="knopf zwei" href="/buerger/tickets">Alle Tickets</a></div>
+            </div>
+        }
+    </SectionPage>
+}
+else if (_ready)
+{
+    <SectionPage Key="tickets" Name="Meine Tickets" Heading="Was hat die Führung geantwortet?" Scene="@Scenes.Figure("umschlag")"
+                 Lead="@(_moduleOn ? null : "Der Ticket-Chat ist derzeit geschlossen. Bestehende Tickets können Sie weiterhin lesen.")">
+        @if (_loadFailed)
+        {
+            <p class="lead" role="alert">Ihre Tickets konnten nicht geladen werden. Bitte laden Sie die Seite neu.</p>
+        }
+        else
+        {
+            <EntryList Items="_rows.Select(CitizenRows.Ticket).ToList()" Empty="Sie haben noch kein Ticket eröffnet." />
+        }
+        @* a citizen has a name by the time they get here; every other account may not, and the desk needs one behind the
+           ticket. Without this the button led straight into an error *@
+        @if (_needsIdentity && _moduleOn)
+        {
+            <p class="lead">Für ein Ticket brauchen wir zuerst Ihren Vor- und Nachnamen.</p>
+        }
+        <div class="taten">
+            @if (_needsIdentity && _moduleOn)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Du hast noch kein Ticket eröffnet.
-                </MudAlert>
+                <a class="knopf" href="/buerger/profil">Namen angeben</a>
             }
-            else
+            else if (_moduleOn)
             {
-                <MudStack Spacing="2">
-                    @foreach (var row in _rows)
-                    {
-                        @* keyboard-reachable, like StatTile: this row is the ONLY way into the detail view, so
-                           a click-only div locks out every keyboard and screen-reader user *@
-                        <MudPaper Outlined="true" Class="pa-4" Style="cursor:pointer;"
-                                  role="link" tabindex="0"
-                                  aria-label="@($"Ticket {row.CaseNumber} öffnen")"
-                                  @onkeydown="@(e => { if (e.Key is "Enter" or " ") Open(row.CaseNumber); })"
-                                  @onclick="@(() => Open(row.CaseNumber))">
-                            <MudStack Spacing="2">
-                                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@row.CaseNumber</MudChip>
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@StatusColour(row.Status)">
-                                        @TicketStatusDisplay.CitizenName(row.Status)
-                                    </MudChip>
-                                    @if (row.UnreadCount > 0)
-                                    {
-                                        <MudBadge Content="@row.UnreadCount" Color="Color.Error" Overlap="false">
-                                            <MudText Typo="Typo.caption">Neue Nachricht</MudText>
-                                        </MudBadge>
-                                    }
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        @row.LastActivityAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                    </MudText>
-                                </MudStack>
-                                <MudText Typo="Typo.body2">@row.Subject</MudText>
-                            </MudStack>
-                        </MudPaper>
-                    }
-                </MudStack>
+                <button type="button" class="knopf" @onclick="OpenNewAsync">Neues Ticket</button>
             }
-        </MudStack>
-    </MudPaper>
+            @* agents took their own questions to leadership over Discord; the same desk answers both *@
+            @if (_isAgent)
+            {
+                <button type="button" class="knopf zwei" @onclick="OpenInternalAsync">Internes Ticket</button>
+            }
+            <a class="leise" href="/buerger">Zur Übersicht</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -282,8 +195,6 @@ else if (_ready)
         _ready = true;
     }
 
-    private void Open(string caseNumber) => Nav.NavigateTo($"/buerger/tickets/{caseNumber}");
-
     private async Task OpenInternalAsync()
     {
         var caseNumber = await InternalTicketOpenDialog.ShowAsync(Dialog, _user);
@@ -366,12 +277,16 @@ else if (_ready)
 
     public void Dispose() => Broadcaster.Modified -= OnModified;
 
-    private static Color StatusColour(TicketStatus status) => status switch
-    {
-        TicketStatus.Offen => Color.Info,
-        TicketStatus.InBearbeitung => Color.Primary,
-        TicketStatus.WartetAufBuerger => Color.Warning,
-        TicketStatus.Geschlossen => Color.Default,
-        _ => Color.Default,
-    };
+    // an attachment is addressed by its position in exactly this list
+    private static IReadOnlyList<TalkLine> Lines(CitizenTicketDetail ticket)
+        => ticket.Messages.Select((m, i) => new TalkLine($"{i}", m.FromCitizen ? "Sie" : TicketRules.AgencySender, m.FromCitizen, m.CreatedAt,
+            m.IsHtml ? HtmlCleanup.PlainText(m.Text) : m.Text)
+        {
+            // a line that may already have been read can be corrected; saying so costs no identity
+            Mark = m.EditedAt is null ? null : "bearbeitet",
+            Attached = m.HasAttachment,
+        }).ToList();
+
+    private static CitizenTicketMessage? Message(CitizenTicketDetail ticket, TalkLine line)
+        => int.TryParse(line.Id, out var at) && at >= 0 && at < ticket.Messages.Count ? ticket.Messages[at] : null;
 }

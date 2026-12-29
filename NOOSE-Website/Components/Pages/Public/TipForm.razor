@@ -268,7 +268,7 @@
     {
         // no second dialog
         _busy = true;
-        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Hinweis") is not { } notify)
+        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "Ihrem Hinweis") is not { } notify)
         {
             _busy = false;
             return;

@@ -1,0 +1,121 @@
+@* What the bell said before: the account's own notices, the unread ones first. Live over the broadcaster. *@
+@implements IDisposable
+@inject INotificationService Notifications
+@inject NotificationBroadcaster Broadcaster
+@inject NavigationManager Nav
+
+@if (Unread.Count > 0)
+{
+    <section class="wichtig" aria-labelledby="neues-titel">
+        <h2 id="neues-titel">Neu für Sie</h2>
+        <ul>
+            @foreach (var notice in Unread.Take(Shown))
+            {
+                <li @key="notice.Id">@Line(notice)</li>
+            }
+        </ul>
+    </section>
+}
+else if (_notices is not null)
+{
+    @Quiet
+}
+@if (_notices is { Count: > 0 })
+{
+    <p class="weiter">
+        @if (Unread.Count > 0)
+        {
+            <button type="button" class="leise" @onclick="AllReadAsync">Alle gelesen</button>
+        }
+        <button type="button" class="leise" aria-expanded="@(_all ? "true" : "false")" @onclick="@(() => _all = !_all)">@(_all ? "Meldungen ausblenden" : "Alle Meldungen")</button>
+    </p>
+    @if (_all)
+    {
+        <section class="wichtig" aria-label="Alle Meldungen">
+            <ul>
+                @foreach (var notice in _notices)
+                {
+                    <li @key="notice.Id">@Line(notice)</li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    // the page has to stay short
+    private const int Shown = 4;
+
+    private const int Newest = 20;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Stands here while nothing is unread.</summary>
+    [Parameter] public RenderFragment? Quiet { get; set; }
+
+    private List<Notification>? _notices;
+    private bool _all;
+
+    private IReadOnlyList<Notification> Unread => _notices?.Where(n => n.ReadAt is null).ToList() ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Broadcaster.Received += OnReceived;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _notices = await Notifications.GetOwnAsync(User, Newest); }
+        catch { /* best effort */ _notices ??= []; }
+    }
+
+    private RenderFragment Line(Notification notice) => __builder =>
+    {
+        @if (Scene.LocalAddress(notice.Href) is { } href)
+        {
+            <a href="@href" @onclick="() => OpenAsync(notice)" @onclick:preventDefault>@Words(notice)</a>
+        }
+        else
+        {
+            <div>@Words(notice)</div>
+        }
+    };
+
+    private static RenderFragment Words(Notification notice) => __builder =>
+    {
+        <i class="@(notice.ReadAt is null ? "ja" : null)" aria-hidden="true"></i>
+        <span class="t">@if (notice.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@notice.Title</span>
+        <span class="s">@MonthWords.Moment(notice.CreatedAt)</span>
+    };
+
+    private async Task OpenAsync(Notification notice)
+    {
+        try { await Notifications.AsReadMarkAsync(notice.Id, User); }
+        catch { /* best effort */ }
+        Nav.NavigateTo(notice.Href!);
+    }
+
+    // the broadcaster reloads the list
+    private async Task AllReadAsync()
+    {
+        try { await Notifications.AllAsReadAsync(User); }
+        catch { /* best effort */ }
+    }
+
+    // only this account's own signal
+    private void OnReceived(string recipientId)
+    {
+        if (recipientId != User.GetAgentId())
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Broadcaster.Received -= OnReceived;
+}

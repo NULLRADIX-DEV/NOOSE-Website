@@ -1,30 +1,19 @@
-@* Applicant-facing recruitment-ban notice; persists for the whole ban window. *@
+@* What an applicant reads during a ban; it stays for the whole time. *@
 
-<MudStack Spacing="3" AlignItems="AlignItems.Center" Class="py-2">
-    <MudIcon Icon="@Icons.Material.Filled.Block" Color="Color.Error" Size="Size.Large" />
-    <MudText Typo="Typo.h5" Align="Align.Center">@Headline</MudText>
-
-    @if (IsBlacklist)
-    {
-        <MudText Typo="Typo.body1" Align="Align.Center" Class="mud-text-secondary">
-            Eine erneute Bewerbung beim FIB ist nicht möglich.
-        </MudText>
-    }
-    else if (BannedUntil is { } until)
-    {
-        <MudText Typo="Typo.body1" Align="Align.Center">
-            Gesperrt bis <b>@until.ToLocalTime().ToString("dd.MM.yyyy")</b>
-        </MudText>
-        <MudChip T="string" Color="Color.Error" Variant="Variant.Outlined" Size="Size.Small">@Remaining(until)</MudChip>
-        <MudText Typo="Typo.body2" Align="Align.Center" Class="mud-text-secondary">
-            Ab diesem Datum kannst du dich erneut bewerben.
-        </MudText>
-    }
-
-    <MudText Typo="Typo.caption" Align="Align.Center" Class="mud-text-secondary mt-2">
-        Das Auswahlverfahren wurde abgeschlossen. Weitere Auskünfte werden nicht erteilt.
-    </MudText>
-</MudStack>
+@if (Heading)
+{
+    <h1 class="anker mittel">@Headline</h1>
+}
+@if (IsBlacklist)
+{
+    <p class="kern">Eine erneute Bewerbung beim FIB ist nicht möglich.</p>
+}
+else if (BannedUntil is { } until)
+{
+    <p class="kern">Gesperrt bis zum @until.ToLocalTime().ToString("dd.MM.yyyy"), @Remaining(until).</p>
+    <p class="lead">Danach können Sie sich erneut bewerben.</p>
+}
+<p class="lead muted">Das Auswahlverfahren wurde abgeschlossen. Weitere Auskünfte werden nicht erteilt.</p>
 
 @code {
     /// <summary>Scalars only on purpose: the full ban record also carries the HRB free-text note and the
@@ -37,10 +26,13 @@
     /// <summary>Decision behind the ban; drives the headline wording.</summary>
     [Parameter] public BewerbungStatus? DecisionStatus { get; set; }
 
+    /// <summary>Off where the page has a question of its own.</summary>
+    [Parameter] public bool Heading { get; set; } = true;
+
     private string Headline => DecisionStatus switch
     {
-        BewerbungStatus.Abgelehnt => "Deine Bewerbung wurde abgelehnt",
-        BewerbungStatus.Geschlossen => "Deine Bewerbung wurde geschlossen",
+        BewerbungStatus.Abgelehnt => "Ihre Bewerbung wurde abgelehnt",
+        BewerbungStatus.Geschlossen => "Ihre Bewerbung wurde geschlossen",
         _ => "Bewerbung derzeit gesperrt",
     };
 
@@ -49,9 +41,9 @@
         var left = untilUtc - DateTime.UtcNow;
         if (left <= TimeSpan.Zero)
         {
-            return "Läuft heute aus";
+            return "läuft heute aus";
         }
         var days = (int)Math.Ceiling(left.TotalDays);
-        return days <= 1 ? "Noch weniger als 1 Tag" : $"Noch {days} Tage";
+        return days <= 1 ? "noch weniger als 1 Tag" : $"noch {days} Tage";
     }
 }
