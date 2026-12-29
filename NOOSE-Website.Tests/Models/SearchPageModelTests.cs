@@ -118,6 +118,15 @@ public sealed class SearchPageModelTests
     }
 
     [Fact]
+    public void A_snippet_is_not_said_twice_under_the_row()
+    {
+        var lines = SearchLines.Of(Mixed, null, "varga", NoneNew).ToDictionary(l => l.Hit.Category);
+
+        Assert.Equal(string.Empty, lines[nameof(Comment)].View(null).Short);
+        Assert.Null(lines[nameof(Person)].View(null).Short);
+    }
+
+    [Fact]
     public void The_head_stands_for_a_person_and_for_a_note_on_one()
     {
         var look = new PersonRowExtras("Fährt nachts.", null, null, null, false, null, new PersonLook { Hair = HairStyle.Short });

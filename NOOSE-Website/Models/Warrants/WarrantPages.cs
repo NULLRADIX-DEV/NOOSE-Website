@@ -98,7 +98,8 @@ public static class WarrantListRules
             new LevelView(w.CaseNumber, 0, 0), status, row.State == WarrantState.Requested && row.MaySign,
             grouped ? GroupName(row.State) : null, WarrantRecord.Paper(row), preview)
         {
-            Short = $"{w.CaseNumber}, {WarrantStateDisplay.Name(row.State)}",
+            // the row has it
+            Short = string.Empty,
         };
     }
 

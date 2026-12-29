@@ -108,6 +108,7 @@ public sealed class FieldworkAccessTests : IDisposable
         var scope = ViewerScope.From(Junior());
         var entry = Assert.Single(await _evidence.GetEntriesAsync(scope));
         var row = EvidenceLedger.View(entry);
+        Assert.Equal(string.Empty, row.Short);
         var item = (await _evidence.GetItemDisplayAsync("i1"))!;
 
         var said = string.Join(' ', row.Place, row.Preview.ToAttribute(), EvidenceRecords.Sentence(entry),
