@@ -1668,7 +1668,7 @@ public class PublicWantedService(
             // as the cards, so a notice and its searchable text can never describe different rows.
             var searchText = byCaseNumber.ToDictionary(
                 e => e.Key,
-                e => string.Join(" · ", new[]
+                e => string.Join(", ", new[]
                     {
                         e.Value.DisplayName, e.Value.AliasText, e.Value.LastArea, e.Value.VehicleText,
                         HtmlCleanup.PlainText(e.Value.ChargeHtml),

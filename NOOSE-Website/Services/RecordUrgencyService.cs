@@ -332,7 +332,5 @@ public class RecordUrgencyService(IDbContextFactory<AppDbContext> dbFactory, IPa
     }
 
     private static string Cut(string text)
-        => text.Length <= SubLimit
-            ? text
-            : text[..(char.IsHighSurrogate(text[SubLimit - 1]) ? SubLimit - 1 : SubLimit)].TrimEnd() + "…";
+        => PageText.Cut(text, SubLimit);
 }

@@ -455,7 +455,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
         var text = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", " "));
         text = System.Text.RegularExpressions.Regex.Replace(text, "\\s+", " ").Trim();
-        return text.Length == 0 ? null : text.Length > max ? text[..max] + "…" : text;
+        return text.Length == 0 ? null : PageText.Cut(text, max);
     }
 
     // per-type sub-queries

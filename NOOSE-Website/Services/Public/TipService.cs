@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 
 namespace NOOSE_Website.Services.Public;
@@ -503,12 +504,13 @@ public class TipService(
             query = query.Where(h => h.CaseNumber.Contains(needle) || h.Text.Contains(needle));
         }
 
-        return await query
+        var rows = await query
             .OrderByDescending(h => h.CreatedAt)
             .Take(Math.Clamp(take, 1, ListCap))
             .Select(h => new TipPickRow(h.Id, h.CaseNumber, h.Status, h.Kind, h.CreatedAt,
-                h.Text.Length > ExcerptLength ? h.Text.Substring(0, ExcerptLength) : h.Text))
+                h.Text.Length > ExcerptLength ? h.Text.Substring(0, ExcerptLength + 1) : h.Text))
             .ToListAsync(cancellationToken);
+        return rows.Select(r => r with { Excerpt = Excerpt(r.Excerpt) }).ToList();
     }
 
     public async Task<TipInboxCounts> GetCountsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -1217,7 +1219,7 @@ public class TipService(
     }
 
     private static string Excerpt(string text)
-        => text.Length <= ExcerptLength ? text : text[..ExcerptLength] + "…";
+        => PageText.Cut(text, ExcerptLength);
 
     private static string? Trim(string? value, int max)
         => string.IsNullOrWhiteSpace(value) ? null : value.Length <= max ? value : value[..max];

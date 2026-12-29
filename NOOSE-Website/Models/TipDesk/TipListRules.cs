@@ -58,7 +58,7 @@ public static class TipListRules
     public static RowView View(TipRow row, bool grouped)
     {
         var text = row.Excerpt.ReplaceLineEndings(" ").Trim();
-        var name = text.Length == 0 ? row.CaseNumber : text.Length <= NameLimit ? text : text[..(char.IsHighSurrogate(text[NameLimit - 1]) ? NameLimit - 1 : NameLimit)] + "…";
+        var name = text.Length == 0 ? row.CaseNumber : PageText.Cut(text, NameLimit);
         var (status, urgent) = Status(row);
         var about = row.WantedCaseNumber is null ? string.Empty : $", zu {row.WantedDisplayName}";
         var marks = string.Join(", ", new[]
