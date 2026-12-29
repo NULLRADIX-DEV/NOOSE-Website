@@ -3,7 +3,7 @@
 @inject IJSRuntime JS
 
 <SettingsFrame Of="this" Slug="ehrenzeichen" Heading="Womit wird geehrt?" Scene="@StaffScenes.Medals(_catalog.Count(d => d.IsActive))"
-               Lead="Verliehen wird in der Personalakte unter „Auszeichnungen“. Was schon verliehen ist, bleibt im Katalog, lässt sich aber abschalten.">
+               Lead="Verliehen wird in der Personalakte unter „Ehrenzeichen“. Was schon verliehen ist, bleibt im Katalog, lässt sich aber abschalten.">
     <SettingsTopics Topics="Topics" Keep="true" Context="topic">
         @if (topic == "urkunden")
         {
