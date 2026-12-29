@@ -185,7 +185,7 @@ internal static class GettingStartedChapter
                 """
                 <p>Jeder Agent gehört zu genau einer <strong>Division</strong>: der Investigation Division (ID) oder dem Hostage
                 Rescue Team (HRT). Ins HRT kommst du ab Special Agent. In Listen und Formularen heißt die Division „Abteilung“.</p>
-                <p>Quer dazu gibt es drei <strong>Departments</strong>: DOA (Drug Observation Administration), GIU (Gang
+                <p>Quer dazu gibt es drei <strong>Departments</strong>: DOA (Drug Observation Agency), GIU (Gang
                 Investigation Unit) und CIU (Criminal Investigation Unit). Von Special Agent bis Special Agent in Charge hast du
                 genau eines, in der ID wie im HRT. Trainees und die Führung haben keines.</p>
                 <p>Das <strong>Board of Directors</strong> sind alle ab Assistant Director. Die <strong>Administration

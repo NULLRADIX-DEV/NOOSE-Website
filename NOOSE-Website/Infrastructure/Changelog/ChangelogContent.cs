@@ -1309,6 +1309,7 @@ public static class ChangelogContent
             Neu("3.3.36-drehen", "Bestände und Asservate siehst du jetzt als 3D-Modelle, die du drehen kannst.", "Akten"),
             Besser("3.3.37-handbuch", "Das Handbuch ist neu geschrieben und passt wieder zur Seite.", "Bedienung"),
             Besser("3.3.38-markierungen", "Markierungen auf Fotos bestehen jetzt aus vielen feinen Punkten.", "Bilder"),
+            Fix("3.3.39-doa-name", "Das Department DOA heißt jetzt überall Drug Observation Agency.", "Personal"),
         ]),
     ];
 }
