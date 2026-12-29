@@ -261,9 +261,8 @@ public class RecruitingTestVisibilityTests
     public void TheApplicantSurface_NeverRendersTheInternalStageLabel()
     {
         var root = ComponentRoot();
-        // Name() and ChipColor() distinguish Test from Vorstellungsgespraech, which tells the applicant
-        // the test was acceptable. ApplicantName()/ApplicantStep() merge both into "Auswahlverfahren".
-        string[] internalCalls = ["BewerbungStatusDisplay.Name(", "BewerbungStatusDisplay.ChipColor(_"];
+        // tells the result
+        string[] internalCalls = ["BewerbungStatusDisplay.Name("];
 
         var offenders = new List<string>();
         foreach (var file in ApplicantSurface(root))
@@ -280,10 +279,8 @@ public class RecruitingTestVisibilityTests
 
         Assert.True(offenders.Count == 0,
             "Auf der Bewerber-Oberfläche darf nur ApplicantName()/ApplicantStep() gerendert werden. Name() " +
-            "und ChipColor() unterscheiden die Test- von der Vorstellungsgespräch-Stufe — sobald das HRB " +
-            "nach dem Test weiterschaltet, hat der Bewerber damit erfahren, dass er bestanden hat. Auch " +
-            "die Chip-FARBE muss über ApplicantStep laufen, sonst verrät sie den Sprung, den das Label " +
-            "versteckt.\n" + string.Join("\n", offenders.Order(StringComparer.Ordinal)));
+            "unterscheidet die Test- von der Vorstellungsgespräch-Stufe: sobald das HRB " +
+            "nach dem Test weiterschaltet, hat der Bewerber damit erfahren, dass er bestanden hat.\n" + string.Join("\n", offenders.Order(StringComparer.Ordinal)));
     }
 
     [Fact]

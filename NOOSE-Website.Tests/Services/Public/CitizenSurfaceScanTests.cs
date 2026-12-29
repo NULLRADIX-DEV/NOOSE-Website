@@ -248,8 +248,7 @@ public partial class CitizenSurfaceScanTests
     [Fact]
     public void NoRowIsClickableWithoutBeingReachableByKeyboard()
     {
-        // these rows are the ONLY way into a detail view, so a click-only div locked out every keyboard and
-        // screen-reader user. StatTile has carried the correct shape all along.
+        // only way in
         var offenders = PortalFiles()
             .Select(f => (File: Path.GetFileName(f), Text: Code(f)))
             .Where(x => x.Text.Contains("cursor:pointer", StringComparison.Ordinal)
