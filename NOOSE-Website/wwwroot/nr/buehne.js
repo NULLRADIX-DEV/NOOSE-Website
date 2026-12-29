@@ -133,13 +133,20 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
 }
 
 // names around the network stay on the stage and off each other, the chosen one goes first
-function settle(names, from, to, middle, chosen) {
+function settle(names, from, to, roof, middle, chosen) {
     const outside = ({ left, right }) => left < from || right > to;
     for (const name of names) {
         // no room beside its knot: above or below
         if (!outside(name.getBoundingClientRect())) continue;
         const up = parseFloat(name.style.top) < middle;
         name.className = name.className.replace(/ [lr](?= |$)/, up ? ' o' : ' u');
+    }
+    // never under the header
+    for (const name of names) {
+        if (name.getBoundingClientRect().top >= roof) continue;
+        name.className = name.className.replace(/ o(?= |$)/, ' u');
+        const short = roof - name.getBoundingClientRect().top;
+        if (short > 0) name.style.marginTop = `${short}px`;
     }
     const kept = [];
     for (const name of [...names].sort((a, b) => (b === names[chosen]) - (a === names[chosen]))) {
@@ -288,7 +295,7 @@ function stageFor(root, { modus, sichern } = {}) {
     function names() {
         if (!drawn) return;
         const { shape } = drawn;
-        const { width, height, left: start } = stage.getBoundingClientRect();
+        const { width, height, left: start, top: roof } = stage.getBoundingClientRect();
         // the network names its records itself
         if (shape.net) return;
         // a drawing whose words depend on the room it has
@@ -303,7 +310,7 @@ function stageFor(root, { modus, sichern } = {}) {
             const side = narrow ? text.side.replace(/ [lr]$/, at[1] < height / 2 ? ' o' : ' u') : text.side;
             return label({ ...text, side }, at, i === shape.current);
         }));
-        if (shape.kind === 'netz') return void settle([...labels.children], Math.max(EDGE, start), innerWidth - EDGE, height / 2, shape.current);
+        if (shape.kind === 'netz') return void settle([...labels.children], Math.max(EDGE, start), innerWidth - EDGE, roof, height / 2, shape.current);
         // a long name at the edge moves in instead of being cut
         const moves = [...labels.children].map(element => {
             const { left, right } = element.getBoundingClientRect();
