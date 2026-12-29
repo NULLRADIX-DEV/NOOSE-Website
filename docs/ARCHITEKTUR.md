@@ -10,7 +10,7 @@ Bis November 2026 hieß die Behörde NOOSE. Sichtbare Texte sagen seitdem FIB un
 |---------|-------------|---------|
 | Runtime | .NET | `net10.0` |
 | UI | Blazor Web App, nur Interactive Server (SignalR) | - |
-| Komponenten | MudBlazor, nur Dark-Mode („Anthrazit + Bronze“) | 9.5.0 |
+| Oberfläche | Eigene Stylesheets und Bausteine, nur dunkel. MudBlazor für Dialoge, Popover und Meldungen | 9.5.0 (MudBlazor) |
 | ORM | Pomelo.EntityFrameworkCore.MySql, zieht EF Core 9 mit | 9.0.0 |
 | Identity | Microsoft.AspNetCore.Identity.EntityFrameworkCore | 9.0.16 |
 | EF Design | Microsoft.EntityFrameworkCore.Design | 9.0.16 |
@@ -22,7 +22,7 @@ Bis November 2026 hieß die Behörde NOOSE. Sichtbare Texte sagen seitdem FIB un
 
 EF Core und Identity bleiben bewusst auf der Linie 9.0.x. Pomelo 9.0.0 kann nur EF Core 9, ein Upgrade auf 10.0.x würde EF Core 10 ziehen und mit Pomelo kollidieren. Die Pakete 9.0.x laufen ohne Probleme auf der Runtime von .NET 10.
 
-Quill 1.3.7 liegt selbst gehostet unter `wwwroot/lib` und wird erst bei Bedarf über JS-Interop geladen. Dasselbe gilt für die Module unter `wwwroot/js`, etwa `richtext.js` oder `entwurf.js`. Global geladen wird nur `wwwroot/app.js`.
+Quill 1.3.7, pdf.js und die Schriften (Roboto Flex, Inter, Space Grotesk) liegen selbst gehostet unter `wwwroot/lib`. Module wie `js/richtext.js` werden erst bei Bedarf über JS-Interop geladen, die Adressen stehen in `Infrastructure/ModuleImports.cs`. Global laufen nur wenige kleine Skripte für Menüs, Kopfzeile und Bewegung.
 
 Lokal läuft die App gegen MariaDB oder MySQL, etwa aus XAMPP, in Produktion gegen MariaDB 10.11 im Container. Die Engine erkennt EF über `ServerVersion.AutoDetect()` selbst.
 
@@ -37,7 +37,19 @@ Lokal läuft die App gegen MariaDB oder MySQL, etwa aus XAMPP, in Produktion geg
 | `Authorization/` | Policies, Requirements, Handler, Erweiterungen für `ClaimsPrincipal` |
 | `Infrastructure/` | Interceptors, Broadcaster, Hintergrund-Worker, Audit, Dateiablage, aktueller Nutzer, Seeder |
 | `Navigation/` | Katalog der Navigation, Weiterleitungen alter Routen, Personalisierung der Navigation |
-| `Theme/` | `NooseTheme.cs` mit der dunklen Palette in Anthrazit und Bronze |
+| `Theme/` | `NullradixTheme.cs` für die MudBlazor-Teile, `NooseTheme.cs` für die Druckseiten |
+| `wwwroot/nr/` | Stylesheets und Skripte der Oberfläche, auch die gezeichneten Bilder |
+
+## Oberfläche
+
+Eine interne Seite steht in einem festen Rahmen (`Components/Layout/`): oben zwei Zeilen Navigation, links die Abschnitte, in der Mitte der Text, rechts ein gezeichnetes Bild, unten die Werkzeugleiste. Öffentliche Seiten, Bürger- und Bewerberportal haben einen eigenen Rahmen.
+
+- Bausteine für Listen, Akten, Formulare und Dialoge liegen in `Components/Common/Nr/`, die Teile eines Bereichs in `Components/<Bereich>/Nr/`.
+- `wwwroot/nr/nullradix.css` und `weitere.css` enthalten das Design. Die öffentlichen Seiten laden daraus nur, was sie brauchen: `amt-grund.css` erzeugt `python scripts/amt-grund.py`, nach jeder Änderung an den Quellen neu.
+- Die Bilder sind Szenen aus `Models/Scenes/`, die der Browser auf ein Canvas zeichnet.
+- Scan-Tests im Testprojekt halten das fest, etwa dass die Bausteine nur Klassen aus den Stylesheets nutzen und jede Seite umgebaut ist oder als Ausnahme benannt wird.
+
+Eine neue Seite entsteht aus den Bausteinen, nutzt nur Klassen aus den Stylesheets, wird in `NOOSE-Website.Tests/Components/NrPages.cs` eingetragen und muss auch bei 375 px ohne seitliches Scrollen passen.
 
 ## Muster, die tragen
 
