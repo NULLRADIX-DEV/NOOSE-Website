@@ -110,6 +110,12 @@ public static class ActivityRecord
             return (null, null);
         }
         var length = ListWording.SentenceLength(text);
+        // or the first line
+        var line = text.IndexOf('\n');
+        if (line >= 0 && (length is 0 || line < length))
+        {
+            length = line;
+        }
         if (length is 0 && text.Length <= ListWording.SummaryLimit)
         {
             return (text, null);
@@ -118,7 +124,7 @@ public static class ActivityRecord
         {
             return (null, RecordEntries.Plain(text, LeadLimit));
         }
-        return (text[..length], RecordEntries.Plain(text[length..], LeadLimit));
+        return (text[..length].TrimEnd(), RecordEntries.Plain(text[length..], LeadLimit));
     }
 
     public static IReadOnlyList<FactView> Facts(AgentActivityDetailView view)

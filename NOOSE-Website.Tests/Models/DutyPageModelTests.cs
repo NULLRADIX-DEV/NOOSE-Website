@@ -225,6 +225,7 @@ public sealed class DutyPageModelTests
         var (first, after) = ActivityRecord.Split(new string('a', 300) + ". Ende.");
         Assert.Null(first);
         Assert.StartsWith("aaa", after, StringComparison.Ordinal);
+        Assert.Equal(("Ort: Grove Street", "Alles ruhig."), ActivityRecord.Split("Ort: Grove Street\nAlles ruhig."));
     }
 
     [Fact]

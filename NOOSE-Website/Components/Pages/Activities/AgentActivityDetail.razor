@@ -109,7 +109,7 @@ else
         if (view is not null)
         {
             tags = await TagService.GetForRecordAsync(nameof(AgentActivity), id);
-            text = (await MentionWords.ReadAsync(Mentions, [view.Activity.ContentHtml], scope))[0];
+            text = (await MentionWords.LinesAsync(Mentions, [view.Activity.ContentHtml], scope))[0];
         }
         // another report meanwhile
         if (id != Id)
