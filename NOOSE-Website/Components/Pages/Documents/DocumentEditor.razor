@@ -42,7 +42,7 @@ else
         <WideClaim />
     }
     <section class="kapitel seite schriftstueck @(_original is null ? null : "original")" data-k="0" data-szene="@(_original is null ? Sheet.ToAttribute() : null)">
-        <h1 class="mittel">@(_edit ? "Was hat sich geändert?" : "Was willst du festhalten?")</h1>
+        <h1 class="mittel">@(_edit ? "Was hat sich geändert?" : _user.IsPartner() ? "Was möchten Sie festhalten?" : "Was willst du festhalten?")</h1>
         <FieldRow Index="0" Label="Titel" For="s-titel" Error="@_titleProblem">
             <input class="feld" id="s-titel" autocomplete="off" @bind="_title" @bind:event="oninput" />
         </FieldRow>

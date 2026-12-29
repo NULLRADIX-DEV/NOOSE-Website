@@ -10,7 +10,7 @@
 }
 else
 {
-    <RecordListPage TRow="DocumentListItem" TFilter="LibraryFilter" TExtras="DocumentListItem" Kind="_kind" Title="Was willst du nachlesen?"
+    <RecordListPage TRow="DocumentListItem" TFilter="LibraryFilter" TExtras="DocumentListItem" Kind="_kind" Title="@(_partner ? "Was möchten Sie nachlesen?" : "Was willst du nachlesen?")"
                     Placeholder="Titel oder Kategorie" FirstText="Noch keine Dokumente. Leg das erste an." Version="@_version.ToString()"
                     Pages="Pages" Beside="@(_mayPin ? Pin : null)">
         <Lead>@DocumentRules.Sentence(_items, _partner, DateTime.UtcNow)</Lead>
