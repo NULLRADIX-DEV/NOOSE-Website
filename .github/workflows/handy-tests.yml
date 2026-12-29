@@ -1,10 +1,5 @@
 name: Handy-Tests
 
-# Unit tests plus the browser tests of NOOSE-Website.E2E: every route at 375 px must fit without sideways scrolling
-# (job "handy"), and at 1280 px the branch must render like master (job "desktop"). Own workflow next to image.yml so
-# it never blocks the image build. All jobs are hard checks. Unit and browser tests run in parts side by side; every test
-# belongs to exactly one part.
-
 on:
   pull_request:
   push:
@@ -37,7 +32,6 @@ jobs:
             filter: "FullyQualifiedName~Services.Integration.D|FullyQualifiedName~Services.Integration.E|FullyQualifiedName~Services.Integration.F|FullyQualifiedName~Services.Integration.G|FullyQualifiedName~Services.Integration.H|FullyQualifiedName~Services.Integration.I|FullyQualifiedName~Services.Integration.J|FullyQualifiedName~Services.Integration.K|FullyQualifiedName~Services.Integration.L"
           - part: integration-m-p
             filter: "FullyQualifiedName~Services.Integration.M|FullyQualifiedName~Services.Integration.N|FullyQualifiedName~Services.Integration.O|FullyQualifiedName~Services.Integration.P"
-          # the rest of the integration tests, then everything else: no test can fall between the parts
           - part: integration-rest
             filter: "FullyQualifiedName~Services.Integration.&FullyQualifiedName!~Services.Integration.A&FullyQualifiedName!~Services.Integration.B&FullyQualifiedName!~Services.Integration.C&FullyQualifiedName!~Services.Integration.D&FullyQualifiedName!~Services.Integration.E&FullyQualifiedName!~Services.Integration.F&FullyQualifiedName!~Services.Integration.G&FullyQualifiedName!~Services.Integration.H&FullyQualifiedName!~Services.Integration.I&FullyQualifiedName!~Services.Integration.J&FullyQualifiedName!~Services.Integration.K&FullyQualifiedName!~Services.Integration.L&FullyQualifiedName!~Services.Integration.M&FullyQualifiedName!~Services.Integration.N&FullyQualifiedName!~Services.Integration.O&FullyQualifiedName!~Services.Integration.P"
           - part: other
@@ -48,7 +42,6 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          # built with SDK 11, run on the .NET 10 runtime the app targets
           dotnet-version: |
             10.0.x
             11.0.x
@@ -107,14 +100,12 @@ jobs:
             filter: "FullyQualifiedName~.ControlsTests|FullyQualifiedName~.SheetTests"
           - part: shell
             filter: "FullyQualifiedName~.ShellTests|FullyQualifiedName~.FluidTests|FullyQualifiedName~.StageTests|FullyQualifiedName~.HeaderTests|FullyQualifiedName~.MotionTests|FullyQualifiedName~.DashboardTests"
-          # whatever no other part takes
           - part: other
             filter: "FullyQualifiedName!~.ShellTests&FullyQualifiedName!~.FluidTests&FullyQualifiedName!~.StageTests&FullyQualifiedName!~.HeaderTests&FullyQualifiedName!~.MotionTests&FullyQualifiedName!~.DashboardTests&FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.BookPagesTests&FullyQualifiedName!~.ReadingPagesTests&FullyQualifiedName!~.PublicPagesTests&FullyQualifiedName!~.CitizenAreaTests&FullyQualifiedName!~.StoreRoomTests&FullyQualifiedName!~.ControlsTests&FullyQualifiedName!~.SheetTests&FullyQualifiedName!~.MockupMatchTests&FullyQualifiedName!~.Analysis&FullyQualifiedName!~.Duty&FullyQualifiedName!~.Staff&FullyQualifiedName!~.MoneyPagesTests&FullyQualifiedName!~.LeadPagesTests&FullyQualifiedName!~.OwnPagesTests&FullyQualifiedName!~.SettingsPagesTests&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation&FullyQualifiedName!~.Faction&FullyQualifiedName!~.Group&FullyQualifiedName!~.Party&FullyQualifiedName!~.Organisation&FullyQualifiedName!~.DrugRoute&FullyQualifiedName!~.Case&FullyQualifiedName!~.Investigation&FullyQualifiedName!~.Taskforce&FullyQualifiedName!~.Fieldwork"
     services:
       mariadb:
         image: mariadb:10.11
         env:
-          # throwaway database of this job: random root password, app user with a per-run value (no secrets)
           MARIADB_RANDOM_ROOT_PASSWORD: "1"
           MARIADB_DATABASE: noose_e2e
           MARIADB_USER: noose
@@ -135,7 +126,6 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          # built with SDK 11, run on the .NET 10 runtime the app targets
           dotnet-version: |
             10.0.x
             11.0.x
@@ -189,7 +179,6 @@ jobs:
       mariadb:
         image: mariadb:10.11
         env:
-          # throwaway server of this job with two databases (master and branch); per-run root value, no secrets
           MARIADB_ROOT_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-desktop
         ports:
           - 3306:3306
@@ -214,7 +203,6 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          # built with SDK 11, run on the .NET 10 runtime the app targets
           dotnet-version: |
             10.0.x
             11.0.x
