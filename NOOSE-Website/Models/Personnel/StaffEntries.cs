@@ -37,7 +37,7 @@ public static class StaffEntries
     // ---------- career ----------
 
     public static IReadOnlyList<EntryView> Ranks(IReadOnlyList<AgentRankHistory> rows)
-        => rows.Select(r => new EntryView(StaffRecord.RankWords(r), MonthWords.Moment(r.Timestamp), r.ActorName, r.Reason, Scene: StaffScenes.Ladder(r.Alt, r.New))).ToList();
+        => rows.Select(r => new EntryView(StaffRecord.RankWords(r), RecordEntries.Moment(r.Timestamp), r.ActorName, r.Reason, Scene: StaffScenes.Ladder(r.Alt, r.New))).ToList();
 
     public static EntryView Request(AgentPromotionRequest request, bool demotion, Scene ladder)
         => new($"{(demotion ? PromotionRules.DemotionLabel : PromotionRules.PromotionLabel)} zum {RankDisplay.Name(request.TargetRank)}",
@@ -166,7 +166,7 @@ public static class StaffEntries
                     (null, { } to) => $"Neu in {DivisionDisplay.Short(to)}",
                     ({ } from, null) => $"Raus aus {DivisionDisplay.Short(from)}",
                     _ => "Wechsel",
-                }, MonthWords.Moment(h.At), h.ByName is null ? null : $"durch {h.ByName}", Scene: Scenes.Scenes.Figure("tuer")) { Agents = NamedAgent.Of(h.ById, h.ByName) })
+                }, RecordEntries.Moment(h.At), h.ByName is null ? null : $"durch {h.ByName}", Scene: Scenes.Scenes.Figure("tuer")) { Agents = NamedAgent.Of(h.ById, h.ByName) })
             .ToList();
 
     public static IReadOnlyList<EntryView> References(IReadOnlyList<ServiceReferenceRow> rows)
