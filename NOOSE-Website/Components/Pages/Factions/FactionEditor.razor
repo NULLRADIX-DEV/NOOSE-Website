@@ -67,13 +67,13 @@
             </RowList>
             <RowList TRow="StockInput" Index="12" Scene="edit.Scene" Label="Waffenbestand" Noun="Waffe" Items="edit.Input.WeaponStock" Create="() => new StockInput()">
                 <Fields Context="row">
-                    <SuggestInput Label="Waffe" Suggestions="_weapons" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
+                    <SuggestInput Label="Waffe" Suggestions="_weapons" Taken="@edit.Input.WeaponStock.Where(w => w != row).Select(w => w.Designation)" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
                     <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
                 </Fields>
             </RowList>
             <RowList TRow="StockInput" Index="13" Scene="edit.Scene" Label="Inventar" Noun="Gegenstand" Items="edit.Input.Inventory" Create="() => new StockInput()">
                 <Fields Context="row">
-                    <SuggestInput Label="Gegenstand" Suggestions="_items" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
+                    <SuggestInput Label="Gegenstand" Suggestions="_items" Taken="@edit.Input.Inventory.Where(w => w != row).Select(w => w.Designation)" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
                     <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
                 </Fields>
             </RowList>
@@ -105,6 +105,10 @@
     private IReadOnlyList<string> _items = [];
 
     public string EntityType => nameof(Faction);
+
+    public string? ListProblem(FactionInput input, FactionInput loaded)
+        => FactionEditorRules.RepeatedProblem(input.WeaponStock.Select(w => w.Designation), loaded.WeaponStock.Select(w => w.Designation))
+            ?? FactionEditorRules.RepeatedProblem(input.Inventory.Select(w => w.Designation), loaded.Inventory.Select(w => w.Designation));
     public string Noun => "Fraktion";
     public string ListAddress => FactionSections.ListAddress;
     public string DraftPrefix => "fraktion";

@@ -46,6 +46,9 @@ public interface IRecordEditorKind<TInput, TField> where TInput : class, ICleara
     /// <summary>What is wrong with the name; null when it may be saved.</summary>
     string? NameProblem(TInput input);
 
+    /// <summary>What is wrong with a list; null when it may be saved.</summary>
+    string? ListProblem(TInput input, TInput loaded) => null;
+
     TInput New();
 
     /// <summary>Fills a new form from the address; runs for the state at load too.</summary>

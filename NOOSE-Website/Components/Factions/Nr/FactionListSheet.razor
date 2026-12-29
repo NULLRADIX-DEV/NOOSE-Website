@@ -1,11 +1,21 @@
+@inject IProfileSuggestionService Suggestions
+
 <FormSheet Title="@($"{Label} ändern")" Verb="Speichern" Save="SaveAsync" Class="noose-dialog-lang" Dirty="@(Packed() != _start)">
     @for (var i = 0; i < _rows.Count; i++)
     {
         var index = i;
         var row = _rows[index];
         <div class="reihe" @key="row">
-            <input class="feld" autocomplete="off" maxlength="200" aria-label="@($"{Noun} {index + 1}")" placeholder="@Noun"
-                   @bind:get="row.Name" @bind:set="v => row.Name = v ?? string.Empty" @bind:event="oninput" />
+            @if (Catalogue is null)
+            {
+                <input class="feld" autocomplete="off" maxlength="200" aria-label="@($"{Noun} {index + 1}")" placeholder="@Noun"
+                       @bind:get="row.Name" @bind:set="v => row.Name = v ?? string.Empty" @bind:event="oninput" />
+            }
+            else
+            {
+                <SuggestInput Label="@($"{Noun} {index + 1}")" Placeholder="@Noun" Value="@row.Name" ValueChanged="v => row.Name = v"
+                              Suggestions="_suggestions" Taken="@_rows.Where(r => r != row).Select(r => r.Name)" />
+            }
             @if (Ordered)
             {
                 <button type="button" class="leise" disabled="@(index == 0)" aria-label="@($"{row.Name} nach oben")" @onclick="() => Move(index, -1)">Nach oben</button>
@@ -50,7 +60,16 @@
         public string? Extra { get; set; }
     }
 
+    private SuggestionType? Catalogue => Field switch
+    {
+        FactionField.WeaponStock => SuggestionType.Weapon,
+        FactionField.Inventory => SuggestionType.Inventory,
+        _ => null,
+    };
+
     private List<Row> _rows = [];
+    private List<string> _held = [];
+    private IReadOnlyList<string> _suggestions = [];
     private string? _start;
     private string? _expected;
     private string? _error;
@@ -58,8 +77,17 @@
     protected override void OnInitialized()
     {
         _rows = FieldList.Unpack(Current).Select(r => new Row { Name = r.Main, Extra = r.Extra }).ToList();
+        _held = _rows.Select(r => r.Name).ToList();
         _start = Packed();
         _expected = Current;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Catalogue is { } type)
+        {
+            _suggestions = await Suggestions.GetAsync(type);
+        }
     }
 
     // service compares this
@@ -96,6 +124,13 @@
 
     private async Task<bool> SaveAsync()
     {
+        if (Catalogue is not null
+            && FactionEditorRules.RepeatedProblem(_rows.Select(r => r.Name), _held) is { } repeated)
+        {
+            _error = repeated;
+            return false;
+        }
+        _error = null;
         var outcome = await Save(InlineEditingRules.Normalize(_expected), InlineEditingRules.Normalize(Packed()));
         if (outcome.Saved)
         {

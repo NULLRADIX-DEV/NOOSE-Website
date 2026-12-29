@@ -209,6 +209,11 @@ else
             _focus = () => _nameField.FocusAsync().AsTask();
             return;
         }
+        if (Kind.ListProblem(_input, _loaded ?? Kind.New()) is { } listProblem)
+        {
+            Say(listProblem);
+            return;
+        }
         if (_clearance.Problem(_input.SecrecyLevel) is { } problem)
         {
             Say(problem);
