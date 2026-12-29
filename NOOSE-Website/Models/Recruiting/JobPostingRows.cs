@@ -22,10 +22,16 @@ public static class JobPostingRows
             : Scenes.Scenes.Process(steps.Take(JobPostingRules.MaxSteps)
                 .Select((s, i) => new SceneLabel(i % 2 == 0 ? "neben o" : "neben u", s)).ToList(), 0);
 
-    /// <summary>One open job on the career page.</summary>
-    public static EntryView Open(PublicJobPosting p, DateTime today)
-        => new(p.Title, JobPostingRules.DeadlineWord(p.Deadline, today), $"{(p.IsNew ? "Neu, " : string.Empty)}{Meant(p.Kind, p.Audience)}",
-            p.Summary, PublicRoute(p.Slug), Scene: Course(p.Steps));
+    /// <summary>One open job on the career page: where it leads and what it draws.</summary>
+    public static EntryView Open(PublicJobPosting p) => new(p.Title, Href: PublicRoute(p.Slug), Scene: Course(p.Steps));
+
+    /// <summary>What decides at first sight whether a job fits.</summary>
+    public static IReadOnlyList<FactView> Brief(PublicJobPosting p, DateTime today) =>
+    [
+        new("Art", p.IsNew ? $"{JobPostingRules.Name(p.Kind)}, neu" : JobPostingRules.Name(p.Kind)),
+        new("Für wen", JobPostingRules.Name(p.Audience)),
+        new("Frist", JobPostingRules.DeadlineWord(p.Deadline, today)),
+    ];
 
     public static IReadOnlyList<FactView> Facts(PublicJobPosting p) =>
     [

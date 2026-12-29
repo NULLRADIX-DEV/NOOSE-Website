@@ -6,6 +6,36 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class PublicPagesTests(E2EFixture fixture)
 {
+    [E2EFact]
+    public async Task Two_or_three_jobs_fill_the_page_without_scrolling()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/karriere");
+            var job = page.Locator("#inhalt .stellen .eintrag").First;
+            await Assertions.Expect(job.Locator(".t")).ToHaveTextAsync("Ausbildung zum Special Agent");
+            await Assertions.Expect(job.Locator("dt")).ToHaveTextAsync(["Art", "Für wen", "Frist"]);
+
+            foreach (var count in new[] { 1, 2, 3 })
+            {
+                var (size, end) = (await page.EvaluateAsync<double[]>("""
+                    count => {
+                      const list = document.querySelector('#inhalt .stellen');
+                      while (list.children.length < count) list.append(list.children[0].cloneNode(true));
+                      return [parseFloat(getComputedStyle(list.querySelector('.t')).fontSize), list.getBoundingClientRect().bottom + scrollY];
+                    }
+                    """, count)) is [var s, var e] ? (s, e) : (0, 0);
+                Assert.True(size >= 32, $"{count}: Titel nur {size:0.#} px");
+                Assert.True(end <= 850, $"{count}: endet erst bei {end:0} px");
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     private static readonly LocatorAssertionsToBeVisibleOptions Seen = new() { Timeout = 15_000 };
     private static readonly LocatorAssertionsToHaveTextOptions Said = new() { Timeout = 15_000 };
 

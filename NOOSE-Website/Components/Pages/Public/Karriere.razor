@@ -13,18 +13,39 @@
 <PublicModuleGate Module="@PublicModules.Careers" Title="Karriere">
 <SectionPage Key="karriere" Name="Karriere" Heading="Wollen Sie zu uns?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schild"))"
              Lead="@(_rows.Count > 0 ? "Diese Stellen sind gerade ausgeschrieben." : null)">
-    <EntryList Items="_rows" Empty="Zurzeit ist keine Stelle ausgeschrieben. Schauen Sie bald wieder vorbei." />
+    @if (_rows.Count == 0)
+    {
+        <p class="lead muted">Zurzeit ist keine Stelle ausgeschrieben. Schauen Sie bald wieder vorbei.</p>
+    }
+    else
+    {
+        <ul class="eintraege stellen">
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var posting = _postings[i];
+                <Entry Item="_rows[i]" Index="i">
+                    <Body>
+                        <span class="t">@posting.Title</span>
+                        <span class="mehr">@posting.Summary</span>
+                        <FactGrid Facts="JobPostingRows.Brief(posting, DateTime.Now)" />
+                    </Body>
+                </Entry>
+            }
+        </ul>
+    }
 </SectionPage>
 </PublicModuleGate>
 
 @code {
+    private IReadOnlyList<PublicJobPosting> _postings = [];
     private IReadOnlyList<EntryView> _rows = [];
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _rows = (await Postings.GetOpenAsync()).Select(p => JobPostingRows.Open(p, DateTime.Now)).ToList();
+            _postings = await Postings.GetOpenAsync();
+            _rows = _postings.Select(JobPostingRows.Open).ToList();
         }
         catch
         {
