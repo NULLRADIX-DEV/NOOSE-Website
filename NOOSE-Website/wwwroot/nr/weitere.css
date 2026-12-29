@@ -117,7 +117,7 @@
 /* ---------- öffentlicher Bereich: derselbe Rahmen, ohne Verzeichnis ---------- */
 :where(.nr) .nur-amt { display: none !important; }
 :where(.nr)[data-amt] { --rail: -3rem; --text: min(44vw, 44rem); }
-:where(.nr)[data-amt] #register, :where(.nr)[data-amt] #bereiche, :where(.nr)[data-amt] #suchen, :where(.nr)[data-amt] .kopf-rechts > details, :where(.nr)[data-amt] #vorschau, :where(.nr)[data-amt] .leiste > :not(svg, #uhr, .nur-amt, [data-werk="menue"]) { display: none !important; }
+:where(.nr)[data-amt] #register, :where(.nr)[data-amt] #bereiche, :where(.nr)[data-amt] #suchen, :where(.nr)[data-amt] .kopf-rechts > details, :where(.nr)[data-amt] #vorschau, :where(.nr)[data-amt] .leiste > :not(.macher, #uhr, .nur-amt, [data-werk="menue"]) { display: none !important; }
 :where(.nr)[data-amt] .nur-amt { display: inline-flex !important; }
 :where(.nr)[data-amt] .geist { display: none; }
 :where(.nr) a.suchknopf { text-decoration: none; }

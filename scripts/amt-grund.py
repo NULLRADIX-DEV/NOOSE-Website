@@ -16,7 +16,7 @@ nr calm kopf marke nav navzeile zeile-1 zeile-2 an kopf-rechts suchknopf nur-amt
 buehne vorn schwarm labels lab r l o u neben still mittig mitte aktiv zahl-gross uhr uhr-feld leiste
 kapitel start seite anker mittel klein kern lead muted small alias visually-hidden zitat
 fakten lang taten knopf zwei leise weiter wichtig ja alarm nummer eintraege eintrag t m s mehr werte leer
-feld gruppe hoch um zeig arten schalter lesen gross gross-bild gross-titel gross-fuss gross-zu
+feld gruppe hoch um zeig arten umlegen wahlfeld auswahlliste rubrik schalter macher lesen lesetext gross gross-bild gross-titel gross-fuss gross-zu
 verschluesselt schleier dokument-html inhalt
 noose-kasten noose-kasten-hinweis noose-kasten-warnung noose-kasten-info noose-bildtext
 ql-align-center ql-align-right ql-align-justify ql-table-wrapper ql-table-cell-inner
@@ -27,6 +27,9 @@ noose-nachbild noose-dialog-lang mud-dialog-width-full mud-dialog-width-md mud-d
 mud-dialog-width-xl mud-dialog-width-xxl mud-snackbar-location-bottom-left mud-snackbar-location-bottom-center
 mud-snackbar-location-bottom-right
 """.split()) | {f"ql-indent-{i}" for i in range(1, 9)}
+
+
+FRAMES = ("@keyframes auf", "@keyframes schalter-lauf", "@keyframes schalter-spritzer")
 
 
 def rules(css, context=""):
@@ -89,7 +92,7 @@ def write(found):
 
 def main():
     nr = WEB / "wwwroot" / "nr"
-    frames = lambda found: [r for r in found if not r[1].startswith("@") or r[1] == "@keyframes auf"]
+    frames = lambda found: [r for r in found if not r[1].startswith("@") or r[1] in FRAMES]
     lines = ["/* Written by scripts/amt-grund.py out of the shared style sheets. Do not edit. */"]
     lines += write(pick(WEB / "wwwroot" / "app.css", only=".dokument-html"))
     lines += write(frames(pick(nr / "nullradix.css")))

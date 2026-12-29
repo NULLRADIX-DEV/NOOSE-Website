@@ -254,8 +254,8 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 
 :where(.nr) .leiste { position: fixed; z-index: 18; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 0 1.625rem; height: var(--fuss); padding: 0 var(--edge); background: linear-gradient(transparent, var(--void) 35%); pointer-events: none; }
 :where(.nr) .leiste > * { pointer-events: auto; }
-:where(.nr) .leiste > .zeichen { margin-right: auto; color: var(--mid); }
-:where(.nr) .zeichen svg { display: block; height: 0.9rem; }
+:where(.nr) .leiste > .macher { margin-right: auto; color: var(--mid); }
+:where(.nr) .macher svg { display: block; height: 0.9rem; }
 :where(.nr) .leiste > :is(a, button), :where(.nr) .leiste summary, :where(.nr) .kopf-rechts summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.9063rem; line-height: 1.2; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 :where(.nr) .leiste > :is(a, button):hover, :where(.nr) .leiste summary:hover, :where(.nr) .kopf-rechts summary:hover, :where(.nr) .menu[open] summary { color: var(--near); }
 :where(.nr) .leiste .menu div { max-height: 70vh; overflow-y: auto; }
