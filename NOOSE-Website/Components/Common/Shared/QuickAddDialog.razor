@@ -17,59 +17,66 @@
 @inject IJSRuntime JS
 
 <FormSheet Title="Was hältst du fest?" Verb="@SubmitLabel" Save="SubmitAndStayAsync" Blocked="@(_busy || !CanSubmit)" Class="noose-dialog-lang">
-    <div class="sichten" role="tablist" aria-label="Was festhalten">
-        @foreach (var (index, label) in Tabs)
+    <ChildContent>
+        <div class="sichten" role="tablist" aria-label="Was festhalten">
+            @foreach (var (index, label) in Tabs)
+            {
+                <button type="button" role="tab" id="@($"erfassen-{index}")" aria-selected="@(index == _tab ? "true" : "false")"
+                        aria-controls="erfassen-blatt" @onclick="@(() => TabChangedAsync(index))"><span data-name="@label">@label</span></button>
+            }
+        </div>
+        <div id="erfassen-blatt" role="tabpanel" aria-labelledby="@($"erfassen-{_tab}")">
+            @if (_tab == NoteTab)
+            {
+                <div class="felder">
+                    <QuickRecordPicker Allowed="QuickCapture.CommentTargets" @bind-Value="_noteTarget"
+                                       Label="Akte" Placeholder="Akte suchen" Disabled="@NoteTargetLocked"
+                                       HelperText="@NoteTargetHelper" />
+                    @* one draft per record: a pasted picture belongs to its record, and so does an unsaved note *@
+                    <MentionInput @ref="_noteInput" @bind-Text="_noteText" Lines="4" Placeholder="@NotePlaceholder"
+                                  Disabled="@(_noteTarget is null)" OnSubmit="NoteAsync"
+                                  ImageOwnerType="@(_noteTarget?.Category)" ImageOwnerId="@(_noteTarget?.TargetId)"
+                                  DraftKey="@NoteDraftKey" />
+                </div>
+            }
+            else if (_tab == ActivityTab)
+            {
+                <label class="zeig" for="einsatz-titel">Titel</label>
+                <input class="feld" id="einsatz-titel" autocomplete="off" maxlength="200" placeholder="z. B. Bankraub Bloc13"
+                       @bind="_activityTitle" @bind:event="oninput" />
+                <label class="zeig" for="einsatz-wann">Wann</label>
+                <WhenInput Id="einsatz-wann" Clock="true" @bind-Value="_activityWhen" />
+                <div class="felder">
+                    <SuggestInput Label="Art des Einsatzes, wenn bekannt" Suggestions="_kinds" @bind-Value="_activityKind" />
+                    <QuickRecordPicker Allowed="QuickCapture.ActivityTargets" @bind-Value="_activityOrg"
+                                       Label="Fraktion oder Gruppe (optional)" Placeholder="Suchen"
+                                       HelperText="Verknüpft den Einsatz als Beteiligte; bei einer Fraktion zählt er für Score und Aktualität." />
+                    <MentionInput @ref="_activityInput" @bind-Text="_activityText" Lines="2" Placeholder="@ActivityPlaceholder"
+                                  DraftKey="schnellerfassung:einsatz" />
+                </div>
+                <SwitchRow Label="Läuft noch" Hint="@(_running ? "Danach öffnet sich das Einsatztagebuch." : "Er wird als abgeschlossen festgehalten.")" @bind-Value="_running" />
+            }
+            else
+            {
+                <label class="zeig" for="akte-art">Aktentyp</label>
+                <select class="feld" id="akte-art" @bind="_type">
+                    @foreach (var option in _types)
+                    {
+                        <option value="@option.Value">@option.Display</option>
+                    }
+                </select>
+                <label class="zeig" for="akte-name">@DesignationLabel</label>
+                <input class="feld" id="akte-name" autocomplete="off" @bind="_designation" @bind:event="oninput" />
+                <p class="muted small">Mehr braucht es nicht. Alle Details ergänzt du danach in der Akte.</p>
+            }
+        </div>
+    </ChildContent>
+    <More>
+        @if (_tab == ActivityTab)
         {
-            <button type="button" role="tab" id="@($"erfassen-{index}")" aria-selected="@(index == _tab ? "true" : "false")"
-                    aria-controls="erfassen-blatt" @onclick="@(() => TabChangedAsync(index))"><span data-name="@label">@label</span></button>
+            <button type="button" class="leise" @onclick="LongFormAsync">Ausführliches Formular</button>
         }
-    </div>
-    <div id="erfassen-blatt" role="tabpanel" aria-labelledby="@($"erfassen-{_tab}")">
-        @if (_tab == NoteTab)
-        {
-            <div class="felder">
-                <QuickRecordPicker Allowed="QuickCapture.CommentTargets" @bind-Value="_noteTarget"
-                                   Label="Akte" Placeholder="Akte suchen" Disabled="@NoteTargetLocked"
-                                   HelperText="@NoteTargetHelper" />
-                @* one draft per record: a pasted picture belongs to its record, and so does an unsaved note *@
-                <MentionInput @ref="_noteInput" @bind-Text="_noteText" Lines="4" Placeholder="@NotePlaceholder"
-                              Disabled="@(_noteTarget is null)" OnSubmit="NoteAsync"
-                              ImageOwnerType="@(_noteTarget?.Category)" ImageOwnerId="@(_noteTarget?.TargetId)"
-                              DraftKey="@NoteDraftKey" />
-            </div>
-        }
-        else if (_tab == ActivityTab)
-        {
-            <label class="zeig" for="einsatz-titel">Titel</label>
-            <input class="feld" id="einsatz-titel" autocomplete="off" maxlength="200" placeholder="z. B. Bankraub Bloc13"
-                   @bind="_activityTitle" @bind:event="oninput" />
-            <label class="zeig" for="einsatz-wann">Wann</label>
-            <WhenInput Id="einsatz-wann" Clock="true" @bind-Value="_activityWhen" />
-            <div class="felder">
-                <SuggestInput Label="Art des Einsatzes, wenn bekannt" Suggestions="_kinds" @bind-Value="_activityKind" />
-                <QuickRecordPicker Allowed="QuickCapture.ActivityTargets" @bind-Value="_activityOrg"
-                                   Label="Fraktion oder Gruppe (optional)" Placeholder="Suchen"
-                                   HelperText="Verknüpft den Einsatz als Beteiligte; bei einer Fraktion zählt er für Score und Aktualität." />
-                <MentionInput @ref="_activityInput" @bind-Text="_activityText" Lines="3" Placeholder="@ActivityPlaceholder"
-                              DraftKey="schnellerfassung:einsatz" />
-            </div>
-            <SwitchRow Label="Läuft noch" Hint="@(_running ? "Danach öffnet sich das Einsatztagebuch." : "Er wird als abgeschlossen festgehalten.")" @bind-Value="_running" />
-            <button type="button" class="leise" @onclick="LongFormAsync">Ausführlich mit Beteiligten, Legitimation und Beweismitteln</button>
-        }
-        else
-        {
-            <label class="zeig" for="akte-art">Aktentyp</label>
-            <select class="feld" id="akte-art" @bind="_type">
-                @foreach (var option in _types)
-                {
-                    <option value="@option.Value">@option.Display</option>
-                }
-            </select>
-            <label class="zeig" for="akte-name">@DesignationLabel</label>
-            <input class="feld" id="akte-name" autocomplete="off" @bind="_designation" @bind:event="oninput" />
-            <p class="muted small">Mehr braucht es nicht. Alle Details ergänzt du danach in der Akte.</p>
-        }
-    </div>
+    </More>
 </FormSheet>
 
 @code {
@@ -95,7 +102,7 @@
     private const int ActivityTab = 2;
 
     private const string NotePlaceholder = "Was ist festzuhalten? (Verlinken per @, Strg+Enter speichert)";
-    private const string ActivityPlaceholder = "Sachverhalt in ein paar Sätzen (optional, Verlinken per @)";
+    private const string ActivityPlaceholder = "Was ist passiert? Optional, @ verlinkt.";
 
     private int _tab;
     private bool _busy;
