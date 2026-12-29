@@ -954,24 +954,48 @@ function becken({ rein, raus, schichten = [], texte, current = -1 }) {
 
 /* ---------- limits ---------- */
 function glaeser({ glaeser: list, current = -1 }) {
-    const plan = (w, h) => fields(list.length, room(w, h)).map(c => {
-        const wide = Math.min(c.w * 0.5, (c.h - 60) * 0.62, 90);
-        return { ...c, half: wide / 2, high: Math.min(wide * 1.45, c.h - (h < 420 ? 34 : 66)) };
-    });
+    const n = list.length;
+    const most = n === 1 ? 340 : n === 2 ? 210 : n <= 4 ? 170 : 120;
+    const plan = (w, h) => {
+        const box = room(w, h);
+        const over = box.low ? 34 : n === 1 ? 84 : 66;
+        const wide = Math.min(...fields(n, box).map(c => Math.min(c.w * (n === 1 ? 0.62 : 0.6), (c.h - over) / 1.4)), most);
+        const high = wide * 1.4;
+        // mouth seen from above
+        const lip = Math.max(3, wide * 0.07);
+        return fields(n, box).map(c => {
+            const b = Math.min(c.b, (c.t + c.b + over + high) / 2) - lip * 0.6;
+            return { ...c, b, half: wide / 2, high: high - lip * 1.6, lip };
+        });
+    };
     return [{
         kind: 'statistik', current,
         punkte(w, h) {
             const out = [];
-            const each = Math.floor(5400 / list.length);
+            const each = Math.floor((n === 1 ? 6200 : 5600) / n);
             plan(w, h).forEach((c, k) => {
                 const [, used, limit] = list[k];
                 const light = lit(current, k, 0.8);
                 const share = limit > 0 ? used / limit : used > 0 ? 1.2 : 0;
                 const top = c.b - c.high;
-                thread(out, [[c.x - c.half, top], [c.x - c.half * 0.8, c.b], [c.x + c.half * 0.8, c.b], [c.x + c.half, top]], Math.min(320, Math.floor(each * 0.3)), 0.8, light);
-                for (let i = 0, count = Math.min(900, each * 0.62) * Math.min(1, share); i < count; i++) {
-                    const v = noise(k * 331 + i) * Math.min(1, share);
-                    out.push([c.x + (noise(k * 173 + i + 0.5) - 0.5) * 2 * (c.half * mix(0.8, 1, v) - 5), c.b - 4 - v * (c.high - 6), light * (0.45 + 0.4 * noise(i)), 1.8]);
+                const round = (y, half, from, to, count, shine) => {
+                    for (let i = 0; i < count; i++) {
+                        const a = from + (to - from) * i / count;
+                        out.push([c.x + Math.cos(a) * half, y + Math.sin(a) * c.lip * half / c.half, shine, 1.6]);
+                    }
+                };
+                const wall = Math.min(380, Math.floor(each * 0.12));
+                for (const s of [-1, 1]) thread(out, [[c.x + s * c.half, top], [c.x + s * c.half * 0.8, c.b]], wall, 0.5, light);
+                round(top, c.half, 0, TAU, wall, light);
+                round(c.b, c.half * 0.8, 0, Math.PI, wall >> 1, light);
+                const level = Math.min(1, share) * 0.94;
+                const inner = v => c.half * mix(0.8, 1, v) - 4;
+                if (share > 0) round(c.b - level * c.high, inner(level), 0, TAU, wall >> 1, light * 0.75);
+                for (let i = 0, count = Math.min(3600, each * 0.48) * Math.min(1, share); i < count; i++) {
+                    const [u, v] = [noise(k * 173 + i + 0.5) * 2 - 1, noise(k * 331 + i) * level];
+                    // round floor and surface
+                    const bow = Math.sqrt(1 - u * u) * c.lip * mix(1, -0.8, noise(k * 97 + i + 0.2) * v / Math.max(level, 0.01)) * 0.8;
+                    out.push([c.x + u * inner(v), c.b - v * c.high + bow, light * (0.45 + 0.4 * noise(i)), 1.8]);
                 }
                 if (share > 1) for (let i = 0; i < 160; i++) {
                     const u = noise(k * 7 + i);
@@ -980,8 +1004,8 @@ function glaeser({ glaeser: list, current = -1 }) {
             });
             return out;
         },
-        orte: (w, h) => plan(w, h).map(c => [c.x, c.b - c.high]),
-        treffer: (x, y, w, h) => within(plan(w, h), x, y),
+        orte: (w, h) => plan(w, h).map(c => [c.x, c.b - c.high - c.lip - (n === 1 ? 8 : 2)]),
+        treffer: (x, y, w, h) => plan(w, h).findIndex(c => Math.abs(x - c.x) < c.half + 8 && y > c.b - c.high - 56 && y < c.b + 14),
     }, 'glaeser', list.map(([text, used, limit]) => ({ side: 'o wert', value: limit > 0 ? `${Math.round(100 * used / limit)} %` : zahl(used), text }))];
 }
 

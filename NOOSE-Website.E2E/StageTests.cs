@@ -320,6 +320,57 @@ public sealed class StageTests(E2EFixture fixture)
         }
     }
 
+    [E2ETheory]
+    [InlineData("glaeser")]
+    [InlineData("speise")]
+    public async Task Every_glass_stands_whole_on_the_stage(string picture)
+    {
+        var page = await OpenAsync();
+        try
+        {
+            var cut = await page.EvaluateAsync<string[]>("""
+                async picture => {
+                  const { BILDER } = await import('/nr/analyse-bilder.js');
+                  const { GELD } = await import('/nr/geld-bilder.js');
+                  const cut = [];
+                  for (const n of [1, 2, 4, 7]) for (const left of [-3, 0, 6, 14]) for (const [w, h] of [[390, 215], [458, 640], [557, 744], [944, 924]]) {
+                    const list = Array.from({ length: n }, (_, i) => ['Luchs', left, 10, i % 2]);
+                    const [shape] = { ...BILDER, ...GELD }[picture]({ glaeser: list, speisen: list, current: -1 });
+                    const dots = shape.punkte(w, h, 0.7);
+                    if (dots.length > 7200 || dots.some(([x, y]) => !(x > 4 && x < w - 4 && y > 4 && y < h - 2))) cut.push(`${n} mit ${left} auf ${w}x${h}`);
+                  }
+                  return cut;
+                }
+                """, picture);
+            Assert.Empty(cut);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task One_glass_alone_is_large()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            var wide = await page.EvaluateAsync<double>("""
+                async () => {
+                  const { BILDER } = await import('/nr/analyse-bilder.js');
+                  const xs = BILDER.glaeser({ glaeser: [['Budget', 5, 10]] })[0].punkte(557, 744).map(dot => dot[0]);
+                  return Math.max(...xs) - Math.min(...xs);
+                }
+                """);
+            Assert.InRange(wide, 220, 400);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task Leaving_a_photo_removes_it_from_the_canvas()
     {
