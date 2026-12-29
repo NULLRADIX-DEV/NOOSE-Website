@@ -141,7 +141,7 @@ public sealed class ReadAreaTool(
         foreach (var s in summaries)
         {
             sb.Append("• ").Append(KassenKontoDisplay.Name(s.Account)).Append(": ")
-                .Append(s.Balance.ToString("N0")).Append(" $ | Buchungen: ").Append(s.Count);
+                .Append('$').Append(s.Balance.ToString("N0")).Append(" | Buchungen: ").Append(s.Count);
             if (s.LastBookingAt is { } last)
             {
                 sb.Append(" | zuletzt ").Append(Fmt(last));

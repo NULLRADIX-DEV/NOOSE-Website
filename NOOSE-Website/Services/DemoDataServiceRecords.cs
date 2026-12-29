@@ -50,7 +50,7 @@ public partial class DemoDataService
             ["Ricardo Mendez", "Hector Rodriguez", "Pablo Cruz"], ["Los Santos Vagos", "Marabunta Grande"]),
         new(CaseLaundering, "Finanzermittlung", CaseStatus.Open, Classification.SecuredStateThreatening, true, 66,
             "Das Syndikat wäscht Geld über Filmproduktionen und zwei Nachtclubs. Kontobewegungen werden mit dem DoJ ausgewertet.",
-            "Belastbare Zahlungen über 2,4 Mio. $ nachgewiesen, Zugriff auf die Buchhaltung steht aus.",
+            "Belastbare Zahlungen über $2,4 Mio. nachgewiesen, Zugriff auf die Buchhaltung steht aus.",
             null, [(Kranich, true), (Eule, false), (Luchs, false)],
             ["Devin Weston", "Solomon Richards"], ["Vinewood Syndikat"]),
         new("Revierkonflikt Grove Street und Ballas", "Gefahrenabwehr", CaseStatus.Dormant, Classification.ReviewCase, false, 95,

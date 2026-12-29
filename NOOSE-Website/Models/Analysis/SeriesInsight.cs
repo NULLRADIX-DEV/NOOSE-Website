@@ -22,7 +22,7 @@ public static class SeriesInsight
         }
         var series = grid.Series.Select(s => new SceneSeries(s.Name, s.Values)).ToList();
         return Insight.Whole(key, name, sentence, Rows(grid, period, money),
-            current => AnalysisScenes.River(period.Labels, series, current, money ? "\u00a0$" : null)) with
+            current => AnalysisScenes.River(period.Labels, series, current, money ? "$" : null)) with
         {
             Wide = money,
             Preview = new PreviewView("Je breiter der Fluss, desto mehr geschah in dieser Zeit.", null, []),

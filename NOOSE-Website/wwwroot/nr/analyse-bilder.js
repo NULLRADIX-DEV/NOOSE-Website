@@ -270,7 +270,7 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
             const u = (x - box.l) / (box.r - box.l);
             if (u < 0 || u > 1 || Math.abs(y - middle - bend(u)) > half(u) + 26) return null;
             const i = Math.round(u * last);
-            return [x, middle + bend(u) - half(u), `${zahl(shown[i])}${einheit}`, stufen[i]];
+            return [x, middle + bend(u) - half(u), `${einheit}${zahl(shown[i])}`, stufen[i]];
         },
         treffer(x, y, w, h) {
             const { box, middle, bend, half } = plan(w, h);
@@ -280,9 +280,9 @@ function fluss({ stufen, reihen, current = -1, einheit = '' }) {
             if (u < 0 || u > 1 || v < 0 || v > 1 || !total) return -1;
             return reihen.findIndex(r => (v -= at(r[1], u) / total) <= 0);
         },
-    }, 'fluss', [{ side: 'o wert gross', value: `${zahl(shown[best])}${einheit}`, text: stufen[best] },
+    }, 'fluss', [{ side: 'o wert gross', value: `${einheit}${zahl(shown[best])}`, text: stufen[best] },
         { side: 'anfang', text: stufen[0] }, { side: 'schluss', text: stufen[last] },
-        named ? { side: 'u wert', value: `${zahl(least)}${einheit}`, text: stufen[dry] } : { side: 'still', text: '' }]];
+        named ? { side: 'u wert', value: `${einheit}${zahl(least)}`, text: stufen[dry] } : { side: 'still', text: '' }]];
 }
 
 /* ---------- hours ---------- */

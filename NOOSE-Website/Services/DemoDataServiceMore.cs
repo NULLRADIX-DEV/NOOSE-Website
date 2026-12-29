@@ -32,7 +32,7 @@ public partial class DemoDataService
                 "Mendez koordiniert laut Chatverlauf die Anlieferung der Waffen. In seiner Wohnung werden Lieferlisten vermutet.", "Erlassen, befristet auf 14 Tage."),
             ("Beschlagnahme Konten Briefkastenfirma Del Perro", WarrantType.Seizure, WarrantStatus.Signed, "Devin Weston", CaseLaundering,
                 ["§ 129"], 25, 30, "Kranich",
-                "Über die Firma liefen nachweislich 2,4 Mio. $ aus dem Umfeld des Syndikats. Ohne Sicherung droht der Abzug der Gelder.", "Erlassen."),
+                "Über die Firma liefen nachweislich $2,4 Mio. aus dem Umfeld des Syndikats. Ohne Sicherung droht der Abzug der Gelder.", "Erlassen."),
             ("Haftbefehl Vinnie Moretti", WarrantType.Arrest, WarrantStatus.Signed, "Vinnie Moretti", null,
                 ["§ 250"], 60, 90, "Habicht",
                 "Dringend tatverdächtig des schweren Raubes auf die Fleeca-Bank an der Route 68, flüchtig.", "Erlassen, Fahndung läuft."),
