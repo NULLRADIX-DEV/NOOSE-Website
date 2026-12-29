@@ -45,7 +45,7 @@ public static class OverviewTopics
 
     public static bool Long(string name) => name.Length > NameLimit;
 
-    /// <summary>True when a word or time stamp in front of a line does not fit the usual column.</summary>
+    /// <summary>True when a word or time stamp before a line overflows the usual column.</summary>
     public static bool Wide(IEnumerable<string?> sides)
         => sides.Any(side => side?.Split(' ', '-').Any(word => word.Length > SideLimit) == true
             || side?.Contains(':') == true && side.Length > StampLimit);
