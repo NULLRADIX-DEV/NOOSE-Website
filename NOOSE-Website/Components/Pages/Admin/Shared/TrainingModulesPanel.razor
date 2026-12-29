@@ -87,7 +87,7 @@
 
     private Task PickAsync(TrainingModule module) => _mayManage ? EditAsync(module) : DocumentsAsync(module);
 
-    private Task SaveDaysAsync() => RunAsync(() => ProbationService.SetDaysAsync(_probationDays, User), $"Probezeit auf {_probationDays} Tage gesetzt.");
+    private Task SaveDaysAsync() => RunAsync(() => ProbationService.SetDaysAsync(_probationDays, User), $"Probezeit auf {(_probationDays == 1 ? "einen Tag" : $"{_probationDays} Tage")} gesetzt.");
 
     private async Task DocumentsAsync(TrainingModule module)
     {

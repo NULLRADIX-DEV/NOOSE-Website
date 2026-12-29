@@ -40,7 +40,7 @@ public static class AlarmWording
     public static string Countdown(TimeSpan left)
         => left <= TimeSpan.Zero ? "Noch 0:00"
             // pings span days
-            : left.TotalHours >= 24 ? $"Noch {(int)left.TotalDays} Tage {left.Hours} Std."
+            : left.TotalHours >= 24 ? $"Noch {(int)left.TotalDays} {(left.TotalDays < 2 ? "Tag" : "Tage")} {left.Hours} Std."
             : left.TotalMinutes >= 120 ? $"Noch {(int)left.TotalHours}:{left.Minutes:00} Std."
             : $"Noch {(int)left.TotalMinutes}:{left.Seconds:00}";
 

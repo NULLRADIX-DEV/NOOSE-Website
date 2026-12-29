@@ -56,6 +56,7 @@ public sealed class AlarmListRulesTests
     [InlineData(754, "Noch 12 Minuten", "Noch 12:34")]
     [InlineData(11100, "Noch 3 Stunden", "Noch 3:05 Std.")]
     [InlineData(273600, "Noch 3 Tage", "Noch 3 Tage 4 Std.")]
+    [InlineData(93600, "Noch 26 Stunden", "Noch 1 Tag 2 Std.")]
     public void The_time_left_is_said_in_words_and_counted(int seconds, string words, string count)
     {
         var left = TimeSpan.FromSeconds(seconds);

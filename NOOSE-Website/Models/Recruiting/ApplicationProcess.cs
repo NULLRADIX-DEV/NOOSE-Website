@@ -90,7 +90,7 @@ public static class ApplicationProcess
         var questions = row.DrawCount is { } drawn
             ? $"{drawn} zufällig aus {row.QuestionCount}"
             : Count(row.QuestionCount, "Frage", "Fragen");
-        var time = test.TimeLimitMinutes is { } minutes ? $"{minutes} Minuten" : "Ohne Zeitlimit";
+        var time = test.TimeLimitMinutes is { } minutes ? Count(minutes, "Minute", "Minuten") : "Ohne Zeitlimit";
         var pass = test.PassPercent is { } percent ? $"bestanden ab {percent} %" : "ohne Bestehensgrenze";
         var more = string.Join(" ", new[]
         {
@@ -217,7 +217,7 @@ public static class ApplicationProcess
         var locked = TestLockRules.Labels(TestLockRules.Parse(test.BlockedPages));
         return
         [
-            new("Zeit", test.TimeLimitMinutes is { } minutes ? $"{minutes} Minuten" : "Unbegrenzt"),
+            new("Zeit", test.TimeLimitMinutes is { } minutes ? Count(minutes, "Minute", "Minuten") : "Unbegrenzt"),
             new("Bestanden ab", test.PassPercent is { } percent ? $"{percent} %" : "Ohne Grenze"),
             new("Verwendung", TestUsageDisplay.Name(test.Usage)),
             new("Gesperrt im Test", TestUsageDisplay.ForAgents(test.Usage) ? (locked.Count == 0 ? "Nichts" : string.Join(", ", locked)) : null),

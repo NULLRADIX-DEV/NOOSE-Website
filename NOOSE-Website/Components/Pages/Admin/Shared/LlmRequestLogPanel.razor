@@ -35,7 +35,7 @@
 
     private string Words => _readsEveryText ? "In Fragen und Antworten suchen" : "In deinen eigenen Anfragen suchen";
 
-    private string Sentence => $"{_page.TotalCount:N0} Anfragen, {_page.TotalQuotaTokens:N0} Token"
+    private string Sentence => $"{_page.TotalCount:N0} {(_page.TotalCount == 1 ? "Anfrage" : "Anfragen")}, {_page.TotalQuotaTokens:N0} Token"
         + (_maySeeCost ? $", {_page.TotalCostUsd:0.0000} $ echte Kosten" : string.Empty)
         + (_page.Capped ? $". Du siehst die neuesten {_page.Rows.Count:N0}." : ".");
 

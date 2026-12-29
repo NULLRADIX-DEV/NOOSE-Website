@@ -55,8 +55,8 @@
         </button>
         <span class="muted">
             @(Evaluation.OpenCount > 0
-                ? $"Noch {Evaluation.OpenCount} von {Evaluation.Items.Count} Fragen offen."
-                : $"Alle Fragen bewertet: {Evaluation.TotalPoints} von {Evaluation.MaxPoints} Punkten.")
+                ? $"Noch {Evaluation.OpenCount} von {Evaluation.Items.Count} {(Evaluation.Items.Count == 1 ? "Frage" : "Fragen")} offen."
+                : $"Alle Fragen bewertet: {Evaluation.TotalPoints} von {Evaluation.MaxPoints} {(Evaluation.MaxPoints == 1 ? "Punkt" : "Punkten")}.")
         </span>
     </div>
 }

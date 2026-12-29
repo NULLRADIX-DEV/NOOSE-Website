@@ -3,7 +3,7 @@
 @inject ILogger<PublicModulesPanel> Log
 
 <SettingsFrame Of="this" Slug="oeffentliche-module" Heading="Was ist öffentlich?" Help="About" Scene="@SettingsScenes.Desk([], Rows.Select(r => !_killSwitchActive && r.Input.IsEnabled).ToList())"
-               Lead="@(_killSwitchActive ? "Gerade nichts, der Not-Aus ist gedrückt." : $"{_rows.Count(r => r.Input.IsEnabled)} von {_rows.Count} Modulen sind an.")">
+               Lead="@(_killSwitchActive ? "Gerade nichts, der Not-Aus ist gedrückt." : $"{_rows.Count(r => r.Input.IsEnabled)} von {_rows.Count} Modulen {(_rows.Count(r => r.Input.IsEnabled) == 1 ? "ist" : "sind")} an.")">
     <SwitchRow Label="Not-Aus" Hint="Schaltet alles auf einmal ab, die einzelnen Schalter bleiben stehen. Wirkt sofort." Value="_killSwitchActive" ValueChanged="KillSwitchChangedAsync" Disabled="@(!_mayEdit || Busy)" />
     <SettingsTopics Topics="Groups" Changed="k => _group = k" Context="topic">
         <SettingsRows TItem="PublicModuleRow" Items="Rows" Key="r => r.Input.Key" Drawn="false" OnPick="EditAsync" Tools="Tools"

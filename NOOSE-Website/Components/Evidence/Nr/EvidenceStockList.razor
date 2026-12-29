@@ -68,7 +68,7 @@ else
         }
         return rows.Count == 0
             ? ("Noch keine Gegenstände", "Erfasse den ersten Eintrag. Neue Gegenstände legt er selbst an.")
-            : ("Kammer ist leer", $"Alle {rows.Count} Gegenstände stehen auf Bestand 0. Unter „Auch leere“ siehst du sie.");
+            : ("Kammer ist leer", $"{(rows.Count == 1 ? "Der einzige Gegenstand steht" : $"Alle {rows.Count} Gegenstände stehen")} auf Bestand 0. Unter „Auch leere“ siehst du {(rows.Count == 1 ? "ihn" : "sie")}.");
     }
 
     public IReadOnlyList<ListPreset> Orders => EvidenceStock.Orders;

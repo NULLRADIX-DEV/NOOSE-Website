@@ -63,7 +63,7 @@ public static class TestGradingWords
     /// <summary>What is left, in one sentence.</summary>
     public static string Left(TestEvaluation evaluation) => evaluation.OpenCount switch
     {
-        0 => $"Alles ist bewertet, {evaluation.TotalPoints} von {evaluation.MaxPoints} Punkten.",
+        0 => $"Alles ist bewertet, {evaluation.TotalPoints} von {evaluation.MaxPoints} {(evaluation.MaxPoints == 1 ? "Punkt" : "Punkten")}.",
         1 => "Eine Antwort braucht noch deine Punkte.",
         var open => $"{NumberWords.Start(NumberWords.Of(open))} Antworten brauchen noch deine Punkte.",
     };

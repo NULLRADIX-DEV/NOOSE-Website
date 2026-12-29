@@ -38,7 +38,7 @@
             @* click starts clock *@
             <section class="testfeld">
                 <h2>Bereit zum Start</h2>
-                <FactGrid Facts="@([new FactView("Bearbeitungszeit", $"{limit} Minuten")])" />
+                <FactGrid Facts="@([new FactView("Bearbeitungszeit", $"{limit} {(limit == 1 ? "Minute" : "Minuten")}")])" />
                 <p class="lead">Die Uhr startet, sobald Sie auf „Test jetzt starten“ klicken, und läuft dann durchgehend weiter, auch wenn Sie das Fenster schließen. Bei Ablauf wird automatisch abgegeben, was Sie bis dahin eingetragen haben.</p>
                 <div class="taten">
                     <button type="button" class="knopf" disabled="@_busy" @onclick="StartAsync">Test jetzt starten</button>

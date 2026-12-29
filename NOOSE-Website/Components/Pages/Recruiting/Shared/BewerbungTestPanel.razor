@@ -30,7 +30,7 @@ else
                 <option value="">Bitte wählen</option>
                 @foreach (var t in Assignable)
                 {
-                    <option value="@t.Id">@t.Title@(t.TimeLimitMinutes is int m ? $", {m} Minuten" : "")</option>
+                    <option value="@t.Id">@t.Title@(t.TimeLimitMinutes is int m ? $", {m} {(m == 1 ? "Minute" : "Minuten")}" : "")</option>
                 }
             </select>
             <div class="taten">

@@ -97,7 +97,7 @@ public static class StaffEntries
                     AgentTestState.Laeuft => "Läuft",
                     _ => r.IsOverdue(nowUtc) ? "Überfällig" : "Offen",
                 },
-                Words($"zugewiesen am {Local(r.AssignedAt)}", r.State == AgentTestState.Korrigiert ? $"{r.Points} von {r.MaxPoints} Punkten, {r.Percent} %" : null),
+                Words($"zugewiesen am {Local(r.AssignedAt)}", r.State == AgentTestState.Korrigiert ? $"{r.Points} von {r.MaxPoints} {(r.MaxPoints == 1 ? "Punkt" : "Punkten")}, {r.Percent} %" : null),
                 Href: $"/tests/korrektur/{r.AssignmentId}", Urgent: r.Passed is false || (r.State == AgentTestState.Offen && r.IsOverdue(nowUtc)),
                 Scene: r.Percent is { } percent ? Scenes.Scenes.Ring(percent, [], -1, $"{percent} %") : Scenes.Scenes.Figure("stift")))
             .ToList();

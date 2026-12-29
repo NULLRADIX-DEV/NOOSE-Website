@@ -173,7 +173,7 @@ public static class RecordInsights
         }
         var parts = segments.Skip(1).Select(s => $"{NumberWords.Digits(s.Count)} {s.Designation.ToLower(NumberWords.German)}").ToList();
         return Counted("leben", "Lebensstatus",
-            $"Von {NumberWords.Digits(total)} Personen sind {NumberWords.Digits(segments[0].Count)} {segments[0].Designation.ToLower(NumberWords.German)}, {NumberWords.Join(parts)}.",
+            $"Von {NumberWords.Counted(total, "Person", "Personen")} {(segments[0].Count == 1 ? "ist" : "sind")} {NumberWords.Digits(segments[0].Count)} {segments[0].Designation.ToLower(NumberWords.German)}, {NumberWords.Join(parts)}.",
             segments.Select(s => s.Designation).ToList(), segments.Select(s => s.Count).ToList());
     }
 

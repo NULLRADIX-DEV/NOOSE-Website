@@ -64,11 +64,11 @@
         var parts = new List<string>();
         if (result.ClearedItems > 0)
         {
-            parts.Add($"{result.ClearedItems} Gegenstände entnommen ({result.ClearedPieces} Stück)");
+            parts.Add($"{result.ClearedItems} {(result.ClearedItems == 1 ? "Gegenstand" : "Gegenstände")} entnommen ({result.ClearedPieces} Stück)");
         }
         if (result.CorrectedItems > 0)
         {
-            parts.Add($"{result.CorrectedItems} negative Bestände korrigiert (+{result.CorrectedPieces} Stück)");
+            parts.Add($"{result.CorrectedItems} {(result.CorrectedItems == 1 ? "negativer Bestand" : "negative Bestände")} korrigiert (+{result.CorrectedPieces} Stück)");
         }
         if (result.SkippedItems > 0)
         {
