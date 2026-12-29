@@ -245,13 +245,15 @@ public class ThreatScoreService(
 
     private static string Counted(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
+    private static string Ago(int days) => days switch { 0 => "heute", 1 => "vor einem Tag", _ => $"vor {days} Tagen" };
+
     private static IReadOnlyList<string> S1Driver(ThreatScoreInput e, int docCount, DateTime nowUtc)
     {
         var t = new List<string>();
         if (e.Activities.Count > 0)
         {
             var days = (int)Math.Max(0, (nowUtc - e.Activities.Max(a => a.Timestamp)).TotalDays);
-            t.Add($"{Counted(e.Activities.Count, "Aktivität", "Aktivitäten")} und Einsätze, jüngste vor {days} Tagen");
+            t.Add($"{Counted(e.Activities.Count, "Aktivität", "Aktivitäten")} und Einsätze, jüngste {Ago(days)}");
         }
         if (docCount > 0)
         {
@@ -267,11 +269,11 @@ public class ThreatScoreService(
     private static IReadOnlyList<string> S2Driver(ThreatScoreInput e, double size)
     {
         var t = new List<string> { $"~{size:0} Mitglieder" };
-        if (e.RanksCount > 0) { t.Add($"{e.RanksCount} Ränge"); }
+        if (e.RanksCount > 0) { t.Add(Counted(e.RanksCount, "Rang", "Ränge")); }
         if (e.HasActiveLead) { t.Add("Leitung erfasst"); }
         if (e.HasEstate) { t.Add("Anwesen erfasst"); }
-        if (e.DistinctWeaponsCount > 0) { t.Add($"{e.DistinctWeaponsCount} Waffenarten"); }
-        if (e.DrugRoutesCount > 0 || e.InventoryCount > 0) { t.Add($"{e.DrugRoutesCount} Routen / {e.InventoryCount} Lager"); }
+        if (e.DistinctWeaponsCount > 0) { t.Add(Counted(e.DistinctWeaponsCount, "Waffenart", "Waffenarten")); }
+        if (e.DrugRoutesCount > 0 || e.InventoryCount > 0) { t.Add($"{Counted(e.DrugRoutesCount, "Route", "Routen")}, {e.InventoryCount} Lager"); }
         return t;
     }
 
@@ -297,7 +299,7 @@ public class ThreatScoreService(
             return new[] { "keine Maßnahmen erfasst" };
         }
         var days = (int)Math.Max(0, (nowUtc - e.Docs.Max(d => d.Timestamp)).TotalDays);
-        return new[] { $"{Counted(e.Docs.Count, "Maßnahme", "Maßnahmen")}, jüngste vor {days} Tagen" };
+        return new[] { $"{Counted(e.Docs.Count, "Maßnahme", "Maßnahmen")}, jüngste {Ago(days)}" };
     }
 
     private static IReadOnlyList<string> P2DriverPerson(PersonThreatScoreInput e, LifeStatus effective)
