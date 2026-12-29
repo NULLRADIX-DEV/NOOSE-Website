@@ -13,8 +13,8 @@ else if (_rows.Count == 0)
 }
 else
 {
-    var entries = AbductionRules.CompromisedEntries(_rows);
-    <EntryList Items="entries" Tools="@(User.MayWrite() ? Tools : null)" />
+    var entries = AbductionRules.CompromisedEntries(_rows).Select(e => e with { More = null }).ToList();
+    <EntryList Items="entries" Tools="@(User.MayWrite() ? Tools : null)" Below="Note" />
 }
 
 @if (User.MayWrite())
@@ -64,6 +64,9 @@ else
 
     private Task<IEnumerable<QuickHit>> Search(string value, CancellationToken token)
         => AbductionSearch.FindAsync(SearchService, _agents, value, User, token);
+
+    private RenderFragment? Note(int index)
+        => _rows[index].Note is { } note && !string.IsNullOrWhiteSpace(note) ? @<p class="muted umbruch">@note</p> : null;
 
     private RenderFragment<int> Tools => index => __builder =>
     {

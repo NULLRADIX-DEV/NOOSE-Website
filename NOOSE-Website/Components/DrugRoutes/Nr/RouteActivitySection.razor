@@ -87,7 +87,7 @@
         </table>
 
         <h2 class="klein">Protokoll</h2>
-        <EntryList Items="Shown" Tools="Tools" />
+        <EntryList Items="Shown" Tools="Tools" Below="Note" />
         @if (_rows.Count > _shown)
         {
             <p class="weiter"><button class="leise" type="button" @onclick="More">Weitere anzeigen (@(_rows.Count - _shown))</button></p>
@@ -141,7 +141,10 @@
     private IEnumerable<int> BusyDays
         => Enumerable.Range(0, _activity.Busy.Rows.Count).Where(d => _activity.Busy.Cells[d].Any(c => c > 0));
 
-    private List<EntryView> Shown => RouteEntries.Sightings(_rows, _shown);
+    private List<EntryView> Shown => RouteEntries.Sightings(_rows, _shown).Select(e => e with { More = null }).ToList();
+
+    private RenderFragment? Note(int index)
+        => _rows[index].Note is { } note && !string.IsNullOrWhiteSpace(note) ? @<p class="muted umbruch">@note</p> : null;
 
     protected override async Task OnInitializedAsync()
     {

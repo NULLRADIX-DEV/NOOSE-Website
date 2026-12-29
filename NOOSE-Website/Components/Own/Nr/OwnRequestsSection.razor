@@ -2,7 +2,7 @@
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schild")">
     <p class="kern">@Sentence</p>
-    <EntryList Items="_entries" />
+    <EntryList Items="_entries" Below="Note" />
 </SectionPage>
 
 @code {
@@ -13,6 +13,10 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     private IReadOnlyList<EntryView> _entries = [];
+    private IReadOnlyList<string?> _notes = [];
+
+    private RenderFragment? Note(int index)
+        => _notes[index] is { } note ? @<p class="muted umbruch">@note</p> : null;
 
     private string Sentence
     {
@@ -26,8 +30,8 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var notes = await MentionWords.ReadAsync(Mentions, Requests.Select(r => r.DecisionNote).ToList(), ViewerScope.From(User));
-        _entries = Requests.Select((r, i) => new EntryView(r.TargetDesignation, RequestStatusDisplay.Name(r.Status), $"gestellt am {MonthWords.Local(r.CreatedAt):dd.MM.yyyy}", notes[i],
+        _notes = await MentionWords.LinesAsync(Mentions, Requests.Select(r => r.DecisionNote).ToList(), ViewerScope.From(User));
+        _entries = Requests.Select((r, i) => new EntryView(r.TargetDesignation, RequestStatusDisplay.Name(r.Status), $"gestellt am {MonthWords.Local(r.CreatedAt):dd.MM.yyyy}",
             Urgent: r.Status == RequestStatus.Rejected, Scene: Scenes.Figure(r.Status switch { RequestStatus.Approved => "haken", RequestStatus.Rejected => "schloss", _ => "schild" }))).ToList();
     }
 }

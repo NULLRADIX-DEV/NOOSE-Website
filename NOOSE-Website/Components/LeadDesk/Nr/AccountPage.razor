@@ -21,7 +21,7 @@ else
         <p class="kern">@AccountWords.Sentence(account)</p>
         @if (AccountWords.Ended(account, _reason) is { Length: > 0 } ended)
         {
-            <p class="lead">@ended</p>
+            <p class="lead umbruch">@ended</p>
         }
         <FactGrid Facts="AccountRows.Facts(account, _realNames, AccountWords.Clearances(Held))" />
         <h2 class="klein">Was das Konto darf</h2>
@@ -125,7 +125,7 @@ else
         if (stored != _reasonOf)
         {
             _reasonOf = stored;
-            _reason = (await MentionWords.ReadAsync(Mentions, [stored], ViewerScope.From(User)))[0];
+            _reason = (await MentionWords.LinesAsync(Mentions, [stored], ViewerScope.From(User)))[0];
         }
     }
 

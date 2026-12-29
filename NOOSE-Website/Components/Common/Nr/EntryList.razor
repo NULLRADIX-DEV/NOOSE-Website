@@ -4,7 +4,7 @@
         @for (var i = 0; i < Items.Count; i++)
         {
             var item = Items[i];
-            <Entry Item="item" Index="@(From + i)" OnPick="@(OnPick.HasDelegate ? EventCallback.Factory.Create(this, () => OnPick.InvokeAsync(item)) : default)" Tools="@(Tools?.Invoke(i))" />
+            <Entry Item="item" Index="@(From + i)" OnPick="@(OnPick.HasDelegate ? EventCallback.Factory.Create(this, () => OnPick.InvokeAsync(item)) : default)" Tools="@(Tools?.Invoke(i))" Below="@(Below?.Invoke(i))" />
         }
     </ul>
 }
@@ -24,6 +24,9 @@ else if (!string.IsNullOrWhiteSpace(Empty))
 
     /// <summary>A menu per entry, by its place in <see cref="Items"/>.</summary>
     [Parameter] public RenderFragment<int>? Tools { get; set; }
+
+    /// <summary>Text under an entry, by its place in <see cref="Items"/>.</summary>
+    [Parameter] public Func<int, RenderFragment?>? Below { get; set; }
 
     /// <summary>Click on an entry that leads nowhere.</summary>
     [Parameter] public EventCallback<EntryView> OnPick { get; set; }
