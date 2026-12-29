@@ -3540,14 +3540,6 @@ details.noose-erklaerung > summary:focus-visible {
    record-rail-leiste-knopf  RecordSectionRail sets it: the bar's full-width activator button
    record-rail-leiste-titel  RecordSectionRail sets it: section name in that button, cut with an ellipsis
    record-rail-leiste-aktiv  RecordSectionRail sets it: the current section in the switch menu
-   noose-steckbrief          identity card paper on a record detail page; compact below 960px (pattern: IdentityCard)
-   noose-steckbrief-kopf     wrapper "d-flex flex-column gap-3" around picture and name: side by side below 960px
-   noose-steckbrief-bild     wrapper of the photo or avatar: 64px below 960px
-   noose-steckbrief-name     name block beside the picture: may shrink and wrap
-   noose-steckbrief-kennzeichen  MudStack of status badges: one wrapping row below 960px
-   noose-steckbrief-rest     wrapper "d-flex flex-column gap-3" of the card's remaining lines (marker only)
-   noose-steckbrief-zu       added to that wrapper while folded: hidden below 960px; a C# bool toggles it from a
-                             "Details" button that carries noose-nur-schmal
    noose-formleiste          FormActions row (FormActions sets it): pinned to the bottom of the screen below 960px
    noose-dialog-lang         MudDialog Class of a long form dialog: full screen below 600px (every dialog: screen wide)
    noose-filterleiste        flex row of search and filters, or Class of a MudDataGrid/MudTable: wraps below 960px
