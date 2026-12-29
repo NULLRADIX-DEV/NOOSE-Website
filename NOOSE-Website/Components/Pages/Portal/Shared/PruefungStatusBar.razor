@@ -80,7 +80,7 @@
             }
             var minutes = (int)Math.Ceiling(Remaining.TotalMinutes);
             var mark = Marken.FirstOrDefault(m => minutes <= m);
-            return mark == 0 ? string.Empty : $"Restzeit {mark} Minuten.";
+            return mark == 0 ? string.Empty : mark == 1 ? "Restzeit 1 Minute." : $"Restzeit {mark} Minuten.";
         }
     }
 

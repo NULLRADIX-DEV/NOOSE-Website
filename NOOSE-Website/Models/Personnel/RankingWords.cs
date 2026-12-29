@@ -37,12 +37,12 @@ public static class RankingWords
         InsightRow Line(LeaderboardEntry entry, string? place)
         {
             var count = chosen.Of(entry);
-            var work = Figures.Skip(1).Where(f => f.Of(entry) > 0).Select(f => $"{NumberWords.Digits(f.Of(entry))} {f.Label}").ToList();
+            var work = Figures.Skip(1).Where(f => f.Of(entry) > 0).Select(f => Counted(f.Key, f.Label, f.Of(entry))).ToList();
             var preview = new PreviewView($"{(place is null ? "Außer Wertung" : $"Platz {place}")} mit {NumberWords.Digits(entry.Points)} {(entry.Points == 1 ? "Punkt" : "Punkten")}, davon {NumberWords.Digits(entry.TextPoints)} für Texte.",
                 null, StaffWords.Honours(plaques.GetValueOrDefault(entry.AgentId)) is { } honours ? [("Ehrenzeichen", honours)] : [],
                 work.Count == 0 ? null : $"{NumberWords.Join(work)}.");
             return new InsightRow(NumberWords.Digits(entry.Points), place is null ? StaffWords.Name(entry.Codename) : $"{place}. {StaffWords.Name(entry.Codename)}",
-                $"{NumberWords.Digits(count)} {chosen.Label}", StaffPages.File(entry.AgentId), preview);
+                Counted(chosen.Key, chosen.Label, count), StaffPages.File(entry.AgentId), preview);
         }
 
         var places = board.Ranked.ToDictionary(e => e.AgentId, e => e.Position.ToString(NumberWords.German), StringComparer.Ordinal);
@@ -58,6 +58,22 @@ public static class RankingWords
             board.OutOfCompetition, e => Line(e, null), (page, current, _) => StaffScenes.Race(Runners(page), most, current));
         return new InsightView("Wer liegt vorn?", [race, beside]);
     }
+
+    /// <summary>A number with its noun, singular for one.</summary>
+    public static string Counted(string key, string label, int count) => count != 1 ? $"{NumberWords.Digits(count)} {label}" : key switch
+    {
+        "texte" => "1 Punkt für Texte",
+        "akten" => "1 Akte",
+        "berichte" => "1 Bericht",
+        "einsaetze" => "1 Einsatz",
+        "doks" => "1 Dokument",
+        "verknuepfungen" => "1 Verknüpfung",
+        "einstufungen" => "1 Einstufung",
+        "beobachtungen" => "1 Beobachtung",
+        "geloest" => "1 gelöster Fall",
+        "fotos" => "1 Foto",
+        _ => $"1 {label}",
+    };
 
     private static IReadOnlyList<(string Name, int Points)> Runners(IReadOnlyList<LeaderboardEntry> entries)
         => entries.Select(e => (StaffWords.Name(e.Codename), e.Points)).ToList();

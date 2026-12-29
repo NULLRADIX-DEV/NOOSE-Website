@@ -49,7 +49,7 @@ public static class CounterIntelRuleDisplay
         }
         if (definition.ExcludedActorIds.Count > 0)
         {
-            parts.Add($"ohne {definition.ExcludedActorIds.Count} Agenten");
+            parts.Add(definition.ExcludedActorIds.Count == 1 ? "ohne einen Agenten" : $"ohne {definition.ExcludedActorIds.Count} Agenten");
         }
         foreach (var (flag, label) in new (bool?, string)[]
         {

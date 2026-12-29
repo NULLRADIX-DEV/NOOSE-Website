@@ -1,5 +1,6 @@
 @page "/ermittlungen/import"
 @* open to partners with the right to open investigations; the create path of the service decides *@
+@using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Services.Investigations
 @inject IInvestigationService Investigations
 @inject ILawService LawService
@@ -270,13 +271,13 @@ else
     {
         var entries = new List<EntryView>
         {
-            new("Tatvorwurf", $"{d.Charges.Count} Einträge, {_matchedLaws} im Gesetzbuch gefunden"),
+            new("Tatvorwurf", $"{NumberWords.Counted(d.Charges.Count, "Eintrag", "Einträge")}, {_matchedLaws} im Gesetzbuch gefunden"),
             new("Tathergang", d.NarrativeHtml is null ? "Fehlt" : "Übernommen", More: RecordEntries.Plain(d.NarrativeHtml)),
-            new("Zeugen & Beschuldigte", $"{d.People.Count} Einträge"),
-            new("Beweismittel", $"{d.Evidence.Count} Einträge"),
-            new("Vernehmungen", $"{d.Interrogations.Count} Einträge, {d.Interrogations.Sum(v => v.Entries.Count)} Fragen"),
-            new("To-Do", $"{d.Tasks.Count} Einträge, {d.Tasks.Count(t => t.Done)} erledigt"),
-            new("Notizen", $"{d.Notes.Count} Einträge"),
+            new("Zeugen & Beschuldigte", NumberWords.Counted(d.People.Count, "Eintrag", "Einträge")),
+            new("Beweismittel", NumberWords.Counted(d.Evidence.Count, "Eintrag", "Einträge")),
+            new("Vernehmungen", $"{NumberWords.Counted(d.Interrogations.Count, "Eintrag", "Einträge")}, {NumberWords.Counted(d.Interrogations.Sum(v => v.Entries.Count), "Frage", "Fragen")}"),
+            new("To-Do", $"{NumberWords.Counted(d.Tasks.Count, "Eintrag", "Einträge")}, {d.Tasks.Count(t => t.Done)} erledigt"),
+            new("Notizen", NumberWords.Counted(d.Notes.Count, "Eintrag", "Einträge")),
         };
         return entries;
     }
@@ -294,7 +295,7 @@ else
 
     private static List<EntryView> Interrogations(InvestigationImportDraft d)
         => d.Interrogations.Select(v => new EntryView(v.Name, v.HeldAt is { } at ? InvestigationEntries.Moment(at) : null,
-                $"{v.Role}, {v.Entries.Count} Fragen", InvestigationEntries.Text(v.Summary)))
+                $"{v.Role}, {NumberWords.Counted(v.Entries.Count, "Frage", "Fragen")}", InvestigationEntries.Text(v.Summary)))
             .ToList();
 
     private static List<EntryView> Tasks(InvestigationImportDraft d)

@@ -395,7 +395,7 @@ else
 
         var ok = everyoneMissing
             ? await ConfirmDialog.ShowAsync(DialogService, "Wirklich alle als fehlend erfassen?",
-                $"Es wurde niemand als anwesend oder abgemeldet erfasst. Alle {_rows.Count} Agenten werden "
+                $"Es wurde niemand als anwesend oder abgemeldet erfasst. {(_rows.Count == 1 ? "Ein Agent wird" : $"Alle {_rows.Count} Agenten werden")} "
                 + "dauerhaft als unentschuldigt fehlend gespeichert und fließen so in die Auffälligkeiten ein.",
                 "Alle als fehlend erfassen")
             : await ConfirmDialog.ShowAsync(DialogService, "Anwesenheit abschließen?",

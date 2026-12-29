@@ -1,4 +1,5 @@
 @inherits SettingsSection
+@using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.Public
 @inject IPublicKpiService Kpi
 @inject ILogger<PublicKpiPanel> Log
@@ -44,7 +45,7 @@
 
     private string Sentence => _report is not { } r ? "Für diesen Zeitraum liegen keine Zahlen vor."
         : r.Tips.Received == 0 ? "Kein Hinweis in diesem Zeitraum."
-        : $"{r.Tips.Received:N0} Hinweise, {r.Tips.Captures:N0} davon führten zur Ergreifung.";
+        : $"{NumberWords.Counted(r.Tips.Received, "Hinweis", "Hinweise")}, {r.Tips.Captures:N0} davon {(r.Tips.Captures == 1 ? "führte" : "führten")} zur Ergreifung.";
 
     private static IEnumerable<(string Label, string Value, string? Hint)> Lines(string topic, PublicKpiReport report)
     {
@@ -64,7 +65,7 @@
                 yield return ("Noch ohne Antwort", report.Tickets.Waiting.ToString("N0"), report.Tickets.OldestWaitingMinutes is { } oldest ? $"Das älteste seit {Duration(oldest)}." : null);
                 break;
             case "aufrufe" when report.Views is { } views:
-                yield return ("Aufrufe gesamt", views.Total.ToString("N0"), $"{views.Notices} Ausschreibungen, die im Zeitraum veröffentlicht wurden.");
+                yield return ("Aufrufe gesamt", views.Total.ToString("N0"), $"{NumberWords.Counted(views.Notices, "Ausschreibung", "Ausschreibungen")} im Zeitraum veröffentlicht.");
                 yield return ("Üblich je Ausschreibung", views.Median.ToString("N0"), null);
                 yield return ("Höchstens", views.P90.ToString("N0"), "Für 9 von 10 Ausschreibungen.");
                 break;
@@ -115,5 +116,5 @@
         => minutes is not { } value ? "Noch keine"
             : value >= 1440 ? $"{value / 1440.0:0.0} Tagen"
             : value >= 60 ? $"{value / 60.0:0.0} Stunden"
-            : $"{value} Minuten";
+            : NumberWords.Counted(value, "Minute", "Minuten");
 }

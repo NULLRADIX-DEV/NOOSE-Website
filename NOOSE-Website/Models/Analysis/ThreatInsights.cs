@@ -84,7 +84,7 @@ public static class ThreatInsights
             $"{top.Name} {(top.Delta < 0 ? "fiel" : "stieg")} in 30 Tagen um {NumberWords.Count(Math.Abs(top.Delta), "einen Punkt", "Punkte")}, so stark wie sonst niemand.",
             movers,
             m => new InsightRow(NumberWords.Signed(m.Delta), m.Name, m.Classified ? Restricted : Kind(m.EntityType), m.Href,
-                new PreviewView($"Von {m.FromScore} auf {m.ToScore} Punkte.", m.Classified ? Restricted : null,
+                new PreviewView($"Von {m.FromScore} auf {m.ToScore} {(m.ToScore == 1 ? "Punkt" : "Punkte")}.", m.Classified ? Restricted : null,
                     [("Art", Kind(m.EntityType)), ("Vor 30 Tagen", $"{m.FromScore}"), ("Heute", $"{m.ToScore}")])),
             (page, current, from) => AnalysisScenes.Comets(page.Select(m => (m.Name, m.FromScore, m.ToScore)).ToList(), current, from));
     }
@@ -111,7 +111,7 @@ public static class ThreatInsights
                 new PreviewView(string.Join(", ", l.Past.AsEnumerable().Reverse().Select(p => $"{p.Month.ToString("MMM yy", NumberWords.German)}: {p.Score}")),
                     l.Entry.Classified ? Restricted : null, [("Platz", $"{i + 1}"), ("Stufe", HazardLevelLogic.Name(HazardLevelLogic.From(l.Entry.Score)))]));
         }).ToList();
-        return Insight.Whole("spitze", "Spitze", $"{last.Entries[0].Name} führt die Fraktionen mit {NumberWords.Digits(last.Entries[0].Score)} Punkten an.",
+        return Insight.Whole("spitze", "Spitze", $"{last.Entries[0].Name} führt die Fraktionen mit {NumberWords.Counted(last.Entries[0].Score, "Punkt", "Punkten")} an.",
             rows, current => DashboardScenes.History(traces, current));
     }
 

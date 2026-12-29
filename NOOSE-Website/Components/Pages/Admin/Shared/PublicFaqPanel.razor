@@ -81,12 +81,14 @@
 
     private int At(PublicFaqRubrikRow rubrik) => _view.Rubriken.ToList().FindIndex(r => r.Id == rubrik.Id);
 
+    private static string Shown(int questions) => questions == 1 ? "1 Frage ist" : $"{questions} Fragen sind";
+
     private string Sentence => !_view.ModuleIsOn
         ? "Gerade sieht sie niemand: Das Modul „Häufige Fragen“ ist aus."
         : !_view.PageIsPublished
             ? "Gerade sieht sie niemand: Die Seite „faq“ mit Überschrift und Einleitung ist nicht veröffentlicht."
             : _view.Rubriken.Count == 0 ? "Noch kein Abschnitt. Fang mit einer Gruppe wie „Hinweise und Meldungen“ an."
-            : $"{_view.Rubriken.Where(r => r.IsVisible).Sum(r => r.Entries.Count(e => e.IsVisible))} Fragen sind öffentlich. Speichern wirkt sofort.";
+            : $"{Shown(_view.Rubriken.Where(r => r.IsVisible).Sum(r => r.Entries.Count(e => e.IsVisible)))} öffentlich. Speichern wirkt sofort.";
 
     private static string RubrikNote(PublicFaqRubrikRow rubrik) => string.Join(" ", new[]
     {

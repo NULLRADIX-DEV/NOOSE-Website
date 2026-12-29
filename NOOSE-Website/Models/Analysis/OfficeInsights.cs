@@ -206,13 +206,13 @@ public static class OfficeInsights
         }
         var parts = new List<string>
         {
-            $"{NumberWords.Digits(f.Count)} Messungen",
+            NumberWords.Counted(f.Count, "Messung", "Messungen"),
             $"erste Reaktion nach {Ms(f.AvgFirstMs)}",
             $"{f.AvgQueries.ToString("0.#", NumberWords.German)} Abfragen in {Ms(f.AvgDbMs)}",
         };
         if (row.Compare is { } c && Ms(c.MedianMs) is { } before)
         {
-            parts.Add($"im anderen Build {before} bei {NumberWords.Digits(c.Count)} Messungen");
+            parts.Add($"im anderen Build {before} bei {NumberWords.Counted(c.Count, "Messung", "Messungen")}");
         }
         return new PreviewView($"{string.Join(", ", parts)}.", f.Count < FewSamples ? "Wenige Messungen, schwankt noch" : null,
             [.. Fact("Meist", Ms(f.MedianMs)), .. Fact("90 % unter", Ms(f.P90Ms)), .. Fact("Änderung", Change(f.MedianMs, row.Compare?.MedianMs))]);

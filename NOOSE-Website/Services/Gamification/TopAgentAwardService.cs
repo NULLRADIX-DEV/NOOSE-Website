@@ -225,7 +225,7 @@ public sealed class TopAgentAwardService(
                 AgentId = ranked[i].AgentId,
                 Kind = AgentNoteKind.Commendation,
                 EntryDate = localNow,
-                Text = $"<p>Bester Agent {period.NotePhrase} — Platz {i + 1} ({ranked[i].Points} Punkte).</p>",
+                Text = $"<p>Bester Agent {period.NotePhrase} — Platz {i + 1} ({ranked[i].Points} {(ranked[i].Points == 1 ? "Punkt" : "Punkte")}).</p>",
                 AuthorName = author,
             });
             added = true;

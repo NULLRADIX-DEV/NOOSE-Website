@@ -126,7 +126,7 @@ public static class ReportInsights
             return Insight.Nothing(key, name, "Noch gab es keine bewerteten Akten.");
         }
         var ranked = entries.Select((e, i) => (Entry: e, Rank: i + 1)).ToList();
-        return Insight.Paged(key, name, $"Ganz oben stand {entries[0].Name} mit {NumberWords.Digits(entries[0].Score)} Punkten.", ranked,
+        return Insight.Paged(key, name, $"Ganz oben stand {entries[0].Name} mit {NumberWords.Counted(entries[0].Score, "Punkt", "Punkten")}.", ranked,
             r => new InsightRow(NumberWords.Digits(r.Entry.Score), r.Entry.Name, HazardLevelLogic.Name(r.Entry.Level), Scene.LocalAddress(r.Entry.Href),
                 new PreviewView(null, null, [("Platz", NumberWords.Digits(r.Rank)), ("Aktenzeichen", r.Entry.CaseNumber), ("Stufe", HazardLevelLogic.Name(r.Entry.Level))])),
             (page, current, from) =>

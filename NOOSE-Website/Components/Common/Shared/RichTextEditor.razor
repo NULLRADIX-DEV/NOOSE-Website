@@ -1,4 +1,5 @@
 @* Reusable Quill WYSIWYG editor; read final HTML via GetHtmlAsync. All JS interop is guarded so a JS error never kills the circuit. *@
+@using NOOSE_Website.Models.Analysis
 @using System.Security.Claims
 @using System.Text.RegularExpressions
 @using NOOSE_Website.Authorization
@@ -40,7 +41,7 @@
 @if (!Compact && _ready)
 {
     <div class="schreibstand noose-rte-stand">
-        <span>@($"{_wordCount:N0} Wörter, {_charCount:N0} Zeichen")</span>
+        <span>@($"{NumberWords.Counted(_wordCount, "Wort", "Wörter")}, {_charCount:N0} Zeichen")</span>
         @if (_draftSavedAt is { } savedAt)
         {
             <span>@($"Entwurf gesichert {savedAt:HH:mm}")</span>

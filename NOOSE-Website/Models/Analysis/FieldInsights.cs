@@ -127,8 +127,8 @@ public static class FieldInsights
             Preview = new PreviewView("Je breiter die Straße, desto mehr Leute. Je schneller sie fließt, desto öfter gesehen.", null,
             [
                 ("Sichtungen", NumberWords.Digits(data.Total.Sightings)),
-                ("Im Schnitt", $"{DrugRouteActivityCalculator.Average(data.Total)} Personen"),
-                ("Höchstens", $"{DrugRouteActivityCalculator.Peak(data.Total)} Personen"),
+                ("Im Schnitt", People(DrugRouteActivityCalculator.Average(data.Total))),
+                ("Höchstens", People(DrugRouteActivityCalculator.Peak(data.Total))),
             ]),
             Note = $"{NumberWords.Start(NumberWords.Count(data.Total.Sightings, "eine Sichtung", "Sichtungen"))} auf {NumberWords.Count(routes.Count, "einer Route", "Routen")}.",
             Way = way,
@@ -159,12 +159,14 @@ public static class FieldInsights
     private static PreviewView Preview(DrugRouteComparisonRow route)
         => new(string.IsNullOrWhiteSpace(route.Substance) ? null : $"Ware: {route.Substance}", null, Facts(route));
 
+    private static string People(string figure) => figure == "1" ? "1 Person" : $"{figure} Personen";
+
     private static List<(string, string)> Facts(DrugRouteComparisonRow route)
     {
         var facts = new List<(string, string)>
         {
             ("Sichtungen", NumberWords.Digits(route.Figures.Sightings)),
-            ("Höchstens", $"{DrugRouteActivityCalculator.Peak(route.Figures)} Personen"),
+            ("Höchstens", People(DrugRouteActivityCalculator.Peak(route.Figures))),
         };
         if (route.Figures.LastAt is not null)
         {
@@ -175,5 +177,5 @@ public static class FieldInsights
 
     private static RowView View(DrugRouteComparisonRow route)
         => new(route.RouteId, Address(route), route.Designation, route.Substance, NumberWords.Count(route.Figures.Sightings, "eine Sichtung", "Sichtungen"), null,
-            $"{DrugRouteActivityCalculator.Average(route.Figures)} Personen", false, null, AnalysisScenes.Roads([(route.Designation, route.Figures.Average, route.Figures.Sightings)], 0), Preview(route));
+            People(DrugRouteActivityCalculator.Average(route.Figures)), false, null, AnalysisScenes.Roads([(route.Designation, route.Figures.Average, route.Figures.Sightings)], 0), Preview(route));
 }

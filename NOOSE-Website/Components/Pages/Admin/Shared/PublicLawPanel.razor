@@ -3,7 +3,7 @@
 @inject IPublicLawService Laws
 
 <SettingsFrame Of="this" Slug="recht" Heading="Welche Gesetze sieht jeder?" Scene="@SettingsScenes.Desk(_books.Select(b => (double)b.Count(r => r.IsPublic) / b.Count()).ToList(), [])"
-               Lead="@($"{_rows.Count(r => r.IsPublic)} von {_rows.Count} Paragrafen stehen öffentlich, solange das Modul „Recht“ an ist. Ein Schalter wirkt sofort.")">
+               Lead="@($"{_rows.Count(r => r.IsPublic)} von {_rows.Count} Paragrafen {(_rows.Count(r => r.IsPublic) == 1 ? "steht" : "stehen")} öffentlich, solange das Modul „Recht“ an ist. Ein Schalter wirkt sofort.")">
     <div class="suche">
         <label class="visually-hidden" for="ge-suche">Paragraf suchen</label>
         <input class="feld" id="ge-suche" type="search" autocomplete="off" placeholder="Paragraf oder Titel" @bind="_text" @bind:event="oninput" />

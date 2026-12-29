@@ -46,7 +46,7 @@
     {
         Item.Category,
         TestGradingWords.StateWord(Item),
-        $"{Item.AwardedPoints} von {Item.Points} Punkten",
+        $"{Item.AwardedPoints} von {(Item.Points == 1 ? "1 Punkt" : $"{Item.Points} Punkten")}",
         Item.ManualPoints is not null ? "von Hand bewertet" : null,
     }.Where(x => !string.IsNullOrWhiteSpace(x)));
 }

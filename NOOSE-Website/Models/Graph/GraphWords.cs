@@ -60,7 +60,7 @@ public static class GraphWords
         {
             ("Verbindungen", NumberWords.Digits(node.Degree)),
             ("Vermittlung", node.IsKeyFigure ? NumberWords.Share(node.Betweenness, 1) : null),
-            ("Bedrohung", node.ThreatScore is { } score ? $"{HazardLevelLogic.Name(HazardLevelLogic.From(score))}, {NumberWords.Digits(score)} Punkte" : null),
+            ("Bedrohung", node.ThreatScore is { } score ? $"{HazardLevelLogic.Name(HazardLevelLogic.From(score))}, {NumberWords.Counted(score, "Punkt", "Punkte")}" : null),
             ("Einstufung", node.ClassificationLevel > 0 ? ClassificationDisplay.Name((Classification)node.ClassificationLevel) : null),
             ("Angelegt", node.CreatedAt is { } created ? MonthWords.Moment(created)[..10] : null),
         }.Where(f => f.Value is not null).Select(f => (f.Name, f.Value!)).Take(3).ToList();

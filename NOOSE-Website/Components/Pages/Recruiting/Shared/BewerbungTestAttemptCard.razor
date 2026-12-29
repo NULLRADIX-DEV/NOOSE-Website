@@ -126,17 +126,17 @@ else if (_eval is not null)
                 return "Bearbeitungszeit: unbegrenzt.";
             }
             var extra = Assignment.ExtraMinutes > 0 ? $" Verlängert um {Assignment.ExtraMinutes} Min." : "";
-            return $"Bearbeitungszeit: {minutes} Minuten. Die Uhr startet, sobald der Bewerber den Test startet.{extra}";
+            return $"Bearbeitungszeit: {(minutes == 1 ? "1 Minute" : $"{minutes} Minuten")}. Die Uhr startet, sobald der Bewerber den Test startet.{extra}";
         }
     }
 
     /// <summary>"ca." on purpose: the panel reloads on a broadcast, not on a ticker.</summary>
     private string Restzeittext => TestAttemptLogic.RemainingMinutes(Assignment.DeadlineAt, DateTime.UtcNow) is { } left
-        ? $", Restzeit etwa {left} Minuten"
+        ? $", Restzeit etwa {(left == 1 ? "1 Minute" : $"{left} Minuten")}"
         : Assignment.DeadlineAt is null ? " (ohne Bearbeitungszeit)" : string.Empty;
 
     private string Zusatztext => Assignment is { ExtraMinutes: > 0 }
-        ? $", verlängert um {Assignment.ExtraMinutes} Minuten"
+        ? $", verlängert um {(Assignment.ExtraMinutes == 1 ? "1 Minute" : $"{Assignment.ExtraMinutes} Minuten")}"
         : string.Empty;
 
     private async Task RunAsync(Func<Task> action)

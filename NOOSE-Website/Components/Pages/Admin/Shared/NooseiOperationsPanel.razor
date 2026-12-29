@@ -21,7 +21,7 @@
         {
             <dl class="zeilen">
                 <div><dt>Aktiv</dt><dd>@(O.Enabled ? "Ja" : "Nein")</dd></div>
-                <div><dt>Darf Akten lesen</dt><dd>@(O.ToolsEnabled ? $"Ja, höchstens {O.MaxToolRounds} Runden" : "Nein")</dd></div>
+                <div><dt>Darf Akten lesen</dt><dd>@(O.ToolsEnabled ? $"Ja, höchstens {(O.MaxToolRounds == 1 ? "1 Runde" : $"{O.MaxToolRounds} Runden")}" : "Nein")</dd></div>
                 <div><dt>Kurzbriefe zu Eingestuftem nach außen</dt><dd>@(O.AllowClassifiedEgress ? "Erlaubt, im Rahmen der eigenen Sicht" : "Gesperrt")</dd></div>
                 <div><dt>Strukturierte Ausgaben</dt><dd>@O.StructuredOutput</dd></div>
                 <div><dt>Zeit je Versuch</dt><dd>@O.AttemptTimeoutSeconds s</dd></div>

@@ -134,14 +134,16 @@
         _ => [],
     };
 
+    private static string Random(int drawn) => drawn == 1 ? "Jeder Versuch bekommt 1 zufällige Frage." : $"Jeder Versuch bekommt {drawn} zufällige Fragen.";
+
     private string Summary
     {
         get
         {
             var rules = Inputs();
             return rules.Count == 0
-                ? $"Jeder Versuch bekommt alle {Questions.Count} Fragen."
-                : $"Jeder Versuch bekommt {ApplicationProcess.Drawn(rules.Select(r => new DrawRuleSpec(r.Category, r.Count)).ToList(), Questions)} zufällige Fragen.";
+                ? Questions.Count == 1 ? "Jeder Versuch bekommt die eine Frage." : $"Jeder Versuch bekommt alle {Questions.Count} Fragen."
+                : Random(ApplicationProcess.Drawn(rules.Select(r => new DrawRuleSpec(r.Category, r.Count)).ToList(), Questions));
         }
     }
 

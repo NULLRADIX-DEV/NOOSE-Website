@@ -189,7 +189,7 @@
         if (test.StartedAt is null)
         {
             return test.TimeLimitMinutes is { } limit
-                ? $"Bearbeitungszeit: {limit} Minuten. Die Zeit läuft erst, wenn Sie den Test starten."
+                ? $"Bearbeitungszeit: {(limit == 1 ? "1 Minute" : $"{limit} Minuten")}. Die Zeit läuft erst, wenn Sie den Test starten."
                 : string.Empty;
         }
         return TestAttemptLogic.RemainingMinutes(test.DeadlineAt, DateTime.UtcNow) switch

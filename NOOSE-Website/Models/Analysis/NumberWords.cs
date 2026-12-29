@@ -12,6 +12,9 @@ public static class NumberWords
     /// <summary>With thousands separators.</summary>
     public static string Digits(double n) => n.ToString("#,##0.##", German);
 
+    /// <summary>The figure with its noun, singular for one.</summary>
+    public static string Counted(long n, string one, string many) => $"{Digits(n)} {(n == 1 ? one : many)}";
+
     /// <summary>"elf" up to twelve, digits beyond.</summary>
     public static string Of(int n) => n >= 0 && n < Small.Length ? Small[n] : Digits(n);
 

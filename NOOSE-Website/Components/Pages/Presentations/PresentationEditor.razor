@@ -1,6 +1,7 @@
 @page "/praesentationen/neu"
 @page "/praesentationen/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Components.Duty.Nr
 @using NOOSE_Website.Models.Organisations
 @inject IPresentationService Presentations
@@ -461,8 +462,8 @@ else
             if (await SlidesImportDialog.ShowRefreshAsync(DialogService, _user, file) is { } changed)
             {
                 Snackbar.Add(
-                    $"Aktualisiert: {changed.Pages} Seiten" + (changed.Added > 0 ? $", {changed.Added} neue Folien" : "")
-                        + (changed.Removed > 0 ? $", {changed.Removed} Folien entfernt" : "") + ".",
+                    $"Aktualisiert: {NumberWords.Counted(changed.Pages, "Seite", "Seiten")}" + (changed.Added > 0 ? $", {NumberWords.Counted(changed.Added, "neue Folie", "neue Folien")}" : "")
+                        + (changed.Removed > 0 ? $", {NumberWords.Counted(changed.Removed, "Folie", "Folien")} entfernt" : "") + ".",
                     Severity.Success);
             }
             return _selected?.Id;
@@ -471,7 +472,7 @@ else
     private async Task RemoveImportAsync(PresentationFileItem file)
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Import entfernen?",
-            $"„{file.Title}“ wird mit allen {file.SlideCount} Folien daraus aus der Präsentation entfernt.");
+            $"„{file.Title}“ wird mit {(file.SlideCount == 1 ? "der einen Folie" : $"allen {file.SlideCount} Folien")} daraus aus der Präsentation entfernt.");
         if (ok)
         {
             await RunAsync(async () =>
