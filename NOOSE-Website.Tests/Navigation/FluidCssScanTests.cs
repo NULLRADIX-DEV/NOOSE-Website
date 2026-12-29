@@ -155,18 +155,17 @@ public class FluidCssScanTests
         => Rules(selector).Single(r => r.Selector == selector).Body;
 
     [Fact]
-    public void Dialog_and_dropdown_follow_the_level_while_bell_snackbar_and_palette_are_fixed()
+    public void Dialog_and_dropdown_follow_the_level_while_snackbar_and_palette_are_fixed()
     {
         Assert.Contains("var(--noose-fluss-dialog) var(--noose-feder)", Body(".mud-dialog:not(.noose-nachbild)"));
 
         var dropdown = Rules(".mud-popover.mud-popover-open:not(").Single(r => r.Body.Contains("noose-menue-klappt", StringComparison.Ordinal));
         Assert.Contains("var(--noose-fluss-menue) var(--noose-feder)", dropdown.Body);
-        foreach (var excluded in new[] { ".noose-kopfmenue-popover", ".noose-glocke-popover", "[class*=\"mud-tooltip\"]", ".noose-nachbild" })
+        foreach (var excluded in new[] { ".noose-kopfmenue-popover", "[class*=\"mud-tooltip\"]", ".noose-nachbild" })
             Assert.Contains(excluded, dropdown.Selector);
 
         string[] fixedRules =
         [
-            Body(".mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild)"),
             Body(".mud-snackbar:not(.noose-nachbild)"),
             Body(".mud-dialog.noose-palette:not(.noose-nachbild)"),
         ];

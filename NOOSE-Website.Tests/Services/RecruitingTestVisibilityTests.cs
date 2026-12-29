@@ -57,13 +57,6 @@ public class RecruitingTestVisibilityTests
         Path.Combine("Layout", "ApplicantPortalLayout.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungssperreCard.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungMessagePanel.razor"),
-        // the bell renders the applicant's OWN notifications - a title and a link, keyed on their agent id, with
-        // no verdict among them. Declared rather than treated as inert, so it is scanned like everything else.
-        Path.Combine("Layout", "NotificationBell.razor"),
-        // the shells were unified: the applicant portal now renders the same header and tab bar as the public
-        // site, so both are scanned here rather than trusted
-        Path.Combine("Common", "Shared", "PublicHeader.razor"),
-        Path.Combine("Layout", "PublicNav.razor"),
         // the countdown bar of a running attempt: it renders the remaining time and the save state, both of
         // which are the applicant's own clock and their own input. Declared rather than inert, so it is
         // scanned like everything else on the surface.
@@ -92,7 +85,7 @@ public class RecruitingTestVisibilityTests
 
     /// <summary>Framework and inert tags that need no decision.</summary>
     private static readonly string[] InertTags =
-        ["PageTitle", "Face", "InputFile", "AntiforgeryToken", "ImageLightbox", "LegalFooter", "AuthorizeView", "Authorized", "NotAuthorized"];
+        ["PageTitle", "Face", "InputFile", "AntiforgeryToken", "ImageLightbox", "AuthorizeView", "Authorized", "NotAuthorized"];
 
     private static readonly Regex CodeRegex =
         new(@"\b(?:" + string.Join("|", CodeSymbols) + @")\b", RegexOptions.Compiled);

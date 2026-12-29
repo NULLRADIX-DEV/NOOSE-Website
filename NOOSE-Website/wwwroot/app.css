@@ -1431,19 +1431,6 @@ html, body {
     color: inherit;
 }
 
-/* text for screen readers only (a live region that must stay in the DOM) */
-.noose-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-
 @media (min-width: 960px) {
     /* screen-high, height from js/oberflaeche.js */
     .record-rail-shell {
@@ -3480,7 +3467,7 @@ details.noose-erklaerung > summary:focus-visible {
         backdrop-filter: blur(4px);
     }
 
-    .mud-popover.mud-popover-open:not(.noose-nachbild, .noose-kopfmenue-popover, .noose-glocke-popover, [class*="mud-tooltip"]) {
+    .mud-popover.mud-popover-open:not(.noose-nachbild, .noose-kopfmenue-popover, [class*="mud-tooltip"]) {
         animation: noose-menue-klappt var(--noose-fluss-menue) var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
         transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 0);
     }
@@ -3488,17 +3475,6 @@ details.noose-erklaerung > summary:focus-visible {
     @keyframes noose-menue-klappt {
         from { transform: scaleY(var(--noose-menue-start)); }
         to { transform: scaleY(1); }
-    }
-
-    .mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild) {
-        --noose-feder: var(--noose-feder-fest-mittel);
-        animation: noose-glocke-auf 220ms var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
-        transform-origin: 100% 0;
-    }
-
-    @keyframes noose-glocke-auf {
-        from { transform: scale(0.5); }
-        to { transform: scale(1); }
     }
 
     .mud-snackbar:not(.noose-nachbild) {

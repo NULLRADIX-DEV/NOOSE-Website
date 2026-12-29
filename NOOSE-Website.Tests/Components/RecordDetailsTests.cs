@@ -161,11 +161,10 @@ public sealed class RecordDetailsTests
             Source("Components/Pages/Operations/EmergencyAlarmDetail.razor"), StringComparison.Ordinal);
 
     [Fact]
-    public void An_unread_notice_says_so_in_both_bells()
+    public void An_unread_notice_says_so_in_the_bell()
     {
         var bell = Source("Components/Layout/NotificationBell.razor");
 
         Assert.Contains("class=\"visually-hidden\">Ungelesen </span>", bell, StringComparison.Ordinal);
-        Assert.Contains("class=\"noose-sr-only\">Ungelesen</span>", bell, StringComparison.Ordinal);
     }
 }

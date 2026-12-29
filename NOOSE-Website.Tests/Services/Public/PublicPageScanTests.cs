@@ -81,7 +81,6 @@ public partial class PublicPageScanTests
     [
         ["Layout", "PublicSiteLayout.razor"],
         ["Layout", "Shell", "PublicFrame.razor"],
-        ["Layout", "PublicNav.razor"],
         ["Common", "Shared", "PublicModuleGate.razor"],
     ];
 
