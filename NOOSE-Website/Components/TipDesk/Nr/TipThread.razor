@@ -115,7 +115,7 @@
     [Parameter]
     public string? CaseNumber { get; set; }
 
-    /// <summary>Fills the BUERGER token; null while the anonymity promise holds, and then the salutation falls back.</summary>
+    /// <summary>Fills the BUERGER token; null falls back.</summary>
     [Parameter]
     public string? CitizenName { get; set; }
 
@@ -128,7 +128,7 @@
     private TextDraft? _replyDraft;
     private RichTextEditor? _replyEditor;
 
-    // the internal note and the message to the tipster sit side by side: one draft each
+    // one draft each
     private string ComposerDraftKey => $"hinweis:{TipId}:{(IsInternal ? "notiz" : "nachricht")}";
     private long? _suggestCost;
     private LlmQuotaStatus? _suggestQuota;
@@ -144,8 +144,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // before the id guard: its own flag makes the load a one-shot anyway, and a reopened tip has to find
-        // its templates without the guard skipping them for the life of the component
+        // before id guard
         await LoadTemplatesAsync();
         if (_loadedId == TipId)
         {
@@ -158,13 +157,11 @@
 
     private async Task LoadTemplatesAsync()
     {
-        // tied to the composer that uses them, Closed included: a finished tip needs no template menu
         if (_templatesLoaded || IsInternal || !CanWrite || Closed)
         {
             return;
         }
         _templatesLoaded = true;
-        // both kinds land in one menu: asking back and turning down are the same field
         try
         {
             var follow = await Templates.GetActiveAsync(PublicTemplateKind.HinweisRueckfrage);
@@ -221,7 +218,7 @@
     private async Task SuggestAsync()
     {
         _busy = true;
-        // cleared first, so a refusal does not leave the previous run's quota standing as if current
+        // clear stale quota
         _suggestCost = null;
         _suggestQuota = null;
         try
@@ -265,7 +262,6 @@
                 await _replyEditor.MarkSavedAsync();
             }
             _draft = string.Empty;
-            // the cost line belongs to the draft that just left
             _suggestCost = null;
             _suggestQuota = null;
             await LoadAsync();
@@ -280,7 +276,7 @@
         }
     }
 
-    // author only, and never the citizen's own line: leadership may delete a foreign line, never restate it
+    // author only
     private bool CanEdit(TipMessageRow message)
         => CanWrite && message.Mine && !message.FromCitizen;
 
@@ -323,10 +319,6 @@
         }
     }
 
-    // the projection is the gate: TipDetail.CitizenName stays null while the anonymity promise holds, so a name
-    // here can only be one the leadership already resolved. Not conditional on the audience: this panel renders on
-    // the handler's page only (the citizen area draws its own thread), and the citizen-facing audience is exactly
-    // where the reported "Hinweisgeber" stood next to a name the desk already knew.
     private string Author(TipMessageRow message)
     {
         if (message.FromCitizen)
@@ -338,7 +330,7 @@
 
     private void OnModified(string tipId, string caseNumber, TipMessageAudience? audience)
     {
-        // a signal about the other thread is none of this panel's business; null concerns both
+        // other thread
         if (tipId != TipId || (audience is { } only && only != Audience))
         {
             return;
