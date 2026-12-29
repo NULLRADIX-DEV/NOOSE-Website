@@ -235,6 +235,26 @@ public sealed class SheetDialogTests
     }
 
     [Fact]
+    public async Task Taking_over_waits_for_the_tag_that_enter_creates()
+    {
+        await using var context = Context();
+        var tags = TagServices(context);
+        var created = new TaskCompletionSource<Tag>();
+        tags.CreateAsync(default!, default, default!, default).ReturnsForAnyArgs(created.Task);
+        var (page, reference) = await OpenTagsAsync(context);
+
+        page.WaitForAssertion(() => page.Find("#tag-neu"));
+        page.Find("#tag-neu").Input("Bankraub");
+        var entering = page.Find("#tag-neu").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        var takingOver = page.Find("form").SubmitAsync(new EventArgs());
+        await page.InvokeAsync(() => created.SetResult(new Tag { Id = "t1", Name = "Bankraub" }));
+        await Task.WhenAll(entering, takingOver);
+
+        await tags.Received(1).CreateAsync("Bankraub", null, Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        Assert.Equal("t1", Assert.Single(Assert.IsType<List<string>>((await reference.Result)!.Data)));
+    }
+
+    [Fact]
     public async Task A_tag_that_cannot_be_created_keeps_the_sheet()
     {
         await using var context = Context();

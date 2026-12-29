@@ -41,6 +41,7 @@
     private HashSet<string> _selected = new();
 
     private string _newName = string.Empty;
+    private Task<bool>? _creating;
 
     protected override async Task OnInitializedAsync()
     {
@@ -65,8 +66,11 @@
 
     private Task OnNameKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? CreateAsync() : Task.CompletedTask;
 
+    // never twice
+    private Task<bool> CreateAsync() => _creating is { IsCompleted: false } ? _creating : _creating = CreateTypedAsync();
+
     // false: stays open
-    private async Task<bool> CreateAsync()
+    private async Task<bool> CreateTypedAsync()
     {
         if (string.IsNullOrWhiteSpace(_newName))
         {
