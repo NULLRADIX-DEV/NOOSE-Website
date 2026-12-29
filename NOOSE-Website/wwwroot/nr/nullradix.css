@@ -1685,8 +1685,14 @@ html:has(.nr) .mud-picker-popover-paper .mud-day.mud-current { color: var(--near
 html:has(.nr) .mud-picker-popover-paper .mud-day.mud-selected { background: var(--near); color: var(--void); font-weight: 700; }
 :where(.nr) .uhrfeld { min-width: 0; }
 :where(.nr) .uhrfeld > .feld { margin: 0; font-variant-numeric: tabular-nums; cursor: pointer; }
+/* a day and its time stand on one line: same height, same place of the name */
+html:has(.nr) .mud-input.mud-input-outlined > input.mud-input-root-outlined { box-sizing: border-box; height: 3rem; padding-block: 0; padding-inline-start: 1rem; }
+:where(.nr) .uhrfeld:has(> label) { margin: 8px 0 4px; }
+:where(.nr) .uhrfeld > label { line-height: 1.5; }
 :where(.nr) .reihe > .uhrfeld { flex: 0 1 9rem; }
-:where(.nr) .reihe.wann { align-items: flex-end; }
+:where(.nr) .reihe:has(> .uhrfeld) { align-items: flex-end; }
+:where(.nr) .reihe:has(> .uhrfeld) :is(.uhrfeld, .mud-picker, .mud-input-control) { margin: 0; }
+:where(.nr) .reihe:has(> .uhrfeld) > :is(.mud-picker, :has(.mud-picker)) { flex: 1 1 12rem; min-width: 0; }
 /* the arrow of a searching field is the one of every other list */
 html:has(.nr) .mud-autocomplete .mud-input-adornment svg { display: none; }
 html:has(.nr) .mud-autocomplete .mud-input-adornment :is(.mud-icon-button, .mud-icon-button-label) { background: none; }

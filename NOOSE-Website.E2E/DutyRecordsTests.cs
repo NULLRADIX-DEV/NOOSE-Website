@@ -317,6 +317,19 @@ public sealed class DutyRecordsTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#t-titel")).Not.ToBeFocusedAsync();
             await Assertions.Expect(page.Locator("#inhalt .paar input").First).ToHaveValueAsync("05.03.2027");
             await KeepAsync(page, "termin-neu");
+
+            // day and time on one line
+            var tops = await page.Locator("#inhalt .paar input").EvaluateAllAsync<double[]>("all => all.slice(0, 2).flatMap(e => { const r = e.getBoundingClientRect(); return [r.top, r.height]; })");
+            Assert.InRange(tops[0] - tops[2], -1, 1);
+            Assert.InRange(tops[1] - tops[3], -1, 1);
+
+            var time = page.Locator("#inhalt .paar input[data-uhrzeit]").First;
+            await time.ClickAsync();
+            await KeepAsync(page, "uhrzeit-offen");
+            await page.Locator(".uhrwahl button[data-teil='0'][data-wert='7']").ClickAsync();
+            await page.Locator(".uhrwahl button[data-teil='1'][data-wert='45']").ClickAsync();
+            await Assertions.Expect(time).ToHaveValueAsync("07:45");
+            await Assertions.Expect(page.Locator(".uhrwahl")).ToHaveCountAsync(0);
         }
         finally
         {
