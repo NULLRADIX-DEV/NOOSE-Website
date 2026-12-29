@@ -39,8 +39,11 @@ else
 </p>
 
 @code {
-    private const string WrittenUrl = "/portal";
-    private const string OralUrl = "/portal?art=muendlich";
+    private string WrittenUrl => $"/portal?stelle={Posting}";
+    private string OralUrl => $"{WrittenUrl}&art=muendlich";
+
+    /// <summary>Address segment of the job.</summary>
+    [Parameter, EditorRequired] public string Posting { get; set; } = "";
 
     /// <summary>Text of the button while there is only one kind.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = "";

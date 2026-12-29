@@ -14,6 +14,7 @@ public sealed class ApplicationProcessScanTests
     [InlineData("Pages/Recruiting/TestBuilder.razor")]
     [InlineData("Pages/Recruiting/BlindKorrektur.razor")]
     [InlineData("Pages/Recruiting/BewerbungVorlagenEditor.razor")]
+    [InlineData("Pages/Recruiting/StellenEditor.razor")]
     public void Every_page_stays_behind_the_staffing_policy(string page)
         => Assert.Contains("@attribute [Authorize(Policy = Policies.Staffing)]", Read(page), StringComparison.Ordinal);
 
@@ -21,7 +22,8 @@ public sealed class ApplicationProcessScanTests
     [InlineData("Pages/Recruiting/Shared/SperrenPanel.razor", "_mayWrite = _user.MayStaffingWrite();")]
     [InlineData("Pages/Recruiting/Shared/VorlagenPanel.razor", "_mayWrite = _user.MayStaffingWrite();")]
     [InlineData("Recruiting/Nr/ApplicationTestsSection.razor", "_mayWrite = _user.MayStaffingWrite();")]
-    [InlineData("Pages/Recruiting/Shared/AnforderungenPanel.razor", "_mayEdit = _user.MayWrite() && _user.IsHrbOrLeadership();")]
+    [InlineData("Pages/Recruiting/Shared/StellenPanel.razor", "_mayWrite = _user.MayStaffingWrite();")]
+    [InlineData("Pages/Recruiting/StellenEditor.razor", "_mayWrite = _user.MayStaffingWrite();")]
     [InlineData("Pages/Recruiting/Shared/BewertungskategorienPanel.razor", "_mayEdit = _user.MayStaffingWrite();")]
     [InlineData("Pages/Recruiting/Shared/AutomatikPanel.razor", "_mayEdit = _user.MayStaffingWrite();")]
     [InlineData("Pages/Recruiting/TestBuilder.razor", "_canWrite = _user.MayStaffingWrite();")]

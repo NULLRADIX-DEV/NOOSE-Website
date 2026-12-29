@@ -335,6 +335,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<Bewerbung> Bewerbungen => Set<Bewerbung>();
     public DbSet<BewerbungMessage> BewerbungMessages => Set<BewerbungMessage>();
     public DbSet<Bewertungsbogen> Bewertungsboegen => Set<Bewertungsbogen>();
+    public DbSet<JobPosting> JobPostings => Set<JobPosting>();
     public DbSet<BewerbungTest> BewerbungTests => Set<BewerbungTest>();
     public DbSet<BewerbungTestQuestion> BewerbungTestQuestions => Set<BewerbungTestQuestion>();
     public DbSet<BewerbungTestOption> BewerbungTestOptions => Set<BewerbungTestOption>();
@@ -2564,6 +2565,25 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(v => v.LinkedPersonId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Case>().WithMany()
                 .HasForeignKey(v => v.LinkedCaseId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(v => v.PostingTitle).HasMaxLength(120);
+            b.HasOne<JobPosting>().WithMany()
+                .HasForeignKey(v => v.PostingId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<JobPosting>(b =>
+        {
+            b.Property(p => p.Slug).HasMaxLength(64).IsRequired();
+            b.Property(p => p.Title).HasMaxLength(120).IsRequired();
+            b.Property(p => p.Summary).HasMaxLength(300);
+            b.Property(p => p.Unit).HasMaxLength(80);
+            b.Property(p => p.Location).HasMaxLength(80);
+            b.Property(p => p.Duration).HasMaxLength(80);
+            b.Property(p => p.Pay).HasMaxLength(80);
+            b.Property(p => p.Tasks).HasColumnType("longtext");
+            b.Property(p => p.Steps).HasColumnType("longtext");
+            b.Property(p => p.Offer).HasColumnType("longtext");
+            b.Property(p => p.RequirementsJson).HasColumnType("longtext");
+            b.HasIndex(p => p.Slug).IsUnique();
         });
 
         modelBuilder.Entity<Bewerbungssperre>(b =>

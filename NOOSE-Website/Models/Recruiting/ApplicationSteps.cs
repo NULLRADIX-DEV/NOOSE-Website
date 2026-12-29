@@ -33,6 +33,9 @@ public sealed record ApplicationStep(BewerbungKind Kind, BewerbungStatus Status,
     /// <summary>In the test step without any test.</summary>
     public bool NeedsTest { get; init; }
 
+    /// <summary>The applicant is an agent in service already.</summary>
+    public bool Internal { get; init; }
+
     /// <summary>A test is with the applicant and not handed in yet.</summary>
     public bool TestOut { get; init; }
 
@@ -42,6 +45,7 @@ public sealed record ApplicationStep(BewerbungKind Kind, BewerbungStatus Status,
             mine, ApplicationOverview.AnyToGrade(attempts, now), promoted)
         {
             NeedsTest = attempts is not { Count: > 0 },
+            Internal = application.IsInternal,
             TestOut = attempts?.Any(a => ApplicationOverview.TestStage(a, now) is ApplicationTestStage.NotStarted
                 or ApplicationTestStage.Running) == true,
         };
@@ -110,7 +114,7 @@ public static class ApplicationSteps
         {
             return ApplicationNext.Nothing;
         }
-        var promote = viewer.Leadership && !step.Promoted;
+        var promote = viewer.Leadership && !step.Promoted && !step.Internal;
         var beside = new List<ApplicationAction>();
         var more = new List<ApplicationAction>();
         ApplicationAction? main = null;
@@ -175,7 +179,8 @@ public static class ApplicationSteps
         BewerbungStatus.ImVorstellungsgespraech => step.Kind == BewerbungKind.Muendlich && step.SecurityPassed != true
             ? "Vor der Annahme noch die Sicherheitsüberprüfung starten."
             : "Nach dem Gespräch annehmen oder ablehnen.",
-        BewerbungStatus.Angenommen => step.Promoted ? "Ist jetzt Agent beim FIB."
+        BewerbungStatus.Angenommen => step.Internal ? "Angenommen. Den neuen Posten jetzt in der Personalakte eintragen."
+            : step.Promoted ? "Ist jetzt Agent beim FIB."
             : viewer is { Leadership: true, Write: true } ? "Angenommen. Jetzt zum Agent hochstufen."
             : "Angenommen. Die Führung stuft noch zum Agent hoch.",
         BewerbungStatus.Abgelehnt => "Die Bewerbung ist abgelehnt.",

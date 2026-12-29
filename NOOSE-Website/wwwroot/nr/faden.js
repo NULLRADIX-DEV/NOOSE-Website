@@ -27,6 +27,25 @@ function even(points, count = BODY) {
     return result;
 }
 
+// a step on the crossing of the loop could belong to either pass; it moves out of the loop, along its own pass
+function clearCrossing(line, nodes, room) {
+    const step = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]);
+    let [first, second, near] = [0, 0, Infinity];
+    for (let i = 0; i < line.length; i += 2) {
+        for (let k = i + 60; k < line.length; k += 2) {
+            const gap = Math.hypot(line[k][0] - line[i][0], line[k][1] - line[i][1]);
+            if (gap < near) [first, second, near] = [i, k, gap];
+        }
+    }
+    if (near > step * 3) return;
+    const away = room / step;
+    nodes.forEach((at, i) => {
+        const place = at * (line.length - 1);
+        if (Math.abs(place - first) < away) nodes[i] = (first - away) / (line.length - 1);
+        else if (Math.abs(place - second) < away) nodes[i] = (second + away) / (line.length - 1);
+    });
+}
+
 /* ---------- objects ---------- */
 
 // round corners
@@ -170,6 +189,7 @@ const scenes = {
         }
         const line = even(points);
         const nodes = Array.from({ length: steps }, (_, i) => steps === 1 ? 0.92 : forward ? mix(0.08, 0.95, i / (steps - 1)) : mix(0.92, 0.1, i / (steps - 1)));
+        clearCrossing(line, nodes, size * 0.12);
         const [x, y] = line[Math.round((nodes[Math.max(0, current)] ?? 0.92) * (BODY - 1))];
         return { line, nodes, done, current: Math.max(0, current), dot: [x, y], field: [x, y - size * 0.03, size * 0.24], color, pulse: true };
     },

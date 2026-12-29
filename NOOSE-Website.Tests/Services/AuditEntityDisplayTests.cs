@@ -205,7 +205,8 @@ public class AuditEntityDisplayTests
     {
         { EmergencyAlarmService.SettingAuditType, "Einsatzalarm-Dauer", "/einstellungen?tab=einsatzalarm" },
         { InactivityRadarService.AuditType, "Inaktivitäts-Schwellen", "/einstellungen?tab=inaktivitaet" },
-        { CareerRequirementsService.AuditType, "Bewerbungs-Anforderungen", "/bewerbungen?tab=anforderungen" },
+        { "CareerRequirements", "Bewerbungs-Anforderungen", "/bewerbungen?tab=stellen" },
+        { nameof(NOOSE_Website.Data.Entities.Recruiting.JobPosting), "Stellenausschreibung", "/bewerbungen?tab=stellen" },
         { LlmQuotaConfigService.AuditType, "KI-Kontingente", "/einstellungen?tab=ki-regeln" },
         { NooseiSettingsService.AuditType, "FIBI-Prompt-Zusatz", "/einstellungen?tab=ki-regeln" },
         { NooseiProviderService.AuditType, "KI-Anbieter", "/einstellungen?tab=ki-anbieter" },
@@ -248,7 +249,7 @@ public class AuditEntityDisplayTests
         { NooseiPrompts.AddendumKey, "/einstellungen?tab=ki-regeln" },
         { NooseiProviderService.SettingKey, "/einstellungen?tab=ki-anbieter" },
         { InventoryScanBudget.SettingKey, "/einstellungen?tab=ki-anbieter" },
-        { CareerRequirementsService.SettingKey, "/bewerbungen?tab=anforderungen" },
+        { "KarriereAnforderungen", "/bewerbungen?tab=stellen" },
         { RecruitingAutomationService.EnabledKey, "/bewerbungen?tab=automatik" },
         { RecruitingAutomationService.TemplateKey, "/bewerbungen?tab=automatik" },
     };

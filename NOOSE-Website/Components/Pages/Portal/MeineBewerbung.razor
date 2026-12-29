@@ -4,7 +4,7 @@
 @using NOOSE_Website.Models.Recruiting
 @inject IBewerbungService BewerbungService
 @inject ISourcesStorageService AttachmentStore
-@inject ICareerRequirementsService Requirements
+@inject IJobPostingService Postings
 @inject IRecruitingAutomationService Automation
 @inject IBewerbungssperreService SperreService
 @inject IDiscordMembershipCheck MembershipCheck
@@ -23,7 +23,8 @@
 else if (_ready)
 {
     <SectionPage Key="bewerbung" Name="Bewerbung" Heading="@(_oral ? "Ihre mündliche Bewerbung" : "Ihre Bewerbung")"
-                 Scene="@Scenes.Figure("schild")">
+                 Scene="JobPostingRows.Course(_posting.Steps)">
+        <p class="kern">@_posting.Title</p>
         @if (_oral)
         {
             <p class="lead">Sie bewerben sich mündlich: ohne Anschreiben und ohne Eignungstest. Nach dem Absenden laden wir Sie zu einem persönlichen Gespräch ein.</p>
@@ -45,47 +46,46 @@ else if (_ready)
             </div>
         }
 
-        @if (_requirements.Count > 0)
+        @if (_posting.Requirements.Count > 0)
         {
             <h2 class="klein">Das müssen Sie mitbringen</h2>
             <p class="lead">Sie müssen alle diese Anforderungen erfüllen.</p>
-            <ul class="punkte-liste">
-                @foreach (var item in _requirements)
-                {
-                    <li>
-                        @item.Text
-                        @foreach (var alternative in item.Alternatives)
-                        {
-                            <span class="oder">oder @alternative</span>
-                        }
-                    </li>
-                }
-            </ul>
+            <RequirementPoints Items="_posting.Requirements" />
         }
 
         <div class="meldung-form">
             <h2 class="klein">Wer sind Sie?</h2>
-            <div class="gruppe hoch">
-                <label for="grad">Akademischer Grad (freiwillig)</label>
-                <input class="feld" id="grad" autocomplete="honorific-prefix" @bind="_model.AcademicDegree" />
-            </div>
-            <div class="paar">
+            @if (_agent)
+            {
                 <div class="gruppe hoch">
                     <label for="name">Name (Pflicht)</label>
                     <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
                 </div>
+            }
+            else
+            {
                 <div class="gruppe hoch">
-                    <label for="geburt">Geburtsdatum</label>
-                    <MudDatePicker InputId="geburt" @bind-Date="_model.BirthDate" MaxDate="DateTime.Today"
-                                   DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+                    <label for="grad">Akademischer Grad (freiwillig)</label>
+                    <input class="feld" id="grad" autocomplete="honorific-prefix" @bind="_model.AcademicDegree" />
                 </div>
-            </div>
-            <div class="gruppe hoch">
-                <label for="arbeitgeber">Arbeitgeber</label>
-                <input class="feld" id="arbeitgeber" @bind="_model.Employer" />
-            </div>
+                <div class="paar">
+                    <div class="gruppe hoch">
+                        <label for="name">Name (Pflicht)</label>
+                        <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
+                    </div>
+                    <div class="gruppe hoch">
+                        <label for="geburt">Geburtsdatum</label>
+                        <MudDatePicker InputId="geburt" @bind-Date="_model.BirthDate" MaxDate="DateTime.Today"
+                                       DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+                    </div>
+                </div>
+                <div class="gruppe hoch">
+                    <label for="arbeitgeber">Arbeitgeber</label>
+                    <input class="feld" id="arbeitgeber" @bind="_model.Employer" />
+                </div>
+            }
 
-            <h2 class="klein">Warum wollen Sie zu uns?</h2>
+            <h2 class="klein">@(_agent ? "Warum diese Stelle?" : "Warum wollen Sie zu uns?")</h2>
             <div class="gruppe hoch">
                 <label for="vorerfahrung">Vorerfahrung</label>
                 <textarea class="feld" id="vorerfahrung" rows="3" placeholder="z. B. 05.10.2024 bis 14.06.2026 LSPD" @bind="_model.PriorExperience"></textarea>
@@ -109,67 +109,70 @@ else if (_ready)
                 </div>
             }
 
-            <h2 class="klein">Wer kann etwas über Sie sagen?</h2>
-            <p class="lead">Personen, mit denen Sie sich gut verstehen. Mindestens eine ist Pflicht, jeweils mit Name und Telefonnummer.</p>
-            @for (var i = 0; i < _model.References.Count; i++)
+            @if (!_agent)
             {
-                var reference = _model.References[i];
-                var id = $"referenz-{i}";
-                <div @key="reference">
-                    <div class="gruppe hoch">
-                        <label for="@id">Name der Referenzperson</label>
-                        <input class="feld" id="@id" maxlength="@ApplicationReferences.MaxNameLength" aria-required="true" @bind="reference.Name" />
-                    </div>
-                    <div class="paar">
+                <h2 class="klein">Wer kann etwas über Sie sagen?</h2>
+                <p class="lead">Personen, mit denen Sie sich gut verstehen. Mindestens eine ist Pflicht, jeweils mit Name und Telefonnummer.</p>
+                @for (var i = 0; i < _model.References.Count; i++)
+                {
+                    var reference = _model.References[i];
+                    var id = $"referenz-{i}";
+                    <div @key="reference">
                         <div class="gruppe hoch">
-                            <label for="@($"{id}-geburt")">Geburtsdatum</label>
-                            <MudDatePicker InputId="@($"{id}-geburt")" @bind-Date="reference.BirthDate" MaxDate="DateTime.Today"
-                                           DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+                            <label for="@id">Name der Referenzperson</label>
+                            <input class="feld" id="@id" maxlength="@ApplicationReferences.MaxNameLength" aria-required="true" @bind="reference.Name" />
                         </div>
-                        <div class="gruppe hoch">
-                            <label for="@($"{id}-telefon")">Telefonnummer</label>
-                            <input class="feld" id="@($"{id}-telefon")" maxlength="@ApplicationReferences.MaxPhoneLength" aria-required="true" @bind="reference.Phone" />
+                        <div class="paar">
+                            <div class="gruppe hoch">
+                                <label for="@($"{id}-geburt")">Geburtsdatum</label>
+                                <MudDatePicker InputId="@($"{id}-geburt")" @bind-Date="reference.BirthDate" MaxDate="DateTime.Today"
+                                               DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+                            </div>
+                            <div class="gruppe hoch">
+                                <label for="@($"{id}-telefon")">Telefonnummer</label>
+                                <input class="feld" id="@($"{id}-telefon")" maxlength="@ApplicationReferences.MaxPhoneLength" aria-required="true" @bind="reference.Phone" />
+                            </div>
                         </div>
+                        @if (_model.References.Count > 1)
+                        {
+                            <button type="button" class="leise" aria-label="Referenzperson entfernen" @onclick="@(() => _model.References.Remove(reference))">Entfernen</button>
+                        }
                     </div>
-                    @if (_model.References.Count > 1)
-                    {
-                        <button type="button" class="leise" aria-label="Referenzperson entfernen" @onclick="@(() => _model.References.Remove(reference))">Entfernen</button>
-                    }
-                </div>
-            }
-            @if (_model.References.Count < ApplicationReferences.MaxCount)
-            {
-                <button type="button" class="leise" @onclick="@(() => _model.References.Add(new ApplicationReference()))">Referenzperson hinzufügen</button>
-            }
+                }
+                @if (_model.References.Count < ApplicationReferences.MaxCount)
+                {
+                    <button type="button" class="leise" @onclick="@(() => _model.References.Add(new ApplicationReference()))">Referenzperson hinzufügen</button>
+                }
 
-            <h2 class="klein">Gibt es etwas, das wir wissen sollten?</h2>
-            <p class="lead">Bitte beantworten Sie alle Fragen ehrlich. Wenn Sie mit Ja antworten, geben Sie kurz an, worum es geht.</p>
-            @foreach (var answer in _model.Reliability)
-            {
-                var question = ReliabilityQuestions.Find(answer.Key)!;
-                <div class="gruppe hoch" @key="answer.Key">
+                <h2 class="klein">Gibt es etwas, das wir wissen sollten?</h2>
+                <p class="lead">Bitte beantworten Sie alle Fragen ehrlich. Wenn Sie mit Ja antworten, geben Sie kurz an, worum es geht.</p>
+                @foreach (var answer in _model.Reliability)
+                {
+                    var question = ReliabilityQuestions.Find(answer.Key)!;
+                    <div class="gruppe hoch" @key="answer.Key">
+                        <fieldset class="arten">
+                            <legend>@question.Question</legend>
+                            <label><input type="radio" name="@answer.Key" checked="@(answer.Answer == true)" @onchange="@(() => answer.Answer = true)" />Ja</label>
+                            <label><input type="radio" name="@answer.Key" checked="@(answer.Answer == false)" @onchange="@(() => answer.Answer = false)" />Nein</label>
+                        </fieldset>
+                        @if (answer.Answer == true)
+                        {
+                            <label for="@($"angabe-{answer.Key}")">Bitte angeben (Pflicht)</label>
+                            <textarea class="feld" id="@($"angabe-{answer.Key}")" rows="2" maxlength="@ReliabilityQuestions.MaxDetailsLength" aria-required="true" @bind="answer.Details"></textarea>
+                        }
+                    </div>
+                }
+                <div class="gruppe hoch">
                     <fieldset class="arten">
-                        <legend>@question.Question</legend>
-                        <label><input type="radio" name="@answer.Key" checked="@(answer.Answer == true)" @onchange="@(() => answer.Answer = true)" />Ja</label>
-                        <label><input type="radio" name="@answer.Key" checked="@(answer.Answer == false)" @onchange="@(() => answer.Answer = false)" />Nein</label>
+                        <legend>Darf Ihre Bewerbung gestreamt werden?</legend>
+                        <label><input type="radio" name="stream" checked="@(_model.StreamConsent == true)" @onchange="@(() => _model.StreamConsent = true)" />Ja, das ist okay</label>
+                        <label><input type="radio" name="stream" checked="@(_model.StreamConsent == false)" @onchange="@(() => _model.StreamConsent = false)" />Nein, bitte nicht</label>
                     </fieldset>
-                    @if (answer.Answer == true)
-                    {
-                        <label for="@($"angabe-{answer.Key}")">Bitte angeben (Pflicht)</label>
-                        <textarea class="feld" id="@($"angabe-{answer.Key}")" rows="2" maxlength="@ReliabilityQuestions.MaxDetailsLength" aria-required="true" @bind="answer.Details"></textarea>
-                    }
+                    <p class="muted small">Gemeint ist, ob die Bearbeitung, etwa das Vorstellungsgespräch, live gestreamt werden darf. Ihre Wahl hat keinen Einfluss auf die Entscheidung.</p>
                 </div>
             }
-            <div class="gruppe hoch">
-                <fieldset class="arten">
-                    <legend>Darf Ihre Bewerbung gestreamt werden?</legend>
-                    <label><input type="radio" name="stream" checked="@(_model.StreamConsent == true)" @onchange="@(() => _model.StreamConsent = true)" />Ja, das ist okay</label>
-                    <label><input type="radio" name="stream" checked="@(_model.StreamConsent == false)" @onchange="@(() => _model.StreamConsent = false)" />Nein, bitte nicht</label>
-                </fieldset>
-                <p class="muted small">Gemeint ist, ob die Bearbeitung, etwa das Vorstellungsgespräch, live gestreamt werden darf. Ihre Wahl hat keinen Einfluss auf die Entscheidung.</p>
-            </div>
 
-            @if (_requirements.Count > 0)
+            @if (_posting.Requirements.Count > 0)
             {
                 <label class="gruppe">
                     <input type="checkbox" @bind="_requirementsConfirmed" />
@@ -201,10 +204,16 @@ else if (_ready)
     private BewerbungStatus? _lastStatus;
     private readonly BewerbungSubmitModel _model = new() { References = [new ApplicationReference()] };
     private IBrowserFile? _file;
-    private IReadOnlyList<CareerRequirement> _requirements = Array.Empty<CareerRequirement>();
+    private PublicJobPosting _posting = default!;
+    // no references, no check questions: the house knows them
+    private bool _agent;
     private bool _requirementsConfirmed;
     private bool _oral;
     private bool _oralClosed;
+
+    /// <summary>Address segment of the job.</summary>
+    [SupplyParameterFromQuery(Name = "stelle")]
+    public string? Stelle { get; set; }
 
     [SupplyParameterFromQuery(Name = "art")]
     public string? Art { get; set; }
@@ -219,7 +228,10 @@ else if (_ready)
         }
         var own = await BewerbungService.GetOwnAsync(_user);
         _lastStatus = own?.Status;
-        if (own is not null && own.Status != BewerbungStatus.Abgelehnt && own.Status != BewerbungStatus.Geschlossen)
+        _agent = _user.AppliesInternally();
+        // most agents came in through an accepted application
+        if (own is not null && !(_agent && own.Status == BewerbungStatus.Angenommen)
+            && own.Status != BewerbungStatus.Abgelehnt && own.Status != BewerbungStatus.Geschlossen)
         {
             // an open or accepted application already exists
             Nav.NavigateTo("/portal/status");
@@ -232,7 +244,14 @@ else if (_ready)
             _blocked = true;
             return;
         }
-        _requirements = (await Requirements.GetAsync()).Items;
+        if (await Postings.GetOpenAsync(Stelle) is not { } posting || !JobPostingRules.Admits(posting.Audience, _agent))
+        {
+            // the job says why, the list offers others
+            Nav.NavigateTo(string.IsNullOrWhiteSpace(Stelle) ? "/karriere" : JobPostingRows.PublicRoute(Uri.EscapeDataString(Stelle)), forceLoad: true);
+            return;
+        }
+        _posting = posting;
+        _model.PostingSlug = posting.Slug;
         if (string.Equals(Art, "muendlich", StringComparison.OrdinalIgnoreCase))
         {
             _oral = (await Automation.GetAsync()).OralEnabled;
@@ -295,22 +314,22 @@ else if (_ready)
             Snackbar.Add("Bitte geben Sie Ihren Namen an.", Severity.Warning);
             return;
         }
-        if (ApplicationReferences.Validate(_model.References) is { } referenceProblem)
+        if (!_agent && ApplicationReferences.Validate(_model.References) is { } referenceProblem)
         {
             Snackbar.Add(referenceProblem, Severity.Warning);
             return;
         }
-        if (ReliabilityQuestions.Validate(_model.Reliability) is { } reliabilityProblem)
+        if (!_agent && ReliabilityQuestions.Validate(_model.Reliability) is { } reliabilityProblem)
         {
             Snackbar.Add(reliabilityProblem, Severity.Warning);
             return;
         }
-        if (_model.StreamConsent is null)
+        if (!_agent && _model.StreamConsent is null)
         {
             Snackbar.Add("Bitte geben Sie an, ob Ihre Bewerbung gestreamt werden darf.", Severity.Warning);
             return;
         }
-        if (_requirements.Count > 0 && !_requirementsConfirmed)
+        if (_posting.Requirements.Count > 0 && !_requirementsConfirmed)
         {
             Snackbar.Add("Bitte bestätigen Sie, dass Sie alle Anforderungen erfüllen.", Severity.Warning);
             return;

@@ -14383,6 +14383,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
+                    b.Property<bool>("IsInternal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstIntern");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int")
                         .HasColumnName("Art");
@@ -14414,6 +14418,15 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
+
+                    b.Property<string>("PostingId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("StelleId");
+
+                    b.Property<string>("PostingTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("StelleTitel");
 
                     b.Property<string>("PriorExperience")
                         .HasColumnType("longtext")
@@ -14452,6 +14465,8 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("LinkedCaseId");
 
                     b.HasIndex("LinkedPersonId");
+
+                    b.HasIndex("PostingId");
 
                     b.HasIndex("Status");
 
@@ -15132,6 +15147,111 @@ namespace NOOSE_Website.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Bewertungsboegen");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.JobPosting", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int")
+                        .HasColumnName("Zielgruppe");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("Deadline")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("Frist");
+
+                    b.Property<string>("Duration")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Dauer");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("Art");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Standort");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<string>("Offer")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Angebot");
+
+                    b.Property<string>("Pay")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Verguetung");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VeroeffentlichtAm");
+
+                    b.Property<string>("RequirementsJson")
+                        .HasColumnType("longtext")
+                        .HasColumnName("AnforderungenJson");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("Kurzname");
+
+                    b.Property<int>("Sorting")
+                        .HasColumnType("int")
+                        .HasColumnName("Reihenfolge");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Steps")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Auswahlschritte");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("Kurztext");
+
+                    b.Property<string>("Tasks")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Aufgaben");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("Titel");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Einheit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Stellenausschreibungen");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Regulation.RegulationAcknowledgment", b =>
@@ -18204,6 +18324,11 @@ namespace NOOSE_Website.Data.Migrations
                         .WithMany()
                         .HasForeignKey("LinkedPersonId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.JobPosting", null)
+                        .WithMany()
+                        .HasForeignKey("PostingId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.BewerbungMessage", b =>

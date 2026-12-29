@@ -103,11 +103,6 @@ public static class ApplicationProcess
             Scene: Test(row));
     }
 
-    public static EntryView Requirement(CareerRequirement requirement)
-        => new(string.IsNullOrWhiteSpace(requirement.Text) ? "(noch ohne Text)" : requirement.Text,
-            Sub: requirement.Alternatives.Count == 0 ? "Pflicht" : $"Oder: {string.Join(", oder ", requirement.Alternatives)}",
-            Scene: Requirements);
-
     /// <summary>The kind of a question in words.</summary>
     public static string KindWord(TestQuestionType type, bool allowMultiple) => type switch
     {

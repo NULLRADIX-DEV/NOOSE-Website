@@ -32,7 +32,7 @@ public static class MergedPageSections
 
     public static readonly string[] Absences = ["team", "meine", "uebersicht", "anwesenheit", "papierkorb"];
 
-    public static readonly string[] Recruiting = ["eingang", "sperren", "vorlagen", "tests", "anforderungen", "bewertung", "automatik"];
+    public static readonly string[] Recruiting = ["eingang", "sperren", "stellen", "vorlagen", "tests", "bewertung", "automatik"];
 
     public static readonly string[] Statistics =
     [

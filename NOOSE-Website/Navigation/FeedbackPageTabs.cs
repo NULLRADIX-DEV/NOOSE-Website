@@ -41,9 +41,9 @@ public static class FeedbackPageTabs
     [
         new("eingang", "Eingang"),
         new("sperren", "Sperren"),
+        new("stellen", "Stellen"),
         new("vorlagen", "Anschreiben-Vorlagen"),
         new("tests", "Eignungstests"),
-        new("anforderungen", "Anforderungen"),
         new("bewertung", "Bewertungskategorien"),
         new("automatik", "Automatik"),
     ];

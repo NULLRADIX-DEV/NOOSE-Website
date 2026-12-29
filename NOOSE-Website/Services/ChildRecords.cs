@@ -129,7 +129,7 @@ internal static class ChildRecords
         // ---- catalogues, settings, indexes ----
         "ActivityTemplate", "CaseNumberCounter", "ChangelogEntry", "ChangelogRelease", "CustomFieldDefinition", "Decoration",
         "DocTemplate", "DocumentTemplate", "DrugRouteCategory", "EnumLabelOverride", "FinancingItem", "FoodItem", "GlossaryTerm", "HandbookArticle",
-        "HandbookChapter", "HandbookStep", "KassenBuchungVorlage", "LawBook", "RadioChannel", "RecencyThreshold",
+        "HandbookChapter", "HandbookStep", "JobPosting", "KassenBuchungVorlage", "LawBook", "RadioChannel", "RecencyThreshold",
         "RegulationSection", "SearchPhoneticKey", "SearchStemToken", "SystemSetting", "Tag", "ThreatScoreConfig",
     };
 

@@ -59,6 +59,16 @@ public class Bewerbung : IAuditable, ISoftDelete
     [Column("Art")]
     public BewerbungKind Kind { get; set; }
 
+    /// <summary>The posting it answers; the title stays when the posting is gone.</summary>
+    [Column("StelleId")]
+    public string? PostingId { get; set; }
+    [Column("StelleTitel")]
+    public string? PostingTitle { get; set; }
+
+    /// <summary>Handed in by an agent in service: no account to create and no ban afterwards.</summary>
+    [Column("IstIntern")]
+    public bool IsInternal { get; set; }
+
     [Column("BearbeiterId")]
     public string? AssignedAgentId { get; set; }
     [Column("BearbeiterName")]

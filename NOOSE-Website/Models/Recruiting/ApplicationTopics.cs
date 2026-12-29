@@ -48,6 +48,7 @@ public static class ApplicationTopics
     {
         var references = ApplicationReferences.Parse(b.ReferencesJson).Select(r => r.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
         var lines = new List<EntryView>();
+        Add("Stelle", b.PostingTitle);
         Add("Geboren", b.BirthDate?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
         Add("Arbeitgeber", b.Employer);
         Add("Referenzen", references.Count == 0 ? null : string.Join(", ", references));

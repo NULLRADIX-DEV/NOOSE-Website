@@ -6,6 +6,9 @@ namespace NOOSE_Website.Models.Recruiting;
 /// <summary>Applicant form input for a new application.</summary>
 public class BewerbungSubmitModel
 {
+    /// <summary>Address of the posting it answers.</summary>
+    public string? PostingSlug { get; set; }
+
     public BewerbungKind Kind { get; set; }
     public string? AcademicDegree { get; set; }
     public string Name { get; set; } = string.Empty;

@@ -74,6 +74,12 @@ public class ApplicationCaseService(
 
             await sources.CreateAsync(nameof(Bewerbung), bewerbungId, SecurityCheckSource(docTitle, document.Id), actor,
                 cancellationToken);
+            if (bewerbung.IsInternal)
+            {
+                // an applicant of the Administration Division could open it otherwise
+                db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = document.Id, AgentId = bewerbung.ApplicantUserId });
+                await db.SaveChangesAsync(cancellationToken);
+            }
 
             logger.LogInformation("Auto-provisioned security check document {DocId} for application {AppId}.",
                 document.Id, bewerbungId);

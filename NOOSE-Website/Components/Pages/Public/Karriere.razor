@@ -1,92 +1,34 @@
-﻿@page "/karriere"
+@page "/karriere"
 @layout PublicSiteLayout
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @using NOOSE_Website.Models.Recruiting
-@inject ICareerRequirementsService Requirements
-@inject IRecruitingAutomationService Automation
+@inject IJobPostingService Postings
 
 <PageTitle>Karriere · FIB</PageTitle>
 
-<LinkPreview Title="Bewerbung beim Federal Investigation Bureau"
-             Description="Das FIB rekrutiert ausgewählte Bewerber für den Dienst in der Investigation Division." />
+<LinkPreview Title="Karriere beim Federal Investigation Bureau"
+             Description="Alle offenen Stellen des FIB mit Frist, Aufgaben, Auswahlverfahren und Anforderungen." />
 
 <PublicModuleGate Module="@PublicModules.Careers" Title="Karriere">
-<SectionPage Key="karriere" Name="Karriere" Heading="Wollen Sie zu uns?" Scene="@Steps"
-             Lead="Das FIB sucht Verstärkung für die Investigation Division. Der gesamte Ablauf ist vertraulich und läuft über dieses Portal.">
-    <AuthorizeView>
-        <NotAuthorized>
-            <BewerbenAuswahl Label="Mit Discord bewerben" Oral="_oral" ViaLogin="true" />
-        </NotAuthorized>
-        <Authorized Context="authCtx">
-            @if (authCtx.User.IsApplicant())
-            {
-                <p class="lead">Sie sind angemeldet. Ihre Bewerbung und die Nachrichten dazu stehen im Bewerber-Portal.</p>
-                <div class="taten">
-                    <a class="knopf" href="/portal">Zum Bewerber-Portal</a>
-                    @if (_oral)
-                    {
-                        <a class="knopf zwei" href="/portal?art=muendlich">Mündliche Bewerbung</a>
-                    }
-                </div>
-            }
-            else if (authCtx.User.IsCitizen())
-            {
-                @* login promotes account *@
-                <p class="lead">Mit Ihrem Bürgerkonto können Sie sich direkt bewerben. Konto, Hinweise und Tickets bleiben erhalten.</p>
-                <BewerbenAuswahl Label="Jetzt bewerben" Oral="_oral" ViaLogin="true" />
-            }
-            else if (authCtx.User.MayApply())
-            {
-                @* partner stays partner *@
-                <p class="lead">Mit Ihrem Partnerkonto können Sie sich bewerben. Ihr Zugang bleibt währenddessen unverändert.</p>
-                <BewerbenAuswahl Label="Jetzt bewerben" Oral="_oral" />
-            }
-            else
-            {
-                <p class="lead">Sie sind als FIB-Agent angemeldet.</p>
-                <div class="taten"><a class="knopf" href="/dashboard">Zum Dashboard</a></div>
-            }
-        </Authorized>
-    </AuthorizeView>
-
-    @if (_items.Count > 0)
-    {
-        <h2 class="klein">Das müssen Sie mitbringen</h2>
-        <p class="lead">Alle Anforderungen sind Pflicht. Fehlt eine, lehnen wir die Bewerbung ohne weitere Prüfung ab.</p>
-        <ul class="punkte-liste">
-            @foreach (var item in _items)
-            {
-                <li>
-                    @item.Text
-                    @foreach (var alternative in item.Alternatives)
-                    {
-                        <span class="oder">@($"oder {alternative}")</span>
-                    }
-                </li>
-            }
-        </ul>
-    }
-    <p class="fuss">Sprechen Sie mit niemandem über Ihr Interesse oder den Stand des Verfahrens.</p>
+<SectionPage Key="karriere" Name="Karriere" Heading="Wollen Sie zu uns?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schild"))"
+             Lead="@(_rows.Count > 0 ? "Diese Stellen sind gerade ausgeschrieben." : null)">
+    <EntryList Items="_rows" Empty="Zurzeit ist keine Stelle ausgeschrieben. Schauen Sie bald wieder vorbei." />
 </SectionPage>
 </PublicModuleGate>
 
 @code {
-    private IReadOnlyList<CareerRequirement> _items = Array.Empty<CareerRequirement>();
-    private bool _oral;
-
-    private static readonly Scene Steps = Scenes.Process(
-    [
-        new("neben o", "Bewerbung"),
-        new("neben u", "Sicherheitsüberprüfung"),
-        new("neben o", "Eignungstest"),
-        new("neben u", "Gespräch"),
-        new("neben o", "Entscheidung"),
-    ], 0);
+    private IReadOnlyList<EntryView> _rows = [];
 
     protected override async Task OnInitializedAsync()
     {
-        _items = (await Requirements.GetAsync()).Items;
-        _oral = (await Automation.GetAsync()).OralEnabled;
+        try
+        {
+            _rows = (await Postings.GetOpenAsync()).Select(p => JobPostingRows.Open(p, DateTime.Now)).ToList();
+        }
+        catch
+        {
+            /* best effort */
+        }
     }
 }

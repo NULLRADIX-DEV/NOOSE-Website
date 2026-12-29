@@ -136,9 +136,10 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
         Permission.RequireAdministrationRead(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var since = DateTime.UtcNow.AddDays(-30);
+        var me = actor.GetAgentId();
         return await db.Bewerbungen.AsNoTracking()
-            .Where(b => b.Status == BewerbungStatus.InSicherheitspruefung
-                || (b.SecurityCheckPassed != null && (b.DecidedAt ?? b.SubmittedAt) >= since))
+            .Where(b => b.ApplicantUserId != me && (b.Status == BewerbungStatus.InSicherheitspruefung
+                || (b.SecurityCheckPassed != null && (b.DecidedAt ?? b.SubmittedAt) >= since)))
             .OrderBy(b => b.Status == BewerbungStatus.InSicherheitspruefung ? 0 : 1)
             .ThenByDescending(b => b.SubmittedAt)
             .Take(200)

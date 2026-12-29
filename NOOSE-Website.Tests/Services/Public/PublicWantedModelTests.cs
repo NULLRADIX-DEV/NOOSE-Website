@@ -38,6 +38,7 @@ public class PublicWantedModelTests
         // the public shell renders these two as well: the nav tabs and the career page's requirement list
         typeof(PublicModuleState),
         typeof(NOOSE_Website.Models.Recruiting.CareerRequirement),
+        typeof(NOOSE_Website.Models.Recruiting.PublicJobPosting),
         // a citizen reading their own tip is not an agent; the same rules apply
         typeof(CitizenTipRow),
         typeof(CitizenTipDetail),

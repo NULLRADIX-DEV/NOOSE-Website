@@ -65,6 +65,7 @@
         ("zeigen", _filter.Show == ApplicationShow.All ? null : KeyOf(_filter.Show)),
         ("stufe", _filter.Stage == ApplicationListTab.Alle ? null : _filter.Stage.ToString()),
         ("stream", _filter.Stream == ApplicationStreamFilter.Alle ? null : _filter.Stream.ToString()),
+        ("stelle", _filter.Posting),
         ("ordnung", _order == ApplicationListRules.DefaultOrder ? null : _order),
     ];
 
@@ -96,7 +97,10 @@
         _filter = new ApplicationListFilter(
             ApplicationListRules.Presets.FirstOrDefault(p => p.Key == show)?.Filter.Show ?? ApplicationShow.All,
             QueryState.ReadEnum<ApplicationListTab>(query, "stufe") ?? ApplicationListTab.Alle,
-            QueryState.ReadEnum<ApplicationStreamFilter>(query, "stream") ?? ApplicationStreamFilter.Alle);
+            QueryState.ReadEnum<ApplicationStreamFilter>(query, "stream") ?? ApplicationStreamFilter.Alle)
+        {
+            Posting = QueryState.Read(query, "stelle"),
+        };
     }
 
     private async Task<List<Bewerbung>> AllAsync(CancellationToken cancellationToken)
@@ -157,7 +161,7 @@
         var place = extras?.Hint
             ?? (next.Main is { } main && !terminal ? $"Als Nächstes: {ApplicationSteps.Label(main)}"
                 : ListWording.Summary(b.DecisionNote) ?? string.Empty);
-        var side = string.Join(", ", new[] { b.Kind == BewerbungKind.Muendlich ? "Mündlich" : null, b.StreamConsent == false ? "Nicht streamen" : null }
+        var side = string.Join(", ", new[] { b.IsInternal ? "Intern" : null, b.Kind == BewerbungKind.Muendlich ? "Mündlich" : null, b.StreamConsent == false ? "Nicht streamen" : null }
             .Where(x => x is not null));
         var level = terminal
             ? new LevelView(ApplicationSteps.Word(b.Status), 0, 0, b.Status == BewerbungStatus.Abgelehnt)
@@ -170,6 +174,7 @@
         var preview = new PreviewView(extras?.Summary, extras?.Hint,
         [
             ("Eingang", $"{ListWording.Day(b.SubmittedAt, now)}, {b.CaseNumber}"),
+            ("Stelle", b.PostingTitle ?? "Keine Angabe"),
             ("Arbeitgeber", string.IsNullOrWhiteSpace(b.Employer) ? "Keine Angabe" : b.Employer),
             ("Test", test),
         ]);
@@ -222,6 +227,7 @@
         {
             { x => x.Filter, _filter },
             { x => x.Counts, _all is null ? null : ApplicationListRules.StageCounts(_all, TestsOf, DateTime.UtcNow) },
+            { x => x.Postings, _all?.Select(b => b.PostingTitle).OfType<string>().Distinct().Order(StringComparer.CurrentCulture).ToList() ?? [] },
             { x => x.Picked, value => picked = value },
         };
         var dialog = await DialogService.ShowAsync<ApplicationFilterDialog>(null, parameters, FormSheet.Options);

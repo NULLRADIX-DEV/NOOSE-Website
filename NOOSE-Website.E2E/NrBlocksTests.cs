@@ -6,6 +6,42 @@ namespace NOOSE_Website.E2E;
 [Collection(E2ECollection.Name)]
 public sealed class NrBlocksTests(E2EFixture fixture)
 {
+    [E2EFact]
+    public async Task No_step_of_the_way_lies_on_the_crossing_of_its_line()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/karriere");
+            var close = await page.EvaluateAsync<string[]>("""
+                async () => {
+                  const { sceneFor, spots } = await import('/nr/faden.js');
+                  const found = [];
+                  for (const [w, h] of [[640, 660], [900, 560], [345, 300]]) for (const steps of [2, 3, 4, 5, 6]) {
+                    const shape = { kind: 'weg', steps, current: 0, forward: true };
+                    const { line, nodes } = sceneFor(shape, w, h);
+                    let best = [Infinity, 0];
+                    for (let i = 0; i < line.length; i++) for (let k = i + 60; k < line.length; k++) {
+                      const gap = Math.hypot(line[k][0] - line[i][0], line[k][1] - line[i][1]);
+                      if (gap < best[0]) best = [gap, i];
+                    }
+                    const [x, y] = line[best[1]];
+                    spots(shape, w, h).forEach((spot, i) => {
+                      if (Math.hypot(spot[0] - x, spot[1] - y) < Math.min(w, h) * 0.08) found.push(`${w}x${h}, ${steps} Schritte: Schritt ${i + 1}`);
+                      if (i > 0 && nodes[i] <= nodes[i - 1]) found.push(`${w}x${h}, ${steps} Schritte: Reihenfolge`);
+                    });
+                  }
+                  return found;
+                }
+                """);
+            Assert.True(close.Length == 0, string.Join("; ", close));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     private async Task<IPage> OpenAsync(int width, int height)
     {
         var page = await fixture.NewPageAsync(width, height);

@@ -65,6 +65,7 @@ public sealed class PublicPagesTests(E2EFixture fixture)
             ("/recht", "recht", "Worauf stützen wir uns?"),
             ("/fuehrung", "fuehrung", "Wer führt das FIB?"),
             ("/karriere", "karriere", "Wollen Sie zu uns?"),
+            ("/karriere/ausbildung-zum-special-agent", "stelle", "Ausbildung zum Special Agent"),
             ("/info", "info", "Was macht das FIB?"),
             ("/faq", "faq", "Häufige Fragen"),
             ("/suche-oeffentlich?q=Zugriff", "suche", "Wonach suchen Sie?"),

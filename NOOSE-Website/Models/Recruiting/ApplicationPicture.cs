@@ -31,7 +31,8 @@ public sealed class ApplicationPicture
     public string FirstName => FirstOf(_b.Name);
 
     /// <summary>Kind of the application, for the line under the name.</summary>
-    public string KindWord => _b.Kind == BewerbungKind.Muendlich ? "Mündliche Bewerbung" : "Schriftliche Bewerbung";
+    public string KindWord => (_b.IsInternal ? "Interne Bewerbung" : _b.Kind == BewerbungKind.Muendlich ? "Mündliche Bewerbung" : "Schriftliche Bewerbung")
+        + (_b.PostingTitle is { } job ? $" auf „{job}“" : string.Empty);
 
     private const int LetterLimit = 420;
 
@@ -41,7 +42,7 @@ public sealed class ApplicationPicture
         get
         {
             var oral = _b.Kind == BewerbungKind.Muendlich;
-            var meta = $"Bewerbung als Agent, eingereicht am {_b.SubmittedAt.ToLocalTime():dd.MM.yyyy}."
+            var meta = $"Bewerbung {(_b.PostingTitle is { } job ? $"auf „{job}“" : "als Agent")}, eingereicht am {_b.SubmittedAt.ToLocalTime():dd.MM.yyyy}."
                 + (_b.BirthDate is { } born ? $" Geboren am {born:dd.MM.yyyy}." : string.Empty);
             var words = Short(_b.CoverLetter) ?? Short(_b.PriorExperience)
                 ?? (oral ? "Mündlich beworben, ohne Anschreiben." : "Ohne Anschreiben.");

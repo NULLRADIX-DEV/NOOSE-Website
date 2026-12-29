@@ -15,11 +15,16 @@ public enum ApplicationShow
     Mine = 2,
     Oral = 3,
     Decided = 4,
+    Internal = 5,
 }
 
 /// <summary>Every filter of the application list besides search and order.</summary>
 public sealed record ApplicationListFilter(ApplicationShow Show = ApplicationShow.All,
-    ApplicationListTab Stage = ApplicationListTab.Alle, ApplicationStreamFilter Stream = ApplicationStreamFilter.Alle);
+    ApplicationListTab Stage = ApplicationListTab.Alle, ApplicationStreamFilter Stream = ApplicationStreamFilter.Alle)
+{
+    /// <summary>Title of the job; null for every one.</summary>
+    public string? Posting { get; init; }
+}
 
 /// <summary>Presets, orders and groups of the application list.</summary>
 public static class ApplicationListRules
@@ -42,6 +47,7 @@ public static class ApplicationListRules
         new("offen", "Nur offene", new(ApplicationShow.Open)),
         new("meine", "Nur meine", new(ApplicationShow.Mine)),
         new("muendlich", "Nur mündliche", new(ApplicationShow.Oral)),
+        new("intern", "Nur interne", new(ApplicationShow.Internal)),
         new("fertig", "Nur entschiedene", new(ApplicationShow.Decided)),
     ];
 
@@ -56,12 +62,13 @@ public static class ApplicationListRules
     public static string KnownOrder(string? key) => Orders.Any(o => o.Key == key) ? key! : DefaultOrder;
 
     /// <summary>Whether a preset shows this application.</summary>
-    public static bool Shows(ApplicationShow show, BewerbungStatus status, BewerbungKind kind, string? handlerId, string? meId)
+    public static bool Shows(ApplicationShow show, BewerbungStatus status, BewerbungKind kind, string? handlerId, string? meId, bool isInternal = false)
         => show switch
         {
             ApplicationShow.Open => !BewerbungStatusDisplay.IsTerminal(status),
             ApplicationShow.Mine => IsMine(handlerId, meId),
             ApplicationShow.Oral => kind == BewerbungKind.Muendlich,
+            ApplicationShow.Internal => isInternal,
             ApplicationShow.Decided => BewerbungStatusDisplay.IsTerminal(status),
             _ => true,
         };
@@ -69,7 +76,8 @@ public static class ApplicationListRules
     /// <summary>Preset, stage and stream together.</summary>
     public static bool Matches(Bewerbung b, ApplicationListFilter filter, string? meId,
         IReadOnlyList<ITestAttempt>? attempts, DateTime now)
-        => Shows(filter.Show, b.Status, b.Kind, b.AssignedAgentId, meId)
+        => Shows(filter.Show, b.Status, b.Kind, b.AssignedAgentId, meId, b.IsInternal)
+           && (filter.Posting is null || filter.Posting == b.PostingTitle)
            && ApplicationOverview.MatchesStream(filter.Stream, b.StreamConsent)
            && ApplicationOverview.InTabTests(filter.Stage, b.Status, attempts, now);
 

@@ -8,6 +8,7 @@
 @inject IBewerbungssperreService SperreService
 @inject IBewerbungTemplateService TemplateService
 @inject IBewerbungTestService TestService
+@inject IJobPostingService Postings
 @inject BewerbungBroadcaster Broadcaster
 @inject ILogger<Bewerbungen> Logger
 @attribute [Authorize(Policy = Policies.Staffing)]
@@ -23,14 +24,14 @@
         <SperrenPanel CountChanged="@(n => _bans = n)" />
     </RecordSection>
 
+    <RecordSection Group="Material" Slug="stellen" Label="Stellen" Badge="_postings">
+        <StellenPanel CountChanged="@(n => _postings = n)" />
+    </RecordSection>
     <RecordSection Group="Material" Slug="vorlagen" Label="Vorlagen" Badge="_templates">
         <VorlagenPanel CountChanged="@(n => _templates = n)" />
     </RecordSection>
     <RecordSection Group="Material" Slug="tests" Label="Tests" Badge="_tests">
         <ApplicationTestsSection CountChanged="@(n => _tests = n)" />
-    </RecordSection>
-    <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen">
-        <AnforderungenPanel />
     </RecordSection>
     <RecordSection Group="Material" Slug="bewertung" Label="Bewertung">
         <BewertungskategorienPanel />
@@ -50,6 +51,7 @@
     private int? _toGrade;
     private int? _bans;
     private int? _templates;
+    private int? _postings;
     private int? _tests;
 
     private PageSection Correction => new("korrektur", "Korrektur", null, _toGrade is > 0 ? _toGrade : null,
@@ -78,6 +80,7 @@
             _open = presets.TryGetValue("offen", out var open) ? open : null;
             _toGrade = (await TestService.GetBlindQueueAsync(_user)).Count;
             _bans = (await SperreService.ListActiveAsync(_user)).Count;
+            _postings = (await Postings.ListAsync(_user)).Count(p => JobPostingRules.IsOpen(p.Posting, DateTime.Now));
             _templates = (await TemplateService.ListAsync(_user)).Count;
             _tests = (await TestService.GetCatalogAsync(_user)).Count(r => TestUsageDisplay.ForApplicants(r.Test.Usage));
         }

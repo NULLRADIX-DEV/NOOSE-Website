@@ -50,6 +50,7 @@
     {
         Facts =
         [
+            new("Stelle", Application.PostingTitle),
             new("Geboren", Application.BirthDate?.ToString("dd.MM.yyyy") ?? "Keine Angabe"),
             new("Arbeitgeber", Or(Application.Employer)),
             new("Abschluss", Or(Application.AcademicDegree)),

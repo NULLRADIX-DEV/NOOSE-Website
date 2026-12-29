@@ -42,10 +42,12 @@ public sealed class PartnerApplicationTests
     }
 
     [Fact]
-    public void MayApply_stays_shut_for_an_agent_and_a_citizen()
+    public void MayApply_holds_for_an_agent_in_service_but_not_for_a_citizen()
     {
-        // a citizen applies by being promoted to Applicant first, an agent is already inside the house
-        Assert.False(Agent().MayApply());
+        // a citizen applies by being promoted to Applicant first, an agent for another post inside the house
+        Assert.True(Agent().MayApply());
+        Assert.True(Agent().AppliesInternally());
+        Assert.False(Partner().AppliesInternally());
         Assert.False(Citizen().MayApply());
     }
 
@@ -65,11 +67,12 @@ public sealed class PartnerApplicationTests
     }
 
     [Fact]
-    public void RequireApplicant_lets_a_partner_through_and_still_refuses_an_agent()
+    public void RequireApplicant_lets_a_partner_and_an_agent_through_and_refuses_a_citizen()
     {
         Permission.RequireApplicant(Partner());
+        Permission.RequireApplicant(Agent());
 
-        Assert.Throws<UnauthorizedAccessException>(() => Permission.RequireApplicant(Agent()));
+        Assert.Throws<UnauthorizedAccessException>(() => Permission.RequireApplicant(Citizen()));
     }
 
     /// <summary>The applicant tab is how a partner reaches the form, so the personal nav has to offer it.</summary>

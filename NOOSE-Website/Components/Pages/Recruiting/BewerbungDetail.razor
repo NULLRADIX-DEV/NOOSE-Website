@@ -471,7 +471,7 @@ else
         var parameters = new DialogParameters<ApplicationDecisionSheet>
         {
             { x => x.Title, $"{_picture?.FirstName} ablehnen?" },
-            { x => x.Hint, "Die Ablehnung sperrt neue Bewerbungen. Die Entscheidung lässt sich später ändern." },
+            { x => x.Hint, _b?.IsInternal == true ? "Der Agent kann sich weiter auf andere Stellen bewerben. Die Entscheidung lässt sich später ändern." : "Die Ablehnung sperrt neue Bewerbungen. Die Entscheidung lässt sich später ändern." },
             { x => x.Verb, verb },
             { x => x.Note, _note },
             { x => x.Run, run },

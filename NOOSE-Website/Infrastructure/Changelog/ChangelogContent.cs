@@ -1289,6 +1289,11 @@ public static class ChangelogContent
                 + "Seite zurück.",
                 "Öffentlich"),
             Besser("3.3.27-mitarbeiterseite", "Auf der öffentlichen Seite Mitarbeiter steht nur noch die Führung.", "Öffentlich"),
+            Neu("3.3.28-stellen", "Die Administration Division schreibt Stellen jetzt einzeln aus, mit Frist, Aufgaben und "
+                + "Anforderungen. Die Karriereseite zeigt alle offenen Stellen.",
+                "Bewerbungen"),
+            Neu("3.3.29-intern-bewerben", "Auch Agenten im Dienst können sich auf Stellen bewerben, die für sie ausgeschrieben sind.",
+                "Bewerbungen"),
         ]),
     ];
 }

@@ -19,7 +19,7 @@ public sealed class ApplicationProcessPagesTests(E2EFixture fixture)
         ("sperren", "Wer darf sich nicht bewerben?", "Rosa Winter"),
         ("vorlagen", "Was schreiben wir immer wieder?", "Eingangsbestätigung"),
         ("tests", "Was müssen Bewerber wissen?", "Eignungstest Agent"),
-        ("anforderungen", "Was verlangen wir?", "Pflicht"),
+        ("stellen", "Welche Stellen schreiben wir aus?", "Ausbildung zum Special Agent"),
         ("bewertung", "Wonach bewerten wir?", "Auftreten"),
         ("automatik", "Was passiert von selbst?", "Mündliche Bewerbungen annehmen"),
     ];

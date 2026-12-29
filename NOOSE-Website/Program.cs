@@ -611,7 +611,7 @@ builder.Services.AddScoped<IBewerbungService, BewerbungService>();
 builder.Services.AddScoped<IApplicationRatingService, ApplicationRatingService>();
 builder.Services.AddScoped<IApplicationCaseService, ApplicationCaseService>();
 builder.Services.AddScoped<IRecruitingAutomationService, RecruitingAutomationService>();
-builder.Services.AddScoped<ICareerRequirementsService, CareerRequirementsService>();
+builder.Services.AddScoped<IJobPostingService, JobPostingService>();
 builder.Services.AddScoped<IRatingCategoryService, RatingCategoryService>();
 builder.Services.AddScoped<IBewerbungssperreService, BewerbungssperreService>();
 builder.Services.AddScoped<IBewerbungTestService, BewerbungTestService>();

@@ -450,6 +450,15 @@ internal static class PersonnelChapter
                 <p>Wer zum FIB will, bewirbt sich über den öffentlichen Bereich. Die Bewerbung durchläuft
                 feste Stufen: <em>Eingereicht</em>, <em>Sicherheitsüberprüfung</em>, <em>Test</em>,
                 <em>Vorstellungsgespräch</em> und am Ende <em>Angenommen</em> oder <em>Abgelehnt</em>.</p>
+                <p>Welche <strong>Stellen</strong> offen sind, pflegt die Administration Division auf der Seite
+                <em>Bewerbungen</em> links unter <em>Stellen</em>. Eine neue Stelle ist zuerst ein Entwurf. Mit
+                <em>Ausschreiben</em> steht sie auf der Karriereseite, mit <em>Schließen</em> oder am Tag nach ihrer Frist
+                verschwindet sie dort. Aufgaben, Auswahlschritte, Angebot und Anforderungen schreibst du zeilenweise, eine
+                Zeile mit „oder“ am Anfang ist eine Alternative zur Anforderung davor.</p>
+                <p>Ist eine Stelle für <strong>Agenten im Dienst</strong> ausgeschrieben, kannst du dich selbst darauf bewerben:
+                auf der Karriereseite mit einem kurzen Formular, dein Zugang bleibt dabei wie er ist. Im Eingang steht die
+                Bewerbung als <em>Intern</em>, eine Ablehnung sperrt dich nicht. Deine eigene Bewerbung siehst du nur in deinem
+                Bereich, auch wenn du sonst Bewerbungen bearbeitest.</p>
                 <p>Daneben gibt es die <strong>mündliche Bewerbung</strong>: dasselbe Formular ohne Anschreiben und ohne
                 Anhang. Ihre Stufen sind <em>Eingereicht</em>, <em>Sicherheitsüberprüfung</em>, <em>Vorstellungsgespräch</em>
                 und <em>Angenommen</em>, ganz ohne Test. Wie bei der schriftlichen entsteht das Dokument zur

@@ -25,7 +25,7 @@ public class ApplicationListInsightService(IDbContextFactory<AppDbContext> dbFac
         var now = DateTime.UtcNow;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Bewerbungen.AsNoTracking()
-            .Where(b => ids.Contains(b.Id))
+            .Where(b => ids.Contains(b.Id) && b.ApplicantUserId != scope.MeId)
             .Select(b => new
             {
                 b.Id, b.Kind, b.Status, b.SecurityCheckPassed, b.AssignedAgentId, b.AssignedAgentName, b.ApplicantUserId,
@@ -86,10 +86,11 @@ public class ApplicationListInsightService(IDbContextFactory<AppDbContext> dbFac
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Bewerbungen.AsNoTracking()
-            .Select(b => new { b.Status, b.Kind, b.AssignedAgentId })
+            .Where(b => b.ApplicantUserId != scope.MeId)
+            .Select(b => new { b.Status, b.Kind, b.AssignedAgentId, b.IsInternal })
             .ToListAsync(cancellationToken);
         return ApplicationListRules.Presets.ToDictionary(p => p.Key,
-            p => rows.Count(r => ApplicationListRules.Shows(p.Filter.Show, r.Status, r.Kind, r.AssignedAgentId, scope.MeId)),
+            p => rows.Count(r => ApplicationListRules.Shows(p.Filter.Show, r.Status, r.Kind, r.AssignedAgentId, scope.MeId, r.IsInternal)),
             StringComparer.Ordinal);
     }
 

@@ -129,6 +129,8 @@ public static class AuditEntityDisplay
         "RegulationAcknowledgment" => "Kenntnisnahme (Dienstverordnung)",
         "EmergencyAlarmSettings" => "Einsatzalarm-Dauer",
         "InactivityThresholds" => "Inaktivitäts-Schwellen",
+        "JobPosting" => "Stellenausschreibung",
+        // audit rows from before 29.12.2026
         "CareerRequirements" => "Bewerbungs-Anforderungen",
         "RatingCategories" => "Bewertungskategorien",
         "LlmQuotaConfig" => "KI-Kontingente",
@@ -320,7 +322,7 @@ public static class AuditEntityDisplay
         // global settings have no record page; point at the section that edits them
         "EmergencyAlarmSettings" => "/einstellungen?tab=einsatzalarm",
         "InactivityThresholds" => "/einstellungen?tab=inaktivitaet",
-        "CareerRequirements" => "/bewerbungen?tab=anforderungen",
+        "CareerRequirements" or "JobPosting" => "/bewerbungen?tab=stellen",
         "RatingCategories" => "/bewerbungen?tab=bewertung",
         "LlmQuotaConfig" => "/einstellungen?tab=ki-regeln",
         // the prompt addendum is edited in the same panel as the token rules
@@ -412,7 +414,7 @@ public static class AuditEntityDisplay
             ProbationRules.SettingKey => "/einstellungen?tab=module",
             LlmQuotaConfigService.SettingKey or NooseiPrompts.AddendumKey => "/einstellungen?tab=ki-regeln",
             NooseiProviderService.SettingKey or InventoryScanBudget.SettingKey => "/einstellungen?tab=ki-anbieter",
-            CareerRequirementsService.SettingKey => "/bewerbungen?tab=anforderungen",
+            "KarriereAnforderungen" => "/bewerbungen?tab=stellen",
             RatingCategoryService.SettingKey => "/bewerbungen?tab=bewertung",
             RecruitingAutomationService.EnabledKey or RecruitingAutomationService.TemplateKey
                 or RecruitingAutomationService.OralEnabledKey or RecruitingAutomationService.OralTemplateKey

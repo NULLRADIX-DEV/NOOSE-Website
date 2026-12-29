@@ -395,7 +395,7 @@ public static partial class DossierContextBuilder
     static async Task<DossierContext?> BuildBewerbungAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
     {
         var b = await db.Bewerbungen.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (b is null)
+        if (b is null || (scope?.MeId is { } me && b.ApplicantUserId == me))
         {
             return null;
         }
@@ -405,6 +405,8 @@ public static partial class DossierContextBuilder
         sb.AppendLine("Bewerbung");
         Line(sb, "Aktenzeichen", b.CaseNumber);
         Line(sb, "Name", b.Name);
+        Line(sb, "Stelle", b.PostingTitle);
+        Line(sb, "Intern", b.IsInternal ? "ja, Agent im Dienst" : null);
         Line(sb, "Titel", b.AcademicDegree);
         Line(sb, "Geburtsdatum", Fmt(b.BirthDate));
         Line(sb, "Arbeitgeber", b.Employer);

@@ -2,6 +2,10 @@
 
 <FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
     <ChoiceChips Label="Verfahrensstufe" Choices="_stages" @bind-Value="_stage" />
+    @if (Jobs.Count > 1)
+    {
+        <ChoiceChips Label="Stelle" Choices="Jobs" @bind-Value="_posting" />
+    }
     <ChoiceChips Label="Stream" Choices="Streams" @bind-Value="_stream" />
 </FormSheet>
 
@@ -14,6 +18,14 @@
 
     /// <summary>Applications per stage; left out while the list has not loaded.</summary>
     [Parameter] public IReadOnlyDictionary<ApplicationListTab, int>? Counts { get; set; }
+
+    /// <summary>Titles of the jobs somebody applied for.</summary>
+    [Parameter] public IReadOnlyList<string> Postings { get; set; } = [];
+
+    // empty means every job
+    private string _posting = string.Empty;
+
+    private IReadOnlyList<(string Key, string Label)> Jobs => [("", "Alle"), .. Postings.Select(p => (p, p))];
 
     private IReadOnlyList<(string Key, string Label)> _stages = [];
 
@@ -32,6 +44,7 @@
             .ToList();
         _stage = Filter.Stage.ToString();
         _stream = Filter.Stream.ToString();
+        _posting = Filter.Posting ?? string.Empty;
     }
 
     private Task<bool> SaveAsync()
@@ -40,6 +53,7 @@
         {
             Stage = Enum.Parse<ApplicationListTab>(_stage),
             Stream = Enum.Parse<ApplicationStreamFilter>(_stream),
+            Posting = _posting.Length == 0 ? null : _posting,
         });
         return Task.FromResult(true);
     }

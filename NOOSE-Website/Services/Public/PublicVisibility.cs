@@ -46,9 +46,11 @@ public static class PublicVisibility
                 + "ihrer Karte im Organigramm der Mitarbeiterliste, nur solange der Agent zur Führung zählt; das "
                 + "Foto wird nur dann über /fuehrung/foto ausgeliefert. Das eigene Profilbild des Agenten und wer "
                 + "die Karte gepflegt hat, bleiben drinnen.",
-            ["SystemSetting"] = "Sechs Zeilen, nicht mehr: die vier der Gefahrenlage (Stufe, Einschätzung, "
-                + "Seit-Datum, zuvor gesetzte Stufe), die Anforderungsliste der Karriereseite "
-                + "(KarriereAnforderungen) und die Logo-Metadaten (LogoFileName, LogoContentType), die der "
+            ["JobPosting"] = "Eine ausgeschriebene Stelle bis zum Ende ihrer Frist, solange das Modul Karriere läuft: Titel, "
+                + "Kurztext, Art, Zielgruppe, Einheit, Standort, Dauer, Vergütung, Frist, Aufgaben, Auswahlschritte, Angebot und "
+                + "Anforderungen. Entwürfe, geschlossene Stellen, wer sie schrieb und wie viele sich bewarben, bleiben drinnen.",
+            ["SystemSetting"] = "Fünf Zeilen, nicht mehr: die vier der Gefahrenlage (Stufe, Einschätzung, "
+                + "Seit-Datum, zuvor gesetzte Stufe) und die Logo-Metadaten (LogoFileName, LogoContentType), die der "
                 + "anonyme Endpoint /system/logo ausliefert. Abgegrenzt wird nach Bereich, nicht nach "
                 + "Beispielen: alles, was die interne Konfiguration steuert — Discord-Webhooks, Wartungstext, "
                 + "Theme-Farben, Demo-Modus, Not-Aus, Worker-Stempel — verlässt das Haus nie. Die Tabelle steht "

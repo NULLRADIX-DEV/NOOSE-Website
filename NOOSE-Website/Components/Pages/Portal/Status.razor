@@ -59,7 +59,7 @@
 
         @if (Ended && _ban is null)
         {
-            <div class="taten"><a class="knopf" href="/portal">Neue Bewerbung</a></div>
+            <div class="taten"><a class="knopf" href="/karriere">Offene Stellen</a></div>
         }
 
         @* newest first screen *@
@@ -77,7 +77,7 @@
             </ul>
         }
 
-        <FactGrid Facts="@([new FactView("Kennung", _bewerbung.CaseNumber), new FactView("Name", _bewerbung.Name)])" />
+        <FactGrid Facts="@([new FactView("Stelle", _bewerbung.PostingTitle), new FactView("Kennung", _bewerbung.CaseNumber), new FactView("Name", _bewerbung.Name)])" />
 
         @if (_bewerbung.AttachmentFileNameSaved is not null)
         {

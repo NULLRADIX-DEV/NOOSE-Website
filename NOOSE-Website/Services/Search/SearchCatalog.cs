@@ -503,6 +503,7 @@ public static class SearchCatalog
             ["FactionInventory"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
             ["FactionWeaponStock"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
             ["FactionDrugRoute"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
+            ["JobPosting"] = "Ausschreibung für draußen, gepflegt unter /bewerbungen; gefunden wird die Bewerbung darauf.",
             ["DrugRouteCategory"] = "Ein Wort je Route; gefunden wird die Route darüber.",
             ["DrugRouteStation"] = "Station einer Route; die Route ist die Kategorie, Ort und Beschreibung sind kein eigener Treffer.",
             ["DrugRouteSighting"] = "Sichtung auf einer Route; Zahl und Notiz stehen in der Routenakte.",

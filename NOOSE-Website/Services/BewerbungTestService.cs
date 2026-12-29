@@ -512,6 +512,10 @@ public class BewerbungTestService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await OwnApplication.IsAsync(db, bewerbungId, actor, cancellationToken))
+        {
+            return [];
+        }
         var rows = await db.BewerbungTestAssignments.AsNoTracking()
             .Where(a => a.BewerbungId == bewerbungId)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
@@ -524,7 +528,10 @@ public class BewerbungTestService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await db.BewerbungTestAssignments.AsNoTracking().ToListAsync(cancellationToken);
+        var me = actor.GetAgentId();
+        var rows = await db.BewerbungTestAssignments.AsNoTracking()
+            .Where(a => a.Bewerbung == null || a.Bewerbung.ApplicantUserId != me)
+            .ToListAsync(cancellationToken);
         await AttachTestsAsync(db, rows, cancellationToken);
         return rows.GroupBy(a => a.BewerbungId)
             .ToDictionary(g => g.Key, g => g.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id).ToList());
@@ -556,6 +563,7 @@ public class BewerbungTestService(
 
         var bewerbung = await db.Bewerbungen.FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
         if (await db.BewerbungTestAssignments
                 .AnyAsync(a => a.BewerbungId == bewerbungId && a.TestId == testId, cancellationToken))
         {
@@ -601,6 +609,7 @@ public class BewerbungTestService(
         // an open attempt has draft answers in those rows: reading them would let HRB watch the applicant type,
         // and would let a grade be frozen mid-attempt
         return assignment is { CompletedAt: not null }
+            && !await OwnApplication.IsAsync(db, assignment.BewerbungId, actor, cancellationToken)
             ? await BuildEvaluationAsync(db, assignment, cancellationToken)
             : null;
     }
@@ -623,6 +632,7 @@ public class BewerbungTestService(
 
         var assignment = await db.BewerbungTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
+        await OwnApplication.RefuseAsync(db, assignment.BewerbungId, actor, cancellationToken);
         if (assignment.GradedAt is not null)
         {
             throw new InvalidOperationException("Die Korrektur ist abgeschlossen. Bitte sie zuerst wieder öffnen.");
@@ -674,6 +684,7 @@ public class BewerbungTestService(
         var assignment = await db.BewerbungTestAssignments
             .FirstOrDefaultAsync(a => a.Id == evaluation.Assignment.Id, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
+        await OwnApplication.RefuseAsync(db, assignment.BewerbungId, actor, cancellationToken);
         assignment.GradedAt = DateTime.UtcNow;
         assignment.GradedByName = actor.GetCodename();
         assignment.FinalPoints = evaluation.Report.TotalPoints;
@@ -705,6 +716,7 @@ public class BewerbungTestService(
         var assignment = await db.BewerbungTestAssignments
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
+        await OwnApplication.RefuseAsync(db, assignment.BewerbungId, actor, cancellationToken);
         if (assignment.GradedAt is null)
         {
             return;
@@ -725,8 +737,9 @@ public class BewerbungTestService(
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
+        var me = actor.GetAgentId();
         var rows = await db.BewerbungTestAssignments.AsNoTracking()
-            .Where(a => a.CompletedAt != null && a.GradedAt == null && a.Bewerbung != null)
+            .Where(a => a.CompletedAt != null && a.GradedAt == null && a.Bewerbung != null && a.Bewerbung.ApplicantUserId != me)
             .Select(a => new
             {
                 a.Id,
@@ -749,8 +762,9 @@ public class BewerbungTestService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var me = actor.GetAgentId();
         return await db.BewerbungTestAssignments.AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
+            .FirstOrDefaultAsync(a => a.Id == assignmentId && (a.Bewerbung == null || a.Bewerbung.ApplicantUserId != me), cancellationToken);
     }
 
     /// <summary>Evaluation plus its assignment, for the two grading transitions; the guard is the caller's.</summary>
@@ -992,6 +1006,7 @@ public class BewerbungTestService(
         var bewerbung = await db.Bewerbungen.AsNoTracking()
             .FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
             throw new InvalidOperationException("Über diese Bewerbung ist bereits entschieden.");
@@ -1067,6 +1082,7 @@ public class BewerbungTestService(
         var bewerbungId = assignment.BewerbungId;
         var bewerbung = await db.Bewerbungen.FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
             throw new InvalidOperationException("Über diese Bewerbung ist bereits entschieden.");
