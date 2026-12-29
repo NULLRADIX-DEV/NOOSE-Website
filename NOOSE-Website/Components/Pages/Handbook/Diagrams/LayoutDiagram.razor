@@ -1,159 +1,161 @@
-@* Schematic of the screen: the menu with its folding areas, content, top bar with the help and profile menus. Drawn,
-   not screenshotted - a screenshot ages. The second drawing is the phone: menu button, search, bell and the avatar
-   menu that holds profile, quick add, firearm use, the reference pages and logout there, plus the ⋮ menu of a page
-   header and the "Spalten" button of a list. It sits in its own div, so the 560px minimum width
-   HandbookDiagram.razor.css gives a frame's direct svg child on phones does not blow the narrow drawing up. *@
+@* Drawn screen and phone; the phone has its own div to escape the 560px minimum. *@
 
-<svg viewBox="0 0 640 340" role="img" aria-labelledby="layoutDiagramTitle layoutDiagramDesc"
-     style="width:100%;height:auto;max-width:640px;">
+<svg viewBox="0 0 720 452" role="img" aria-labelledby="layoutDiagramTitle layoutDiagramDesc"
+     style="width:100%;height:auto;max-width:720px;">
     <title id="layoutDiagramTitle">Aufbau der Oberfläche</title>
     <desc id="layoutDiagramDesc">
-        Links das Menü: Dashboard und Favoriten, darunter die Bereiche, von denen der aktuelle aufgeklappt ist.
-        Rechts der Inhalt. Oben eine Leiste mit Suche, FIBI, dem Fragezeichen zum Nachschlagen, Glocke und dem
-        Profilmenü.
+        Oben zwei Zeilen: in der ersten Dashboard, Meine Schicht und die Bereiche, darunter die Seiten des gewählten
+        Bereichs, rechts Suchen, Meldungen und dein Profil. Links die Liste der Seite, in der Mitte der Inhalt, rechts
+        eine Zeichnung. Unten eine Leiste mit Schnellerfassung, Schusswaffengebrauch, Rechte des Beschuldigten, FIBI
+        fragen, Favoriten, Hilfe und der Uhr.
     </desc>
 
-    <!-- top bar -->
-    <rect x="8" y="8" width="624" height="44" rx="6"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <text x="26" y="36" font-size="14" fill="var(--mud-palette-text-primary)">FIB</text>
-    <rect x="268" y="18" width="140" height="24" rx="12"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" />
-    <text x="284" y="35" font-size="11" fill="var(--mud-palette-text-secondary)">Suche, Strg+K</text>
-    <text x="436" y="35" font-size="11" text-anchor="middle" fill="var(--mud-palette-text-secondary)">FIBI</text>
-    <circle cx="474" cy="30" r="10" fill="none" stroke="var(--mud-palette-text-secondary)" stroke-width="1.5" />
-    <text x="474" y="34" font-size="11" text-anchor="middle" fill="var(--mud-palette-text-secondary)">?</text>
-    <circle cx="508" cy="30" r="10" fill="none" stroke="var(--mud-palette-primary)" stroke-width="1.5" />
-    <text x="504" y="34" font-size="10" fill="var(--mud-palette-primary)">!</text>
-    <text x="580" y="34" font-size="11" text-anchor="end" fill="var(--mud-palette-text-secondary)">Name</text>
-    <circle cx="604" cy="30" r="11" fill="var(--mud-palette-primary)" opacity="0.25" />
-
-    <!-- menu: start, favorites, then the areas; the current one is open -->
-    <rect x="8" y="62" width="240" height="270" rx="6"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <rect x="20" y="74" width="90" height="8" rx="4" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
-    <rect x="20" y="92" width="70" height="8" rx="4" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
-    <text x="20" y="122" font-size="10" fill="var(--mud-palette-text-secondary)">AKTEN</text>
-    <text x="236" y="122" font-size="10" text-anchor="end" fill="var(--mud-palette-text-secondary)">ˆ</text>
-    @for (var i = 0; i < 4; i++)
-    {
-        var y = 130 + (i * 24);
-        var active = i == 0;
-        <rect x="20" y="@y" width="216" height="20" rx="5"
-              fill="@(active ? "var(--mud-palette-primary)" : "transparent")"
-              opacity="@(active ? "0.2" : "1")" />
-        <rect x="30" y="@(y + 6)" width="@(80 + (i * 12))" height="8" rx="4"
-              fill="var(--mud-palette-text-secondary)" opacity="0.45" />
-    }
-    @foreach (var (label, i) in new[] { "ERMITTLUNG & EINSATZ", "ANALYSE", "DIENSTSTELLE", "LEITUNG" }.Select((l, i) => (l, i)))
-    {
-        var y = 246 + (i * 20);
-        @* a bare <text> in a code block is Razor's own tag, so the pair sits in a group *@
-        <g>
-            <text x="20" y="@y" font-size="10" fill="var(--mud-palette-text-secondary)">@label</text>
-            <text x="236" y="@y" font-size="10" text-anchor="end" fill="var(--mud-palette-text-secondary)">ˇ</text>
-        </g>
-    }
-
-    <!-- content -->
-    <rect x="256" y="62" width="376" height="270" rx="6"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <rect x="276" y="82" width="180" height="14" rx="4" fill="var(--mud-palette-text-primary)" opacity="0.7" />
-    <rect x="276" y="104" width="300" height="8" rx="4" fill="var(--mud-palette-text-secondary)" opacity="0.4" />
-    @for (var i = 0; i < 4; i++)
-    {
-        var y = 134 + (i * 46);
-        <rect x="276" y="@y" width="336" height="36" rx="5"
-              fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" />
-        <rect x="290" y="@(y + 14)" width="@(120 + (i * 24))" height="8" rx="4"
-              fill="var(--mud-palette-text-secondary)" opacity="0.45" />
-    }
-
-    <!-- labels -->
-    <text x="128" y="326" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">
-        Menü mit Bereichen
-    </text>
-    <text x="444" y="326" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">
-        Inhalt
-    </text>
+    <rect x="2" y="2" width="716" height="420" rx="10" fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" />
+    <text x="18" y="32" font-size="17" font-weight="800" fill="var(--mud-palette-text-primary)">FIB</text>
+    <text x="62" y="31" font-size="11" fill="var(--mud-palette-text-secondary)">Dashboard</text>
+    <text x="130" y="31" font-size="11" fill="var(--mud-palette-text-secondary)">Meine Schicht</text>
+    <text x="214" y="31" font-size="11" font-weight="700" fill="var(--mud-palette-text-primary)">Akten</text>
+    <text x="258" y="31" font-size="11" fill="var(--mud-palette-text-secondary)">Ermittlung &amp; Einsatz</text>
+    <text x="376" y="31" font-size="11" fill="var(--mud-palette-text-secondary)">Analyse</text>
+    <text x="428" y="31" font-size="11" fill="var(--mud-palette-text-secondary)">Dienststelle</text>
+    <text x="498" y="31" font-size="11" fill="var(--mud-palette-text-secondary)">Leitung</text>
+    <rect x="548" y="17" width="66" height="22" rx="11" fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
+    <text x="560" y="32" font-size="10" fill="var(--mud-palette-text-secondary)">Suchen</text>
+    <text x="601" y="32" font-size="10" text-anchor="middle" fill="var(--mud-palette-text-secondary)">/</text>
+    <text x="622" y="32" font-size="10" fill="var(--mud-palette-text-secondary)">Meldungen</text>
+    <circle cx="690" cy="28" r="10" fill="none" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
+    <text x="690" y="32" font-size="10" font-weight="700" text-anchor="middle" fill="var(--mud-palette-text-primary)">A</text>
+    <text x="62" y="54" font-size="10" font-weight="700" fill="var(--mud-palette-text-primary)">Personen-Akten</text>
+    <text x="148" y="54" font-size="10" fill="var(--mud-palette-text-secondary)">Organisationen</text>
+    <text x="232" y="54" font-size="10" fill="var(--mud-palette-text-secondary)">Routen</text>
+    <text x="278" y="54" font-size="10" fill="var(--mud-palette-text-secondary)">Vorgänge</text>
+    <circle cx="21" cy="86" r="2.5" fill="var(--mud-palette-text-primary)" />
+    <text x="30" y="90" font-size="11" font-weight="700" fill="var(--mud-palette-text-primary)">Personen</text>
+    <text x="30" y="108" font-size="11" fill="var(--mud-palette-text-secondary)">Papierkorb</text>
+    <text x="18" y="142" font-size="8" font-weight="700" letter-spacing="1" fill="var(--mud-palette-text-secondary)">ZEIGEN</text>
+    <circle cx="21" cy="156" r="2.5" fill="var(--mud-palette-text-primary)" />
+    <text x="30" y="160" font-size="11" font-weight="700" fill="var(--mud-palette-text-primary)">Alle Akten</text>
+    <text x="30" y="178" font-size="11" fill="var(--mud-palette-text-secondary)">Nur meine Akten</text>
+    <text x="30" y="196" font-size="11" fill="var(--mud-palette-text-secondary)">Alle Verdachtsfälle</text>
+    <text x="30" y="214" font-size="11" fill="var(--mud-palette-text-secondary)">Das Archiv</text>
+    <text x="18" y="244" font-size="8" font-weight="700" letter-spacing="1" fill="var(--mud-palette-text-secondary)">ORDNEN</text>
+    <circle cx="21" cy="258" r="2.5" fill="var(--mud-palette-text-primary)" />
+    <text x="30" y="262" font-size="11" font-weight="700" fill="var(--mud-palette-text-primary)">Die neuesten zuerst</text>
+    <text x="30" y="280" font-size="11" fill="var(--mud-palette-text-secondary)">Von A bis Z</text>
+    <rect x="18" y="296" width="88" height="22" rx="11" fill="none" stroke="var(--mud-palette-lines-default)" />
+    <text x="62" y="311" font-size="10" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Genauer filtern</text>
+    <text x="174" y="104" font-size="24" font-weight="600" fill="var(--mud-palette-text-primary)">Wen suchst du?</text>
+    <rect x="174" y="122" width="220" height="28" rx="5" fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
+    <text x="186" y="140" font-size="10" fill="var(--mud-palette-text-secondary)">Name, Deckname oder Ort</text>
+    <text x="404" y="140" font-size="10" fill="var(--mud-palette-text-secondary)">CSV</text>
+    <rect x="174" y="176" width="130" height="11" rx="5.5" fill="var(--mud-palette-text-secondary)" opacity="0.8" />
+    <rect x="174" y="193" width="90" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <rect x="398" y="178" width="30" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="174" y1="207" x2="428" y2="207" stroke="var(--mud-palette-lines-default)" />
+    <rect x="174" y="218" width="110" height="11" rx="5.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="174" y="235" width="60" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <rect x="398" y="220" width="30" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="174" y1="249" x2="428" y2="249" stroke="var(--mud-palette-lines-default)" />
+    <rect x="174" y="260" width="150" height="11" rx="5.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="174" y="277" width="100" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <rect x="398" y="262" width="30" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="174" y1="291" x2="428" y2="291" stroke="var(--mud-palette-lines-default)" />
+    <rect x="174" y="302" width="96" height="11" rx="5.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="174" y="319" width="70" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <rect x="398" y="304" width="30" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="174" y1="333" x2="428" y2="333" stroke="var(--mud-palette-lines-default)" />
+    <rect x="174" y="344" width="124" height="11" rx="5.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="174" y="361" width="80" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <rect x="398" y="346" width="30" height="6" rx="3.0" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="174" y1="375" x2="428" y2="375" stroke="var(--mud-palette-lines-default)" />
+    <path d="M 500 330 C 540 322 590 308 600 290 C 606 276 603 262 590 262 C 576 262 578 290 565 290 C 552 290 552 268 556 252
+             C 560 240 564 236 560 230 C 558 226 562 222 556 220 C 552 218 558 212 552 210 C 544 208 560 196 566 186
+             C 556 170 562 130 588 116 C 620 100 660 108 672 130 C 690 160 680 200 660 222 C 648 236 640 222 632 216
+             C 622 208 624 194 636 190 C 650 188 648 208 636 212 M 632 216 C 640 230 644 246 646 262 C 652 290 680 304 712 312"
+          fill="none" stroke="var(--mud-palette-text-primary)" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 4" />
+    <circle cx="582" cy="182" r="3.5" fill="var(--mud-palette-text-primary)" />
+    <text x="452" y="356" font-size="8" font-weight="700" letter-spacing="1" fill="var(--mud-palette-text-secondary)">EINSTUFUNG</text>
+    <text x="544" y="356" font-size="8" font-weight="700" letter-spacing="1" fill="var(--mud-palette-text-secondary)">GRUPPE</text>
+    <text x="636" y="356" font-size="8" font-weight="700" letter-spacing="1" fill="var(--mud-palette-text-secondary)">FÜHRUNG</text>
+    <rect x="452" y="366" width="62" height="7" rx="3.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="544" y="366" width="70" height="7" rx="3.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="636" y="366" width="44" height="7" rx="3.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <line x1="2" y1="388" x2="718" y2="388" stroke="var(--mud-palette-lines-default)" />
+    <text x="18" y="409" font-size="12" font-weight="800" fill="var(--mud-palette-text-secondary)">NR</text>
+    <text x="130" y="409" font-size="10" fill="var(--mud-palette-text-secondary)">Schnellerfassung</text>
+    <text x="236" y="409" font-size="10" fill="var(--mud-palette-text-secondary)">Schusswaffengebrauch</text>
+    <text x="366" y="409" font-size="10" fill="var(--mud-palette-text-secondary)">Rechte des Beschuldigten</text>
+    <text x="512" y="409" font-size="10" fill="var(--mud-palette-text-secondary)">FIBI fragen</text>
+    <text x="580" y="409" font-size="10" fill="var(--mud-palette-text-secondary)">Favoriten</text>
+    <text x="640" y="409" font-size="10" fill="var(--mud-palette-text-secondary)">Hilfe</text>
+    <text x="704" y="409" font-size="10" font-weight="700" text-anchor="end" fill="var(--mud-palette-text-primary)">08:14</text>
+    <text x="90" y="441" font-size="10" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Liste der Seite</text>
+    <text x="301" y="441" font-size="10" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Inhalt</text>
+    <text x="584" y="441" font-size="10" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Zeichnung</text>
 </svg>
 
 <div class="mt-4">
-<svg viewBox="0 0 320 312" role="img" aria-labelledby="layoutDiagramPhoneTitle layoutDiagramPhoneDesc"
+<svg viewBox="0 0 320 372" role="img" aria-labelledby="layoutDiagramPhoneTitle layoutDiagramPhoneDesc"
      style="width:100%;height:auto;max-width:320px;">
     <title id="layoutDiagramPhoneTitle">Die Oberfläche auf dem Handy</title>
     <desc id="layoutDiagramPhoneDesc">
-        Oben links der Menüknopf, dann Wappen, Suche, Glocke und das Profilbild. Ein Tipp auf das Profilbild öffnet
-        Mein Profil und deine Listen, Schnellerfassung, Schusswaffengebrauch, die Rechte des Beschuldigten, die Seiten
-        zum Nachschlagen und
-        Abmelden. Der Knopf mit den drei Punkten im Seitenkopf
-        öffnet die weiteren Aktionen, der Knopf Spalten wählt die Spalten einer Liste.
+        Oben das FIB, Meldungen, dein Profilbild und Bereiche. Bereiche öffnet die Liste der Seite. Unten stehen Menü
+        und Suchen. Menü öffnet alle Bereiche, die Hilfe, den Schusswaffengebrauch, die Rechte des Beschuldigten und
+        deine Favoriten.
     </desc>
 
-    <!-- phone -->
-    <rect x="8" y="8" width="180" height="284" rx="16"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-
-    <!-- top bar: menu button, crest, search, bell, avatar -->
-    <rect x="16" y="24" width="164" height="34" rx="6"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
-    @for (var i = 0; i < 3; i++)
-    {
-        <rect x="24" y="@(35 + (i * 6))" width="14" height="2" rx="1" fill="var(--mud-palette-text-primary)" />
-    }
-    <circle cx="54" cy="41" r="8" fill="var(--mud-palette-text-secondary)" opacity="0.35" />
-    <rect x="68" y="31" width="52" height="20" rx="10"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" />
-    <text x="78" y="45" font-size="9" fill="var(--mud-palette-text-secondary)">Suche</text>
-    <circle cx="136" cy="41" r="8" fill="none" stroke="var(--mud-palette-primary)" stroke-width="1.5" />
-    <text x="133" y="45" font-size="9" fill="var(--mud-palette-primary)">!</text>
-    <circle cx="161" cy="41" r="10" fill="var(--mud-palette-primary)" opacity="0.35"
-            stroke="var(--mud-palette-primary)" stroke-width="1.5" />
-
-    <!-- page header with the ⋮ menu, list with the "Spalten" button -->
-    <rect x="24" y="72" width="100" height="12" rx="4" fill="var(--mud-palette-text-primary)" opacity="0.7" />
-    <text x="168" y="84" font-size="16" text-anchor="middle" fill="var(--mud-palette-primary)">⋮</text>
-    <rect x="24" y="94" width="58" height="18" rx="4"
-          fill="none" stroke="var(--mud-palette-primary)" stroke-width="1.2" />
-    <text x="53" y="107" font-size="9" text-anchor="middle" fill="var(--mud-palette-primary)">Spalten</text>
-    @for (var i = 0; i < 5; i++)
-    {
-        var y = 122 + (i * 30);
-        <rect x="24" y="@y" width="148" height="24" rx="5"
-              fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
-        <rect x="32" y="@(y + 8)" width="@(56 + (i * 6))" height="8" rx="4"
-              fill="var(--mud-palette-text-secondary)" opacity="0.45" />
-        <rect x="132" y="@(y + 6)" width="32" height="12" rx="6"
-              fill="var(--mud-palette-primary)" opacity="0.25" />
-    }
-
-    <!-- avatar menu -->
-    <line x1="171" y1="41" x2="196" y2="44" stroke="var(--mud-palette-primary)" stroke-dasharray="3 3" />
-    <rect x="196" y="28" width="118" height="146" rx="6"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <text x="206" y="46" font-size="9" fill="var(--mud-palette-text-primary)">Mein Profil</text>
-    <text x="206" y="64" font-size="9" fill="var(--mud-palette-text-primary)">Reminder …</text>
-    <text x="206" y="82" font-size="9" fill="var(--mud-palette-text-primary)">Schnellerfassung</text>
-    <text x="206" y="100" font-size="9" fill="var(--mud-palette-text-primary)">Schusswaffengebrauch</text>
-    <text x="206" y="118" font-size="9" fill="var(--mud-palette-text-primary)">Beschuldigtenrechte</text>
-    <text x="206" y="136" font-size="9" fill="var(--mud-palette-text-primary)">Handbuch …</text>
-    <line x1="204" y1="146" x2="306" y2="146" stroke="var(--mud-palette-lines-default)" />
-    <text x="206" y="164" font-size="9" fill="var(--mud-palette-text-primary)">Abmelden</text>
-
-    <!-- ⋮ menu -->
-    <line x1="174" y1="80" x2="196" y2="198" stroke="var(--mud-palette-primary)" stroke-dasharray="3 3" />
-    <rect x="196" y="186" width="118" height="78" rx="6"
-          fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-    <text x="206" y="204" font-size="9" fill="var(--mud-palette-text-secondary)">Weitere Aktionen</text>
-    @for (var i = 0; i < 3; i++)
-    {
-        <rect x="206" y="@(216 + (i * 16))" width="@(70 + (i * 10))" height="8" rx="4"
-              fill="var(--mud-palette-text-secondary)" opacity="0.45" />
-    }
-
-    <!-- labels -->
-    <text x="98" y="306" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Handy</text>
-    <text x="255" y="182" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Profilbild</text>
-    <text x="255" y="278" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Drei Punkte</text>
+    <rect x="4" y="4" width="180" height="340" rx="18" fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
+    <text x="16" y="30" font-size="13" font-weight="800" fill="var(--mud-palette-text-primary)">FIB</text>
+    <text x="50" y="29" font-size="9" fill="var(--mud-palette-text-secondary)">Meldungen</text>
+    <circle cx="112" cy="26" r="9" fill="none" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
+    <text x="112" y="29" font-size="9" font-weight="700" text-anchor="middle" fill="var(--mud-palette-text-primary)">A</text>
+    <text x="130" y="29" font-size="9" font-weight="700" fill="var(--mud-palette-text-primary)">Bereiche</text>
+    <path d="M 60 122 C 80 118 96 112 98 104 C 98 98 90 98 89 104 C 86 108 80 106 82 98 C 84 92 80 90 80 86 C 76 84 84 80 85 76
+             C 82 62 92 50 108 52 C 124 54 128 74 118 88 C 112 96 106 88 109 83 C 114 78 118 86 112 88 M 108 92 C 112 108 130 116 164 120"
+          fill="none" stroke="var(--mud-palette-text-primary)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1 3" />
+    <circle cx="93" cy="71" r="2.5" fill="var(--mud-palette-text-primary)" />
+    <text x="16" y="148" font-size="14" font-weight="600" fill="var(--mud-palette-text-primary)">Wen suchst du?</text>
+    <rect x="16" y="158" width="152" height="22" rx="5" fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
+    <text x="24" y="173" font-size="9" fill="var(--mud-palette-text-secondary)">Name, Deckname</text>
+    <rect x="16" y="194" width="84" height="9" rx="4.5" fill="var(--mud-palette-text-secondary)" opacity="0.8" />
+    <rect x="16" y="207" width="60" height="5" rx="2.5" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="16" y1="217" x2="168" y2="217" stroke="var(--mud-palette-lines-default)" />
+    <rect x="16" y="224" width="98" height="9" rx="4.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="16" y="237" width="44" height="5" rx="2.5" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="16" y1="247" x2="168" y2="247" stroke="var(--mud-palette-lines-default)" />
+    <rect x="16" y="254" width="72" height="9" rx="4.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="16" y="267" width="66" height="5" rx="2.5" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="16" y1="277" x2="168" y2="277" stroke="var(--mud-palette-lines-default)" />
+    <rect x="16" y="284" width="90" height="9" rx="4.5" fill="var(--mud-palette-text-secondary)" opacity="0.45" />
+    <rect x="16" y="297" width="52" height="5" rx="2.5" fill="var(--mud-palette-text-secondary)" opacity="0.3" />
+    <line x1="16" y1="307" x2="168" y2="307" stroke="var(--mud-palette-lines-default)" />
+    <line x1="4" y1="318" x2="184" y2="318" stroke="var(--mud-palette-lines-default)" />
+    <text x="16" y="335" font-size="10" font-weight="700" fill="var(--mud-palette-text-primary)">Menü</text>
+    <text x="172" y="335" font-size="10" text-anchor="end" fill="var(--mud-palette-text-secondary)">Suchen</text>
+    <line x1="176" y1="27" x2="200" y2="40" stroke="var(--mud-palette-lines-default)" stroke-dasharray="3 3" />
+    <rect x="200" y="28" width="116" height="96" rx="6" fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
+    <text x="210" y="46" font-size="8" font-weight="700" letter-spacing="1" fill="var(--mud-palette-text-secondary)">ZEIGEN</text>
+    <circle cx="213" cy="60" r="2" fill="var(--mud-palette-text-primary)" />
+    <text x="222" y="63" font-size="9" font-weight="700" fill="var(--mud-palette-text-primary)">Alle Akten</text>
+    <text x="222" y="80" font-size="9" fill="var(--mud-palette-text-secondary)">Nur meine Akten</text>
+    <text x="222" y="97" font-size="9" fill="var(--mud-palette-text-secondary)">Das Archiv</text>
+    <text x="222" y="114" font-size="9" fill="var(--mud-palette-text-secondary)">Papierkorb</text>
+    <line x1="44" y1="326" x2="200" y2="240" stroke="var(--mud-palette-lines-default)" stroke-dasharray="3 3" />
+    <rect x="200" y="152" width="116" height="192" rx="6" fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
+    <text x="210" y="172" font-size="9" fill="var(--mud-palette-text-primary)">Dashboard</text>
+    <text x="210" y="189" font-size="9" fill="var(--mud-palette-text-primary)">Meine Schicht</text>
+    <text x="210" y="206" font-size="9" fill="var(--mud-palette-text-primary)">Akten</text>
+    <text x="210" y="223" font-size="9" fill="var(--mud-palette-text-primary)">Ermittlung &amp; Einsatz</text>
+    <text x="210" y="240" font-size="9" fill="var(--mud-palette-text-primary)">Analyse</text>
+    <text x="210" y="257" font-size="9" fill="var(--mud-palette-text-primary)">Dienststelle</text>
+    <text x="210" y="274" font-size="9" fill="var(--mud-palette-text-primary)">Leitung</text>
+    <line x1="210" y1="283" x2="306" y2="283" stroke="var(--mud-palette-lines-default)" />
+    <text x="210" y="298.0" font-size="9" fill="var(--mud-palette-text-secondary)">Hilfe und Nachschlagen</text>
+    <text x="210" y="311.5" font-size="9" fill="var(--mud-palette-text-secondary)">Schusswaffengebrauch</text>
+    <text x="210" y="325.0" font-size="9" fill="var(--mud-palette-text-secondary)">Beschuldigtenrechte</text>
+    <text x="210" y="338.5" font-size="9" fill="var(--mud-palette-text-secondary)">Favoriten</text>
+    <text x="94" y="362" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Handy</text>
+    <text x="258" y="140" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Bereiche</text>
+    <text x="258" y="362" font-size="9" text-anchor="middle" fill="var(--mud-palette-text-secondary)">Menü</text>
 </svg>
 </div>
