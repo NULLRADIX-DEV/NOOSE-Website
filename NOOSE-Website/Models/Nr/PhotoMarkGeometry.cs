@@ -9,26 +9,69 @@ public static class PhotoMarkGeometry
     private const int Steps = 360;
 
     /// <summary>The dots in a picture of the given size, about <paramref name="gap"/> apart.</summary>
-    public static IReadOnlyList<(double X, double Y)> Dots(PhotoMark mark, double width, double height, double gap)
+    /// <param name="barb">Length of the two strokes at an arrow's tip, five gaps by default.</param>
+    public static IReadOnlyList<(double X, double Y)> Dots(PhotoMark mark, double width, double height, double gap, double? barb = null)
     {
         var (x1, y1, x2, y2) = (mark.Points[0] * width, mark.Points[1] * height, mark.Points[2] * width, mark.Points[3] * height);
         return mark.Kind switch
         {
             PhotoMarkKind.Circle => Ellipse(x1, y1, x2, y2, gap),
             PhotoMarkKind.Rectangle => Rectangle([(x1, y1), (x2, y1), (x2, y2), (x1, y2)], gap),
-            _ => Arrow(x1, y1, x2, y2, gap),
+            _ => Arrow(x1, y1, x2, y2, gap, barb ?? gap * 5),
         };
     }
 
     /// <summary>All marks as one SVG path; every dot is a line without length and round ends.</summary>
-    public static string Path(PhotoMarkSet set, double width, double height, double gap)
+    /// <param name="band">Width the dots scatter over, like grain; 0 keeps them on the line.</param>
+    public static string Path(PhotoMarkSet set, double width, double height, double gap, double band = 0, double? barb = null)
     {
         var path = new StringBuilder();
-        foreach (var (x, y) in set.Marks.SelectMany(m => Dots(m, width, height, gap)))
+        var at = 0;
+        foreach (var (x, y) in set.Marks.SelectMany(m => Dots(m, width, height, gap, barb)))
         {
-            path.Append(CultureInfo.InvariantCulture, $"M{x:0.#} {y:0.#}h.01");
+            var (dx, dy) = ((Noise(at) + Noise(at + 0.31) - 1) * band / 2, (Noise(at + 0.57) + Noise(at + 0.83) - 1) * band / 2);
+            path.Append(CultureInfo.InvariantCulture, $"M{x + dx:0.#} {y + dy:0.#}h.01");
+            at++;
         }
         return path.ToString();
+    }
+
+    /// <summary>The bare lines of all marks, the bed the grain lies on.</summary>
+    public static string Outline(PhotoMarkSet set, double width, double height, double barb)
+    {
+        var path = new StringBuilder();
+        foreach (var mark in set.Marks)
+        {
+            var (x1, y1, x2, y2) = (mark.Points[0] * width, mark.Points[1] * height, mark.Points[2] * width, mark.Points[3] * height);
+            switch (mark.Kind)
+            {
+                case PhotoMarkKind.Rectangle:
+                    path.Append(CultureInfo.InvariantCulture, $"M{x1:0.#} {y1:0.#}H{x2:0.#}V{y2:0.#}H{x1:0.#}Z");
+                    break;
+                case PhotoMarkKind.Circle:
+                    var (rx, ry, wide) = ((x2 - x1) / 2, (y2 - y1) / 2, x2 - x1);
+                    path.Append(CultureInfo.InvariantCulture,
+                        $"M{x1:0.#} {(y1 + y2) / 2:0.#}a{rx:0.#} {ry:0.#} 0 1 0 {wide:0.#} 0a{rx:0.#} {ry:0.#} 0 1 0 {-wide:0.#} 0Z");
+                    break;
+                default:
+                    var back = Math.Atan2(y1 - y2, x1 - x2);
+                    var head = Math.Min(Length((x1, y1), (x2, y2)) * 0.5, barb);
+                    path.Append(CultureInfo.InvariantCulture, $"M{x1:0.#} {y1:0.#}L{x2:0.#} {y2:0.#}");
+                    foreach (var side in new[] { -0.6, 0.6 })
+                    {
+                        path.Append(CultureInfo.InvariantCulture,
+                            $"L{x2 + Math.Cos(back + side) * head:0.#} {y2 + Math.Sin(back + side) * head:0.#}M{x2:0.#} {y2:0.#}");
+                    }
+                    break;
+            }
+        }
+        return path.ToString();
+    }
+
+    private static double Noise(double at)
+    {
+        var value = Math.Sin(at * 127.1 + 311.7) * 43758.5453;
+        return value - Math.Floor(value);
     }
 
     /// <summary>Size of a picture with this ratio whose long side measures <paramref name="side"/>.</summary>
@@ -85,14 +128,14 @@ public static class PhotoMarkGeometry
         return dots;
     }
 
-    private static List<(double, double)> Arrow(double x1, double y1, double x2, double y2, double gap)
+    private static List<(double, double)> Arrow(double x1, double y1, double x2, double y2, double gap, double barb)
     {
         var (tail, tip) = ((X: x1, Y: y1), (X: x2, Y: y2));
         var length = Length(tail, tip);
         var count = Math.Max(2, Round(length / gap));
         var dots = Enumerable.Range(0, count + 1).Select(k => Between(tail, tip, (double)k / count)).ToList();
         var back = Math.Atan2(y1 - y2, x1 - x2);
-        var head = Math.Min(length * 0.5, gap * 5);
+        var head = Math.Min(length * 0.5, barb);
         var barbs = Math.Max(2, Round(head / gap));
         foreach (var side in new[] { -0.6, 0.6 })
         {

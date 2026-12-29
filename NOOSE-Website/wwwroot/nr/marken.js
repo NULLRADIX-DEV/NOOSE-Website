@@ -13,7 +13,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 /* ---------- geometry ---------- */
 
 // matches PhotoMarkGeometry.cs
-export function punkte({ art, punkte: [ax, ay, bx, by] }, w, h, gap) {
+export function punkte({ art, punkte: [ax, ay, bx, by] }, w, h, gap, barb = gap * 5) {
     const [x1, y1, x2, y2] = [ax * w, ay * h, bx * w, by * h];
     const dots = [];
     if (art === 'rechteck') {
@@ -47,12 +47,62 @@ export function punkte({ art, punkte: [ax, ay, bx, by] }, w, h, gap) {
     const count = Math.max(2, Math.round(long / gap));
     for (let k = 0; k <= count; k++) dots.push([mix(x1, x2, k / count), mix(y1, y2, k / count)]);
     const back = Math.atan2(y1 - y2, x1 - x2);
-    const head = Math.min(long * 0.5, gap * 5);
+    const head = Math.min(long * 0.5, barb);
     const barbs = Math.max(2, Math.round(head / gap));
     for (const side of [-0.6, 0.6]) for (let k = 1; k <= barbs; k++) {
         dots.push([x2 + Math.cos(back + side) * head * k / barbs, y2 + Math.sin(back + side) * head * k / barbs]);
     }
     return dots;
+}
+
+const noise = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+/** Fine grain along a mark: x, y, size and light of every dot; narrower bands take finer dots. */
+export function korn(mark, w, h, band, barb) {
+    const line = punkte(mark, w, h, 0.36, barb);
+    const out = new Float32Array(line.length * 4);
+    line.forEach(([x, y], i) => out.set([
+        x + (noise(i) + noise(i + 0.31) - 1) * band / 2,
+        y + (noise(i + 0.57) + noise(i + 0.83) - 1) * band / 2,
+        0.85 + 0.6 * noise(i + 0.11), noise(i + 0.71),
+    ], i * 4));
+    return out;
+}
+const SHADE = 'rgb(12,12,13)';
+const TONES = [[0, 0.2, 0.62], [0.2, 0.5, 0.86], [0.5, 1.01, 1]];
+function umriss(g, { art, punkte: [ax, ay, bx, by] }, x, y, w, h, barb) {
+    const [x1, y1, x2, y2] = [x + ax * w, y + ay * h, x + bx * w, y + by * h];
+    g.beginPath();
+    if (art === 'rechteck') g.rect(x1, y1, x2 - x1, y2 - y1);
+    else if (art === 'kreis') g.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2, 0, 0, TAU);
+    else {
+        g.moveTo(x1, y1);
+        g.lineTo(x2, y2);
+        const back = Math.atan2(y1 - y2, x1 - x2);
+        const head = Math.min(Math.hypot(x2 - x1, y2 - y1) * 0.5, barb);
+        for (const side of [-0.6, 0.6]) {
+            g.moveTo(x2, y2);
+            g.lineTo(x2 + Math.cos(back + side) * head, y2 + Math.sin(back + side) * head);
+        }
+    }
+}
+/** Draws one mark: a dark bed first, so that it reads on a bright picture, then the light grain. */
+function streuen(g, mark, dots, [x, y, w, h], band, barb, light = 1, grow = 0) {
+    [g.strokeStyle, g.lineCap, g.lineJoin] = [SHADE, 'round', 'round'];
+    umriss(g, mark, x, y, w, h, barb);
+    for (const [wide, alpha] of [[band + 4, 0.26], [band + 0.6, 0.62]]) {
+        [g.lineWidth, g.globalAlpha] = [wide + grow, light * alpha];
+        g.stroke();
+    }
+    g.fillStyle = '#fafafb';
+    for (const [low, high, alpha] of TONES) {
+        g.globalAlpha = light * alpha;
+        for (let i = 0; i < dots.length; i += 4) {
+            if (dots[i + 3] < low || dots[i + 3] >= high) continue;
+            const s = dots[i + 2] + grow * 0.4;
+            g.fillRect(x + dots[i] - s / 2, y + dots[i + 1] - s / 2, s, s);
+        }
+    }
+    g.globalAlpha = light;
 }
 
 const box = ([ax, ay, bx, by]) => [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)];
@@ -125,22 +175,27 @@ function platz({ art, punkte: [ax, ay, bx, by] }, w, h, wide, high) {
     return [clamp(x, wide / 2 + 4, Math.max(wide / 2 + 4, w - wide / 2 - 4)), clamp(free, 3, Math.max(3, h - high - 3))];
 }
 
+// width, barb
+const SMALL = [4.4, 30];
+// stage repaints often
+const grains = new WeakMap();
+function grained(marks, w, h) {
+    const known = grains.get(marks);
+    const size = `${w.toFixed(1)} ${h.toFixed(1)}`;
+    if (known?.size === size) return known.dots;
+    const dots = marks.map(mark => korn(mark, w, h, ...SMALL));
+    grains.set(marks, { size, dots });
+    return dots;
+}
+
+// full view covers it
+let covered = false;
+
 /** Draws the marks over a picture at x, y, w, h; words stay in the part that is not cut away. */
 export function malen(g, marks, x, y, w, h, light = 1, [l, t, r, d] = [x, y, x + w, y + h]) {
-    if (!marks?.length || verborgen()) return;
-    const [dot, gap] = [3.6, 8];
+    if (!marks?.length || covered || verborgen()) return;
     g.save();
-    g.globalAlpha = light;
-    const dots = marks.flatMap(mark => punkte(mark, w, h, gap));
-    for (const [colour, size] of [['rgba(12,12,13,0.85)', dot + 2.4], ['#fafafb', dot]]) {
-        g.fillStyle = colour;
-        g.beginPath();
-        for (const [px, py] of dots) {
-            g.moveTo(x + px + size / 2, y + py);
-            g.arc(x + px, y + py, size / 2, 0, TAU);
-        }
-        g.fill();
-    }
+    grained(marks, w, h).forEach((dots, i) => streuen(g, marks[i], dots, [x, y, w, h], ...SMALL, light));
     g.font = '600 12px Inter, sans-serif';
     [g.textAlign, g.textBaseline, g.lineJoin] = ['center', 'top', 'round'];
     for (const mark of marks) if (mark.text) {
@@ -175,8 +230,8 @@ const svg = (tag, attributes = {}) => {
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
     return element;
 };
-// h.01 draws dot
-const bahn = dots => dots.map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h.01`).join('');
+// grain past the edge
+const RIM = 14;
 const wortlaut = mark => `${NAMEN[mark.art]}${mark.text ? `, ${mark.text}` : ''}`;
 const kopie = marks => marks.map(mark => ({ ...mark, punkte: [...mark.punkte] }));
 
@@ -189,6 +244,13 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
     const on = (target, type, handler) => target?.addEventListener(type, handler, { signal: end.signal });
 
     const layer = svg('svg', { class: 'marken' });
+    const sheet = document.createElement('canvas');
+    sheet.className = 'marken-korn';
+    sheet.ariaHidden = 'true';
+    const made = new Map();
+    // others lie still
+    const ground = document.createElement('canvas');
+    let laid = '';
     let [shape, image] = [null, null];
     let [marks, chosen, tool, editing, busy] = [[], null, null, false, false];
     let [past, lastKey, lastAt] = [[], '', 0];
@@ -206,7 +268,7 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
         const known = groups.get(mark.id);
         if (known) return known;
         const g = svg('g', { 'data-marke': mark.id });
-        g.append(svg('path', { class: 'fang' }), svg('path', { class: 'rand' }), svg('path', { class: 'licht' }), svg('text'));
+        g.append(svg('path', { class: 'fang' }), svg('text'));
         groups.set(mark.id, g);
         layer.append(g);
         return g;
@@ -214,7 +276,6 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
 
     function render() {
         const [w, h] = size();
-        const [dot, gap] = w < 520 ? [4.2, 9] : [5.4, 11.5];
         layer.setAttribute('viewBox', `0 0 ${w} ${h}`);
         [layer.style.width, layer.style.height] = [`${w}px`, `${h}px`];
         layer.toggleAttribute('data-werkzeug', editing);
@@ -230,13 +291,7 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
         marks.forEach((mark, i) => {
             const g = group(mark);
             const active = editing && mark.id === chosen;
-            const path = bahn(punkte(mark, w, h, gap));
-            const [catcher, rim, lit, words] = g.children;
-            const thick = dot + (active ? 1.4 : 0);
-            rim.setAttribute('d', path);
-            lit.setAttribute('d', path);
-            rim.style.strokeWidth = thick + 3;
-            lit.style.strokeWidth = thick;
+            const [catcher, words] = g.children;
             const [x1, y1, x2, y2] = mark.punkte.map((value, k) => value * (k % 2 ? h : w));
             catcher.setAttribute('d', mark.art === 'pfeil' ? `M${x1} ${y1}L${x2} ${y2}`
                 : mark.art === 'rechteck' ? `M${x1} ${y1}H${x2}V${y2}H${x1}Z`
@@ -250,8 +305,47 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
                 g.setAttribute('aria-label', `${wortlaut(mark)}, ${i + 1} von ${marks.length}`);
             } else for (const name of ['tabindex', 'role', 'aria-pressed', 'aria-label']) g.removeAttribute(name);
         });
+        strew(w, h);
         handles(w, h);
         controls();
+    }
+
+    function strew(w, h) {
+        sheet.hidden = layer.hasAttribute('hidden');
+        if (sheet.hidden) return;
+        const sharp = Math.min(3, Math.max(1, devicePixelRatio || 1));
+        const [wide, high] = [w + 2 * RIM, h + 2 * RIM];
+        const [across, down] = [Math.round(wide * sharp), Math.round(high * sharp)];
+        for (const canvas of [sheet, ground]) if (canvas.width !== across || canvas.height !== down) [canvas.width, canvas.height, laid] = [across, down, ''];
+        [sheet.style.width, sheet.style.height, sheet.style.margin] = [`${wide}px`, `${high}px`, `${-RIM}px`];
+        const [band, barb] = w < 520 ? [5.4, 36] : [6.6, 50];
+        const paint = (canvas, list, grow) => {
+            const g = canvas.getContext('2d');
+            g.setTransform(sharp, 0, 0, sharp, 0, 0);
+            for (const mark of list) {
+                const key = `${mark.art} ${mark.punkte} ${w} ${h}`;
+                if (made.get(mark.id)?.key !== key) made.set(mark.id, { key, dots: korn(mark, w, h, band, barb) });
+                streuen(g, mark, made.get(mark.id).dots, [RIM, RIM, w, h], band, barb, 1, grow);
+            }
+        };
+        const clear = canvas => {
+            const g = canvas.getContext('2d');
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.globalAlpha = 1;
+            g.clearRect(0, 0, across, down);
+            return g;
+        };
+        const active = editing ? find(chosen) : null;
+        const others = marks.filter(mark => mark !== active);
+        const key = JSON.stringify([w, h, others.map(mark => [mark.id, mark.art, mark.punkte])]);
+        if (key !== laid) {
+            clear(ground);
+            paint(ground, others, 0);
+            laid = key;
+        }
+        clear(sheet).drawImage(ground, 0, 0);
+        if (active) paint(sheet, [active], 1.2);
+        for (const id of made.keys()) if (!find(id)) made.delete(id);
     }
 
     function label(words, mark, w, h) {
@@ -546,19 +640,26 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
     on(quit, 'click', leave);
     // keep unsaved marks
     on(dialog, 'cancel', event => { if (editing) event.preventDefault(); });
+    on(dialog, 'close', () => {
+        covered = false;
+        geaendert();
+    });
 
     const resized = new ResizeObserver(() => { if (image?.isConnected) render(); });
 
     return {
         /** Another photo stands in the full view. */
         zeige(next, picture) {
+            covered = true;
             resized.disconnect();
             for (const g of groups.values()) g.remove();
             groups.clear();
             [shape, image] = [next, picture];
             [editing, chosen, tool, past, busy, drag] = [false, null, null, [], false, null];
             marks = kopie(shape.marken ?? []);
-            stelle.append(layer);
+            made.clear();
+            laid = '';
+            stelle.append(sheet, layer);
             say('');
             resized.observe(image);
             on(image, 'load', render);
@@ -567,9 +668,11 @@ export function markierer(dialog, { modus = '', sichern, geaendert = () => { } }
         zeichnet: () => editing,
         taste,
         ende() {
+            covered = false;
             end.abort();
             resized.disconnect();
             layer.remove();
+            sheet.remove();
         },
     };
 }

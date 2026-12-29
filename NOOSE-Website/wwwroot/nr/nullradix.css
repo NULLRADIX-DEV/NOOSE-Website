@@ -1835,12 +1835,13 @@ html:has(.nr) .mud-input-number-control .mud-input input { padding-right: 5rem; 
 /* low windows */
 @media (max-height: 53rem) { :where(.nr) ol.werdegang { margin-top: 1rem; } }
 
-/* marks on a photo: white dots with a dark rim, readable on light and dark pictures */
-:where(.nr) #gross-bild > :is(img, .marken) { grid-area: 1 / 1; }
+/* marks on a photo: fine white grain on a dark bed, readable on light and dark pictures */
+:where(.nr) #gross-bild > :is(img, .marken, .marken-korn) { grid-area: 1 / 1; }
+:where(.nr) #gross-bild > .marken-korn { max-width: none; max-height: none; pointer-events: none; }
 :where(.nr) .marken { max-width: none; max-height: none; overflow: visible; pointer-events: none; touch-action: none; user-select: none; }
 :where(.nr) .marken[hidden] { display: none; }
-:where(.nr) .marken path { fill: none; stroke-linecap: round; }
-:where(.nr) .marken .rand { stroke: rgba(12, 12, 13, 0.85); }
+:where(.nr) .marken path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+:where(.nr) .marken .rand { stroke: rgba(12, 12, 13, 0.7); }
 :where(.nr) .marken .licht { stroke: var(--near); }
 :where(.nr) .marken .fang { fill: none; stroke: transparent; stroke-width: 30; }
 :where(.nr) .marken text { fill: var(--near); stroke: rgba(12, 12, 13, 0.9); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; font: 600 0.875rem var(--body); text-anchor: middle; }

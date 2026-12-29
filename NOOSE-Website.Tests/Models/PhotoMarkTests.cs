@@ -1,3 +1,4 @@
+using System.Globalization;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Services;
@@ -86,6 +87,20 @@ public sealed class PhotoMarkTests
 
         Assert.InRange(PhotoMarkGeometry.Path(set, 72, 48, 5.6).Length, 1, 20_000);
         Assert.StartsWith("M0 0h.01", PhotoMarkGeometry.Path(set, 72, 48, 5.6), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Grain_scatters_finely_beside_the_line_and_the_bed_follows_it()
+    {
+        var set = Apply(Input("rechteck", [0.25, 0.25, 0.75, 0.75]));
+
+        var grain = PhotoMarkGeometry.Path(set, 360, 240, 0.7, 3.6).Split('M', StringSplitOptions.RemoveEmptyEntries)
+            .Select(d => d.Split(' ', 'h')).Select(d => (X: double.Parse(d[0], CultureInfo.InvariantCulture), Y: double.Parse(d[1], CultureInfo.InvariantCulture))).ToList();
+
+        Assert.True(grain.Count > 800, $"only {grain.Count} dots");
+        Assert.All(grain, d => Assert.InRange(Math.Min(Math.Min(Math.Abs(d.X - 90), Math.Abs(d.X - 270)), Math.Min(Math.Abs(d.Y - 60), Math.Abs(d.Y - 180))), 0, 1.9));
+        Assert.True(grain.Distinct().Count() > grain.Count * 0.7);
+        Assert.Equal("M90 60H270V180H90Z", PhotoMarkGeometry.Outline(set, 360, 240, 26));
     }
 
     [Fact]

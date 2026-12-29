@@ -6,10 +6,11 @@
         @if (Marks is { Marks.Count: > 0 } marks)
         {
             var (width, height) = PhotoMarkGeometry.Fit(marks.Ratio, Side);
-            var path = PhotoMarkGeometry.Path(marks, width, height, 9);
+            var bed = PhotoMarkGeometry.Outline(marks, width, height, 26);
+            var grain = PhotoMarkGeometry.Path(marks, width, height, 0.42, 3.8, 26);
             <svg viewBox="@(string.Create(CultureInfo.InvariantCulture, $"0 0 {width:0.##} {height:0.##}"))" preserveAspectRatio="none" aria-hidden="true">
-                <path class="rand" d="@path" />
-                <path class="licht" d="@path" />
+                <path class="rand" d="@bed" />
+                <path class="licht" d="@grain" />
             </svg>
             @foreach (var mark in marks.Marks.Where(m => m.Text is not null))
             {

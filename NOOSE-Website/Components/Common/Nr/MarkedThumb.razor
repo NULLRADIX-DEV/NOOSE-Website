@@ -5,10 +5,13 @@
     @if (Photo.Marks is { Marks.Count: > 0 } marks)
     {
         var (width, height) = PhotoMarkGeometry.Fit(marks.Ratio, Side);
-        var path = PhotoMarkGeometry.Path(marks, width, height, 5.6);
+        // many marks, fewer dots
+        var gap = 0.55 * Math.Max(1, marks.Marks.Count / 4d);
+        var bed = PhotoMarkGeometry.Outline(marks, width, height, 9);
+        var grain = PhotoMarkGeometry.Path(marks, width, height, gap, 1.6, 9);
         <svg class="marken" viewBox="@(string.Create(CultureInfo.InvariantCulture, $"0 0 {width:0.##} {height:0.##}"))" preserveAspectRatio="none" aria-hidden="true">
-            <path class="rand" stroke-width="4" d="@path" />
-            <path class="licht" stroke-width="2.6" d="@path" />
+            <path class="rand" stroke-width="3" d="@bed" />
+            <path class="licht" stroke-width="0.9" d="@grain" />
         </svg>
     }
 </span>

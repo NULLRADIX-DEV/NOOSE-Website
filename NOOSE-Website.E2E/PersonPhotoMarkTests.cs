@@ -74,11 +74,21 @@ public sealed class PersonPhotoMarkTests(E2EFixture fixture)
                 Assert.InRange(actual, expected - 0.02, expected + 0.02);
             }
             Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
+            // grain covers the photo
+            var off = await page.EvaluateAsync<double[]>("""
+                () => {
+                  const [grain, photo] = ['.marken-korn', 'img'].map(name => document.querySelector(`#gross-bild ${name}`).getBoundingClientRect());
+                  return [grain.left + grain.width / 2 - photo.left - photo.width / 2, grain.top + grain.height / 2 - photo.top - photo.height / 2, grain.width - photo.width - 28];
+                }
+                """);
+            Assert.All(off, by => Assert.InRange(by, -1, 1));
+            Assert.True(await page.EvaluateAsync<int>("async () => (await import('/nr/marken.js')).korn({ art: 'kreis', punkte: [0.1, 0.1, 0.9, 0.9] }, 600, 400, 6, 50).length / 4") > 3000);
             await KeepAsync(page, $"markierung-{(phone ? "handy" : "1440")}");
 
             await page.Locator("#marken-aus").ClickAsync();
 
             await Assertions.Expect(page.Locator("#gross-bild .marken")).ToBeHiddenAsync();
+            await Assertions.Expect(page.Locator("#gross-bild .marken-korn")).ToBeHiddenAsync();
             await Assertions.Expect(page.Locator("#marken-aus")).ToHaveTextAsync("Markierungen zeigen");
             await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("data-ohne-marken", string.Empty);
         }

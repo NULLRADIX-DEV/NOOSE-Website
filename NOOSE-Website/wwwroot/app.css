@@ -1599,7 +1599,7 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
         break-inside: avoid;
     }
 
-/* photos of a printed file with their marks: white dots with a dark rim */
+/* photos of a printed file with their marks: fine white grain on a dark bed */
 .druck-fotos {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1638,14 +1638,15 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 
     .druck-foto-bild path {
         fill: none;
-        stroke: #0c0c0d;
-        stroke-width: 6.4;
+        stroke: rgb(12 12 13 / 0.62);
+        stroke-width: 5;
         stroke-linecap: round;
+        stroke-linejoin: round;
     }
 
     .druck-foto-bild path.licht {
         stroke: #fff;
-        stroke-width: 4;
+        stroke-width: 1.2;
     }
 
 .druck-foto-text {
