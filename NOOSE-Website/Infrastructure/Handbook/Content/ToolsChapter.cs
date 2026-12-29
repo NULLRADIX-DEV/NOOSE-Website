@@ -15,8 +15,8 @@ internal static class ToolsChapter
                 "Die Behörden-KI: was sie kann, was sie nicht darf.",
                 """
                 <p><strong>FIBI</strong> ist die KI der Behörde. Du kannst sie in normaler Sprache nach der
-                Aktenlage fragen - „Was wissen wir über die Vagos?“, „Welche Fahndungen laufen seit mehr als
-                vier Wochen?“ - und sie schlägt selbst in den Akten nach. Du fragst sie unten in der Fußzeile mit
+                Aktenlage fragen, etwa „Was wissen wir über die Vagos?“ oder „Welche Fahndungen laufen seit mehr als
+                vier Wochen?“, und sie schlägt selbst in den Akten nach. Du fragst sie unten in der Fußzeile mit
                 <em>FIBI fragen</em> oder unter <em>Analyse</em> bei <em>FIBI</em>.</p>
                 <p>Zwei Regeln solltest du kennen:</p>
                 <ul>
@@ -24,23 +24,23 @@ internal static class ToolsChapter
                 lesen darfst, schlägt sie für dich nicht nach. Verlierst du den Zugriff später, blendet der Chat auch
                 alte Antworten aus, die sich auf die Akte stützen.</li>
                 <li><strong>FIBI schreibt nicht selbst.</strong> Sie liest, fasst zusammen und formuliert
-                Entwürfe. Bittest du sie um eine Änderung - ein Reminder, ein Stichwort, eine Aufgabe, eine
-                Verknüpfung oder das Beobachten einer Akte -, legt sie unter der Antwort eine
-                <strong>Vorschlagskarte</strong> an. Erst dein Klick auf <em>Ausführen</em> schreibt, und zwar mit
+                Entwürfe. Bittest du sie um eine Änderung, etwa einen Reminder, einen Tag, eine Aufgabe, eine
+                Verknüpfung oder das Beobachten einer Akte, legt sie unter der Antwort eine
+                <strong>Vorschlagskarte</strong> an. Erst dein Klick auf <em>Übernehmen</em> schreibt, und zwar mit
                 deinen Rechten, die in diesem Moment noch einmal geprüft werden. <em>Verwerfen</em> schließt die
                 Karte ohne Änderung. Eine Akte ändert also weiter immer ein Mensch.</li>
                 </ul>
                 <p>Unter jeder Antwort stehen die <strong>Quellen</strong>: die Akten, in die sie geschaut hat.
                 Klick sie an und prüf nach. Eine Antwort ohne Quelle ist eine Formulierung, kein Befund.</p>
-                <p>An Akten findest du außerdem den <strong>FIBI-Kurzbrief</strong>: eine kurze
-                Zusammenfassung der Akte auf Knopfdruck - praktisch, wenn du eine fremde Akte zum ersten Mal
+                <p>Viele Akten haben außerdem den Abschnitt <em>Kurzbrief</em>. <em>Kurzbrief erstellen</em> schreibt dort eine
+                kurze Zusammenfassung der Akte. Das ist praktisch, wenn du eine fremde Akte zum ersten Mal
                 öffnest.</p>
                 <p>Im <strong>Text-Editor</strong> von Dokumenten, Ankündigungen, Protokollen und Vermerken hat FIBI
                 zwei eigene Knöpfe: Rechtschreibung korrigieren und einen Text nach deiner Beschreibung schreiben. Das
-                Ergebnis siehst du vorher und übernimmst es selbst - mehr dazu unter <em>Der Text-Editor</em>.</p>
+                Ergebnis siehst du vorher und übernimmst es selbst. Mehr dazu steht im Artikel <em>Der Text-Editor</em>.</p>
                 <p>Partnerbehörden, für die FIBI freigeschaltet ist, bekommen eine eigene
                 <strong>Rechtsauskunft</strong>. Sie beantwortet nur Fragen zu den Gesetzbüchern, zitiert die
-                Paragrafen und kann keine Akte lesen - auch keine freigegebene.</p>
+                Paragrafen und kann keine Akte lesen, auch keine freigegebene.</p>
                 """,
                 DiagramKey: "noosei-grenzen",
                 NavKey: "ki",
@@ -53,7 +53,7 @@ internal static class ToolsChapter
                     new Step("FactCheck", "Quellen prüfen",
                         "Die Zeilen der gelesenen Akten führen direkt in die Akte. Nimm nichts ungeprüft in einen Bericht."),
                     new Step("TaskAlt", "Vorschlag ausführen",
-                        "Prüf die Karte unter der Antwort. Erst Ausführen schreibt, Verwerfen schließt sie."),
+                        "Prüf die Karte unter der Antwort. Erst Übernehmen schreibt, Verwerfen schließt sie."),
                     new Step("DataUsage", "Aufs Kontingent achten",
                         "Jede Anfrage kostet Kontingent. Es füllt sich wöchentlich wieder auf."),
                 ]),
@@ -62,8 +62,8 @@ internal static class ToolsChapter
                 "Warum FIBI nicht unbegrenzt antwortet.",
                 """
                 <p>Jeder Agent hat ein wöchentliches <strong>Kontingent</strong> für FIBI. Jede Anfrage
-                verbraucht davon - lange Fragen und Antworten mehr als kurze. Ist es aufgebraucht, wartest du
-                bis zur nächsten Woche oder bittest die Führung um mehr.</p>
+                verbraucht davon, lange Fragen und Antworten mehr als kurze. Ist es aufgebraucht, wartest du
+                bis zur nächsten Woche oder fragst bei dem nach, der die KI betreibt. Nur er kann dir mehr geben.</p>
                 <p>Das Kontingent wird in Token gerechnet, nicht in Geld. Deinen Stand siehst du unter <em>FIBI</em>
                 bei <em>Mein Kontingent</em>. Was die Behörde tatsächlich
                 bezahlt, sieht nur, wer die KI betreibt.</p>
@@ -71,7 +71,7 @@ internal static class ToolsChapter
                 starkes Modell, und keine Frage zieht etwas ab. Der Chat sagt das beim Eingabefeld. Ein Rest Kontingent muss trotzdem da sein. Ist das Geschenk für den Monat
                 aufgebraucht, läuft FIBI wieder wie gewohnt und zählt normal.</p>
                 <p>Der praktische Rat: Stell eine gute Frage statt fünf ungefährer. Und wenn du nur wissen
-                willst, ob es eine Akte gibt - dafür ist die Suche schneller und kostet nichts.</p>
+                willst, ob es eine Akte gibt, nimm die Suche: Sie ist schneller und kostet nichts.</p>
                 <p>Ungewöhnliche Nutzung fällt auf: Die Führung sieht sie unter <em>Einstellungen</em> im Bereich
                 <em>FIBI</em> bei <em>Kontingente</em>, und was in einer Woche neu auffällt, meldet sich von selbst
                 oben unter <em>Meldungen</em>.</p>
@@ -83,16 +83,17 @@ internal static class ToolsChapter
                 <p>Die <strong>Statistik</strong> wertet den Bestand aus: wie viele Akten welcher Art, wie sich
                 Einstufungen verteilen, wie viel in welchem Zeitraum angelegt wurde, welche Fraktionen am
                 stärksten belastet sind.</p>
-                <p>Alle Auswertungen sind <strong>rechtegefiltert</strong> - du siehst nur Zahlen über Akten,
+                <p>Alle Auswertungen sind <strong>rechtegefiltert</strong>: Du siehst nur Zahlen über Akten,
                 die du auch öffnen dürftest. Zwei Agenten können dieselbe Auswertung mit unterschiedlichen
                 Zahlen sehen; das ist kein Fehler.</p>
-                <p>Links wählst du das Thema und den Zeitraum. Unter <em>Mehr</em> druckst du die Statistik oder
-                lädst Tabellen als CSV herunter.</p>
+                <p>Links wählst du das Thema und den Zeitraum. Auf der Seite <em>Überblick</em> druckst du unter
+                <em>Mehr</em> die Statistik oder lädst Tabellen als CSV herunter. Kasse, Finanzierungen, Verpflegung, Dienststelle und
+                Lageberichte sehen nur die Führung und die Aufsicht.</p>
                 """,
                 NavKey: "statistik"),
 
             new Article("art-nutzungsstatistik", "nutzungsstatistik", "Nutzungsstatistik",
-                "Welche Funktionen genutzt werden - und was dabei nie gespeichert wird.",
+                "Welche Funktionen genutzt werden und was dabei nie gespeichert wird.",
                 """
                 <p>Nur Admins sehen bei der Statistik im Abschnitt <em>Nutzung</em>, welche Funktionen der
                 Seite benutzt werden und welche kaum oder nie. Die Führung und die Aufsicht sehen ihn nicht.
@@ -100,7 +101,7 @@ internal static class ToolsChapter
                 Hinweis, wo die Seite besser werden muss: Wenn niemand die Tastenkürzel nutzt, sind sie
                 vielleicht schlecht zu finden.</p>
                 <p><strong>Gezählt wird:</strong> welche Funktion, an welchem Kalendertag, wie oft und von wie
-                vielen verschiedenen Agenten. Dazu zählen aufgerufene Seiten, Tastenkürzel, der Schnellzugriff
+                vielen verschiedenen Agenten. Dazu zählen aufgerufene Seiten, Tastenkürzel, die Schnellsuche
                 mit Strg+K, die Suche, FIBI, Druckansichten und Exporte.</p>
                 <p><strong>Nie gespeichert wird:</strong> wer etwas benutzt hat, welche Akte offen war, wonach du
                 gesucht oder was du FIBI gefragt hast, und die Uhrzeit. Die verschiedenen Agenten werden nur im
@@ -110,36 +111,37 @@ internal static class ToolsChapter
                 aufbewahrt und dann gelöscht.</p>
                 <p>Mitgezählt werden nur Agenten mit Dienstgrad, die schreiben dürfen. Die Aufsicht, Partner,
                 Bürger und die öffentlichen Seiten kommen nicht vor. Wer nicht mitgezählt werden will, schaltet
-                das in seinem <em>Profil</em> bei <em>Nutzungsstatistik</em> ab.</p>
+                in seinem Profil unter <em>Meine Nutzung</em> den Schalter <em>Meine Nutzung anonym mitzählen</em> aus.</p>
                 <p><strong>Ladezeiten:</strong> Im Abschnitt <em>Ladezeiten</em> sehen Admins außerdem, wie lange
                 Seiten und Abschnitte vom Klick bis zum fertigen Inhalt brauchen, je Version der Seite. So lässt
                 sich nachprüfen, ob eine neue Version wirklich schneller ist. Gespeichert werden nur die Seite
                 ohne Akte, der Tag und die Version, nie wer geklickt hat und nie die Uhrzeit. Hier zählen alle
                 angemeldeten Konten mit, auch Partner und die Aufsicht, weil eine Ladezeit nichts über das
-                Verhalten sagt. Wer die Nutzungsstatistik im Profil abschaltet, wird auch hier nicht gemessen.
+                Verhalten sagt. Wer den Schalter im Profil ausmacht, wird auch hier nicht gemessen.
                 Die Zahlen werden ein halbes Jahr aufbewahrt.</p>
                 """),
 
             new Article("art-lageberichte", "lageberichte", "Lageberichte",
                 "Der monatliche Bericht, den die Seite selbst schreibt.",
                 """
-                <p>Einmal im Monat erzeugt die Seite selbst einen <strong>Lagebericht</strong>: was sich an
-                Einstufungen verändert hat, welche Fraktionen auffällig wurden, wie viele Fahndungen liefen und
-                ausgingen.</p>
-                <p>Er ist ein Ausgangspunkt, kein fertiger Bericht. Die Führung liest ihn, ergänzt die
-                Einschätzung und kann daraus eine Veröffentlichung machen.</p>
-                <p>Lageberichte findest du bei der Statistik.</p>
+                <p>Einmal im Monat erzeugt die Seite selbst einen <strong>Lagebericht</strong>: die Zahlen der
+                Statistik, wie sie an diesem Tag stehen, dazu die Finanzierungen des Monats. Spätere Änderungen an den Akten ändern
+                ihn nicht mehr.</p>
+                <p>Er ist ein Ausgangspunkt, kein fertiger Bericht. Einen Text für die Öffentlichkeit schreibt die Führung selbst, in den
+                <em>Einstellungen</em> unter <em>Lageberichte</em>.</p>
+                <p>Die Führung und die Aufsicht finden die Berichte bei der <em>Statistik</em> unter <em>Lageberichte</em>. Mit
+                <em>Bericht für diesen Monat erzeugen</em> stößt die Führung einen von Hand an.</p>
                 """),
 
             new Article("art-nachweis", "nachweis", "Nachweis: Chronik und Protokolle",
-                "Wer hat wann was getan - und wer hat nachgesehen.",
+                "Wer hat wann was getan, und wer hat nachgesehen.",
                 """
                 <p>Unter <em>Nachweis &amp; Gegenaufklärung</em> liegen links drei verschiedene Blicke auf
-                dasselbe:</p>
+                das, was geschieht:</p>
                 <ul>
                 <li>Die <strong>Chronik</strong> ist der Tagesverlauf der Behörde: was ist heute passiert,
                 über alle Akten hinweg.</li>
-                <li>Das Änderungsprotokoll unter <strong>Änderungen</strong> zeigt die Änderungen an den Akten - mit altem und
+                <li>Das Änderungsprotokoll unter <strong>Änderungen</strong> zeigt die Änderungen an den Akten, mit altem und
                 neuem Wert, Zeitpunkt und Agent.</li>
                 <li>Das Zugriffsprotokoll unter <strong>Zugriffe</strong> zeigt, wer welche Akte geöffnet hat.</li>
                 </ul>
@@ -148,8 +150,8 @@ internal static class ToolsChapter
                 dasselbe für genau diese Akte zeigt.</p>
                 <p>Die Chronik liest <strong>jeder interne Agent</strong>, die beiden Protokolle die Führung und die
                 Aufsicht. Einträge zu Akten, die du selbst nicht lesen darfst, fehlen dort. Einzelne besonders
-                heikle Inhalte - Ticket-Texte, Hinweise - erscheinen dort bewusst nicht im Wortlaut:
-                wer etwas geändert hat, steht drin, was drinstand nicht.</p>
+                heikle Inhalte wie Ticket-Texte und Hinweise erscheinen dort bewusst nicht im Wortlaut:
+                Wer etwas geändert hat, steht drin, was drinstand, nicht.</p>
                 """,
                 NavKey: "chronik"),
 
@@ -159,24 +161,26 @@ internal static class ToolsChapter
                 <p>Die <strong>Gegenaufklärung</strong> beobachtet das Verhalten innerhalb der Seite: wer
                 ungewöhnlich viel liest, wer nachts in Akten schaut, die ihn nichts angehen, wer kurz vor dem
                 Ausscheiden auffällig aktiv wird. Unter <em>Nachweis &amp; Gegenaufklärung</em> findest du links
-                <em>Lagebild</em>, <em>Agenten-Profil</em>, <em>Auffälligkeiten</em> und <em>Regeln</em>.</p>
+                <em>Lagebild</em>, <em>Agenten-Profil</em>, <em>Auffälligkeiten</em> und <em>Regeln</em>. Diese vier Seiten sieht nur die
+                Führung.</p>
                 <p>Was „auffällig“ heißt, ist nicht fest eingebaut, sondern ein <strong>Regel-Baukasten</strong>:
-                die Führung baut eigene Regeln aus Bedingungen - Aktionsart, Menge, Zeitraum, betroffener
-                Bereich. Innerhalb einer Kategorie gilt „oder“, zwischen Kategorien „und“.</p>
+                Die Führung baut eigene Regeln aus Bedingungen: was der Agent tut, an welcher Akte, wie oft und
+                wann. In einer Auswahl reicht ein Treffer, die Abschnitte gelten zusammen. Mit <em>Probelauf</em> siehst du vorher, wen
+                die Regel träfe.</p>
                 <p>Eine ausgelöste Regel ist ein <strong>Anlass zum Hinsehen</strong>, kein Vorwurf. Es gibt
                 harmlose Gründe für fast jedes Muster.</p>
                 <p>Niemand muss nachsehen, ob etwas anschlägt: Die Regeln <strong>melden sich selbst</strong>. Was
                 neu auffällt, kommt als Sammelmeldung bei der Führung oben unter <em>Meldungen</em> an. Sie nennt die Regel und
-                die Zahl, nie einen Namen - wen es betrifft, steht unter <em>Auffälligkeiten</em>, wo neue Funde
+                die Zahl, nie einen Namen. Wen es betrifft, steht unter <em>Auffälligkeiten</em>, wo neue Funde
                 die Marke <em>Neu</em> tragen. Gemeldet wird nur, was passiert, seit eine Regel eingeschaltet
                 oder ihre Bedingungen zuletzt geändert wurden, und niemand bekommt eine Meldung über sich selbst.
                 Nur Funde zu anonymen Hinweisen gehen immer an alle, damit kein Hinweisgeber erkennbar wird.
-                Schlägt eine Regel zu oft an, schaltest du im Editor <em>Meldet sich in der Glocke</em> aus - dann
-                meldet sie sich bei niemandem mehr, bleibt aber unter <em>Auffälligkeiten</em> sichtbar.</p>
+                Schlägt eine Regel zu oft an, schaltest du beim Bearbeiten <em>Meldet sich in der Glocke</em> aus. Dann
+                meldet sie sich bei niemandem mehr, ihre Treffer bleiben aber unter <em>Auffälligkeiten</em> sichtbar.</p>
                 """),
 
             new Article("art-gesetze", "gesetzbuch", "Die Gesetzbücher",
-                "Paragrafen nachschlagen - und wie sie nach außen kommen.",
+                "Paragrafen nachschlagen und wie sie nach außen kommen.",
                 """
                 <p>Unter <em>Gesetzbuch</em> (bei <em>Hilfe</em> in der Fußzeile) stehen die
                 <strong>Gesetzbücher</strong>, nach denen die Behörde arbeitet, als Regal mit einem Rücken je Buch.
@@ -185,11 +189,12 @@ internal static class ToolsChapter
                 neben einem Paragrafen zeigt die verknüpften Akten und die Druckansicht und heftet ihn an.</p>
                 <p>Das Suchfeld oben durchsucht alle Bücher auf einmal, das Suchfeld im Buch nur dieses eine.
                 Ein Treffer schlägt das Buch gleich beim Paragrafen auf.</p>
-                <p>Die Führung legt Bücher und Paragrafen an. Der Gesetzestext ist ein formatierter Text:
+                <p>Die Führung legt mit <em>Neues Gesetzbuch</em> und <em>Neuer Paragraf</em> Bücher und Paragrafen an. Der Gesetzestext ist ein formatierter Text:
                 Absätze, Aufzählungen und Hervorhebungen bleiben so stehen, wie du sie schreibst. Ein
                 gelöschter Paragraf landet im <em>Papierkorb</em> und lässt sich von dort zurückholen.</p>
                 <p>Einzelne Auszüge lassen sich <strong>für die Öffentlichkeit freigeben</strong>. Bürger sehen
-                dann genau diesen Auszug - nicht das ganze Buch.</p>
+                dann genau diesen Auszug, nicht das ganze Buch. Das macht die Führung in den <em>Einstellungen</em> unter
+                <em>Gesetzesauszüge</em>.</p>
                 <p>Begriffe aus dem Gesetzbuch stehen bewusst <em>nicht</em> im Glossar dieses Handbuchs. Eine
                 zweite Fassung derselben Texte würde auseinanderlaufen; wenn du einen Rechtsbegriff suchst,
                 such ihn dort.</p>
@@ -197,14 +202,14 @@ internal static class ToolsChapter
                 NavKey: "gesetze"),
 
             new Article("art-druck", "druckansichten", "Druckansichten",
-                "Eine Akte auf Papier - für Gericht, Partner oder Besprechung.",
+                "Eine Akte auf Papier für Gericht, Partner oder Besprechung.",
                 """
                 <p>Fast jede Akte hat eine <strong>Druckansicht</strong>. Sie zeigt dieselben Inhalte ohne
-                Menü, ohne Knöpfe, auf eine Seite gebracht - und wird über die Druckfunktion des Browsers
+                Menü, ohne Knöpfe, auf eine Seite gebracht, und wird über die Druckfunktion des Browsers
                 ausgegeben, auch als PDF. In einer Akte findest du sie unter <em>Mehr</em> bei <em>Drucken</em>.</p>
-                <p>Die Druckansicht ist <strong>ebenfalls rechtegefiltert</strong>: was du auf dem Bildschirm
+                <p>Die Druckansicht ist <strong>ebenfalls rechtegefiltert</strong>: Was du auf dem Bildschirm
                 nicht siehst, steht auch nicht auf dem Ausdruck. Ein Ausdruck ist damit nie mehr als das, was
-                du ohnehin lesen durftest - aber er verlässt das Haus. Überleg dir, wer ihn danach in der Hand
+                du ohnehin lesen durftest, aber er verlässt das Haus. Überleg dir, wer ihn danach in der Hand
                 hält.</p>
                 """),
 
@@ -227,16 +232,16 @@ internal static class ToolsChapter
                 Dienstgrad, zu welcher Division, zu welchem Department und zu welchem Kennzeichen gehören. Danach
                 landen die Rollen eines
                 Agenten von selbst im Discord: bei der Freigabe, bei jeder Beförderung und Versetzung, und nach einer
-                Kündigung nimmt der <strong>Bot</strong> - das Konto, mit dem die Seite im Discord Rollen vergibt - sie
-                wieder weg. Maßgeblich ist immer die Seite. Der Bot überträgt nur von hier nach Discord, nie zurück,
+                Kündigung nimmt der <strong>Bot</strong> sie wieder weg. So heißt das Konto,
+                mit dem die Seite im Discord Rollen vergibt. Maßgeblich ist immer die Seite. Der Bot überträgt nur von hier nach Discord, nie zurück,
                 und fasst nur Rollen an, die hier zugeordnet sind. Alles andere im Discord bleibt, wie es ist.
                 Markier eine Teamleitung schon vor der Freigabe, sonst tauchen ihre Dienstgrad-Rollen kurz im Discord auf.</p>
                 <p>Ein Agent bekommt alle Einträge, die auf ihn passen: die Grundrollen, die Rollen seines Dienstgrads
                 in allen Einheiten, die seiner Division, die seines Departments und die seines Dienstgrads in genau
                 dieser Division. Jedes Department (DOA, GIU, CIU) hat einen eigenen Eintrag, jede Division ebenfalls;
                 in der Liste heißt der Block der Divisions <em>Abteilungen</em>. Soll eine Rolle nur ein
-                Dienstgrad einer Division tragen, etwa der Leading Operator im HRT, trag sie im Block dieser Division
-                ein und nicht bei den Dienstgraden aller Einheiten. Sonst bekommt sie jeder mit diesem Dienstgrad,
+                Dienstgrad einer Division tragen, etwa der Leading Operator im HRT, trag sie unter <em>Dienstgrade in HRT</em>
+                ein und nicht unter <em>Dienstgrade in allen Einheiten</em>. Sonst bekommt sie jeder mit diesem Dienstgrad,
                 auch in der ID.</p>
                 <p>Damit das klappt, braucht der Bot auf dem Discord-Server das Recht <strong>Rollen verwalten</strong>,
                 und seine eigene Rolle muss in der Rollenliste <strong>über</strong> allen zugeordneten Rollen stehen.
@@ -254,7 +259,7 @@ internal static class ToolsChapter
                 einer ausgezahlten Belohnung und der Entscheidung über einen Einspruch: ein fester Satz mit Aktenzeichen
                 und Link. Ob er das will, entscheidet der Bürger bei jedem Absenden selbst.</p>
                 <p>Die Schalter wirken nur, wenn auf dem Server ein Bot-Token hinterlegt ist; der Abschnitt zeigt, ob
-                eines da ist. Der Bot kann nur Leuten schreiben, mit denen er einen Server teilt - er muss also auf
+                eines da ist. Der Bot kann nur Leuten schreiben, mit denen er einen Server teilt. Er muss also auf
                 demselben Discord-Server sein wie Agenten, Bewerber und Bürger. Wer Direktnachrichten gesperrt hat,
                 bekommt keine: Agenten erhalten Pings mit eigenem Kanal dann dort; Bewerber und Bürger behalten die
                 Glocke im Portal. Die Schalter ändert nur ein Admin, die Führung sieht den Stand.</p>
@@ -264,12 +269,13 @@ internal static class ToolsChapter
                 <p>Unter <em>Fehler</em> sehen Admins und die Aufsicht jeden unerwarteten Fehler der Seite mit Nummer, Seite und
                 Häufigkeit. Wer ihn hatte, wird nicht gespeichert. <em>Erledigt</em> räumt einen Fehler weg; kommt er in
                 einer neueren Fassung noch einmal vor, steht er von selbst wieder da.</p>
-                <p>Die Einstellungen sind der Führung vorbehalten.</p>
+                <p>Die Einstellungen öffnen nur die Führung und die Aufsicht. Die Aufsicht liest dort nur, und einige Abschnitte
+                sieht nur ein Admin.</p>
                 """,
                 NavKey: "einstellungen"),
 
             new Article("art-neuerungen", "neuerungen", "Neuerungen",
-                "Was sich zuletzt geändert hat - in Alltagssprache.",
+                "Was sich zuletzt geändert hat, in Alltagssprache.",
                 """
                 <p>Unter <em>Neuerungen</em> steht, was an dieser Seite gemacht wurde, nach Updates gegliedert. Du
                 siehst das neueste Update, ältere wählst du links nach Datum oder unten mit <em>Älteres Update</em>.
@@ -280,7 +286,7 @@ internal static class ToolsChapter
                 <p>Unten steht die Fassung, mit der du gerade arbeitest. Nenn sie, wenn du einen Fehler meldest.</p>
                 <p>Ist seit deinem letzten Besuch etwas dazugekommen, öffnet sich beim ersten Aufruf danach
                 einmal ein kleines Fenster mit den neuen Zeilen. <em>Alle Neuerungen ansehen</em> bringt dich
-                hierher; schließt du es, ist es weg - bis zum nächsten Update.</p>
+                hierher; schließt du es, ist es bis zum nächsten Update weg.</p>
                 """,
                 NavKey: "neuerungen"),
 
@@ -290,7 +296,7 @@ internal static class ToolsChapter
                 <p>Der <strong>FIB-Bot</strong> bringt die Seite nach Discord. Tipp im FIB-Server oder in der
                 Direktnachricht mit dem Bot einen Schrägstrich, und Discord zeigt dir alle Befehle. Der Bot erkennt dich an
                 deinem Discord-Konto, mit dem du dich hier anmeldest, und antwortet <strong>immer mit deinen Rechten</strong>:
-                was du auf der Seite nicht sehen darfst, zeigt er dir auch nicht.</p>
+                Was du auf der Seite nicht sehen darfst, zeigt er dir auch nicht.</p>
                 <p>Auf einem Server zeigt er nur <strong>offene Akten und FAP</strong>, auch wenn die Antwort nur für dich
                 bestimmt ist. Akten mit einer strengeren Freigabestufe zeigt er dir in der <strong>Direktnachricht</strong>,
                 soweit du sie lesen darfst. Bei einem Link auf eine solche Akte steht in der Vorschau nur <em>Eingestufte
@@ -305,10 +311,10 @@ internal static class ToolsChapter
                 sie. Datumsangaben verstehen „heute“, „morgen“, „+3“ oder „20.11.“.</p>
                 <p><strong>Erfassen:</strong> <em>/notiz</em>, <em>/reminder</em>, <em>/aufgabe</em>,
                 <em>/schusswaffe</em> und <em>/alarm</em> schreiben direkt in die Akten. Per Rechtsklick auf eine Nachricht
-                und <em>Apps → An Akte hängen</em> übernimmst du sie samt Bildern als Notiz in eine Akte; per Rechtsklick
+                und unter <em>Apps</em> mit <em>An Akte hängen</em> übernimmst du sie samt Bildern als Notiz in eine Akte; per Rechtsklick
                 auf einen Nutzer zeigt <em>Agentenprofil</em>, wer das ist.</p>
-                <p>Antworten sieht nur, wer fragt. Mit der Option <em>teilen</em> geht die Karte für alle in den Kanal -
-                überleg vorher, wer dort mitliest. Einsatzalarme und Pings erscheinen im Alarm-Kanal als Tafel, auf der du mit
+                <p>Antworten sieht nur, wer fragt. Mit der Option <em>teilen</em> geht die Karte für alle in den Kanal. Überleg
+                vorher, wer dort mitliest. Einsatzalarme und Pings erscheinen im Alarm-Kanal als Tafel, auf der du mit
                 einem Klick zusagst, die für das HRT und Verschlusssachen im eigenen HRT-Kanal; die angepinnte Fahndungstafel aktualisiert sich selbst.</p>
                 """,
                 Steps:
@@ -326,7 +332,8 @@ internal static class ToolsChapter
                 """
                 <p>Dieses Handbuch ist nicht in Stein gemeißelt. <strong>Führung und Administration
                 Division</strong> können
-                Kapitel, Artikel und Glossarbegriffe anlegen und bearbeiten - direkt auf dieser Seite.</p>
+                Kapitel, Artikel und Glossarbegriffe anlegen und bearbeiten, direkt im Handbuch: <em>Neuer Artikel</em> steht neben der
+                Suche, <em>Neues Kapitel</em> unter <em>Mehr</em> und <em>Bearbeiten</em> unter <em>Mehr</em> am Artikel.</p>
                 <p>Ein Artikel hat zwei getrennte Textfelder: die <strong>Anleitung</strong> und den Kasten
                 <strong>„Im Rollenspiel bedeutet das …“</strong>. Halte sie auseinander. So lassen sich eure
                 RP-Regeln ändern, ohne die Bedienungsanleitung anzufassen.</p>
@@ -339,7 +346,7 @@ internal static class ToolsChapter
                 </ul>
                 <p>Wichtig: Sobald du einen mitgelieferten Artikel speicherst, gehört er
                 <strong>dir</strong>. Nachgelieferte Fassungen überschreiben ihn nie wieder. Das gilt genauso
-                für gelöschte Artikel - was im Papierkorb liegt, kommt nicht von selbst zurück.</p>
+                für gelöschte Artikel: Was im Papierkorb liegt, kommt nicht von selbst zurück.</p>
                 """),
             // deliberately no NavKey: "handbuch" belongs to "Hilfe finden" in the first chapter. A key
             // claimed twice means the help button resolves to whichever article sorts first, and the
