@@ -110,7 +110,7 @@ public class AgentTestVisibilityTests
     [InlineData("Models/Tests/TestWords.cs")]
     [InlineData("Models/Tests/OwnTests.cs")]
     [InlineData("wwwroot/js/pruefung.js")]
-    [InlineData("Components/Pages/Portal/Shared/TestQuestionnaire.razor")]
+    [InlineData("Components/Pages/Portal/Test.razor")]
     public void The_taker_surface_never_names_the_evaluation(string relative)
     {
         var path = Path.Combine(Root(), relative.Replace('/', Path.DirectorySeparatorChar));

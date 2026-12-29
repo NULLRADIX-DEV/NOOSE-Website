@@ -600,7 +600,7 @@ html:has(.nr) body { background: none; }
 :where(.nr) .restzeit { display: inline-block; min-width: 10ch; font-variant-numeric: tabular-nums; }
 
 /* pinned bars stay above the tool bar */
-html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
+html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste) { bottom: var(--fuss); }
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
 

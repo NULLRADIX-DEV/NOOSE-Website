@@ -4,28 +4,7 @@
    from it, so a reconnect needs no resynchronisation. Isolated from the page on purpose: the page renders
    forty watermark spans, and re-diffing those once a second for half an hour is pure waste. *@
 
-@if (Face is not null)
-{
-    @Face(new TestClockView(_deadline is null ? null : Remaining, Ansage, SaveText, _failed))
-    return;
-}
-@* no chip without a deadline: an unlimited attempt still autosaves, it just has nothing to count down *@
-@if (_deadline is not null)
-{
-    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer" Color="@Colour"
-             Variant="@(Critical ? Variant.Filled : Variant.Outlined)"
-             Class="@(Critical ? "noose-restzeit-kritisch" : null)">
-        Restzeit @Clock
-    </MudChip>
-    <span class="noose-nur-vorlesen" aria-live="polite" aria-atomic="true">@Ansage</span>
-}
-<MudSpacer />
-@if (SaveText is { Length: > 0 } text)
-{
-    <MudText Typo="Typo.caption" Class="@(_failed ? "mud-warning-text" : "mud-text-secondary")">
-        <MudIcon Icon="@SaveIcon" Size="Size.Small" Class="mr-1" />@text
-    </MudText>
-}
+@Face(new TestClockView(_deadline is null ? null : Remaining, Ansage, SaveText, _failed))
 
 @code {
     /// <summary>End of the attempt in UTC; a new value arrives when HRB grants extra time.</summary>
@@ -49,8 +28,8 @@
     public EventCallback OnFiveMinutes { get; set; }
 
     /// <summary>Draws clock and save state in the page's own way; the ticking stays here.</summary>
-    [Parameter]
-    public RenderFragment<TestClockView>? Face { get; set; }
+    [Parameter, EditorRequired]
+    public RenderFragment<TestClockView> Face { get; set; } = default!;
 
     private static readonly TimeSpan SaveInterval = TimeSpan.FromSeconds(10);
     private static readonly int[] Marken = [20, 10, 5, 2, 1];
@@ -78,18 +57,6 @@
             return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
     }
-
-    private string Clock => TestAttemptLogic.Clock(Remaining);
-
-    private bool Critical => Remaining <= TimeSpan.FromMinutes(1);
-
-    private Color Colour => Remaining <= TimeSpan.FromMinutes(1)
-        ? Color.Error
-        : Remaining <= TimeSpan.FromMinutes(10) ? Color.Warning : Color.Default;
-
-    private string SaveIcon => _failed
-        ? Icons.Material.Filled.CloudOff
-        : _saving ? Icons.Material.Filled.CloudSync : Icons.Material.Filled.CloudDone;
 
     /// <summary>Empty until something happened: "not saved" before the first keystroke is a false alarm.</summary>
     private string SaveText => _failed

@@ -2,6 +2,7 @@
 @page "/portal/test/{AssignmentId}"
 @layout ApplicantPortalLayout
 @attribute [AllowAnonymous]
+@using NOOSE_Website.Components.Duty.Nr
 @inject IBewerbungTestService TestService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
@@ -12,118 +13,83 @@
 
 @if (_ready)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudText Typo="Typo.h4">@Title</MudText>
-            @if (!string.IsNullOrWhiteSpace(Description))
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Description</MudText>
-            }
+    <div class="testseite" id="@PageId">
+        <h1 class="mittel">@Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Description))
+        {
+            <p class="lead">@Description</p>
+        }
 
-            @if (Completed)
-            {
-                @if (TimedOut)
-                {
-                    @* Info, never Warning: running out of time is a neutral fact, and a louder colour would
-                       read as a verdict the applicant is not allowed to learn *@
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" role="status">
-                        Deine Bearbeitungszeit ist abgelaufen. Was du bis dahin eingetragen hattest, wurde
-                        automatisch abgegeben. Wir melden uns.
-                    </MudAlert>
-                }
-                else
-                {
-                    <MudAlert Severity="Severity.Success" Variant="Variant.Outlined">
-                        Du hast diesen Test bereits abgeschlossen.
-                    </MudAlert>
-                }
-                <MudButton Variant="Variant.Outlined" Href="/portal/status" StartIcon="@Icons.Material.Filled.ArrowBack">Zurück</MudButton>
-            }
-            else if (_test is null && _status is { StartedAt: null, TimeLimitMinutes: int limit })
-            {
-                @* the start gate: the clock starts with the click, not with a curious tap from the status page *@
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                    Bearbeitungszeit: <b>@limit Minuten</b>. Die Uhr startet, sobald du auf „Test jetzt starten“
-                    klickst, und läuft dann durchgehend weiter — auch wenn du das Fenster schließt. Bei Ablauf
-                    wird automatisch abgegeben, was du bis dahin eingetragen hast.
-                </MudAlert>
-                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    <MudButton Variant="Variant.Text" Color="Color.Default" Href="/portal/status"
-                               StartIcon="@Icons.Material.Filled.ArrowBack">Zurück zur Bewerbung</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
-                               OnClick="StartAsync" Disabled="_busy">Test jetzt starten</MudButton>
-                </MudStack>
-            }
-            else if (_test is null)
-            {
-                @* not the start gate: a hand-in that did not go through, or the test was released again.
-                   Offering to start would restate a state we do not actually know. *@
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" role="status">
-                    Dieser Test steht gerade nicht zur Bearbeitung offen. Bitte lade die Seite neu oder sieh
-                    in deiner Bewerbung nach.
-                </MudAlert>
-                <MudButton Variant="Variant.Outlined" Href="/portal/status" StartIcon="@Icons.Material.Filled.ArrowBack">Zurück</MudButton>
-            }
-            else
-            {
-                <MudText Typo="Typo.body2" Class="noose-pruefung-druckhinweis">
-                    Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.
-                </MudText>
-
-                @* rendered without a deadline too: this bar owns the autosave, and an unlimited attempt must
-                   not silently lose its answers on a reload *@
-                <div class="noose-pruefung-leiste">
-                    <span class="noose-pille">@Answered von @_test.Questions.Count beantwortet</span>
-                    <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
-                                       OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
-                    <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:100%;{ProgressStyle.ScaleX(ProgressShare)}")"></span></div>
+        @if (Completed)
+        {
+            @* running out of time is a neutral fact: it must not read as a verdict the applicant may not learn *@
+            <section class="testfeld" role="status">
+                <h2>Abgegeben</h2>
+                <p class="kern">
+                    @(TimedOut
+                        ? "Ihre Bearbeitungszeit ist abgelaufen. Was Sie bis dahin eingetragen hatten, wurde automatisch abgegeben. Wir melden uns."
+                        : "Sie haben diesen Test bereits abgeschlossen.")
+                </p>
+            </section>
+            <div class="taten"><a class="knopf zwei" href="/portal/status">Zurück</a></div>
+        }
+        else if (_test is null && _status is { StartedAt: null, TimeLimitMinutes: int limit })
+        {
+            @* the start gate: the clock starts with the click, not with a curious tap from the status page *@
+            <section class="testfeld">
+                <h2>Bereit zum Start</h2>
+                <FactGrid Facts="@([new FactView("Bearbeitungszeit", $"{limit} Minuten")])" />
+                <p class="lead">Die Uhr startet, sobald Sie auf „Test jetzt starten“ klicken, und läuft dann durchgehend weiter, auch wenn Sie das Fenster schließen. Bei Ablauf wird automatisch abgegeben, was Sie bis dahin eingetragen haben.</p>
+                <div class="taten">
+                    <button type="button" class="knopf" disabled="@_busy" @onclick="StartAsync">Test jetzt starten</button>
+                    <a class="leise" href="/portal/status">Zurück zur Bewerbung</a>
                 </div>
+            </section>
+        }
+        else if (_test is null || _paper is null)
+        {
+            @* not the start gate: a hand-in that did not go through, or the test was released again.
+               Offering to start would restate a state we do not actually know. *@
+            <p class="lead" role="status">Dieser Test steht gerade nicht zur Bearbeitung offen. Bitte laden Sie die Seite neu oder sehen Sie in Ihrer Bewerbung nach.</p>
+            <div class="taten"><a class="knopf zwei" href="/portal/status">Zurück</a></div>
+        }
+        else
+        {
+            <p class="nur-druck">Der Fragebogen wird nicht gedruckt. Bitte beantworten Sie den Test online.</p>
 
-                <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
-                                   Disabled="_expiring" ContainerId="@ContainerId" Changed="StateHasChanged" />
+            @* rendered without a deadline too: this bar owns the autosave, and an unlimited attempt must
+               not silently lose its answers on a reload *@
+            <div class="pruefleiste">
+                <span class="zahl">@($"{_paper.Answered} von {_paper.Count} beantwortet")</span>
+                <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
+                                   OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes">
+                    <Face Context="clock"><TestClock View="clock" /></Face>
+                </PruefungStatusBar>
+                <DotBar Percent="@(_paper.Count == 0 ? 0 : 100 * _paper.Answered / _paper.Count)" />
+            </div>
 
-                @if (_expiring)
+            <TestQuestionList Paper="_paper" Watermark="@Watermark" Disabled="_expiring" ContainerId="@ContainerId"
+                              Changed="StateHasChanged" Formal="true" />
+
+            @* a way back while the test is unfinished, or a half-answered test is a trap *@
+            <div class="testschluss">
+                <span class="standwort" role="status">
+                    <DotSign Kind="@(_paper.OpenRequired.Count == 0 ? DotSign.Sign.Check : DotSign.Sign.Open)" />
+                    @(_expiring ? "Die Zeit ist abgelaufen. Ihre Antworten werden abgegeben." : TestWords.Closing(_paper))
+                </span>
+                @if (_paper.OpenRequired is { Count: > 0 } open)
                 {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Dense="true" role="status">
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                        Die Zeit ist abgelaufen. Deine Antworten werden abgegeben …
-                    </MudAlert>
+                    <button type="button" class="leise" data-zu="@TestQuestionList.Anchor(ContainerId, open[0])">@($"Zu Frage {open[0] + 1}")</button>
                 }
-
-                @* a way back while the test is unfinished: the completed branch has one, this one had none, so a
-                   half-answered test was a trap *@
-                <div class="noose-tg-abschluss">
-                    @if (OpenRequired > 0)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.PendingActions" Color="Color.Warning" />
-                        <MudText Typo="Typo.body2">@OpenRequired @(OpenRequired == 1 ? "Pflichtfrage ist" : "Pflichtfragen sind") noch offen.</MudText>
-                    }
-                    else
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
-                        <MudText Typo="Typo.body2">Alle Pflichtfragen sind beantwortet.</MudText>
-                    }
-                    <MudSpacer />
-                    <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="LeaveAsync"
-                               StartIcon="@Icons.Material.Filled.ArrowBack" Disabled="_expiring">Zurück zur Bewerbung</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                               OnClick="@(() => SubmitAsync(false))" Disabled="@(_busy || _expiring)">Test absenden</MudButton>
-                </div>
-            }
-        </MudStack>
-    </MudPaper>
+                <span class="fort"></span>
+                <button type="button" class="leise" disabled="@_expiring" @onclick="LeaveAsync">Zurück zur Bewerbung</button>
+                <button type="button" class="knopf" disabled="@(_busy || _expiring)" @onclick="() => SubmitAsync(false)">Test absenden</button>
+            </div>
+        }
+    </div>
 }
 
 @code {
-    // draft before ref
-    private int Answered => _questionnaire?.AnsweredCount
-        ?? _test?.Questions.Count(q => q.SavedOptionIds.Count > 0 || !string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
-
-    private int OpenRequired => _questionnaire?.OpenRequiredCount
-        ?? _test?.Questions.Count(q => q.Required && q.SavedOptionIds.Count == 0 && string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
-
-    private int ProgressShare => _test is { Questions.Count: > 0 } t ? (int)Math.Round(100.0 * Answered / t.Questions.Count) : 0;
-
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
@@ -136,16 +102,19 @@
     private bool _expiring;
     private TestStatusView? _status;
     private TestView? _test;
-    private TestQuestionnaire? _questionnaire;
+    private TestPaper? _paper;
 
     private string Title => _test?.Title ?? _status?.Title ?? string.Empty;
     private string? Description => _test?.Description ?? _status?.Description;
     private bool Completed => _test?.Completed ?? _status?.Completed ?? false;
     private bool TimedOut => _test?.TimedOut ?? _status?.TimedOut ?? false;
 
-    private bool IsDirty() => _questionnaire?.IsDirty() ?? false;
+    private bool IsDirty() => _paper?.Dirty ?? false;
 
     private const string ContainerId = "noose-pruefung-bogen";
+
+    // holds the numbers above and the line below the questions as well
+    private const string PageId = "bewerber-test";
     private IJSObjectReference? _module;
     private bool _guarded;
     private bool _protectionTried;
@@ -201,6 +170,7 @@
         {
             return;
         }
+        _paper = new TestPaper(_test.Questions);
         _protectionTried = false;
     }
 
@@ -216,14 +186,14 @@
     }
 
     // a snackbar, not a banner: a banner would still claim "less than 5 minutes" after HRB granted more,
-    // and the countdown chip turning amber and then red already carries the state
+    // and the clock counting seconds already carries the state
     private void OnFiveMinutes()
         => Snackbar.Add("Noch 5 Minuten. Danach wird automatisch abgegeben.", Severity.Warning);
 
     /// <summary>Flushes the draft; the status bar re-reads the deadline from the result.</summary>
     private async Task<TestDraftResult> SaveDraftAsync()
     {
-        _questionnaire?.MarkClean();
+        _paper?.MarkClean();
         TestDraftResult result;
         try
         {
@@ -232,7 +202,7 @@
         catch
         {
             // still unsaved, so the next flush must carry these edits again
-            _questionnaire?.MarkDirty();
+            _paper?.MarkDirty();
             throw;
         }
         if (result.Outcome == TestDraftOutcome.Closed)
@@ -269,7 +239,7 @@
         Nav.NavigateTo("/portal/status");
     }
 
-    private List<TestAnswerInput> Collect() => _questionnaire?.Collect() ?? [];
+    private List<TestAnswerInput> Collect() => _paper?.Collect() ?? [];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -284,6 +254,7 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Pruefung);
             await _module.InvokeVoidAsync("schuetzen", ContainerId);
+            await _module.InvokeVoidAsync("wege", PageId);
             _guarded = true;
         }
         catch (JSDisconnectedException) { /* ignore */ }
@@ -297,6 +268,7 @@
             if (_module is not null && _guarded)
             {
                 await _module.InvokeVoidAsync("freigeben", ContainerId);
+                await _module.InvokeVoidAsync("freigeben", PageId);
             }
             if (_module is not null)
             {
@@ -316,9 +288,9 @@
         if (!auto)
         {
             // the applicant's own safety net; the automatic hand-in must never be stopped by it
-            if (_questionnaire is not null && !_questionnaire.AllRequiredAnswered())
+            if (_paper is not null && _paper.OpenRequired.Count > 0)
             {
-                Snackbar.Add("Bitte beantworte alle Pflichtfragen.", Severity.Warning);
+                Snackbar.Add("Bitte beantworten Sie alle Pflichtfragen.", Severity.Warning);
                 return;
             }
         }
@@ -360,6 +332,7 @@
             // that knows nothing about the attempt
             _status = await LoadStatusAsync() ?? _status;
             _test = null;
+            _paper = null;
         }
         catch { /* best effort */ }
         _expiring = false;

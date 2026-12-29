@@ -35,7 +35,7 @@
                 @if (choices.Count > 0)
                 {
                     <fieldset class="antworten @(q.Type == TestQuestionType.YesNo ? "zwei" : null)" disabled="@Disabled">
-                        <legend class="@(q.AllowMultiple ? "muted" : "visually-hidden")">@(q.AllowMultiple ? "Mehrere Antworten möglich." : "Wähle eine Antwort.")</legend>
+                        <legend class="@(q.AllowMultiple ? "muted" : "visually-hidden")">@(q.AllowMultiple ? "Mehrere Antworten möglich." : (Formal ? "Wählen Sie eine Antwort." : "Wähle eine Antwort."))</legend>
                         @foreach (var choice in choices)
                         {
                             <label class="gruppe" @key="choice.Key">
@@ -48,7 +48,7 @@
                 }
                 else
                 {
-                    <textarea class="feld" disabled="@Disabled" placeholder="Deine Antwort" aria-labelledby="@($"{Anchor(ContainerId, at)}-text")"
+                    <textarea class="feld" disabled="@Disabled" placeholder="@(Formal ? "Ihre Antwort" : "Deine Antwort")" aria-labelledby="@($"{Anchor(ContainerId, at)}-text")"
                               value="@Paper.Written(q)" @oninput="e => WriteAsync(at, e)"></textarea>
                 }
             </section>
@@ -63,6 +63,9 @@
     [Parameter] public string Watermark { get; set; } = string.Empty;
 
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Says Sie, for applicants.</summary>
+    [Parameter] public bool Formal { get; set; }
 
     /// <summary>Element id the script against copying attaches to.</summary>
     [Parameter, EditorRequired] public string ContainerId { get; set; } = string.Empty;

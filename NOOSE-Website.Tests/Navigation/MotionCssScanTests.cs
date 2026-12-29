@@ -48,7 +48,6 @@ public sealed class MotionCssScanTests
     private static readonly Waiver[] DurationWaivers =
     [
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeInOpacity 0.5s", "Reconnect dialog"),
-        new("TestQuestionnaire.razor", "", "noose-restzeit-puls 1s ease-in-out infinite", "Restzeit pulse"),
     ];
 
     private static readonly Waiver[] LonghandWaivers =
@@ -235,7 +234,7 @@ public sealed class MotionCssScanTests
     private static string Describe(Item item) => $"{item.File}: {item.Kind}: {item.Declaration}";
 
     [Fact]
-    public void No_reduced_motion_rule_except_the_portal_pulse()
+    public void No_reduced_motion_rule_in_styles()
     {
         var offenders = StyleSources().Where(s => s.Text.Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(s => s.Name).Distinct().ToList();
@@ -243,7 +242,7 @@ public sealed class MotionCssScanTests
             .Select(Path.GetFileName)!);
 
         // the jump to a question scrolls without a glide
-        Assert.Equal(["TestQuestionnaire.razor", "pruefung.js"], offenders);
+        Assert.Equal(["pruefung.js"], offenders);
     }
 
     private const string MarkupPattern = @"</[A-Za-z]|^\s*@(code|page|inject)\b";
