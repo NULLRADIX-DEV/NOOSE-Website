@@ -1,7 +1,11 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Navigation;
@@ -233,5 +237,50 @@ public class RouteAccessServiceTests
     }
 
     private static string SourceRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
+
+    public static TheoryData<Rank, bool> Viewers => new()
+    {
+        { Rank.Trainee, false },
+        { Rank.DeputySectionChief, false },
+        { Rank.Director, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(Viewers))]
+    public async Task EverySectionOfAMergedPageOpensOnlyWithItsPolicy(Rank rank, bool supervision)
+    {
+        var builder = ClaimsPrincipalBuilder.Agent("viewer").WithRank(rank);
+        var viewer = supervision ? builder.AsTeamLead().Build() : builder.Build();
+
+        await ExpectSectionPoliciesAsync(viewer);
+    }
+
+    [Fact]
+    public async Task EverySectionOfAMergedPageOpensForAnAdmin() => await ExpectSectionPoliciesAsync(Admin());
+
+    private static async Task ExpectSectionPoliciesAsync(ClaimsPrincipal viewer)
+    {
+        var provider = new ServiceCollection().AddLogging().AddNooseAuthorization().BuildServiceProvider();
+        var authorization = provider.GetRequiredService<IAuthorizationService>();
+        foreach (var (route, tabs) in FeedbackPageTabs.ByRoute)
+        {
+            foreach (var tab in tabs)
+            {
+                var address = $"{route}?tab={Uri.EscapeDataString(tab.Slug)}";
+                if (SectionPolicies.For(route, tab.Slug) is { } policy && !(await authorization.AuthorizeAsync(viewer, policy)).Succeeded)
+                {
+                    Assert.False(await MayOpenAsync(viewer, address), address);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void TheSearchPaletteListsOnlyOpenSections()
+        => Assert.Contains(".Where(s => _openSections?.Contains(s.Url) == true);",
+            File.ReadAllText(Path.Combine(Web(), "Components/Common/Shared/CommandPalette.razor")), StringComparison.Ordinal);
+
+    private static string Web([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 }

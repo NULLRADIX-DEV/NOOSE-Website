@@ -7,6 +7,7 @@
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
 @inject IAuthorizationService Authorization
+@inject IRouteAccessService RouteAccess
 @inject ITrashService Trash
 @inject ShellPageState Page
 @inject IUsageTracker Usage
@@ -60,6 +61,7 @@
     private List<PaletteItem> _favorites = new();
     private List<PaletteItem> _views = new();
     private List<PaletteItem> _recents = new();
+    private IReadOnlySet<string>? _openSections;
 
     protected override async Task OnInitializedAsync()
     {
@@ -184,6 +186,11 @@
         _debounce.Begin();
         _rest.Begin();
         _said = string.Empty;
+        if (_user is not null)
+        {
+            _openSections ??= await RouteAccess.OpenableAsync(_user,
+                FeedbackPageTabs.ByRoute.SelectMany(p => p.Value.Select(t => SectionUrl(p.Key, t.Slug))));
+        }
         _found = Static(string.Empty);
         _at = 0;
         await InvokeAsync(StateHasChanged);
@@ -240,20 +247,23 @@
 
     private static bool Fits(string text, string v) => text.Contains(v, StringComparison.OrdinalIgnoreCase);
 
+    private static string SectionUrl(string route, string slug) => $"{route}?tab={Uri.EscapeDataString(slug)}";
+
     private IEnumerable<PaletteItem> Sections()
     {
         var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
         var here = Page.Sections
             .Where(s => s.Href is null)
             .Select(s => new PaletteItem(s.Label, "Auf dieser Seite", string.Empty,
-                $"{path}?tab={Uri.EscapeDataString(s.Slug)}", PaletteKind.Section));
+                SectionUrl(path, s.Slug), PaletteKind.Section));
         var merged = FeedbackPageTabs.ByRoute
             .Where(page => !string.Equals(page.Key, path, StringComparison.OrdinalIgnoreCase))
             .SelectMany(page => _commands
                 .Where(c => string.Equals(c.Url, page.Key, StringComparison.OrdinalIgnoreCase))
                 .Take(1)
                 .SelectMany(c => page.Value.Select(tab => new PaletteItem(tab.Label, c.Label, string.Empty,
-                    $"{page.Key}?tab={Uri.EscapeDataString(tab.Slug)}", PaletteKind.Section))));
+                    SectionUrl(page.Key, tab.Slug), PaletteKind.Section))))
+            .Where(s => _openSections?.Contains(s.Url) == true);
         return here.Concat(merged);
     }
 
