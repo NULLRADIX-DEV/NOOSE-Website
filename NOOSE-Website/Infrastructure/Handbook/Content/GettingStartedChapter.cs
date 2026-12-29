@@ -50,10 +50,9 @@ internal static class GettingStartedChapter
                 <em>Eingang</em> (Freigaben, Bewerbungen, Tickets). Oben auf der Seite wechselst du mit einem Klick
                 zwischen ihnen. Die Zahl am Eintrag zählt alles zusammen, die Knöpfe zeigen, wo es liegt. Darfst du
                 nur eine dieser Seiten öffnen, steht sie direkt im Menü.</p>
-                <p>Lieber die <strong>klassische Symbolleiste</strong>? Unter <em>Navigation anpassen</em> stellst du
-                die Darstellung um: links eine schmale Leiste mit einem Symbol je Bereich, daneben die Seiten des
-                gewählten Bereichs. Bereiche, Seiten, Favoriten und deine Reihenfolge sind in beiden Darstellungen
-                dieselben.</p>
+                <p>Weißt du auf einer Seite nicht weiter? Im Menü <em>Hilfe</em> steht ganz oben <em>Hilfe zu dieser
+                Seite</em> und führt zum Artikel, der sie erklärt. Auf dem Handy steht der Eintrag im Menü unter
+                <em>Hilfe und Nachschlagen</em>.</p>
                 <p>Oben rechts findest du die Schnellerfassung, den Knopf für den Schusswaffengebrauch, die
                 <em>Rechte des Beschuldigten</em> zum Vorlesen bei einer Festnahme, die Suche, <em>FIBI</em>, das
                 <strong>Fragezeichen</strong> und die Glocke. Hinter dem Fragezeichen liegt alles zum Nachschlagen:
