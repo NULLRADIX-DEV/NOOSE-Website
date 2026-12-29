@@ -16,7 +16,7 @@
     }
     <div class="reihe wann">
         <MudDatePicker Label="Datum der Maßnahme" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
-        <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
+        <TimeInput Label="Uhrzeit" @bind-Time="_time" />
     </div>
     @if (_error is not null)
     {
@@ -62,8 +62,8 @@
         </MudAutocomplete>
         @if (_target is not null)
         {
-            <label class="gruppe">
-                <input type="checkbox" checked="@_asMember" @onchange="e => _asMember = e.Value is true" />
+            <label class="gruppe um">
+                <input class="schalter" type="checkbox" role="switch" checked="@_asMember" @onchange="e => _asMember = e.Value is true" />
                 <span class="t">Person als Mitglied dieser Akte eintragen</span>
             </label>
         }
@@ -74,8 +74,8 @@
                   Label="Erhaltene Informationen" Lines="3"
                   ImageOwnerType="@nameof(Person)" ImageOwnerId="@PersonId"
                   DraftKey='@DraftKeys.In(DraftScope, "info")' />
-    <label class="gruppe">
-        <input type="checkbox" checked="@_input.TruthSerum" @onchange="e => _input.TruthSerum = e.Value is true" />
+    <label class="gruppe um">
+        <input class="schalter" type="checkbox" role="switch" checked="@_input.TruthSerum" @onchange="e => _input.TruthSerum = e.Value is true" />
         <span class="t">Wahrheitsserum verabreicht</span>
     </label>
 </FormSheet>

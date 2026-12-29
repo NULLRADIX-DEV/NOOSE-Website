@@ -174,8 +174,8 @@ else if (_ready)
 
             @if (_posting.Requirements.Count > 0)
             {
-                <label class="gruppe">
-                    <input type="checkbox" @bind="_requirementsConfirmed" />
+                <label class="gruppe um">
+                    <input class="schalter" type="checkbox" role="switch" @bind="_requirementsConfirmed" />
                     <span class="t">Ich erfülle alle oben genannten Anforderungen. Mir ist bewusst, dass meine Bewerbung sonst ohne Prüfung abgelehnt wird.</span>
                 </label>
             }

@@ -36,7 +36,7 @@
 
     @if (Ranks.Count > 0)
     {
-        <ChoiceChips Label="Rang (optional)" Choices="RankChoices" Value="@(_rank ?? string.Empty)"
+        <ChoiceChips List="true" Label="Rang (optional)" Choices="RankChoices" Value="@(_rank ?? string.Empty)"
                      ValueChanged="v => _rank = v.Length == 0 ? null : v" />
     }
     else

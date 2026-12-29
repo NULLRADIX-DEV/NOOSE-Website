@@ -15,7 +15,8 @@ public sealed class ShellParityScanTests
     {
         var files = Directory.EnumerateFiles(Path.Combine(Project(), "Components", "Layout", "Shell"), "*.razor")
             .Append(Path.Combine(Project(), "Components", "Layout", "MainLayout.razor"))
-            .Append(Path.Combine(Project(), "Components", "Layout", "HelpMenu.razor"));
+            .Append(Path.Combine(Project(), "Components", "Layout", "HelpMenu.razor"))
+            .Append(Path.Combine(Project(), "Components", "Layout", "LookUpMenu.razor"));
         return Regex.Replace(string.Join('\n', files.Select(File.ReadAllText)), @"@\*.*?\*@", "", RegexOptions.Singleline);
     }
 
@@ -25,6 +26,8 @@ public sealed class ShellParityScanTests
     [InlineData("<DetaineeRightsButton")]
     [InlineData("href=\"/ki-assistent\"")]
     [InlineData("<HelpMenu")]
+    [InlineData("<LookUpMenu")]
+    [InlineData("LegalData.MakerUrl")]
     [InlineData("<PageHelpLink />")]
     [InlineData("<PageHelpLink InTree=\"true\"")]
     [InlineData("<NotificationBell")]

@@ -39,7 +39,7 @@ else
         </FieldRow>
         <FieldRow Index="2" Error="@_dateProblem">
             <MudDatePicker @bind-Date="_date" Label="Datum" Editable="true" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
-            <MudTimePicker @bind-Time="_time" Label="Uhrzeit" Editable="true" Variant="Variant.Outlined" AmPm="false" />
+            <TimeInput @bind-Time="_time" Label="Uhrzeit" />
         </FieldRow>
         <FieldRow Index="3">
             <p class="zeig">Fraktionen und Gruppen</p>

@@ -12,7 +12,7 @@
         <label class="zeig" for="v-art">Eigene Bezeichnung (optional)</label>
         <input class="feld" id="v-art" autocomplete="off" @bind="_ownKind" />
         <MudDatePicker @bind-Date="_day" Label="Datum" DateFormat="dd.MM.yyyy" />
-        <MudTimePicker @bind-Time="_time" Label="Uhrzeit" />
+        <TimeInput @bind-Time="_time" Label="Uhrzeit" />
         <PickMany Label="Ausgeführt von (optional)" Id="v-wer" Choices="_agents" Picked="_executors" None="Niemand eingetragen" />
     </div>
     <div hidden="@(_step != 2)">

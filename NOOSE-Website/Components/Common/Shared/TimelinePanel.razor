@@ -19,7 +19,7 @@
         var shown = TimelinePaging.Take(filtered, _limit);
         var rest = TimelinePaging.Remaining(filtered.Count, _limit);
         var rows = TimelineRows.Of(shown, IsNew);
-        <ChoiceChips Label="Zeige" Multiple="true" Choices="Chips" Values="Chosen" Toggled="Choose" />
+        <ChoiceChips Label="Zeige" None="Alles" Multiple="true" Choices="Chips" Values="Chosen" Toggled="Choose" />
         @if (rows.Count == 0)
         {
             <p class="lead muted">Keine Ereignisse für die gewählten Kategorien.</p>

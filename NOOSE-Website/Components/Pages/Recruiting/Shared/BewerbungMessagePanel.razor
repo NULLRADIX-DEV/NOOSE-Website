@@ -68,8 +68,7 @@
             }
             @if (_needsTime)
             {
-                <MudTimePicker @bind-Time="_pickTime" Label="Uhrzeit" AmPm="false" ShowToolbar="false"
-                               Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <TimeInput @bind-Time="_pickTime" Label="Uhrzeit" />
             }
             <button type="button" class="leise" @onclick="ApplyDateTime" disabled="@(!CanApplyDateTime)">Einsetzen</button>
         }

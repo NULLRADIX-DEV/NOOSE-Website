@@ -72,7 +72,7 @@ else
             <FieldRow Index="5" Error="@_dateProblem">
                 <div class="paar">
                     <MudDatePicker @bind-Date="_date" Label="Datum" DateFormat="dd.MM.yyyy" Editable="true" Variant="Variant.Outlined" />
-                    <MudTimePicker @bind-Time="_time" Label="Uhrzeit" Editable="true" Variant="Variant.Outlined" />
+                    <TimeInput @bind-Time="_time" Label="Uhrzeit" />
                 </div>
             </FieldRow>
         </div>

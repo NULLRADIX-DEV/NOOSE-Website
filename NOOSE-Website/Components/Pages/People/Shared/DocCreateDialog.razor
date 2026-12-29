@@ -36,7 +36,7 @@
                     <p class="muted">Für „@_personText!.Trim()“ wird eine neue Akte angelegt.</p>
                 }
                 <MudDatePicker Label="Datum der Maßnahme" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
-                <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
+                <TimeInput Label="Uhrzeit" @bind-Time="_time" />
                 <ChoiceChips Label="Beendigung der Maßnahme" Choices="Outcomes" Value="@_input.Outcome.ToString()"
                              ValueChanged="v => _input.Outcome = Enum.Parse<MeasureOutcome>(v)" />
                 @if (_input.Outcome == MeasureOutcome.Shot)

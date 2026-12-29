@@ -403,10 +403,11 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             var stored = await sentence.InnerTextAsync();
             var picture = await chapter.GetAttributeAsync("data-szene");
 
-            var choice = page.Locator("#inhalt fieldset.arten").First.Locator("label:not(:has(:checked))").Nth(2);
+            var choice = page.Locator("#inhalt form select").First;
             await choice.ScrollIntoViewIfNeededAsync();
             var before = await page.EvaluateAsync<double>("() => window.scrollY");
-            await choice.ClickAsync();
+            var other = await choice.EvaluateAsync<int>("e => e.selectedIndex === 2 ? 3 : 2");
+            await choice.SelectOptionAsync(new SelectOptionValue { Index = other });
 
             await Assertions.Expect(chapter).Not.ToHaveAttributeAsync("data-szene", picture!);
             Assert.Equal(before, await page.EvaluateAsync<double>("() => window.scrollY"));

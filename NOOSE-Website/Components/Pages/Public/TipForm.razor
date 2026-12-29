@@ -160,9 +160,8 @@
                 <label class="gruppe um" data-i="4" data-szene="@Eye(4)">
                     <span class="t">Ohne meinen Namen</span>
                     <input class="schalter" type="checkbox" role="switch" @bind="_input.WantsAnonymity" />
-                    <span class="s">@(_input.WantsAnonymity
-                        ? "Die Bearbeiter sehen Ihren Namen nicht. Eine Belohnung gibt es erst, wenn die Führung ihn aufdeckt."
-                        : "Die Bearbeiter sehen, von wem der Hinweis kommt.")</span>
+                    <span class="s">@(_input.WantsAnonymity ? "Die Bearbeiter sehen Ihren Namen nicht." : "Die Bearbeiter sehen, von wem der Hinweis kommt.")<br />
+                        Eine Belohnung gibt es erst, wenn die Führung Ihren Namen kennt.</span>
                 </label>
             }
             <div class="taten">

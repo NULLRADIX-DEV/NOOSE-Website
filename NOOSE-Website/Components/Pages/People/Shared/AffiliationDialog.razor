@@ -15,8 +15,8 @@
     </MudAutocomplete>
     <label class="zeig" for="z-rolle">@(IsFaction ? "Rang (optional)" : "Rolle (optional)")</label>
     <input class="feld" id="z-rolle" autocomplete="off" @bind:get="_rankRole" @bind:set="v => _rankRole = v" @bind:event="oninput" />
-    <label class="gruppe">
-        <input type="checkbox" checked="@_isLead" @onchange="e => _isLead = e.Value is true" />
+    <label class="gruppe um">
+        <input class="schalter" type="checkbox" role="switch" checked="@_isLead" @onchange="e => _isLead = e.Value is true" />
         <span class="t">@(IsFaction ? "Gehört zur Leaderschaft" : "Gehört zur Leitung")</span>
     </label>
 </FormSheet>

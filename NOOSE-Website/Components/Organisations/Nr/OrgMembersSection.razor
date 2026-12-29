@@ -17,7 +17,7 @@
                @bind:event="oninput" />
         @if (_ranks.Count > 1)
         {
-            <ChoiceChips Label="@RankLabel" Choices="_ranks" Value="@_rank" ValueChanged="PickRank" />
+            <ChoiceChips List="true" Label="@RankLabel" Choices="_ranks" Value="@_rank" ValueChanged="PickRank" />
         }
         <p class="lead muted" role="status">@Summary</p>
         @if (_hits.Count == 0)

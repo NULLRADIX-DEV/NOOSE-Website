@@ -63,16 +63,14 @@ else
             <div class="reihe">
                 <MudDatePicker @bind-Date="StartDate" Variant="Variant.Outlined" Clearable="true" Editable="true"
                                DateFormat="dd.MM.yyyy" Placeholder="Datum" aria-label="Beginn, Datum" />
-                <MudTimePicker @bind-Time="StartTime" Variant="Variant.Outlined" AmPm="false" Placeholder="Uhrzeit"
-                               Disabled="@(_input.Start is null)" aria-label="Beginn, Uhrzeit" />
+                <TimeInput @bind-Time="StartTime" Disabled="@(_input.Start is null)" Name="Beginn, Uhrzeit" />
             </div>
         </FieldRow>
         <FieldRow Index="6" Scene="_scene" Label="Ende (freiwillig)">
             <div class="reihe">
                 <MudDatePicker @bind-Date="EndDate" Variant="Variant.Outlined" Clearable="true" Editable="true"
                                DateFormat="dd.MM.yyyy" Placeholder="Datum" aria-label="Ende, Datum" />
-                <MudTimePicker @bind-Time="EndTime" Variant="Variant.Outlined" AmPm="false" Placeholder="Uhrzeit"
-                               Disabled="@(_input.End is null)" aria-label="Ende, Uhrzeit" />
+                <TimeInput @bind-Time="EndTime" Disabled="@(_input.End is null)" Name="Ende, Uhrzeit" />
             </div>
         </FieldRow>
 

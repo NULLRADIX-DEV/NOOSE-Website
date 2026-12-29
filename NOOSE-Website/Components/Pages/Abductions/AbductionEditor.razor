@@ -60,9 +60,9 @@ else
             </FieldRow>
             <FieldRow Index="3" Scene="Way">
                 <MudDatePicker Label="Datum der Entführung" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
-                <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
+                <TimeInput Label="Uhrzeit" @bind-Time="_time" />
                 <MudDatePicker Label="Freigelassen am (optional)" Date="_releasedDate" DateChanged="PickRelease" DateFormat="dd.MM.yyyy" Clearable="true" />
-                <MudTimePicker Label="Uhrzeit der Freilassung (leer, wenn unbekannt)" @bind-Time="_releasedTime" Clearable="true" />
+                <TimeInput Label="Uhrzeit der Freilassung (leer, wenn unbekannt)" @bind-Time="_releasedTime" />
             </FieldRow>
             <FieldRow Index="4" Scene="Way" Label="Ort (optional)" For="e-ort">
                 <input class="feld" id="e-ort" autocomplete="off" @bind="_input.Location" @bind:event="oninput" />

@@ -220,7 +220,7 @@ public sealed class ControlsTests(E2EFixture fixture)
             await page.Keyboard.PressAsync("Home");
             await page.Keyboard.PressAsync("ArrowDown");
             await Assertions.Expect(entries.Nth(1)).ToBeFocusedAsync();
-            await Assertions.Expect(page.Locator("#hilfe h3")).ToHaveTextAsync(new[] { "Nachschlagen", "Zur App", "Rechtliches" });
+            await Assertions.Expect(page.Locator("#hilfe h3")).ToHaveTextAsync(new[] { "Zur App", "Rechtliches" });
         }
         finally
         {
@@ -269,7 +269,8 @@ public sealed class ControlsTests(E2EFixture fixture)
             await Assertions.Expect(kind).ToBeVisibleAsync(Shown);
             await page.WaitForFunctionAsync("() => document.querySelectorAll('#f-art option').length > 1", null, Wait);
             await kind.ClickAsync();
-            await page.WaitForFunctionAsync("() => document.querySelector('#f-art').matches(':open')", null, Wait);
+            var rows = page.Locator(".auswahlliste [role=option]");
+            await Assertions.Expect(rows.First).ToBeVisibleAsync(Shown);
             await page.WaitForTimeoutAsync(400);
             await KeepAsync(page, "auswahl-offen");
 
@@ -279,8 +280,10 @@ public sealed class ControlsTests(E2EFixture fixture)
             await Assertions.Expect(kind).ToHaveValueAsync(chosen);
             await Assertions.Expect(page.Locator(".mud-dialog")).ToBeVisibleAsync();
 
-            var look = await kind.EvaluateAsync<string>("e => getComputedStyle(e).appearance");
-            Assert.Equal("base-select", look);
+            await Assertions.Expect(rows).ToHaveCountAsync(0);
+            await kind.ClickAsync();
+            await rows.Nth(0).ClickAsync();
+            await Assertions.Expect(kind).ToHaveJSPropertyAsync("selectedIndex", 0);
         }
         finally
         {

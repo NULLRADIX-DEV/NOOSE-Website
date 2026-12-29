@@ -3,14 +3,13 @@
                    Variant="Variant.Outlined" />
     @if (!WholeDay)
     {
-        <MudTimePicker Time="_startClock" TimeChanged="t => ChangeAsync(() => _startClock = t)" Label="Uhrzeit" Editable="true" Variant="Variant.Outlined" />
+        <TimeInput Time="_startClock" TimeChanged="t => ChangeAsync(() => _startClock = t)" Label="Uhrzeit" />
     }
     <MudDatePicker Date="_endDay" DateChanged="d => ChangeAsync(() => _endDay = d)" Label="Ende (optional)" Editable="true" Clearable="true"
                    DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
     @if (!WholeDay)
     {
-        <MudTimePicker Time="_endClock" TimeChanged="t => ChangeAsync(() => _endClock = t)" Label="Uhrzeit (optional)" Editable="true" Clearable="true"
-                       Variant="Variant.Outlined" />
+        <TimeInput Time="_endClock" TimeChanged="t => ChangeAsync(() => _endClock = t)" Label="Uhrzeit (optional)" />
     }
 </div>
 

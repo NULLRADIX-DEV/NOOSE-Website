@@ -47,7 +47,7 @@
                 <p class="lead bedingung">@BuergerNameRules.LockWarning</p>
                 @if (_maySubmit)
                 {
-                    <label class="gruppe"><input type="checkbox" @bind="_consented" /><span class="t">@BuergerNameRules.LockConsent</span></label>
+                    <label class="gruppe um"><input class="schalter" type="checkbox" role="switch" @bind="_consented" /><span class="t">@BuergerNameRules.LockConsent</span></label>
                 }
                 <div class="taten">
                     <button type="submit" class="knopf" disabled="@(_saving || !_maySubmit || !_consented)">Namen festlegen</button>

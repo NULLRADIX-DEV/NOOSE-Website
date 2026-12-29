@@ -47,10 +47,10 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await UnfocusedAsync(page);
             await KeepAsync(page, "tests-korrektur");
 
-            await page.Locator("#inhalt .testwahl label").Filter(new LocatorFilterOptions { HasText = "Offen" }).ClickAsync();
+            await Choices.PickAsync(page.Locator("#inhalt .testwahl"), "Zeigen", "Offen");
             await Assertions.Expect(TableRow(page, "Reiher")).ToHaveCountAsync(1, Counted);
             await KeepAsync(page, "tests-offen");
-            await page.Locator("#inhalt .testwahl label").Filter(new LocatorFilterOptions { HasText = "Alle" }).ClickAsync();
+            await Choices.PickAsync(page.Locator("#inhalt .testwahl"), "Zeigen", "Alle");
             await Assertions.Expect(TableRow(page, "Eule")).Not.ToHaveCountAsync(0, Counted);
             await KeepAsync(page, "tests-alle");
 
@@ -82,7 +82,7 @@ public sealed class DutyTestPagesTests(E2EFixture fixture)
             await KeepAsync(page, "test-abgabe");
             await KeepAsync(page, "test-abgabe-ganz", true);
 
-            await page.Locator("#inhalt .testfilter label").Filter(new LocatorFilterOptions { HasText = "Falsch" }).ClickAsync();
+            await Choices.PickAsync(page.Locator("#inhalt .testfilter"), "Zeigen", "Falsch");
             await Assertions.Expect(page.Locator("#inhalt .fragenliste .frage")).ToHaveCountAsync(1, Counted);
             await KeepAsync(page, "test-abgabe-falsch");
         }

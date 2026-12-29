@@ -67,14 +67,8 @@
                 @foreach (var source in CalendarPlan.Sources(Mode))
                 {
                     <li>
-                        <button type="button" aria-pressed="@Pressed(!Hidden.Contains(source))" @onclick="() => Toggled.InvokeAsync(source)">
-                            <span>@CalendarDisplay.Name(source)</span>
-                            @if (Counts is not null)
-                            {
-                                var count = Counts.GetValueOrDefault(source);
-                                <b class="@(count == 0 ? "null" : null)">@count</b>
-                            }
-                        </button>
+                        <SideSwitch On="@(!Hidden.Contains(source))" Label="@CalendarDisplay.Name(source)" Count="@Counts?.GetValueOrDefault(source)"
+                                    OnFlip="() => Toggled.InvokeAsync(source)" />
                     </li>
                 }
                 @if (CalendarPlan.Sources(Mode).Any(Hidden.Contains))

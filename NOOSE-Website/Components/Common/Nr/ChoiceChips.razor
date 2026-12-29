@@ -1,23 +1,54 @@
-<fieldset class="arten">
-    <legend>@Label</legend>
-    @foreach (var choice in Choices)
-    {
-        <label>
-            @if (Multiple)
-            {
-                <input type="checkbox" name="@_name" value="@choice.Key" checked="@Values.Contains(choice.Key)" disabled="@Disabled"
-                       @onchange="e => Toggled.InvokeAsync((choice.Key, e.Value is true))" />
-            }
-            else
-            {
+@if (Multiple && Choices.Count <= ShortList)
+{
+    <fieldset class="umlegen">
+        <legend>@Label</legend>
+        @Switches
+    </fieldset>
+}
+else if (Multiple)
+{
+    <div class="wahlfeld">
+        <span class="zeig" id="@($"{_name}-titel")">@Label</span>
+        <details class="menu feldmenue" data-feld>
+            <summary class="feld" aria-labelledby="@($"{_name}-titel {_name}-stand")"><span id="@($"{_name}-stand")">@Summary</span></summary>
+            <div popover="manual" role="group" aria-labelledby="@($"{_name}-titel")">@Switches</div>
+        </details>
+    </div>
+}
+else if (!List && InOneRow(Choices))
+{
+    <fieldset class="arten">
+        <legend>@Label</legend>
+        @foreach (var choice in Choices)
+        {
+            <label @key="choice.Key">
                 <input type="radio" name="@_name" value="@choice.Key" checked="@(choice.Key == Value)" disabled="@Disabled" @onchange="() => ValueChanged.InvokeAsync(choice.Key)" />
+                @choice.Label
+            </label>
+        }
+    </fieldset>
+}
+else
+{
+    <div class="wahlfeld">
+        <label class="zeig" for="@_name">@Label</label>
+        <select class="feld" id="@_name" value="@Value" disabled="@Disabled" @onchange="e => ValueChanged.InvokeAsync(e.Value as string ?? string.Empty)">
+            @if (Choices.All(c => c.Key != (Value ?? string.Empty)))
+            {
+                <option value="@Value" disabled>Bitte wählen</option>
             }
-            @choice.Label
-        </label>
-    }
-</fieldset>
+            @foreach (var choice in Choices)
+            {
+                <option @key="choice.Key" value="@choice.Key">@choice.Label</option>
+            }
+        </select>
+    </div>
+}
 
 @code {
+    /// <summary>Up to this many switches stand open, more go into a list.</summary>
+    private const int ShortList = 4;
+
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Choices { get; set; } = [];
@@ -35,5 +66,41 @@
 
     [Parameter] public EventCallback<(string Key, bool On)> Toggled { get; set; }
 
+    /// <summary>Always a dropdown, for values that grow such as ranks.</summary>
+    [Parameter] public bool List { get; set; }
+
+    /// <summary>What the closed list says while nothing is on.</summary>
+    [Parameter] public string None { get; set; } = "Nichts gewählt";
+
     private readonly string _name = $"wahl-{Guid.NewGuid():N}";
+
+    /// <summary>A few short answers stand side by side, anything longer is a dropdown.</summary>
+    public static bool InOneRow(IReadOnlyList<(string Key, string Label)> choices)
+        => choices.Count <= 4 && choices.Sum(c => c.Label.Length + 5) <= 60;
+
+    private string Summary
+    {
+        get
+        {
+            var on = Choices.Where(c => Values.Contains(c.Key)).Select(c => c.Label).ToList();
+            return on.Count switch
+            {
+                0 => None,
+                <= 3 => string.Join(", ", on),
+                _ => $"{on[0]}, {on[1]} und {on.Count - 2} weitere",
+            };
+        }
+    }
+
+    private RenderFragment Switches => __builder =>
+    {
+        @foreach (var choice in Choices)
+        {
+            <label class="kippzeile" @key="choice.Key">
+                <span>@choice.Label</span>
+                <input class="schalter" type="checkbox" role="switch" value="@choice.Key" checked="@Values.Contains(choice.Key)" disabled="@Disabled"
+                       @onchange="e => Toggled.InvokeAsync((choice.Key, e.Value is true))" />
+            </label>
+        }
+    };
 }

@@ -1294,6 +1294,13 @@ public static class ChangelogContent
                 "Bewerbungen"),
             Neu("3.3.29-intern-bewerben", "Auch Agenten im Dienst können sich auf Stellen bewerben, die für sie ausgeschrieben sind.",
                 "Bewerbungen"),
+            Besser("3.3.30-schalter", "An und aus ist jetzt überall ein Schalter, und lange Auswahlen sind Listen, die alle gleich aussehen. "
+                + "Uhrzeiten wählst du mit zwei Klicks oder tippst sie ein.",
+                "Bedienung"),
+            Besser("3.3.31-nachschlagen", "Nachschlagen steht jetzt oben neben der Suche.", "Bedienung"),
+            Besser("3.3.32-lesen", "Die Dienstverordnung liest du in einem Zug von oben bis unten. Dokumente haben mehr Platz für den Text.",
+                "Bedienung"),
+            Besser("3.3.33-dollar", "Beträge haben das Dollarzeichen jetzt vorn, zum Beispiel $1.250.", "Bedienung"),
         ]),
     ];
 }

@@ -164,7 +164,7 @@ else if (_user is not null)
     ];
 
     private RenderFragment Whole(bool value, Func<bool, Task> save) =>
-        @<label class="haken"><input type="checkbox" @bind:get="value" @bind:set="save" /> Ganze Akte</label>;
+        @<label class="haken"><input class="schalter" type="checkbox" role="switch" @bind:get="value" @bind:set="save" /> Ganze Akte</label>;
 
     private IReadOnlyList<NameChoice> Accounts(IEnumerable<string> taken)
     {

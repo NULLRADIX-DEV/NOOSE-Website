@@ -109,9 +109,9 @@
         <section class="wahl">
             <h2>So suchen</h2>
             <ul>
-                <li><button type="button" aria-pressed="@Pressed(Smart)" @onclick="OnSmart"><span>Smart-Suche</span><b>Tippfehler</b></button></li>
-                <li><button type="button" aria-pressed="@Pressed(Deep)" @onclick="OnDeep"><span>Deep-Scan</span><b>Nebenfelder</b></button></li>
-                <li><button type="button" aria-pressed="@Pressed(Archive)" @onclick="OnArchive"><span>Archiv</span><b>Abgelegtes</b></button></li>
+                <li><SideSwitch On="Smart" Label="Smart-Suche" Tip="Findet auch Tippfehler" OnFlip="OnSmart" /></li>
+                <li><SideSwitch On="Deep" Label="Deep-Scan" Tip="Durchsucht auch Nebenfelder" OnFlip="OnDeep" /></li>
+                <li><SideSwitch On="Archive" Label="Archiv" Tip="Zeigt auch Abgelegtes" OnFlip="OnArchive" /></li>
                 @if (Tags is { } tags)
                 {
                     <li><button type="button" aria-pressed="@Pressed(tags > 0)" @onclick="OnTags"><span>Tags</span><b>@(tags == 0 ? "Stichworte" : $"{NumberWords.Of(tags)} gewählt")</b></button></li>

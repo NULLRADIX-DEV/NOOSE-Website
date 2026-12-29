@@ -212,6 +212,7 @@ public sealed class ShellTests(E2EFixture fixture)
                          {
                              (".leiste summary:has-text('Favoriten')", "#favoriten"),
                              (".leiste summary:has-text('Hilfe')", "#hilfe"),
+                             (".kopf-rechts summary:has-text('Nachschlagen')", "#nachschlagen"),
                              (".kopf-rechts summary:has-text('Meldungen')", "#neues"),
                              (Account, "#ich"),
                          })
@@ -340,7 +341,7 @@ public sealed class ShellTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(desktop, "/dashboard");
-            wanted.UnionWith(await Hrefs(desktop, "#zeile-1 a, #ich a[href^='/']:not([href='/']), #hilfe a[href^='/']"));
+            wanted.UnionWith(await Hrefs(desktop, "#zeile-1 a, #ich a[href^='/']:not([href='/']), #hilfe a[href^='/'], #nachschlagen a[href^='/']"));
             foreach (var area in await AreasAsync(desktop))
             {
                 await Tab(desktop, 1, area).ClickAsync();

@@ -151,7 +151,7 @@
                     <h3 class="klein">Gesichert</h3>
                     <div class="reihe">
                         <MudDatePicker Label="Datum" @bind-Date="_form.Date" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Disabled="_busy" />
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_form.Time" Variant="Variant.Outlined" AmPm="false" Disabled="_busy" />
+                        <TimeInput Label="Uhrzeit" @bind-Time="_form.Time" Disabled="_busy" />
                     </div>
                     <label class="zeig" for="bp-von">Gesichert von</label>
                     <select class="feld" id="bp-von" disabled="@_busy" value="@(_form.SecuredById ?? string.Empty)"

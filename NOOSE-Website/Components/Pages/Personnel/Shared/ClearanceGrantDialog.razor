@@ -21,7 +21,7 @@
     {
         <MudDatePicker @ref="_datePicker" @bind-Date="_date" Label="Gültig bis" Variant="Variant.Outlined" Editable="true"
                        DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" MinDate="DateTime.Today" />
-        <MudTimePicker @ref="_timePicker" @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" />
+        <TimeInput @bind-Time="_time" Label="Uhrzeit" />
     }
     <label class="zeig" for="fg-grund">Begründung (optional)</label>
     <textarea class="feld" id="fg-grund" rows="2" maxlength="@ClearanceGrantRules.MaxReasonLength" @bind="_reason"></textarea>
@@ -45,7 +45,6 @@
     private DateTime? _date;
     private TimeSpan? _time;
     private MudDatePicker? _datePicker;
-    private MudTimePicker? _timePicker;
     private string? _reason;
     private string? _problem;
 
@@ -76,7 +75,7 @@
     private async Task<bool> SaveAsync()
     {
         var end = new ClearanceEndInput(_unlimited, _date, _time,
-            _datePicker?.ConversionError == true || _timePicker?.ConversionError == true);
+            _datePicker?.ConversionError == true);
         _problem = _programs.Count == 0 ? "Du darfst keine Freigabe vergeben." : end.Problem(DateTime.UtcNow);
         if (_problem is not null)
         {

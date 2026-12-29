@@ -1,18 +1,16 @@
 @using System.Globalization
 
-<div class="@(Clock ? "reihe" : null)">
+<div class="@(Clock ? "reihe wann" : null)">
     <MudDatePicker InputId="@Id" Label="@Label" Date="_day" DateChanged="PickAsync" MinDate="Min" Editable="true" Clearable="@Optional"
                    DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
     @if (Clock)
     {
-        <input class="feld uhrzeit" type="time" aria-label="Uhrzeit" value="@_clock" @onchange="SetClockAsync" />
+        <TimeInput Label="@(Label is null ? null : "Uhrzeit")" Time="_clock" TimeChanged="SetClockAsync" />
     }
 </div>
 
 @code {
     private const string DayField = "yyyy-MM-dd";
-
-    private const string ClockField = "HH:mm";
 
     [Parameter] public string? Value { get; set; }
 
@@ -38,7 +36,7 @@
 
     private string? _known;
     private DateTime? _day;
-    private string _clock = string.Empty;
+    private TimeSpan? _clock;
 
     protected override void OnParametersSet()
     {
@@ -47,11 +45,11 @@
             return;
         }
         _known = Value;
-        (_day, _clock) = (null, string.Empty);
+        (_day, _clock) = (null, null);
         if (DateTime.TryParse(Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var moment))
         {
             _day = moment.Date;
-            _clock = ClockOptional && !Value!.Contains('T') ? string.Empty : moment.ToString(ClockField, CultureInfo.InvariantCulture);
+            _clock = ClockOptional && !Value!.Contains('T') ? null : new TimeSpan(moment.Hour, moment.Minute, 0);
         }
     }
 
@@ -61,9 +59,9 @@
         return PushAsync();
     }
 
-    private Task SetClockAsync(ChangeEventArgs e)
+    private Task SetClockAsync(TimeSpan? clock)
     {
-        _clock = e.Value as string ?? string.Empty;
+        _clock = clock;
         return PushAsync();
     }
 
@@ -71,7 +69,7 @@
     private Task PushAsync()
     {
         var day = _day?.ToString(DayField, CultureInfo.InvariantCulture) ?? string.Empty;
-        _known = Clock && day.Length > 0 && (_clock.Length > 0 || !ClockOptional) ? $"{day}T{(_clock.Length == 0 ? "00:00" : _clock)}" : day;
+        _known = Clock && day.Length > 0 && (_clock is not null || !ClockOptional) ? $"{day}T{ClockText.Write(_clock ?? TimeSpan.Zero)}" : day;
         return ValueChanged.InvokeAsync(_known);
     }
 }

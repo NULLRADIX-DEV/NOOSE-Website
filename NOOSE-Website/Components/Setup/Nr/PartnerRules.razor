@@ -13,7 +13,7 @@
             </select>
             @if (state.Scope is not null && type.Tabs.Count > 0)
             {
-                <label class="haken"><input type="checkbox" checked="@state.IncludesChildren" disabled="@Disabled" @onchange="e => Whole(state, e.Value is true)" /> Ganze Akte</label>
+                <label class="haken"><input class="schalter" type="checkbox" role="switch" checked="@state.IncludesChildren" disabled="@Disabled" @onchange="e => Whole(state, e.Value is true)" /> Ganze Akte</label>
             }
         </div>
     }

@@ -6,7 +6,7 @@
     <SheetSteps Names="Steps" @bind-Step="_step" />
     @* draft keeps listening *@
     <div hidden="@(_step != 1)">
-        <ChoiceChips Label="Ziel-Dienstgrad" Choices="Ranks" Value="@_target.ToString()" ValueChanged="r => _target = Enum.Parse<Rank>(r)" />
+        <ChoiceChips List="true" Label="Ziel-Dienstgrad" Choices="Ranks" Value="@_target.ToString()" ValueChanged="r => _target = Enum.Parse<Rank>(r)" />
         @if (NeedsEvaluation)
         {
             <p class="lead">Die Beförderung ist gesperrt, bis eine Beurteilung sie trägt. Beantragen geht trotzdem.</p>

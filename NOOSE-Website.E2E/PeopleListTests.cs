@@ -177,7 +177,7 @@ public sealed class PeopleListTests(E2EFixture fixture)
             await Choice(page, "Genauer filtern").ClickAsync();
             var sheet = page.Locator(".mud-dialog");
             await Assertions.Expect(sheet).ToBeVisibleAsync(Shown);
-            await sheet.Locator("label").Filter(new LocatorFilterOptions { HasTextRegex = new Regex(@"^\s*Aktuell\s*$") }).ClickAsync();
+            await Choices.PickAsync(sheet, "Aktualität", "Aktuell");
             await sheet.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Anzeigen" }).ClickAsync();
 
             await Assertions.Expect(Choice(page, "Eigene Auswahl")).ToHaveAttributeAsync("aria-pressed", "true");

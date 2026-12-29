@@ -27,6 +27,9 @@
     <div class="kopf-rechts">
         <AuthorizeView Context="auth">
             <Authorized>
+                <AuthorizeView Policy="@Policies.InternalAgent" Context="nachschlagen">
+                    <LookUpMenu />
+                </AuthorizeView>
                 <AuthorizeView Policy="@Policies.ActiveAgent" Context="suche">
                     <Authorized>
                         <a id="suchen" class="suchknopf" href="/suche"><span>Suchen</span><kbd>/</kbd></a>

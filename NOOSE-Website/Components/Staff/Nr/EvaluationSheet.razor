@@ -7,7 +7,7 @@
     <div hidden="@(_step != 1)">
         <ChoiceChips Label="Note" Choices="Grades" Value="@_grade?.ToString()" ValueChanged="g => _grade = Enum.Parse<EvaluationGrade>(g)" />
         <MudDatePicker @bind-Date="_day" @bind-Date:after="FollowDate" Label="Datum" DateFormat="dd.MM.yyyy" />
-        <MudTimePicker @bind-Time="_time" Label="Uhrzeit" />
+        <TimeInput @bind-Time="_time" Label="Uhrzeit" />
         <label class="zeig" for="b-titel">Titel</label>
         <input class="feld" id="b-titel" autocomplete="off" maxlength="@EvaluationRules.MaxTitleLength" @bind="_title" @bind:after="TitleTyped" />
     </div>

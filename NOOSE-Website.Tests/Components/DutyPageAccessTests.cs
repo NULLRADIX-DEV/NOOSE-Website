@@ -199,7 +199,7 @@ public sealed class DutyPageAccessTests
 
         TableRows(page, 1);
         Assert.Equal(["Agent", "Test", "Fällig", "Stand", "Ergebnis", "Aktion"], Labels(page, ".testtafel th"));
-        Assert.Equal(["Offen (0)", "Zu korrigieren (0)", "Überfällig (0)", "Korrigiert", "Alle"], Labels(page, ".testwahl .arten label"));
+        Assert.Equal(["Offen (0)", "Zu korrigieren (0)", "Überfällig (0)", "Korrigiert", "Alle"], Labels(page, ".testwahl option"));
         Assert.Equal("43 von 50, 86\u00a0%", page.Find("td[data-name=Ergebnis] .t").TextContent);
         Assert.Equal("/tests/korrektur/g", page.Find(".handgriff a").GetAttribute("href"));
         Assert.Contains("a1", page.Find("td[data-name=Agent] a").GetAttribute("href"), StringComparison.Ordinal);

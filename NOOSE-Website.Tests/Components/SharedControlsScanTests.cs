@@ -49,11 +49,16 @@ public sealed class SharedControlsScanTests
     }
 
     [Fact]
-    public void Days_use_the_shared_calendar() => Assert.Empty(With(@"type=""(date|datetime-local)""|""datetime-local"""));
+    public void Days_use_the_shared_calendar() => Assert.Empty(With(@"type=""(date|datetime-local|time)""|""datetime-local""|<MudTimePicker\b"));
+
+    [Fact]
+    public void An_amount_carries_its_dollar_in_front()
+        => Assert.Empty(With(@"(\}|\)|\d) \$(?![{""@(])"));
 
     [Fact]
     public void Every_menu_is_the_shared_one()
-        => Assert.Equal(["Components/Common/Nr/MoreMenu.razor"], With(@"<details\b[^>]*class=""menu\b"));
+        => Assert.Equal(["Components/Common/Nr/ChoiceChips.razor", "Components/Common/Nr/MoreMenu.razor"],
+            With(@"<details\b[^>]*class=""menu\b").Order(StringComparer.Ordinal));
 
     [Fact]
     public void What_deletes_stands_last_and_apart()
