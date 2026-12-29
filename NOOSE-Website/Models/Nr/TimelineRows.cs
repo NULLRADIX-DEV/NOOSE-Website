@@ -35,8 +35,8 @@ public static class TimelineRows
         {
             (true, true) => $"{change.Field}: leer",
             (true, false) => $"{change.Field}: {change.New}",
-            (false, true) => $"{change.Field}: vorher {change.Alt}, jetzt leer",
-            _ => $"{change.Field}: vorher {change.Alt}, jetzt {change.New}",
+            (false, true) => $"{change.Field}: vorher {PageText.Then(change.Alt, "jetzt leer")}",
+            _ => $"{change.Field}: vorher {PageText.Then(change.Alt, $"jetzt {change.New}")}",
         };
     }
 

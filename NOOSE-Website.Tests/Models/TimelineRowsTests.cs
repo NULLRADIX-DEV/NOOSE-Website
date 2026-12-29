@@ -77,6 +77,8 @@ public sealed class TimelineRowsTests
     [InlineData("", "X", "Feld: X")]
     [InlineData("X", "—", "Feld: vorher X, jetzt leer")]
     [InlineData("A", "B", "Feld: vorher A, jetzt B")]
+    [InlineData("Er kam.", "Er ging.", "Feld: vorher Er kam, jetzt Er ging.")]
+    [InlineData("Er kam.", "", "Feld: vorher Er kam, jetzt leer")]
     public void A_change_never_names_an_empty_value(string before, string after, string line)
         => Assert.Equal(line, TimelineRows.Change(new NOOSE_Website.Services.AuditDisplay.FieldChange("Feld", before, after)));
 }

@@ -8,7 +8,7 @@
         <option value="">Wähle einen</option>
         @foreach (var t in _tests)
         {
-            <option value="@t.Id">@($"{t.Title}, {TestWords.Limit(t.TimeLimitMinutes)}")</option>
+            <option value="@t.Id">@(PageText.Then(t.Title, TestWords.Limit(t.TimeLimitMinutes)))</option>
         }
     </select>
     @if (_loaded && _tests.Count == 0)

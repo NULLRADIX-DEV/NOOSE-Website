@@ -24,7 +24,7 @@ else
     private bool _busy;
 
     private IReadOnlyList<EntryView> Lines => _items!.Select((item, i) => new EntryView(item.Title, item.DeletedAt is { } at ? MonthWords.Moment(at) : null,
-        string.Join(", ", new[] { item.Reference, item.Detail, item.DeletedBy is { } who ? $"gelöscht von {who}" : null }.Where(w => !string.IsNullOrWhiteSpace(w))),
+        new[] { item.Reference, item.Detail, item.DeletedBy is { } who ? $"gelöscht von {who}" : null }.OfType<string>().Where(w => !string.IsNullOrWhiteSpace(w)).Aggregate(string.Empty, PageText.Then),
         Scene: LeadScenes.Bin(_items!.Count, i))
     {
         Agents = NamedAgent.Of(item.DeletedById, item.DeletedBy),
