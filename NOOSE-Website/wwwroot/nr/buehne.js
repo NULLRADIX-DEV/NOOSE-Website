@@ -24,6 +24,8 @@ import { library } from './buecherei.js';
 const KNOT = '{"kind":"knoten"}';
 // label screen margin
 const EDGE = 8;
+// passing is not pointing
+const LINGER = 220;
 
 // same origin only
 const local = address => typeof address === 'string' && /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/.test(address) ? address : null;
@@ -40,6 +42,21 @@ function stock(json) {
     // records, not particles
     const count = (key, id) => lage.zahl(cells.reduce((sum, c) => c[key] === id ? sum + (c.echt ?? c.zahl) : sum, 0));
     return { records, count };
+}
+
+// keys that only pick
+const PICKS = ['current', 'hell', 'offen', 'stunde'];
+/** True when two scenes are the same drawing with another part lit; only then a spot of it stands for a row. */
+export function kin(one, other) {
+    if (one === other) return true;
+    try {
+        const [a, b] = [one, other].map(json => JSON.parse(json));
+        const [mine, theirs] = [a.data ?? {}, b.data ?? {}];
+        return a.kind === b.kind && mine.bild === theirs.bild
+            && Object.keys(mine).every(key => PICKS.includes(key) || !(key in theirs) || JSON.stringify(mine[key]) === JSON.stringify(theirs[key]));
+    } catch {
+        return false;
+    }
 }
 
 // labels stay truthful
@@ -268,6 +285,7 @@ function stageFor(root, { modus, sichern } = {}) {
     // shown shape kind
     let asked = 'knoten';
     let [chapter, hovered, picked, pointed] = [null, null, null, -1];
+    let painted = KNOT;
     let [queued, scrolled, clock] = [0, 0, null];
     let [page, pending, listed, still] = [null, false, false, calm()];
     let [title, titleText] = [null, ''];
@@ -359,7 +377,7 @@ function stageFor(root, { modus, sichern } = {}) {
             : json.includes('"pfad"') ? { path: main.querySelector('[data-pfad]')?.getAttribute('data-pfad') ?? '[]' } : undefined;
         const key = page ? `${json}\n${page.meta}\n${page.title}\n${page.text}` : at ? `${json}\n${at.day}\n${at.cube}\n${at.path}\n${at.net}` : json;
         if (key === shown || !stage.offsetWidth) return;
-        shown = key;
+        [shown, painted] = [key, json];
         const token = ++wanted;
         const { shape, texts } = resolve(json, at);
         if (page) for (const [name, value] of Object.entries(page)) if (value) shape[name] = value;
@@ -622,6 +640,8 @@ function stageFor(root, { modus, sichern } = {}) {
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
         // keeps them hoverable
         if (asked === 'vorschau' || asked === 'netz' || $('vorschau')?.querySelector('a')) return;
+        // towards the picture
+        if (stage.contains(event.relatedTarget) || event.clientX >= inside.getBoundingClientRect().right - 2) return;
         release();
         show(source());
     });
@@ -758,12 +778,23 @@ function stageFor(root, { modus, sichern } = {}) {
         const by = right > innerWidth - EDGE ? innerWidth - EDGE - right : left < EDGE ? EDGE - left : 0;
         if (by) tip.style.marginLeft = `${by}px`;
     }
+    let related = ['', '', false];
+    // only its own rows
+    function rowAt(i) {
+        if (i < 0) return null;
+        const row = (chapter ?? main).querySelector(`[data-i="${i}"]`);
+        if (!row) return null;
+        const json = row.getAttribute('data-szene') ?? chapter?.getAttribute('data-szene') ?? '';
+        if (related[0] !== json || related[1] !== painted) related = [json, painted, kin(json, painted)];
+        return related[2] ? row : null;
+    }
+    // the last one stays
+    let lingers = 0;
     function point(i) {
         if (i === pointed) return;
-        const at = i >= 0 ? i : pointed;
-        const row = (chapter ?? main).querySelector(`[data-i="${at}"]`);
         pointed = i;
-        row?.dispatchEvent(new PointerEvent(i >= 0 ? 'pointerover' : 'pointerout', { bubbles: true }));
+        clearTimeout(lingers);
+        if (rowAt(i)) lingers = setTimeout(() => rowAt(i)?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })), LINGER);
     }
     on(stage, 'pointermove', event => {
         const shape = drawn?.shape;
@@ -783,7 +814,7 @@ function stageFor(root, { modus, sichern } = {}) {
         }
         if (shape.treffer) {
             const hit = shape.treffer(x, y, w, h);
-            stage.style.cursor = hit >= 0 ? 'pointer' : '';
+            stage.style.cursor = rowAt(hit) ? 'pointer' : '';
             point(hit);
         }
         if (drawn.shape.zeiger) hint(drawn.shape.zeiger(x, y, w, h));
@@ -801,7 +832,8 @@ function stageFor(root, { modus, sichern } = {}) {
             if (shape.href) return window.Blazor ? window.Blazor.navigateTo(shape.href) : location.assign(shape.href);
         }
         const hit = shape?.treffer?.(x, y, w, h) ?? -1;
-        if (hit >= 0 && event.pointerType !== 'touch') (chapter ?? main).querySelector(`[data-i="${hit}"]`)?.click();
+        const row = event.pointerType === 'touch' ? null : rowAt(hit);
+        if (row) row.click();
         else if (!calm()) swarm.stoss(event.clientX, event.clientY);
     });
 
@@ -831,6 +863,7 @@ function stageFor(root, { modus, sichern } = {}) {
             observer.disconnect();
             resized.disconnect();
             clearTimeout(typed);
+            clearTimeout(lingers);
             cancelAnimationFrame(queued);
             cancelAnimationFrame(scrolled);
             net.end();

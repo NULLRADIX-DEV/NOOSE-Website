@@ -127,13 +127,16 @@ function tumbler(out, x, y, r, left, limit, light, seed, count, t) {
         const v = i / (rim - 1);
         for (const side of [-1, 1]) out.push([x + side * wall(v), mix(base, top, v), edge, 1.7]);
     }
-    for (let i = 0; i < rim * 0.8; i++) out.push([mix(x - wall(0), x + wall(0), i / (rim * 0.8 - 1)), base, edge, 1.7]);
+    // whole mouth, round foot
+    const lip = 0.075 * r;
+    for (let i = 0; i < rim * 1.6; i++) { const a = TAU * i / (rim * 1.6); out.push([x + Math.cos(a) * half, top + Math.sin(a) * lip, edge, 1.6]); }
+    for (let i = 0; i < rim * 0.8; i++) { const a = Math.PI * i / (rim * 0.8 - 1); out.push([x + Math.cos(a) * wall(0), base + Math.sin(a) * lip * 0.8, edge, 1.7]); }
     const level = share * 0.94;
     for (let i = 0, want = Math.round(count * mix(0.2, 1, share) * (share ? 1 : 0)); i < want; i++) {
         const v = level * noise(seed + i + 0.3);
         const u = noise(seed + i + 0.9) * 2 - 1;
         const wave = Math.sin(u * 4 + t * 1.6) * 0.03 * r * v;
-        out.push([x + u * (wall(v) - 5), mix(base - 4, top, v) + wave, light * (0.42 + 0.42 * noise(i + seed)), 1.8]);
+        out.push([x + u * (wall(v) - 5), mix(base - 4, top, v) + wave + Math.sqrt(1 - u * u) * lip * 0.7 * (1 - v), light * (0.42 + 0.42 * noise(i + seed)), 1.8]);
     }
     // the last drop
     if (!share) for (let i = 0; i < 26; i++) out.push([x + (noise(seed + i) - 0.5) * 0.3 * r, base - 4 - noise(i + 0.5) * 3, light, 1.8]);
@@ -164,7 +167,7 @@ export function speise({ speisen: list, current = -1 }) {
             return out;
         },
         orte: (w, h) => plan(w, h).map(c => [c.x, c.y - c.r * 1.28]),
-        treffer: (x, y, w, h) => plan(w, h).findIndex(c => Math.abs(x - c.x) < c.wide / 2 && Math.abs(y - c.y) < c.r * 1.4),
+        treffer: (x, y, w, h) => plan(w, h).findIndex(c => Math.abs(x - c.x) < Math.min(c.wide / 2, c.r * 1.15) && Math.abs(y - c.y) < c.r * 1.4),
     }, 'speise', list.map(([text, left, limit]) => ({ side: `o wert${n <= 2 ? ' gross' : ''}${n === 2 ? ' zuzweit' : ''}`, value: n > 2 ? `${left}`.replace('-', '\u2212') : left < 0 ? `${-left} zu viel` : `${left} von ${limit}`, text }))];
 }
 

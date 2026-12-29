@@ -372,6 +372,42 @@ public sealed class StageTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task A_row_stays_while_the_pointer_goes_to_a_picture_of_its_own()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            static string Coins(string name) => $$$"""{"kind":"statistik","data":{"bild":"stapel","stapel":[["{{{name}}}",9,9,"9"]],"current":-1}}""";
+            await page.EvaluateAsync(Inject, $"""
+                <section class="kapitel" data-szene='{Coins("Alles")}'>
+                  <ul class="eintraege">
+                    <li><button type="button" class="eintrag" data-i="0" data-szene='{Coins("Erstes")}'>Erstes</button></li>
+                    <li><button type="button" class="eintrag" data-i="1" data-szene='{Coins("Zweites")}'>Zweites</button></li>
+                  </ul>
+                </section>
+                """);
+            var second = page.Locator("#e2e-buehne [data-i='1']");
+            var label = page.Locator("#labels .lab").First;
+            await second.HoverAsync();
+            await Assertions.Expect(label).ToContainTextAsync("Zweites");
+
+            var row = (await second.BoundingBoxAsync())!;
+            var stage = (await page.Locator("#buehne").BoundingBoxAsync())!;
+            var coins = (await label.BoundingBoxAsync())!;
+            await page.Mouse.MoveAsync(stage.X + 10, row.Y + row.Height / 2, new MouseMoveOptions { Steps = 12 });
+            await page.Mouse.MoveAsync(coins.X + coins.Width / 2, coins.Y + coins.Height + 40, new MouseMoveOptions { Steps = 12 });
+            await page.WaitForTimeoutAsync(600);
+
+            await Assertions.Expect(second).ToHaveClassAsync(new Regex("aktiv"));
+            await Assertions.Expect(label).ToContainTextAsync("Zweites");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task Leaving_a_photo_removes_it_from_the_canvas()
     {
         var page = await OpenAsync();
