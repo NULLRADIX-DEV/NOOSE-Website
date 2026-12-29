@@ -19,7 +19,7 @@
         </SectionPage>
         break;
     case "einsatztagebuch":
-        <OperationLogSection Link="Link" OperationId="@Operation.Id" User="User" Expiry="@Picture.Expiry"
+        <OperationLogSection Link="Link" OperationId="@Operation.Id" User="User" Expiry="@Picture.Expiry" BodyLoaded="BodyLoaded"
                              Status="Operation.Status" Applied="Changed" Notices="Notices" />
         break;
     case "historie":

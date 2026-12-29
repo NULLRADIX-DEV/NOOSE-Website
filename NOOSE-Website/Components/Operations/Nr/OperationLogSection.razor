@@ -32,7 +32,7 @@
             <button class="knopf" type="button" @onclick="WriteAsync">@(_access.IsAddendum ? "Nachtrag schreiben" : "Meldung schreiben")</button>
         </div>
     }
-    @if (_mayApply && _rows.Count > 0)
+    @if (_mayApply && BodyLoaded && _rows.Count > 0)
     {
         <p class="weiter"><button class="leise" type="button" disabled="@_applies" @onclick="ApplyAsync">In Ablauf übernehmen</button></p>
     }
@@ -47,6 +47,9 @@
 
     /// <summary>Current Ablauf text; decides whether taking over asks replace or append.</summary>
     [Parameter] public string? Expiry { get; set; }
+
+    /// <summary>Whether Expiry is known yet.</summary>
+    [Parameter] public bool BodyLoaded { get; set; }
 
     /// <summary>Operation status; the write state is read again when it changes.</summary>
     [Parameter] public OperationStatus Status { get; set; }
