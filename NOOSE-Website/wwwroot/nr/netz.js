@@ -738,6 +738,8 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         try {
             stage.setPointerCapture(event.pointerId);
         } catch { /* already gone */ }
+        // pinch ends drag
+        if (grabbed?.on) letGo(grabbed, true);
         [grabbed, rubber] = [null, null];
         if (pointers.size > 1) return;
         const i = hit(x, y, event.pointerType === 'touch' ? 16 : 8);
@@ -780,25 +782,29 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         wake();
     });
 
+    function letGo(held, keep) {
+        const placed = [];
+        for (const i of held.pull.keys()) {
+            const n = net.nodes[i];
+            if (free && keep) {
+                [n.hx, n.hy] = [n.hx + n.off[0], n.hy + n.off[1]];
+                placed.push([n.id, Math.round(n.hx), Math.round(n.hy)]);
+            }
+            n.off = null;
+        }
+        if (placed.length) {
+            shores(net.nodes, net.ties, net.isles);
+            tell('platz', JSON.stringify(placed));
+        }
+    }
+
     function release(event, done) {
         if (!pointers.delete(event.pointerId) || !net) return;
         const [x, y] = inStage(event);
         const [held, thread] = [grabbed, rubber];
         [grabbed, rubber] = [null, null];
         if (held?.on) {
-            const placed = [];
-            for (const i of held.pull.keys()) {
-                const n = net.nodes[i];
-                if (free && done) {
-                    [n.hx, n.hy] = [n.hx + n.off[0], n.hy + n.off[1]];
-                    placed.push([n.id, Math.round(n.hx), Math.round(n.hy)]);
-                }
-                n.off = null;
-            }
-            if (placed.length) {
-                shores(net.nodes, net.ties, net.isles);
-                tell('platz', JSON.stringify(placed));
-            }
+            letGo(held, done);
         } else if (thread && done && travelled > 5) {
             const to = hit(x, y, 14);
             if (to >= 0 && to !== thread.i) tell('faden', JSON.stringify([net.nodes[thread.i].id, net.nodes[to].id]));
@@ -913,7 +919,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
             forget();
             measure();
             fit(first);
-            if (!net && !json) root.removeAttribute('data-voll');
+            if (!net && !json && root.hasAttribute('data-voll')) large(false);
             told = '';
         }
         const state = box?.getAttribute('data-stand') ?? '';
@@ -941,7 +947,7 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
         get there() { return !!net; },
         end() {
             end.abort();
-            root.removeAttribute('data-voll');
+            if (root.hasAttribute('data-voll')) large(false);
             stage.style.touchAction = '';
         },
     };

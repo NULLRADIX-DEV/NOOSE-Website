@@ -315,6 +315,60 @@ public sealed class AnalysisGraphTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task A_second_finger_drops_the_dragged_record()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            var spot = await page.EvaluateAsync<float[]>(FindNode);
+            Assert.Equal(2, spot.Length);
+
+            await page.Mouse.MoveAsync(spot[0], spot[1]);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(spot[0] + 90, spot[1] + 60, new MouseMoveOptions { Steps = 8 });
+            await page.EvaluateAsync("([x, y]) => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerId: 78, pointerType: 'touch', button: 0 }))", spot);
+            await page.Mouse.UpAsync();
+            await page.EvaluateAsync("() => document.querySelector('#buehne').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 78, pointerType: 'touch' }))");
+
+            await page.WaitForFunctionAsync("""
+                ([x, y]) => {
+                  const stage = document.querySelector('#buehne');
+                  stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 0, clientY: 0, pointerId: 77, pointerType: 'mouse' }));
+                  stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 77, pointerType: 'mouse' }));
+                  return stage.style.cursor === 'pointer';
+                }
+                """, spot, Soon);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Opening_a_record_leaves_full_screen()
+    {
+        var page = await OpenAsync("/graph");
+        try
+        {
+            await page.Locator("[data-netz-tu=voll]").ClickAsync(Patient);
+            await page.WaitForFunctionAsync("() => !!document.fullscreenElement", null, Soon);
+            await page.WaitForTimeoutAsync(1500);
+            var spot = await page.EvaluateAsync<float[]>(FindNode);
+            Assert.Equal(2, spot.Length);
+
+            await page.Mouse.DblClickAsync(spot[0], spot[1]);
+
+            await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != "/graph");
+            await page.WaitForFunctionAsync("() => !document.fullscreenElement", null, Soon);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task A_kept_view_opens_and_a_reader_is_offered_no_changes()
     {
         var page = await OpenAsync("/graph");
