@@ -122,6 +122,11 @@ public sealed class SlideViewTests
     }
 
     [Fact]
+    public void Pasted_colours_do_not_reach_the_printed_slide()
+        => Assert.Matches(@"\.slide--papier \.slide-body ::deep \[style\] \{[^}]*color: inherit !important;[^}]*background: none !important",
+            Read("Components/Pages/Presentations/Shared/SlideView.razor.css"));
+
+    [Fact]
     public void The_figure_in_a_ring_stays_on_one_line()
         => Assert.Matches(@"#zahl-gross \{[^}]*white-space: nowrap", Read("wwwroot/nr/nullradix.css"));
 }

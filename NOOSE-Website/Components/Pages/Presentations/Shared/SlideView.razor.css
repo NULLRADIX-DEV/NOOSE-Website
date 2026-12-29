@@ -424,3 +424,9 @@
     .slide--papier .slide-body {
         overflow: visible;
     }
+
+    /* editor colours print dark */
+    .slide--papier .slide-body ::deep [style] {
+        color: inherit !important;
+        background: none !important;
+    }
