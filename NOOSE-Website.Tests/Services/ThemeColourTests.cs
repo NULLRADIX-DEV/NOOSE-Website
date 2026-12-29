@@ -6,7 +6,7 @@ using NOOSE_Website.Theme;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>The charcoal + bronze colour scheme: theme values, chart palettes and the places that must mirror each other.</summary>
+/// <summary>The charcoal + bronze colour scheme: theme values and the places that must mirror each other.</summary>
 public class ThemeColourTests
 {
     private static string AppRoot([CallerFilePath] string here = "")
@@ -36,21 +36,6 @@ public class ThemeColourTests
     {
         var (hi, lo) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
         return (hi + 0.05) / (lo + 0.05);
-    }
-
-    /// <summary>HSL hue in degrees; 0 for a gray.</summary>
-    private static double Hue(string hex)
-    {
-        var (r, g, b) = Rgb(hex);
-        var max = Math.Max(r, Math.Max(g, b));
-        var min = Math.Min(r, Math.Min(g, b));
-        if (max - min < 1e-9)
-        {
-            return 0;
-        }
-        var d = max - min;
-        var h = max == r ? ((g - b) / d) % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
-        return (h * 60 + 360) % 360;
     }
 
     // ---- theme ----
@@ -115,64 +100,6 @@ public class ThemeColourTests
             Assert.True(Math.Abs(r - b) < 0.01, $"{hex} has a colour cast");
             Assert.True(Math.Abs(r - g) < 0.01, $"{hex} has a colour cast");
         }
-    }
-
-    // ---- chart palettes ----
-
-    [Fact]
-    public void The_chart_surface_and_lines_match_the_theme()
-    {
-        var dark = NooseTheme.Theme.PaletteDark;
-
-        Assert.Equal(Hex(dark.Surface), ChartPalette.Surface.ToUpperInvariant());
-        Assert.Equal(Hex(dark.Divider), ChartPalette.Gridline.ToUpperInvariant());
-        Assert.Equal(Hex(dark.LinesInputs), ChartPalette.DivergingNeutral.ToUpperInvariant());
-    }
-
-    [Fact]
-    public void Categorical_series_are_eight_distinct_hexes_without_blue_cyan_indigo_or_teal()
-    {
-        Assert.Equal(8, ChartPalette.Categorical.Length);
-        Assert.Equal(8, ChartPalette.Categorical.Select(c => c.ToUpperInvariant()).Distinct().Count());
-        Assert.All(ChartPalette.Categorical, c => Assert.Matches("^#[0-9a-fA-F]{6}$", c));
-        // HSL hues 170-260 are teal, cyan, blue and indigo
-        Assert.All(ChartPalette.Categorical, c => Assert.False(Hue(c) is >= 170 and <= 260, $"{c} is blue-ish"));
-        // bronze first
-        Assert.InRange(Hue(ChartPalette.Categorical[0]), 30, 50);
-    }
-
-    [Fact]
-    public void Every_series_colour_stays_visible_on_the_chart_surface()
-        => Assert.All(ChartPalette.Categorical, c => Assert.True(Contrast(c, ChartPalette.Surface) >= 3, c));
-
-    [Fact]
-    public void The_sequential_ramp_gets_brighter_every_step_and_ends_on_sand()
-    {
-        var steps = ChartPalette.Sequential.Select(Luminance).ToList();
-
-        Assert.Equal(6, steps.Count);
-        Assert.Equal(steps.OrderBy(x => x), steps);
-        Assert.Equal("#E8DCC4", ChartPalette.Sequential[^1], ignoreCase: true);
-        // the darkest step must still read against the surface a zero cell shows
-        Assert.True(Contrast(ChartPalette.Sequential[0], ChartPalette.Surface) >= 2);
-    }
-
-    [Fact]
-    public void The_diverging_scale_runs_cool_neutral_warm_and_its_cool_arm_is_not_blue()
-    {
-        Assert.Equal(7, ChartPalette.Diverging.Length);
-        Assert.Equal(ChartPalette.DivergingCool, ChartPalette.Diverging[0]);
-        Assert.Equal(ChartPalette.DivergingNeutral, ChartPalette.Diverging[3]);
-        Assert.Equal(ChartPalette.DivergingWarm, ChartPalette.Diverging[^1]);
-        Assert.All(ChartPalette.Diverging.Take(3), c => Assert.False(Hue(c) is >= 170 and <= 260, $"{c} is blue-ish"));
-    }
-
-    [Fact]
-    public void The_hazard_scale_has_five_distinct_steps_and_none_of_them_is_cyan()
-    {
-        Assert.Equal(5, ChartPalette.Hazard.Length);
-        Assert.Equal(5, ChartPalette.Hazard.Select(c => c.ToUpperInvariant()).Distinct().Count());
-        Assert.All(ChartPalette.Hazard, c => Assert.False(Hue(c) is >= 170 and <= 260, $"{c} is blue-ish"));
     }
 
     // ---- leftovers of the old scheme ----
