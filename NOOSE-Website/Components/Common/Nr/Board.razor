@@ -24,11 +24,11 @@
                         draggable="@(movable ? "true" : "false")" @ondragstart="() => Hold(card, view, column.Key)" @ondragend="LetGo">
                         @if (Scene.LocalAddress(view.Href) is { } href)
                         {
-                            <a class="t" href="@href">@view.Title</a>
+                            <a class="t" href="@href">@CaseNumberText.Of(view.Title)</a>
                         }
                         else
                         {
-                            <span class="t">@view.Title</span>
+                            <span class="t">@CaseNumberText.Of(view.Title)</span>
                         }
                         @if (view.Alarm is not null)
                         {

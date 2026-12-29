@@ -98,7 +98,7 @@
 
     private static RenderFragment Line(Notification n, string when) => __builder =>
     {
-        <span class="was">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@PageText.Commas(n.Title)</span>
+        <span class="was">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@CaseNumberText.Of(PageText.Commas(n.Title))</span>
         <span class="art">@NotificationTypeDisplay.Name(n.Type)</span>
         <time datetime="@n.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ssZ")">@when</time>
     };

@@ -62,7 +62,7 @@ else
                         var meeting = _meetings[i];
                         <Entry @key="meeting.Id" Item="entry" Index="i" Still="true">
                             <Body>
-                                <span class="t">@entry.Title</span>
+                                <span class="t">@CaseNumberText.Of(entry.Title)</span>
                                 <span class="m">@entry.Meta</span>
                                 @if (!string.IsNullOrWhiteSpace(meeting.Content))
                                 {

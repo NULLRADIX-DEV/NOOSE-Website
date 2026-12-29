@@ -125,7 +125,7 @@ function label({ side = '', text = '', value, href, action }, [x, y], on) {
         const big = document.createElement('b');
         big.textContent = value;
         element.append(...(side.includes('wert') ? [big, text] : [text, big]));
-    } else element.textContent = text;
+    } else numbered(element, text);
     return element;
 }
 
@@ -187,6 +187,18 @@ function write(tag, text) {
     return element;
 }
 
+// keeps numbers whole
+function numbered(element, text) {
+    const parts = String(text).split(/((?:FIB|NOOSE)-[A-Z]+-\d{4}-\d{4})/);
+    element.append(...parts.map((part, i) => {
+        if (i % 2 === 0) return part;
+        const number = write('span', part);
+        number.className = 'nummer';
+        return number;
+    }).filter(Boolean));
+    return element;
+}
+
 function linked(element, text, agents) {
     let rest = String(text);
     const known = [...agents].sort((a, b) => b[0].length - a[0].length);
@@ -196,11 +208,10 @@ function linked(element, text, agents) {
         const link = write('a', name);
         link.setAttribute('href', href);
         link.className = 'agent';
-        element.append(rest.slice(0, at), link);
+        numbered(element, rest.slice(0, at)).append(link);
         rest = rest.slice(at + name.length);
     }
-    element.append(rest);
-    return element;
+    return numbered(element, rest);
 }
 function find(text, name) {
     const letter = sign => sign !== undefined && /[\p{L}\p{N}]/u.test(sign);
@@ -225,7 +236,8 @@ function summary(json) {
         box.append(more);
     }
     if (data.hint) {
-        const hint = write('p', data.hint);
+        const hint = write('p');
+        hint.append(numbered(write('span'), data.hint));
         hint.className = 'hinweis';
         box.append(hint);
     }

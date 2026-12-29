@@ -24,7 +24,7 @@
             {
                 <section class="naechstes" aria-labelledby="naechstes-wort">
                     <h2 id="naechstes-wort">Als Nächstes <span class="@(next.Pressing ? "alarm" : null)">@next.When</span></h2>
-                    <p class="was">@next.Title</p>
+                    <p class="was">@CaseNumberText.Of(next.Title)</p>
                     <div class="taten">@Act(next)</div>
                 </section>
             }
@@ -201,10 +201,10 @@
     private static RenderFragment Words(OverviewRow row, bool urgent) => __builder =>
     {
         <span class="d @(urgent ? "alarm" : null)">@row.Side</span>
-        <span class="t">@row.Title</span>
+        <span class="t">@CaseNumberText.Of(row.Title)</span>
         @if (!string.IsNullOrWhiteSpace(row.End))
         {
-            <span class="m @(row.Wordy ? "satz" : null)">@row.End</span>
+            <span class="m @(row.Wordy ? "satz" : null)">@CaseNumberText.Of(row.End)</span>
         }
     };
 }

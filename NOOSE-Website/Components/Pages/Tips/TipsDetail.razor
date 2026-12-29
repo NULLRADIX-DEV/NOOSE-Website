@@ -40,7 +40,7 @@ else
     if (link.Slug == OrgSections.Overview)
     {
         <Chapter View="@(new ChapterView("ueberblick", "Hinweis", Scene: Paper(tip)))" Number="0" Start="true">
-            <h1 class="anker mittel">@tip.CaseNumber</h1>
+            <h1 class="anker mittel">@CaseNumberText.Of(tip.CaseNumber)</h1>
             <p class="alias">@TipRecord.Alias(tip)</p>
             @* never as markup *@
             <p class="kern brief">@tip.Text</p>

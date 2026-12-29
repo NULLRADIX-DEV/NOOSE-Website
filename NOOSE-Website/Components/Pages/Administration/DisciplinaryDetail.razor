@@ -52,7 +52,7 @@ else
     var shown = texts.Any(t => t.Name == _text) ? texts.First(t => t.Name == _text) : texts.FirstOrDefault();
     <section class="kapitel start seite verfahren" id="kapitel-verfahren" data-k="0" data-szene="@WorkspaceScenes.Scale(row.Status).ToAttribute()">
         <h1 class="anker @(OverviewTopics.Long(view.Codename) ? "lang" : null)">@view.Codename</h1>
-        <p class="alias">@($"{(view.Name == view.Codename ? null : $"{view.Name}, ")}Verfahren {row.CaseNumber}")</p>
+        <p class="alias">@CaseNumberText.Of($"{(view.Name == view.Codename ? null : $"{view.Name}, ")}Verfahren {row.CaseNumber}")</p>
         <ApplicationCourseBar Label="Stand des Verfahrens" Steps="ProceedingPage.Course(row)" />
         <p class="kern">@ProceedingPage.Sentence(row, _own)</p>
         <FactGrid Facts="ProceedingPage.Facts(view)" />

@@ -34,7 +34,7 @@
                         <li @key="line.Row">
                             <label>
                                 <input type="checkbox" @bind="line.Selected" />
-                                <span class="t">@line.Row.Title</span>
+                                <span class="t">@CaseNumberText.Of(line.Row.Title)</span>
                                 @if (Words(line.Row) is { Length: > 0 } words)
                                 {
                                     <span class="s">@words</span>

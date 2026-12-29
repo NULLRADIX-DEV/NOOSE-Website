@@ -280,8 +280,8 @@
     private static RenderFragment Linked(LinkDisplay link) => __builder =>
     {
         <span class="d">@RecordTypeDisplay.Name(link.OtherType)</span>
-        <span class="t">@link.Shown</span>
-        <span class="m">@link.Label</span>
+        <span class="t">@CaseNumberText.Of(link.Shown)</span>
+        <span class="m">@CaseNumberText.Of(link.Label)</span>
     };
 
     private RenderFragment LinkTools(LinkDisplay link) => __builder =>

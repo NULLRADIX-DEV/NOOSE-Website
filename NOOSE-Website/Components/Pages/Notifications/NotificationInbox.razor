@@ -255,7 +255,7 @@
     private static RenderFragment Line(Notification n, string when) => __builder =>
     {
         <span class="d">@when</span>
-        <span class="t">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@PageText.Commas(n.Title)</span>
+        <span class="t">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@CaseNumberText.Of(PageText.Commas(n.Title))</span>
         <span class="m">@NotificationTypeDisplay.Name(n.Type)</span>
     };
 

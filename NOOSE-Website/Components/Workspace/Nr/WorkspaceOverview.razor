@@ -22,7 +22,7 @@
                 <Entry @key="entry.Href" Item="entry" Index="i">
                     <Body>
                         <span class="d">@entry.Meta</span>
-                        <span class="t">@entry.Title</span>
+                        <span class="t">@CaseNumberText.Of(entry.Title)</span>
                         <span class="m">
                             @if (entry.Urgent)
                             {

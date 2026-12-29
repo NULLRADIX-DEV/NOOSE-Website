@@ -116,16 +116,16 @@
     {
         <Entry Item="view" Index="index" Still="@(view.Href is null && !view.Large)">
             <Body>
-                <span class="t">@view.Title</span>
-                <span class="m @(view.Urgent ? "alarm" : null)">@view.Meta</span>
+                <span class="t">@CaseNumberText.Of(view.Title)</span>
+                <span class="m @(view.Urgent ? "alarm" : null)">@CaseNumberText.Of(view.Meta)</span>
                 <span class="s">@view.Sub, <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" Linked="@(view.Href is null && !view.Large)" /></span>
                 @if (!string.IsNullOrWhiteSpace(view.More))
                 {
-                    <span class="mehr text">@view.More</span>
+                    <span class="mehr text">@CaseNumberText.Of(view.More)</span>
                 }
                 @foreach (var change in e.Changes ?? [])
                 {
-                    <span class="s">@TimelineRows.Change(change)</span>
+                    <span class="s">@CaseNumberText.Of(TimelineRows.Change(change))</span>
                 }
             </Body>
         </Entry>

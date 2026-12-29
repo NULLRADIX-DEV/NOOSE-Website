@@ -44,7 +44,7 @@ else
     <section class="kapitel start seite verfahren" id="kapitel-anfrage" data-k="0"
              data-szene="@WorkspaceScenes.Dome(row.ReceivedAt, row.DueAt, row.Status == ParliamentaryInquiryStatus.Answered, DateTime.UtcNow).ToAttribute()">
         <h1 class="mittel @(row.Title.Length > 44 ? "lang" : null)">@row.Title</h1>
-        <p class="alias">@($"Parlamentarische Anfrage {row.CaseNumber}")</p>
+        <p class="alias">@CaseNumberText.Of($"Parlamentarische Anfrage {row.CaseNumber}")</p>
         <ApplicationCourseBar Label="Stand der Anfrage" Steps="InquiryPage.Course(row)" />
         <p class="kern">@InquiryPage.Sentence(row, _partner, DateTime.UtcNow)</p>
         <FactGrid Facts="InquiryPage.Facts(view, _partner, DateTime.UtcNow)" />
