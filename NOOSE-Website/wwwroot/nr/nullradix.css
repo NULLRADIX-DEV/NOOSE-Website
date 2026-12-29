@@ -2399,6 +2399,7 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
     :where(.nr) .fakten > div.lang { grid-column: 1 / -1; }
     /* facts share rows */
     :where(.nr) .start:has(.sichten) .fakten { display: flex; flex-wrap: wrap; }
+    :where(.nr) .anstehend .fakten > div.lang { grid-column: auto; }
     :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) fit-content(50%); }
     :where(.nr) .knapp.weit .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 9.5rem minmax(0, 1fr); }
     /* the chosen agent is read above the tree */

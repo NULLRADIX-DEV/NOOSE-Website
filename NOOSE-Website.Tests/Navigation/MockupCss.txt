@@ -349,7 +349,7 @@ button.lab { border: 0; cursor: pointer; }
 
 /* ---------- Handy: Bild oben, Verzeichnis auf Knopfdruck ---------- */
 @media (max-width: 56rem) {
-    .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); padding: 0.5rem 0; }
+    .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr); padding: 0.5rem 0; }
     .knapp .m { grid-column: 2; max-width: none; text-align: left; white-space: normal; }
     .taten .ganz { width: 100%; margin-left: 0; }
     :root { --edge: 1.25rem; --fuss: 3.75rem; --bild: min(290px, 34vh); }
