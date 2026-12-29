@@ -1,6 +1,7 @@
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -55,7 +56,7 @@ public static class WarrantRules
     {
         var head = $"{law.Paragraph} {law.LawBook}".Trim();
         var label = string.IsNullOrWhiteSpace(law.Title) ? head : $"{head} – {law.Title.Trim()}";
-        return label.Length <= LawLabelMaxLength ? label : string.Concat(label.AsSpan(0, LawLabelMaxLength), "…");
+        return PageText.Cut(label, LawLabelMaxLength);
     }
 
     /// <summary>The stored ids of the cited paragraphs, in citation order.</summary>

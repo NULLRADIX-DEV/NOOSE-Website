@@ -29,9 +29,7 @@ public static class RecordEntries
         {
             return null;
         }
-        return plain.Length <= limit
-            ? plain
-            : plain[..(char.IsHighSurrogate(plain[limit - 1]) ? limit - 1 : limit)].TrimEnd() + "…";
+        return PageText.Cut(plain, limit);
     }
 
     /// <summary>Day and month, the year only when it differs.</summary>

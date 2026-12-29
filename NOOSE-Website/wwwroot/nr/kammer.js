@@ -42,8 +42,10 @@ function written(boards) {
         const set = () => { g.font = `680 ${size}px ${LETTERS}`; return g.measureText(text).width; };
         while (set() > room && size > 44) size -= 3;
         while (set() > room && text.length > 3) text = `${text.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
+        const kept = text.replace(/…$/, '');
+        const gap = kept === name || name[kept.length] === ' ' ? -1 : kept.lastIndexOf(' ');
         g.globalAlpha = 1;
-        g.fillText(text, x, y);
+        g.fillText(gap > kept.length / 2 ? `${kept.slice(0, gap)}…` : text, x, y);
     });
     return canvas;
 }

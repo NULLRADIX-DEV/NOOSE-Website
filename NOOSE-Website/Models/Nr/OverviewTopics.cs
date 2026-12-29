@@ -115,7 +115,7 @@ public static class OverviewTopics
     }
 
     private static string? Short(string? text)
-        => text is { Length: > PreviewLimit } ? $"{text[..PreviewLimit].TrimEnd()} …" : text;
+        => text is null ? null : PageText.Cut(text, PreviewLimit, " …");
 
     /// <summary>The words of a link to all entries.</summary>
     public static string WayWords(SectionLink way)

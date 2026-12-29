@@ -60,7 +60,7 @@
     private static string Excerpt(string text)
     {
         var flat = text.ReplaceLineEndings(" ").Trim();
-        return flat.Length <= ExcerptLength ? flat : flat[..ExcerptLength] + "…";
+        return PageText.Cut(flat, ExcerptLength);
     }
 
     private RenderFragment<PublicTemplateRow> Tools => row => __builder =>

@@ -148,7 +148,7 @@ public static class TrashRows
                 ("Gelöscht", item.DeletedAt is { } moment ? MonthWords.Moment(moment) : null), ("Von", item.DeletedBy), ("Aktenzeichen", item.Reference),
             }
             .Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => (f.Label, f.Value!)).ToList();
-        return new RowView(RowId(item), string.Empty, Plain(item.Title) ?? line.KindName, item.Reference, place.Length > PlaceLimit ? place[..PlaceLimit].TrimEnd() + "…" : place, null,
+        return new RowView(RowId(item), string.Empty, Plain(item.Title) ?? line.KindName, item.Reference, PageText.Cut(place, PlaceLimit), null,
             string.Join(", ", new[] { item.DeletedBy, time }.Where(v => !string.IsNullOrWhiteSpace(v))), false,
             order == ByDay && item.DeletedAt is { } day ? ListWording.Day(day, nowUtc) : null,
             LeadScenes.Bin(line.Of, line.Place), new PreviewView(line.KindName, null, facts, detail)) { Short = string.Empty };

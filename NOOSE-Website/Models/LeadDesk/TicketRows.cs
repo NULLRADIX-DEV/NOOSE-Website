@@ -122,7 +122,7 @@ public static class TicketRows
 
     public static RowView View(TicketLine row, string order, DateTime nowUtc)
     {
-        var name = row.Subject.Length > NameLimit ? row.Subject[..NameLimit].TrimEnd() + "…" : row.Subject;
+        var name = PageText.Cut(row.Subject, NameLimit);
         var facts = new List<(string Label, string Value)>();
         if (row.Desk is not { } desk)
         {

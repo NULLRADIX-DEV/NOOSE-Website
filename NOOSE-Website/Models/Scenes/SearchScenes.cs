@@ -31,6 +31,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.People;
 using NOOSE_Website.Services.Search;
 
@@ -142,7 +143,5 @@ public static class SearchScenes
         return new Scene("statistik", new Dictionary<string, object?>(StringComparer.Ordinal) { ["bild"] = picture, ["wort"] = Short(text, WordLimit) });
     }
 
-    // whole signs only
-    private static string Short(string text, int limit)
-        => text.Length <= limit ? text : text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)].TrimEnd() + "…";
+    private static string Short(string text, int limit) => PageText.Cut(text, limit);
 }

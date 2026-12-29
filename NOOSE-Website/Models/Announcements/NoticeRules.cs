@@ -143,7 +143,7 @@ public static class NoticeRules
     {
         var row = item.Row;
         var (status, urgent) = State(row, nowUtc);
-        var text = excerpt is { Length: > ExcerptLimit } ? $"{excerpt[..(char.IsHighSurrogate(excerpt[ExcerptLimit - 1]) ? ExcerptLimit - 1 : ExcerptLimit)].TrimEnd()}…" : excerpt;
+        var text = excerpt is null ? null : PageText.Cut(excerpt, ExcerptLimit);
         var preview = new PreviewView(row.Title, item.Owing.Count > 0 ? $"Die Frist ist abgelaufen, es fehlen: {Names(item.Owing)}" : row.AsBroadcast ? "Auch in die Glocke gesendet" : null,
         [
             ("Für", Audience(row)),

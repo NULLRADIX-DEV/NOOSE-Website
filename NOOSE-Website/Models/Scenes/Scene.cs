@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Models.Scenes;
@@ -208,7 +209,7 @@ public static class Scenes
     private static Dictionary<string, object?> Data(params (string Key, object? Value)[] entries)
         => entries.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
 
-    // never split a surrogate pair
+    // cut at a word
     private static string? Cut(string? text, int limit)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -216,11 +217,6 @@ public static class Scenes
             return null;
         }
 
-        if (text.Length <= limit)
-        {
-            return text;
-        }
-
-        return text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)];
+        return PageText.Cut(text, limit, string.Empty);
     }
 }

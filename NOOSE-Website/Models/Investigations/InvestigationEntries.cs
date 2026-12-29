@@ -17,9 +17,7 @@ public static class InvestigationEntries
         {
             return null;
         }
-        return plain.Length <= limit
-            ? plain
-            : plain[..(char.IsHighSurrogate(plain[limit - 1]) ? limit - 1 : limit)].TrimEnd() + "…";
+        return PageText.Cut(plain, limit);
     }
 
     public static string Day(DateTime utc) => Local(utc).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

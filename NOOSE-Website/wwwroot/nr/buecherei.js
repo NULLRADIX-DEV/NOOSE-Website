@@ -120,7 +120,8 @@ export function library({ root, main, calm, phone }) {
         if (g.measureText(text).width <= room) return text;
         let short = text;
         while (short.length > 1 && g.measureText(`${short}…`).width > room) short = short.slice(0, -1).trimEnd();
-        return `${short}…`;
+        const gap = text[short.length] === ' ' ? -1 : short.lastIndexOf(' ');
+        return `${gap > short.length / 2 ? short.slice(0, gap) : short}…`;
     };
     const size = (g, text, room, from, to, weight) => {
         let px = from;

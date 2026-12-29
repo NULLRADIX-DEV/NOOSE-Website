@@ -44,8 +44,5 @@ public static class RouteScenes
                 .ToList());
     }
 
-    private static string Short(string name)
-        => name.Length <= LabelLimit
-            ? name
-            : name[..(char.IsHighSurrogate(name[LabelLimit - 1]) ? LabelLimit - 1 : LabelLimit)].TrimEnd() + "…";
+    private static string Short(string name) => PageText.Cut(name, LabelLimit);
 }

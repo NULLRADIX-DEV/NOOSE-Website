@@ -1,3 +1,5 @@
+using NOOSE_Website.Models.Nr;
+
 namespace NOOSE_Website.Models.Scenes;
 
 /// <summary>Pictures of the personal pages: a bell with what is new, a word out of dots.</summary>
@@ -12,7 +14,7 @@ public static class OwnScenes
 
     /// <summary>A short word or number written with dots, a line of text below it.</summary>
     public static Scene Word(string word, string? below = null)
-        => Draw("wort", ("wort", word.Length <= 10 ? word : word[..10]), ("unten", below));
+        => Draw("wort", ("wort", PageText.Cut(word, 10, string.Empty)), ("unten", below));
 
     private static Scene Draw(string picture, params (string Key, object? Value)[] values)
     {

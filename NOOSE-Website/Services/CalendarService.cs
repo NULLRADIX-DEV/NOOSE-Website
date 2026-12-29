@@ -10,6 +10,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Appointments;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Calendar;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -263,5 +264,5 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
     private static DateTime? LocalOpt(DateTime? utc) => utc is { } u ? Local(u) : null;
 
     private static string Truncate(string text, int max = 40)
-        => text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
+        => PageText.Cut(text, max);
 }

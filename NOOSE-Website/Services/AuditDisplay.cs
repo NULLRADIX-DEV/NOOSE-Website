@@ -294,7 +294,7 @@ public static class AuditDisplay
     private static string Neutral(string value) => MentionParser.Neutralize(value, InvestigationReferences.IsType);
 
     private static string Clip(string value, int max)
-        => max <= 0 || value.Length <= max ? value : string.Concat(value.AsSpan(0, max), "…");
+        => max <= 0 ? value : PageText.Cut(value, max);
 
     private static string Format(string field, JsonElement value, string? entityType)
     {

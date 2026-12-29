@@ -41,12 +41,7 @@ public static partial class ListWording
             text = text[..length];
         }
 
-        if (text.Length <= SummaryLimit)
-        {
-            return text;
-        }
-        var cut = text.LastIndexOf(' ', SummaryLimit - 1);
-        return text[..(cut > 0 ? cut : SummaryLimit - 1)].TrimEnd(',', ';', ':') + "…";
+        return text.Length <= SummaryLimit ? text : PageText.Cut(text, SummaryLimit - 1);
     }
 
     /// <summary>Characters of the first sentence with its end mark; 0 without one.</summary>

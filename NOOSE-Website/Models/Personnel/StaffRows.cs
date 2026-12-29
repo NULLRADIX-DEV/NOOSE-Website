@@ -260,7 +260,7 @@ public static class StaffRows
         return filled.Count == 0 ? null : string.Join(", ", filled);
     }
 
-    private static string Cut(string text, int limit) => text.Length <= limit ? text : text[..limit].TrimEnd() + "…";
+    private static string Cut(string text, int limit) => PageText.Cut(text, limit);
 
     public static string Date(DateTime local) => local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 }

@@ -535,7 +535,11 @@ export function network({ root, stage, labels, main, swarm, calm, phone }) {
 
     /* ---------- names ---------- */
     const [TALL, HUBS, AFAR] = [23, 14, 45];
-    const short = n => n.name.length > 26 ? `${n.name.slice(0, 25).trimEnd()}…` : n.name;
+    const short = n => {
+        if (n.name.length <= 26) return n.name;
+        const gap = n.name.lastIndexOf(' ', 25);
+        return `${n.name.slice(0, gap > 12 ? gap : 25).trimEnd()}…`;
+    };
     // an island bears the name of its middle on the shore, while it fits the window
     const isleOf = n => heart(n) && net.isles[n.isle].crew.length > 3 ? net.isles[n.isle] : null;
     function berth(n) {
