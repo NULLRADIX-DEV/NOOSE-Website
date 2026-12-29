@@ -347,7 +347,7 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 
 /* ---------- phone ---------- */
 @media (max-width: 56rem) {
-    :where(.nr) .knapp .eintrag { grid-template-columns: 5.5rem minmax(0, 1fr); padding: 0.5rem 0; }
+    :where(.nr) .knapp .eintrag { grid-template-columns: 6.5rem minmax(0, 1fr); padding: 0.5rem 0; }
     :where(.nr) .knapp .m { grid-column: 2; max-width: none; text-align: left; white-space: normal; }
     :where(.nr) .taten .ganz { width: 100%; margin-left: 0; }
     html:has(.nr) { --edge: 1.25rem; --fuss: 3.75rem; --bild: min(290px, 34vh); }
@@ -2397,6 +2397,8 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
 @media (min-width: 56.0625rem) {
     :where(.nr) .fakten { grid-template-columns: repeat(3, minmax(min-content, auto)); }
     :where(.nr) .fakten > div.lang { grid-column: 1 / -1; }
+    /* an overview puts its three facts in one row where they fit */
+    :where(.nr) .start:has(.sichten) .fakten { display: flex; flex-wrap: wrap; }
     :where(.nr) .knapp.weit .eintrag { grid-template-columns: 9.5rem minmax(0, 1fr) fit-content(50%); }
     :where(.nr) .knapp.weit .eintrag:where(:not(:has(.m:not(.satz)))) { grid-template-columns: 9.5rem minmax(0, 1fr); }
     /* the chosen agent is read above the tree */

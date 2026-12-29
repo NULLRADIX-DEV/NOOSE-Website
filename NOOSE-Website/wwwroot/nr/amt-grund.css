@@ -294,6 +294,9 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 :where(.nr) #zahl-gross { white-space: nowrap; }
 :where(.nr) .start .taten .taten { margin-top: 0; }
 :where(.nr) .start .taten:not(:has(> *)) { display: none; }
+@media (min-width: 56.0625rem) and (min-height: 53.01rem) {
+    :where(.nr) .start h1.lang { font-size: 4rem; line-height: 0.95; }
+}
 :where(.nr) .kern + .lead { margin-top: 0.75rem; }
 :where(.nr) #baum details[name="bereich"][open] > summary b { display: none; }
 html:has(.nr) body { background: none; }
@@ -343,10 +346,12 @@ html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
 :where(.nr) .eintrag .m.alarm { justify-self: end; }
 @media (min-width: 56.0625rem) {
     :where(.nr) .fakten { grid-template-columns: repeat(3, minmax(min-content, auto)); }
+    :where(.nr) .fakten > div.lang { grid-column: 1 / -1; }
 }
 @media (max-width: 56rem) {
     :where(.nr) .fakten { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
     :where(.nr) .fakten > div { flex: 1 1 40%; max-width: 100%; }
+    :where(.nr) .fakten > div.lang { flex-basis: 100%; }
 }
 :where(.nr) .lesen { max-width: 62ch; }
 :where(.nr) .lesen p { margin-bottom: 1rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
