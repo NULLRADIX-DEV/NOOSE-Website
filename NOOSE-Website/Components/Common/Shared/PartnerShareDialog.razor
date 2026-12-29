@@ -43,7 +43,7 @@
                 {
                     <section class="freigabe" @key="us.UnitId">
                         <div class="wer">
-                            <b>@PartnerUnitDisplay.OfAccount(us.Agency, us.UnitId)</b>
+                            <b>@PageText.Commas(PartnerUnitDisplay.OfAccount(us.Agency, us.UnitId))</b>
                             <button type="button" class="leise" aria-label="Einheiten-Freigabe entfernen"
                                     @onclick="@(() => ApplyUnitAsync(us.UnitId, false, false, false, null))">Entfernen</button>
                         </div>
@@ -59,7 +59,7 @@
                     <option value="">Bitte wählen</option>
                     @foreach (var unit in _units.Where(u => _unitShares.All(s => s.UnitId != u.Id)))
                     {
-                        <option value="@unit.Id">@unit.FullName</option>
+                        <option value="@unit.Id">@PageText.Commas(unit.FullName)</option>
                     }
                 </select>
             }
@@ -69,7 +69,7 @@
                 {
                     <section class="freigabe" @key="ind.AgentId">
                         <div class="wer">
-                            <span><b>@ind.Codename</b> <small>@PartnerUnitDisplay.OfAccount(ind.Agency, ind.UnitId)</small></span>
+                            <span><b>@ind.Codename</b> <small>@PageText.Commas(PartnerUnitDisplay.OfAccount(ind.Agency, ind.UnitId))</small></span>
                             <button type="button" class="leise" aria-label="@($"Freigabe für {ind.Codename} entfernen")"
                                     @onclick="@(() => RemoveIndividual(ind))">Entfernen</button>
                         </div>
@@ -170,7 +170,7 @@ else if (_user is not null)
     {
         var known = taken.ToHashSet(StringComparer.Ordinal);
         return _partners.Where(p => !known.Contains(p.AgentId))
-            .Select(p => new NameChoice(p.AgentId, p.Codename, PartnerUnitDisplay.OfAccount(p.Agency, p.UnitId))).ToList();
+            .Select(p => new NameChoice(p.AgentId, p.Codename, PageText.Commas(PartnerUnitDisplay.OfAccount(p.Agency, p.UnitId)))).ToList();
     }
 
     protected override async Task OnInitializedAsync()

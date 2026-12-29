@@ -10,12 +10,12 @@
     @if (_file)
     {
         <MudAutocomplete T="InvestigationPick" Label="Ermittlung" @bind-Value="_pick" AutoFocus="true"
-                         SearchFunc="@SearchFiles" ToStringFunc="@(p => p?.Display ?? string.Empty)"
+                         SearchFunc="@SearchFiles" ToStringFunc="@(p => PageText.Commas(p?.Display ?? string.Empty))"
                          Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                          ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
                          HelperText="@(EditableOnly ? "Nur Ermittlungen, deren Deckblatt du bearbeiten darfst." : null)" form="kein">
             <ItemTemplate Context="p">
-                @p.Display
+                @PageText.Commas(p.Display)
             </ItemTemplate>
             <NoItemsTemplate>
                 <p class="muted">@(EditableOnly ? "Keine Ermittlung gefunden, deren Deckblatt du bearbeiten darfst." : "Keine Ermittlung gefunden.")</p>

@@ -243,7 +243,7 @@ public class PublicSearchService(
     }
 
     private static string Join(params string?[] parts)
-        => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+        => string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 
     /// <summary>Moves a cut off the middle of a surrogate pair, always backwards.</summary>
     /// <remarks>

@@ -29,7 +29,7 @@
     [Parameter] public int From { get; set; }
 
     private List<EntryView> Entries => _list
-        .Select(v => new EntryView(v.Display, v.Label, Href: v.Href, Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("lupe")))
+        .Select(v => new EntryView(PageText.Commas(v.Display), v.Label, Href: v.Href, Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("lupe")))
         .ToList();
 
     private RenderFragment<int> Tools => index => __builder =>
@@ -98,7 +98,7 @@
     private async Task RemoveAsync(InvestigationLinkView v)
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?",
-            $"Die Verknüpfung zu „{v.Display}“ wird entfernt.", "Entfernen");
+            $"Die Verknüpfung zu „{PageText.Commas(v.Display)}“ wird entfernt.", "Entfernen");
         if (!ok)
         {
             return;

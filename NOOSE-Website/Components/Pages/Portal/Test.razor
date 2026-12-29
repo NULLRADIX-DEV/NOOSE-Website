@@ -122,7 +122,7 @@
     /// <summary>Traceability, not prevention: a leaked screenshot points back at one applicant.</summary>
     private string Watermark => _test is null
         ? string.Empty
-        : $"{_test.CaseNumber} · {DateTime.Now:dd.MM.yyyy HH:mm}";
+        : $"{_test.CaseNumber}, {DateTime.Now:dd.MM.yyyy HH:mm}";
 
     protected override async Task OnInitializedAsync()
     {

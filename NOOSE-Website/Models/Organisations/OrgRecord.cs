@@ -101,7 +101,7 @@ public static class OrgRecordEntries
     public const int ChapterLimit = OverviewTopics.RowLimit;
 
     public static List<EntryView> Investigations(IReadOnlyList<InvestigationLinkView> rows)
-        => rows.Select(v => new EntryView(v.Display, v.Label, Href: Scene.LocalAddress(v.Href),
+        => rows.Select(v => new EntryView(PageText.Commas(v.Display), v.Label, Href: Scene.LocalAddress(v.Href),
                 Scene: Scenes.Scenes.Figure("lupe")))
             .ToList();
 

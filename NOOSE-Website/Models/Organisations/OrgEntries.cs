@@ -33,7 +33,7 @@ public static class OrgEntries
     /// <summary>Rank of an allocated account, a partner's by its agency.</summary>
     public static string RankName(Agent? agent)
         => agent?.PartnerAgency is { } agency
-            ? PartnerUnitDisplay.OfAccount(agency, agent.PartnerUnitId)
+            ? PageText.Commas(PartnerUnitDisplay.OfAccount(agency, agent.PartnerUnitId))
             : RankDisplay.Name(agent?.Rank);
 
     public static List<NamedAgent> Leads(IReadOnlyList<OrgAgent>? agents)

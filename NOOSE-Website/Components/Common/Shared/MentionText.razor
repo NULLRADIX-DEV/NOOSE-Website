@@ -35,11 +35,11 @@
     }
     else if (!string.IsNullOrEmpty(seg.Href))
     {
-        <a class="erwaehnt" href="@seg.Href">@seg.Text</a>
+        <a class="erwaehnt" href="@seg.Href">@PageText.Commas(seg.Text)</a>
     }
     else
     {
-        <b class="erwaehnt">@seg.Text</b>
+        <b class="erwaehnt">@PageText.Commas(seg.Text)</b>
     }
 }
 </span>

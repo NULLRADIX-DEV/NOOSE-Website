@@ -248,7 +248,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             Remember(actorIds, w.CreatedById);
             var due = ReminderTimes.Stamp(w.DueAt, w.HasTime);
-            var detail = string.IsNullOrWhiteSpace(w.Note) ? $"fällig am {due}" : $"fällig am {due} · {w.Note}";
+            var detail = string.IsNullOrWhiteSpace(w.Note) ? $"fällig am {due}" : $"fällig am {due}, {w.Note}";
             raw.Add(new Raw(w.CreatedAt, TimelineCategory.Followup, "Reminder angelegt",
                 detail, null, w.CreatedById, null, null));
             if (w.Done && w.DoneAt is { } done)

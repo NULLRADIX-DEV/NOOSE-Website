@@ -66,7 +66,7 @@
                                 <a class="eintrag" href="@n.Href" @onclick="() => OpenAsync(n)" @onclick:preventDefault>@Line(n, when)</a>
                             }
                             <span class="handgriff">
-                                <button type="button" class="leise" aria-label="@($"„{n.Title}“ als {(unread ? "gelesen" : "ungelesen")} markieren")" @onclick="() => ToggleReadAsync(n)">@(unread ? "Als gelesen" : "Als ungelesen")</button>
+                                <button type="button" class="leise" aria-label="@($"„{PageText.Commas(n.Title)}“ als {(unread ? "gelesen" : "ungelesen")} markieren")" @onclick="() => ToggleReadAsync(n)">@(unread ? "Als gelesen" : "Als ungelesen")</button>
                             </span>
                         </li>
                     }
@@ -258,7 +258,7 @@
     private static RenderFragment Line(Notification n, string when) => __builder =>
     {
         <span class="d">@when</span>
-        <span class="t">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@n.Title</span>
+        <span class="t">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@PageText.Commas(n.Title)</span>
         <span class="m">@NotificationTypeDisplay.Name(n.Type)</span>
     };
 

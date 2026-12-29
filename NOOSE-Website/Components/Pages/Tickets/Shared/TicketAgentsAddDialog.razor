@@ -40,7 +40,7 @@
         _choices = _all.Select(a => new NameChoice(a.Id, a.Codename, string.Join(", ", new[]
         {
             RealNames.Of(a),
-            a.PartnerAgency is { } agency ? PartnerUnitDisplay.OfAccount(agency, a.PartnerUnitId) : DivisionRules.RankName(a),
+            a.PartnerAgency is { } agency ? PageText.Commas(PartnerUnitDisplay.OfAccount(agency, a.PartnerUnitId)) : DivisionRules.RankName(a),
             Direction(a),
         }.Where(p => !string.IsNullOrEmpty(p))))).ToList();
     }

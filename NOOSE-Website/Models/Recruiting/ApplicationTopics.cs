@@ -88,7 +88,7 @@ public static class ApplicationTopics
     private static List<EntryView> Tests(IReadOnlyList<BewerbungTestAssignment> attempts, DateTime now)
         => attempts.OrderByDescending(a => a.CreatedAt)
             .Select(a => new EntryView(a.Test?.Title ?? "Test", RecordEntries.Moment(a.GradedAt ?? a.CompletedAt ?? a.CreatedAt),
-                ApplicationOverview.TestLabel(a, now).Replace(" · ", ", "),
+                ApplicationOverview.TestLabel(a, now),
                 Scene: a is { GradedAt: not null, FinalMaxPoints: > 0 }
                     ? Ring((int)Math.Round(100.0 * (a.FinalPoints ?? 0) / a.FinalMaxPoints.Value))
                     : Scenes.Scenes.Figure("frage")))

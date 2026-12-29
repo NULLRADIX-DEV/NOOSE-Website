@@ -136,10 +136,10 @@ public static class ApplicationOverview
             ApplicationTestStage.NotStarted => "Nicht begonnen",
             ApplicationTestStage.Running => "Läuft",
             ApplicationTestStage.Expired => "Zeit abgelaufen",
-            ApplicationTestStage.ToGrade => attempt!.TimedOut ? "Zeit abgelaufen · zu bewerten" : "Abgegeben · zu bewerten",
-            ApplicationTestStage.Passed => $"Bestanden · {Percent(attempt!)} %",
-            ApplicationTestStage.Failed => $"Nicht bestanden · {Percent(attempt!)} %",
-            ApplicationTestStage.Graded => $"Bewertet · {Percent(attempt!)} %",
+            ApplicationTestStage.ToGrade => attempt!.TimedOut ? "Zeit abgelaufen, zu bewerten" : "Abgegeben, zu bewerten",
+            ApplicationTestStage.Passed => $"Bestanden, {Percent(attempt!)} %",
+            ApplicationTestStage.Failed => $"Nicht bestanden, {Percent(attempt!)} %",
+            ApplicationTestStage.Graded => $"Bewertet, {Percent(attempt!)} %",
             _ => "—",
         };
     }

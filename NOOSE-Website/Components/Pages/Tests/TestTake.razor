@@ -145,7 +145,7 @@ else
     private bool TimedOut => _test?.TimedOut ?? _status?.TimedOut ?? false;
 
     /// <summary>Traceability, not prevention: a leaked screenshot points back at one agent.</summary>
-    private string Watermark => $"{_user.GetCodename()} · {DateTime.Now:dd.MM.yyyy HH:mm}";
+    private string Watermark => $"{_user.GetCodename()}, {DateTime.Now:dd.MM.yyyy HH:mm}";
 
     private static readonly IReadOnlyList<SectionLink> Links = [new("alle", "Meine Tests", string.Empty, string.Empty, TestPages.Address)];
 

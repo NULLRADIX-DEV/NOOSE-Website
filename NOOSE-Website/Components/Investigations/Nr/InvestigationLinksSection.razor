@@ -84,14 +84,14 @@
     }
 
     private Scene Web(int current)
-        => RecordEntries.Web(_groups.SelectMany(g => g.Items).Select(x => (x.Link.Display, Scene.LocalAddress(x.Link.Href))).ToList(), current);
+        => RecordEntries.Web(_groups.SelectMany(g => g.Items).Select(x => (PageText.Commas(x.Link.Display), Scene.LocalAddress(x.Link.Href))).ToList(), current);
 
     private EntryView View(InvestigationLinkedRecord link, int at)
-        => new(link.Display, TypeName(link.Type), link.Label, Href: Scene.LocalAddress(link.Href), Scene: Web(at));
+        => new(PageText.Commas(link.Display), TypeName(link.Type), link.Label, Href: Scene.LocalAddress(link.Href), Scene: Web(at));
 
     private RenderFragment Tools(InvestigationLinkedRecord link) => __builder =>
     {
-        <MoreMenu Down="true" Label="@($"Mehr zu {link.Display}")">
+        <MoreMenu Down="true" Label="@($"Mehr zu {PageText.Commas(link.Display)}")">
             @if (link.MayEditLabel)
             {
                 <button type="button" @onclick="() => RenameAsync(link)">Bezeichnung bearbeiten</button>
@@ -128,7 +128,7 @@
 
     private async Task RemoveAsync(InvestigationLinkedRecord link)
     {
-        if (await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Display}“ wird von der Ermittlung gelöst.", "Entfernen"))
+        if (await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{PageText.Commas(link.Display)}“ wird von der Ermittlung gelöst.", "Entfernen"))
         {
             await RunAsync(() => Links.RemoveAsync(link.LinkId, User), "Verknüpfung entfernt.");
         }

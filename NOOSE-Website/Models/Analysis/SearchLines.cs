@@ -33,8 +33,8 @@ public sealed record SearchLine(string Id, SearchHit Hit, string Kind, string Te
     /// <param name="person">Row details of the person, under the viewer's rights.</param>
     public RowView View(PersonRowExtras? person)
     {
-        var name = string.IsNullOrWhiteSpace(Hit.Title) ? Kind : Hit.Title;
-        var said = string.IsNullOrWhiteSpace(Hit.Snippet) ? null : Hit.Snippet;
+        var name = string.IsNullOrWhiteSpace(Hit.Title) ? Kind : PageText.Commas(Hit.Title);
+        var said = string.IsNullOrWhiteSpace(Hit.Snippet) ? null : PageText.Commas(Hit.Snippet);
         var record = Hit.Category == nameof(Person) ? person : null;
         return new RowView(Id, Href ?? string.Empty, name, Side, Text, new LevelView(Kind, 0, 0),
             Fresh ? "Neu" : When, Fresh, null,
@@ -80,7 +80,7 @@ public static class SearchLines
             var key = SavedSearchRules.Key(hit);
             var times = seen[key] = seen.GetValueOrDefault(key) + 1;
             return new SearchLine(times == 1 ? key : $"{key}#{times}", hit, SearchCatalog.German(hit.Category),
-                SearchSnippet.Around(hit.Snippet, query, Around), Scene.LocalAddress(SearchNavigation.For(hit)),
+                SearchSnippet.Around(PageText.Commas(hit.Snippet ?? string.Empty), query, Around), Scene.LocalAddress(SearchNavigation.For(hit)),
                 SearchSelection.IsSelectable(hit), fresh.Contains(key));
         }).ToList();
     }

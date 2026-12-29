@@ -343,7 +343,7 @@ public static class OperationEntries
             sections[OperationSections.Involved] =
             [
                 .. Involved(linked),
-                .. (data.Investigations ?? []).Select(v => new EntryView(v.Display, v.Label, Href: Scene.LocalAddress(v.Href))),
+                .. (data.Investigations ?? []).Select(v => new EntryView(PageText.Commas(v.Display), v.Label, Href: Scene.LocalAddress(v.Href))),
             ];
         }
         if (data.Protocols is { } protocols)
@@ -366,7 +366,7 @@ public static class OperationEntries
 
     private static string RankOf(Agent? agent)
         => agent?.PartnerAgency is { } agency
-            ? PartnerUnitDisplay.OfAccount(agency, agent.PartnerUnitId)
+            ? PageText.Commas(PartnerUnitDisplay.OfAccount(agency, agent.PartnerUnitId))
             : RankDisplay.Name(agent?.Rank);
 
     private static string Flat(IReadOnlyList<MentionSegment> segments)

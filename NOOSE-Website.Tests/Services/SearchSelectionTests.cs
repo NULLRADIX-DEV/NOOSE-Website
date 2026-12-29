@@ -71,9 +71,9 @@ public sealed class SearchSelectionTests
     [Fact]
     public void The_summary_names_every_part_that_happened()
     {
-        Assert.Equal("5 verknüpft · 2 waren schon verknüpft · 1 nicht erlaubt · 3 passen nicht dazu",
+        Assert.Equal("5 verknüpft, 2 waren schon verknüpft, 1 nicht erlaubt, 3 passen nicht dazu",
             SearchSelection.Summary(SearchBatchAction.Link, new BatchOutcome(5, 2, 1), 3));
-        Assert.Equal("1 verschlagwortet · 1 hatte die Stichworte schon · 1 passt nicht dazu",
+        Assert.Equal("1 verschlagwortet, 1 hatte die Stichworte schon, 1 passt nicht dazu",
             SearchSelection.Summary(SearchBatchAction.Tag, new BatchOutcome(1, 1, 0), 1));
         Assert.Equal("4 beobachtest du schon",
             SearchSelection.Summary(SearchBatchAction.Follow, new BatchOutcome(0, 4, 0), 0));

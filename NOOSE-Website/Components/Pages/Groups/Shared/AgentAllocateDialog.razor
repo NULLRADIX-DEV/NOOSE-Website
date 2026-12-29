@@ -83,7 +83,7 @@
     private string About(Agent a) => string.Join(", ", new[]
     {
         RealNames.Of(a),
-        a.PartnerAgency is { } agency ? PartnerUnitDisplay.OfAccount(agency, a.PartnerUnitId) : DivisionRules.RankName(a),
+        a.PartnerAgency is { } agency ? PageText.Commas(PartnerUnitDisplay.OfAccount(agency, a.PartnerUnitId)) : DivisionRules.RankName(a),
         ReferenceDay is { } day ? AbsenceHint.For(_absent, a.Id, day) : null,
     }.Where(p => !string.IsNullOrEmpty(p)));
 

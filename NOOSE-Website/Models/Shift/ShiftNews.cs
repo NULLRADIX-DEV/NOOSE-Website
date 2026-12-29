@@ -44,7 +44,7 @@ public static class ShiftNews
             rows.Add(new WatchedRecord(record.Display, record.Href, record.Type, record.CreatedAt, notice));
         }
         rows.AddRange(changes.Where(n => !matched.Contains(n.Id))
-            .Select(n => new WatchedRecord(n.Title, n.Href, null, n.CreatedAt, n)));
+            .Select(n => new WatchedRecord(PageText.Commas(n.Title), n.Href, null, n.CreatedAt, n)));
         return rows
             .OrderByDescending(r => r.Notice is not null)
             .ThenByDescending(r => r.Notice?.CreatedAt)
@@ -55,7 +55,7 @@ public static class ShiftNews
     public static List<ShiftLine> Lines(IReadOnlyList<Notification> mentions, IReadOnlyList<TaskforceActivity> chats,
         IReadOnlyList<WatchedRecord> watched)
         => mentions.Select(n => (n.CreatedAt, Line: new ShiftLine($"n:{n.Id}",
-                new EntryView(n.Title, RecordEntries.Moment(n.CreatedAt), "Erwähnung", $"Am {MonthWords.Moment(n.CreatedAt)}.",
+                new EntryView(PageText.Commas(n.Title), RecordEntries.Moment(n.CreatedAt), "Erwähnung", $"Am {MonthWords.Moment(n.CreatedAt)}.",
                     Scene: Scenes.Scenes.Figure("glocke")), n)))
             .Concat(chats.Select(c => (CreatedAt: c.LastAtUtc, Line: new ShiftLine($"c:{c.TaskforceId}",
                 new EntryView(c.Name, RecordEntries.Moment(c.LastAtUtc), Messages(c.Count),

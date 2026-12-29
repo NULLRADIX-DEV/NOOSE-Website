@@ -32,7 +32,7 @@
                 <a href="@(item.Run is null ? item.Url : "#")" class="@(i == _at ? "an" : null)"
                    id="@OptionId(i)" role="option" aria-selected="@(i == _at ? "true" : "false")" tabindex="-1"
                    @onclick="@(() => SelectedAsync(item))" @onclick:preventDefault>
-                    <span class="t">@item.Label</span><span class="m">@Badge(item)</span><span class="s">@item.Sub</span>
+                    <span class="t">@PageText.Commas(item.Label)</span><span class="m">@Badge(item)</span><span class="s">@PageText.Commas(item.Sub ?? string.Empty)</span>
                 </a>
             </li>
         }

@@ -235,7 +235,7 @@ public sealed class PresentationLinkTests
         var details = result.Events.Select(e => e.Detail ?? string.Empty).ToList();
         if (sees)
         {
-            Assert.Contains("mit Lagebild priv · Einsatzunterlage", details);
+            Assert.Contains("mit Lagebild priv, Einsatzunterlage", details);
         }
         else
         {

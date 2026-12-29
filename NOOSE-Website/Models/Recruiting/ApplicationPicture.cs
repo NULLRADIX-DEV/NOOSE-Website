@@ -81,7 +81,7 @@ public sealed class ApplicationPicture
     public static string TestWord(BewerbungKind kind, IReadOnlyList<BewerbungTestAssignment>? attempts, DateTime now)
         => kind == BewerbungKind.Muendlich ? "Entfällt"
             : attempts is not { Count: > 0 } ? "Noch offen"
-            : string.Join(", ", attempts.Select(a => ApplicationOverview.TestLabel(a, now).Replace(" · ", ", ")));
+            : string.Join(", ", attempts.Select(a => ApplicationOverview.TestLabel(a, now)));
 
     /// <summary>The average once revealed, else only that there are ratings.</summary>
     public static string RatingWord(ApplicationRatingView? rating)

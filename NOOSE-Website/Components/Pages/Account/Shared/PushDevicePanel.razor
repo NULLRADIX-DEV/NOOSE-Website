@@ -41,7 +41,7 @@
                 {
                     <li @key="device.Id" class="mit-mehr">
                         <div class="eintrag">
-                            <span class="t">@device.Name</span>
+                            <span class="t">@PageText.Commas(device.Name)</span>
                             <span class="m">@(device.EndpointHash == _device?.EndpointHash ? "Dieses Gerät" : null)</span>
                             <span class="s">@(device.LastDeliveredAt is { } at ? $"zuletzt zugestellt am {MeetingTime.Local(at):dd.MM. HH:mm}" : "noch nichts zugestellt")</span>
                         </div>

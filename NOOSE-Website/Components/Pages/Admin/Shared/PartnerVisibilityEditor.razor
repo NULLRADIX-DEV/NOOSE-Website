@@ -16,7 +16,7 @@ else
         <select class="feld" id="pv-einheit" value="@_unitId" @onchange="UnitChangedAsync">
             @foreach (var unit in _units)
             {
-                <option value="@unit.Id">@unit.FullName</option>
+                <option value="@unit.Id">@PageText.Commas(unit.FullName)</option>
             }
         </select>
     </SettingsField>

@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Investigations;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -258,7 +259,7 @@ public partial class InvestigationService(
                         : InvestigationTabs.Cap(s, InvestigationAccess.RowLevel(probe, s, isPartner, unitDefaults));
                 });
                 var detail = r.PartnerUnitId is not null ? "ganze Einheit"
-                    : agent?.PartnerAgency is { } agency ? PartnerUnitDisplay.Full(agency, unit?.Name) : "FIB";
+                    : agent?.PartnerAgency is { } agency ? PageText.Commas(PartnerUnitDisplay.Full(agency, unit?.Name)) : "FIB";
                 return new InvestigationParticipantView(r.Id, r.AgentId, r.PartnerUnitId,
                     labels.GetValueOrDefault(r.AgentId ?? r.PartnerUnitId ?? string.Empty) ?? "—", detail, r.Role, r.PartnerUnitId is not null,
                     InvestigationTabAccess.Parse(r.TabAccessJson), defaults, isPartner);
@@ -806,21 +807,21 @@ public partial class InvestigationService(
         foreach (var a in await db.Users.AsNoTracking().OnlySelectable().OrderBy(a => a.Codename)
                      .Select(a => new { a.Id, a.Codename }).ToListAsync(cancellationToken))
         {
-            result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename} · FIB"));
+            result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename}, FIB"));
         }
         if (agencies.Count > 0)
         {
             foreach (var u in await db.PartnerUnits.AsNoTracking().Where(u => agencies.Contains(u.Agency))
                          .OrderBy(u => u.Agency).ThenBy(u => u.SortOrder).ToListAsync(cancellationToken))
             {
-                result.Add(new InvestigationTarget(null, u.Id, $"{PartnerUnitDisplay.Full(u.Agency, u.Name)} (ganze Einheit)", true));
+                result.Add(new InvestigationTarget(null, u.Id, $"{PageText.Commas(PartnerUnitDisplay.Full(u.Agency, u.Name))} (ganze Einheit)", true));
             }
             foreach (var a in await db.Users.AsNoTracking()
                          .Where(a => a.Status == AgentStatus.Active && a.PartnerAgency != null && agencies.Contains(a.PartnerAgency.Value))
                          .OrderBy(a => a.Codename).Select(a => new { a.Id, a.Codename, a.PartnerAgency, a.PartnerUnitId })
                          .ToListAsync(cancellationToken))
             {
-                result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename} · {PartnerUnitDisplay.OfAccount(a.PartnerAgency, a.PartnerUnitId)}", true));
+                result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename}, {PageText.Commas(PartnerUnitDisplay.OfAccount(a.PartnerAgency, a.PartnerUnitId))}", true));
             }
         }
         return result;
@@ -1191,7 +1192,7 @@ public partial class InvestigationService(
         var units = unitIds.Where(u => u != null).Distinct().ToList();
         foreach (var u in await db.PartnerUnits.AsNoTracking().IgnoreQueryFilters().Where(x => units.Contains(x.Id)).ToListAsync(cancellationToken))
         {
-            labels[u.Id] = PartnerUnitDisplay.Full(u.Agency, u.Name);
+            labels[u.Id] = PageText.Commas(PartnerUnitDisplay.Full(u.Agency, u.Name));
         }
         return labels;
     }

@@ -243,7 +243,7 @@ else if (MayWrite && IsLeadership && _summary.Advertised > 0 && !IsCaptured)
             Tips = split.Tips,
             TopUpAccount = split.TopUpAccount,
         }, User);
-        Snackbar.Add($"Belohnung ausgezahlt · {string.Join(", ", receipts)}", Severity.Success);
+        Snackbar.Add($"Belohnung ausgezahlt: {string.Join(", ", receipts)}", Severity.Success);
     });
 
     private async Task SetCapAsync(bool isCap) => await RunAsync(async () =>

@@ -5,7 +5,7 @@
         var k = Candidates[i];
         <li>
             <button type="button" class="@(i == ActiveIndex ? "an" : null)" @onclick="@(() => OnPick.InvokeAsync(k))">
-                <b>@k.Display</b><small>@(string.IsNullOrWhiteSpace(k.Sub) ? MentionVisuals.Label(k.Type) : $"{MentionVisuals.Label(k.Type)}, {k.Sub}")</small>
+                <b>@PageText.Commas(k.Display)</b><small>@(string.IsNullOrWhiteSpace(k.Sub) ? MentionVisuals.Label(k.Type) : $"{MentionVisuals.Label(k.Type)}, {PageText.Commas(k.Sub)}")</small>
             </button>
         </li>
     }

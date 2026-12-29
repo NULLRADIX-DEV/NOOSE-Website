@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Announcements;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Regulation;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Models.Shift;
@@ -64,7 +65,7 @@ public static class ShiftRules
     public static IReadOnlyList<ShiftAcknowledgment> MergeAcknowledgments(IReadOnlyList<OpenAcknowledgment> board, IReadOnlyList<OpenRegulationParagraph> paragraphs)
     {
         var rows = paragraphs
-            .Select(p => new ShiftAcknowledgment($"/dienstverordnung/absatz/{p.ParagraphId}", p.Label,
+            .Select(p => new ShiftAcknowledgment($"/dienstverordnung/absatz/{p.ParagraphId}", PageText.Commas(p.Label),
                 Important: true, IsRegulation: true, p.Since, DueAt: null, p.ParagraphId))
             .Concat(board.Select(b => new ShiftAcknowledgment($"/brett/{b.AnnouncementId}", b.Title,
                 b.Important, IsRegulation: false, b.CreatedAt, b.DueAt, b.AnnouncementId)));
