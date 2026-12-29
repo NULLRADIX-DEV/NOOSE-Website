@@ -79,7 +79,7 @@ public sealed class FluidScriptScanTests
         Assert.Contains("if (tracked.size) { markDirty(rec.target); }", script);
         Assert.Contains("childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class']", script);
         Assert.Contains("show(info.snap !== undefined ? place(info.snap, info.rect) : build(el, info.rect));", script);
-        Assert.Equal(2, Regex.Matches(script, @"\.cloneNode\(").Count);
+        Assert.Single(Regex.Matches(script, @"\.cloneNode\("));
 
         var refresh = script[script.IndexOf("function refreshAll()", StringComparison.Ordinal)..script.IndexOf("function remember(", StringComparison.Ordinal)];
         Assert.DoesNotContain("copy(", refresh);
