@@ -115,7 +115,6 @@
         var file = source.Type == SourceType.Upload && !image ? FileUrl(source) : null;
         // web links only
         var outside = source.Type == SourceType.Link ? WebAddress.Link(source.Url) : null;
-        var mentions = MentionParser.Parse(source.Description).Count > 0;
         var about = string.Join(", ", new[]
         {
             PersonEntries.Moment(source.CreatedAt),
@@ -124,9 +123,10 @@
             source.Type == SourceType.Link ? source.Url : file is null ? null : source.OriginalName ?? "Datei herunterladen",
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var view = new EntryView(Title(source), outside is null ? SourceTypeDisplay.Name(source.Type) : "Externer Link", about,
-            mentions ? null : PersonEntries.Plain(source.Description), Place(source), Scene: PictureOf(source), Large: image);
+            Href: Place(source), Scene: PictureOf(source), Large: image);
         var tools = _mayWrite ? Menu(source) : null;
-        RenderFragment? below = mentions ? Text(source.Description) : null;
+        // the whole text
+        var below = string.IsNullOrWhiteSpace(source.Description) ? null : Text(source.Description);
         <Entry @key="source.Id" Item="view" Index="index" Tools="tools" Below="below" External="@(outside ?? file)"
                Still="@(!image && outside is null && file is null && view.Href is null)" />
     };
