@@ -41,7 +41,14 @@ public static class OverviewTopics
     // longer names are set smaller
     private const int NameLimit = 20;
 
+    // a longer word needs the wider column
+    private const int SideLimit = 11;
+
     public static bool Long(string name) => name.Length > NameLimit;
+
+    /// <summary>True when a word in front of a line does not fit the usual column.</summary>
+    public static bool Wide(IEnumerable<string?> sides)
+        => sides.Any(side => side?.Split(' ', '-').Any(word => word.Length > SideLimit) == true);
 
     public static int Limit(string key) => key == Profile ? ProfileLimit : RowLimit;
 

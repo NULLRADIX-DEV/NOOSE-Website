@@ -71,6 +71,15 @@ public sealed class OverviewTopicsTests
         Assert.True(label.Preview.More!.Length < 300);
     }
 
+    [Theory]
+    [InlineData("Ermittlungsleitung", true)]
+    [InlineData("Spitzenkandidat", true)]
+    [InlineData("fällig 03.01.2027", false)]
+    [InlineData("Dringend", false)]
+    [InlineData(null, false)]
+    public void Only_a_long_word_widens_the_column_in_front(string? side, bool wide)
+        => Assert.Equal(wide, OverviewTopics.Wide(["26.12.", side]));
+
     [Fact]
     public void The_stage_gets_the_text_under_the_name()
     {

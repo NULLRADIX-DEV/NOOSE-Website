@@ -48,7 +48,7 @@
                 }
                 else if (rows.Count > 0)
                 {
-                    <ul class="eintraege knapp" @key="topic.Key">
+                    <ul class="eintraege knapp @(OverviewTopics.Wide(rows.Select(r => r.Row.Side)) ? "weit" : null)" @key="topic.Key">
                         @for (var i = 0; i < rows.Count; i++)
                         {
                             var (entry, row) = rows[i];
