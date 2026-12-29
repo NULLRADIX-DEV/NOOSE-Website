@@ -174,7 +174,7 @@ public sealed class AgentHandoverService(
             .ToListAsync(cancellationToken);
         candidates.AddRange(followups.Select(f => new Candidate(
             new HandoverRow(HandoverKind.Followup, f.Id, f.Note ?? "Reminder",
-                $"{AuditEntityDisplay.Label(f.EntityType)} · fällig {ReminderTimes.Stamp(f.DueAt, f.HasTime)}",
+                $"{AuditEntityDisplay.Label(f.EntityType)}, fällig {ReminderTimes.Stamp(f.DueAt, f.HasTime)}",
                 AuditEntityDisplay.Route(f.EntityType, f.EntityId), null),
             f.EntityType, f.EntityId)));
 
@@ -263,7 +263,7 @@ public sealed class AgentHandoverService(
             .Select(r => new { r.Id, r.Justification, r.CaseNumber, r.Status })
             .ToListAsync(cancellationToken);
         candidates.AddRange(requests.Select(r => Record(HandoverKind.FinancingRequest, nameof(FinancingRequest), r.Id,
-            r.Justification, $"{r.CaseNumber} · {FinancingStatusDisplay.Name(r.Status)}", $"/finanzierungen/{r.Id}", null)));
+            r.Justification, $"{r.CaseNumber}, {FinancingStatusDisplay.Name(r.Status)}", $"/finanzierungen/{r.Id}", null)));
 
         var foodRequests = await db.FoodRequests.AsNoTracking()
             .Where(r => r.AgentId == agentId
@@ -272,7 +272,7 @@ public sealed class AgentHandoverService(
             .ToListAsync(cancellationToken);
         candidates.AddRange(foodRequests.Select(r => Record(HandoverKind.FoodRequest, nameof(FoodRequest), r.Id,
             r.Justification ?? FoodService.Summary(r.FoodRequested, r.DrinkRequested),
-            $"{r.CaseNumber} · {FoodRequestStatusDisplay.Name(r.Status)}", $"/verpflegung/{r.Id}", null)));
+            $"{r.CaseNumber}, {FoodRequestStatusDisplay.Name(r.Status)}", $"/verpflegung/{r.Id}", null)));
 
         var appointments = await db.AppointmentAssignments.AsNoTracking()
             .Where(a => a.AgentId == agentId)

@@ -159,10 +159,10 @@ public static class OfficeInsights
         return new(question, topics);
 
         static RowView View(LoadTimeRow r)
-            => new($"{(int)r.Kind}:{r.Key}", $"{AnalysisPages.Statistics}?tab={AnalysisPages.LoadTimes}&ansicht=alle", r.Key, null,
+            => new($"{(int)r.Kind}:{r.Key}", $"{AnalysisPages.Statistics}?tab={AnalysisPages.LoadTimes}&ansicht=alle", PageText.Commas(r.Key), null,
                 $"{NumberWords.Count((int)r.Figures.Count, "eine Messung", "Messungen")}{(r.Figures.Count is > 0 and < FewSamples ? ", schwankt noch" : "")}", null,
                 Ms(r.Figures.MedianMs) ?? "nicht gemessen", false, LoadTimeRules.Label(r.Kind),
-                AnalysisScenes.Runners([(r.Key, r.Figures.MedianMs ?? 1, Ms(r.Figures.MedianMs) ?? "")], 0), Preview(r));
+                AnalysisScenes.Runners([(PageText.Commas(r.Key), r.Figures.MedianMs ?? 1, Ms(r.Figures.MedianMs) ?? "")], 0), Preview(r));
     }
 
     private static InsightTopic Speed(LoadTimeKind kind, LoadTimeStatistics data)
@@ -181,9 +181,9 @@ public static class OfficeInsights
         var compared = total.Compare is { } other && Change(total.Figures.MedianMs, other.MedianMs) is { } change
             ? $" Der andere Build brauchte {Ms(other.MedianMs)}, das ist eine Änderung von {change}." : "";
         return Insight.Paged(key, name, $"{What(kind)} dauert meist {middle}.{compared}", rows,
-            r => new InsightRow(Ms(r.Figures.MedianMs)!, r.Key,
+            r => new InsightRow(Ms(r.Figures.MedianMs)!, PageText.Commas(r.Key),
                 r.Compare is { } c && Change(r.Figures.MedianMs, c.MedianMs) is { } moved ? moved : $"{NumberWords.Digits(r.Figures.Count)} Messungen", Preview: Preview(r)),
-            (page, current, from) => AnalysisScenes.Runners(page.Select(r => (r.Key, r.Figures.MedianMs!.Value, Ms(r.Figures.MedianMs)!)).ToList(), current, from)) with
+            (page, current, from) => AnalysisScenes.Runners(page.Select(r => (PageText.Commas(r.Key), r.Figures.MedianMs!.Value, Ms(r.Figures.MedianMs)!)).ToList(), current, from)) with
         {
             Preview = new PreviewView("Wer weiter vorn läuft, ist schneller fertig.", null,
                 [.. Fact("90 % unter", Ms(total.Figures.P90Ms)), ("Messungen", NumberWords.Digits(total.Figures.Count))]),

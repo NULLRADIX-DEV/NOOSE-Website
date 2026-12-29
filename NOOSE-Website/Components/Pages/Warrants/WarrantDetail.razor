@@ -124,7 +124,7 @@ else
         [
             new("Status", WarrantStateDisplay.Name(view.State)),
             new("Betroffene Person", $"{view.PersonName} {view.PersonCaseNumber}", Href: partner ? null : $"/personen/{w.PersonId}"),
-            new("Ermittlung", w.InvestigationId is null ? null : view.InvestigationLabel ?? "Zur Ermittlungsakte",
+            new("Ermittlung", w.InvestigationId is null ? null : view.InvestigationLabel is { } label ? PageText.Commas(label) : "Zur Ermittlungsakte",
                 Href: w.InvestigationId is { } investigation ? $"/ermittlungen/{investigation}" : null),
             new("Vorgang", w.InvestigationId is null && w.CaseId is not null
                     ? $"{view.CaseTitle ?? "Vorgang"} {view.CaseCaseNumber}"

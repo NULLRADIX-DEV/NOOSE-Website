@@ -127,7 +127,7 @@ public static class FinancingRows
                 item.IsActive ? item.SubsidyPercent == 100 ? "Das FIB zahlt alles" : $"Das FIB zahlt {item.SubsidyPercent} %" : "Gerade nicht zu haben",
                 Scene: MoneyScenes.Stacks([new CoinStack(item.Name, item.UnitPrice, FinancingMath.Subsidy(item.UnitPrice, 1, item.SubsidyPercent))])),
             [
-                new("Ab Dienstgrad", FinancingItemRanks.Label(item).Replace(" · ", ", ", StringComparison.Ordinal)),
+                new("Ab Dienstgrad", FinancingItemRanks.Label(item)),
                 new("Je Antrag", $"Höchstens {item.MaxQuantity}"),
                 new("Eigenanteil", item.SubsidyPercent == 100 ? null : Money.Format(FinancingMath.OwnShare(item.UnitPrice, 1, item.SubsidyPercent))),
             ], item.Description);

@@ -245,7 +245,7 @@ public static class WarrantRecord
         };
         if (w.InvestigationId is { } investigation)
         {
-            entries.Add(new("Ermittlung", More: view.InvestigationLabel ?? "Zur Ermittlungsakte",
+            entries.Add(new("Ermittlung", More: view.InvestigationLabel is { } label ? PageText.Commas(label) : "Zur Ermittlungsakte",
                 Href: $"/ermittlungen/{investigation}", Scene: Scenes.Scenes.Figure("lupe")));
         }
         else if (w.CaseId is { } caseId && !partner)
