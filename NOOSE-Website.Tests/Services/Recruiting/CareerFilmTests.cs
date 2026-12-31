@@ -61,6 +61,7 @@ public sealed class CareerFilmTests
 
         Assert.Contains("class=\"ueberspringen\" type=\"button\" hidden", File.ReadAllText(Path.Combine(pages, "Shared", "CareerFilmDialog.razor")));
         Assert.Contains("skip.hidden = first;", script);
+        Assert.DoesNotContain("muted = true", script);
         Assert.Contains("'ended', () => { remember();", script);
         Assert.Contains("id=\"film-ansehen\"", File.ReadAllText(Path.Combine(pages, "Karriere.razor")));
     }

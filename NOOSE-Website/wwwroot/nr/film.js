@@ -51,24 +51,25 @@ function open({ first = false, asked = false }) {
         setTimeout(() => dialog.close(), calm ? 0 : FADE);
     }
     function label() {
-        sound.textContent = video.muted ? 'Ton an' : 'Ton aus';
+        sound.textContent = video.muted ? 'Ton einschalten' : 'Ton ausschalten';
     }
     function wait() {
         video.poster = dialog.dataset[`${shape}Bild`];
         dialog.dataset.wartet = '';
         sound.hidden = true;
     }
-    async function play(muted) {
-        video.muted = muted;
-        try { await video.play(); } catch { return false; }
-        return true;
-    }
     async function start() {
         delete dialog.dataset.wartet;
         if (!video.hasAttribute('src')) video.src = dialog.dataset[shape];
-        const runs = await play(false) || !over && await play(true);
+        video.muted = false;
+        try {
+            await video.play();
+        } catch {
+            // sound needs a click
+            if (!over) wait();
+            return;
+        }
         if (over) return;
-        if (!runs) return wait();
         sound.hidden = false;
         label();
     }
