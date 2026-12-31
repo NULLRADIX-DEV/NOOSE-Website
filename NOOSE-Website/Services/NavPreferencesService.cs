@@ -284,6 +284,9 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             ? seen
             : seenUtc, cancellationToken, notify: false);
 
+    public Task SetIntroSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p => p.IntroSeenUtc ??= seenUtc, cancellationToken, notify: false);
+
     // forward only: a stale tab must not hand back findings already looked at
     public Task SetFindingsSeenAsync(string agentId, FindingSource source, DateTime seenUtc,
         CancellationToken cancellationToken = default)

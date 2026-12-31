@@ -9,6 +9,7 @@
 @inject INavPreferencesService NavPreferences
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject IDialogService Dialogs
 
 <PageTitle>Neuerungen · FIB</PageTitle>
 
@@ -77,6 +78,7 @@
                 }
             </nav>
         }
+        <p class="weiter"><button type="button" class="leise" @onclick="() => IntroVideoDialog.ShowAsync(Dialogs)">Intro ansehen</button></p>
         <p class="muted nachsatz">@_build</p>
     }
 </SectionPage>

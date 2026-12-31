@@ -435,6 +435,20 @@ public sealed class NavPreferencesServiceTests : IDisposable
         Assert.Equal(pageRead, Stored("a1").NeuerungenLastSeenUtc);
     }
 
+    /// <summary>The film plays by itself once; a second tab does not move the mark.</summary>
+    [Fact]
+    public async Task SetIntroSeenAsync_keeps_the_first_time()
+    {
+        SeedAgent("a1");
+        var first = new DateTime(2027, 1, 1, 0, 5, 0, DateTimeKind.Utc);
+        Assert.Null(Stored("a1").IntroSeenUtc);
+
+        await NewService().SetIntroSeenAsync("a1", first);
+        await NewService().SetIntroSeenAsync("a1", first.AddHours(1));
+
+        Assert.Equal(first, Stored("a1").IntroSeenUtc);
+    }
+
     // ---- the finding marks ----
 
     /// <summary>A stale tab must not hand back findings already looked at, and the two sources keep apart.</summary>

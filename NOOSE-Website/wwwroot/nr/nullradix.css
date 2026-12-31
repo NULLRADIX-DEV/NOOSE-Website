@@ -460,6 +460,7 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 /* the news window: its version drawn in particles */
 html:has(.nr) .mud-dialog .nr canvas.fassung { display: block; width: 100%; height: 6.5rem; margin-bottom: 1.25rem; }
 html:has(.nr) .mud-dialog .nr .neues-liste { max-height: 40vh; overflow-y: auto; }
+html:has(.nr) .mud-dialog .nr video.intro { display: block; width: 100%; max-height: 72vh; margin-bottom: 1.25rem; border-radius: 8px; background: #0c0c0d; }
 html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: var(--muted); font: 500 0.9375rem/1.4 var(--body); }
 /* a long name around the network ends in dots until it is chosen */
 :where(.nr) .lab.neben:not(.aktiv) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }

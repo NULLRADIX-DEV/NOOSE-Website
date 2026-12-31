@@ -38,6 +38,9 @@ public sealed class NavPreferences
     /// <summary>Last time /neuerungen was seen; drives the one-off hint after a new release.</summary>
     public DateTime? NeuerungenLastSeenUtc { get; set; }
 
+    /// <summary>When the intro film opened by itself; null until then.</summary>
+    public DateTime? IntroSeenUtc { get; set; }
+
     /// <summary>Onboarding steps this agent has reached, by key. A set, so a step can be reached twice.</summary>
     /// <remarks>
     /// Keys rather than a counter or a list of booleans: the step list will grow and shrink over time, and a

@@ -37,6 +37,9 @@ public interface INavPreferencesService
     /// <summary>Stamp the changelog as seen up to this instant; the hint card appears only for what came after.</summary>
     Task SetNeuerungenLastSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default);
 
+    /// <summary>Remember that the intro film opened by itself; the first time stays.</summary>
+    Task SetIntroSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default);
+
     /// <summary>Stamp one source's findings as seen up to this instant; only ever moves forward.</summary>
     Task SetFindingsSeenAsync(string agentId, FindingSource source, DateTime seenUtc, CancellationToken cancellationToken = default);
 
