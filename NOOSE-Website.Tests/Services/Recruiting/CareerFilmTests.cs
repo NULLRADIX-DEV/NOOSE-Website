@@ -51,6 +51,17 @@ public sealed class CareerFilmTests
         Assert.Contains("CareerFilm.Plays(_postings)", File.ReadAllText(Path.Combine(pages, "Karriere.razor")));
         Assert.DoesNotContain(" src=\"@Assets[CareerFilm", film);
         Assert.DoesNotContain("@onclick", film);
-        Assert.Contains("Überspringen", film);
+    }
+
+    [Fact]
+    public void The_first_time_plays_to_the_end_and_a_button_brings_the_film_back()
+    {
+        var pages = Path.Combine(Web(), "Components", "Pages", "Public");
+        var script = File.ReadAllText(Path.Combine(Web(), "wwwroot", "nr", "film.js"));
+
+        Assert.Contains("class=\"ueberspringen\" type=\"button\" hidden", File.ReadAllText(Path.Combine(pages, "Shared", "CareerFilmDialog.razor")));
+        Assert.Contains("skip.hidden = first;", script);
+        Assert.Contains("'ended', () => { remember();", script);
+        Assert.Contains("id=\"film-ansehen\"", File.ReadAllText(Path.Combine(pages, "Karriere.razor")));
     }
 }

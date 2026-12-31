@@ -1,8 +1,17 @@
 const SEEN = 'karriere-film';
 const FADE = 900;
+const STUCK = 10;
 
 const dialog = document.getElementById('film');
-if (dialog && (location.hash === '#film' || !seen())) visible().then(() => open(dialog));
+const again = document.getElementById('film-ansehen');
+if (dialog) {
+    const first = !seen();
+    if (first || location.hash === '#film') visible().then(() => open({ first }));
+    if (again) {
+        again.parentElement.hidden = false;
+        again.addEventListener('click', () => open({ asked: true }));
+    }
+}
 
 // blocked storage: never
 function seen() {
@@ -26,11 +35,14 @@ function visible() {
     });
 }
 
-function open(dialog) {
+function open({ first = false, asked = false }) {
+    if (dialog.open) return;
     const [video, go, sound, skip] = ['video', '.los', '.ton', '.ueberspringen'].map(part => dialog.querySelector(part));
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const shape = matchMedia('(orientation: portrait)').matches ? 'hoch' : 'quer';
-    let over = false;
+    const end = new AbortController();
+    const on = (target, type, handler) => target.addEventListener(type, handler, { signal: end.signal });
+    let [over, last, still] = [false, -1, 0];
 
     function close() {
         if (over) return;
@@ -61,25 +73,41 @@ function open(dialog) {
         label();
     }
 
-    go.addEventListener('click', start);
-    skip.addEventListener('click', close);
-    sound.addEventListener('click', () => { video.muted = !video.muted; label(); });
-    video.addEventListener('ended', close);
-    video.addEventListener('error', close);
-    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-    dialog.addEventListener('close', () => {
+    // stuck films let go
+    const watch = setInterval(() => {
+        still = document.hidden || 'wartet' in dialog.dataset || video.currentTime !== last ? 0 : still + 1;
+        last = video.currentTime;
+        if (still >= STUCK) skip.hidden = false;
+    }, 1000);
+
+    on(go, 'click', start);
+    on(skip, 'click', close);
+    on(sound, 'click', () => { video.muted = !video.muted; label(); });
+    on(video, 'ended', () => { remember(); close(); });
+    on(video, 'error', close);
+    on(dialog, 'cancel', event => {
+        event.preventDefault();
+        if (!skip.hidden) close();
+    });
+    on(dialog, 'close', () => {
         over = true;
+        end.abort();
+        clearInterval(watch);
         video.pause();
         // stops the download
         video.removeAttribute('src');
+        video.removeAttribute('poster');
         video.load();
-        dialog.remove();
+        delete dialog.dataset.wartet;
     });
 
-    remember();
+    skip.hidden = first;
+    sound.hidden = true;
+    // Escape stays out
+    dialog.setAttribute('closedby', first ? 'none' : 'closerequest');
     dialog.showModal();
     dialog.focus({ preventScroll: true });
     requestAnimationFrame(() => { dialog.dataset.da = ''; });
-    if (calm || navigator.connection?.saveData) wait();
+    if (!asked && (calm || navigator.connection?.saveData)) wait();
     else start();
 }

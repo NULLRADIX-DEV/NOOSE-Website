@@ -14,6 +14,10 @@
 <PublicModuleGate Module="@PublicModules.Careers" Title="Karriere">
 <SectionPage Key="karriere" Name="Karriere" Heading="Wollen Sie zu uns?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schild"))"
              Lead="@(_rows.Count > 0 ? "Diese Stellen sind gerade ausgeschrieben." : null)">
+    @if (CareerFilm.Plays(_postings))
+    {
+        <p hidden><button id="film-ansehen" class="leise" type="button">Film ansehen</button></p>
+    }
     @if (_rows.Count == 0)
     {
         <p class="lead muted">Zurzeit ist keine Stelle ausgeschrieben. Schauen Sie bald wieder vorbei.</p>
