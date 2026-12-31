@@ -147,6 +147,7 @@ public sealed class FieldworkAccessTests : IDisposable
         var seen = EvidenceRecords.Origin(await _evidence.GetEntriesForItemAsync("i1", ViewerScope.From(Reader())))!;
         var hidden = EvidenceRecords.Origin(await _evidence.GetEntriesForItemAsync("i1", ViewerScope.From(Junior())))!;
         Assert.Contains("Vera", seen.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("(", seen.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("Vera", hidden.Value, StringComparison.Ordinal);
         Assert.Null(hidden.Href);
     }

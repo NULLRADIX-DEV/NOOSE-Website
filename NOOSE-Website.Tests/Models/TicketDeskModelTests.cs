@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.LeadDesk;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 using NOOSE_Website.Navigation;
 
@@ -129,6 +130,19 @@ public sealed class TicketDeskModelTests
         Assert.Contains("nie dein Codename", outside.Text, StringComparison.Ordinal);
         Assert.Equal("Bleibt im Haus", inside.Mark);
         Assert.DoesNotContain("Jonas Weber", inside.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_facts_lead_to_the_files_of_the_agents()
+    {
+        var facts = TicketWords.Facts(Ticket(TicketStatus.InBearbeitung, "Falke"), [new NamedAgent("a1", "Luchs"), new NamedAgent("a2", "Wolf")]);
+
+        Assert.Equal("Falke", Assert.Single(facts.Single(f => f.Label == "Bearbeiter").Agents).Name);
+        Assert.Equal(["a1", "a2"], facts.Single(f => f.Label == "Beteiligt").Agents.Select(a => a.Id));
+        Assert.Empty(facts.Single(f => f.Label == "Bürger").Agents);
+        var open = TicketWords.Facts(Ticket(TicketStatus.Offen), []);
+        Assert.Equal("Noch niemand", open.Single(f => f.Label == "Bearbeiter").Value);
+        Assert.DoesNotContain(open, f => f.Label == "Beteiligt");
     }
 
     [Fact]

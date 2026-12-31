@@ -126,7 +126,7 @@ else
     private ClaimsPrincipal _user = new();
     private TicketRights _rights = new(false, false);
     private TicketDetail? _ticket;
-    private IReadOnlyList<string> _people = [];
+    private IReadOnlyList<NamedAgent> _people = [];
     private IReadOnlyList<StaffSideChoice> _parts = [];
     private SectionLink _reminders = default!;
     private DateTime? _waitingSince;
@@ -180,7 +180,7 @@ else
         try
         {
             var ticket = await Tickets.GetAsync(Id, _user);
-            _people = ticket is null ? [] : (await Tickets.GetParticipantsAsync(Id, _user)).Select(p => p.Codename).ToList();
+            _people = ticket is null ? [] : (await Tickets.GetParticipantsAsync(Id, _user)).Select(p => new NamedAgent(p.AgentId, p.Codename)).ToList();
             _ticket = ticket;
         }
         catch (Exception ex)

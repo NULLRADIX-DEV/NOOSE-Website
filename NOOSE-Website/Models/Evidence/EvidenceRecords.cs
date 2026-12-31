@@ -80,8 +80,12 @@ public static class EvidenceRecords
     /// <summary>Who brought it in last, as the service names them to this viewer.</summary>
     public static FactView? Origin(IReadOnlyList<EvidenceEntryDisplay>? moves)
         => moves?.Where(m => m.Entry.Type == EvidenceEntryType.Deposit).OrderByDescending(m => m.Entry.Timestamp).FirstOrDefault() is { } last
-            ? new FactView("Zuletzt von", last.OwnerDisplay, Href: last.OwnerHref)
+            ? new FactView("Zuletzt von", last.OwnerHref is null ? last.OwnerDisplay : Unnumbered(last.OwnerDisplay), Href: last.OwnerHref)
             : null;
+
+    // the link leads to the number
+    private static string Unnumbered(string owner)
+        => owner.EndsWith(')') && owner.LastIndexOf(" (", StringComparison.Ordinal) is var at and > 0 ? owner[..at] : owner;
 
     /// <summary>Newest first, on the path while it is short.</summary>
     public static List<EntryView> Moves(IReadOnlyList<EvidenceEntryDisplay> moves, string itemId, int take = int.MaxValue)

@@ -229,7 +229,8 @@ public static class WarrantRecord
         var dates = steps.Select(s => RecordEntries.Moment(s.At)).ToList();
         return steps.Select((s, i) => new EntryView(s.Title, RecordEntries.Moment(s.At), More: s.Note, Scene: RecordEntries.Path(dates, i))
             {
-                Agents = i == 0 ? NamedAgent.Of(w.CreatedById, w.RequesterName) : [],
+                Agents = i == 0 ? NamedAgent.Of(w.CreatedById, w.RequesterName)
+                    : i == 1 && w.DecidedAt is not null ? NamedAgent.Of(w.DeciderId, w.DeciderName) : [],
             })
             .ToList();
     }

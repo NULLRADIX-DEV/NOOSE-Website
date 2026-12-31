@@ -57,19 +57,23 @@ public static class TicketWords
     public static DateTime? WaitingSince(IReadOnlyList<TicketMessageRow> citizenThread)
         => citizenThread.Count > 0 && citizenThread[^1].FromCitizen ? citizenThread[^1].CreatedAt : null;
 
-    /// <param name="attached">Codenames of who is attached.</param>
-    public static IReadOnlyList<FactView> Facts(TicketDetail ticket, IReadOnlyList<string> attached) => new (string Label, string? Value, bool Urgent)[]
+    /// <param name="attached">Who is attached.</param>
+    public static IReadOnlyList<FactView> Facts(TicketDetail ticket, IReadOnlyList<NamedAgent> attached) => new FactView[]
         {
-            (Internal(ticket) ? "Eröffnet von" : "Bürger", Internal(ticket) ? ticket.OpenedByCodename ?? "Unbekannt" : ticket.CitizenName, false),
-            ("Konto", !Internal(ticket) && ticket.CitizenIsBlocked ? "Gesperrt" : null, true),
-            ("Bearbeiter", string.IsNullOrWhiteSpace(ticket.HandlerCodename) ? "Noch niemand" : ticket.HandlerCodename, false),
-            ("Kategorie", TicketKategorieDisplay.Name(ticket.Category), false),
-            ("Priorität", ticket.PriorityOverride is { } fixedOrder ? $"{fixedOrder}, von Hand" : null, false),
-            ("Eröffnet", MonthWords.Moment(ticket.CreatedAt), false),
-            ("Zuletzt", MonthWords.Moment(ticket.LastActivityAt), false),
-            ("Beteiligt", attached.Count == 0 ? null : attached.Count > 4 ? $"{string.Join(", ", attached.Take(3))} und {NumberWords.Of(attached.Count - 3)} weitere" : NumberWords.Join(attached), false),
+            new(Internal(ticket) ? "Eröffnet von" : "Bürger", Internal(ticket) ? ticket.OpenedByCodename ?? "Unbekannt" : ticket.CitizenName),
+            new("Konto", !Internal(ticket) && ticket.CitizenIsBlocked ? "Gesperrt" : null, Urgent: true),
+            FactView.Agent("Bearbeiter", ticket.HandlerId, ticket.HandlerCodename, "Noch niemand"),
+            new("Kategorie", TicketKategorieDisplay.Name(ticket.Category)),
+            new("Priorität", ticket.PriorityOverride is { } fixedOrder ? $"{fixedOrder}, von Hand" : null),
+            new("Eröffnet", MonthWords.Moment(ticket.CreatedAt)),
+            new("Zuletzt", MonthWords.Moment(ticket.LastActivityAt)),
+            new("Beteiligt", Together(attached.Select(a => a.Name ?? "?").ToList())) { Agents = attached },
         }
-        .Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f => new FactView(f.Label, f.Value, f.Urgent)).ToList();
+        .Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+
+    private static string? Together(IReadOnlyList<string> names)
+        => names.Count == 0 ? null
+            : names.Count > 4 ? $"{string.Join(", ", names.Take(3))} und {NumberWords.Of(names.Count - 3)} weitere" : NumberWords.Join(names);
 
     /// <summary>Why it was closed; stays in the house.</summary>
     public static string? Closure(TicketDetail ticket)
