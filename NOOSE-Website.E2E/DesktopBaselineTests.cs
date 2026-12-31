@@ -92,7 +92,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     /// Wanted changes that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
     /// Empty this once master carries them.
     /// </summary>
-    private const string HiddenSinceMaster = ".urkunde-logo { visibility: hidden; }";
+    private const string HiddenSinceMaster = "";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
     private static readonly Dictionary<string, string> RedesignedSinceMaster = _targets.Keys
@@ -101,6 +101,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         .Append((Route: "/", Reason: "public site rebuilt in the Nullradix design"))
         .Append((Route: "/portal", Reason: "leads to the career page of the rebuilt public site"))
         .Append((Route: "/gesucht", Reason: "public site rebuilt in the Nullradix design"))
+        .Append((Route: "/personen/{id}/druck", Reason: "print views in the Nullradix design"))
+        .Append((Route: "/urkunden/ehrung/{id}", Reason: "certificates in the Nullradix design"))
         .ToDictionary(page => page.Route, page => page.Reason, StringComparer.Ordinal);
 
     /// <summary>Regions still English on master, masked until merged.</summary>

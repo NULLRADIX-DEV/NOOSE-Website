@@ -916,20 +916,32 @@ html, body {
 }
 
 /* ---- Druckansicht der Akten (z. B. /personen/{id}/druck, Phase 7) ----
-   Eigenständige Dokument-Darstellung: hell, schmale Spalte, klassische Akten-Optik. */
+   Eigenständige Dokument-Darstellung: helles Papier, schmale Spalte, Schwarz-Weiß wie die Seite. */
 .druck-seite {
+    --tinte: #0c0c0d;
+    --tinte-leise: #5a5a60;
+    --linie: #d4d4d9;
+    --schrift-titel: "Roboto Flex", Roboto, sans-serif;
+    --schrift-text: Inter, Roboto, sans-serif;
+    --schrift-marke: "Space Grotesk", Inter, sans-serif;
+    --mud-palette-primary: var(--tinte);
+    --mud-palette-primary-darken: #242428;
+    --mud-palette-primary-hover: rgba(12, 12, 13, 0.06);
+    --mud-palette-text-primary: var(--tinte);
+    --mud-palette-text-secondary: var(--tinte-leise);
     max-width: 860px;
     margin: 0 auto;
-    padding: 24px 16px;
+    padding: 40px 24px;
     background: #fff;
-    color: #111;
+    color: var(--tinte);
+    font-family: var(--schrift-text);
     min-height: 100vh;
 }
 
 .druck-aktionen {
     display: flex;
     gap: 8px;
-    margin-bottom: 16px;
+    margin-bottom: 32px;
     flex-wrap: wrap;
 }
 
@@ -937,36 +949,50 @@ html, body {
    use MudBlazor's OnClick. The @media print block above already hides `button`. */
 .druck-knopf {
     display: inline-block;
-    padding: 6px 14px;
-    border: 1px solid #666;
-    border-radius: 4px;
+    padding: 9px 20px;
+    border: 1px solid var(--tinte);
+    border-radius: 40px;
     background: #fff;
-    color: #111;
+    color: var(--tinte);
     font: inherit;
     font-size: 13px;
+    font-weight: 500;
     text-decoration: none;
     cursor: pointer;
 }
 
     .druck-knopf:hover {
-        background: #f2f2f2;
+        background: var(--tinte);
+        color: #fafafb;
     }
+
+.druck-aktionen .mud-button-root {
+    padding: 8px 20px;
+    border-radius: 40px;
+    box-shadow: none;
+    font-family: var(--schrift-text);
+    text-transform: none;
+    letter-spacing: 0;
+}
 
 .druck-poster-foto {
     width: 100%;
     max-width: 320px;
-    border: 1px solid #111;
+    border-radius: 6px;
+    filter: grayscale(1);
 }
 
 .druck-poster-warnung {
     display: inline-block;
     margin: 0 6px 6px 0;
-    padding: 2px 10px;
-    border: 1.5px solid #111;
-    font-weight: 700;
+    padding: 3px 12px;
+    border-radius: 40px;
+    background: var(--tinte);
+    color: #fafafb;
+    font-weight: 600;
     font-size: 12px;
-    letter-spacing: .04em;
-    text-transform: uppercase;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
 }
 
 /* the one figure on the sheet that has to carry across a room, so the amount gets the size and the label steps
@@ -977,29 +1003,32 @@ html, body {
 
 .druck-poster-belohnung-titel {
     display: block;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .10em;
+    font-family: var(--schrift-marke);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .14em;
     text-transform: uppercase;
-    color: #444;
+    color: var(--tinte-leise);
 }
 
 .druck-poster-belohnung-betrag {
     display: block;
-    font-size: 40px;
+    font-family: var(--schrift-titel);
+    font-size: 52px;
     font-weight: 700;
+    font-stretch: 85%;
     line-height: 1.05;
-    letter-spacing: .02em;
+    letter-spacing: -.03em;
 }
 
 /* QR code and short address; kept together on one page */
 .druck-poster-qr {
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin: 22px 0 0;
-    padding: 10px 12px;
-    border: 1.5px solid #111;
+    gap: 20px;
+    margin: 28px 0 0;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--linie);
     break-inside: avoid;
 }
 
@@ -1016,23 +1045,25 @@ html, body {
     }
 
 .druck-poster-qr-titel {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .10em;
+    font-family: var(--schrift-marke);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .14em;
     text-transform: uppercase;
-    color: #444;
+    color: var(--tinte-leise);
 }
 
 .druck-poster-qr-adresse {
-    font-family: monospace;
-    font-size: 22px;
-    font-weight: 700;
+    font-family: var(--schrift-titel);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -.01em;
     overflow-wrap: anywhere;
 }
 
 .druck-poster-qr-hilfe {
     font-size: 12px;
-    color: #444;
+    color: var(--tinte-leise);
 }
 
 /* warrant paper: the check address is a long id, so smaller than on a poster */
@@ -1049,8 +1080,8 @@ html, body {
 .druck-ausweis {
     width: 100%;
     max-width: 480px;
-    border: 2px solid #111;
-    border-radius: 8px;
+    border: 1px solid var(--tinte);
+    border-radius: 12px;
     overflow: hidden;
     break-inside: avoid;
 }
@@ -1060,11 +1091,12 @@ html, body {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 6px 12px;
-    background: #71614A;
-    color: #fff;
-    font-size: 11px;
-    letter-spacing: .08em;
+    padding: 9px 16px;
+    background: var(--tinte);
+    color: #fafafb;
+    font-family: var(--schrift-marke);
+    font-size: 10px;
+    letter-spacing: .14em;
     text-transform: uppercase;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -1077,8 +1109,8 @@ html, body {
 .druck-ausweis-koerper {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    padding: 12px;
+    gap: 16px;
+    padding: 16px;
 }
 
 .druck-ausweis-bild {
@@ -1088,11 +1120,12 @@ html, body {
     justify-content: center;
     width: 96px;
     height: 120px;
-    border: 1px solid #111;
-    background: #eee;
+    border-radius: 6px;
+    background: #ececef;
+    font-family: var(--schrift-titel);
     font-size: 28px;
     font-weight: 700;
-    color: #555;
+    color: var(--tinte-leise);
     overflow: hidden;
 }
 
@@ -1108,9 +1141,12 @@ html, body {
 }
 
 .druck-ausweis-name {
-    font-size: 18px;
-    font-weight: 700;
-    margin-bottom: 6px;
+    font-family: var(--schrift-titel);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+    margin-bottom: 8px;
     overflow-wrap: anywhere;
 }
 
@@ -1134,51 +1170,59 @@ html, body {
 
 .druck-dokument {
     font-size: 14px;
-    line-height: 1.45;
-    color: #111;
+    line-height: 1.5;
+    color: var(--tinte);
 }
 
 .druck-kopf {
-    border-bottom: 3px double #111;
-    padding-bottom: 12px;
-    margin-bottom: 20px;
+    border-bottom: 2px solid var(--tinte);
+    padding-bottom: 16px;
+    margin-bottom: 28px;
 }
 
 .druck-behoerde {
-    font-size: 12px;
-    letter-spacing: .08em;
+    font-family: var(--schrift-marke);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .14em;
     text-transform: uppercase;
-    color: #444;
+    color: var(--tinte-leise);
 }
 
 .druck-dokument h1 {
-    font-size: 22px;
-    margin: 4px 0 6px;
+    font-family: var(--schrift-titel);
+    font-size: 34px;
+    font-weight: 640;
+    font-stretch: 85%;
+    letter-spacing: -.03em;
+    line-height: 1.05;
+    margin: 8px 0 10px;
 }
 
 .druck-dokument h2 {
-    font-size: 15px;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    border-bottom: 1px solid #999;
-    padding-bottom: 3px;
-    margin: 22px 0 8px;
+    font-family: var(--schrift-titel);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -.015em;
+    margin: 30px 0 8px;
 }
 
 .druck-meta {
     font-size: 12px;
-    color: #444;
+    color: var(--tinte-leise);
 }
 
 .druck-vs {
     display: inline-block;
     margin-left: 10px;
-    padding: 1px 8px;
-    border: 1.5px solid #b00;
-    color: #b00;
-    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 40px;
+    background: var(--tinte);
+    color: #fafafb;
+    font-weight: 600;
     font-size: 11px;
-    letter-spacing: .06em;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
 }
 
 .druck-felder {
@@ -1190,13 +1234,14 @@ html, body {
         text-align: left;
         vertical-align: top;
         width: 200px;
-        padding: 3px 10px 3px 0;
-        font-weight: 600;
-        color: #333;
+        padding: 4px 12px 4px 0;
+        font-weight: 400;
+        color: var(--tinte-leise);
     }
 
     .druck-felder td {
-        padding: 3px 0;
+        padding: 4px 0;
+        font-weight: 500;
     }
 
 .druck-tabelle {
@@ -1206,21 +1251,22 @@ html, body {
 
     .druck-tabelle th,
     .druck-tabelle td {
-        border: 1px solid #bbb;
-        padding: 4px 8px;
+        border-bottom: 1px solid var(--linie);
+        padding: 7px 12px 7px 0;
         text-align: left;
         vertical-align: top;
     }
 
     .druck-tabelle thead th {
-        background: #eee;
+        border-bottom-color: var(--tinte);
+        color: var(--tinte-leise);
+        font-size: 12px;
+        font-weight: 500;
     }
 
 .druck-eintrag {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 8px 10px;
-    margin-bottom: 8px;
+    border-bottom: 1px solid var(--linie);
+    padding: 10px 0;
     break-inside: avoid;
 }
 
@@ -1233,11 +1279,11 @@ html, body {
 }
 
 .druck-fusszeile {
-    margin-top: 28px;
-    border-top: 1px solid #999;
-    padding-top: 6px;
+    margin-top: 36px;
+    border-top: 1px solid var(--linie);
+    padding-top: 8px;
     font-size: 11px;
-    color: #555;
+    color: var(--tinte-leise);
 }
 
 @media print {
@@ -1343,9 +1389,9 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
     width: 100%;
     aspect-ratio: 297 / 210;
     padding: 18px;
-    background: #fffdf6;
-    color: #1b1b1b;
-    font-family: Georgia, "Times New Roman", serif;
+    background: #fff;
+    color: var(--tinte);
+    font-family: var(--schrift-text);
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
 }
@@ -1357,10 +1403,9 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
     flex-direction: column;
     align-items: center;
     height: 100%;
-    padding: 28px 56px 32px;
-    border: 3px double #8a6d1f;
-    outline: 1px solid #c9a227;
-    outline-offset: -10px;
+    padding: 30px 56px 32px;
+    border: 1px solid var(--tinte);
+    border-radius: 12px;
     text-align: center;
 }
 
@@ -1377,36 +1422,43 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 }
 
 .urkunde-behoerde {
-    font-size: 13px;
-    letter-spacing: 0.25em;
+    font-family: var(--schrift-marke);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: #5a4a1a;
+    color: var(--tinte-leise);
 }
 
 .urkunde-titel {
-    margin: 14px 0 8px;
-    font-size: 42px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: #8a6d1f;
+    margin: 12px 0 8px;
+    font-family: var(--schrift-titel);
+    font-size: 60px;
+    font-weight: 700;
+    font-stretch: 85%;
+    letter-spacing: -0.035em;
+    line-height: 1;
 }
 
 .urkunde-satz {
     margin: 4px 0;
-    font-size: 17px;
-    font-style: italic;
+    font-size: 16px;
+    color: var(--tinte-leise);
 }
 
 .urkunde-name {
     margin: 6px 0 0;
-    font-size: 30px;
-    font-weight: 700;
+    font-family: var(--schrift-titel);
+    font-size: 34px;
+    font-weight: 640;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
 }
 
 .urkunde-nummer {
     margin: 0 0 4px;
     font-size: 13px;
-    color: #555;
+    color: var(--tinte-leise);
 }
 
 .urkunde-symbol {
@@ -1416,9 +1468,10 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 
 .urkunde-ehrenzeichen {
     margin: 4px 0;
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-family: var(--schrift-titel);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
 }
 
 .urkunde-text {
@@ -1451,7 +1504,7 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 
 .urkunde-linie {
     margin-bottom: 6px;
-    border-top: 1px solid #1b1b1b;
+    border-top: 1px solid var(--tinte);
 }
 
 .urkunde-unterzeichner {
@@ -1460,7 +1513,7 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 
 .urkunde-funktion {
     font-size: 13px;
-    color: #555;
+    color: var(--tinte-leise);
 }
 
 @page urkunde {
@@ -1471,7 +1524,6 @@ body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-s
 @media print {
     .druck-seite:has(.urkunde) {
         padding: 0;
-        background: #fffdf6 !important;
     }
 
     .urkunde {

@@ -1315,6 +1315,8 @@ public static class ChangelogContent
                 "Bedienung"),
             Neu("4.0.42-logo", "Das FIB hat ein neues Logo in Schwarz-Weiß, passend zum neuen Aussehen.",
                 "Bedienung"),
+            Besser("4.0.43-druck", "Gedruckte Akten, Ausweise, Fahndungsplakate und Urkunden sehen jetzt aus wie die neue Seite, schwarz auf weiß.",
+                "Bedienung"),
         ]),
     ];
 }
