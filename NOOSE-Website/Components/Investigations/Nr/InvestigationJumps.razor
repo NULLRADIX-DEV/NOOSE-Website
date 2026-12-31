@@ -1,0 +1,12 @@
+<nav class="spruenge" aria-label="Zu einer Frage springen">
+    @for (var i = 1; i <= Count; i++)
+    {
+        <button type="button" data-sprung="@($"{Prefix}-{i}")" aria-label="@($"Frage {i}")">@i</button>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public string Prefix { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public int Count { get; set; }
+}

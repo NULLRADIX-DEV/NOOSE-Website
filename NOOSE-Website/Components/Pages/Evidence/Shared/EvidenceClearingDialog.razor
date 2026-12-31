@@ -1,170 +1,102 @@
-@* Clearing: books the whole on-hand of every ticked item down to zero. *@
 @inject IEvidenceService Evidence
 @inject ISnackbar Snackbar
 
-@* a long form: full screen below 600px (noose-dialog-lang); the min-width gives way there too *@
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="raeumen-titel">
     <DialogContent>
-        <MudStack Spacing="3" Style="min-width:520px;" Class="noose-min-breite-frei">
+        <div class="nr">
+            <h2 id="raeumen-titel">Was soll auf 0?</h2>
             @if (_load)
             {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                <BlankLines Count="3" />
             }
             else if (_all.Count == 0)
             {
-                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                    Die Kammer ist bereits leer — kein Item hat einen Bestand ungleich 0.
-                </MudAlert>
+                <p class="lead muted">Die Kammer ist bereits leer, kein Gegenstand hat einen Bestand ungleich 0.</p>
             }
             else
             {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Von jedem angehakten Item wird der komplette Bestand auf 0 gebucht — als Herausnahme
-                    auf das FIB. Der Haken an einer Kategorie hakt alle ihre Items an oder ab.
-                    Die Items selbst bleiben im Katalog erhalten.
-                </MudText>
-
+                <p class="muted">Jeder angehakte Gegenstand wird ganz auf das FIB ausgebucht. Er bleibt im Katalog.</p>
                 @if (_missingCategory is not null)
                 {
-                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
-                        In „@EvidenceCategories.Label(_missingCategory)“ hat kein Item einen Bestand ungleich 0 —
-                        es ist nichts vorausgewählt.
-                    </MudAlert>
+                    <p class="lead">In „@EvidenceCategories.Label(_missingCategory)“ liegt nichts, es ist nichts vorausgewählt.</p>
                 }
-
-                @if (FixItems > 0)
-                {
-                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined"
-                              Icon="@Icons.Material.Filled.MoveToInbox">
-                        @FixItems @(FixItems == 1 ? "angehaktes Item hat" : "angehakte Items haben") einen negativen Bestand.
-                        Davon wird nichts entnommen — sie werden per Einlagerung auf 0 <b>korrigiert</b>.
-                    </MudAlert>
-                }
-
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    <MudTextField T="string" Value="_filter" ValueChanged="FilterChanged" Immediate="true"
-                                  DebounceInterval="200" Placeholder="Item filtern…"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                                  Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
-                                  Class="flex-grow-1" Disabled="_busy" />
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.DoneAll" OnClick="SelectAllVisible">Alle</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.CheckBoxOutlineBlank" OnClick="SelectNoneVisible">Keine</MudButton>
-                </MudStack>
-
+                <label class="zeig" for="raeumen-filter">Gegenstand filtern</label>
+                <input class="feld" id="raeumen-filter" type="search" autocomplete="off" disabled="@_busy" @bind:get="_filter" @bind:set="FilterChanged"
+                       @bind:event="oninput" />
+                <p class="weiter">
+                    <button class="leise" type="button" disabled="@_busy" @onclick="SelectAllVisible">Alle anhaken</button>
+                    <button class="leise" type="button" disabled="@_busy" @onclick="SelectNoneVisible">Keine</button>
+                </p>
                 @if (HasTextFilter)
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        „Alle“, „Keine“ und die Kategorie-Haken wirken nur auf die @_visible.Count gefilterten Zeilen.
-                    </MudText>
+                    <p class="muted">Alle, Keine und die Haken der Kategorien wirken nur auf die @_visible.Count gefilterten Zeilen.</p>
                 }
 
-                <MudPaper Class="pa-2" Outlined="true" Style="max-height:400px; overflow-y:auto;">
-                    @if (_visible.Count == 0)
+                @if (_visible.Count == 0)
+                {
+                    <p class="lead muted">Kein Treffer.</p>
+                }
+                else
+                {
+                    @foreach (var group in _groups)
                     {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary pa-2">Kein Treffer.</MudText>
-                    }
-                    else
-                    {
-                        <MudStack Spacing="0">
-                            @foreach (var group in _groups)
+                        var rows = VisibleRows(group);
+                        if (rows.Count == 0)
+                        {
+                            continue;
+                        }
+                        var open = IsOpen(group);
+                        <label class="gruppe um" @key="group.Key">
+                            <input type="checkbox" disabled="@_busy" checked="@(EvidenceClearingGroups.State(rows, _selected) == true)"
+                                   @onchange="() => ToggleGroup(rows)" />
+                            <span class="t">@group.Label</span>
+                            <span class="m">@GroupCount(group, rows)</span>
+                        </label>
+                        <p class="weiter">
+                            <button class="leise" type="button" disabled="@(_busy || HasTextFilter)" aria-expanded="@(open ? "true" : "false")"
+                                    @onclick="() => ToggleOpen(group)">@(open ? "Zuklappen" : "Aufklappen")</button>
+                        </p>
+                        @if (open)
+                        {
+                            @foreach (var row in rows)
                             {
-                                var rows = VisibleRows(group);
-                                if (rows.Count == 0)
-                                {
-                                    continue;
-                                }
-                                var open = IsOpen(group);
-                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="mt-1">
-                                    <MudCheckBox T="bool?" TriState="true" Dense="true" Disabled="_busy"
-                                                 Color="Color.Primary"
-                                                 Value="@EvidenceClearingGroups.State(rows, _selected)"
-                                                 ValueChanged="@(_ => ToggleGroup(rows))">
-                                        <MudText Typo="Typo.subtitle2">@group.Label</MudText>
-                                    </MudCheckBox>
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">
-                                        @GroupCount(group, rows)
-                                    </MudChip>
-                                    <MudSpacer />
-                                    <MudIconButton Size="Size.Small" Disabled="@(_busy || HasTextFilter)"
-                                                   aria-label="@($"„{group.Label}“ {(open ? "zuklappen" : "aufklappen")}")"
-                                                   aria-expanded="@open"
-                                                   Icon="@(open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                                                   OnClick="@(() => ToggleOpen(group))" />
-                                </MudStack>
-                                @if (open)
-                                {
-                                    <div class="ml-6">
-                                        @foreach (var row in rows)
-                                        {
-                                            <MudCheckBox T="bool" Dense="true" Disabled="_busy"
-                                                         Color="@(row.OnHand < 0 ? Color.Warning : Color.Primary)"
-                                                         Value="@_selected.Contains(row.Item.Id)"
-                                                         ValueChanged="@(_ => Toggle(row.Item.Id))">
-                                                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                                    <MudText Typo="Typo.body2">@row.Item.Name</MudText>
-                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                             Color="@(row.OnHand < 0 ? Color.Error : Color.Success)">
-                                                        Bestand: @row.OnHand
-                                                    </MudChip>
-                                                    @if (row.OnHand < 0)
-                                                    {
-                                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning"
-                                                                 Icon="@Icons.Material.Filled.MoveToInbox">
-                                                            Korrektur +@(-row.OnHand)
-                                                        </MudChip>
-                                                    }
-                                                </MudStack>
-                                            </MudCheckBox>
-                                        }
-                                    </div>
-                                }
+                                <label class="gruppe um" @key="row.Item.Id">
+                                    <input type="checkbox" disabled="@_busy" checked="@_selected.Contains(row.Item.Id)"
+                                           @onchange="() => Toggle(row.Item.Id)" />
+                                    <span class="t">@row.Item.Name</span>
+                                    <span class="m">@(row.OnHand < 0 ? $"Korrektur +{-row.OnHand}" : $"{row.OnHand} Stück")</span>
+                                </label>
                             }
-                        </MudStack>
+                        }
                     }
-                </MudPaper>
+                }
 
-                <MudDivider />
-
-                <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled"
-                             Icon="@Icons.Material.Filled.Outbox">
-                        @TakeItems entnehmen · @TakePieces Stück
-                    </MudChip>
-                    @if (FixItems > 0)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled"
-                                 Icon="@Icons.Material.Filled.MoveToInbox">
-                            @FixItems korrigieren · +@FixPieces Stück
-                        </MudChip>
-                    }
-                    <MudSpacer />
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @_selected.Count von @_all.Count ausgewählt
-                    </MudText>
-                </MudStack>
-
-                <MentionInput Text="@(_notes ?? string.Empty)" TextChanged="@(v => _notes = v)"
-                              Label="Notiz (optional)" Lines="2" Disabled="_busy"
-                              Placeholder="z. B. Abtransport durch den Dienstleister"
-                              HelperText="@MentionInput.Hint" />
-
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Die erzeugten Einträge stehen danach unter „Einträge“. Werden sie gelöscht, wird der
-                    Bestand wieder gutgeschrieben.
-                </MudText>
+                <p class="lead" role="status">
+                    @TakeItems entnehmen, @TakePieces Stück. @_selected.Count von @_all.Count ausgewählt.
+                </p>
+                @if (FixItems > 0)
+                {
+                    <p class="muted">@FixItems mit Bestand unter null: Davon wird nichts entnommen, sie werden um @FixPieces Stück auf 0 korrigiert.</p>
+                }
+                <MentionInput Text="@(_notes ?? string.Empty)" TextChanged="@(v => _notes = v)" Label="Notiz (optional)" Lines="2"
+                              Disabled="_busy" Placeholder="z. B. Abtransport durch den Dienstleister" HelperText="@MentionInput.Hint" />
+                <p class="muted">Die Einträge stehen danach unter „Ein- und Auslagerungen“. Löschst du sie, ist der Bestand wieder da.</p>
             }
-        </MudStack>
+            <div class="taten">
+                @if (_all.Count > 0)
+                {
+                    <button class="knopf" type="button" disabled="@(_busy || _selected.Count == 0)" @onclick="ApplyAsync">
+                        @(_busy ? "Wird gebucht…" : "Bestand auf 0 buchen")
+                    </button>
+                }
+                <button class="leise" type="button" disabled="@_busy" @onclick="Cancel">Abbrechen</button>
+            </div>
+            @if (!_load && _all.Count > 0 && _selected.Count == 0)
+            {
+                <p class="muted">Hake mindestens einen Gegenstand an, dann kannst du buchen.</p>
+            }
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_busy">Abbrechen</MudButton>
-        <MudButton Color="Color.Warning" Variant="Variant.Filled" OnClick="ApplyAsync"
-                   Disabled="@(_busy || _selected.Count == 0)"
-                   StartIcon="@Icons.Material.Filled.Outbox">
-            @(_busy ? "Wird gebucht…" : "Bestand auf 0 buchen")
-        </MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -349,9 +281,10 @@
             { x => x.PreselectedItemIds, preselectedItemIds },
             { x => x.InitialCategory, initialCategory },
         };
-        var reference = await dialog.ShowAsync<EvidenceClearingDialog>("Kammer räumen", parameters,
+        var reference = await dialog.ShowAsync<EvidenceClearingDialog>(null, parameters,
             new DialogOptions
             {
+                NoHeader = true,
                 MaxWidth = MaxWidth.Medium,
                 FullWidth = true,
                 CloseOnEscapeKey = true,

@@ -5,4 +5,6 @@ public enum FluidLevel
 {
     Krass = 0,
     Mittel = 1,
+    /// <summary>Aus: still pictures.</summary>
+    Aus = 2,
 }

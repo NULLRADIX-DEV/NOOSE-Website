@@ -32,13 +32,17 @@ public class KassenService(
     public async Task<IReadOnlyList<KassenKontoSummary>> GetSummariesAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var now = DateTime.UtcNow;
         var summaries = new List<KassenKontoSummary>(KassenKontoDisplay.All.Count);
         foreach (var account in KassenKontoDisplay.All)
         {
             var rows = await OrderedAsync(db, account, cancellationToken);
             var balance = Fold(rows.Select(r => (r.Kind, r.Amount)));
             var last = rows.Count == 0 ? (DateTime?)null : rows[^1].Timestamp;
-            summaries.Add(new KassenKontoSummary(account, balance, rows.Count, last));
+            summaries.Add(new KassenKontoSummary(account, balance, rows.Count, last)
+            {
+                Outlook = CashOutlook.Of(rows.Select(r => (r.Timestamp, r.Kind, r.Amount)).ToList(), balance, now),
+            });
         }
         return summaries;
     }

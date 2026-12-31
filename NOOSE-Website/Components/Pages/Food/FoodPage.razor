@@ -1,131 +1,51 @@
 @page "/verpflegung"
-@inject IFoodService FoodRequests
-@inject IFoodLimitService Limits
+@using NOOSE_Website.Components.Supply.Nr
+@using NOOSE_Website.Navigation
+@inject NavigationManager Nav
 
 <PageTitle>Verpflegung · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Restaurant"
-            Title="Verpflegung"
-            Subtitle="Essen und Trinken anfordern, Wochenlimit im Blick behalten — ausgegeben wird aus der Asservatenkammer.">
-    <Actions>
-        @if (_mayRequest)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       Href="/verpflegung/neu">Neue Anforderung</MudButton>
-        }
-    </Actions>
-</PageHeader>
-
-@if (_load)
+@if (_user is null || _leaves)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <ListLoading />
 }
 else
 {
-    <RecordSectionRail>
-        <RecordSection Slug="meine" Label="Meine Anforderungen" Icon="@Icons.Material.Filled.Person">
-            @if (_isTeamLead)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.VisibilityOff" Title="Kein eigenes Wochenlimit"
-                            Text="Die Team-Leitung ist Nur-Lese-Aufsicht: kein Wochenlimit, keine eigenen Anforderungen." />
-            }
-            else
-            {
-                <MudStack Spacing="3">
-                    <FoodLimitTiles Status="_limit" />
-                    <FoodRequestTable Rows="_own"
-                                      EmptyTitle="Noch keine eigenen Anforderungen"
-                                      EmptyText="Wähle Essen und Trinken aus dem Katalog und stelle deine erste Verpflegungsanforderung." />
-                </MudStack>
-            }
-        </RecordSection>
+    var page = AreaPages.Food.Known(Tab, _user);
+    var pages = AreaPages.Food.Links(page, _user);
 
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="inbox">
-            <RecordSection Slug="alle" Label="Alle Anforderungen" Icon="@Icons.Material.Filled.Inbox">
-                <MudStack Spacing="3">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-filterleiste">
-                        <MudSelect T="FoodRequestStatus?" Value="_filter" ValueChanged="OnFilterChangedAsync"
-                                   Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:280px"
-                                   Class="noose-filter-feld">
-                            <MudSelectItem T="FoodRequestStatus?" Value="@((FoodRequestStatus?)null)">Alle</MudSelectItem>
-                            @foreach (var status in FoodRequestStatusDisplay.All)
-                            {
-                                <MudSelectItem T="FoodRequestStatus?" Value="@status">@FoodRequestStatusDisplay.Name(status)</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudStack>
-                    <FoodRequestTable Rows="_all" ShowAgent="true"
-                                      EmptyTitle="Keine Anforderungen in diesem Status" />
-                </MudStack>
-            </RecordSection>
-        </AuthorizeView>
-
-        <RecordSection Slug="katalog" Label="Katalog" Icon="@Icons.Material.Filled.Inventory">
-            <FoodCatalogPanel />
-        </RecordSection>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="limitSection">
-            <RecordSection Slug="limits" Label="Limits" Icon="@Icons.Material.Filled.Speed">
-                <FoodLimitsOverviewPanel Refresh="_refresh" />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="statsSection">
-            <RecordSection Slug="statistik" Label="Statistik" Icon="@Icons.Material.Filled.QueryStats">
-                <CascadingValue Value="_statsScope">
-                    <FoodStatisticsPanel />
-                </CascadingValue>
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="trashSection">
-            <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete">
-                <TrashPanel Kind="verpflegung" />
-            </RecordSection>
-        </AuthorizeView>
-    </RecordSectionRail>
+    switch (page)
+    {
+        case AreaPages.Everyone:
+            <FoodRequestList Pages="pages" User="_user" />
+            break;
+        case AreaPages.Catalog:
+            <FoodCatalogPage Pages="pages" User="_user" />
+            break;
+        case AreaPages.Limits:
+            <FoodLimitsPage Pages="pages" User="_user" />
+            break;
+        default:
+            <OwnFoodPage Pages="pages" User="_user" />
+            break;
+    }
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _load = true;
-    private bool _isTeamLead;
-    private bool _mayRequest;
-    private int _refresh;
-    private ClaimsPrincipal _user = default!;
-    private FoodLimitStatus _limit = FoodLimitStatus.Empty;
-    private List<FoodRequestDisplay> _own = new();
-    private List<FoodRequestDisplay> _all = new();
-    private FoodRequestStatus? _filter = FoodRequestStatus.Requested;
-    private readonly StatisticsScope _statsScope = new(default, StatisticsRange.Months12);
+    private ClaimsPrincipal? _user;
+    private bool _leaves;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _user = (await AuthStateTask).User;
-        // supervision has no limit of its own and cannot file, so skip both (the admin flag would
-        // otherwise let a team lead past MayWrite)
-        _isTeamLead = _user.IsTeamLead();
-        _mayRequest = _user.MayWrite() && !_isTeamLead;
-
-        var agentId = _user.GetAgentId();
-        if (!_isTeamLead && !string.IsNullOrEmpty(agentId))
+        var user = (await AuthStateTask).User;
+        var address = AreaPages.Food.Elsewhere(Tab, user);
+        (_user, _leaves) = (user, address is not null);
+        if (address is not null)
         {
-            _limit = await Limits.GetStatusAsync(agentId);
-            _own = await FoodRequests.GetOwnAsync(_user);
+            Nav.NavigateTo(address, replace: true);
         }
-
-        if (_user.MayClassifiedRead())
-        {
-            _all = await FoodRequests.GetVisibleAsync(_filter, _user);
-        }
-        _refresh++;
-        _load = false;
-    }
-
-    private async Task OnFilterChangedAsync(FoodRequestStatus? status)
-    {
-        _filter = status;
-        _all = await FoodRequests.GetVisibleAsync(_filter, _user);
     }
 }

@@ -1,0 +1,92 @@
+<div id="@ContainerId" class="pruefung" @oncopy:preventDefault="true" @oncut:preventDefault="true"
+     @oncontextmenu:preventDefault="true" @ondragstart:preventDefault="true">
+    <div class="wasser" aria-hidden="true">
+        <div>
+            @for (var i = 0; i < 40; i++)
+            {
+                <span>@Watermark</span>
+            }
+        </div>
+    </div>
+    @if (Paper.Count > 1)
+    {
+        <nav class="fragennavi" aria-label="Fragen">
+            @for (var i = 0; i < Paper.Count; i++)
+            {
+                <button type="button" class="@(Paper.IsAnswered(i) ? "da" : null)" data-zu="@Anchor(ContainerId, i)" aria-label="@Spoken(i)">@(i + 1)</button>
+            }
+        </nav>
+    }
+    <div class="fragenliste">
+        @for (var i = 0; i < Paper.Count; i++)
+        {
+            var at = i;
+            var q = Paper.Questions[at];
+            var choices = Paper.Choices(q);
+            <section @key="q.QuestionId" id="@Anchor(ContainerId, at)" class="testfeld @(Paper.IsAnswered(at) ? "da" : null)" aria-labelledby="@($"{Anchor(ContainerId, at)}-text")">
+                <header class="fragekopf">
+                    <span class="fragennr"><span class="visually-hidden">Frage </span>@(at + 1)</span>
+                    <h2 id="@($"{Anchor(ContainerId, at)}-text")">@q.Prompt</h2>
+                    <span class="rechts">@(q.Required ? "Pflicht" : "Freiwillig")</span>
+                </header>
+                @if (choices.Count > 0)
+                {
+                    <fieldset class="antworten @(q.Type == TestQuestionType.YesNo ? "zwei" : null)" disabled="@Disabled">
+                        <legend class="@(q.AllowMultiple ? "muted" : "visually-hidden")">@(q.AllowMultiple ? "Mehrere Antworten möglich." : (Formal ? "Wählen Sie eine Antwort." : "Wähle eine Antwort."))</legend>
+                        @foreach (var choice in choices)
+                        {
+                            <label class="gruppe" @key="choice.Key">
+                                <input type="@(q.AllowMultiple ? "checkbox" : "radio")" name="@($"antwort-{at}")" checked="@choice.Picked"
+                                       @onchange="e => PickAsync(q, choice.Key, e)" />
+                                <span class="t">@choice.Label</span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+                else
+                {
+                    <textarea class="feld" disabled="@Disabled" placeholder="@(Formal ? "Ihre Antwort" : "Deine Antwort")" aria-labelledby="@($"{Anchor(ContainerId, at)}-text")"
+                              @bind:event="oninput" @bind:get="@Paper.Written(q)" @bind:set="v => WriteAsync(at, v)"></textarea>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TestPaper Paper { get; set; } = default!;
+
+    /// <summary>Traceability, not prevention: a leaked screenshot points back at one person.</summary>
+    [Parameter] public string Watermark { get; set; } = string.Empty;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Says Sie, for applicants.</summary>
+    [Parameter] public bool Formal { get; set; }
+
+    /// <summary>Element id the script against copying attaches to.</summary>
+    [Parameter, EditorRequired] public string ContainerId { get; set; } = string.Empty;
+
+    /// <summary>Raised after an answer, for the count above and the line below.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Element id of a question, places counted from zero.</summary>
+    public static string Anchor(string containerId, int at) => $"{containerId}-frage-{at + 1}";
+
+    private Task PickAsync(TestQuestionView q, string key, ChangeEventArgs e)
+    {
+        Paper.Pick(q, key, !q.AllowMultiple || e.Value is true);
+        return Changed.InvokeAsync();
+    }
+
+    // no parent redraw
+    private Task WriteAsync(int at, string? text)
+    {
+        var before = Paper.IsAnswered(at);
+        Paper.Write(Paper.Questions[at], text);
+        return Paper.IsAnswered(at) == before ? Task.CompletedTask : Changed.InvokeAsync();
+    }
+
+    private string Spoken(int at)
+        => $"Frage {at + 1}, {(Paper.IsAnswered(at) ? "beantwortet" : Paper.Questions[at].Required ? "Pflicht, offen" : "offen")}";
+}

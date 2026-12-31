@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services.Search;
 
@@ -24,13 +25,48 @@ public static class SearchSnippet
         var (at, length) = FirstMatch(plain, query);
         if (at < 0)
         {
-            return plain.Length <= HeadMax ? plain : plain[..Back(plain, HeadMax)].TrimEnd() + "…";
+            return PageText.Cut(plain, HeadMax);
         }
 
-        var from = Back(plain, Math.Max(0, at - radius));
-        var to = Back(plain, Math.Min(plain.Length, at + length + radius));
+        var from = WordStart(plain, Back(plain, Math.Max(0, at - radius)), at);
+        var to = WordEnd(plain, Back(plain, Math.Min(plain.Length, at + length + radius)), at + length);
         var window = plain[from..to].Trim();
         return (from > 0 ? "…" : string.Empty) + window + (to < plain.Length ? "…" : string.Empty);
+    }
+
+    // bounded word search
+    private const int Reach = 20;
+
+    private static int WordStart(string plain, int from, int match)
+    {
+        if (from == 0 || char.IsWhiteSpace(plain[from - 1]))
+        {
+            return from;
+        }
+        for (var i = from; i < Math.Min(match, from + Reach); i++)
+        {
+            if (char.IsWhiteSpace(plain[i]))
+            {
+                return i + 1;
+            }
+        }
+        return from;
+    }
+
+    private static int WordEnd(string plain, int to, int matchEnd)
+    {
+        if (to >= plain.Length || char.IsWhiteSpace(plain[to]))
+        {
+            return to;
+        }
+        for (var i = to - 1; i >= Math.Max(matchEnd, to - Reach); i--)
+        {
+            if (char.IsWhiteSpace(plain[i]))
+            {
+                return i;
+            }
+        }
+        return to;
     }
 
     /// <summary>Splits text into runs, flagging the ones that hold a query word; accents, case and ß are ignored.</summary>

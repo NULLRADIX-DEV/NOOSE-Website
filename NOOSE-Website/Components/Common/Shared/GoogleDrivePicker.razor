@@ -12,8 +12,8 @@
 @if (DriveOptions.Value.IsConfigured)
 {
     @* the click is taken in the browser (js/google-drive.js): the sign-in window may only open straight from it *@
-    <span @ref="_host" class="google-drive-picker">
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Custom.Brands.Google" Disabled="Disabled">@Label</MudButton>
+    <span @ref="_host">
+        <button type="button" class="knopf zwei" disabled="@Disabled">@Label</button>
     </span>
 }
 

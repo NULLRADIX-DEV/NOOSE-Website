@@ -9,6 +9,7 @@ using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
 
 namespace NOOSE_Website.Services;
@@ -36,10 +37,11 @@ public class BewerbungService(
             return null;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Bewerbungen.AsNoTracking()
+        var own = await db.Bewerbungen.AsNoTracking()
             .Where(b => b.ApplicantUserId == userId)
             .OrderByDescending(b => b.SubmittedAt)
             .FirstOrDefaultAsync(cancellationToken);
+        return WithoutInternal(own);
     }
 
     public async Task<Bewerbung> SubmitAsync(BewerbungSubmitModel model, Stream? attachment, string? originalName,
@@ -65,26 +67,31 @@ public class BewerbungService(
         }
         if (string.IsNullOrWhiteSpace(model.Name))
         {
-            throw new InvalidOperationException("Bitte gib deinen Namen an.");
+            throw new InvalidOperationException("Bitte geben Sie Ihren Namen an.");
         }
-        if (model.StreamConsent is null)
+        // the house knows its own agents
+        var intern = applicant.AppliesInternally();
+        if (!intern && model.StreamConsent is null)
         {
-            throw new InvalidOperationException("Bitte gib an, ob deine Bewerbung gestreamt werden darf.");
+            throw new InvalidOperationException("Bitte geben Sie an, ob Ihre Bewerbung gestreamt werden darf.");
         }
-        if (ReliabilityQuestions.Validate(model.Reliability) is { } reliabilityProblem)
+        if (!intern && ReliabilityQuestions.Validate(model.Reliability) is { } reliabilityProblem)
         {
             throw new InvalidOperationException(reliabilityProblem);
         }
-        if (ApplicationReferences.Validate(model.References) is { } referenceProblem)
+        if (!intern && ApplicationReferences.Validate(model.References) is { } referenceProblem)
         {
             throw new InvalidOperationException(referenceProblem);
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var posting = await RequirePostingAsync(db, model.PostingSlug, intern, cancellationToken);
 
         // block only while an open or accepted application exists; rejected/closed may re-apply once unbanned
+        // most agents came in through an accepted one, so it does not count for them
         bool hasActive = await db.Bewerbungen.AnyAsync(b => b.ApplicantUserId == userId
-            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen, cancellationToken);
+            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen
+            && (!intern || b.Status != BewerbungStatus.Angenommen), cancellationToken);
         if (hasActive)
         {
             throw new InvalidOperationException("Es liegt bereits eine Bewerbung für dieses Konto vor.");
@@ -93,11 +100,11 @@ public class BewerbungService(
         var ban = await sperren.GetActiveAsync(userId, cancellationToken);
         if (ban is { IsBlacklist: true })
         {
-            throw new InvalidOperationException("Du kannst dich derzeit nicht beim FIB bewerben.");
+            throw new InvalidOperationException("Sie können sich derzeit nicht beim FIB bewerben.");
         }
         if (ban is { BannedUntil: { } until })
         {
-            throw new InvalidOperationException($"Du bist noch bis zum {until.ToLocalTime():dd.MM.yyyy} für Bewerbungen gesperrt.");
+            throw new InvalidOperationException($"Sie sind noch bis zum {until.ToLocalTime():dd.MM.yyyy} für Bewerbungen gesperrt.");
         }
 
         // before any copy or row: only Discord's clear "not on the server" stops an application, an outage never does
@@ -105,7 +112,7 @@ public class BewerbungService(
         {
             var invite = (await discordSettings.GetSettingsAsync(cancellationToken)).InviteLink;
             throw new InvalidOperationException("Bewerbungen nehmen wir nur von Mitgliedern unseres Discord-Servers an. "
-                + $"Tritt ihm bei und sende die Bewerbung dann erneut ab: {invite}");
+                + $"Treten Sie ihm bei und senden Sie die Bewerbung dann erneut ab: {invite}");
         }
 
         string? fileNameSaved = null;
@@ -143,8 +150,11 @@ public class BewerbungService(
             PriorExperience = Trim(model.PriorExperience),
             CoverLetter = Trim(model.CoverLetter),
             StreamConsent = model.StreamConsent,
-            ReferencesJson = ApplicationReferences.Serialize(model.References),
-            ReliabilityJson = ReliabilityQuestions.Serialize(model.Reliability),
+            ReferencesJson = intern ? null : ApplicationReferences.Serialize(model.References),
+            ReliabilityJson = intern ? null : ReliabilityQuestions.Serialize(model.Reliability),
+            PostingId = posting?.Id,
+            PostingTitle = posting?.Title,
+            IsInternal = intern,
             AttachmentFileNameSaved = fileNameSaved,
             AttachmentOriginalName = Trim(originalName),
             AttachmentContentType = Trim(contentType),
@@ -175,7 +185,7 @@ public class BewerbungService(
         {
             var recipients = await HrbRecipientIdsAsync(db, cancellationToken);
             await notifications.NotifyManyAsync(recipients, NotificationType.Recruiting,
-                $"Neue Bewerbung: {bewerbung.Name} ({bewerbung.CaseNumber})", $"/bewerbungen/{bewerbung.Id}", userId, cancellationToken);
+                $"Neue {(intern ? "interne " : "")}Bewerbung: {bewerbung.Name} ({bewerbung.CaseNumber})", $"/bewerbungen/{bewerbung.Id}", userId, cancellationToken);
         }
         catch { /* best effort */ }
 
@@ -185,11 +195,29 @@ public class BewerbungService(
         return bewerbung;
     }
 
+    // the form always names one; without it only the open application from outside is left
+    private static async Task<JobPosting?> RequirePostingAsync(AppDbContext db, string? slug, bool intern, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            return intern ? throw new InvalidOperationException("Bitte wählen Sie zuerst eine Stelle.") : null;
+        }
+        var posting = await db.JobPostings.AsNoTracking().FirstOrDefaultAsync(p => p.Slug == slug, cancellationToken);
+        if (posting is null || !JobPostingRules.IsOpen(posting, DateTime.Now))
+        {
+            throw new InvalidOperationException("Diese Stelle ist nicht mehr ausgeschrieben.");
+        }
+        return JobPostingRules.Admits(posting.Audience, intern) ? posting
+            : throw new InvalidOperationException(intern ? "Diese Stelle ist für Bewerber von außen." : "Diese Stelle ist nur für Agenten im Dienst.");
+    }
+
     public async Task<List<Bewerbung>> ListAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var me = actor.GetAgentId();
         return await db.Bewerbungen.AsNoTracking()
+            .Where(b => b.ApplicantUserId != me)
             .OrderByDescending(b => b.SubmittedAt)
             .ToListAsync(cancellationToken);
     }
@@ -198,14 +226,16 @@ public class BewerbungService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Bewerbungen.CountAsync(b => b.Status == BewerbungStatus.Eingereicht, cancellationToken);
+        var me = actor.GetAgentId();
+        return await db.Bewerbungen.CountAsync(b => b.Status == BewerbungStatus.Eingereicht && b.ApplicantUserId != me, cancellationToken);
     }
 
     public async Task<Bewerbung?> GetForHrbAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Bewerbungen.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+        var bewerbung = await db.Bewerbungen.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+        return bewerbung is null || OwnApplication.Is(bewerbung.ApplicantUserId, actor) ? null : bewerbung;
     }
 
     public async Task<Bewerbung?> GetForFileAccessAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -217,14 +247,34 @@ public class BewerbungService(
             return null;
         }
         var isOwner = bewerbung.ApplicantUserId == actor.GetAgentId();
-        return isOwner || actor.MayStaffing() ? bewerbung : null;
+        return isOwner || actor.MayStaffing() ? WithoutInternal(bewerbung) : null;
+    }
+
+    // hidden from applicant
+    private static Bewerbung? WithoutInternal(Bewerbung? bewerbung)
+    {
+        if (bewerbung is not null)
+        {
+            bewerbung.Look = null;
+        }
+        return bewerbung;
+    }
+
+    public async Task SetLookAsync(string id, PersonLook? look, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireStaffingWrite(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
+        bewerbung.Look = PersonLook.Stored(look);
+        await db.SaveChangesAsync(cancellationToken);
+        broadcaster.Report(id);
     }
 
     public async Task AssignSelfAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
         bewerbung.AssignedAgentId = actor.GetAgentId();
         bewerbung.AssignedAgentName = actor.GetCodename();
         await db.SaveChangesAsync(cancellationToken);
@@ -245,7 +295,7 @@ public class BewerbungService(
         // write access before the rank check: the ban below is a second write that would fail on its own
         Permission.RequireRecruitingDecision(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
 
         if (!BewerbungFlow.IsTransitionAllowed(bewerbung.Kind, bewerbung.Status, target, bewerbung.SecurityCheckPassed))
         {
@@ -266,11 +316,16 @@ public class BewerbungService(
             bewerbung.DecidedByName = actor.GetCodename();
             bewerbung.DecidedAt = DateTime.UtcNow;
             bewerbung.DecisionNote = Trim(note);
+            // first decision only
+            if (!BewerbungStatusDisplay.IsTerminal(previous))
+            {
+                await ApplicationCaseClosing.CloseAsync(db, bewerbung, actor, cancellationToken);
+            }
         }
         await db.SaveChangesAsync(cancellationToken);
 
         // the ban runs before the broadcast: a listener refreshed by Report must not read the state in between
-        if (target is BewerbungStatus.Abgelehnt or BewerbungStatus.Geschlossen)
+        if (target is BewerbungStatus.Abgelehnt or BewerbungStatus.Geschlossen && !bewerbung.IsInternal)
         {
             try { await sperren.BanAsync(bewerbung.ApplicantUserId, bewerbung.Id, bewerbung.Name, Trim(note), actor, cancellationToken); }
             catch (Exception ex) { logger.LogError(ex, "Ban after closing application {Id} failed; the decision stands.", id); }
@@ -317,7 +372,7 @@ public class BewerbungService(
         // write access before the rank check: lifting the ban below is a second write
         Permission.RequireRecruitingDecision(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
         if (!BewerbungFlow.ReopenTargets(bewerbung.Kind).Contains(target))
         {
             throw new InvalidOperationException("Eine Bewerbung lässt sich nur in einen offenen Schritt zurückstellen.");
@@ -330,7 +385,8 @@ public class BewerbungService(
 
         // same rule as on submit: one running application per account
         bool otherActive = await db.Bewerbungen.AnyAsync(b => b.Id != id && b.ApplicantUserId == bewerbung.ApplicantUserId
-            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen, cancellationToken);
+            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen
+            && (!bewerbung.IsInternal || b.Status != BewerbungStatus.Angenommen), cancellationToken);
         if (otherActive)
         {
             throw new InvalidOperationException("Für dieses Konto läuft bereits eine andere Bewerbung.");
@@ -347,6 +403,7 @@ public class BewerbungService(
         bewerbung.DecidedByName = null;
         bewerbung.DecidedAt = null;
         bewerbung.DecisionNote = null;
+        await ApplicationCaseClosing.ReopenAsync(db, bewerbung, actor, cancellationToken);
 
         // the decision fields are cleared, so the internal thread keeps the trace
         var trimmedNote = Trim(note);
@@ -370,6 +427,7 @@ public class BewerbungService(
             Audience = BewerbungMessageAudience.Intern,
             Text = trace,
             AuthorName = actor.GetCodename(),
+            IsAutomatic = true,
         });
         await db.SaveChangesAsync(cancellationToken);
 
@@ -413,7 +471,7 @@ public class BewerbungService(
         // write access before the rank check: a failed check rejects, and the ban below is a second write
         Permission.RequireRecruitingDecision(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
             throw new InvalidOperationException("Diese Bewerbung ist bereits abgeschlossen.");
@@ -437,11 +495,12 @@ public class BewerbungService(
             bewerbung.DecidedByName = actor.GetCodename();
             bewerbung.DecidedAt = DateTime.UtcNow;
             bewerbung.DecisionNote = "Sicherheitsüberprüfung nicht bestanden.";
+            await ApplicationCaseClosing.CloseAsync(db, bewerbung, actor, cancellationToken);
         }
         await db.SaveChangesAsync(cancellationToken);
 
         // ban first, then broadcast: the detail page refreshes its ban panel off Report
-        if (!passed)
+        if (!passed && !bewerbung.IsInternal)
         {
             try { await sperren.BanAsync(bewerbung.ApplicantUserId, bewerbung.Id, bewerbung.Name, bewerbung.DecisionNote, actor, cancellationToken); }
             catch (Exception ex) { logger.LogError(ex, "Ban after a failed security check on application {Id} failed; the rejection stands.", id); }
@@ -453,7 +512,7 @@ public class BewerbungService(
             if (BewerbungStatusDisplay.ChangesApplicantView(previous, bewerbung.Status))
             {
                 await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                    passed ? $"Statusänderung: {BewerbungStatusDisplay.ApplicantName(BewerbungStatus.ImTest)}" : "Deine Bewerbung wurde abgeschlossen.",
+                    passed ? $"Statusänderung: {BewerbungStatusDisplay.ApplicantName(BewerbungStatus.ImTest)}" : "Ihre Bewerbung wurde abgeschlossen.",
                     "/portal/status", cancellationToken);
                 await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.StatusChanged, cancellationToken);
             }
@@ -465,7 +524,7 @@ public class BewerbungService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
 
         if (string.IsNullOrWhiteSpace(personId))
         {
@@ -488,8 +547,9 @@ public class BewerbungService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var me = actor.GetAgentId();
         var personId = await db.Bewerbungen.AsNoTracking()
-            .Where(b => b.Id == id).Select(b => b.LinkedPersonId).FirstOrDefaultAsync(cancellationToken);
+            .Where(b => b.Id == id && b.ApplicantUserId != me).Select(b => b.LinkedPersonId).FirstOrDefaultAsync(cancellationToken);
         if (string.IsNullOrEmpty(personId))
         {
             return null;
@@ -519,7 +579,8 @@ public class BewerbungService(
             .ToListAsync(cancellationToken);
 
         // the applicant never learns which agent answered
-        if (audience == BewerbungMessageAudience.Bewerber && !actor.MayStaffing())
+        if (audience == BewerbungMessageAudience.Bewerber
+            && (!actor.MayStaffing() || await OwnApplication.IsAsync(db, id, actor, cancellationToken)))
         {
             foreach (var m in messages)
             {
@@ -539,7 +600,7 @@ public class BewerbungService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        _ = await GetOrThrow(db, id, cancellationToken);
+        _ = await GetForStaffAsync(db, id, actor, cancellationToken);
 
         var message = new BewerbungMessage
         {
@@ -563,9 +624,11 @@ public class BewerbungService(
         return message;
     }
 
-    public async Task<BewerbungMessage> EditInternalMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    /// <remarks>Nothing rings; only an agent named for the first time hears of it.</remarks>
+    public async Task<BewerbungMessage> EditMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireStaffing(actor);
+        Permission.RequireStaffingWrite(actor);
         var content = (text ?? string.Empty).Trim();
         if (content.Length == 0)
         {
@@ -573,21 +636,95 @@ public class BewerbungService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var message = await db.BewerbungMessages
-            .FirstOrDefaultAsync(m => m.Id == messageId && m.Audience == BewerbungMessageAudience.Intern, cancellationToken);
-        if (message is null)
+        var message = await db.BewerbungMessages.FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new InvalidOperationException("Die Nachricht wurde nicht gefunden.");
+        var bewerbung = await GetForStaffAsync(db, message.BewerbungId, actor, cancellationToken);
+        if (message.AuthorIsApplicant || message.CreatedById is null || message.CreatedById != actor.GetAgentId())
         {
-            throw new InvalidOperationException("Die Nachricht wurde nicht gefunden.");
+            throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
         }
-        if (message.CreatedById != actor.GetAgentId())
+        if (message.IsAutomatic)
         {
-            throw new InvalidOperationException("Nur eigene Nachrichten können bearbeitet werden.");
+            throw new InvalidOperationException("Diesen Eintrag hat die Seite geschrieben, er bleibt so stehen.");
+        }
+        if (message.Audience == BewerbungMessageAudience.Bewerber)
+        {
+            content = ToApplicant(content, bewerbung);
         }
 
+        var before = message.Text;
+        if (await RewriteAsync(db, message, content, cancellationToken) && message.Audience == BewerbungMessageAudience.Intern)
+        {
+            await MentionNotify.DeltaAsync(notifications, before, content, "einer Bewerbung",
+                nameof(Bewerbung), message.BewerbungId, actor, cancellationToken);
+        }
+        return message;
+    }
+
+    /// <inheritdoc />
+    public async Task<BewerbungMessage> EditAsApplicantAsync(string messageId, string text, ClaimsPrincipal applicant, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireApplicant(applicant);
+        var content = FromApplicant(text);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.BewerbungMessages.FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        if (message is not { AuthorIsApplicant: true, Audience: BewerbungMessageAudience.Bewerber }
+            || message.CreatedById is null || message.CreatedById != applicant.GetAgentId()
+            || !await OwnApplication.IsAsync(db, message.BewerbungId, applicant, cancellationToken))
+        {
+            throw new UnauthorizedAccessException("Sie können nur Ihre eigenen Nachrichten bearbeiten.");
+        }
+
+        await RewriteAsync(db, message, content, cancellationToken);
+        return message;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>An applicant learns that the office corrected a line, never what stood there before.</remarks>
+    public async Task<IReadOnlyList<MessageWording>> GetMessageVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.BewerbungMessages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        var own = message is { AuthorIsApplicant: true, Audience: BewerbungMessageAudience.Bewerber }
+            && await OwnApplication.IsAsync(db, message.BewerbungId, actor, cancellationToken);
+        if (!own)
+        {
+            Permission.RequireStaffingWrite(actor);
+            if (message is null)
+            {
+                return [];
+            }
+            _ = await GetForStaffAsync(db, message.BewerbungId, actor, cancellationToken);
+        }
+        return await MessageVersions.ReadAsync(db, message!, cancellationToken);
+    }
+
+    /// <summary>Saves a corrected text with the wording before it; false when nothing changed.</summary>
+    private async Task<bool> RewriteAsync(AppDbContext db, BewerbungMessage message, string content, CancellationToken cancellationToken)
+    {
+        if (message.Text == content)
+        {
+            return false;
+        }
+        MessageVersions.Keep(db, message);
         message.Text = content;
         await db.SaveChangesAsync(cancellationToken);
         broadcaster.Report(message.BewerbungId);
-        return message;
+        return true;
+    }
+
+    /// <summary>Sanitizes the rich text and redacts the sender's name.</summary>
+    private static string ToApplicant(string text, Bewerbung bewerbung)
+    {
+        var content = BewerbungTemplateRenderer.Redact(HtmlCleanup.Clean(text), bewerbung.Name);
+        return string.IsNullOrWhiteSpace(content) ? throw new InvalidOperationException("Die Nachricht darf nicht leer sein.") : content;
+    }
+
+    /// <summary>Sanitizes the applicant's rich text before anyone reads it.</summary>
+    private static string FromApplicant(string? text)
+    {
+        var content = HtmlCleanup.Clean((text ?? string.Empty).Trim());
+        return string.IsNullOrWhiteSpace(content) ? throw new InvalidOperationException("Die Nachricht darf nicht leer sein.") : content;
     }
 
     public async Task<BewerbungMessage> PostToApplicantAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -600,15 +737,9 @@ public class BewerbungService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
 
-        // sanitize the rich-text HTML, then redact the sender's name token (the applicant is addressed by name)
-        content = HtmlCleanup.Clean(content);
-        content = BewerbungTemplateRenderer.Redact(content, bewerbung.Name);
-        if (string.IsNullOrWhiteSpace(content))
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
-        }
+        content = ToApplicant(content, bewerbung);
 
         var message = new BewerbungMessage
         {
@@ -625,7 +756,7 @@ public class BewerbungService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Neue Nachricht zu deiner Bewerbung", "/portal/status", cancellationToken);
+                "Neue Nachricht zu Ihrer Bewerbung", "/portal/status", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.NewMessage, cancellationToken);
         }
         catch { /* best effort */ }
@@ -636,24 +767,13 @@ public class BewerbungService(
     public async Task<BewerbungMessage> PostAsApplicantAsync(string id, string text, ClaimsPrincipal applicant, CancellationToken cancellationToken = default)
     {
         Permission.RequireApplicant(applicant);
-        var content = (text ?? string.Empty).Trim();
-        if (content.Length == 0)
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
-        }
+        var content = FromApplicant(text);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var bewerbung = await GetOrThrow(db, id, cancellationToken);
         if (bewerbung.ApplicantUserId != applicant.GetAgentId())
         {
-            throw new UnauthorizedAccessException("Das ist nicht deine Bewerbung.");
-        }
-
-        // sanitize the applicant's rich-text HTML before it is rendered to HRB
-        content = HtmlCleanup.Clean(content);
-        if (string.IsNullOrWhiteSpace(content))
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
+            throw new UnauthorizedAccessException("Das ist nicht Ihre Bewerbung.");
         }
 
         var message = new BewerbungMessage
@@ -692,6 +812,7 @@ public class BewerbungService(
         if (audience == BewerbungMessageAudience.Intern)
         {
             Permission.RequireStaffing(actor);
+            await OwnApplication.RefuseAsync(db, id, actor, cancellationToken);
             return;
         }
         // Bewerber audience: owner or HRB/leadership
@@ -710,6 +831,13 @@ public class BewerbungService(
     private static async Task<Bewerbung> GetOrThrow(AppDbContext db, string id, CancellationToken cancellationToken)
         => await db.Bewerbungen.FirstOrDefaultAsync(b => b.Id == id, cancellationToken)
            ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+
+    private static async Task<Bewerbung> GetForStaffAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
+        return bewerbung;
+    }
 
     private static Task<List<string>> HrbRecipientIdsAsync(AppDbContext db, CancellationToken cancellationToken)
         => db.Users.OnlySelectable()

@@ -9,6 +9,7 @@ namespace NOOSE_Website.Infrastructure.Handbook;
 /// <remarks>
 /// The same four rules as the changelog seeder: an untouched row is kept current with the shipped text, an edited row
 /// is never written again, a deleted row is not revived, and a row that was never shipped is invisible here.
+/// A shipped row whose key left the book is hidden while nobody has edited it, and shown again when the key returns.
 /// <para>
 /// Steps are the exception to row-by-row handling: they are replaced wholesale with their article, because a
 /// walkthrough is one thing and keying each card separately would let a renumbering leave orphans behind.
@@ -40,6 +41,44 @@ public static class HandbookSeeder
 
         var articleIdByKey = await SeedArticlesAsync(db, chapters, revision, chapterIdByKey, cancellationToken);
         await SeedTermsAsync(db, terms, revision, articleIdByKey, cancellationToken);
+        await RetireAsync(db, chapters, terms, cancellationToken);
+    }
+
+    /// <summary>Hides untouched rows whose key no longer ships; an edited row stays, and with it its chapter.</summary>
+    /// <remarks>Hidden, not deleted: an editor still finds the row and can bring it back.</remarks>
+    private static async Task RetireAsync(
+        AppDbContext db,
+        IReadOnlyList<HandbookContent.SeededChapter> chapters,
+        IReadOnlyList<HandbookContent.SeededTerm> terms,
+        CancellationToken cancellationToken)
+    {
+        var articleKeys = chapters.SelectMany(c => c.Articles).Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in await db.HandbuchArtikel.Where(a => a.SeedKey != null && !a.IsCustomised).ToListAsync(cancellationToken))
+        {
+            row.IsVisible = articleKeys.Contains(row.SeedKey!);
+        }
+
+        var termKeys = terms.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in await db.HandbuchBegriffe.Where(t => t.SeedKey != null && !t.IsCustomised).ToListAsync(cancellationToken))
+        {
+            row.IsVisible = termKeys.Contains(row.SeedKey!);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        var chapterKeys = chapters.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        var filled = (await db.HandbuchArtikel.Where(a => a.IsVisible).Select(a => a.ChapterId).Distinct().ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var row in await db.HandbuchKapitel.Where(c => c.SeedKey != null && !c.IsCustomised).ToListAsync(cancellationToken))
+        {
+            var ships = chapterKeys.Contains(row.SeedKey!);
+            row.IsVisible = ships || filled.Contains(row.Id);
+            if (!ships)
+            {
+                // behind the shipped ones
+                row.SortOrder = chapters.Count;
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task SeedChaptersAsync(

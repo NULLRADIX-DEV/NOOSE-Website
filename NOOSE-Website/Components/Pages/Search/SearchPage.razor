@@ -1,10 +1,14 @@
 @page "/suche"
-@using Microsoft.AspNetCore.WebUtilities
+@using NOOSE_Website.Components.Analysis.Nr
 @using NOOSE_Website.Components.Pages.Search.Shared
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @using NOOSE_Website.Services.Search
-@implements IDisposable
+@implements IAsyncDisposable
 @inject ISearchService SearchService
 @inject ISavedSearchService SavedSearchService
+@inject IPersonListInsightService People
 @inject ITagService TagService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -12,308 +16,163 @@
 @inject IUsageTracker Usage
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject ILogger<SearchPage> Logger
 
 <PageTitle>Suche · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Search" Title="Globale Suche">
-    <SubtitleContent>
-        Durchsucht <b>alles, was du sehen darfst</b> — Akten, Inhalte und persönliche Einträge.
-        <b>Es gibt keine Vorfilter:</b> Kategorien erscheinen unten als Filter <i>auf das Ergebnis</i>, damit man
-        sich keine Treffer wegklicken kann. Die <b>Smart-Suche</b> toleriert Tippfehler; der <b>Deep-Scan</b> nimmt
-        alle Nebenfelder dazu (Steckbrief, Telefonnummern, Fahrzeuge, Orte, Waffen).
-        Eingestufte Akten erscheinen nur mit der passenden Freigabe.
-    </SubtitleContent>
-</PageHeader>
+<SearchSide Results="@(_searched ? _results : null)" Facet="@_facet" FacetChanged="FacetAsync" Smart="_fuzzy" OnSmart="@(() => TurnAsync(() => _fuzzy = !_fuzzy))"
+            Deep="_maxMode" OnDeep="@(() => TurnAsync(() => _maxMode = !_maxMode))" Archive="_includeArchived" OnArchive="@(() => TurnAsync(() => _includeArchived = !_includeArchived))"
+            Tags="@(_tags.Count > 0 ? (int?)_tagSelection.Count : null)" OnTags="PickTagsAsync" OnExplain="ExplainAsync" />
 
-<MudPaper Class="pa-4 mb-4" Elevation="2">
-    <MudStack Spacing="3">
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-            <MudTextField @bind-Value="_text" Placeholder="Suchbegriff…" Variant="Variant.Outlined" Immediate="true"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                          OnKeyDown="SearchKeyDown" Class="flex-grow-1 mt-0" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search"
-                       OnClick="NewSearchAsync">Suchen</MudButton>
-        </MudStack>
-
-        <MudStack Row="true" Spacing="3" Class="flex-wrap" AlignItems="AlignItems.Center">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Modus:</MudText>
-            <MudTooltip Text="Findet Treffer auch bei Tippfehlern (Levenshtein + phonetischer Index).">
-                <MudCheckBox T="bool" @bind-Value="_fuzzy" Label="Smart-Suche" Dense="true" Color="Color.Primary" />
-            </MudTooltip>
-            <MudTooltip Text="Nimmt alle Nebenfelder dazu (Steckbrief, Telefon, Fahrzeuge, Orte, Waffen) – toleranter, aber langsamer.">
-                <MudCheckBox T="bool" @bind-Value="_maxMode" Label="Deep-Scan" Dense="true" Color="Color.Secondary" />
-            </MudTooltip>
-            <MudTooltip Text="Nimmt archivierte Akten mit auf. Standardmäßig bleiben sie außen vor.">
-                <MudCheckBox T="bool" @bind-Value="_includeArchived" Label="Archiv einschließen" Dense="true" Color="Color.Default" />
-            </MudTooltip>
-            @if (_tags.Count > 0)
-            {
-                <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_tagSelection" Label="Tags" Dense="true"
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px;" Class="noose-filter-feld"
-                           MultiSelectionTextFunc="@(items => $"{items.Count} Tag(s)")">
-                    @foreach (var t in _tags)
-                    {
-                        <MudSelectItem T="string" Value="@t.Id">@t.Name</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudTooltip Text="@TagScopeHint">
-                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="mud-text-secondary" />
-                </MudTooltip>
-            }
-        </MudStack>
-
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="flex-wrap">
-            <MudTextField @bind-Value="_saveName" Placeholder="Suche speichern als…" Variant="Variant.Outlined"
-                          Margin="Margin.Dense" Style="max-width:240px;" Class="mt-0 noose-filter-feld" />
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.BookmarkAdd"
-                       OnClick="SaveAsync" Disabled="@string.IsNullOrWhiteSpace(_saveName)">Speichern</MudButton>
-
-            @if (_saved.Count > 0)
-            {
-                <MudDivider Vertical="true" FlexItem="true" Class="mx-2" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Gespeichert:</MudText>
-                @foreach (var g in _saved)
+<section class="kapitel seite suchseite @(_searched || _load ? null : "leerlauf")" data-k="0" data-szene="@Picture.ToAttribute()" aria-busy="@(_load ? "true" : null)">
+    <h1 class="mittel">Was suchst du?</h1>
+    @* works pre-circuit *@
+    <form class="suche" method="get" action="/suche" role="search" @onsubmit="NewSearchAsync" @onsubmit:preventDefault>
+        <label class="visually-hidden" for="suchfeld">Suchbegriff</label>
+        <input class="feld" id="suchfeld" name="q" type="search" data-suchfeld autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
+               @bind="_text" @bind:event="oninput" @ref="_field" />
+        <button class="knopf" type="submit">Suchen</button>
+        @if (_searched)
+        {
+            <MoreMenu Down="true" Label="Mehr zur Suche">
+                @if (_mayAct)
                 {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
-                             Icon="@(g.IsWatched ? Icons.Material.Filled.NotificationsActive : null)"
-                             OnClick="@(() => ApplyAsync(g))" OnClose="@(() => SearchDeleteAsync(g))">@ChipLabel(g)</MudChip>
+                    <button type="button" @onclick="SaveAsync">Suche speichern</button>
                 }
-                @if (_mayWatch)
-                {
-                    <MudTooltip Text="Gespeicherte Suchen überwachen lassen">
-                        <MudIconButton Icon="@Icons.Material.Filled.Tune" Size="Size.Small" aria-label="Gespeicherte Suchen verwalten"
-                                       Color="@(_manageOpen ? Color.Primary : Color.Default)"
-                                       OnClick="@(() => _manageOpen = !_manageOpen)" />
-                    </MudTooltip>
-                }
-            }
-        </MudStack>
-
-        @if (_manageOpen && _mayWatch && _saved.Count > 0)
-        {
-            <MudDivider />
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.subtitle2">Gespeicherte Suchen überwachen</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Eine überwachte Suche läuft etwa stündlich in deinem Namen – mit deinen Rechten von heute – und meldet
-                    dir über die Glocke, was sie noch nie gefunden hatte. Der erste Lauf merkt sich nur, was es
-                    schon gibt. Höchstens @SavedSearchRules.MaxWatchedPerAgent Suchen gleichzeitig.
-                </MudText>
-                @foreach (var g in _saved)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                        <MudSwitch T="bool" Value="g.IsWatched" ValueChanged="@(v => WatchAsync(g, v))"
-                                   Color="Color.Primary" Label="@g.Name" Class="ma-0" />
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Describe(g)</MudText>
-                        @if (g.IsWatched)
-                        {
-                            <MudText Typo="Typo.caption" Class="@(g.LastRunIncomplete ? "mud-warning-text" : "mud-text-secondary")">
-                                @WatchState(g)
-                            </MudText>
-                        }
-                    </MudStack>
-                }
-            </MudStack>
+                <button type="button" @onclick="StartAsync">Gespeicherte Suchen</button>
+                <button type="button" @onclick="ExplainAsync">Wie wird gesucht?</button>
+            </MoreMenu>
         }
-    </MudStack>
-</MudPaper>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (!_searched)
-{
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">Suchbegriff eingeben oder Tags wählen und „Suchen" klicken.</MudText>
-}
-else
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2 flex-wrap">
-        <MudText Typo="Typo.subtitle1">
-            @if (_facet is null)
-            {
-                <text>@_results.Total Treffer in @_results.Groups.Count Kategorien</text>
-            }
-            else
-            {
-                <text>@ShownCount Treffer · @SearchCatalog.Plural(_facet)</text>
-            }
-        </MudText>
-        @if (NewShown > 0)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@Icons.Material.Filled.FiberNew">@NewShown neu seit deinem letzten Blick</MudChip>
-        }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            @_results.Searched.Count von @_results.VisibleCategories Kategorien durchsucht ·
-            @_results.Elapsed.TotalSeconds.ToString("0.0") s
-        </MudText>
-        <MudSpacer />
-        @if (_facet is not null)
-        {
-            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Clear"
-                       OnClick="@(() => FacetAsync(null))">Filter aufheben</MudButton>
-        }
-        @if (_mayAct)
-        {
-            @if (_selectMode)
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close"
-                           OnClick="ExitSelect">Auswahl beenden</MudButton>
-            }
-            else
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Checklist"
-                           Disabled="@(_results.Total == 0)" OnClick="EnterSelect">Auswählen</MudButton>
-            }
-        }
-    </MudStack>
-
-    @if (_results.Incomplete.Count > 0)
+    </form>
+    @if (_load)
     {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
-                  Icon="@Icons.Material.Filled.HourglassBottom">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                <MudText Typo="Typo.body2">
-                    <b>Unvollständig.</b> Das Zeitbudget war erschöpft. Diese Kategorien wurden nicht zu Ende
-                    durchsucht — <b>0 Treffer heißt hier nicht „nichts da"</b>:
-                    @string.Join(", ", _results.Incomplete.Select(SearchCatalog.Plural)).
-                </MudText>
-                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning"
-                           StartIcon="@Icons.Material.Filled.Bolt" OnClick="SearchRestAsync">Rest nachladen</MudButton>
-            </MudStack>
-        </MudAlert>
+        <p class="stand" role="status">@(string.IsNullOrWhiteSpace(_text) ? "Ich suche." : $"Ich suche nach „{_text.Trim()}“.")</p>
     }
-
-    @if (_results.Total == 0)
+    else if (_failed is not null)
     {
-        <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Keine Treffer."
-                    Text="@($"Durchsucht wurden {_results.Searched.Count} Kategorien — alles, was du sehen darfst.")">
-            <Actions>
-                @if (!_fuzzy)
-                {
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Spellcheck"
-                               OnClick="@(async () => { _fuzzy = true; await SearchAsync(); })">Smart-Suche einschalten</MudButton>
-                }
-                @if (!_maxMode)
-                {
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ZoomIn"
-                               OnClick="@(async () => { _maxMode = true; await SearchAsync(); })">Deep-Scan</MudButton>
-                }
-                @if (!_includeArchived)
-                {
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Inventory2"
-                               OnClick="@(async () => { _includeArchived = true; await SearchAsync(); })">Archiv einschließen</MudButton>
-                }
-            </Actions>
-        </EmptyState>
+        <p class="kern" role="alert">@($"Die Suche ging nicht durch: {_failed}")</p>
+        <div class="taten"><button type="button" class="knopf zwei" @onclick="SearchAsync">Noch einmal suchen</button></div>
+    }
+    else if (!_searched)
+    {
+        <SearchStart Recent="_recent" OnRecent="AgainAsync" OnForget="ForgetAsync" Saved="_saved" @bind-All="_allSaved" OnSaved="ApplyAsync"
+                     MayKeep="_mayAct" MayWatch="_mayWatch" OnWatch="WatchAsync" OnDelete="SearchDeleteAsync" />
     }
     else
     {
-        @if (_results.Groups.Count > 1)
+        @if (_results.Total > 0)
         {
-            <SearchFacetBar Results="_results" Active="_facet" ActiveChanged="FacetAsync" />
+            <p class="stand" role="status">
+                @($"{SearchWords.Found(_results, _facet, NewShown)} ")
+                @if (_facet is not null)
+                {
+                    <button type="button" class="leise" @onclick="() => FacetAsync(null)">Alle Arten zeigen</button>
+                }
+            </p>
         }
-
-        <MudStack Spacing="4">
-            @foreach (var group in Shown())
-            {
-                <div>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2 noose-kopf-umbruch">
-                        <MudIcon Icon="@SearchCatalog.Icon(group.Category)" Size="Size.Small" />
-                        <MudText Typo="Typo.subtitle1">@group.Display</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @group.Hit.Count@(group.Capped ? "+" : "")
-                        </MudText>
-                        @if (group.Capped)
-                        {
-                            <MudTooltip Text="Nur die ersten Treffer dieser Kategorie – Suche eingrenzen.">
-                                <MudIcon Icon="@Icons.Material.Filled.MoreHoriz" Size="Size.Small" Class="mud-text-secondary" />
-                            </MudTooltip>
-                        }
-                        @if (_selectMode && group.Hit.Any(SearchSelection.IsSelectable))
-                        {
-                            var whole = group.Hit.Where(SearchSelection.IsSelectable).All(h => _picked.ContainsKey(SearchSelection.Key(h)));
-                            <MudButton Size="Size.Small" Variant="Variant.Text"
-                                       OnClick="@(() => PickGroup(group, !whole))">@(whole ? "Keine dieser Gruppe" : "Alle dieser Gruppe")</MudButton>
-                        }
-                    </MudStack>
-                    <MudStack Spacing="2">
-                        @foreach (var t in group.Hit)
-                        {
-                            <SearchHitRow Hit="t" SelectMode="_selectMode" Selectable="@SearchSelection.IsSelectable(t)"
-                                          Picked="@_picked.ContainsKey(SearchSelection.Key(t))" OnToggle="Toggle"
-                                          IsNew="@_newKeys.Contains(SavedSearchRules.Key(t))" Query="@_shownQuery" />
-                        }
-                    </MudStack>
-                </div>
-            }
-        </MudStack>
+        else
+        {
+            <p class="kern" role="status">@SearchWords.Nothing(_shownQuery, _results)</p>
+        }
+        @if (SearchWords.Unfinished(_results) is { } unfinished)
+        {
+            <p class="stand">@($"{unfinished} ")<button type="button" class="leise" @onclick="SearchRestAsync">Rest nachladen</button></p>
+        }
+        @if (_results.Total == 0)
+        {
+            <div class="taten">
+                @if (!_fuzzy)
+                {
+                    <button type="button" class="knopf zwei" @onclick="@(() => TurnAsync(() => _fuzzy = true))">Andere Schreibweisen</button>
+                }
+                @if (!_maxMode)
+                {
+                    <button type="button" class="knopf zwei" @onclick="@(() => TurnAsync(() => _maxMode = true))">Alle Nebenfelder</button>
+                }
+                @if (!_includeArchived)
+                {
+                    <button type="button" class="knopf zwei" @onclick="@(() => TurnAsync(() => _includeArchived = true))">Auch im Archiv</button>
+                }
+                @if (_fuzzy && _maxMode && _includeArchived)
+                {
+                    <button type="button" class="knopf zwei" @onclick="FocusAsync">Kürzer suchen</button>
+                }
+            </div>
+        }
     }
+</section>
+
+@if (_searched && !_load && _lines.Count > 0)
+{
+    <RecordRows TRow="SearchLine" Load="LoadAsync" View="ToView" QueryKey="@($"{_round}")" EmptyTitle="Dazu gibt es nichts" EmptyText="Such nach einem kürzeren Wort."
+                Written="Marked" Beside="@(_mayAct ? Pick : null)" NewTab="@(_picked.Count > 0)" />
 }
 
-@* outside the result branches: the picks survive a running search *@
-@if (_mayAct && _selectMode)
+@if (_picked.Count > 0)
 {
-    <SearchSelectionBar Picked="_picked.Values" OutsideResults="OutsideResults" User="_user"
-                        OnAll="PickAllShown" OnNone="PickNone" OnRemove="Toggle" />
+    <SearchSelectionBar Picked="_picked.Values" OutsideResults="OutsideResults" User="_user" OnAll="PickAllShown" OnShownNone="PickShownNone"
+                        OnNone="PickNone" OnRemove="Toggle" />
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-    [SupplyParameterFromQuery(Name = "q")] private string? Q { get; set; }
-    [SupplyParameterFromQuery(Name = "kat")] private string? Kat { get; set; }
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     private ClaimsPrincipal _user = default!;
     private string? _agentId;
+    private IDisposable? _column;
+    private ElementReference _field;
+    private IJSObjectReference? _module;
 
     private string _text = string.Empty;
     private bool _fuzzy;
     private bool _maxMode;
     private bool _includeArchived;
     private string? _facet;
-    private IReadOnlyCollection<string> _tagSelection = new HashSet<string>();
-    private string _saveName = string.Empty;
+    private IReadOnlyCollection<string> _tagSelection = [];
 
     private bool _load;
     private bool _searchingNow;
     private bool _againSearch;
     private bool _searched;
+    private string? _failed;
 
     // the text the shown hits were found with, not what is being typed now
     private string _shownQuery = string.Empty;
     private SearchResults _results = SearchResults.None;
+    private IReadOnlyList<SearchLine> _lines = [];
+    private readonly Dictionary<string, PersonRowExtras> _people = new(StringComparer.Ordinal);
+    private int _round;
     private List<Tag> _tags = new();
     private List<SavedSearch> _saved = new();
+    private bool _allSaved;
+    private IReadOnlyList<string> _recent = [];
 
-    private string? _appliedQ;
-    private bool _parametersSeen;
+    private bool _opened;
 
     // watching: internal writers only, the service asks again
     private bool _mayWatch;
-    private bool _manageOpen;
     // hits a watch reported since the last look; cleared in the database after an interactive render
     private HashSet<string> _newKeys = new(StringComparer.Ordinal);
     private (string Id, string Json)? _pendingSeen;
 
-    // selection mode: only for agents who may write, and never cleared by a new search
+    // survives new searches
     private bool _mayAct;
-    private bool _selectMode;
     private readonly Dictionary<string, SearchHit> _picked = new(StringComparer.Ordinal);
 
-    /// <summary>Derived, not hand-written: a hardcoded list of tagless categories goes stale on the next one.</summary>
-    private static readonly string TagScopeHint =
-        "Ein Tag-Filter wirkt nur auf Kategorien mit Stichwort-Zuordnung. Ohne Zuordnung und damit ausgelassen: "
-        + string.Join(", ", SearchCatalog.Categories
-            .Where(c => !c.Has(SearchTraits.Tagged)).Select(c => c.Plural)) + ".";
-
-    private IEnumerable<SearchResultGroup> Shown()
-        => _facet is null ? _results.Groups : _results.Groups.Where(g => g.Category == _facet);
-
-    private int ShownCount => Shown().Sum(g => g.Hit.Count);
-
     private int NewShown => _newKeys.Count == 0 ? 0
-        : Shown().SelectMany(g => g.Hit).Select(SavedSearchRules.Key).Distinct().Count(_newKeys.Contains);
+        : SearchLines.Shown(_results, _facet).Select(SavedSearchRules.Key).Distinct().Count(_newKeys.Contains);
+
+    private Scene Picture => _load ? SearchScenes.Seeking(_text)
+        : _searched && _results.Total == 0 && _failed is null ? SearchScenes.Scattered(_shownQuery)
+        : Scenes.Figure("lupe");
+
+    protected override void OnInitialized()
+    {
+        _column = Shell?.UseColumn(ShellPageState.ListView);
+        _text = QueryState.Read(Nav, "q") ?? string.Empty;
+        _load = _text.Length > 0 || QueryState.Read(Nav, "gespeichert") is not null;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -330,62 +189,57 @@ else
         Nav.LocationChanged += OnLocationChanged;
     }
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
-
+    // replaceState skips event
     protected override async Task OnParametersSetAsync()
     {
-        // a watch report links here. Opened here on load only; later navigations of this instance go through
-        // OnLocationChanged, since a second click on the same notice changes no parameter at all. Nav.Uri keeps the
-        // link after replaceState, so the query below would otherwise be read again on every parameter pass
-        var first = !_parametersSeen;
-        _parametersSeen = true;
-        if (SavedFromUri(Nav.Uri) is { } savedId)
-        {
-            if (first)
-            {
-                _appliedQ = Q;
-                await OpenSavedAsync(savedId);
-            }
-            return;
-        }
-
-        // real navigations only: QueryState.WriteAsync goes through replaceState, which raises no LocationChanged
-        if (Q == _appliedQ)
+        if (_opened)
         {
             return;
         }
-        _appliedQ = Q;
-        _facet = Kat is { Length: > 0 } && SearchCatalog.Find(Kat) is not null ? Kat : null;
-        if (!string.IsNullOrWhiteSpace(Q))
+        _opened = true;
+        if (RendererInfo.IsInteractive)
         {
-            _text = Q;
-            await SearchAsync();
+            await OpenAddressAsync(Nav.Uri);
         }
     }
 
+    // parameters stay unchanged
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        if (SavedFromUri(e.Location) is { } savedId)
+        if (!string.Equals(new Uri(e.Location).AbsolutePath.TrimEnd('/'), "/suche", StringComparison.OrdinalIgnoreCase))
         {
-            _ = InvokeAsync(async () =>
-            {
-                try
-                {
-                    await OpenSavedAsync(savedId);
-                    StateHasChanged();
-                }
-                catch { /* best effort */ }
-            });
+            return;
         }
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await OpenAddressAsync(e.Location);
+                StateHasChanged();
+            }
+            catch { /* best effort */ }
+        });
     }
 
-    /// <summary>The saved search a link to this page names, if any.</summary>
-    private static string? SavedFromUri(string uri)
+    /// <summary>Does what an address of this page asks for: a saved search, a text or the start.</summary>
+    private async Task OpenAddressAsync(string uri)
     {
-        var parsed = new Uri(uri);
-        return string.Equals(parsed.AbsolutePath.TrimEnd('/'), "/suche", StringComparison.OrdinalIgnoreCase)
-               && QueryHelpers.ParseQuery(parsed.Query).TryGetValue("gespeichert", out var id)
-               && !string.IsNullOrWhiteSpace(id) ? id.ToString() : null;
+        var query = new Uri(uri).Query;
+        if (QueryState.Read(query, "gespeichert") is { } savedId)
+        {
+            await OpenSavedAsync(savedId);
+        }
+        else if (QueryState.Read(query, "q") is { } text)
+        {
+            _text = text;
+            _facet = QueryState.Read(query, "kat") is { } kind && SearchCatalog.Find(kind) is not null ? kind : null;
+            await NewSearchAsync();
+        }
+        else if (_searched)
+        {
+            _text = string.Empty;
+            Reset();
+        }
     }
 
     /// <summary>Applies one of the agent's own searches by id; only their own are in the list.</summary>
@@ -398,13 +252,18 @@ else
         }
         else
         {
+            _load = _searchingNow;
             Snackbar.Add("Diese gespeicherte Suche gibt es nicht mehr.", Severity.Info);
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // never while prerendering, and only once the hits are on screen: a mark cleared before that is never seen
+        if (firstRender)
+        {
+            await BeginAsync();
+        }
+        // marks need showing
         if (_pendingSeen is not { } seen || _load || !_searched)
         {
             return;
@@ -419,19 +278,59 @@ else
         catch { /* best effort */ }
     }
 
+    private async Task BeginAsync()
+    {
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Suche);
+            _recent = await _module.InvokeAsync<string[]>("letzte", _agentId) ?? [];
+            if (!_searched && !_load)
+            {
+                StateHasChanged();
+                await FocusAsync();
+            }
+            else if (_shownQuery.Length > 0)
+            {
+                await RememberAsync(_shownQuery);
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* no last searches */
+        }
+    }
+
+    private async Task FocusAsync()
+    {
+        try { await _field.FocusAsync(preventScroll: true); }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException) { /* ignore */ }
+    }
+
+    private async Task RememberAsync(string text)
+    {
+        if (_module is null || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+        try { _recent = await _module.InvokeAsync<string[]>("merken", _agentId, text.Trim()) ?? []; }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException) { /* ignore */ }
+    }
+
+    private async Task ForgetAsync()
+    {
+        _recent = [];
+        if (_module is not null)
+        {
+            try { await _module.InvokeVoidAsync("vergessen"); }
+            catch (Exception ex) when (ex is JSDisconnectedException or JSException) { /* ignore */ }
+        }
+    }
+
     private async Task SavedLoadAsync()
     {
         if (_agentId is not null)
         {
             _saved = await SavedSearchService.GetForAgentAsync(_agentId);
-        }
-    }
-
-    private async Task SearchKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            await NewSearchAsync();
         }
     }
 
@@ -441,6 +340,49 @@ else
         _newKeys = new HashSet<string>(StringComparer.Ordinal);
         _pendingSeen = null;
         return SearchAsync();
+    }
+
+    private Task AgainAsync(string text)
+    {
+        _text = text;
+        return NewSearchAsync();
+    }
+
+    private Task TurnAsync(Action change)
+    {
+        change();
+        return _searched || _load ? NewSearchAsync() : Task.CompletedTask;
+    }
+
+    private async Task PickTagsAsync()
+    {
+        if (await SearchTagSheet.ShowAsync(DialogService, _tags, _tagSelection) is not { } picked || picked.ToHashSet().SetEquals(_tagSelection))
+        {
+            return;
+        }
+        _tagSelection = picked;
+        if (_searched || picked.Count > 0)
+        {
+            await NewSearchAsync();
+        }
+    }
+
+    private Task ExplainAsync()
+        => WordsSheet.ShowAsync(DialogService, "Wie wird gesucht?", SearchWords.How(_searched ? _results : null, _tags.Count > 0));
+
+    /// <summary>Back to the last and the saved searches.</summary>
+    private async Task StartAsync()
+    {
+        Reset();
+        _allSaved = true;
+        await SavedLoadAsync();
+        await QueryState.WriteAsync(JS, Nav, ("q", null), ("kat", null), ("gespeichert", null));
+    }
+
+    private void Reset()
+    {
+        (_searched, _failed, _facet) = (false, null, null);
+        (_results, _lines) = (SearchResults.None, []);
     }
 
     private SearchCriteria BuildCriteria() => new()
@@ -467,7 +409,7 @@ else
         }
 
         _searchingNow = true;
-        _load = true;
+        (_load, _failed) = (true, null);
         StateHasChanged();
         try
         {
@@ -476,28 +418,38 @@ else
                 _againSearch = false;
                 var criteria = BuildCriteria();
                 _results = await SearchService.SearchAsync(criteria, _user);
-                _shownQuery = criteria.Text;
+                _shownQuery = criteria.Text ?? string.Empty;
                 _searched = true;
                 await StampSearchAsync();
             }
             while (_againSearch);
+            Line();
             await CountAsync(UsageCatalog.SearchRun);
             await UrlAsync();
+            await RememberAsync(_shownQuery);
         }
         catch (Exception ex)
         {
-            // surface the error instead of hanging the spinner
+            Logger.LogWarning(ex, "Globale Suche fehlgeschlagen.");
             _results = SearchResults.None;
             _searched = true;
+            // own messages only
+            _failed = ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : "Vielleicht hat die Verbindung kurz gehakt.";
             // nothing was shown, so the new-marks stay for the next look
             _pendingSeen = null;
-            Snackbar.Add($"Suche fehlgeschlagen: {ex.Message}", Severity.Error);
+            Line();
         }
         finally
         {
             _load = false;
             _searchingNow = false;
         }
+    }
+
+    private void Line()
+    {
+        _lines = SearchLines.Of(_results, _facet, _shownQuery, _newKeys);
+        _round++;
     }
 
     /// <summary>The onboarding marker for "searched once"; there is no search log to mine it from later.</summary>
@@ -515,25 +467,19 @@ else
     /// doing it silently.</remarks>
     private async Task SearchRestAsync()
     {
-        if (_results.Incomplete.Count == 0)
+        if (_results.Incomplete.Count == 0 || _searchingNow)
         {
             return;
         }
-        _load = true;
+        (_searchingNow, _load) = (true, true);
         StateHasChanged();
         try
         {
             var criteria = BuildCriteria();
+            criteria.Text = _shownQuery;
             criteria.Categories = _results.Incomplete.ToList();
-            var rest = await SearchService.SearchAsync(criteria, _user);
-            var groups = _results.Groups
-                .Where(g => !_results.Incomplete.Contains(g.Category))
-                .Concat(rest.Groups)
-                .OrderBy(g => SearchCatalog.Index(g.Category))
-                .ToList();
-            _results = new SearchResults(groups, groups.Sum(g => g.Hit.Count),
-                _results.Searched.Concat(rest.Searched).Distinct().ToList(),
-                rest.Incomplete, _results.VisibleCategories, _results.Elapsed + rest.Elapsed);
+            _results = SearchLines.Completed(_results, await SearchService.SearchAsync(criteria, _user));
+            Line();
         }
         catch (Exception ex)
         {
@@ -541,10 +487,57 @@ else
         }
         finally
         {
-            _load = false;
+            (_searchingNow, _load) = (false, false);
+        }
+        if (_againSearch)
+        {
+            await SearchAsync();
         }
     }
 
+    /* ---------- rows ---------- */
+    private async Task<ListPage<SearchLine>> LoadAsync(ListRequest request, CancellationToken cancellationToken)
+    {
+        var page = _lines.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList();
+        await HeadsAsync(page, cancellationToken);
+        return new ListPage<SearchLine>(page, _lines.Count);
+    }
+
+    private async Task HeadsAsync(IReadOnlyList<SearchLine> page, CancellationToken cancellationToken)
+    {
+        var ids = page.Select(l => l.PersonId).OfType<string>().Distinct().Where(id => !_people.ContainsKey(id)).ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            foreach (var (id, person) in await People.GetExtrasAsync(ids, ViewerScope.From(_user), cancellationToken))
+            {
+                _people[id] = person;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Personen der Trefferliste ließen sich nicht laden.");
+        }
+    }
+
+    private RowView ToView(SearchLine line) => line.View(line.PersonId is { } id ? _people.GetValueOrDefault(id) : null);
+
+    private RenderFragment<string> Marked => text => @<MarkedText Text="@text" Query="@_shownQuery" />;
+
+    private RenderFragment<SearchLine> Pick => line => __builder =>
+    {
+        @if (line.Pickable)
+        {
+            <label class="wahlpunkt" title="Auswählen">
+                <input type="checkbox" aria-label="@($"{line.Hit.Title} auswählen")" @bind:get="_picked.ContainsKey(SearchSelection.Key(line.Hit))" @bind:set="@((bool _) => Toggle(line.Hit))" />
+            </label>
+        }
+    };
+
+    /* ---------- selection ---------- */
     private int OutsideResults
     {
         get
@@ -552,20 +545,6 @@ else
             var shown = _results.Groups.SelectMany(g => g.Hit).Select(SearchSelection.Key).ToHashSet(StringComparer.Ordinal);
             return _picked.Keys.Count(k => !shown.Contains(k));
         }
-    }
-
-    private void EnterSelect()
-    {
-        if (_mayAct)
-        {
-            _selectMode = true;
-        }
-    }
-
-    private void ExitSelect()
-    {
-        _selectMode = false;
-        _picked.Clear();
     }
 
     private void Toggle(SearchHit hit)
@@ -576,24 +555,7 @@ else
         }
         if (!_picked.Remove(SearchSelection.Key(hit)))
         {
-            Pick([hit]);
-        }
-    }
-
-    private void PickGroup(SearchResultGroup group, bool pick)
-    {
-        if (!_mayAct)
-        {
-            return;
-        }
-        if (pick)
-        {
-            Pick(group.Hit);
-            return;
-        }
-        foreach (var hit in group.Hit)
-        {
-            _picked.Remove(SearchSelection.Key(hit));
+            Add([hit]);
         }
     }
 
@@ -601,14 +563,22 @@ else
     {
         if (_mayAct)
         {
-            Pick(Shown().SelectMany(g => g.Hit));
+            Add(SearchLines.Shown(_results, _facet));
+        }
+    }
+
+    private void PickShownNone()
+    {
+        foreach (var hit in SearchLines.Shown(_results, _facet))
+        {
+            _picked.Remove(SearchSelection.Key(hit));
         }
     }
 
     private void PickNone() => _picked.Clear();
 
     /// <summary>Adds selectable hits up to the batch cap and says so when it stops short.</summary>
-    private void Pick(IEnumerable<SearchHit> hits)
+    private void Add(IEnumerable<SearchHit> hits)
     {
         var full = false;
         foreach (var hit in hits.Where(SearchSelection.IsSelectable))
@@ -632,45 +602,32 @@ else
 
     private Task FacetAsync(string? category)
     {
-        // no re-query: Shown() filters the groups already fetched
         _facet = category;
+        Line();
         return UrlAsync();
     }
 
-    private async Task UrlAsync()
-    {
-        await QueryState.WriteAsync(JS, Nav, ("q", _text), ("kat", _facet), ("gespeichert", null));
-        // replaceState raises no LocationChanged, so Q still holds the old value. Without this the guard in
-        // OnParametersSetAsync swallows the next real navigation from the header search box.
-        _appliedQ = string.IsNullOrWhiteSpace(_text) ? null : _text;
-    }
+    private Task UrlAsync() => QueryState.WriteAsync(JS, Nav, ("q", _text), ("kat", _facet), ("gespeichert", null));
 
+    /* ---------- saved searches ---------- */
     private async Task SaveAsync()
     {
-        if (_agentId is null)
+        if (_mayAct && await SearchSaveSheet.ShowAsync(DialogService, BuildCriteria()))
         {
-            return;
-        }
-        try
-        {
-            await SavedSearchService.SaveAsync(_agentId, _saveName, BuildCriteria(), _user);
-            Snackbar.Add($"Suche „{_saveName.Trim()}“ gespeichert.", Severity.Success);
-            _saveName = string.Empty;
+            Snackbar.Add("Suche gespeichert.", Severity.Success);
             await SavedLoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 
     private async Task ApplyAsync(SavedSearch g)
     {
-        // a run may have added marks since the list loaded
+        // marks may grow
         await SavedLoadAsync();
         g = _saved.FirstOrDefault(s => s.Id == g.Id) ?? g;
         if (SavedSearchRules.Parse(g.SearchParameterJson) is not { } k)
         {
+            _load = _searchingNow;
+            Snackbar.Add("Diese Suche lässt sich nicht mehr lesen.", Severity.Warning);
             return;
         }
 
@@ -684,7 +641,7 @@ else
         if (k.Facet is null && k.Categories is { Count: > 1 })
         {
             Snackbar.Add("Diese gespeicherte Suche stammt aus der alten Kategorie-Auswahl. Es wird jetzt immer "
-                + "alles Sichtbare durchsucht; Kategorien filtern nur das Ergebnis.", Severity.Info);
+                + "alles Sichtbare durchsucht; die Arten an der Seite schränken nur das Ergebnis ein.", Severity.Info);
         }
 
         await CountAsync(UsageCatalog.SearchSaved);
@@ -693,13 +650,14 @@ else
         await SearchAsync();
     }
 
-    private async Task WatchAsync(SavedSearch g, bool watched)
+    private async Task WatchAsync(SavedSearch g)
     {
+        var watched = !g.IsWatched;
         try
         {
             await SavedSearchService.SetWatchedAsync(g.Id, watched, _user);
             Snackbar.Add(watched
-                ? $"„{g.Name}“ wird überwacht. Neue Treffer meldet die Glocke."
+                ? $"„{g.Name}“ wird überwacht: etwa stündlich, mit deinen Rechten. Neue Treffer meldet die Glocke."
                 : $"„{g.Name}“ wird nicht mehr überwacht.", Severity.Success);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
@@ -707,57 +665,6 @@ else
             Snackbar.Add(ex.Message, Severity.Warning);
         }
         await SavedLoadAsync();
-    }
-
-    private static string ChipLabel(SavedSearch g)
-    {
-        var unseen = SavedSearchRules.ReadKeys(g.UnseenHitsJson).Count;
-        return unseen > 0 ? $"{g.Name} · {unseen} neu" : g.Name;
-    }
-
-    /// <summary>What a saved search asks for, in one line.</summary>
-    private static string Describe(SavedSearch g)
-    {
-        if (SavedSearchRules.Parse(g.SearchParameterJson) is not { } k)
-        {
-            return "nicht lesbar";
-        }
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(k.Text))
-        {
-            parts.Add($"„{k.Text.Trim()}“");
-        }
-        if (k.TagIds.Count > 0)
-        {
-            parts.Add(k.TagIds.Count == 1 ? "1 Tag" : $"{k.TagIds.Count} Tags");
-        }
-        if (SavedSearchRules.FacetOf(k) is { } facet)
-        {
-            parts.Add($"nur {SearchCatalog.Plural(facet)}");
-        }
-        if (k.Fuzzy)
-        {
-            parts.Add("Smart-Suche");
-        }
-        if (k.MaxMode)
-        {
-            parts.Add("Deep-Scan");
-        }
-        if (k.IncludeArchived)
-        {
-            parts.Add("mit Archiv");
-        }
-        return string.Join(" · ", parts);
-    }
-
-    private static string WatchState(SavedSearch g)
-    {
-        if (g.LastCheckedAt is not { } at)
-        {
-            return "Wartet auf den ersten Lauf.";
-        }
-        var text = $"Zuletzt geprüft {at.ToLocalTime():dd.MM. HH:mm}";
-        return g.LastRunIncomplete ? text + " – die Zeit reichte nicht für alle Kategorien." : text + ".";
     }
 
     private async Task SearchDeleteAsync(SavedSearch g)
@@ -775,5 +682,16 @@ else
         await SavedSearchService.DeleteAsync(g.Id, _agentId);
         Snackbar.Add($"Suche „{g.Name}“ gelöscht.", Severity.Success);
         await SavedLoadAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _column?.Dispose();
+        if (_module is not null)
+        {
+            try { await _module.DisposeAsync(); }
+            catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException) { /* ignore */ }
+        }
     }
 }

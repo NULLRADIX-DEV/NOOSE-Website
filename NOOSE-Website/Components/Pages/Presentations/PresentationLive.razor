@@ -1,227 +1,151 @@
 @page "/praesentationen/{Id}/live"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @implements IAsyncDisposable
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IPresentationService Presentations
 @inject IPresentationLiveService Live
 @inject PresentationLiveRegistry Registry
 @inject PresentationBroadcaster Broadcaster
 @inject PresentationScript Script
 @inject IAgentManagementService Agents
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>@(_view is null ? "Live" : $"Live: {_view.Presentation.Title}") · FIB</PageTitle>
 
+<RecordSide Links="Links" />
+
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_view is null && _ended)
-{
-    @* an invitation ends with the session: the invited keep nothing of the deck *@
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-        Die Vorführung ist beendet. <MudLink Href="/praesentationen">Zu den Präsentationen</MudLink>
-    </MudAlert>
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="3" />
+    </section>
 }
 else if (_view is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Diese Präsentation existiert nicht (mehr) oder ist nicht für dich freigegeben.</MudAlert>
+    @* invites end too *@
+    <section class="kapitel start seite">
+        @if (_ended)
+        {
+            <h1 class="anker mittel">Die Vorführung ist beendet.</h1>
+        }
+        else
+        {
+            <p class="lead" role="alert">Diese Präsentation gibt es nicht mehr, oder sie ist nicht für dich freigegeben.</p>
+        }
+        <p class="weiter"><a href="@PresentationRules.Address">Alle Präsentationen</a></p>
+    </section>
 }
 else if (_view.Slides.Count == 0)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Diese Präsentation hat noch keine Folien.</MudAlert>
+    <section class="kapitel start seite">
+        <h1 class="anker mittel">@_view.Presentation.Title</h1>
+        <p class="lead">Diese Präsentation hat noch keine Folien.</p>
+        <p class="weiter"><a href="@PresentationRules.AddressOf(Id)">Zur Präsentation</a></p>
+    </section>
 }
-else if (_role == LiveRole.Presenter && _session is not null)
+else if (_role != LiveRole.None && _session is not null)
 {
-    var current = SlideAt(_session.SlideIndex);
-    var next = _session.SlideIndex + 1 < _view.Slides.Count ? _view.Slides[_session.SlideIndex + 1] : null;
-    <div class="praesentation-live" tabindex="0" @ref="_keys" @onkeydown="OnKey">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 flex-wrap">
-            <MudChip T="string" Color="Color.Error" Size="Size.Small" Icon="@Icons.Material.Filled.FiberManualRecord">LIVE</MudChip>
-            <MudText Typo="Typo.h6">@_view.Presentation.Title</MudText>
-            <MudSpacer />
-            @* the presenter's tools: from 600px up as before, on a phone in a ⋮ menu so the slide gets the room *@
-            <div class="d-contents noose-mobil-aus">
-                <MudToggleGroup T="PresentationFollowMode" Value="_session.Mode" ValueChanged="SetModeAsync"
-                                Size="Size.Small" Color="Color.Primary" Outlined="true">
-                    <MudToggleItem Value="PresentationFollowMode.Strict" Text="Alle folgen mir" />
-                    <MudToggleItem Value="PresentationFollowMode.Free" Text="Frei blättern" />
-                </MudToggleGroup>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.Stop" OnClick="EndAsync">Beenden</MudButton>
-            </div>
-            <HeaderMenu PhoneOnly="true">
-                <MudMenuItem Icon="@ModeIcon(PresentationFollowMode.Strict)"
-                             OnClick="@(() => SetModeAsync(PresentationFollowMode.Strict))">Alle folgen mir</MudMenuItem>
-                <MudMenuItem Icon="@ModeIcon(PresentationFollowMode.Free)"
-                             OnClick="@(() => SetModeAsync(PresentationFollowMode.Free))">Frei blättern</MudMenuItem>
-                <MudDivider />
-                <MudMenuItem Icon="@Icons.Material.Filled.Stop" IconColor="Color.Error" OnClick="EndAsync">Beenden</MudMenuItem>
-            </HeaderMenu>
-        </MudStack>
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="noose-nur-handy mb-3"
-                  Icon="@Icons.Material.Filled.ScreenRotation">Quer gehalten werden die Folien größer.</MudAlert>
-
-        <MudGrid>
-            <MudItem xs="12" md="8">
-                <div class="praesentation-buehne" @ref="_stage">
-                    <SlideView Slide="current" Number="@(_session.SlideIndex + 1)" />
+    var presents = _role == LiveRole.Presenter;
+    var shown = presents || Following ? _session.SlideIndex : _localIndex;
+    var current = SlideAt(shown);
+    var next = shown + 1 < _view.Slides.Count ? _view.Slides[shown + 1] : null;
+    var free = _session.Mode == PresentationFollowMode.Free;
+    <WideClaim />
+    <div class="ganzseite vortrag live" tabindex="0" aria-label="Vorführung, mit den Pfeiltasten blättern" @ref="_keys" @onkeydown="OnKey"
+         @onfocus="() => _here = true" @onblur="() => _here = false">
+        <section class="dazu">
+            <p class="stand" role="status"><span class="alarm">Live</span> Folie @(shown + 1) von @_view.Slides.Count, @(presents ? PresentationRules.Watching(_session.ViewerCodenames.Count) : $"{_session.PresenterCodename} führt vor")</p>
+            <h1 class="mittel">@(presents && current is not null ? PresentationRules.Name(current) : _view.Presentation.Title)</h1>
+            @if (presents)
+            {
+                <div class="taten">
+                    <button class="knopf" type="button" title="Pfeil rechts, Bild ab oder Leertaste" disabled="@(next is null)" @onclick="() => GoAsync(shown + 1)">Weiter</button>
+                    <button class="leise" type="button" title="Pfeil links oder Bild auf" disabled="@(shown == 0)" @onclick="() => GoAsync(shown - 1)">Zurück</button>
                 </div>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="my-2">
-                    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Disabled="@(_session.SlideIndex == 0)"
-                                   OnClick="@(() => GoAsync(_session.SlideIndex - 1))" />
-                    <MudText Typo="Typo.body2">@(_session.SlideIndex + 1) / @_view.Slides.Count</MudText>
-                    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Disabled="@(next is null)"
-                                   OnClick="@(() => GoAsync(_session.SlideIndex + 1))" />
-                    <MudTooltip Text="Vollbild (F)">
-                        <MudIconButton Icon="@Icons.Material.Filled.Fullscreen" OnClick="FullscreenAsync" />
-                    </MudTooltip>
-                </MudStack>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block text-center">
-                    Pfeiltasten, Bild auf/ab oder Leertaste blättern; F schaltet das Vollbild.
-                </MudText>
-            </MudItem>
-            <MudItem xs="12" md="4">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Als Nächstes</MudText>
-                @if (next is null)
+                <h2 class="klein">Deine Notizen</h2>
+                <p class="brief @(string.IsNullOrWhiteSpace(current?.Notes) ? "muted" : null)">@(string.IsNullOrWhiteSpace(current?.Notes) ? "Keine Notizen." : current!.Notes)</p>
+                <h2 class="klein">Als Nächstes</h2>
+                <p>@(next is null ? "Das war die letzte Folie." : PresentationRules.Name(next))</p>
+                @if (next is not null)
                 {
-                    <MudPaper Outlined="true" Class="pa-3 mb-3"><MudText Typo="Typo.body2">Ende der Präsentation</MudText></MudPaper>
+                    <div class="danach" inert aria-hidden="true"><SlideView Slide="next" Chapter="SlideLook.Chapter(_view.Slides, shown + 1)" /></div>
                 }
-                else
-                {
-                    <div class="mb-3"><SlideView Slide="next" Number="@(_session.SlideIndex + 2)" /></div>
-                }
-                <MudPaper Outlined="true" Class="pa-3 mb-3">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Sprechernotizen</MudText>
-                    <MudText Typo="Typo.body2" Style="white-space:pre-line;">
-                        @(string.IsNullOrWhiteSpace(current?.Notes) ? "—" : current!.Notes)
-                    </MudText>
-                </MudPaper>
-                <MudPaper Outlined="true" Class="pa-3 mb-3">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @_session.ViewerCodenames.Count Zuschauer
-                    </MudText>
-                    @if (_session.ViewerCodenames.Count > 0)
-                    {
-                        <MudText Typo="Typo.body2">@string.Join(", ", _session.ViewerCodenames)</MudText>
-                    }
-                </MudPaper>
-                @* typing in the picker must not page the slides *@
+                @* keys stay here *@
                 <div @onkeydown:stopPropagation="true">
-                    <MudPaper Outlined="true" Class="pa-3">
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Zu dieser Vorführung eingeladen</MudText>
-                        @if (_session.InvitedIds.Count == 0)
-                        {
-                            <MudText Typo="Typo.body2">Niemand</MudText>
-                        }
-                        else
-                        {
-                            <div class="d-flex flex-wrap gap-1 my-1">
-                                @foreach (var invited in _session.InvitedIds)
-                                {
-                                    var agentId = invited;
-                                    <MudChip T="string" Size="Size.Small" OnClose="@(() => Uninvite(agentId))">@AgentName(agentId)</MudChip>
-                                }
-                            </div>
-                        }
-                        <MudSelect T="string" Label="Agenten einladen" MultiSelection="true" Variant="Variant.Outlined" Dense="true"
-                                   Class="mt-2" SelectedValues="_toInvite" SelectedValuesChanged="@(v => _toInvite = v.ToList())"
-                                   MultiSelectionTextFunc="@(ids => $"{ids.Count} ausgewählt")"
-                                   HelperText="Sie sehen nur diese Vorführung, nicht die Präsentation selbst.">
-                            @foreach (var a in Invitable)
-                            {
-                                <MudSelectItem T="string" Value="@a.Id">@a.Codename (@DivisionRules.RankName(a))</MudSelectItem>
-                            }
-                        </MudSelect>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="mt-2"
-                                   StartIcon="@Icons.Material.Filled.PersonAdd" Disabled="@(_busy || _toInvite.Count == 0)"
-                                   OnClick="InviteAsync">Einladen</MudButton>
-                    </MudPaper>
+                    <ChoiceChips Label="Wer blättert?" Choices="Modes" Value="@_session.Mode.ToString()" ValueChanged="v => SetModeAsync(Enum.Parse<PresentationFollowMode>(v))" />
                 </div>
-            </MudItem>
-        </MudGrid>
-    </div>
-}
-else if (_role == LiveRole.Viewer && _session is not null)
-{
-    var shownIndex = Following ? _session.SlideIndex : _localIndex;
-    <div class="praesentation-live" tabindex="0" @ref="_keys" @onkeydown="OnKey">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 flex-wrap">
-            <MudChip T="string" Color="Color.Error" Size="Size.Small" Icon="@Icons.Material.Filled.FiberManualRecord">LIVE</MudChip>
-            <MudText Typo="Typo.h6">@_view.Presentation.Title</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @_session.PresenterCodename präsentiert ·
-                @(_session.Mode == PresentationFollowMode.Strict ? "Der Vortragende blättert für alle." : "Du darfst frei blättern.")
-            </MudText>
-            <MudSpacer />
-            @if (_user.IsLeadership())
-            {
-                <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="EndAsync">Vorführung beenden</MudButton>
-            }
-        </MudStack>
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="noose-nur-handy mb-3"
-                  Icon="@Icons.Material.Filled.ScreenRotation">Quer gehalten werden die Folien größer.</MudAlert>
-        <div class="praesentation-buehne" @ref="_stage">
-            <SlideView Slide="SlideAt(shownIndex)" Number="@(shownIndex + 1)" />
-        </div>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="my-2">
-            @if (_session.Mode == PresentationFollowMode.Free)
-            {
-                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Disabled="@(shownIndex == 0)" OnClick="@(() => Browse(shownIndex - 1))" />
-            }
-            <MudText Typo="Typo.body2">@(shownIndex + 1) / @_view.Slides.Count</MudText>
-            @if (_session.Mode == PresentationFollowMode.Free)
-            {
-                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Disabled="@(shownIndex >= _view.Slides.Count - 1)"
-                               OnClick="@(() => Browse(shownIndex + 1))" />
-                @if (!Following)
+                @if (_session.ViewerCodenames.Count > 0)
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.Replay" OnClick="@(() => _following = true)">
-                        Zurück zum Vortrag (Folie @(_session.SlideIndex + 1))
-                    </MudButton>
+                    <p class="muted">Dabei: @WhenWords.Names(_session.ViewerCodenames, 6, figures: true)</p>
+                }
+                @if (_session.InvitedIds.Count > 0)
+                {
+                    <p class="muted">Eingeladen: @WhenWords.Names(_session.InvitedIds.Select(AgentName).ToList(), 6, figures: true)</p>
                 }
             }
-            <MudTooltip Text="Vollbild (F)">
-                <MudIconButton Icon="@Icons.Material.Filled.Fullscreen" OnClick="FullscreenAsync" />
-            </MudTooltip>
-        </MudStack>
+            else
+            {
+                <p class="lead">@(free ? "Du darfst selbst blättern." : $"{_session.PresenterCodename} blättert für alle.")</p>
+                @if (free)
+                {
+                    <div class="taten">
+                        @if (!Following)
+                        {
+                            <button class="knopf" type="button" @onclick="() => _following = true">Zurück zum Vortrag, Folie @(_session.SlideIndex + 1)</button>
+                        }
+                        <button class="@(Following ? "knopf" : "leise")" type="button" title="Pfeil rechts, Bild ab oder Leertaste" disabled="@(next is null)" @onclick="() => Browse(shown + 1)">Weiter</button>
+                        <button class="leise" type="button" title="Pfeil links oder Bild auf" disabled="@(shown == 0)" @onclick="() => Browse(shown - 1)">Zurück</button>
+                    </div>
+                }
+            }
+            <p class="weiter">
+                <button class="leise" type="button" title="Taste F" @onclick="FullscreenAsync">Vollbild</button>
+                @if (presents)
+                {
+                    <button class="leise" type="button" disabled="@_busy" @onclick="InviteAsync">Agenten einladen</button>
+                    <button class="leise" type="button" @onclick="EndAsync">Beenden</button>
+                }
+                else if (_user.IsLeadership())
+                {
+                    <button class="leise" type="button" @onclick="EndAsync">Vorführung beenden</button>
+                }
+            </p>
+            <p class="muted nur-handy">Quer gehalten werden die Folien größer.</p>
+        </section>
+        <section class="vorn-folie" aria-label="Folie">
+            <div class="praesentation-buehne" @ref="_stage">
+                <SlideView Slide="current" Number="@(shown + 1)" Total="_view.Slides.Count" Chapter="SlideLook.Chapter(_view.Slides, shown)" Living="true" />
+            </div>
+        </section>
     </div>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.CoPresent" Title="@_view.Presentation.Title"
-                BackHref="@($"/praesentationen/{Id}")" BackText="Zur Ansicht" />
-    @if (_ended)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">Die Vorführung ist beendet.</MudAlert>
-    }
-    @if (_view.MayManage)
-    {
-        <MudPaper Class="pa-4" Elevation="1">
-            <MudText Typo="Typo.body1" Class="mb-2">
-                Wer die Präsentation sehen darf, bekommt einen Hinweis und kann zuschauen. Du blätterst für alle;
-                während der Vorführung kannst du das freie Blättern erlauben.
-            </MudText>
-            <MudSelect T="string" Label="Zusätzlich einladen (optional)" MultiSelection="true" Variant="Variant.Outlined"
-                       Class="mb-3" Style="max-width:520px;" SelectedValues="_toInvite" SelectedValuesChanged="@(v => _toInvite = v.ToList())"
-                       MultiSelectionTextFunc="@(ids => $"{ids.Count} eingeladen")" Adornment="Adornment.Start"
-                       AdornmentIcon="@Icons.Material.Filled.PersonAdd"
-                       HelperText="Eingeladene sehen nur diese Vorführung, nicht die Präsentation selbst; die Einladung endet mit ihr.">
-                @foreach (var a in Invitable)
-                {
-                    <MudSelectItem T="string" Value="@a.Id">@a.Codename (@DivisionRules.RankName(a))</MudSelectItem>
-                }
-            </MudSelect>
-            <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.PlayArrow"
-                       Disabled="_busy" OnClick="StartAsync">Vorführung starten</MudButton>
-        </MudPaper>
-    }
-    else if (!_ended)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-            Diese Präsentation wird gerade nicht vorgeführt. Bleib auf der Seite: Sobald sie startet, bist du dabei.
-        </MudAlert>
-    }
+    <SectionPage Key="live" Name="Vorführung" Heading="@(_ended ? "Die Vorführung ist beendet." : _view.MayManage ? "Bereit zum Vorführen?" : "Gleich geht es los?")" Scene="@Cover">
+        @if (_view.MayManage)
+        {
+            <p class="lead">Wer „@_view.Presentation.Title“ sehen darf, bekommt einen Hinweis und kann zuschauen. Du blätterst für alle.</p>
+            @if (_toInvite.Count > 0)
+            {
+                <p>Zusätzlich eingeladen: @WhenWords.Names(_toInvite.Select(AgentName).ToList(), 6, figures: true)</p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_busy" @onclick="StartAsync">@(_ended ? "Noch einmal vorführen" : "Vorführung starten")</button>
+                <button class="leise" type="button" disabled="@_busy" @onclick="InviteAsync">Weitere einladen</button>
+            </div>
+        }
+        else if (!_ended)
+        {
+            <p class="lead">„@_view.Presentation.Title“ wird gerade nicht vorgeführt. Bleib auf der Seite: Sobald es losgeht, bist du dabei.</p>
+        }
+        else
+        {
+            <p class="weiter"><a href="@PresentationRules.AddressOf(Id)">Folien noch einmal ansehen</a></p>
+        }
+    </SectionPage>
 }
 
 @code {
@@ -252,16 +176,22 @@ else
     private List<Agent> _agents = [];
     private List<string> _toInvite = [];
 
-    /// <summary>The ⋮ menu's mark for the follow mode in force (phone only; the toggle group shows it from 600px up).</summary>
-    private string ModeIcon(PresentationFollowMode mode)
-        => _session?.Mode == mode ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked;
+    private static readonly IReadOnlyList<(string Key, string Label)> Modes =
+        [(nameof(PresentationFollowMode.Strict), "Alle folgen mir"), (nameof(PresentationFollowMode.Free), "Frei blättern")];
+
+    // invitees: session only
+    private IReadOnlyList<SectionLink> Links => _view is null || LiveOnly
+        ? [new(OrgSections.List, "Alle Präsentationen", string.Empty, string.Empty, PresentationRules.Address)]
+        : [new(OrgSections.List, "Zur Präsentation", string.Empty, string.Empty, PresentationRules.AddressOf(Id))];
+
+    private Scene Cover => _view is { Slides: [var first, ..] } view
+        ? DutyScenes.Cover(PresentationRules.CoverOf(first), view.Presentation.Title, null, PresentationRules.AddressOf(Id))
+        : Scenes.Figure("frage");
 
     private bool Following => _session is null || _session.Mode == PresentationFollowMode.Strict || _following;
 
     /// <summary>Watching only by the presenter's invitation: the session is all this page may show.</summary>
     private bool LiveOnly => _view?.LiveInviteOnly == true;
-
-    private IEnumerable<Agent> Invitable => _agents.Where(a => a.Id != _me && _session?.InvitedIds.Contains(a.Id) != true);
 
     private string AgentName(string id) => _agents.FirstOrDefault(a => a.Id == id)?.Codename ?? "nicht mehr auswählbar";
 
@@ -314,6 +244,7 @@ else
     }
 
     private bool _focused;
+    private bool _here;
 
     /// <summary>Takes the presenter's or a viewer's seat in a running session; no seat when nothing runs.</summary>
     private async Task AttachAsync()
@@ -449,13 +380,29 @@ else
 
     private async Task InviteAsync()
     {
+        var before = _session is { } session ? session.InvitedIds.ToList() : _toInvite;
+        var agents = _agents.Where(a => a.Id != _me).Select(a => (a.Id, $"{a.Codename} ({DivisionRules.RankName(a)})"))
+            .Concat(before.Where(id => _agents.All(a => a.Id != id)).Select(id => (id, AgentName(id)))).ToList();
+        if (await LiveInviteSheet.ShowAsync(DialogService, agents, before) is not { } chosen)
+        {
+            return;
+        }
+        if (_session is null)
+        {
+            _toInvite = chosen.ToList();
+            return;
+        }
         _busy = true;
         try
         {
-            var added = await Live.InviteAsync(Id, _toInvite, _user);
-            _toInvite = [];
+            foreach (var gone in before.Where(id => !chosen.Contains(id)))
+            {
+                Live.Uninvite(Id, gone, _user);
+            }
+            var fresh = chosen.Where(id => !before.Contains(id)).ToList();
+            var added = fresh.Count == 0 ? 0 : await Live.InviteAsync(Id, fresh, _user);
             _session = Registry.Get(Id) ?? _session;
-            Snackbar.Add(added == 0 ? "Niemand neu eingeladen." : $"{added} eingeladen.", added == 0 ? Severity.Info : Severity.Success);
+            Snackbar.Add(added == 0 ? "Einladungen gespeichert." : $"{added} eingeladen.", Severity.Success);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
@@ -464,19 +411,6 @@ else
         finally
         {
             _busy = false;
-        }
-    }
-
-    private void Uninvite(string agentId)
-    {
-        try
-        {
-            Live.Uninvite(Id, agentId, _user);
-            _session = Registry.Get(Id) ?? _session;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 
@@ -495,7 +429,8 @@ else
 
     private async Task OnKey(KeyboardEventArgs e)
     {
-        var forward = e.Key is "ArrowRight" or "PageDown" or " ";
+        // space presses button
+        var forward = e.Key is "ArrowRight" or "PageDown" || (e.Key == " " && _here);
         var back = e.Key is "ArrowLeft" or "PageUp";
         if (e.Key is "f" or "F")
         {

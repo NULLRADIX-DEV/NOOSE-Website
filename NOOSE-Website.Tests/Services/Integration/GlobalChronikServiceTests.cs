@@ -321,7 +321,7 @@ public sealed class GlobalChronikServiceTests
 
         Assert.Equal("Ballas", e.Name);
         Assert.Equal(TimelineCategory.Membership, e.Category);
-        Assert.Equal("Marco · Soldat", e.Detail);
+        Assert.Equal("Marco, Soldat", e.Detail);
     }
 
     [Fact]

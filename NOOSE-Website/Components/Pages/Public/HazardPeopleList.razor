@@ -13,67 +13,11 @@
 @* the rows are published wanted notices, so the wanted module gates them as well as the hazard lists do *@
 <PublicModuleGate Module="@PublicModules.HazardLists" Title="Gefahrenlisten">
 <PublicModuleGate Module="@PublicModules.Wanted" Title="Gefahrenlisten">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <div>
-            <MudText Typo="Typo.h4">Gefährlichste gesuchte Personen</MudText>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary">
-                Die @HazardRanking.Limit am höchsten eingeschätzten laufenden Ausschreibungen. Vorsicht ist
-                geboten — Beobachtungen und Ergreifungen bitte der nächsten Dienststelle melden.
-            </MudText>
-        </div>
-
-        <MudStack Row="true" Spacing="1">
-            <MudChip T="string" Href="/gefahr/fraktionen" Variant="Variant.Outlined" Color="Color.Primary"
-                     Size="Size.Small">Organisationen</MudChip>
-            <MudChip T="string" Href="/gefahr/personen" Variant="Variant.Filled" Color="Color.Primary"
-                     Size="Size.Small">Personen</MudChip>
-        </MudStack>
-
-        <MudDivider />
-
-        @if (_rows.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Derzeit ist keine Ausschreibung mit einer Gefahrenstufe veröffentlicht.
-            </MudAlert>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Hover="true" Striped="true">
-                <thead>
-                    <tr>
-                        <th style="width:4rem;">#</th>
-                        <th>Person</th>
-                        <th>Gefahrenstufe</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (var i = 0; i < _rows.Count; i++)
-                    {
-                        var card = _rows[i];
-                        <tr>
-                            <td>@(i + 1)</td>
-                            <td>
-                                <MudLink Href="@($"/gesucht/{card.CaseNumber}")">@card.DisplayName</MudLink>
-                            </td>
-                            <td>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                                    @HazardLevelLogic.Name(card.HazardLevel)
-                                </MudChip>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        }
-
-        <div>
-            <MudButton Href="/gesucht" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.PersonSearch">Alle Ausschreibungen</MudButton>
-        </div>
-    </MudStack>
-</MudPaper>
+<SectionPage Key="gefahr-personen" Name="Gefährliche Personen" Heading="Wer ist besonders gefährlich?" Scene="@(_rows.Count > 0 ? PublicScenes.Hazard(_rows[0].HazardLevel, 1) : Scenes.Figure("maske"))"
+             Lead="@($"Die {HazardRanking.Limit} am höchsten eingeschätzten laufenden Fahndungen. Vorsicht ist geboten.")">
+    <EntryList Items="Rows" Empty="Derzeit ist keine Ausschreibung mit einer Gefahrenstufe veröffentlicht." />
+    <p class="weiter"><a href="/gesucht">Alle Fahndungen</a></p>
+</SectionPage>
 </PublicModuleGate>
 </PublicModuleGate>
 
@@ -81,6 +25,12 @@
     // no own read path: the board already carries the hazard level, behind the same suppression belt. A second query
     // would have to repeat that belt — exactly the trap the wanted phase measured
     private List<PublicWantedCard> _rows = [];
+
+    private IReadOnlyList<EntryView> Rows => _rows
+        .Select((card, i) => new EntryView($"{i + 1}. {card.DisplayName}", HazardLevelLogic.Name(card.HazardLevel), PublicRows.Hints(card.Hints),
+            Href: $"/gesucht/{card.CaseNumber}", Scene: PublicScenes.Hazard(card.HazardLevel, i + 1)))
+        .ToList();
+
     private bool _loaded;
 
     protected override async Task OnParametersSetAsync()

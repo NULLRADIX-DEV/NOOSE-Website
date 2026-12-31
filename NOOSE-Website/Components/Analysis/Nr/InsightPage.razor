@@ -1,0 +1,140 @@
+@implements IDisposable
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+
+@{
+    var topic = View.Topic(Topic);
+    var page = Math.Clamp(_page, 0, topic.Pages - 1);
+}
+
+<section class="kapitel seite auswertung" id="kapitel-auswertung" data-k="0" data-szene="@topic.SceneOf(page).ToAttribute()"
+         data-vorschau="@topic.Preview?.ToAttribute()">
+    @if (topic.Stock is not null)
+    {
+        <span hidden data-bestand="@topic.Stock"></span>
+    }
+    <h1 class="anker mittel">@View.Question</h1>
+    <p class="kern">@topic.Sentence</p>
+    @if (View.Topics.Count > 1)
+    {
+        <div class="sichten" role="tablist" aria-label="Themen" @onkeydown="StepAsync">
+            @foreach (var choice in View.Topics)
+            {
+                <button type="button" role="tab" id="@($"thema-{choice.Key}")" aria-controls="thema" aria-selected="@(choice == topic ? "true" : "false")"
+                        tabindex="@(choice == topic ? 0 : -1)" @key="choice.Key" @ref="_tabs[choice.Key]" @onclick="() => ChooseAsync(choice.Key)">
+                    <span data-name="@choice.Name">@choice.Name</span>
+                </button>
+            }
+        </div>
+    }
+    <div id="thema" role="@(View.Topics.Count > 1 ? "tabpanel" : null)" aria-labelledby="@(View.Topics.Count > 1 ? $"thema-{topic.Key}" : null)">
+        @if (topic.Rows.Count > 0)
+        {
+            <ul class="eintraege knapp zahlen @(topic.Wide ? "breit" : null)" @key="@($"{topic.Key}:{page}")">
+                @foreach (var (index, row) in topic.RowsOf(page))
+                {
+                    <Entry @key="index" Item="@(new EntryView(row.Name, Href: row.Href, Scene: row.Scene ?? topic.SceneOf(page)))" Index="index" Preview="row.Preview"
+                           Still="@(row.Href is null && !OnPick.HasDelegate)" OnPick="() => OnPick.InvokeAsync(index)"
+                           Body="@Line(row)" Tools="@(Tools?.Invoke(index))" />
+                }
+            </ul>
+        }
+        @if (topic.Note is not null)
+        {
+            <p class="muted">@topic.Note</p>
+        }
+    </div>
+    <div class="taten">
+        @Actions
+        @if (topic.All is { } all && ListAddress is not null)
+        {
+            <a class="leise ganz" href="@ListAddress">@all.Way</a>
+        }
+        @if (topic.Way is { } way)
+        {
+            <a class="leise ganz" href="@way.Href">@way.Label</a>
+        }
+        @if (topic.Pages > 1)
+        {
+            <div class="blaettern" role="group" aria-label="Zeilen">
+                <button type="button" class="leise" disabled="@(page == 0)" @onclick="() => _page = page - 1">Zurück</button>
+                <button type="button" class="leise" disabled="@(page == topic.Pages - 1)" @onclick="() => _page = page + 1">@Following(topic, page)</button>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public InsightView View { get; set; } = default!;
+
+    /// <summary>Key of the open topic; unknown ones open the first.</summary>
+    [Parameter] public string? Topic { get; set; }
+
+    [Parameter] public EventCallback<string> TopicChanged { get; set; }
+
+    /// <summary>Address of the whole list, for topics that have one.</summary>
+    [Parameter] public string? ListAddress { get; set; }
+
+    /// <summary>What can be done on this page, the main button first.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>A menu beside the line of that place.</summary>
+    [Parameter] public RenderFragment<int>? Tools { get; set; }
+
+    /// <summary>Click on a line that leads nowhere.</summary>
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _tabs = new(StringComparer.Ordinal);
+    private IDisposable? _column;
+    private InsightView? _seen;
+    private int _page;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_seen, View))
+        {
+            (_seen, _page) = (View, 0);
+        }
+    }
+
+    private Task ChooseAsync(string key)
+    {
+        _page = 0;
+        return TopicChanged.InvokeAsync(key);
+    }
+
+    private async Task StepAsync(KeyboardEventArgs args)
+    {
+        var by = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (by == 0)
+        {
+            return;
+        }
+        var at = View.Topics.ToList().IndexOf(View.Topic(Topic));
+        var next = View.Topics[(at + by + View.Topics.Count) % View.Topics.Count].Key;
+        await ChooseAsync(next);
+        if (_tabs.TryGetValue(next, out var tab))
+        {
+            await tab.FocusAsync();
+        }
+    }
+
+    private static string Following(InsightTopic topic, int page)
+    {
+        var left = topic.Rows.Count - (page + 1) * Insight.PageSize;
+        return left > 0 ? $"Weitere {Math.Min(Insight.PageSize, left)}" : "Weitere";
+    }
+
+    private static RenderFragment Line(InsightRow row) => __builder =>
+    {
+        <span class="d @(row.Urgent ? "alarm" : null)">@row.Figure</span>
+        <span class="t">@row.Name</span>
+        <span class="m">@row.End</span>
+    };
+
+    public void Dispose() => _column?.Dispose();
+}

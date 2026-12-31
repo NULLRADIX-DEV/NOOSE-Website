@@ -1,25 +1,50 @@
 @page "/tests"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Duty.Nr
+@inject IAgentTestService AgentTests
 
 <PageTitle>Interne Tests · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Quiz"
-            Title="Interne Tests"
-            Subtitle="Zugewiesene Tests ablegen; die Administration Division und die Führung vergeben und korrigieren sie." />
+@if (_user is null)
+{
+    <ListLoading />
+}
+else
+{
+    var page = TestPages.Known(Tab, _user);
+    var pages = TestPages.Pages(page, _user, _counts);
 
-@* the Administration Division sections neither render nor register for anyone else *@
-<RecordSectionRail>
-    <RecordSection Slug="meine" Label="Meine Tests" Icon="@Icons.Material.Filled.Assignment">
-        <MyAgentTestsPanel />
-    </RecordSection>
+    switch (page)
+    {
+        case TestPages.Grading:
+            <TestDeskPage Pages="pages" User="_user" WaitingChanged="Count" />
+            break;
+        case TestPages.Catalog:
+            <TestCatalogPage Pages="pages" User="_user" />
+            break;
+        default:
+            <OwnTestsPage Pages="pages" User="_user" />
+            break;
+    }
+}
 
-    <AuthorizeView Policy="@Policies.Staffing" Context="hrbSections">
-        <RecordSection Group="Administration Division und Führung" Slug="korrektur" Label="Zuweisungen & Korrektur"
-                       Icon="@Icons.Material.Filled.FactCheck">
-            <AgentTestOverviewPanel />
-        </RecordSection>
-        <RecordSection Group="Administration Division und Führung" Slug="katalog" Label="Katalog" Icon="@Icons.Material.Filled.LibraryBooks">
-            <TestsPanel Internal="true" />
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal? _user;
+    private IReadOnlyDictionary<string, int>? _counts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateTask).User;
+        if (TestPages.Offered(TestPages.Grading, user) && TestPages.Known(Tab, user) != TestPages.Grading)
+        {
+            Count((await AgentTests.GetOverviewAsync(AgentTestFilter.ZuKorrigieren, user)).Count);
+        }
+        _user = user;
+    }
+
+    private void Count(int waiting) => _counts = new Dictionary<string, int>(StringComparer.Ordinal) { [TestPages.Grading] = waiting };
+}

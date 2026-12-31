@@ -1,66 +1,47 @@
 @* Create or edit one decoration of the catalog. *@
 
-@* long form: full screen on phones (noose-dialog-lang) *@
-<MudDialog Class="noose-dialog-lang">
-    <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
-                <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
-                    <DecorationPlaque Name="@(string.IsNullOrWhiteSpace(_input.Name) ? "Vorschau" : _input.Name)"
-                                      Symbol="@_input.Symbol" Tier="@_input.Tier" Large="true" />
-                    <MudTextField @bind-Value="_input.Name" Label="Name" Variant="Variant.Outlined" Immediate="true"
-                                  Required="true" RequiredError="Bitte einen Namen angeben" MaxLength="80" AutoFocus="true" />
-                </MudStack>
-                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudSelect T="string" @bind-Value="_input.Symbol" Label="Symbol" Variant="Variant.Outlined"
-                               Style="min-width:200px;" AnchorOrigin="Origin.BottomCenter">
-                        @foreach (var s in DecorationSymbols.All)
-                        {
-                            <MudSelectItem T="string" Value="@s.Key">
-                                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                    <MudIcon Icon="@s.Icon" Size="Size.Small" />
-                                    <span>@s.Label</span>
-                                </MudStack>
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudSelect T="DecorationTier" @bind-Value="_input.Tier" Label="Stufe" Variant="Variant.Outlined"
-                               Style="min-width:180px;">
-                        @foreach (var t in DecorationTierDisplay.All)
-                        {
-                            <MudSelectItem T="DecorationTier" Value="@t">@DecorationTierDisplay.Name(t)</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
-                <MudTextField @bind-Value="_input.Description" Label="Beschreibung" Variant="Variant.Outlined" Lines="2"
-                              MaxLength="500" HelperText="Wofür es verliehen wird; erscheint bei der Auswahl." />
-                <TextDraft DraftKey='@DraftKeys.In(DraftScopeFor(Existing?.Id), "standardtext")' OnRestore="@(t => _input.DefaultCitation = t)">
-                    <MudTextField @bind-Value="_input.DefaultCitation" Label="Standardtext" Variant="Variant.Outlined" Lines="4"
-                                  Immediate="true" MaxLength="@DecorationRules.MaxCitationLength"
-                                  HelperText="Vorschlag für den Verleihungstext; {{Name}} wird zum Codenamen des Geehrten." />
-                </TextDraft>
-                <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
-                    <MudSwitch T="bool" @bind-Value="_input.IsActive" Color="Color.Primary" Label="Verleihbar" />
-                    <MudNumericField @bind-Value="_input.Order" Label="Reihenfolge" Variant="Variant.Outlined"
-                                     Min="0" Max="9999" Style="max-width:160px;" />
-                </MudStack>
-            </MudStack>
-        </MudForm>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@(Existing is null ? "Neues Ehrenzeichen" : "Ehrenzeichen bearbeiten")" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)" Class="noose-dialog-lang">
+    <DecorationPlaque Name="@(string.IsNullOrWhiteSpace(_input.Name) ? "Vorschau" : _input.Name)" Symbol="@_input.Symbol" Tier="@_input.Tier" Large="true" />
+    <label class="zeig" for="o-name">Name</label>
+    <input class="feld" id="o-name" autocomplete="off" maxlength="80" @bind="_input.Name" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Bitte einen Namen angeben.</p>
+    }
+    <label class="zeig" for="o-symbol">Symbol</label>
+    <select class="feld" id="o-symbol" @bind="_input.Symbol">
+        @foreach (var symbol in DecorationSymbols.All)
+        {
+            <option value="@symbol.Key">@symbol.Label</option>
+        }
+    </select>
+    <ChoiceChips Label="Stufe" Choices="Tiers" Value="@_input.Tier.ToString()" ValueChanged="v => _input.Tier = Enum.Parse<DecorationTier>(v)" />
+    <label class="zeig" for="o-wofuer">Wofür gibt es das?</label>
+    <textarea class="feld" id="o-wofuer" rows="2" maxlength="500" @bind="_input.Description" @bind:event="oninput"></textarea>
+    <TextDraft DraftKey='@DraftKeys.In(DraftScopeFor(Existing?.Id), "standardtext")' OnRestore="@(t => _input.DefaultCitation = t)">
+        <MudTextField @bind-Value="_input.DefaultCitation" Label="Text auf der Urkunde" Variant="Variant.Outlined" Lines="4"
+                      Immediate="true" MaxLength="@DecorationRules.MaxCitationLength"
+                      HelperText="Ein Vorschlag, {{Name}} wird zum Codenamen des Geehrten." />
+    </TextDraft>
+    <SwitchRow Label="Verleihbar" @bind-Value="_input.IsActive" />
+    <label class="zeig" for="o-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
+    <NumberInput Id="o-ordnung" @bind-Value="_input.Order" Min="0" Max="9999" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Tiers = DecorationTierDisplay.All.Select(t => (t.ToString(), DecorationTierDisplay.Name(t))).ToList();
 
     [Parameter] public DecorationView? Existing { get; set; }
     [Parameter] public int Order { get; set; }
 
-    private MudForm _form = default!;
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<DecorationInput, Task<bool>> Run { get; set; } = default!;
+
     private DecorationInput _input = new();
+    private string _start = string.Empty;
+    private bool _error;
+
+    private string Shape() => System.Text.Json.JsonSerializer.Serialize(_input);
 
     protected override void OnInitialized()
     {
@@ -77,34 +58,24 @@
                 IsActive = Existing.IsActive,
                 Order = Existing.Order,
             };
+        _start = Shape();
     }
 
-    private async Task Save()
+    private async Task<bool> SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-        MudDialog.Close(DialogResult.Ok(_input));
+        _error = string.IsNullOrWhiteSpace(_input.Name);
+        return !_error && await Run(_input);
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Draft scope of one catalog form.</summary>
     public static string DraftScopeFor(string? id) => id is null ? "ehrenzeichen:neu" : $"ehrenzeichen:{id}";
 
-    /// <summary>Shows the dialog; null on cancel. The caller drops <see cref="DraftScopeFor"/> once stored.</summary>
-    public static async Task<DecorationInput?> ShowAsync(IDialogService dialog, DecorationView? existing, int order = 0)
-    {
-        var parameters = new DialogParameters<DecorationDialog>
+    /// <summary>Shows the sheet; the caller drops <see cref="DraftScopeFor"/> once stored.</summary>
+    public static Task ShowAsync(IDialogService dialog, DecorationView? existing, Func<DecorationInput, Task<bool>> run, int order = 0)
+        => dialog.ShowAsync<DecorationDialog>(null, new DialogParameters<DecorationDialog>
         {
             { x => x.Existing, existing },
+            { x => x.Run, run },
             { x => x.Order, order },
-        };
-        var reference = await dialog.ShowAsync<DecorationDialog>(existing is null ? "Neues Ehrenzeichen" : "Ehrenzeichen bearbeiten",
-            parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: DecorationInput input } ? input : null;
-    }
+        }, FormSheet.Options);
 }

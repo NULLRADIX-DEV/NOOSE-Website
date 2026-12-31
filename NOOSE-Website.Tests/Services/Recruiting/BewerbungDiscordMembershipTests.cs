@@ -70,7 +70,7 @@ public sealed class BewerbungDiscordMembershipTests
             () => rig.Service.SubmitAsync(Model(), null, null, null, Applicant()));
 
         Assert.Equal("Bewerbungen nehmen wir nur von Mitgliedern unseres Discord-Servers an. "
-            + $"Tritt ihm bei und sende die Bewerbung dann erneut ab: {Invite}", ex.Message);
+            + $"Treten Sie ihm bei und senden Sie die Bewerbung dann erneut ab: {Invite}", ex.Message);
         Assert.Equal(0, await CountAsync(ctx));
     }
 

@@ -107,7 +107,11 @@ public record TipDetail(
     string? DuplicateGroupId,
     TipKind Kind,
     TipHandover? Handover,
-    string? HandoverLocation);
+    string? HandoverLocation)
+{
+    /// <summary>Only set together with the name.</summary>
+    public string? AnonymityResolvedById { get; init; }
+}
 
 /// <summary>One tip of a citizen tied to a person file, as that file's tipster section shows it.</summary>
 /// <remarks>

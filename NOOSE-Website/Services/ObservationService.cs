@@ -138,6 +138,7 @@ public class ObservationService(
             PersonId = personId,
             Start = input.Start,
             End = input.End,
+            EndHasTime = input.End is null ? null : input.EndHasTime,
             Location = input.Location.TrimToNull(),
             Sighting = input.Sighting.TrimToNull(),
             Result = input.Result.TrimToNull(),
@@ -172,6 +173,7 @@ public class ObservationService(
         var oldText = MentionNotify.Scope(obs.Sighting, obs.Result);
         obs.Start = input.Start;
         obs.End = input.End;
+        obs.EndHasTime = input.End is null ? null : input.EndHasTime;
         obs.Location = input.Location.TrimToNull();
         obs.Sighting = input.Sighting.TrimToNull();
         obs.Result = input.Result.TrimToNull();

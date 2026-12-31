@@ -11,6 +11,11 @@ public interface ITimelineService
         string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);
 
+    /// <summary>The newest timeline events up to a count, without reading every source whole.</summary>
+    Task<IReadOnlyList<TimelineEntry>> GetNewestAsync(
+        string entityType, string entityId, ClaimsPrincipal viewer, int count,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Visible events by others since sinceUtc, newest first; no details or photos.</summary>
     Task<IReadOnlyList<TimelineEntry>> GetNewSinceAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, DateTime sinceUtc,

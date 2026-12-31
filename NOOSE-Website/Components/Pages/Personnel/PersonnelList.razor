@@ -1,325 +1,80 @@
 @page "/personal"
-@using NOOSE_Website.Models.Personnel
+@using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Models.Navigation
-@using NOOSE_Website.Components.Pages.OrgChart
-@using NOOSE_Website.Components.Pages.Gamification
 @inject IAgentManagementService AgentService
 @inject IInactivityRadarService RadarService
-@inject NavigationManager Nav
 @inject INavPreferencesService NavPrefs
 
 <PageTitle>Personal · FIB</PageTitle>
 
-@* no help button: the page never had one *@
-<PageHeader Icon="@Icons.Material.Filled.Badge" Title="Personal" ShowHelp="false"
-            Subtitle="Personalakten aller FIB-Agenten, der Aufbau der Behörde und die Bestenliste." />
-
-@* the agent list keeps its own tabs; they never touch the URL, so they cannot collide with the rail's ?tab= *@
-<RecordSectionRail>
-<RecordSection Slug="agenten" Label="Agenten" Icon="@Icons.Material.Filled.Badge">
-@if (_load)
+@if (_user is null || _agents is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <ListLoading />
 }
 else
 {
-    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="false"
-             @bind-ActivePanelIndex="_tab" Class="mb-3 noose-reiter-handy">
-        <MudTabPanel Icon="@Icons.Material.Filled.Badge" IconColor="Color.Primary"
-                     Text="@($"FIB ({CountInternal})")" />
-        <MudTabPanel Icon="@Icons.Material.Filled.Handshake" IconColor="Color.Info"
-                     Text="@($"Partner ({CountPartner})")" />
-        @if (_isLeadership)
-        {
-            <MudTabPanel Icon="@Icons.Material.Filled.HourglassBottom" IconColor="Color.Warning"
-                         Text="@($"Inaktiv ({_radar?.Rows.Count ?? 0})")" />
-        }
-        @if (_mayPersonnelRead)
-        {
-            <MudTabPanel Icon="@Icons.Material.Filled.PersonOff" IconColor="Color.Error"
-                         Text="@($"Gekündigt ({CountTerminated})")" />
-        }
-    </MudTabs>
+    var page = StaffPages.Known(Tab, _user);
+    var pages = StaffPages.Pages(page, _user, _counts);
 
-    @if (_tab == TabInactive)
+    switch (page)
     {
-        @if (_radar is null)
-        {
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Das Radar konnte nicht geladen werden.</MudAlert>
-        }
-        else
-        {
-            <InactivityRadarPanel Radar="_radar" Changed="ReloadAsync" />
-        }
-    }
-    else
-    {
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-3 noose-filterleiste" Wrap="Wrap.Wrap">
-            <MudTextField @bind-Value="_search" Placeholder="Suchen (Codename, Dienstnummer)…" Immediate="true"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1 noose-filter-feld" Style="min-width:220px;" />
-            @if (_tab == TabPartner)
+        case StaffPages.Partners:
+            <PartnerAccountList Pages="pages" Agents="_agents" RealNames="_realNames" />
+            break;
+        case StaffPages.Inactive when !string.IsNullOrEmpty(EntryId):
+            <SilentAgentPage @key="EntryId" Pages="pages" Radar="_radar" Loaded="_radarLoaded" AgentId="@EntryId" User="_user" Changed="LoadAsync" />
+            break;
+        case StaffPages.Inactive:
+            <SilentAgentList Pages="pages" Radar="_radar" Loaded="_radarLoaded" />
+            break;
+        case StaffPages.Dismissed:
+            <DismissedAgentList Pages="pages" Agents="_agents" RealNames="_realNames" />
+            break;
+        case StaffPages.Chart:
+            <OrgChartPage Pages="pages" User="_user" />
+            break;
+        case StaffPages.Ranking:
+            <RankingPage Pages="pages" User="_user" />
+            break;
+        default:
+            if (_asList)
             {
-                @* below 600px the two selects fold behind this button; from 600px up it is gone and they stand as before *@
-                <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
-                           Class="noose-nur-handy" OnClick="@(() => _filtersOpen = !_filtersOpen)"
-                           aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@ActiveFilters)</MudButton>
-                <MudSelect T="PartnerAgency?" Value="_agencyFilter" ValueChanged="@(v => _agencyFilter = v)"
-                           Label="Behörde" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                           Class="@FilterClass" Style="min-width:160px;">
-                    <MudSelectItem T="PartnerAgency?" Value="@((PartnerAgency?)null)">Alle Behörden</MudSelectItem>
-                    @foreach (var ag in PartnerAgencyDisplay.All)
-                    {
-                        <MudSelectItem T="PartnerAgency?" Value="@ag">@PartnerAgencyDisplay.Name(ag)</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudSelect T="string" Value="_unitFilter" ValueChanged="@(v => _unitFilter = v)"
-                           Label="Einheit" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                           Class="@FilterClass" Style="min-width:180px;">
-                    <MudSelectItem T="string" Value="@((string?)null)">Alle Einheiten</MudSelectItem>
-                    @foreach (var unit in _agents.Where(a => a.PartnerAgency != null && a.PartnerUnitId != null
-                                                             && (_agencyFilter is null || a.PartnerAgency == _agencyFilter))
-                                                 .Select(a => (a.PartnerUnitId!, PartnerUnitDisplay.OfAccount(a.PartnerAgency, a.PartnerUnitId)))
-                                                 .Distinct().OrderBy(u => u.Item2))
-                    {
-                        <MudSelectItem T="string" Value="@unit.Item1">@unit.Item2</MudSelectItem>
-                    }
-                </MudSelect>
+                <StaffAgentList Pages="pages" Agents="_agents" RealNames="_realNames" User="_user" OnBoard="() => ViewChangedAsync(false, _grouping)" />
             }
-            @if (_tab == TabInternal)
+            else
             {
-                @if (!_asList)
-                {
-                    <MudToggleGroup T="PersonnelBoardGrouping" Value="_grouping" ValueChanged="@(v => ViewChangedAsync(_asList, v))"
-                                    Color="Color.Primary" Size="Size.Small" Outlined="true" CheckMark="false" Class="flex-shrink-0 noose-umschalter" aria-label="Gruppieren nach">
-                        @foreach (var (grouping, label) in PersonnelBoard.Groupings)
-                        {
-                            <MudToggleItem Value="grouping" Text="@label" />
-                        }
-                    </MudToggleGroup>
-                }
-                <MudToggleGroup T="bool" Value="_asList" ValueChanged="@(v => ViewChangedAsync(v, _grouping))"
-                                Color="Color.Primary" Size="Size.Small" Outlined="true" CheckMark="false" Class="flex-shrink-0 noose-umschalter" aria-label="Ansicht">
-                    <MudToggleItem Value="false" Text="Board" />
-                    <MudToggleItem Value="true" Text="Liste" />
-                </MudToggleGroup>
+                <StaffBoardPage Pages="pages" Agents="_agents" RealNames="_realNames" User="_user" Grouping="_grouping"
+                                GroupingChanged="g => ViewChangedAsync(false, g)" OnList="() => ViewChangedAsync(true, _grouping)" Changed="LoadAsync" />
             }
-            @if (!ShowsBoard)
-            {
-                <MobileColumnPicker ListKey="personal" Columns="_phoneColumnSet" Defaults="PhoneDefaults"
-                                    VisibleChanged="@(v => _phoneColumns = v)" />
-            }
-        </MudStack>
-
-        @if (ShowsBoard)
-        {
-            <PersonnelBoardPanel Agents="Internal" Shown="@_filtered.ToList()" Grouping="_grouping" RealNames="_realNames"
-                                 User="_user" Changed="ReloadAsync" />
-        }
-        else
-        {
-            @* Breakpoint.None: on phones the list stays a table with fewer columns instead of stacked cards *@
-            <MudTable Items="_filtered" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
-                      OnRowClick="@((TableRowClickEventArgs<Agent> e) => Open(e.Item))" T="Agent">
-                <HeaderContent>
-                    <MudTh Class="@Col("codename")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Codename)">Codename</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("dienstnummer")"><MudTableSortLabel T="Agent" SortBy="@(x => BadgeNumbers.SortKey(x.BadgeNumber))">Dienstnummer</MudTableSortLabel></MudTh>
-                    @if (_realNames.Regular)
-                    {
-                        <MudTh Class="@Col("klarname")"><MudTableSortLabel T="Agent" SortBy="@(x => _realNames.Of(x))">Klarname</MudTableSortLabel></MudTh>
-                    }
-                    @if (_tab == TabTerminated)
-                    {
-                        <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)">Letzter Dienstgrad</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("gekuendigtam")"><MudTableSortLabel T="Agent" SortBy="@(x => x.TerminatedAt)" InitialDirection="SortDirection.Descending">Gekündigt am</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("gekuendigtvon")"><MudTableSortLabel T="Agent" SortBy="@(x => x.TerminatedByName)">Gekündigt von</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("grund")">Grund</MudTh>
-                    }
-                    else if (_tab == TabPartner)
-                    {
-                        <MudTh Class="@Col("behoerde")"><MudTableSortLabel T="Agent" SortBy="@(x => x.PartnerAgency)">Behörde</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("partnerrang")"><MudTableSortLabel T="Agent" SortBy="@(x => PartnerUnitDisplay.OfAccount(x.PartnerAgency, x.PartnerUnitId))">Einheit</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
-                    }
-                    else
-                    {
-                        <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)" InitialDirection="SortDirection.Descending">Dienstgrad</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("abteilung")"><MudTableSortLabel T="Agent" SortBy="@(x => UnitLabel(x))">Abteilung</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("department")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Department)">Department</MudTableSortLabel></MudTh>
-                        <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
-                    }
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="Codename" Class="@Col("codename")">
-                        <MudLink Href="@($"/personal/{context.Id}")" @onclick:stopPropagation="true">
-                            @(string.IsNullOrWhiteSpace(context.Codename) ? "Unbenannter Agent" : context.Codename)
-                        </MudLink>
-                    </MudTd>
-                    <MudTd DataLabel="Dienstnummer" Class="@Col("dienstnummer")"><MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.BadgeNumber ?? "—")</MudText></MudTd>
-                    @if (_realNames.Regular)
-                    {
-                        <MudTd DataLabel="Klarname" Class="@Col("klarname")"><MudText Typo="Typo.body2" Class="mud-text-secondary">@(_realNames.Of(context) ?? "—")</MudText></MudTd>
-                    }
-                    @if (_tab == TabTerminated)
-                    {
-                        <MudTd DataLabel="Letzter Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
-                        <MudTd DataLabel="Gekündigt am" Class="@Col("gekuendigtam")">@(context.TerminatedAt?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—")</MudTd>
-                        <MudTd DataLabel="Gekündigt von" Class="@Col("gekuendigtvon")">@(context.TerminatedByName ?? "—")</MudTd>
-                        <MudTd DataLabel="Grund" Class="@Col("grund")">
-                            <MudTooltip Text="@context.TerminationReason">
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Shorten(context.TerminationReason)</MudText>
-                            </MudTooltip>
-                        </MudTd>
-                    }
-                    else if (_tab == TabPartner)
-                    {
-                        <MudTd DataLabel="Behörde" Class="@Col("behoerde")">@PartnerAgencyDisplay.Name(context.PartnerAgency)</MudTd>
-                        <MudTd DataLabel="Einheit" Class="@Col("partnerrang")">@PartnerUnitDisplay.OfAccount(context.PartnerAgency, context.PartnerUnitId)@(context.IsPartnerUnitLead ? " · Leitung" : "")</MudTd>
-                        <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
-                    }
-                    else
-                    {
-                        <MudTd DataLabel="Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
-                        <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
-                        <MudTd DataLabel="Abteilung" Class="@Col("abteilung")">@UnitLabel(context)</MudTd>
-                        <MudTd DataLabel="Department" Class="@Col("department")">
-                            @if (context.Department is { } department)
-                            {
-                                @DepartmentDisplay.Short(department)
-                            }
-                            else if (DepartmentRules.IsPending(context))
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
-                            }
-                        </MudTd>
-                        <MudTd DataLabel="@AdministrationMembershipRules.ColumnLabel" Class="@Col("hrb")">@(context.IsHRB ? "Ja" : "")</MudTd>
-                    }
-                </RowTemplate>
-                <NoRecordsContent>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Keine Agenten gefunden.</MudText>
-                </NoRecordsContent>
-                <PagerContent>
-                    <TablePager />
-                </PagerContent>
-            </MudTable>
-        }
+            break;
     }
 }
-</RecordSection>
-<RecordSection Slug="organigramm" Label="Organigramm" Icon="@Icons.Material.Filled.AccountTree">
-    <OrgChartPanel />
-</RecordSection>
-<AuthorizeView Policy="@Policies.InternalAgent" Context="leaderboardSection">
-    <RecordSection Slug="bestenliste" Label="Bestenliste" Icon="@Icons.Material.Filled.EmojiEvents">
-        <LeaderboardPanel />
-    </RecordSection>
-</AuthorizeView>
-</RecordSectionRail>
 
 @code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "eintrag")] public string? EntryId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // positions of the MudTabPanels; the last two are leadership-only
-    private const int TabInternal = 0;
-    private const int TabPartner = 1;
-    // the inactivity radar is leadership only, the Administration sees terminations without it
-    private int TabInactive => _isLeadership ? 2 : -1;
-    private int TabTerminated => _isLeadership ? 3 : _mayPersonnelRead ? 2 : -1;
-
-    private bool _load = true;
+    private ClaimsPrincipal? _user;
     private RealNameScope _realNames;
-    private bool _isLeadership;
-    private bool _mayPersonnelRead;
-    private string _search = string.Empty;
-    private int _tab;
-    private PartnerAgency? _agencyFilter;
-    private string? _unitFilter;
-    private List<Agent> _agents = new();
+    private List<Agent>? _agents;
     private InactivityRadar? _radar;
-    private ClaimsPrincipal _user = default!;
-    private bool _filtersOpen;
+    private bool _radarLoaded;
+    private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
     private bool _asList;
     private PersonnelBoardGrouping _grouping;
-
-    private bool ShowsBoard => _tab == TabInternal && !_asList;
-
-    private List<Agent> Internal => _agents.Where(a => a.PartnerAgency == null && a.Status != AgentStatus.Terminated).ToList();
-
-    /// <summary>Every column the three agent tabs can show, in table order; the real name only for who may see it.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("codename", "Codename"), ("dienstnummer", "Dienstnummer"), ("klarname", "Klarname"),
-        ("dienstgrad", "Dienstgrad"), ("gekuendigtam", "Gekündigt am"), ("gekuendigtvon", "Gekündigt von"),
-        ("grund", "Grund"), ("behoerde", "Behörde"), ("partnerrang", "Einheit"), ("status", "Status"),
-        ("abteilung", "Abteilung"), ("department", "Department"), ("hrb", AdministrationMembershipRules.ColumnLabel),
-    ];
-
-    /// <summary>Codename plus the rank: the FIB rank, the last rank of a terminated agent or the partner rank.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["codename", "dienstgrad", "partnerrang"];
-
-    private IReadOnlyList<(string Key, string Label)> _phoneColumnSet = PhoneColumns;
-
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    private int ActiveFilters => (_agencyFilter is null ? 0 : 1) + (_unitFilter is null ? 0 : 1);
-
-    // folded only below 600px (noose-filter-zu); from 600px up the selects stand in the row as before
-    private string FilterClass => _filtersOpen ? "noose-filter-feld" : "noose-filter-feld noose-filter-zu";
-
-    private IEnumerable<Agent> _filtered
-    {
-        get
-        {
-            var query = _tab == TabTerminated
-                ? _agents.Where(a => a.Status == AgentStatus.Terminated)
-                : _tab == TabPartner
-                    ? _agents.Where(a => a.PartnerAgency != null && a.Status != AgentStatus.Terminated)
-                    : _agents.Where(a => a.PartnerAgency == null && a.Status != AgentStatus.Terminated);
-            if (_tab == TabPartner)
-            {
-                if (_agencyFilter is { } agency)
-                {
-                    query = query.Where(a => a.PartnerAgency == agency);
-                }
-                if (_unitFilter is { } unit)
-                {
-                    query = query.Where(a => a.PartnerUnitId == unit);
-                }
-            }
-            if (!string.IsNullOrWhiteSpace(_search))
-            {
-                var s = _search.Trim();
-                query = query.Where(a => (a.Codename ?? string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase)
-                                       || (a.BadgeNumber ?? string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase)
-                                       || ((_realNames.Of(a) ?? string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase)));
-            }
-            return query;
-        }
-    }
-
-    private int CountInternal => _agents.Count(a => a.PartnerAgency == null && a.Status != AgentStatus.Terminated);
-    private int CountPartner => _agents.Count(a => a.PartnerAgency != null && a.Status != AgentStatus.Terminated);
-    private int CountTerminated => _agents.Count(a => a.Status == AgentStatus.Terminated);
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _realNames = RealNameScope.For(_user);
-        _isLeadership = _user.IsLeadership();
-        _phoneColumnSet = _realNames.Regular ? PhoneColumns : PhoneColumns.Where(c => c.Key != "klarname").ToList();
-        await LoadViewAsync();
+        await LoadViewAsync(_user);
         await LoadAsync();
-        _load = false;
     }
 
-    private async Task LoadViewAsync()
+    private async Task LoadViewAsync(ClaimsPrincipal user)
     {
-        if (_user.GetAgentId() is not { Length: > 0 } id)
+        if (user.GetAgentId() is not { Length: > 0 } id)
         {
             return;
         }
@@ -339,7 +94,7 @@ else
     {
         _asList = asList;
         _grouping = grouping;
-        if (_user.GetAgentId() is not { Length: > 0 } id)
+        if (_user?.GetAgentId() is not { Length: > 0 } id)
         {
             return;
         }
@@ -355,42 +110,43 @@ else
 
     private async Task LoadAsync()
     {
-        // TeamLeads invisible in RP; blocked accounts hidden too. Named in AgentSelection so the global
-        // search over personnel files answers the same, instead of being wider than this page.
-        _agents = (await AgentService.GetAllAsync())
-            .Where(AgentSelection.HasPersonnelFile)
-            .ToList();
-        if (_isLeadership)
+        var user = _user!;
+        // matches global search
+        _agents = (await AgentService.GetAllAsync()).Where(AgentSelection.HasPersonnelFile).ToList();
+        Count(user);
+        if (StaffPages.Offered(StaffPages.Inactive, user))
         {
+            StateHasChanged();
             try
             {
-                _radar = await RadarService.GetAsync(_user);
+                _radar = await RadarService.GetAsync(user);
             }
-            // a null radar makes the tab say it could not load
             catch
             {
                 /* best effort */
                 _radar = null;
             }
+            _radarLoaded = true;
+            Count(user);
         }
     }
 
-    // a termination from the radar also moves the agent to the terminated tab
-    private Task ReloadAsync() => LoadAsync();
-
-    private void Open(Agent? a)
+    private void Count(ClaimsPrincipal user)
     {
-        if (a is not null)
+        var agents = _agents ?? [];
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            Nav.NavigateTo($"/personal/{a.Id}");
+            [StaffPages.Agents] = agents.Count(StaffRows.InHouse),
+            [StaffPages.Partners] = agents.Count(StaffRows.IsPartner),
+        };
+        if (StaffPages.Offered(StaffPages.Dismissed, user))
+        {
+            counts[StaffPages.Dismissed] = agents.Count(StaffRows.IsDismissed);
         }
+        if (_radar is { } radar)
+        {
+            counts[StaffPages.Inactive] = radar.Rows.Count;
+        }
+        _counts = counts;
     }
-
-    /// <summary>Board or division; empty for an account without a rank.</summary>
-    private static string UnitLabel(Agent agent)
-        => DivisionRules.Of(agent) is { IsNone: false } unit ? DivisionRules.Label(unit) : string.Empty;
-
-    private static string Shorten(string? text)
-        => string.IsNullOrWhiteSpace(text) ? "—"
-            : text.Length <= 60 ? text : text[..60] + "…";
 }

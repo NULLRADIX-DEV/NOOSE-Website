@@ -36,8 +36,32 @@ export function schuetzen(containerId) {
     active.set(containerId, container);
 }
 
+const listening = new Map();
+
+/// Buttons with data-zu lead to the question of that id; repeated calls for the same page are a no-op.
+export function wege(pageId) {
+    const page = document.getElementById(pageId);
+    if (!page || listening.has(pageId)) {
+        return;
+    }
+    const end = new AbortController();
+    page.addEventListener('click', event => {
+        const target = document.getElementById(event.target.closest?.('[data-zu]')?.dataset.zu);
+        if (!target) {
+            return;
+        }
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.nr.calm');
+        target.scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' });
+        // spares phone keyboard
+        target.querySelector('input')?.focus({ preventScroll: true });
+    }, { signal: end.signal });
+    listening.set(pageId, end);
+}
+
 /// Detach again; safe to call for an unknown or already-released id.
 export function freigeben(containerId) {
+    listening.get(containerId)?.abort();
+    listening.delete(containerId);
     const container = active.get(containerId);
     if (!container) {
         return;

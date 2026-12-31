@@ -1,198 +1,40 @@
-﻿@* Press releases of the agency: draft, publish, retract. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPressReleaseService Press
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Amtliche Verlautbarungen unter <code>/presse</code>. Gespeichert wird immer nur der Entwurf — Titel, Teaser
-    und Text, die Besucher lesen, ändern sich erst beim Veröffentlichen. Das öffentliche Aktenzeichen entsteht bei der ersten
-    Veröffentlichung; ein Entwurf hat deshalb gar keine öffentliche Adresse und ist auch mit dem direkten Link
-    nicht erreichbar. Was hier im Editor steht, ist der Stand, der veröffentlicht würde. Die Mitteilungen
-    erscheinen nur, solange das Modul „Presse" eingeschaltet ist.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_edit is not null)
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="CloseEditor" aria-label="Zurück zur Liste" />
-        <MudText Typo="Typo.h6" Class="noose-eintrag-titel">@(_isNew ? "Neue Pressemitteilung" : _edit.Title)</MudText>
-        <MudSpacer />
-        @* below 960px the same button pins to the foot of the form *@
-        <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary" Class="noose-schmal-aus"
-                   StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
-    </MudStack>
-
-    <MudPaper Outlined="true" Class="pa-4">
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_edit.Title" Label="Titel" Variant="Variant.Outlined" Required="true"
-                          RequiredError="Titel ist erforderlich" MaxLength="@PressRules.MaxTitle" />
-            <MudTextField @bind-Value="_edit.Teaser" Label="Teaser" Variant="Variant.Outlined" Lines="2"
-                          MaxLength="@PressRules.MaxTeaser"
-                          HelperText="Klartext für die Übersicht — er wird ohne Formatierung angezeigt." />
-
-            <MudText Typo="Typo.subtitle2">Entwurf</MudText>
-            @* keyed by row: switching releases must re-initialise Quill instead of keeping the previous content *@
-            <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
-                            DraftKey='@(_edit is null ? null : $"presse:{_edit.Id}")' />
-            <FormActions Busy="@_save" Class="noose-nur-schmal">
-                <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
-            </FormActions>
-        </MudStack>
-    </MudPaper>
-}
-else
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-        <MudSpacer />
+<SettingsFrame Of="this" Slug="presse" Heading="Was sagen wir der Presse?" Help="@(_edit is null ? About : [])" Scene="@Picture"
+               Lead="@(_edit is null ? "Gespeichert wird immer nur der Entwurf. Draußen ändert sich erst beim Veröffentlichen etwas." : null)">
+    @if (_edit is not null)
+    {
+        <DraftHead All="Alle Mitteilungen" Title="@(_isNew ? "Neue Pressemitteilung" : _edit.Title)" OnBack="CloseEditor" />
+        <SettingsText Id="pm-titel" Label="Titel" Value="@_edit.Title" ValueChanged="v => _edit.Title = v ?? string.Empty" Max="@PressRules.MaxTitle" />
+        <SettingsText Id="pm-teaser" Label="Kurz gesagt" Hint="Steht in der Übersicht, ohne Formatierung." Value="@_edit.Teaser" ValueChanged="v => _edit.Teaser = v ?? string.Empty" Lines="2" Max="@PressRules.MaxTeaser" />
+        @* key resets Quill *@
+        <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
+                        DraftKey='@(_edit is null ? null : $"presse:{_edit.Id}")' />
+        <SaveBar Verb="Entwurf speichern" Save="SaveDraftAsync" Busy="Busy" />
+    }
+    else
+    {
+        <SettingsRows TItem="PressEdit" Items="_rows" Key="r => r.Id" Row="Line" Tools="Tools" Empty="Noch keine Pressemitteilung."
+                      OnPick="@(_mayEdit ? EventCallback.Factory.Create<PressEdit>(this, PickAsync) : default)" />
         @if (_mayEdit)
         {
-            <MudButton OnClick="NewRelease" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Neue Pressemitteilung</MudButton>
+            <div class="taten"><button type="button" class="knopf" @onclick="NewRelease">Neue Pressemitteilung</button></div>
         }
-    </MudStack>
-
-    <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh>Titel</MudTh>
-            <MudTh Class="noose-mobil-aus">Aktenzeichen</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh Class="noose-mobil-aus">Veröffentlicht</MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Titel">
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.body2">@context.Title</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.Teaser</MudText>
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Aktenzeichen" Class="noose-mobil-aus">
-                @if (context.CaseNumber is { Length: > 0 } number)
-                {
-                    <code>@number</code>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
-                }
-            </MudTd>
-            <MudTd DataLabel="Status">
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (context.Status == PressReleaseStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Veröffentlicht</MudChip>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Entwurf</MudChip>
-                    }
-                    @* only meaningful next to a published release; on a draft the status chip already says it *@
-                    @if (context.DraftDiffers && context.Status == PressReleaseStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                            Entwurf abweichend
-                        </MudChip>
-                    }
-                    @* the push happens once per release, so a re-publication does not spam the channel *@
-                    @if (context.DiscordPushedAt is not null)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
-                            gemeldet
-                        </MudChip>
-                    }
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Veröffentlicht" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @* a draft has no publication date; without the fallback its only timestamp would be invisible *@
-                    @(context.PublishedAt is { } at
-                        ? $"{at.ToLocalTime():dd.MM.yyyy HH:mm}{(context.PublishedByName is { } who ? $" · {who}" : "")}"
-                        : context.ModifiedAt is { } edited
-                            ? $"Entwurf, bearbeitet {edited.ToLocalTime():dd.MM.yyyy HH:mm}"
-                            : "—")
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="noose-mobil-aus">
-                    @if (context.Status == PressReleaseStatus.Veroeffentlicht && context.CaseNumber is { Length: > 0 } live)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Default"
-                                       Href="@($"/presse/{live}")" Target="_blank" aria-label="Öffentlich ansehen" />
-                    }
-                    @if (_mayEdit)
-                    {
-                        @if (!context.Withheld)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                           OnClick="@(() => OpenEditorAsync(context))" aria-label="Mitteilung bearbeiten" />
-                        }
-                        @if (context.Status == PressReleaseStatus.Veroeffentlicht)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" Color="Color.Warning"
-                                           OnClick="@(() => RetractAsync(context))" aria-label="Mitteilung zurückziehen" />
-                        }
-                        @* also next to a published release: publishing again is how a corrected draft goes out *@
-                        @if (!context.Withheld)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Success"
-                                           OnClick="@(() => PublishAsync(context))" aria-label="Mitteilung veröffentlichen" />
-                        }
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                       OnClick="@(() => DeleteAsync(context))" aria-label="Mitteilung löschen" />
-                    }
-                </MudStack>
-                @* phones: the same actions under the same conditions in a ⋮ menu, deleting last after a line *@
-                @if (_mayEdit || context.Status == PressReleaseStatus.Veroeffentlicht && context.CaseNumber is { Length: > 0 })
-                {
-                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                         AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                    @if (context.Status == PressReleaseStatus.Veroeffentlicht && context.CaseNumber is { Length: > 0 } liveMenu)
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.OpenInNew" Href="@($"/presse/{liveMenu}")" Target="_blank">Öffentlich ansehen</MudMenuItem>
-                    }
-                    @if (_mayEdit)
-                    {
-                        @if (!context.Withheld)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => OpenEditorAsync(context))">Bearbeiten</MudMenuItem>
-                        }
-                        @if (context.Status == PressReleaseStatus.Veroeffentlicht)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.CloudOff" IconColor="Color.Warning" OnClick="@(() => RetractAsync(context))">Zurückziehen</MudMenuItem>
-                        }
-                        @if (!context.Withheld)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.CloudUpload" IconColor="Color.Success" OnClick="@(() => PublishAsync(context))">Veröffentlichen</MudMenuItem>
-                        }
-                        <MudDivider Class="my-1" />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="@(() => DeleteAsync(context))">Löschen</MudMenuItem>
-                    }
-                </MudMenu>
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Noch keine Pressemitteilungen angelegt.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Mitteilungen stehen unter /presse, solange das Modul „Presse“ an ist. Was im Editor steht, ist der Stand, der veröffentlicht würde.",
+        "Das öffentliche Aktenzeichen entsteht bei der ersten Veröffentlichung. Ein Entwurf hat deshalb keine öffentliche Adresse und ist auch mit dem direkten Link nicht erreichbar.",
+        "Im Discord-Kanal wird jede Mitteilung nur einmal gemeldet, auch wenn du sie später noch einmal veröffentlichst.",
+    ];
 
-    private ClaimsPrincipal _user = default!;
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _save;
-
-    private IReadOnlyList<PressEdit> _rows = Array.Empty<PressEdit>();
+    private IReadOnlyList<PressEdit> _rows = [];
 
     private PressInput? _edit;
     private bool _isNew;
@@ -200,29 +42,51 @@ else
     private string _editorKey = "neu";
     private RichTextEditor? _editor;
 
-    protected override async Task OnInitializedAsync()
+    private Scene Picture => _edit is null ? SettingsScenes.Slips(_rows.Count) : Scenes.Paper("Presse", string.IsNullOrWhiteSpace(_edit.Title) ? "Ohne Titel" : _edit.Title, null, RecordEntries.Plain(_draftHtml), false, null);
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsInternalAgent() && _user.MayWrite() && (_user.IsLeadership() || _user.IsAdministrationMember());
-        await LoadAsync();
+        _mayEdit = User.IsInternalAgent() && User.MayWrite() && (User.IsLeadership() || User.IsAdministrationMember());
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync() => _rows = await Press.GetAllAsync(User);
+
+    private EntryView Line(PressEdit row)
+        => new(row.Title, row.Status != PressReleaseStatus.Veroeffentlicht ? "Entwurf" : row.DraftDiffers ? "Öffentlich, Entwurf neuer" : "Öffentlich",
+            string.Join(", ", new[]
+            {
+                row.CaseNumber, DraftWords.When(row.PublishedAt, row.PublishedByName, row.ModifiedAt), row.DiscordPushedAt is null ? null : "in Discord gemeldet",
+            }.Where(t => !string.IsNullOrWhiteSpace(t))), row.Teaser);
+
+    private RenderFragment<PressEdit> Tools => row => __builder =>
     {
-        _load = true;
-        try
+        var live = row.Status == PressReleaseStatus.Veroeffentlicht;
+        @if (_mayEdit || (live && row.CaseNumber is { Length: > 0 }))
         {
-            _rows = await Press.GetAllAsync(_user);
+            <MoreMenu Down="true" Label="@($"Mehr zu {row.Title}")">
+                @if (live && row.CaseNumber is { Length: > 0 } number)
+                {
+                    <a href="@($"/presse/{number}")" target="_blank">Öffentlich ansehen</a>
+                }
+                @if (_mayEdit)
+                {
+                    @if (!row.Withheld)
+                    {
+                        <button type="button" @onclick="() => OpenEditorAsync(row)">Bearbeiten</button>
+                        @* also republishes corrections *@
+                        <button type="button" @onclick="() => PublishAsync(row)">Veröffentlichen</button>
+                    }
+                    @if (live)
+                    {
+                        <button type="button" @onclick="() => RetractAsync(row)">Zurückziehen</button>
+                    }
+                    <hr />
+                    <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+                }
+            </MoreMenu>
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
-    }
+    };
 
     private void NewRelease()
     {
@@ -232,31 +96,29 @@ else
         _edit = new PressInput();
     }
 
-    private async Task OpenEditorAsync(PressEdit row)
+    private Task PickAsync(PressEdit row)
     {
-        PressDraft? draft;
-        try
+        if (!row.Withheld)
         {
-            // the list carries no HTML; fetch the one body about to be edited
-            draft = await Press.GetDraftAsync(row.Id, _user);
+            return OpenEditorAsync(row);
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            return;
-        }
-        if (draft is null)
-        {
-            Snackbar.Add("Diese Pressemitteilung existiert nicht mehr.", Severity.Error);
-            await LoadAsync();
-            return;
-        }
+        Snackbar.Add("Diese Mitteilung kannst du nicht bearbeiten.", Severity.Info);
+        return Task.CompletedTask;
+    }
 
+    private Task OpenEditorAsync(PressEdit row) => RunAsync(async () =>
+    {
+        // list lacks HTML
+        if (await Press.GetDraftAsync(row.Id, User) is not { } draft)
+        {
+            await LoadAsync();
+            throw new InvalidOperationException("Diese Pressemitteilung existiert nicht mehr.");
+        }
         _isNew = false;
         _editorKey = row.Id;
         _draftHtml = draft.Html;
         _edit = new PressInput { Id = row.Id, Title = draft.Title, Teaser = draft.Teaser };
-    }
+    }, reload: false);
 
     private void CloseEditor()
     {
@@ -264,98 +126,41 @@ else
         _editor = null;
     }
 
-    private async Task SaveDraftAsync()
+    private Task SaveDraftAsync() => _edit is null ? Task.CompletedTask : RunAsync(async () =>
     {
-        if (_edit is null)
+        // null keeps draft
+        _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
+        await Press.SaveDraftAsync(_edit, User);
+        if (_editor is not null)
         {
-            return;
+            await _editor.MarkSavedAsync();
         }
-
-        _save = true;
-        try
-        {
-            // null would tell the service to keep the stored draft; only send a body once the editor really answered
-            _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
-
-            await Press.SaveDraftAsync(_edit, _user);
-            if (_editor is not null)
-            {
-                await _editor.MarkSavedAsync();
-            }
-            Snackbar.Add("Entwurf gespeichert.", Severity.Success);
-            await LoadAsync();
-            CloseEditor();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _save = false;
-        }
-    }
+        CloseEditor();
+    }, "Entwurf gespeichert.");
 
     private async Task PublishAsync(PressEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung veröffentlichen?",
-            $"„{row.Title}“ wird öffentlich sichtbar"
-            + (row.DiscordPushedAt is null ? " und einmalig im Discord-Kanal gemeldet." : "."),
-            "Veröffentlichen", Color.Success);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung veröffentlichen?",
+                $"„{row.Title}“ wird öffentlich sichtbar{(row.DiscordPushedAt is null ? " und einmalig im Discord-Kanal gemeldet" : string.Empty)}.", "Veröffentlichen"))
         {
-            return;
-        }
-        try
-        {
-            await Press.PublishAsync(row.Id, _user);
-            Snackbar.Add("Pressemitteilung veröffentlicht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Press.PublishAsync(row.Id, User), "Pressemitteilung veröffentlicht.");
         }
     }
 
     private async Task RetractAsync(PressEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung zurückziehen?",
-            $"„{row.Title}“ ist danach öffentlich nicht mehr erreichbar. Entwurf und Aktenzeichen bleiben erhalten.",
-            "Zurückziehen", Color.Warning);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung zurückziehen?",
+                $"„{row.Title}“ ist danach öffentlich nicht mehr erreichbar. Entwurf und Aktenzeichen bleiben erhalten.", "Zurückziehen"))
         {
-            return;
-        }
-        try
-        {
-            await Press.RetractAsync(row.Id, _user);
-            Snackbar.Add("Pressemitteilung zurückgezogen.", Severity.Info);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Press.RetractAsync(row.Id, User), "Pressemitteilung zurückgezogen.");
         }
     }
 
     private async Task DeleteAsync(PressEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung löschen?",
-            $"„{row.Title}“ wird in den Papierkorb verschoben.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Pressemitteilung löschen?", $"„{row.Title}“ wird in den Papierkorb verschoben."))
         {
-            return;
-        }
-        try
-        {
-            await Press.DeleteAsync(row.Id, _user);
-            Snackbar.Add("Pressemitteilung gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Press.DeleteAsync(row.Id, User), "Pressemitteilung gelöscht.");
         }
     }
 }

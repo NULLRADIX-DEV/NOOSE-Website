@@ -195,7 +195,11 @@ public sealed class FilterRecordsTool(
             .ToList(),
         nameof(Data.Entities.DrugRoutes.DrugRoute) => (await drugRoutes.GetListAsync(scope, cancellationToken: cancellationToken))
             .Select(r => new Row(r.Id, r.Designation, r.CaseNumber, r.Classification, r.SecrecyLevel, null,
-                r.ModifiedAt, r.CreatedAt, string.IsNullOrWhiteSpace(r.Substance) ? null : "Ware: " + r.Substance))
+                r.ModifiedAt, r.CreatedAt, string.Join(", ", new[]
+                {
+                    r.Category is { } category ? "Kategorie: " + category.Name : null,
+                    string.IsNullOrWhiteSpace(r.Substance) ? null : "Ware: " + r.Substance,
+                }.Where(x => x is not null)).TrimToNull()))
             .ToList(),
         nameof(Data.Entities.Cases.Case) => (await cases.GetListAsync(scope, cancellationToken: cancellationToken))
             .Select(c => new Row(c.Id, c.Title, c.CaseNumber, c.Classification, c.SecrecyLevel, null,
@@ -271,7 +275,7 @@ public sealed class FilterRecordsTool(
         nameof(Data.Entities.Financing.FinancingRequest) => (await financing.GetVisibleAsync(null, actor, cancellationToken))
             .Select(f => new Row(f.Request.Id, $"Antrag {f.AgentCodename}", f.Request.CaseNumber, null,
                 DocumentClassification.None, null, f.Request.ModifiedAt, f.Request.CreatedAt,
-                $"Zuschuss: {f.Request.RequestedSubsidy:N0} $",
+                $"Zuschuss: ${f.Request.RequestedSubsidy:N0}",
                 Status: FinancingStatusDisplay.Name(f.Request.Status)))
             .ToList(),
         nameof(Data.Entities.Food.FoodRequest) => (await food.GetVisibleAsync(null, actor, cancellationToken))

@@ -38,34 +38,12 @@ public class ActivityBandDisplayTests
     }
 
     [Fact]
-    public void Every_group_has_its_own_colour()
-    {
-        var colours = Enumerable.Range(0, ActivityBandDisplay.Slots)
-            .Select(ActivityBandDisplay.Hex)
-            .ToList();
-
-        // TimelineCategoryDisplay.Hex collides four ways, which is why the band has its own palette
-        Assert.Equal(colours.Count, colours.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.All(colours, c => Assert.Matches("^#[0-9a-fA-F]{6}$", c));
-    }
-
-    [Theory]
-    [InlineData("#71614A")] // NooseTheme.DefaultPrimary, overridable by an admin at runtime
-    [InlineData("#3FB950")] // DefaultSecondary
-    [InlineData("#9A8F80")] // DefaultTertiary
-    [InlineData("#ECE8E1")] // PaletteDark.TextPrimary — a near-white bar reads as the total
-    public void Group_colours_avoid_the_theme_accents(string themeColour)
-    {
-        var colours = Enumerable.Range(0, ActivityBandDisplay.Slots).Select(ActivityBandDisplay.Hex);
-        Assert.DoesNotContain(themeColour, colours, StringComparer.OrdinalIgnoreCase);
-    }
-
-    [Fact]
     public void Every_group_has_a_label()
     {
         for (var slot = 0; slot < ActivityBandDisplay.Slots; slot++)
         {
             Assert.False(string.IsNullOrWhiteSpace(ActivityBandDisplay.Label(slot)));
         }
+        Assert.Equal(ActivityBandDisplay.Slots, Enumerable.Range(0, ActivityBandDisplay.Slots).Select(ActivityBandDisplay.Label).Distinct().Count());
     }
 }

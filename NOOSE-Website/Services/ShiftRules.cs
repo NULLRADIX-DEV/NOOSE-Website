@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Announcements;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Regulation;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Models.Shift;
@@ -25,7 +26,7 @@ public static class ShiftRules
     /// <summary>Follow-ups due within this span count as upcoming.</summary>
     public static readonly TimeSpan UpcomingFollowups = TimeSpan.FromDays(7);
 
-    /// <summary>Rows per list; the tile still counts all of them.</summary>
+    /// <summary>Notices read per kind; the number behind a topic still counts all of them.</summary>
     public const int ListCap = 10;
 
     /// <summary>Records a look at the page and returns the window it shows.</summary>
@@ -64,10 +65,10 @@ public static class ShiftRules
     public static IReadOnlyList<ShiftAcknowledgment> MergeAcknowledgments(IReadOnlyList<OpenAcknowledgment> board, IReadOnlyList<OpenRegulationParagraph> paragraphs)
     {
         var rows = paragraphs
-            .Select(p => new ShiftAcknowledgment($"/dienstverordnung/absatz/{p.ParagraphId}", p.Label,
-                Important: true, IsRegulation: true, p.Since, DueAt: null))
+            .Select(p => new ShiftAcknowledgment($"/dienstverordnung/absatz/{p.ParagraphId}", PageText.Commas(p.Label),
+                Important: true, IsRegulation: true, p.Since, DueAt: null, p.ParagraphId))
             .Concat(board.Select(b => new ShiftAcknowledgment($"/brett/{b.AnnouncementId}", b.Title,
-                b.Important, IsRegulation: false, b.CreatedAt, b.DueAt)));
+                b.Important, IsRegulation: false, b.CreatedAt, b.DueAt, b.AnnouncementId)));
         // paragraphs are listed first, so the stable sort keeps them ahead on equal waiting time
         return rows
             .OrderByDescending(r => r.IsRegulation || r.Important)

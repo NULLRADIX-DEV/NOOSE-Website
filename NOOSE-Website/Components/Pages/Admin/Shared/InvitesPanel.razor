@@ -1,149 +1,75 @@
+@inherits SettingsSection
 @inject IAgentInviteService InviteService
 @inject NavigationManager Nav
-@inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Geheime, einmalig nutzbare Links, über die sich neue Agents mit Discord registrieren können.
-    Eine Anmeldung über einen Einladungslink landet wie gewohnt im Freigabe-Posteingang und muss
-    angenommen oder abgelehnt werden. Ohne Einladung kann sich niemand mehr als Agent registrieren.
-</MudText>
-
-@if (_user.IsLeadership())
-{
-    <MudPaper Elevation="2" Class="pa-4 mb-6">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-            <MudTextField @bind-Value="_label" Label="Bezeichnung (optional)" Variant="Variant.Outlined"
-                          Margin="Margin.Dense" Style="min-width:240px;" Class="noose-breite-frei" />
-            <MudNumericField @bind-Value="_expiryDays" Label="Gültig (Tage, 0 = unbegrenzt)" Variant="Variant.Outlined"
-                             Margin="Margin.Dense" Min="0" Max="365" Style="max-width:200px;" Class="noose-breite-frei" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       OnClick="CreateAsync">Einladungslink erzeugen</MudButton>
-        </MudStack>
-
-        @if (!string.IsNullOrEmpty(_lastLink))
-        {
-            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Class="mt-4">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudText Typo="Typo.body2" Style="word-break:break-all;">@_lastLink</MudText>
-                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small"
-                                   OnClick="() => CopyAsync(_lastLink)" />
-                </MudStack>
-            </MudAlert>
-        }
-    </MudPaper>
-}
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_invites.Count == 0)
-{
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Noch keine Einladungen erstellt.</MudAlert>
-}
-else
-{
-    <MudTable Breakpoint="Breakpoint.None" Items="_invites" Dense="true" Hover="true">
-        <HeaderContent>
-            <MudTh>Bezeichnung</MudTh>
-            <MudTh Class="noose-mobil-aus">Erstellt</MudTh>
-            <MudTh Class="noose-mobil-aus">Läuft ab</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh>Link</MudTh>
-            <MudTh></MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Bezeichnung">@(string.IsNullOrWhiteSpace(context.Label) ? "—" : context.Label)</MudTd>
-            <MudTd DataLabel="Erstellt" Class="noose-mobil-aus">@context.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudTd>
-            <MudTd DataLabel="Läuft ab" Class="noose-mobil-aus">@(context.ExpiresAt is { } e ? e.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "—")</MudTd>
-            <MudTd DataLabel="Status">
-                <MudChip T="string" Size="Size.Small" Color="StatusColor(context)">@StatusText(context)</MudChip>
-            </MudTd>
-            <MudTd DataLabel="Link">
-                @if (IsOpen(context))
-                {
-                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small"
-                                   OnClick="() => CopyAsync(LinkFor(context))" />
-                }
-            </MudTd>
-            <MudTd>
-                @if (IsOpen(context) && _user.IsLeadership())
-                {
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                   OnClick="() => RevokeAsync(context)" />
-                }
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
+<SettingsFrame Of="this" Slug="einladungen" Heading="Wer darf sich registrieren?" Scene="@SettingsScenes.Slips(_invites.Count(IsOpen))"
+               Lead="Nur, wer einen Einladungslink hat. Er gilt einmal, danach entscheidest du unter Freigaben.">
+    @if (_lastLink is not null)
+    {
+        <p class="kern umbruch">@_lastLink</p>
+        <div class="taten"><button type="button" class="knopf" @onclick="() => CopyAsync(_lastLink)">Link kopieren</button></div>
+    }
+    @if (_mayManage)
+    {
+        <div class="paar">
+            <SettingsText Id="e-name" Label="Für wen? Freiwillig" @bind-Value="_label" />
+            <SettingsNumber TValue="int" Id="e-tage" Label="Gültig in Tagen, 0 heißt immer" @bind-Value="_expiryDays" Min="0" Max="365" />
+        </div>
+        <div class="taten"><button type="button" class="@(_lastLink is null ? "knopf" : "leise")" disabled="@Busy" @onclick="CreateAsync">Link erzeugen</button></div>
+    }
+    <SettingsRows TItem="AgentInvite" Items="_invites" Key="i => i.Id" Tools="Tools" Empty="Noch keine Einladung."
+                  Row="@(i => new EntryView(string.IsNullOrWhiteSpace(i.Label) ? "Ohne Namen" : i.Label, StatusText(i), Dates(i)))" />
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
-    private List<AgentInvite> _invites = new();
+    private List<AgentInvite> _invites = [];
     private string? _label;
     private int _expiryDays;
     private string? _lastLink;
+    private bool _mayManage;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        await LoadAsync();
+        _mayManage = User.IsLeadership();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        try
-        {
-            _invites = await InviteService.ListAsync(_user);
-        }
-        finally
-        {
-            _load = false;
-        }
-    }
+    protected override async Task ReadAsync() => _invites = await InviteService.ListAsync(User);
 
-    private async Task CreateAsync()
+    private RenderFragment<AgentInvite> Tools => invite => __builder =>
     {
-        try
+        @if (IsOpen(invite))
         {
-            DateTime? expires = _expiryDays > 0 ? DateTime.UtcNow.AddDays(_expiryDays) : null;
-            var invite = await InviteService.CreateAsync(_label, expires, _user);
-            _lastLink = LinkFor(invite);
-            _label = null;
-            _expiryDays = 0;
-            await LoadAsync();
+            <MoreMenu Down="true" Label="@($"Mehr zu {invite.Label}")">
+                <button type="button" @onclick="() => CopyAsync(LinkFor(invite))">Link kopieren</button>
+                @if (_mayManage)
+                {
+                    <hr />
+                    <button type="button" @onclick="() => RevokeAsync(invite)">Widerrufen</button>
+                }
+            </MoreMenu>
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    };
 
-    private async Task RevokeAsync(AgentInvite invite)
+    private Task CreateAsync() => RunAsync(async () =>
     {
-        try
-        {
-            await InviteService.RevokeAsync(invite.Id, _user);
-            if (_lastLink == LinkFor(invite)) _lastLink = null;
-            await LoadAsync();
-            Snackbar.Add("Einladung widerrufen.", Severity.Info);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+        DateTime? expires = _expiryDays > 0 ? DateTime.UtcNow.AddDays(_expiryDays) : null;
+        _lastLink = LinkFor(await InviteService.CreateAsync(_label, expires, User));
+        (_label, _expiryDays) = (null, 0);
+    }, "Link erzeugt.");
 
-    private async Task CopyAsync(string? link)
+    private Task RevokeAsync(AgentInvite invite) => RunAsync(async () =>
     {
-        if (string.IsNullOrEmpty(link)) return;
+        await InviteService.RevokeAsync(invite.Id, User);
+        if (_lastLink == LinkFor(invite))
+        {
+            _lastLink = null;
+        }
+    }, "Einladung widerrufen.");
+
+    private async Task CopyAsync(string link)
+    {
         try
         {
             await JS.InvokeVoidAsync("navigator.clipboard.writeText", link);
@@ -158,12 +84,9 @@ else
         => invite.UsedAt is null && (invite.ExpiresAt is null || invite.ExpiresAt > DateTime.UtcNow);
 
     private static string StatusText(AgentInvite invite)
-        => invite.UsedAt is not null ? "Eingelöst"
-            : invite.ExpiresAt is { } e && e <= DateTime.UtcNow ? "Abgelaufen"
-            : "Offen";
+        => invite.UsedAt is not null ? "Eingelöst" : IsOpen(invite) ? "Offen" : "Abgelaufen";
 
-    private static Color StatusColor(AgentInvite invite)
-        => invite.UsedAt is not null ? Color.Default
-            : invite.ExpiresAt is { } e && e <= DateTime.UtcNow ? Color.Warning
-            : Color.Success;
+    private static string Dates(AgentInvite invite)
+        => $"Erstellt {invite.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}"
+            + (invite.ExpiresAt is { } end ? $", gültig bis {end.ToLocalTime():dd.MM.yyyy HH:mm}" : ", läuft nicht ab");
 }

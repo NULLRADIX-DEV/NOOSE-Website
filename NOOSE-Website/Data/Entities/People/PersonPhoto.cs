@@ -4,7 +4,7 @@ namespace NOOSE_Website.Data.Entities.People;
 
 /// <summary>Metadata for a person-gallery photo; the file lives outside wwwroot. FileNameSaved is server-assigned to prevent path traversal.</summary>
 [Table("PersonFotos")]
-public class PersonPhoto : IAuditable, ISoftDelete
+public class PersonPhoto : IAuditable, ISoftDelete, IMarkedPhoto
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string PersonId { get; set; } = string.Empty;
@@ -33,4 +33,8 @@ public class PersonPhoto : IAuditable, ISoftDelete
     public int FocalPointX { get; set; } = 50;
     [Column("FokuspunktY")]
     public int FocalPointY { get; set; } = 25;
+
+    /// <summary>Marks beside the untouched file, as JSON; read through PhotoMarkSet.Parse. Never leaves the agency.</summary>
+    [Column("Markierungen")]
+    public string? PhotoMarks { get; set; }
 }

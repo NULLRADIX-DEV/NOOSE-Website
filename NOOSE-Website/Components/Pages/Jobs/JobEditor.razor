@@ -1,7 +1,10 @@
 @page "/aufgaben/neu"
 @page "/aufgaben/{Id}/bearbeiten"
+@using NOOSE_Website.Models.Organisations
 @inject IJobService JobService
 @inject ILinkService LinkService
+@inject IAgentManagementService AgentService
+@inject IAbsenceService AbsenceService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -9,74 +12,107 @@
 
 <PageTitle>@(IsEdit ? "Aufgabe bearbeiten" : "Neue Aufgabe") · FIB</PageTitle>
 
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_noAccess)
+else if (_noAccess || _input is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Diese Aufgabe darf nur ihr Ersteller oder die Führung bearbeiten.
-        <MudButton Href="@BackHref" Variant="Variant.Text" Color="Color.Primary" Class="ml-2">Zur Aufgabe</MudButton>
-    </MudAlert>
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Aufgabe nicht gefunden.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_noAccess ? "Diese Aufgabe darf nur ihr Ersteller oder die Führung bearbeiten." : "Aufgabe nicht gefunden.")</p>
+        <p class="weiter"><a href="@(_noAccess ? BackHref : JobBoardRules.Address)">@(_noAccess ? "Zur Aufgabe" : "Alle Aufgaben")</a></p>
+    </section>
 }
 else
 {
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.AssignmentTurnedIn)"
-                Title="@(IsEdit ? "Aufgabe bearbeiten" : "Neue Aufgabe anlegen")" ShowHelp="false" />
+    var input = _input;
+    <SectionPage Key="bearbeiten" Name="@(IsEdit ? "Bearbeiten" : "Neue Aufgabe")" Heading="@Question" Scene="@Scenes.Figure(_step == 1 ? "stift" : "gruppe")">
+        @if (!IsEdit)
+        {
+            <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
+        }
 
-    <MudForm @ref="_form">
-        <JobForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowAssignment="@(!IsEdit)" @bind-AgentIds="_agentIds" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Zuweisungen werden in der Aufgabe unter „Beteiligte" verwaltet.
-        </MudText>
-    }
-
-    @if (!IsEdit)
-    {
-        @* Link related files already at creation time. *@
-        <MudPaper Class="pa-4 mt-4" Elevation="1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2 noose-kopf-umbruch">
-                <MudText Typo="Typo.subtitle1">Bezug / Verknüpfte Akten (optional)</MudText>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddLink" OnClick="ReferenceAddAsync">
-                    Akte verknüpfen
-                </MudButton>
-            </MudStack>
-            @if (_references.Count == 0)
+        @* hidden keeps drafts *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0" Label="Titel" For="a-titel" Error="@_titleProblem">
+                <input class="feld" id="a-titel" autocomplete="off" @bind="input.Title" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1">
+                <MentionInput Text="@(input.Description ?? string.Empty)" TextChanged="@(v => input.Description = v)"
+                              DraftKey='@DraftKeys.In(DraftScope, "description")' Label="Beschreibung (optional)" Lines="3" AutoGrow="true"
+                              MaxLines="10" HelperText="@($"Worum geht es bei dieser Aufgabe? {MentionInput.Hint}")" />
+            </FieldRow>
+            <FieldRow Index="2">
+                <ChoiceChips Label="Priorität" Choices="Priorities" Value="@input.Priority.ToString()"
+                             ValueChanged="v => input.Priority = Enum.Parse<JobPriority>(v)" />
+            </FieldRow>
+            <FieldRow Index="3">
+                <MudDatePicker @bind-Date="input.DueDate" @bind-Date:after="ReloadAbsencesAsync" Label="Fällig am (optional)"
+                               Variant="Variant.Outlined" Clearable="true" Editable="true" DateFormat="dd.MM.yyyy" />
+            </FieldRow>
+            @if (IsEdit)
             {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Verknüpfe z. B. die Person, Operation oder den Vorgang, auf die sich die Aufgabe bezieht.
-                </MudText>
+                @State(input)
             }
-            else
-            {
-                <div class="d-flex flex-wrap" style="gap:.5rem;">
-                    @foreach (var b in _references)
+        </div>
+
+        @if (!IsEdit)
+        {
+            <div hidden="@(_step != 2)">
+                <FieldRow Index="4">
+                    <p class="muted">Zugeteilte Agenten bekommen eine Benachrichtigung.</p>
+                    <div class="auswahl">
+                        <ChoiceChips Label="Zuteilen (optional)" Multiple="true" Choices="AgentChoices" Values="_agentIds" Toggled="Toggle" />
+                    </div>
+                    <MoreMenu Down="true" Title="Ganze Einheit hinzufügen">
+                        @foreach (var unit in DivisionRules.Seats)
+                        {
+                            <button type="button" @onclick="() => AddUnit(unit)">@DivisionRules.Label(unit) (@UnitMembers(unit).Count())</button>
+                        }
+                    </MoreMenu>
+                    @if (SelectedAbsenceNote() is { Length: > 0 } note)
                     {
-                        <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@TypeIcon(b.TargetType)"
-                                 OnClose="@(() => ReferenceRemove(b))">
-                            @TypeDisplay(b.TargetType): @(b.Display ?? b.TargetId)
-                        </MudChip>
+                        <p class="lead" role="status">@note</p>
                     }
-                </div>
-            }
-        </MudPaper>
-    }
+                </FieldRow>
+                @State(input)
+                <FieldRow Index="7">
+                    <p class="zeig">Worum geht es?</p>
+                    @foreach (var reference in _references)
+                    {
+                        <div class="reihe" @key="reference">
+                            <span>@RecordTypeDisplay.Name(reference.TargetType): @(reference.Display ?? reference.TargetId)</span>
+                            <button type="button" class="leise" @onclick="() => _references.Remove(reference)">Entfernen</button>
+                        </div>
+                    }
+                    <button type="button" class="leise" @onclick="ReferenceAddAsync">Akte verknüpfen</button>
+                </FieldRow>
+            </div>
+        }
 
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            @if (!IsEdit && _step == 1)
+            {
+                <button class="knopf" type="button" @onclick="() => _step = 2">Weiter</button>
+            }
+            <button class="@(IsEdit || _step == 2 ? "knopf" : "leise")" type="button" disabled="@_saves" @onclick="SaveAsync">@(IsEdit ? "Speichern" : "Aufgabe anlegen")</button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+        @if (IsEdit)
+        {
+            <p class="muted">Wer zugeteilt ist, änderst du in der Aufgabe unter „Agenten“.</p>
+        }
+    </SectionPage>
 }
 
 @code {
@@ -86,22 +122,53 @@ else
     [SupplyParameterFromQuery(Name = "bezugTyp")] public string? ReferenceType { get; set; }
     [SupplyParameterFromQuery(Name = "bezugId")] public string? ReferenceId { get; set; }
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/aufgaben/{Id}" : "/aufgaben";
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Die Aufgabe"), ("2", "2. Wer und worum")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Priorities =
+        JobPriorityDisplay.All.Select(p => (p.ToString(), JobPriorityDisplay.Name(p))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> States =
+        JobStatusDisplay.All.Select(s => (s.ToString(), JobStatusDisplay.Name(s))).ToList();
 
-    private MudForm _form = default!;
+    // RouteView keeps Id
+    private bool IsEdit { get; set; }
+    private string BackHref => IsEdit ? JobRecord.Address(Id!) : JobBoardRules.Address;
+
+    private string Question => IsEdit ? "Was hat sich geändert?" : _step == 1 ? "Was ist zu tun?" : "Wer kümmert sich?";
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, IsEdit ? "Zur Aufgabe" : "Alle Aufgaben", string.Empty, string.Empty, BackHref)];
+
     private JobInput? _input;
-    private IReadOnlyCollection<string> _agentIds = new HashSet<string>();
+    private HashSet<string> _agentIds = new(StringComparer.Ordinal);
     private readonly List<LinkInput> _references = new();
     private ClaimsPrincipal _user = default!;
 
-    // one scope for every text field of the form; dropped once the save went through
+    private List<Agent> _agents = new();
+    private IReadOnlyDictionary<string, DateOnly> _absent = new Dictionary<string, DateOnly>();
+    private DateOnly _reference = DateOnly.FromDateTime(DateTime.Now);
+
+    // dropped after saving
     private string DraftScope => IsEdit ? $"aufgabe:{Id}" : "aufgabe:neu";
     private bool _load = true;
     private bool _noAccess;
     private bool _saves;
+    private int _step = 1;
+    private string? _titleProblem;
+    private string? _problem;
     private string? _loadedId;
+    private UnsavedGuard? _guard;
+    // state at load
+    private string _start = string.Empty;
+
+    private string Snapshot => _input is not { } i ? string.Empty
+        : string.Join('\u001f', i.Title, i.Description, i.Status, i.Priority, i.DueDate, i.IsRestricted,
+            string.Join(',', _agentIds), string.Join(',', _references.Select(r => r.TargetId)));
+
+    private bool Dirty() => !_load && _input is not null && Snapshot != _start;
+
+    private IReadOnlyList<(string Key, string Label)> AgentChoices
+        => _agents.Select(a => (a.Id, AbsenceHint.For(_absent, a.Id, _reference) is { Length: > 0 } hint
+            ? $"{a.Codename} ({DivisionRules.RankName(a)}), {hint}"
+            : $"{a.Codename} ({DivisionRules.RankName(a)})")).ToList();
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
@@ -119,16 +186,20 @@ else
         _load = true;
         _input = null;
         _noAccess = false;
+        _step = 1;
+        _titleProblem = null;
+        _problem = null;
+        _saves = false;
+        _guard?.Arm();
 
         // per-create state, or a previous create would leak its assignees and links into the next one
-        _agentIds = new HashSet<string>();
+        _agentIds = new HashSet<string>(StringComparer.Ordinal);
         _references.Clear();
 
         if (!IsEdit)
         {
-            _input = new JobInput();
-
-            // prefilled reference from a record's "create job" button; belongs to the create route only
+            var input = new JobInput();
+            // create route only
             if (!string.IsNullOrWhiteSpace(ReferenceType) && !string.IsNullOrWhiteSpace(ReferenceId))
             {
                 var name = await JobService.ReferenceDisplayAsync(ReferenceType, ReferenceId, _user);
@@ -137,6 +208,10 @@ else
                     _references.Add(new LinkInput { TargetType = ReferenceType, TargetId = ReferenceId, Display = name });
                 }
             }
+            _agents = await AgentService.GetSelectableAsync();
+            _input = input;
+            await ReloadAbsencesAsync();
+            _start = Snapshot;
             _load = false;
             return;
         }
@@ -162,25 +237,69 @@ else
                 };
             }
         }
+        _start = Snapshot;
         _load = false;
     }
+
+    private RenderFragment State(JobInput input) => __builder =>
+    {
+        <FieldRow Index="5">
+            <ChoiceChips Label="Status" Choices="States" Value="@input.Status.ToString()" ValueChanged="v => input.Status = Enum.Parse<JobStatus>(v)" />
+        </FieldRow>
+        <SwitchRow Index="6" Label="Eingeschränkt" Hint="Nur zugeteilte Agenten, der Ersteller und die Leitung sehen die Aufgabe."
+                   Value="input.IsRestricted" ValueChanged="v => input.IsRestricted = v" />
+    };
+
+    /// <summary>Reads the sign-offs for the due date, or for today while none is set.</summary>
+    private async Task ReloadAbsencesAsync()
+    {
+        if (IsEdit)
+        {
+            return;
+        }
+        _reference = DateOnly.FromDateTime(_input?.DueDate ?? DateTime.Now);
+        try
+        {
+            _absent = await AbsenceService.GetAbsentOnAsync(_reference, _user);
+        }
+        catch (Exception)
+        {
+            // best effort
+            _absent = new Dictionary<string, DateOnly>();
+        }
+    }
+
+    private string SelectedAbsenceNote()
+        => AbsenceHint.Selected(_absent,
+            _agents.Where(a => _agentIds.Contains(a.Id)).Select(a => (a.Id, a.Codename)), _reference);
+
+    private void Toggle((string Key, bool On) choice)
+    {
+        if (choice.On)
+        {
+            _agentIds.Add(choice.Key);
+        }
+        else
+        {
+            _agentIds.Remove(choice.Key);
+        }
+    }
+
+    private IEnumerable<string> UnitMembers(OrgUnit unit)
+        => _agents.Where(a => DivisionRules.InSeat(a, unit)).Select(a => a.Id);
+
+    private void AddUnit(OrgUnit unit) => _agentIds.UnionWith(UnitMembers(unit).ToList());
 
     private async Task ReferenceAddAsync()
     {
         var choice = await LinkDialog.ShowAsync(DialogService);
-        if (choice is null)
-        {
-            return;
-        }
-        // Avoid duplicate targets.
-        if (_references.Any(b => b.TargetType == choice.TargetType && b.TargetId == choice.TargetId))
+        // no duplicate targets
+        if (choice is null || _references.Any(b => b.TargetType == choice.TargetType && b.TargetId == choice.TargetId))
         {
             return;
         }
         _references.Add(choice);
     }
-
-    private void ReferenceRemove(LinkInput b) => _references.Remove(b);
 
     private async Task SaveAsync()
     {
@@ -188,9 +307,11 @@ else
         {
             return;
         }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _problem = null;
+        _titleProblem = string.IsNullOrWhiteSpace(_input.Title) ? "Ohne Titel geht es nicht." : null;
+        if (_titleProblem is not null)
         {
+            _step = 1;
             return;
         }
 
@@ -202,50 +323,44 @@ else
                 await JobService.RefreshAsync(Id!, _input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/aufgaben/{Id}");
+                _guard?.Release();
+                Nav.NavigateTo(JobRecord.Address(Id!));
+                return;
+            }
+
+            var job = await JobService.CreateAsync(_input, _agentIds.ToList(), _user);
+            await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+
+            var error = new List<string>();
+            foreach (var b in _references)
+            {
+                try
+                {
+                    await LinkService.CreateAsync(nameof(Job), job.Id, b.TargetType, b.TargetId, b.Label, _user, LinkKind.Default);
+                }
+                catch (Exception ex)
+                {
+                    error.Add($"{RecordTypeDisplay.Name(b.TargetType)} ({b.Display ?? b.TargetId}): {ex.Message}");
+                }
+            }
+            if (error.Count > 0)
+            {
+                Snackbar.Add($"Aufgabe {job.CaseNumber} angelegt, aber {(error.Count == 1 ? "eine Verknüpfung schlug" : $"{error.Count} Verknüpfungen schlugen")} fehl: {string.Join("; ", error)}", Severity.Warning);
             }
             else
             {
-                var job = await JobService.CreateAsync(_input, _agentIds.ToList(), _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-
-                // A failed individual link does not abort creation; errors are collected.
-                var error = new List<string>();
-                foreach (var b in _references)
-                {
-                    try
-                    {
-                        await LinkService.CreateAsync(nameof(Job), job.Id, b.TargetType, b.TargetId, b.Label, _user, LinkKind.Default);
-                    }
-                    catch (Exception ex)
-                    {
-                        error.Add($"{TypeDisplay(b.TargetType)} ({b.Display ?? b.TargetId}): {ex.Message}");
-                    }
-                }
-
-                if (error.Count > 0)
-                {
-                    Snackbar.Add($"Aufgabe {job.CaseNumber} angelegt, aber {error.Count} Verknüpfung(en) schlugen fehl: {string.Join("; ", error)}", Severity.Warning);
-                }
-                else
-                {
-                    Snackbar.Add($"Aufgabe {job.CaseNumber} angelegt.", Severity.Success);
-                }
-                Nav.NavigateTo($"/aufgaben/{job.Id}");
+                Snackbar.Add($"Aufgabe {job.CaseNumber} angelegt.", Severity.Success);
             }
+            _guard?.Release();
+            Nav.NavigateTo(JobRecord.Address(job.Id));
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
         }
         finally
         {
-            // re-enable even after a successful create, as the original create page did
             _saves = false;
         }
     }
-
-    private static string TypeDisplay(string type) => RecordTypeDisplay.Name(type);
-
-    private static string TypeIcon(string type) => RecordTypeDisplay.Icon(type);
 }

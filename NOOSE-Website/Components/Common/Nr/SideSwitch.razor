@@ -1,0 +1,21 @@
+<button type="button" role="switch" data-bleibt aria-checked="@(On ? "true" : "false")" title="@Tip" @onclick="OnFlip">
+    <span>@Label</span>
+    @if (Count is { } count)
+    {
+        <b class="@(count == 0 ? "null" : null)">@count</b>
+    }
+    <i class="schalter klein" data-an="@(On ? "" : null)" aria-hidden="true"></i>
+</button>
+
+@code {
+    /// <summary>One on/off line of the side list.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public bool On { get; set; }
+
+    [Parameter] public EventCallback OnFlip { get; set; }
+
+    [Parameter] public int? Count { get; set; }
+
+    [Parameter] public string? Tip { get; set; }
+}

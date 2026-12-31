@@ -1,104 +1,53 @@
-@* Weekly food and drink limit per division and rank; the rules behind every limit tile. *@
+@inherits SettingsSection
 @inject IFoodLimitConfigService Config
-@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
 
-<MudStack Spacing="3">
-    <MudText Typo="Typo.h6">Wochenlimit je Abteilung und Dienstgrad</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-        So viel Essen und Trinken kann jeder Agent pro Kalenderwoche (Montag bis Sonntag) angenommen bekommen,
-        je nach Abteilung und Dienstgrad. Das Board gilt dabei für seine Heimatabteilung. Was nicht genutzt
-        wird, verfällt mit dem Wochenwechsel. Individuell gesetzte Limits in der Personalakte schlagen den Wert hier.
-    </MudText>
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else
-    {
-        <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="_tab" Class="noose-reiter-handy">
-            @foreach (var division in DivisionDisplay.All)
+<SettingsFrame Of="this" Slug="verpflegung" Heading="Wie viel gibt es zu essen?" Help="About" Lead="So viel kann jeder Agent pro Woche angenommen bekommen, je nach Abteilung und Dienstgrad."
+               Scene="@SettingsScenes.Desk(Rows.Select(r => Most == 0 ? 0 : (double)r.Limit.FoodPerWeek / Most).ToList(), [])">
+    <SettingsTopics Topics="Divisions" Changed="k => _division = k" Context="topic">
+        <div class="mengen stufen" @key="topic">
+            <div class="reihe spaltenkopf" aria-hidden="true"><span></span><span>Essen</span><span>Trinken</span></div>
+            @foreach (var (rank, limit) in Rows)
             {
-                var rows = _rows[division];
-                <MudTabPanel Text="@DivisionDisplay.Short(division)" Icon="@DivisionDisplay.Icon(division)">
-                    @* every field is needed, so phones get one card per rank instead of fewer columns; both bind the same rows *@
-                    <MudSimpleTable Dense="true" Striped="true" Class="noose-mobil-aus">
-                        <thead>
-                            <tr>
-                                <th>Dienstgrad</th>
-                                <th style="width:200px">Essen pro Woche</th>
-                                <th style="width:200px">Trinken pro Woche</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var (rank, limit) in rows)
-                            {
-                                <tr>
-                                    <td>@RankDisplay.Name(rank, division)</td>
-                                    <td>
-                                        <MudNumericField T="int" @bind-Value="limit.FoodPerWeek" Min="0"
-                                                         Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                    </td>
-                                    <td>
-                                        <MudNumericField T="int" @bind-Value="limit.DrinkPerWeek" Min="0"
-                                                         Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
-                    <MudStack Spacing="2" Class="noose-nur-handy">
-                        @foreach (var (rank, limit) in rows)
-                        {
-                            <MudPaper Outlined="true" Class="pa-3">
-                                <MudText Typo="Typo.subtitle2" Class="mb-2">@RankDisplay.Name(rank, division)</MudText>
-                                <MudStack Spacing="2">
-                                    <MudNumericField T="int" @bind-Value="limit.FoodPerWeek" Min="0" Variant="Variant.Outlined"
-                                                     Margin="Margin.Dense" Label="Essen pro Woche" />
-                                    <MudNumericField T="int" @bind-Value="limit.DrinkPerWeek" Min="0" Variant="Variant.Outlined"
-                                                     Margin="Margin.Dense" Label="Trinken pro Woche" />
-                                </MudStack>
-                            </MudPaper>
-                        }
-                    </MudStack>
-                </MudTabPanel>
+                <div class="reihe" @key="rank">
+                    <label for="@($"l-{rank}")"><span class="t">@RankDisplay.Name(rank, Open)</span></label>
+                    <NumberInput TValue="int" Class="menge" Id="@($"l-{rank}")" Value="limit.FoodPerWeek" ValueChanged="v => limit.FoodPerWeek = v" Min="0" />
+                    <NumberInput TValue="int" Class="menge" Label="@($"Trinken pro Woche, {RankDisplay.Name(rank, Open)}")" Value="limit.DrinkPerWeek" ValueChanged="v => limit.DrinkPerWeek = v" Min="0" />
+                </div>
             }
-        </MudTabs>
-
-        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="noose-kopf-umbruch">
-            <MudButton OnClick="Reset" StartIcon="@Icons.Material.Filled.RestartAlt">Auf Standard zurücksetzen</MudButton>
-            <AuthorizeView Policy="@Policies.Leadership" Context="save">
-                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save"
-                           Disabled="_saving" OnClick="SaveAsync">Speichern</MudButton>
-            </AuthorizeView>
-        </MudStack>
-    }
-</MudStack>
+        </div>
+    </SettingsTopics>
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern kann das nur die Führung.">
+        <button type="button" class="leise" disabled="@Busy" @onclick="Reset">Standardwerte</button>
+    </SettingsBar>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Woche geht von Montag bis Sonntag. Was nicht genutzt wird, verfällt mit dem Wochenwechsel.",
+        "Das Board gilt für seine Heimatabteilung. Ein eigenes Limit in der Personalakte schlägt den Wert hier.",
+    ];
 
-    private bool _load = true;
-    private bool _saving;
-    private ClaimsPrincipal _user = default!;
-    private int _tab;
-    // holdable ranks per division
+    private static readonly IReadOnlyList<(string Key, string Name)> Divisions = DivisionDisplay.All.Select(d => (d.ToString(), DivisionDisplay.Short(d))).ToList();
+
+    private bool _mayEdit;
+    private string _division = Divisions[0].Key;
+    // holdable ranks only
     private Dictionary<Division, List<(Rank Rank, FoodRankLimit Limit)>> _rows = new();
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        await ReloadAsync();
-    }
+    protected override string State => Shape(_rows.Select(d => d.Value.Select(r => new { r.Limit.FoodPerWeek, r.Limit.DrinkPerWeek })));
 
-    private async Task ReloadAsync()
-    {
-        _load = true;
-        // editable read: never from the cache, or the form would show a stale state
-        var config = await Config.GetEditableAsync();
-        Fill(config);
-        _load = false;
-    }
+    private Division Open => Enum.Parse<Division>(_division);
+
+    private IReadOnlyList<(Rank Rank, FoodRankLimit Limit)> Rows => _rows.GetValueOrDefault(Open) ?? [];
+
+    private int Most => _rows.Values.SelectMany(r => r).Select(r => r.Limit.FoodPerWeek).DefaultIfEmpty().Max();
+
+    protected override async Task PrepareAsync() => _mayEdit = (await Authorization.AuthorizeAsync(User, Policies.Leadership)).Succeeded;
+
+    // never from cache
+    protected override async Task ReadAsync() => Fill(await Config.GetEditableAsync());
 
     private void Fill(FoodLimitConfig config)
         => _rows = DivisionDisplay.All.ToDictionary(division => division, division => RankDisplay.All
@@ -113,33 +62,15 @@
     private void Reset()
     {
         Fill(FoodLimitConfig.Default());
-        Snackbar.Add("Standardwerte eingesetzt — noch nicht gespeichert.", Severity.Info);
+        Snackbar.Add("Standardwerte eingesetzt, noch nicht gespeichert.", Severity.Info);
     }
 
-    private async Task SaveAsync()
+    private Task SaveAsync() => RunAsync(() => Config.SaveAsync(new FoodLimitConfig
     {
-        _saving = true;
-        try
-        {
-            var config = new FoodLimitConfig
-            {
-                // ID as fallback
-                Ranks = _rows[Division.Id].ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit),
-                Divisions = _rows.ToDictionary(
-                    entry => FoodLimitConfig.DivisionKey(entry.Key),
-                    entry => entry.Value.ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit)),
-            };
-            await Config.SaveAsync(config, _user);
-            Snackbar.Add("Verpflegungs-Limits gespeichert.", Severity.Success);
-            await ReloadAsync();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
+        // ID as fallback
+        Ranks = _rows[Division.Id].ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit),
+        Divisions = _rows.ToDictionary(
+            entry => FoodLimitConfig.DivisionKey(entry.Key),
+            entry => entry.Value.ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit)),
+    }, User), "Wochenlimits gespeichert.");
 }

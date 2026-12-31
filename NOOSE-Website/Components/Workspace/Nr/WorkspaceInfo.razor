@@ -1,0 +1,114 @@
+@using NOOSE_Website.Data.Entities.Administration
+@inject IAdministrationService AdministrationService
+@inject ISnackbar Snackbar
+
+<StaffSide Blocks="Blocks" Column="true" />
+
+@if (_view == Papers)
+{
+    <SourcesPanel Section="_papers" Notices="Choice" EntityType="@nameof(AdministrationWorkspace)" EntityId="@AdministrationWorkspace.SingletonId" User="User" />
+}
+else
+{
+    <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Choice" Scene="@Scenes.Figure("schrift")">
+        @if (_load)
+        {
+            <BlankLines Count="4" />
+        }
+        else if (_editing)
+        {
+            <RichTextEditor @ref="_editor" @bind-Value="_draft" MinHeight="300px" DraftKey="administration:informationen" OnSaveRequested="SaveAsync" />
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_saves" @onclick="SaveAsync">Speichern</button>
+                <button class="leise" type="button" @onclick="Cancel">Abbrechen</button>
+            </div>
+        }
+        else
+        {
+            @if (string.IsNullOrWhiteSpace(_html))
+            {
+                <p class="lead muted">Hier stehen einmal Zuständigkeiten, Abläufe und Ansprechpartner.</p>
+            }
+            else
+            {
+                <div class="lesen"><RichHtml Html="@_html" User="User" /></div>
+            }
+            @if (_mayWrite)
+            {
+                <div class="taten">
+                    <button class="knopf" type="button" @onclick="() => _editing = true">@(string.IsNullOrWhiteSpace(_html) ? "Schreiben" : "Bearbeiten")</button>
+                </div>
+            }
+        }
+    </SectionPage>
+}
+
+@code {
+    private const string Text = "text";
+    private const string Papers = "unterlagen";
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private SectionLink _papers = default!;
+    private string _view = Text;
+    private bool _load = true;
+    private bool _editing;
+    private bool _saves;
+    private bool _mayWrite;
+    private string? _html;
+    private string? _draft;
+    private RichTextEditor? _editor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _papers = Link with { Question = "Was brauchen wir oft?" };
+        _mayWrite = User.MayAdministrationWrite();
+        _html = await AdministrationService.GetInformationAsync(User);
+        _draft = _html;
+        _load = false;
+    }
+
+    private RenderFragment Choice => __builder =>
+    {
+        <div class="sichten" role="group" aria-label="Themen">
+            <button type="button" aria-pressed="@(_view == Text ? "true" : "false")" @onclick="() => _view = Text"><span data-name="Text">Text</span></button>
+            <button type="button" aria-pressed="@(_view == Papers ? "true" : "false")" disabled="@_editing" @onclick="() => _view = Papers"><span data-name="Unterlagen">Unterlagen</span></button>
+        </div>
+    };
+
+    private void Cancel()
+    {
+        _draft = _html;
+        _editing = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saves)
+        {
+            return;
+        }
+        _saves = true;
+        try
+        {
+            await AdministrationService.SaveInformationAsync(_draft ?? string.Empty, User);
+            if (_editor is not null)
+            {
+                await _editor.MarkSavedAsync();
+            }
+            _html = await AdministrationService.GetInformationAsync(User);
+            _draft = _html;
+            _editing = false;
+            Snackbar.Add("Gespeichert.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _saves = false;
+    }
+}

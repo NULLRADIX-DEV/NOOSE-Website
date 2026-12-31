@@ -75,7 +75,7 @@ else
         {
             <p class="druck-poster-belohnung">
                 <span class="druck-poster-belohnung-titel">@(bounty.IsCap ? "Belohnung bis zu" : "Belohnung")</span>
-                <span class="druck-poster-belohnung-betrag">@bounty.Total.ToString("N0") $</span>
+                <span class="druck-poster-belohnung-betrag">$@(bounty.Total.ToString("N0"))</span>
             </p>
         }
 
@@ -152,9 +152,7 @@ else
         _loadedKey = CaseNumber;
         try
         {
-            // both switches, checked in the page itself: PrintLayout carries neither PublicNav nor the kill-switch
-            // banner of PublicSiteLayout, and IsEnabled folds the kill switch in. Wanted has to be one of them, or
-            // the poster would be a second front door to a board that is switched off.
+            // kill switch included
             var snapshot = await Modules.GetAsync();
             var available = snapshot.IsEnabled(PublicModules.Wanted)
                 && snapshot.IsEnabled(PublicModules.WantedPrint);

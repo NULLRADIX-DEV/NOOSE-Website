@@ -1,368 +1,197 @@
-@* Admin editor for the value lists behind the record forms: auto-learned suggestion catalogs (changes propagate to records) and code-defined lists (display-name overrides only). *@
+@inherits SettingsSection
 @inject IProfileSuggestionService SuggestionService
 @inject IValueListLabelService LabelService
 @inject IAuthorizationService Authorization
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-    Wertelisten der Akten-Formulare. Neu erfasste Werte (z. B. eine Waffe) landen automatisch in den
-    Katalogen und stehen danach allen zur Auswahl. Umbenennen und Löschen wird hier auf bestehende
-    Akten übertragen.
-</MudText>
-<MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-6">
-    Ausserhalb dieser Seite gepflegt:
-    <MudLink Href="/fraktionen">Fraktionsliste</MudLink> ·
-    <MudLink Href="/gesetze">Gesetzbuch</MudLink>
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudText Typo="Typo.h5" Class="mb-1">Automatisch gelernte Listen</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-        Diese Kataloge füllen die Auswahl-Vorschläge in den Formularen. „Verwendungen" zeigt, in wie
-        vielen Akten der Wert aktuell steht (Papierkorb mitgezählt).
-    </MudText>
-    <MudExpansionPanels MultiExpansion="true" Elevation="2" Class="mb-8">
-        @foreach (var type in SuggestionTypeDisplay.All)
-        {
-            var entries = _catalogs[type];
-            <MudExpansionPanel>
-                <TitleContent>
-                    <SectionHeader Title="@SuggestionTypeDisplay.Name(type)">
-                        <TitleContent>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@entries.Count</MudChip>
-                        </TitleContent>
-                        <Actions>
-                            @if (_mayWrite)
-                            {
-                                @* span stops the header toggle; the directive cannot sit on MudButton itself *@
-                                <span @onclick:stopPropagation="true">
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                                               StartIcon="@Icons.Material.Filled.Add"
-                                               OnClick="@(() => CreateAsync(type))">Neuer Wert</MudButton>
-                                </span>
-                            }
-                        </Actions>
-                    </SectionHeader>
-                </TitleContent>
-                <ChildContent>
-                    @if (entries.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Werte vorhanden.</MudText>
-                    }
-                    else
-                    {
-                        @* long lists scroll internally with a sticky header *@
-                        <MudTable Breakpoint="Breakpoint.None" Items="entries" Dense="true" Hover="true" Elevation="0"
-                                  Height="@(entries.Count > 10 ? "360px" : null)" FixedHeader="@(entries.Count > 10)">
-                            <HeaderContent>
-                                <MudTh>Wert</MudTh>
-                                <MudTh Style="white-space:nowrap;" Class="noose-mobil-aus">Verwendungen</MudTh>
-                                <MudTh Style="text-align:right;">Aktion</MudTh>
-                            </HeaderContent>
-                            <RowTemplate>
-                                <MudTd DataLabel="Wert">@context.Value</MudTd>
-                                <MudTd DataLabel="Verwendungen" Class="noose-mobil-aus">@context.UsageCount</MudTd>
-                                <MudTd DataLabel="Aktion" Style="text-align:right; white-space:nowrap;">
-                                    @if (_mayWrite)
-                                    {
-                                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                                       OnClick="@(() => RenameAsync(type, context))" aria-label="Wert umbenennen" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                                       OnClick="@(() => DeleteAsync(type, context))" aria-label="Wert löschen" />
-                                    }
-                                </MudTd>
-                            </RowTemplate>
-                        </MudTable>
-                    }
-                </ChildContent>
-            </MudExpansionPanel>
-        }
-
-        @* activity kinds: distinct list without a catalog row, values live on the activities *@
-        <MudExpansionPanel>
-            <TitleContent>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudText Typo="Typo.h6">Aktivitäts-Arten</MudText>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@_activityKinds.Count</MudChip>
-                </MudStack>
-            </TitleContent>
-            <ChildContent>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                    Entsteht direkt beim Erfassen neuer Aktivitäten.
-                </MudText>
-                @if (_activityKinds.Count == 0)
+<SettingsFrame Of="this" Slug="basisdaten" Heading="Was steht zur Auswahl?" Help="About" Scene="@SettingsScenes.Slips(Fixed is null ? Shown.Count : Fixed.Rows.Count)"
+               Lead="@(Fixed is null ? "Neue Werte lernt die Liste beim Erfassen. Umbenennen und Löschen gilt auch für bestehende Akten." : "Diese Werte stehen im Programm fest. Ändern lässt sich nur, wie sie heißen.")">
+    <SettingsField Label="Liste" For="w-liste">
+        <select class="feld" id="w-liste" value="@_list" @onchange="OpenAsync">
+            <optgroup label="Lernen mit">
+                @foreach (var type in SuggestionTypeDisplay.All)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Werte vorhanden.</MudText>
+                    <option value="@type">@($"{SuggestionTypeDisplay.Name(type)} ({_catalogs[type].Count})")</option>
                 }
-                else
+                <option value="@Kinds">@($"Aktivitäts-Arten ({_activityKinds.Count})")</option>
+            </optgroup>
+            <optgroup label="Stehen fest">
+                @foreach (var card in _cards)
                 {
-                    <MudTable Breakpoint="Breakpoint.None" Items="_activityKinds" Dense="true" Hover="true" Elevation="0"
-                              Height="@(_activityKinds.Count > 10 ? "360px" : null)" FixedHeader="@(_activityKinds.Count > 10)">
-                        <HeaderContent>
-                            <MudTh>Wert</MudTh>
-                            <MudTh Style="white-space:nowrap;" Class="noose-mobil-aus">Verwendungen</MudTh>
-                            <MudTh Style="text-align:right;">Aktion</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="Wert">@context.Value</MudTd>
-                            <MudTd DataLabel="Verwendungen" Class="noose-mobil-aus">@context.UsageCount</MudTd>
-                            <MudTd DataLabel="Aktion" Style="text-align:right; white-space:nowrap;">
-                                @if (_mayWrite)
-                                {
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                                   OnClick="@(() => RenameKindAsync(context))" aria-label="Art umbenennen" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                                   OnClick="@(() => DeleteKindAsync(context))" aria-label="Art löschen" />
-                                }
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
+                    <option value="@card.ListKey">@card.Title</option>
                 }
-            </ChildContent>
-        </MudExpansionPanel>
-    </MudExpansionPanels>
-
-    <MudText Typo="Typo.h5" Class="mb-1">Fest hinterlegte Listen (Code)</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-        Diese Werte sind im Code verankert (Dienstgrade steuern z. B. Berechtigungen). Hier ist nur die
-        Anzeige-Bezeichnung anpassbar; neue Werte erfordern eine Code-Änderung. Angepasste Werte zeigen
-        zusätzlich ihren Standard-Namen.
-    </MudText>
-    <MudExpansionPanels MultiExpansion="true" Elevation="2">
-        @foreach (var card in CodeCards())
+            </optgroup>
+        </select>
+    </SettingsField>
+    @if (Fixed is { } list)
+    {
+        <SettingsRows TItem="CodeRow" Items="list.Rows" Key="r => r.Key" Compact="true" OnPick="@(_mayWrite ? EventCallback.Factory.Create<CodeRow>(this, RenameLabelAsync) : default)"
+                      Row="@(r => new EntryView(r.Name, r.IsOverridden ? $"Standard: {r.DefaultName}" : null))" Tools="@(_mayWrite ? LabelTools : null)" />
+    }
+    else
+    {
+        @if (Entries.Count > 12)
         {
-            var changed = card.Rows.Count(r => r.IsOverridden);
-            <MudExpansionPanel>
-                <TitleContent>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        <MudText Typo="Typo.h6">@card.Title</MudText>
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@card.Rows.Count</MudChip>
-                        @if (changed > 0)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@changed angepasst</MudChip>
-                        }
-                    </MudStack>
-                </TitleContent>
-                <ChildContent>
-                    <MudTable Breakpoint="Breakpoint.None" Items="card.Rows" Dense="true" Hover="true" Elevation="0">
-                        <HeaderContent>
-                            <MudTh>Wert</MudTh>
-                            <MudTh Style="text-align:right;">Aktion</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="Wert">
-                                <MudText Typo="Typo.body2">@context.Name</MudText>
-                                @if (context.IsOverridden)
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Standard: @context.DefaultName</MudText>
-                                }
-                            </MudTd>
-                            <MudTd DataLabel="Aktion" Style="text-align:right; white-space:nowrap;">
-                                @if (_mayWrite)
-                                {
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                                   OnClick="@(() => RenameLabelAsync(card.ListKey, context))" aria-label="Bezeichnung anpassen" />
-                                    @if (context.IsOverridden)
-                                    {
-                                        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" Color="Color.Default"
-                                                       OnClick="@(() => ResetLabelAsync(card.ListKey, context))" aria-label="Auf Standard zurücksetzen" />
-                                    }
-                                }
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
-                </ChildContent>
-            </MudExpansionPanel>
+            <div class="suche">
+                <label class="visually-hidden" for="w-suche">Wert suchen</label>
+                <input class="feld" id="w-suche" type="search" autocomplete="off" placeholder="Wert suchen" @bind="_text" @bind:event="oninput" />
+            </div>
         }
-    </MudExpansionPanels>
-}
+        <SettingsRows TItem="SuggestionEntry" Items="Shown" Key="e => e.Value" Compact="true" Empty="@(Entries.Count == 0 ? "Noch keine Werte." : "So heißt keiner.")"
+                      OnPick="@(_mayWrite ? EventCallback.Factory.Create<SuggestionEntry>(this, RenameAsync) : default)" Tools="@(_mayWrite ? ValueTools : null)"
+                      Row="@(e => new EntryView(e.Value, e.UsageCount switch { 0 => "Nirgends", 1 => "1 mal", var n => $"{n} mal" }))" />
+        @if (_mayWrite && Type is not null)
+        {
+            <div class="taten"><button type="button" class="knopf" @onclick="CreateAsync">Wert hinzufügen</button></div>
+        }
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private const string Kinds = "aktivitaets-arten";
 
-    private bool _load = true;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Wird beim Erfassen ein neuer Wert eingetragen, etwa eine Waffe, landet er von selbst in seiner Liste und steht danach allen zur Auswahl.",
+        "Die Zahl hinter einem Wert sagt, in wie vielen Akten er steht, der Papierkorb zählt mit. Aktivitäts-Arten entstehen nur beim Erfassen einer Aktivität.",
+        "Feste Listen wie Dienstgrade steuern Rechte, deshalb lässt sich nur ihre Bezeichnung ändern. Gibst du den alten Namen wieder ein, ist die Änderung zurückgesetzt.",
+        "Fraktionen und Gesetze werden auf ihren eigenen Seiten gepflegt.",
+    ];
+
     private bool _mayWrite;
-    private ClaimsPrincipal _user = default!;
-    private readonly Dictionary<SuggestionType, List<SuggestionEntry>> _catalogs =
-        SuggestionTypeDisplay.All.ToDictionary(t => t, _ => new List<SuggestionEntry>());
-    private List<SuggestionEntry> _activityKinds = new();
+    private readonly Dictionary<SuggestionType, List<SuggestionEntry>> _catalogs = SuggestionTypeDisplay.All.ToDictionary(t => t, _ => new List<SuggestionEntry>());
+    private List<SuggestionEntry> _activityKinds = [];
+    private IReadOnlyList<CodeCard> _cards = [];
+    private string _list = SuggestionTypeDisplay.All[0].ToString();
+    private string _text = string.Empty;
 
-    protected override async Task OnInitializedAsync()
+    private CodeCard? Fixed => _cards.FirstOrDefault(c => c.ListKey == _list);
+
+    private SuggestionType? Type => Enum.TryParse<SuggestionType>(_list, out var type) ? type : null;
+
+    private IReadOnlyList<SuggestionEntry> Entries => Type is { } type ? _catalogs[type] : _list == Kinds ? _activityKinds : [];
+
+    private IReadOnlyList<SuggestionEntry> Shown => string.IsNullOrWhiteSpace(_text) ? Entries
+        : Entries.Where(e => e.Value.Contains(_text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override async Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayWrite = _user.MayWrite() && (await Authorization.AuthorizeAsync(_user, Policies.Leadership)).Succeeded;
-        await LoadAsync();
+        _mayWrite = User.MayWrite() && (await Authorization.AuthorizeAsync(User, Policies.Leadership)).Succeeded;
+        _cards = CodeCards();
+        if (QueryState.Read(Nav, "liste") is { } asked && (asked == Kinds || Enum.TryParse<SuggestionType>(asked, out _) || _cards.Any(c => c.ListKey == asked)))
+        {
+            _list = asked;
+        }
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _load = true;
         foreach (var type in SuggestionTypeDisplay.All)
         {
             _catalogs[type] = (await SuggestionService.GetEntriesAsync(type)).ToList();
         }
         _activityKinds = (await SuggestionService.GetActivityKindsAsync()).ToList();
-        _load = false;
     }
 
-    private async Task ReloadTypeAsync(SuggestionType type)
-        => _catalogs[type] = (await SuggestionService.GetEntriesAsync(type)).ToList();
-
-    private async Task CreateAsync(SuggestionType type)
+    private Task OpenAsync(ChangeEventArgs e)
     {
-        var value = await ValueNameDialog.ShowAsync(DialogService,
-            $"Neuer Wert: {SuggestionTypeDisplay.Name(type)}");
-        if (value is null)
-        {
-            return;
-        }
-        try
-        {
-            await SuggestionService.CreateAsync(type, value, _user);
-            Snackbar.Add($"Wert „{value}“ angelegt.", Severity.Success);
-            await ReloadTypeAsync(type);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        (_list, _text) = (e.Value as string ?? _list, string.Empty);
+        return QueryState.WriteAsync(JS, Nav, ("liste", _list));
     }
 
-    private async Task RenameAsync(SuggestionType type, SuggestionEntry entry)
+    private RenderFragment<SuggestionEntry> ValueTools => entry => __builder =>
     {
-        var value = await ValueNameDialog.ShowAsync(DialogService, "Wert umbenennen",
-            $"„{entry.Value}“ wird auch in {entry.UsageCount} Akte(n) umbenannt.",
-            initialValue: entry.Value);
-        if (value is null || string.Equals(value, entry.Value, StringComparison.Ordinal))
-        {
-            return;
-        }
-        try
-        {
-            await SuggestionService.RenameAsync(entry.Id, value, _user);
-            Snackbar.Add($"„{entry.Value}“ wurde in „{value}“ umbenannt.", Severity.Success);
-            await ReloadTypeAsync(type);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+        <MoreMenu Down="true" Label="@($"Mehr zu {entry.Value}")">
+            <button type="button" @onclick="() => RenameAsync(entry)">Umbenennen</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(entry)">Löschen</button>
+        </MoreMenu>
+    };
 
-    private async Task DeleteAsync(SuggestionType type, SuggestionEntry entry)
+    private RenderFragment<CodeRow> LabelTools => row => __builder =>
     {
-        var text = entry.UsageCount > 0
-            ? $"„{entry.Value}“ wird gelöscht und aus {entry.UsageCount} Akte(n) entfernt."
-            : $"„{entry.Value}“ wird gelöscht. Der Wert wird aktuell in keiner Akte verwendet.";
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Wert löschen?", text);
-        if (!ok)
+        @if (row.IsOverridden)
         {
-            return;
+            <button type="button" class="leise" disabled="@Busy" @onclick="() => ResetLabelAsync(row)">Zurücksetzen</button>
         }
-        try
-        {
-            await SuggestionService.DeleteAsync(entry.Id, _user);
-            Snackbar.Add($"Wert „{entry.Value}“ gelöscht.", Severity.Success);
-            await ReloadTypeAsync(type);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    };
 
-    private async Task RenameKindAsync(SuggestionEntry entry)
+    private async Task<bool> WriteAsync(SuggestionType? type, Func<Task> write, string done)
     {
-        var value = await ValueNameDialog.ShowAsync(DialogService, "Aktivitäts-Art umbenennen",
-            $"„{entry.Value}“ wird bei {entry.UsageCount} Aktivität(en) umbenannt.",
-            initialValue: entry.Value, maxLength: 100);
-        if (value is null || string.Equals(value, entry.Value, StringComparison.Ordinal))
+        if (!await RunAsync(write, done, reload: false))
         {
-            return;
+            return false;
         }
-        try
+        if (type is { } t)
         {
-            await SuggestionService.RenameActivityKindAsync(entry.Value, value, _user);
-            Snackbar.Add($"„{entry.Value}“ wurde in „{value}“ umbenannt.", Severity.Success);
+            _catalogs[t] = (await SuggestionService.GetEntriesAsync(t)).ToList();
+        }
+        else
+        {
             _activityKinds = (await SuggestionService.GetActivityKindsAsync()).ToList();
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        StateHasChanged();
+        return true;
     }
 
-    private async Task DeleteKindAsync(SuggestionEntry entry)
-    {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Aktivitäts-Art löschen?",
-            $"Die Art „{entry.Value}“ wird bei {entry.UsageCount} Aktivität(en) entfernt.");
-        if (!ok)
-        {
-            return;
-        }
-        try
-        {
-            await SuggestionService.DeleteActivityKindAsync(entry.Value, _user);
-            Snackbar.Add($"Art „{entry.Value}“ entfernt.", Severity.Success);
-            _activityKinds = (await SuggestionService.GetActivityKindsAsync()).ToList();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Task CreateAsync()
+        => Type is not { } type ? Task.CompletedTask
+            : NameSheet.ShowAsync(DialogService, $"Neuer Wert: {SuggestionTypeDisplay.Name(type)}",
+                value => WriteAsync(type, () => SuggestionService.CreateAsync(type, value, User), $"Wert „{value}“ angelegt."), label: "Wert", verb: "Hinzufügen");
 
-    private async Task RenameLabelAsync(string listKey, CodeRow row)
+    private Task RenameAsync(SuggestionEntry entry)
+        => Type is { } type
+            ? NameSheet.ShowAsync(DialogService, "Wert umbenennen",
+                value => WriteAsync(type, () => SuggestionService.RenameAsync(entry.Id, value, User), $"„{entry.Value}“ heißt jetzt „{value}“."),
+                entry.Value, $"Das gilt auch in {Records(entry.UsageCount)}.", "Wert", "Umbenennen")
+            : NameSheet.ShowAsync(DialogService, "Aktivitäts-Art umbenennen",
+                value => WriteAsync(null, () => SuggestionService.RenameActivityKindAsync(entry.Value, value, User), $"„{entry.Value}“ heißt jetzt „{value}“."),
+                entry.Value, $"Das gilt auch bei {Activities(entry.UsageCount)}.", "Art", "Umbenennen", 100);
+
+    private async Task DeleteAsync(SuggestionEntry entry)
     {
-        var value = await ValueNameDialog.ShowAsync(DialogService, "Bezeichnung anpassen",
-            $"Code-Wert: {row.DefaultName}. Den Standard-Namen eingeben setzt die Anpassung zurück.",
-            initialValue: row.Name, label: "Anzeige-Bezeichnung", maxLength: 200);
-        if (value is null || string.Equals(value, row.Name, StringComparison.Ordinal))
+        if (Type is { } type)
         {
-            return;
-        }
-        try
-        {
-            // entering the default name again clears the override instead of storing it
-            if (string.Equals(value, row.DefaultName, StringComparison.Ordinal))
+            var text = entry.UsageCount > 0
+                ? $"„{entry.Value}“ wird gelöscht und aus {Records(entry.UsageCount)} entfernt."
+                : $"„{entry.Value}“ wird gelöscht. Der Wert steht gerade in keiner Akte.";
+            if (await ConfirmDialog.ShowAsync(DialogService, "Wert löschen?", text))
             {
-                await LabelService.ResetAsync(listKey, row.Key, _user);
-                Snackbar.Add("Bezeichnung auf Standard zurückgesetzt.", Severity.Success);
-            }
-            else
-            {
-                await LabelService.SetAsync(listKey, row.Key, value, _user);
-                Snackbar.Add("Bezeichnung gespeichert.", Severity.Success);
+                await WriteAsync(type, () => SuggestionService.DeleteAsync(entry.Id, User), $"Wert „{entry.Value}“ gelöscht.");
             }
         }
-        catch (Exception ex)
+        else if (await ConfirmDialog.ShowAsync(DialogService, "Aktivitäts-Art löschen?", $"Die Art „{entry.Value}“ wird bei {Activities(entry.UsageCount)} entfernt."))
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await WriteAsync(null, () => SuggestionService.DeleteActivityKindAsync(entry.Value, User), $"Art „{entry.Value}“ entfernt.");
         }
     }
 
-    private async Task ResetLabelAsync(string listKey, CodeRow row)
+    private static string Records(int count) => count == 1 ? "einer Akte" : $"{count} Akten";
+
+    private static string Activities(int count) => count == 1 ? "einer Aktivität" : $"{count} Aktivitäten";
+
+    private Task RenameLabelAsync(CodeRow row)
+        => NameSheet.ShowAsync(DialogService, "Bezeichnung ändern", value => LabelAsync(row, value), row.Name,
+            $"Im Programm heißt der Wert „{row.DefaultName}“. Gibst du das ein, ist die Änderung zurückgesetzt.", "Bezeichnung", max: 200);
+
+    private async Task<bool> LabelAsync(CodeRow row, string value)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Bezeichnung zurücksetzen?",
-            $"„{row.Name}“ wird wieder als „{row.DefaultName}“ angezeigt.", "Zurücksetzen");
-        if (!ok)
+        var key = _list;
+        // default means reset
+        var back = string.Equals(value, row.DefaultName, StringComparison.Ordinal);
+        var saved = await RunAsync(() => back ? LabelService.ResetAsync(key, row.Key, User) : LabelService.SetAsync(key, row.Key, value, User),
+            back ? "Bezeichnung zurückgesetzt." : "Bezeichnung gespeichert.", reload: false);
+        _cards = CodeCards();
+        StateHasChanged();
+        return saved;
+    }
+
+    private async Task ResetLabelAsync(CodeRow row)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Bezeichnung zurücksetzen?", $"„{row.Name}“ heißt dann wieder „{row.DefaultName}“.", "Zurücksetzen"))
         {
-            return;
-        }
-        try
-        {
-            await LabelService.ResetAsync(listKey, row.Key, _user);
-            Snackbar.Add("Bezeichnung auf Standard zurückgesetzt.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await LabelAsync(row, row.DefaultName);
         }
     }
 
@@ -374,7 +203,7 @@ else
             ClassificationDisplay.All.Select(v => new CodeRow(v.ToString(), ClassificationDisplay.Name(v), ClassificationDisplay.DefaultName(v))).ToList()),
         new("Maßnahme-Ausgänge (Doks)", nameof(MeasureOutcome),
             MeasureOutcomeDisplay.All.Select(v => new CodeRow(v.ToString(), MeasureOutcomeDisplay.Name(v), MeasureOutcomeDisplay.DefaultName(v))).ToList()),
-        new("Beziehungstypen (Person ↔ Person)", nameof(RelationType),
+        new("Beziehungen zwischen Personen", nameof(RelationType),
             RelationTypeDisplay.All.Select(v => new CodeRow(v.ToString(), RelationTypeDisplay.Name(v), RelationTypeDisplay.DefaultName(v))).ToList()),
         new("Taskforce-Geltungsbereiche", nameof(TaskforceScope),
             TaskforceScopeDisplay.All.Select(v => new CodeRow(v.ToString(), TaskforceScopeDisplay.Name(v), TaskforceScopeDisplay.DefaultName(v))).ToList()),

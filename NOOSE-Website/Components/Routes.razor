@@ -23,11 +23,8 @@
                 </Authorizing>
             </AuthorizeRouteView>
         </TestLockGate>
-        @* the selector has to name an element that exists: every page titles with MudText Typo.h4, which renders
-           an <h4>, so "h1" matched only the print poster and focus never moved after a navigation. Listing the
-           levels restores that for every page. The deeper issue - a page title should BE an h1 - is a change to
-           PageHeader and every hand-rolled header, and is not this. *@
-        <FocusOnNavigate RouteData="routeData" Selector="h1, h2, h3, h4" />
+        @* any heading level *@
+        <FocusOnNavigate RouteData="routeData" Selector="main :is(h1, h2, h3, h4), .druck-seite :is(h1, h2, h3, h4)" />
     </Found>
 </Router>
 

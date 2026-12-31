@@ -1,0 +1,23 @@
+<ol class="schrittfolge">
+    @foreach (var step in Steps)
+    {
+        <li @key="step.Number">
+            <b>@step.Number</b>
+            <div>
+                <h3>@step.Title</h3>
+                <p>@step.Text</p>
+                @if (!string.IsNullOrWhiteSpace(step.Note))
+                {
+                    <p class="muted">@step.Note</p>
+                }
+            </div>
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>One step; the note is an aside to it.</summary>
+    public sealed record Step(int Number, string Title, string Text, string? Note = null);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Step> Steps { get; set; } = [];
+}

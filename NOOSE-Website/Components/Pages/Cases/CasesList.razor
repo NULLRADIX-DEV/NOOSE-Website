@@ -1,200 +1,32 @@
 @page "/vorgaenge"
-@inject ICaseService CaseService
-@inject PrefetchCache Prefetch
-@inject NavigationManager Nav
-@inject IJSRuntime JS
-@using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Navigation
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
+@using NOOSE_Website.Services.Prefetch
+@implements IRecordListKind<CaseListRow, CaseListFilter, FileRowExtras>
+@inject IFileListInsightService Insights
+@inject ICaseService CaseService
+@inject IDialogService DialogService
 
 <PageTitle>Vorgänge · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.FolderSpecial" Title="Vorgänge"
-            Subtitle="Sammelakte: bündelt Personen, Operationen, Observationen und Doks zu einem Vorgang mit eigenem Status.">
-    <Drops>
-        <SavedViewButton AsDrop="true" BaseRoute="/vorgaenge" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsDrop="true" T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Papierkorb" Href="/papierkorb?tab=vorgaenge" />
-        </AuthorizeView>
-    </Drops>
-    <Actions>
+<RecordListPage TRow="CaseListRow" TFilter="CaseListFilter" TExtras="FileRowExtras" Kind="this" Title="Welcher Vorgang?"
+                Placeholder="Titel, Aktenzeichen oder Typ"
+                FirstText="Lege den ersten Vorgang an, um mehrere Akten zu einer Ermittlung zu bündeln.">
+    <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/vorgaenge/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neuer Vorgang</MudButton>
+            <a class="knopf zwei" href="/vorgaenge/neu">Neuer Vorgang</a>
         </AuthorizeView>
+        <MoreMenu Down="true">
+            <ListExportButton T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <SavedViewButton BaseRoute="/vorgaenge" Filters="list.Filters" OnApply="list.ApplyViewAsync" />
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <a href="/papierkorb?tab=vorgaenge">Papierkorb</a>
+            </AuthorizeView>
+        </MoreMenu>
     </Actions>
-</PageHeader>
-
-@if (_loader.Loading)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-
-    <MudDataGrid @ref="_grid" T="CaseListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
-        <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Titel, Aktenzeichen, Typ)…" Immediate="true" DebounceInterval="300"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
-            <MudSpacer />
-            @* below 600px the filters fold behind this button; from 600px up it is gone and the selects stand as before *@
-            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList" Class="noose-nur-handy"
-                       OnClick="@(() => _filtersOpen = !_filtersOpen)" aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@ActiveFilters)</MudButton>
-            <MobileColumnPicker ListKey="vorgaenge" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-            <div class="@FilterGroupClass">
-            <MudSelect T="CaseStatus?" Value="_statusFilter" ValueChanged="StatusSelectedAsync" Label="Status" Dense="true"
-                       Clearable="true" Variant="Variant.Outlined" Style="max-width:200px;" Margin="Margin.Dense" Class="noose-filter-feld">
-                <MudSelectItem T="CaseStatus?" Value="@((CaseStatus?)null)">Alle</MudSelectItem>
-                @foreach (var s in CaseStatusDisplay.All)
-                {
-                    <MudSelectItem T="CaseStatus?" Value="@s">@CaseStatusDisplay.Name(s)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="Classification?" Value="_classification" ValueChanged="ClassificationSelectedAsync" Label="Einstufung" Dense="true"
-                       Clearable="true" Variant="Variant.Outlined" Style="max-width:220px;" Margin="Margin.Dense" Class="ml-2 noose-filter-feld">
-                <MudSelectItem T="Classification?" Value="@(null)">Alle</MudSelectItem>
-                @foreach (var e in ClassificationDisplay.All)
-                {
-                    <MudSelectItem T="Classification?" Value="@e">@ClassificationDisplay.Name(e)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="RecencyLevel?" Value="_recency" ValueChanged="RecencySelectedAsync" Label="Aktualität" Dense="true"
-                       Clearable="true" Variant="Variant.Outlined" Style="max-width:180px;" Margin="Margin.Dense" Class="ml-2 noose-filter-feld">
-                <MudSelectItem T="RecencyLevel?" Value="@(null)">Alle</MudSelectItem>
-                @foreach (var e in Enum.GetValues<RecencyLevel>())
-                {
-                    <MudSelectItem T="RecencyLevel?" Value="@e">@RecencyLevelDisplay.Name(e)</MudSelectItem>
-                }
-            </MudSelect>
-            <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-2 noose-filter-feld" />
-            <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
-                       Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-2 noose-filter-feld">
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Including">Mit Archiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Only">Nur Archiv</MudSelectItem>
-            </MudSelect>
-            </div>
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <PropertyColumn Property="x => x.Title" Sortable="true" Title="Titel" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
-                <CellTemplate>
-                    @* real link: middle-click/ctrl-click opens in new tab; keyboard/screenreader reachable *@
-                    <MudLink Href="@($"/vorgaenge/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Title</MudLink>
-                    @if (context.Item.IsArchived)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="ml-2">Archiviert</MudChip>
-                    }
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Type" Title="Typ" HeaderClass="@Col("typ")" CellClass="@Col("typ")" />
-            <PropertyColumn Property="x => x.Status" Sortable="true" Title="Status" HeaderClass="@Col("status")" CellClass="@Col("status")">
-                <CellTemplate>
-                    <CaseStatusChip Status="context.Item.Status" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
-                <CellTemplate>
-                    <ClassificationBadge Value="context.Item.Classification" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
-                <CellTemplate>
-                    <ClearanceChip Level="context.Item.SecrecyLevel" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
-                <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.Reference" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
-                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
-            </PropertyColumn>
-        </Columns>
-        <NoRecordsContent>
-            @if (_loader.LoadedOnce)
-            {
-            @if (HasFilter)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Keine Treffer"
-                            Text="Für diese Filter gibt es keinen Vorgang. Setze die Filter zurück, um alle zu sehen.">
-                    <Actions>
-                        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="ResetFiltersAsync">Filter zurücksetzen</MudButton>
-                    </Actions>
-                </EmptyState>
-            }
-            else
-            {
-                <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
-                    <Authorized>
-                        <EmptyState Icon="@Icons.Material.Filled.FolderSpecial" Title="Noch nichts freigegeben"
-                                    Text="Für Ihre Behörde wurde noch kein Vorgang freigegeben." />
-                    </Authorized>
-                    <NotAuthorized>
-                        <EmptyState Icon="@Icons.Material.Filled.FolderSpecial" Title="Noch keine Vorgänge"
-                                    Text="Lege den ersten Vorgang an, um mehrere Akten zu einer Ermittlung zu bündeln.">
-                            <Actions>
-                                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                                    <MudButton Href="/vorgaenge/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neuer Vorgang</MudButton>
-                                </AuthorizeView>
-                            </Actions>
-                        </EmptyState>
-                    </NotAuthorized>
-                </AuthorizeView>
-            }
-            }
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="CaseListRow" />
-        </PagerContent>
-    </MudDataGrid>
+</RecordListPage>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private MudDataGrid<CaseListRow>? _grid;
-
-    // property to key
-    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
-    {
-        [nameof(CaseListRow.CaseNumber)] = "aktenzeichen",
-        [nameof(CaseListRow.Title)] = "titel",
-        [nameof(CaseListRow.Type)] = "typ",
-        [nameof(CaseListRow.Status)] = "status",
-        [nameof(CaseListRow.Classification)] = "einstufung",
-        [nameof(CaseListRow.SecrecyLevel)] = "verschluss",
-        [nameof(CaseListRow.Level)] = "aktualitaet",
-        [nameof(CaseListRow.Reference)] = "zuletzt",
-    };
-
-    /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("aktenzeichen", "Aktenzeichen"), ("titel", "Titel"), ("typ", "Typ"), ("status", "Status"),
-        ("einstufung", "Einstufung"), ("verschluss", "Freigabe"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
-    ];
-
-    /// <summary>What a phone shows until the agent chooses: file number and title.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["aktenzeichen", "titel"];
-
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    // below 600px the filter selects start folded behind "Filter (n)"; the class does nothing from 600px up
-    private bool _filtersOpen;
-
-    private string FilterGroupClass => _filtersOpen ? "d-contents" : "d-contents noose-filter-zu";
-
-    private int ActiveFilters => (_statusFilter is null ? 0 : 1) + (_classification is null ? 0 : 1)
-        + (_recency is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1) + (_secrecy is null ? 0 : 1);
-
-    /// <summary>The CSV export's columns: the grid's own.</summary>
     private static readonly IReadOnlyList<ExportColumn<CaseListRow>> ExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
@@ -208,144 +40,57 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    private readonly ServerGridLoader<CaseListRow> _loader;
+    public string EntityType => nameof(Case);
+    public string Plural => "Vorgänge";
+    public string NoneFound => "Dazu gibt es keinen Vorgang";
+    public string NoneReleased => "Für Ihre Behörde wurde noch kein Vorgang freigegeben.";
+    public IReadOnlyList<ListPreset> Orders => CaseListOrders.All;
+    public string KnownOrder(string? key) => CaseListOrders.Known(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => CaseListOrders.Sorts(order);
+    public CaseListFilter Everything => new();
+    public IReadOnlyList<FilterPreset<CaseListFilter>> PresetsFor(bool partner) => CaseListPresets.For(partner);
 
-    public CasesList()
-    {
-        _loader = new ServerGridLoader<CaseListRow>(() => InvokeAsync(StateHasChanged));
-    }
-
-    private string _search = string.Empty;
-    private CaseStatus? _statusFilter;
-    private Classification? _classification;
-    private RecencyLevel? _recency;
-    private ArchiveFilter _archive = ArchiveFilter.Active;
-    private DocumentClassification? _secrecy;
-    private ClaimsPrincipal? _user;
-
-    private bool HasFilter => !string.IsNullOrWhiteSpace(_search) || _statusFilter is not null
-        || _classification is not null || _recency is not null
-        || _archive != ArchiveFilter.Active || _secrecy is not null;
-
-    protected override async Task OnInitializedAsync()
-    {
-        // restore the view from the URL so back-navigation and shared links keep the filters
-        ReadFilters(new Uri(Nav.Uri).Query);
-        _user = (await AuthStateTask).User;
-        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
-    }
-
-    private void ReadFilters(string query)
-    {
-        _search = QueryState.Read(query, "q") ?? string.Empty;
-        _statusFilter = QueryState.ReadEnum<CaseStatus>(query, "status");
-        _classification = QueryState.ReadEnum<Classification>(query, "einstufung");
-        _recency = QueryState.ReadEnum<RecencyLevel>(query, "aktualitaet");
-        _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
-        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
-    }
-
-    // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
-    private async Task ApplyViewAsync(string query)
-    {
-        ReadFilters(query);
-        await ReloadAsync();
-    }
-
-    private CaseListQuery BuildQuery(GridState<CaseListRow>? state)
-    {
-        var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
-            : GridRequest.From(state, _search, SortKeys);
-        return new CaseListQuery(request, _archive, _statusFilter, _classification, _recency, Secrecy: _secrecy);
-    }
-
-    private Task<GridData<CaseListRow>> LoadPageAsync(GridState<CaseListRow> state, CancellationToken ct)
-    {
-        var query = BuildQuery(state);
-        return _loader.LoadAsync(async ct =>
-        {
-            var user = (await AuthStateTask).User;
-            var scope = ViewerScope.From(user);
-            return await Prefetch.TakeOrLoadAsync(
-                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Cases, query), scope,
-                c => CaseService.GetPageAsync(query, scope, c), ct);
-        }, query.Request.Sorts, ct);
-    }
-
-    private async Task<IEnumerable<CaseListRow>> ExportRowsAsync()
-    {
-        var user = (await AuthStateTask).User;
-        return await CaseService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
-    }
-
-    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
-
-    private Task StatusSelectedAsync(CaseStatus? status)
-    {
-        _statusFilter = status;
-        return ChangedAsync();
-    }
-
-    private Task SearchChangedAsync(string value)
-    {
-        _search = value ?? string.Empty;
-        return ChangedAsync();
-    }
-
-    private Task ClassificationSelectedAsync(Classification? value)
-    {
-        _classification = value;
-        return ChangedAsync();
-    }
-
-    private Task RecencySelectedAsync(RecencyLevel? value)
-    {
-        _recency = value;
-        return ChangedAsync();
-    }
-
-    private Task SecrecySelectedAsync(DocumentClassification? value)
-    {
-        _secrecy = value;
-        return ChangedAsync();
-    }
-
-    private Task ArchiveSelectedAsync(ArchiveFilter value)
-    {
-        _archive = value;
-        return ChangedAsync();
-    }
-
-    private async Task ChangedAsync()
-    {
-        await PersistFiltersAsync();
-        await ReloadAsync();
-    }
-
-    private async Task ResetFiltersAsync()
-    {
-        _search = string.Empty;
-        _statusFilter = null;
-        _classification = null;
-        _recency = null;
-        _archive = ArchiveFilter.Active;
-        _secrecy = null;
-        await ChangedAsync();
-    }
-
-    /// <summary>The filters as query pairs: written to the address, and what a saved view keeps.</summary>
-    private (string Name, string? Value)[] FilterState =>
+    public IEnumerable<(string Name, string? Value)> FilterPairs(CaseListFilter filter) =>
     [
-        ("q", _search),
-        ("status", _statusFilter?.ToString()),
-        ("einstufung", _classification?.ToString()),
-        ("aktualitaet", _recency?.ToString()),
-        ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
-        ("freigabe", _secrecy?.ToString()),
+        ("status", filter.Status?.ToString()),
+        ("einstufung", filter.Classification?.ToString()),
+        ("aktualitaet", filter.Recency?.ToString()),
+        ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
+        ("freigabe", filter.Secrecy?.ToString()),
     ];
 
-    private Task PersistFiltersAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
+    public CaseListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
+        QueryState.ReadEnum<CaseStatus>(query, "status"),
+        QueryState.ReadEnum<Classification>(query, "einstufung"),
+        QueryState.ReadEnum<RecencyLevel>(query, "aktualitaet"),
+        QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
+        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user));
 
-    private void Open(CaseListRow z) => Nav.NavigateTo($"/vorgaenge/{z.Id}");
+    public async Task<CaseListFilter?> PickAsync(CaseListFilter current, ClaimsPrincipal user)
+    {
+        var picked = await CaseFilterDialog.ShowAsync(DialogService, CaseFilterDraft.From(current),
+            ClearanceScope.From(user).ReadableOptions());
+        return picked?.ToFilter();
+    }
+
+    public string? PrefetchKey(CaseListFilter filter, ListRequest request)
+        => ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Cases, filter.Query(request));
+
+    public Task<ListPage<CaseListRow>> GetPageAsync(CaseListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => CaseService.GetPageAsync(filter.Query(request), scope, cancellationToken);
+
+    public Task<IReadOnlyList<CaseListRow>> GetExportAsync(CaseListFilter filter, ListRequest request, ViewerScope scope)
+        => CaseService.GetExportAsync(filter.Query(request), scope);
+
+    public string IdOf(CaseListRow row) => row.Id;
+
+    public Task<IReadOnlyDictionary<string, FileRowExtras>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Insights.GetExtrasAsync(EntityType, ids, scope, cancellationToken);
+
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
+        => Insights.GetPresetCountsAsync(EntityType, scope);
+
+    public RowView ToView(CaseListRow row, FileRowExtras? extras, bool partner) => CaseRows.View(row, extras, partner);
 }

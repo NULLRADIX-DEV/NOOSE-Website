@@ -1,0 +1,128 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IPhotoMarkService PhotoMarks
+@inject PhotoMarkNews MarkNews
+
+<div id="buehne" aria-hidden="true" data-formen="@_shapes"></div>
+<canvas id="schwarm" aria-hidden="true"></canvas>
+<canvas id="uhr-feld" aria-hidden="true"></canvas>
+<div class="vorn" aria-hidden="true"><div id="labels"></div><span id="zahl-gross" hidden></span></div>
+<RowPreview />
+<dialog id="gross" aria-labelledby="gross-titel">
+    <div id="gross-bild"></div>
+    @* marken.js fills this *@
+    <div id="marken-werkzeug" hidden>
+        <div class="formen" role="group" aria-label="Form">
+            <button type="button" data-form="kreis" aria-pressed="false">Kreis</button>
+            <button type="button" data-form="pfeil" aria-pressed="false">Pfeil</button>
+            <button type="button" data-form="rechteck" aria-pressed="false">Rechteck</button>
+        </div>
+        <input class="feld" id="marke-text" maxlength="@PhotoMarkRules.MaxText" autocomplete="off" aria-label="Text zur Markierung" placeholder="Text, freiwillig" disabled />
+        <button class="leise" type="button" id="marke-weg" disabled>Löschen</button>
+        <button class="leise" type="button" id="marke-zurueck" disabled>Rückgängig</button>
+        <button class="leise" type="button" id="marke-abbruch">Abbrechen</button>
+        <button class="knopf" type="button" id="marke-sichern" disabled>Speichern</button>
+        <p id="marken-hinweis" role="status"></p>
+    </div>
+    <div class="gross-fuss">
+        <p><b id="gross-titel"></b><span id="gross-zeile"></span></p>
+        <button class="leise" type="button" id="marken-aus" hidden>Markierungen ausblenden</button>
+        <button class="leise" type="button" id="marken-an" hidden>Markieren</button>
+        <button class="leise" type="button" id="gross-vor">Voriges</button>
+        <button class="leise" type="button" id="gross-nach">Nächstes</button>
+        <button class="knopf zwei" type="button" id="gross-zu">Schließen</button>
+    </div>
+</dialog>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    // partners get models only
+    private string? _shapes;
+    private DotNetObjectReference<ShellStage>? _self;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _stage;
+    private bool _gone;
+
+    protected override async Task OnInitializedAsync()
+        => _shapes = (await ViewerAsync()).IsInternalAgent() ? EvidenceRoomSections.ShapesAddress : null;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Buehne);
+            var user = await ViewerAsync();
+            _self = DotNetObjectReference.Create(this);
+            // demo tries only
+            _stage = await _module.InvokeAsync<IJSObjectReference>("start", _self, user.MayWrite() ? "ja" : user.IsDemo() ? "probe" : string.Empty);
+            if (_gone)
+            {
+                await ReleaseAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* page without pictures */
+        }
+    }
+
+    private async Task<ClaimsPrincipal> ViewerAsync()
+        => AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+
+    /// <summary>Answer to marken.js: the stored marks, or the sentence that says why not.</summary>
+    public sealed record MarksAnswer(
+        [property: System.Text.Json.Serialization.JsonPropertyName("marken")] IReadOnlyList<PhotoMarkInput>? Marks,
+        [property: System.Text.Json.Serialization.JsonPropertyName("stand")] string? Stamp,
+        [property: System.Text.Json.Serialization.JsonPropertyName("fehler")] string? Error);
+
+    /// <summary>Called by marken.js; the service checks right, photo and marks.</summary>
+    [JSInvokable]
+    public async Task<MarksAnswer> SaveMarksAsync(string photo, string? stamp, double ratio, PhotoMarkInput[] marks)
+    {
+        try
+        {
+            var stored = await PhotoMarks.SaveAsync(photo, stamp, ratio, marks, await ViewerAsync());
+            MarkNews.Report();
+            return new MarksAnswer(PhotoMarkSet.Parse(stored).ForBrowser(), PhotoMarkSet.Stamp(stored), null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            return new MarksAnswer(null, null, ex.Message);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        try
+        {
+            await ReleaseAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (stage, module) = (_stage, _module);
+        (_stage, _module) = (null, null);
+        _self?.Dispose();
+        _self = null;
+        if (stage is not null)
+        {
+            await stage.InvokeVoidAsync("dispose");
+            await stage.DisposeAsync();
+        }
+        if (module is not null)
+        {
+            await module.DisposeAsync();
+        }
+    }
+}

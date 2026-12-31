@@ -1,5 +1,7 @@
 @page "/dienstverordnung/absatz/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IRegulationService RegulationService
 @inject IRecordOpenService OpenService
 @inject IDialogService DialogService
@@ -9,162 +11,111 @@
 
 <PageTitle>@(_detail is null ? "Dienstverordnung" : _detail.Row.Heading) · FIB</PageTitle>
 
+<RecordSide Links="SideLinks" Active="@(_detail is null ? RegulationPages.All : Active.Slug)" Counts="Counts" />
+<SectionScroll Shown="@($"{Tab}|{Version}")" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="5" />
+    </section>
 }
 else if (_detail is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Absatz nicht gefunden oder nicht zugänglich.
-        <MudButton Href="/dienstverordnung" Variant="Variant.Text" Color="Color.Primary" Class="ml-2">Zur Dienstverordnung</MudButton>
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Absatz nicht gefunden oder nicht zugänglich.</p>
+        <p class="weiter"><a href="@RegulationPages.Route">Zur Dienstverordnung</a></p>
+    </section>
+}
+else if (Active.Slug == RegulationPages.Versions)
+{
+    <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question" Lead="@_detail.Row.Heading"
+                 Scene="@Scenes.Timeline(_detail.Versions.Take(RecordEntries.DrawnLimit).Select(v => v.ValidFrom.ToString("dd.MM.yyyy")).ToList(), -1)">
+        <EntryList Items="RegulationPages.History(_detail)" />
+        @if (_detail.Versions.Count >= 2)
+        {
+            <div class="taten"><button type="button" class="knopf" @onclick="CompareAsync">Fassungen vergleichen</button></div>
+        }
+    </SectionPage>
+}
+else if (Active.Slug == RegulationPages.Receipts)
+{
+    <AuthorizeView Policy="@Policies.LeadershipPage" Context="quote">
+        <RegulationQuotaPanel Link="Active" ParagraphId="@Id" User="@_user" Revision="_revision" />
+    </AuthorizeView>
+}
+else if (Active.Slug == RegulationPages.Links)
+{
+    <RecordLinkedSection @key="Id" Link="Active" EntityType="@nameof(RegulationParagraph)" EntityId="@Id" User="@_user" AddWord="Akte verknüpfen"
+                         Empty="Noch nichts verknüpft." />
 }
 else
 {
     var z = _detail.Row;
-    <PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@z.Heading" BackHref="@BackHref" Compact="true">
-        <Actions>
+    <section class="kapitel seite schriftstueck" data-k="0" data-szene="@Sheet.ToAttribute()">
+        <article class="lesen">
+            <h1 class="mittel">@z.Heading</h1>
+            <p class="stand">
+                @if (z.IsRepealed)
+                {
+                    <span class="alarm">Aufgehoben</span>
+                }
+                else if (_detail.MustAcknowledge)
+                {
+                    <span class="alarm">Neu für dich</span>
+                }
+                @($"{RegulationRules.SectionCaption(_detail.SectionNumber, _detail.SectionTitle)}, Fassung {_detail.ShownVersion}, gültig ab {ShownEntry?.ValidFrom.ToString("dd.MM.yyyy")}. Für: {RegulationAudienceDisplay.Label(ShownEntry?.Audience ?? z.Audience)}.")
+            </p>
+            @if (z.IsRepealed)
+            {
+                <p class="lead ende">
+                    Aufgehoben@(z.RepealedAt is { } repealedAt ? $" am {MonthWords.Moment(repealedAt)}" : string.Empty)<AgentText Text="@(string.IsNullOrWhiteSpace(_detail.RepealedByName) ? string.Empty : $" von {_detail.RepealedByName}")" Agents="NamedAgent.Of(_detail.RepealedById, _detail.RepealedByName)" />@(string.IsNullOrWhiteSpace(z.RepealReason) ? "." : $": {z.RepealReason}")
+                </p>
+            }
+            @if (ShownIsFuture)
+            {
+                <p class="lead">Diese Fassung gilt noch nicht. @(z.ValidVersion is { } valid ? $"Derzeit gilt Fassung {valid}." : "Derzeit gilt keine Fassung.")</p>
+            }
+            @if (Older)
+            {
+                <p class="lead">
+                    @(_detail.MustAcknowledge ? "Es gibt eine neue Fassung, die du noch lesen musst." : "Du liest eine ältere Fassung.")
+                    <a href="@VersionHref(z.CurrentVersion)">@(_detail.MustAcknowledge ? "Jetzt lesen" : "Zur neuesten Fassung")</a>
+                </p>
+            }
+            <div data-mitlesen><RichHtml Html="@_detail.ShownHtml" User="@_user" Glossary="false" /></div>
+        </article>
+        <div class="taten">
             @if (_detail.MustAcknowledge && _detail.ShownVersion == z.CurrentVersion)
             {
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.DoneOutline"
-                               OnClick="AcknowledgeAsync" Disabled="_acknowledging">Zur Kenntnis genommen</MudButton>
+                    <button type="button" class="knopf" disabled="@_acknowledging" @onclick="AcknowledgeAsync">Zur Kenntnis genommen</button>
                 </AuthorizeView>
             }
-            @if (z.MayEdit && !z.IsRepealed)
+            @if (z.MayEdit)
             {
                 <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fuehrung">
-                    <MudButton Href="@($"/dienstverordnung/absatz/{Id}/neue-fassung")" Variant="Variant.Outlined" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.NoteAdd">Neue Fassung</MudButton>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Block"
-                               OnClick="RepealAsync">Aufheben</MudButton>
+                    @if (!z.IsRepealed)
+                    {
+                        <a class="knopf zwei" href="@($"{RegulationPages.Paragraph(Id)}/neue-fassung")">Neue Fassung</a>
+                    }
+                    <MoreMenu>
+                        @if (!z.IsRepealed)
+                        {
+                            <button type="button" @onclick="RepealAsync">Aufheben</button>
+                        }
+                        <hr />
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    </MoreMenu>
                 </AuthorizeView>
             }
-        </Actions>
-        <MoreActions>
-            @if (z.MayEdit)
-            {
-                <AuthorizeView Policy="@Policies.LeadershipWrite" Context="loeschenKnopf">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete"
-                               OnClick="DeleteAsync">Löschen</MudButton>
-                </AuthorizeView>
-            }
-        </MoreActions>
-        <MoreActionsMenu>
-            @if (z.MayEdit)
-            {
-                <AuthorizeView Policy="@Policies.LeadershipWrite" Context="loeschenMenu">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            }
-        </MoreActionsMenu>
-    </PageHeader>
-
-    @* chips cannot sit in the header's subtitle, which is a paragraph *@
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-4 flex-wrap">
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Dienstverordnung · @RegulationRules.SectionCaption(_detail.SectionNumber, _detail.SectionTitle) · Fassung @_detail.ShownVersion · gültig ab @(ShownEntry?.ValidFrom.ToString("dd.MM.yyyy"))
-        </MudText>
-        <RegulationAudienceChip Audience="@(ShownEntry?.Audience ?? z.Audience)" ShowBureau="true" />
-        @if (z.IsRepealed)
+        </div>
+        @if (_detail.MyAcknowledgedVersion is { } mine && _detail.MyAcknowledgedAt is { } mineAt)
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">Aufgehoben</MudChip>
+            <p class="muted">Du hast Fassung @mine am @MonthWords.Moment(mineAt) zur Kenntnis genommen.</p>
         }
-    </MudStack>
-
-    @if (z.IsRepealed)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <strong>Aufgehoben</strong>
-            @(z.RepealedAt is { } repealedAt ? $" am {repealedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : string.Empty)@(string.IsNullOrWhiteSpace(_detail.RepealedByName) ? string.Empty : $" von {_detail.RepealedByName}").
-            Niemand schuldet ihn mehr, er bleibt lesbar.
-            @if (!string.IsNullOrWhiteSpace(z.RepealReason))
-            {
-                <span style="white-space:pre-line;">Grund: @z.RepealReason</span>
-            }
-        </MudAlert>
-    }
-    @if (ShownIsFuture)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            Diese Fassung gilt ab @(ShownEntry?.ValidFrom.ToString("dd.MM.yyyy")).
-            @(z.ValidVersion is { } valid ? $"Derzeit gilt Fassung {valid}." : "Derzeit gilt noch keine Fassung.")
-        </MudAlert>
-    }
-    @if (Older && _detail.MustAcknowledge)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <MudLink Href="@VersionHref(z.CurrentVersion)">Neue Fassung – jetzt lesen</MudLink>
-        </MudAlert>
-    }
-    else if (Older)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            Du siehst eine ältere Fassung.
-            <MudLink Href="@VersionHref(z.CurrentVersion)" Class="ml-1">Zur neuesten Fassung</MudLink>
-        </MudAlert>
-    }
-
-    <RecordSectionRail>
-        <RecordSection Slug="absatz" Label="Absatz" Icon="@Icons.Material.Filled.Description">
-            <MudStack Spacing="3">
-                <RichHtml Html="@_detail.ShownHtml" User="@_user" Glossary="false" />
-                @if (_detail.MyAcknowledgedVersion is { } mine && _detail.MyAcknowledgedAt is { } mineAt)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Du hast Fassung @mine am @mineAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") zur Kenntnis genommen.
-                    </MudText>
-                }
-            </MudStack>
-        </RecordSection>
-        <RecordSection Slug="fassungen" Label="Fassungen" Icon="@Icons.Material.Filled.History">
-            <MudStack Spacing="3">
-                @if (_detail.Versions.Count >= 2)
-                {
-                    <div>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Compare"
-                                   OnClick="CompareAsync">Fassungen vergleichen</MudButton>
-                    </div>
-                }
-                @foreach (var v in _detail.Versions)
-                {
-                    <MudPaper Outlined="true" Class="pa-3">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                            <MudStack Spacing="0" Class="noose-eintrag-titel">
-                                <MudLink Href="@VersionHref(v.Version)" Typo="Typo.subtitle2">
-                                    Fassung @v.Version @(v.Version == z.CurrentVersion ? "(neueste)" : string.Empty)
-                                </MudLink>
-                                <MudText Typo="Typo.body2">@v.ChangeNote</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @v.Heading · gültig ab @v.ValidFrom.ToString("dd.MM.yyyy") · @(string.IsNullOrWhiteSpace(v.PublishedByName) ? "—" : v.PublishedByName), @v.PublishedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                </MudText>
-                            </MudStack>
-                            <MudStack Row="true" Spacing="1" Class="noose-eintrag-chips">
-                                <RegulationAudienceChip Audience="@v.Audience" />
-                                @if (v.RequiresAcknowledgment)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">Kenntnisnahme nötig</MudChip>
-                                }
-                            </MudStack>
-                        </MudStack>
-                    </MudPaper>
-                }
-            </MudStack>
-        </RecordSection>
-        @* nobody owes a repealed paragraph, so its quota would read 0 of 0 *@
-        @if (_detail.MaySeeQuota && !z.IsRepealed)
-        {
-            <AuthorizeView Policy="@Policies.LeadershipPage" Context="quote">
-                <RecordSection Slug="kenntnisnahme" Label="Kenntnisnahme" Icon="@Icons.Material.Filled.DoneAll">
-                    <RegulationQuotaPanel ParagraphId="@Id" User="@_user" Revision="_revision" />
-                </RecordSection>
-            </AuthorizeView>
-        }
-        <RecordSection Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.Link">
-            <RecordLinksPanel @key="Id" EntityType="@nameof(RegulationParagraph)" EntityId="@Id" User="@_user" />
-        </RecordSection>
-    </RecordSectionRail>
+    </section>
 }
 
 @code {
@@ -173,9 +124,11 @@ else
     /// <summary>The version to read; without it the valid one shows.</summary>
     [SupplyParameterFromQuery(Name = "fassung")] public int? Version { get; set; }
 
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
+    private ClaimsPrincipal _user = new();
     private bool _load = true;
     private bool _acknowledging;
     private RegulationParagraphView? _detail;
@@ -195,11 +148,21 @@ else
 
     private bool Older => _detail is { } d && d.ShownVersion < d.Row.CurrentVersion;
 
-    private string VersionHref(int version) => $"/dienstverordnung/absatz/{Id}?fassung={version}";
+    private string VersionHref(int version) => $"{RegulationPages.Paragraph(Id)}?fassung={version}";
 
-    private string BackHref => _detail is { Row.IsRepealed: true }
-        ? "/dienstverordnung?tab=aufgehoben"
-        : _detail is { } d ? $"/dienstverordnung?tab=vorschriften&absatz={d.Row.Id}" : "/dienstverordnung";
+    private bool MayQuota => _detail is { MaySeeQuota: true } && (_user.IsLeadership() || _user.IsOnlyReader());
+
+    private IReadOnlyList<SectionLink> SideLinks => _detail is { } d
+        ? RegulationPages.Of(d, MayQuota)
+        : [new(OrgSections.List, "Zur Dienstverordnung", string.Empty, string.Empty, RegulationPages.Route)];
+
+    private SectionLink Active => RegulationPages.Find(SideLinks, Tab);
+
+    private IReadOnlyDictionary<string, int> Counts => _detail is { } d
+        ? new Dictionary<string, int> { [RegulationPages.Versions] = d.Versions.Count }
+        : new Dictionary<string, int>();
+
+    private Scene Sheet => Scenes.Follow("Dienstverordnung", _detail!.Row.Heading, $"Fassung {_detail.ShownVersion}, gültig ab {ShownEntry?.ValidFrom.ToString("dd.MM.yyyy")}");
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -343,7 +306,7 @@ else
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Absatz aufheben?",
             "Danach schuldet niemand mehr die Kenntnisnahme. Der Absatz bleibt unter Aufgehoben lesbar.",
-            confirmText: "Aufheben", label: "Grund", mandatoryReason: true, colour: Color.Warning,
+            confirmText: "Aufheben", label: "Grund", mandatoryReason: true,
             maxLength: CriticalChange.MaxReasonLength);
         if (reason is null)
         {
@@ -380,7 +343,7 @@ else
         {
             await RegulationService.DeleteParagraphAsync(Id, _user);
             Snackbar.Add("Absatz in den Papierkorb verschoben.", Severity.Success);
-            Nav.NavigateTo("/dienstverordnung");
+            Nav.NavigateTo(RegulationPages.Route);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

@@ -1,103 +1,36 @@
-﻿@page "/tickets"
+@page "/tickets"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
-@inject IDialogService DialogService
-@inject NavigationManager Nav
-@inject IJSRuntime JS
-
-@* The desk that replaces the public Discord ticket. The four desk tabs are leadership only, and the read-only
-   supervision reads them; "Beteiligt" is every agent's own list. A section inside an AuthorizeView that does not
-   render also registers no rail button, which is exactly the gate we want here. *@
+@using NOOSE_Website.Components.LeadDesk.Nr
+@using NOOSE_Website.Navigation
 
 @if (!Embedded)
 {
     <PageTitle>Tickets · FIB</PageTitle>
-
-    <PageHeader Icon="@Icons.Material.Filled.Forum"
-                Title="Tickets"
-                Subtitle="Bürger-Tickets und interne Anliegen der Agents an einer Stelle.">
-        <Actions>
-            <MudButton OnClick="OpenInternalAsync" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Internes Ticket</MudButton>
-        </Actions>
-    </PageHeader>
-
-    <PageSwitch Current="tickets" />
 }
 
-@* one switch everywhere *@
-<MudToggleGroup T="string" Value="_kind" ValueChanged="KindChangedAsync" Color="Color.Primary" Size="Size.Small"
-                Outlined="true" CheckMark="false" Class="mb-3" Style="max-width:520px;">
-    <MudToggleItem Value="@All" Text="Alle Tickets" />
-    <MudToggleItem Value="@External" Text="Extern (Bürger)" />
-    <MudToggleItem Value="@Internal" Text="Intern" />
-</MudToggleGroup>
-
-<RecordSectionRail>
-    <AuthorizeView Policy="@Policies.TicketDesk" Context="deskCtx">
-        <RecordSection Group="Schalter" Slug="offen" Label="Offen" Icon="@Icons.Material.Filled.Inbox">
-            <TicketsListPanel Scope="TicketInboxScope.Offen" Kind="Kind" />
-        </RecordSection>
-        <RecordSection Group="Schalter" Slug="bearbeitung" Label="In Bearbeitung" Icon="@Icons.Material.Filled.HourglassTop">
-            <TicketsListPanel Scope="TicketInboxScope.Bearbeitung" Kind="Kind" />
-        </RecordSection>
-        <RecordSection Group="Schalter" Slug="wartet" Label="Wartet auf Bürger" Icon="@Icons.Material.Filled.MarkEmailRead">
-            <TicketsListPanel Scope="TicketInboxScope.Wartet" Kind="Kind" />
-        </RecordSection>
-        <RecordSection Group="Schalter" Slug="geschlossen" Label="Geschlossen" Icon="@Icons.Material.Filled.DoneAll">
-            <TicketsListPanel Scope="TicketInboxScope.Geschlossen" Kind="Kind" />
-        </RecordSection>
-    </AuthorizeView>
-    @* inside an AuthorizeView like the desk sections above, although the page policy already covers it: a direct
-       child registers before an AuthorizeView's children do, and "Beteiligt" would become the default tab for
-       leadership arriving at a bare /tickets *@
-    <AuthorizeView Policy="@Policies.InternalAgent" Context="mineCtx">
-        <RecordSection Group="Mein Dienst" Slug="beteiligt" Label="Beteiligt" Icon="@Icons.Material.Filled.Group">
-            <TicketParticipationPanel Kind="Kind" />
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+@if (_user is null)
+{
+    <ListLoading />
+}
+else if (Embedded)
+{
+    <TicketsEmbedded User="_user" />
+}
+else
+{
+    var tab = AreaPages.Tickets.Known(Tab, _user);
+    <TicketList @key="tab" Tab="@tab" Pages="AreaPages.Tickets.Links(tab, _user)" User="_user" />
+}
 
 @code {
     /// <summary>Shown inside the Administration workspace, which brings its own header.</summary>
     [Parameter] public bool Embedded { get; set; }
 
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
-    private const string All = "alle";
-    private const string External = "extern";
-    private const string Internal = "intern";
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
-    private string _kind = All;
+    private ClaimsPrincipal? _user;
 
-    private TicketArt? Kind => _kind switch
-    {
-        External => TicketArt.Fuehrungsebene,
-        Internal => TicketArt.Intern,
-        _ => null,
-    };
-
-    protected override void OnInitialized()
-    {
-        var kind = QueryState.Read(Nav, "art");
-        _kind = kind is External or Internal ? kind : All;
-    }
-
-    protected override async Task OnParametersSetAsync() => _user = (await AuthStateTask).User;
-
-    private async Task KindChangedAsync(string kind)
-    {
-        _kind = kind;
-        await QueryState.WriteAsync(JS, Nav, ("art", kind == All ? null : kind));
-    }
-
-    private async Task OpenInternalAsync()
-    {
-        var caseNumber = await InternalTicketOpenDialog.ShowAsync(DialogService, _user);
-        if (caseNumber is not null)
-        {
-            Nav.NavigateTo("/tickets?tab=beteiligt", forceLoad: false);
-        }
-    }
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 }

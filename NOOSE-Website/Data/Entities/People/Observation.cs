@@ -20,6 +20,10 @@ public class Observation : IAuditable, ISoftDelete
     [Column("Ende")]
     public DateTime? End { get; set; }
 
+    /// <summary>End carries a time of day; empty on rows from before, where midnight means none.</summary>
+    [Column("EndeMitUhrzeit")]
+    public bool? EndHasTime { get; set; }
+
     [Column("Ort")]
     public string? Location { get; set; }
 

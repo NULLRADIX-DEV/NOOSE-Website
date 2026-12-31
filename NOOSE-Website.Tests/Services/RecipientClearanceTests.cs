@@ -186,6 +186,7 @@ public sealed class RecipientClearanceTests : IDisposable
                          }
                      },
                      () => bell.NotifyManyAsync(Everyone, type, "t", href, null),
+                     () => bell.NotifyReminderAsync(Everyone, "t", "n", href),
                      () => bell.NotifyManyInAppAsync(Everyone, type, "t", href, null),
                      () => bell.NotifyManyOnceAsync(Everyone, type, "t", href, null),
                      () => bell.NotifyManyOnceInAppAsync(Everyone, type, "t", href, null),

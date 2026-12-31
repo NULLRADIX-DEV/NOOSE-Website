@@ -1,138 +1,119 @@
 @page "/anordnungen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
+@implements IRecordListKind<WarrantView, WarrantListFilter, WarrantView>
 @inject IWarrantService WarrantService
 @inject NavigationManager Nav
-@inject IJSRuntime JS
-@using NOOSE_Website.Models.Navigation
 
 <PageTitle>Anordnungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Approval"
-            Title="Anordnungen"
-            Subtitle="Durchsuchungs-, Beschlagnahme- und Festnahmeanordnungen: beantragt von Agenten, unterzeichnet von der Führung, zum Vorzeigen im Rollenspiel.">
-    <Actions>
-        @if (_mayRequest)
-        {
-            <MudButton Href="/anordnungen/neu" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Anordnung beantragen</MudButton>
-        }
-    </Actions>
-</PageHeader>
-
-<RecordSectionRail HideRailWhenSingle="true">
-    <RecordSection Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.FormatListBulleted">
-        <MudStack Spacing="3">
-            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="flex-wrap noose-filterleiste">
-                @* below 600px the status filter folds behind this button; from 600px up it is gone *@
-                <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList" Class="noose-nur-handy"
-                           OnClick="@(() => _filtersOpen = !_filtersOpen)" aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@(_state is null ? 0 : 1))</MudButton>
-                <MobileColumnPicker ListKey="anordnungen" Columns="WarrantTable.PhoneColumns" Defaults="WarrantTable.PhoneDefaults"
-                                    VisibleChanged="@(v => _phoneColumns = v)" />
-                <MudSelect T="WarrantState?" Value="_state" ValueChanged="StateChangedAsync" Label="Status"
-                           Variant="Variant.Outlined" Dense="true" Style="min-width:200px; max-width:260px;" Class="@FilterClass">
-                    <MudSelectItem T="WarrantState?" Value="null">Alle</MudSelectItem>
-                    @foreach (var state in WarrantStateDisplay.All)
-                    {
-                        <MudSelectItem T="WarrantState?" Value="state">@WarrantStateDisplay.Name(state)</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudTextField T="string" Value="_text" ValueChanged="TextChangedAsync" Label="Suchen"
-                              Placeholder="Aktenzeichen, Person oder Gegenstand" Variant="Variant.Outlined" Margin="Margin.Dense"
-                              Immediate="true" DebounceInterval="250" Clearable="true"
-                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:360px;"
-                              Class="noose-filter-feld" />
-            </MudStack>
-
-            @if (_load)
+@if (_rows is null)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else
+{
+    var rows = _rows;
+    <RecordListPage TRow="WarrantView" TFilter="WarrantListFilter" TExtras="WarrantView" Kind="this"
+                    Title="Was wartet auf eine Unterschrift?" Placeholder="Aktenzeichen, Person oder Gegenstand"
+                    FirstText="Eine Anordnung beantragst du hier oder direkt an der Personenakte im Abschnitt Anordnungen.">
+        <Lead>@WarrantListRules.Sentence(rows)</Lead>
+        <Actions Context="list">
+            @if (_mayRequest)
             {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                <a class="knopf zwei" href="/anordnungen/neu">Anordnung beantragen</a>
             }
-            else if (Shown.Count == 0)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.Approval" Title="Keine Anordnungen"
-                            Text="Eine Anordnung beantragst du hier oder direkt an der Personenakte im Abschnitt Anordnungen." />
-            }
-            else
-            {
-                <WarrantTable Rows="Shown" ColumnClass="Col" />
-            }
-        </MudStack>
-    </RecordSection>
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="trash">
-        <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete">
-            <TrashPanel Kind="anordnungen" />
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+            <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
+                <MoreMenu Down="true">
+                    <a href="/papierkorb?tab=anordnungen">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
+}
 
 @code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
+    private List<WarrantView>? _rows;
     private bool _mayRequest;
-    private WarrantState? _state;
-    private string? _text;
-    private List<WarrantView> _rows = new();
-    // only the newest load may write the rows
-    private int _generation;
 
-    // the table's defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(
-        WarrantTable.PhoneColumns.Select(c => c.Key).ToList(), WarrantTable.PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    // below 600px the status filter starts folded behind "Filter (n)"; the class does nothing from 600px up
-    private bool _filtersOpen;
-
-    private string FilterClass => _filtersOpen ? "noose-filter-feld" : "noose-filter-feld noose-filter-zu";
-
-    private IReadOnlyList<WarrantView> Shown => string.IsNullOrWhiteSpace(_text)
-        ? _rows
-        : _rows.Where(r => Matches(r, _text.Trim())).ToList();
+    protected override void OnParametersSet()
+    {
+        if (Tab == "papierkorb")
+        {
+            Nav.NavigateTo("/papierkorb?tab=anordnungen", replace: true);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayRequest = _user.MayWarrantRequest();
-        _state = QueryState.ReadEnum<WarrantState>(Nav, "status");
-        _text = QueryState.Read(Nav, "q");
-        await LoadAsync();
+        var user = (await AuthStateTask).User;
+        _mayRequest = user.MayWarrantRequest();
+        _rows = await WarrantService.GetListAsync(null, user);
     }
 
-    private async Task LoadAsync()
+    public string EntityType => nameof(Warrant);
+    public string Plural => "Anordnungen";
+    public string NoneFound => "Dazu gibt es keine Anordnung";
+    public string NoneReleased => "Für Ihre Behörde wurde keine Anordnung freigegeben.";
+
+    public IReadOnlyList<ListPreset> Orders => WarrantListRules.Orders;
+    public string KnownOrder(string? key) => WarrantListRules.KnownOrder(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => [new ListSort(order, false)];
+    public WarrantListFilter Everything => new();
+    public IReadOnlyList<FilterPreset<WarrantListFilter>> PresetsFor(bool partner) => WarrantListRules.Presets;
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(WarrantListFilter filter) =>
+        [("status", filter.State?.ToString())];
+
+    public WarrantListFilter ReadFilter(string query, ClaimsPrincipal user)
+        => new(QueryState.ReadEnum<WarrantState>(query, "status"));
+
+    public bool HasDetailedFilter => false;
+
+    public Task<WarrantListFilter?> PickAsync(WarrantListFilter current, ClaimsPrincipal user)
+        => Task.FromResult<WarrantListFilter?>(null);
+
+    public string? PrefetchKey(WarrantListFilter filter, ListRequest request) => null;
+
+    public Task<ListPage<WarrantView>> GetPageAsync(WarrantListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
     {
-        var generation = ++_generation;
-        _load = true;
-        var rows = await WarrantService.GetListAsync(_state, _user);
-        if (generation != _generation)
-        {
-            return;
-        }
-        _rows = rows;
-        _load = false;
+        _grouped = OrderOf(request) == WarrantListRules.DefaultOrder;
+        var all = Filtered(filter, request);
+        return Task.FromResult(new ListPage<WarrantView>(all.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(),
+            all.Count));
     }
 
-    private async Task StateChangedAsync(WarrantState? state)
+    public Task<IReadOnlyList<WarrantView>> GetExportAsync(WarrantListFilter filter, ListRequest request, ViewerScope scope)
+        => Task.FromResult(Filtered(filter, request));
+
+    private IReadOnlyList<WarrantView> Filtered(WarrantListFilter filter, ListRequest request)
+        => WarrantListRules.Ordered((_rows ?? []).Where(r => WarrantListRules.Matches(r, filter, request.Search)), OrderOf(request));
+
+    private static string OrderOf(ListRequest request)
+        => request.Sorts.Count > 0 ? request.Sorts[0].Key : WarrantListRules.DefaultOrder;
+
+    private bool _grouped = true;
+
+    public string IdOf(WarrantView row) => row.Warrant.Id;
+
+    public Task<IReadOnlyDictionary<string, WarrantView>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<string, WarrantView>>(new Dictionary<string, WarrantView>());
+
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
     {
-        _state = state;
-        await WriteQueryAsync();
-        await LoadAsync();
+        var counts = WarrantListRules.Presets.ToDictionary(p => p.Key,
+            p => (_rows ?? []).Count(r => WarrantListRules.Matches(r, p.Filter, null)), StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlyDictionary<string, int>>(counts);
     }
 
-    private async Task TextChangedAsync(string? text)
-    {
-        _text = text;
-        await WriteQueryAsync();
-    }
-
-    private Task WriteQueryAsync()
-        => QueryState.WriteAsync(JS, Nav, ("status", _state?.ToString()), ("q", _text));
-
-    private static bool Matches(WarrantView row, string text)
-        => row.Warrant.CaseNumber.Contains(text, StringComparison.OrdinalIgnoreCase)
-           || row.PersonName.Contains(text, StringComparison.OrdinalIgnoreCase)
-           || row.Warrant.Subject.Contains(text, StringComparison.OrdinalIgnoreCase);
+    public RowView ToView(WarrantView row, WarrantView? extras, bool partner) => WarrantListRules.View(row, _grouped);
 }

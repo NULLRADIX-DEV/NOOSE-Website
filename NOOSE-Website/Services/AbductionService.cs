@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Abductions;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -153,6 +154,7 @@ public class AbductionService(
             PerpetratorId = input.PerpetratorId,
             Timestamp = input.Timestamp,
             ReleasedAt = input.ReleasedAt,
+            ReleaseHasTime = input.ReleasedAt is null ? null : input.ReleaseHasTime,
             Location = input.Location.TrimToNull(),
             TruthSerum = input.TruthSerum,
             Outcome = input.Outcome,
@@ -209,6 +211,7 @@ public class AbductionService(
         a.PerpetratorId = input.PerpetratorId;
         a.Timestamp = input.Timestamp;
         a.ReleasedAt = input.ReleasedAt;
+        a.ReleaseHasTime = input.ReleasedAt is null ? null : input.ReleaseHasTime;
         a.Location = input.Location.TrimToNull();
         a.TruthSerum = input.TruthSerum;
         a.Outcome = input.Outcome;
@@ -546,7 +549,10 @@ public class AbductionService(
         {
             throw new InvalidOperationException("Bitte einen Täter (Fraktion, Personengruppe oder Person) verknüpfen.");
         }
-        if (input.ReleasedAt is { } released && released < input.Timestamp)
+        // compare days
+        if (input.ReleasedAt is { } released && (KnownTime.Of(released, input.ReleaseHasTime)
+                ? released < input.Timestamp
+                : MeetingTime.Day(released) < MeetingTime.Day(input.Timestamp)))
         {
             throw new InvalidOperationException("Die Freilassung darf nicht vor der Entführung liegen.");
         }

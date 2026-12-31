@@ -51,7 +51,7 @@ public static class PartnerProfileDisplay
         PartnerContent.Observations => "Überwachung",
         PartnerContent.Sources => "Quellen",
         PartnerContent.Comments => "Notizen",
-        PartnerContent.Followups => "Wiedervorlagen",
+        PartnerContent.Followups => "Reminder",
         _ => "—",
     };
 

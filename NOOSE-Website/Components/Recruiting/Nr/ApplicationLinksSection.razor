@@ -1,0 +1,104 @@
+@inject ILinkService LinkService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("klammer")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="@(_files == 0 ? "Noch nichts verknüpft." : null)" Tools="@(_mayWrite ? Tools : null)" />
+    }
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@nameof(Bewerbung)" EntityId="@ApplicationId" User="User"
+                              MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">Akte verknüpfen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ApplicationId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private int _files;
+    private List<LinkDisplay> _links = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var all = await LinkService.GetForRecordAsync(nameof(Bewerbung), ApplicationId, ViewerScope.From(User), LinkKind.Default);
+        _links = all.Where(l => !l.Automatic)
+            .OrderBy(l => l.OtherType, StringComparer.Ordinal)
+            .ThenBy(l => l.OtherDesignation, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        _entries = _links.Select(l => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
+            Href: Scene.LocalAddress(l.Href))).ToList();
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var link = _links[index];
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => RemoveAsync(link)">Verknüpfung entfernen</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        var choice = await LinkDialog.ShowAsync(DialogService,
+            excluded: LinkDialog.Exclusions(_links, nameof(Bewerbung), ApplicationId));
+        if (choice is null)
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.CreateAsync(nameof(Bewerbung), ApplicationId, choice.TargetType, choice.TargetId, choice.Label, User,
+                LinkKind.Default);
+            Snackbar.Add("Akte verknüpft.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveAsync(LinkDisplay link)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?",
+                $"„{link.Shown}“ wird entfernt.", "Entfernen"))
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.RemoveAsync(link.LinkId, User);
+            Snackbar.Add("Verknüpfung entfernt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

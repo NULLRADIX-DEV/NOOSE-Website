@@ -465,9 +465,9 @@ public sealed class InventoryScanRulesTests
 
     [Theory]
     [InlineData(0L, 0L, null)]
-    [InlineData(12500L, 0L, "Im Bild: 12.500 $ Bargeld.")]
-    [InlineData(0L, 300L, "Im Bild: 300 $ Schwarzgeld.")]
-    [InlineData(12500L, 300L, "Im Bild: 12.500 $ Bargeld und 300 $ Schwarzgeld.")]
+    [InlineData(12500L, 0L, "Im Bild: $12.500 Bargeld.")]
+    [InlineData(0L, 300L, "Im Bild: $300 Schwarzgeld.")]
+    [InlineData(12500L, 300L, "Im Bild: $12.500 Bargeld und $300 Schwarzgeld.")]
     public void MoneyText_NamesOnlyWhatIsThere(long cash, long blackMoney, string? expected)
         => Assert.Equal(expected, InventoryScanRules.MoneyText(Found(true, cash: cash, blackMoney: blackMoney)));
 

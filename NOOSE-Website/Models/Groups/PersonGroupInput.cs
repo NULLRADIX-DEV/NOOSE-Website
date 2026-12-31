@@ -1,10 +1,11 @@
+using NOOSE_Website.Models.Organisations;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Groups;
 
 /// <summary>Create/edit person group.</summary>
-public class PersonGroupInput
+public class PersonGroupInput : IOrgInput
 {
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }

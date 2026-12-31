@@ -1,87 +1,87 @@
 @page "/ermittlungen/neu"
 @page "/ermittlungen/{Id}/bearbeiten"
 @* open to partners: the service lets an SID account open files at taskforces its agency takes part in *@
+@using System.Globalization
 @inject IInvestigationService Investigations
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
-<PageTitle>@(Id is null ? $"Neue {KindName}" : "Deckblatt bearbeiten") · FIB</PageTitle>
+<PageTitle>@(IsEdit ? "Deckblatt bearbeiten" : $"Neue {KindName}") · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@(Id is null ? $"Neue {KindName}" : "Deckblatt bearbeiten")"
-            BackHref="@(Id is null ? ListHref : $"/ermittlungen/{Id}")"
-            Subtitle="@(Id is null ? $"Wer die {KindName} anlegt, leitet sie und trägt danach die Beteiligten ein." : null)" />
+<RecordSide Links="_links" Active="@(IsEdit ? InvestigationSections.Edit : string.Empty)" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_denied is not null)
+else if (_input is null)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">@_denied</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@_denied</p>
+    </section>
 }
 else
 {
-    <MudPaper Class="pa-4" Elevation="1">
-        <MudForm @ref="_form">
-            <MudGrid Spacing="2">
-                <MudItem xs="12">
-                    <MudTextField @bind-Value="_title" Label="Titel" Required="true" RequiredError="Bitte einen Titel angeben."
-                                  MaxLength="200" Variant="Variant.Outlined" HelperText="Kurz, z. B. „Schusswaffeneinsatz Carter“." />
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudSelect T="string" @bind-Value="_taskforceId" Label="Taskforce" Required="@(!_withoutTaskforce)" Variant="Variant.Outlined"
-                               Disabled="@(Id is not null && !_user.IsLeadership())" HelperText="@TaskforceHelp">
-                        @if (_withoutTaskforce)
-                        {
-                            <MudSelectItem T="string" Value="@NoTaskforce">Keine Taskforce</MudSelectItem>
-                        }
-                        @foreach (var tf in _taskforces)
-                        {
-                            <MudSelectItem T="string" Value="@tf.Id">@tf.Label</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudSelect T="InvestigationKind" @bind-Value="_kind" Label="Art" Variant="Variant.Outlined"
-                               HelperText="Infiltration: jemanden in eine Fraktion einschleusen. Eigener Tab auf der Liste.">
-                        @foreach (var k in InvestigationDisplay.Kinds)
-                        {
-                            <MudSelectItem T="InvestigationKind" Value="k">@InvestigationDisplay.Name(k)</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudSelect T="InvestigationStatus" @bind-Value="_status" Label="Status" Variant="Variant.Outlined">
-                        @foreach (var s in InvestigationDisplay.Statuses)
-                        {
-                            <MudSelectItem T="InvestigationStatus" Value="s">@InvestigationDisplay.Name(s)</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudTextField @bind-Value="_sid" Label="Az. SID" MaxLength="64" Variant="Variant.Outlined" Placeholder="IR-9-2026-001" />
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudTextField @bind-Value="_fiveNet" Label="Az. 5Net" MaxLength="64" Variant="Variant.Outlined" Placeholder="DOC-12345" />
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudDatePicker @bind-Date="_opened" Label="Eröffnet am" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
-                </MudItem>
-                <MudItem xs="12">
-                    @* may name entries of this or another file; no agents here, the cover sheet notifies nobody *@
-                    <MentionInput Text="@(_indictment ?? string.Empty)" TextChanged="@(t => _indictment = t)" Label="Anklage"
-                                  MaxLength="@InvestigationService.IndictmentMaxLength" Lines="2"
-                                  HelperText="@($"Wann und wo Anklage erhoben wurde, sobald es so weit ist. {MentionInput.Hint}")"
-                                  MentionSource="MentionSource.InvestigationField" MentionContext="@Id" />
-                </MudItem>
-            </MudGrid>
-            <FormActions Busy="@_saving">
-                <MudButton Href="@(Id is null ? ListHref : $"/ermittlungen/{Id}")">Abbrechen</MudButton>
-                <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
-                           StartIcon="@Icons.Material.Filled.Save">@(Id is null ? "Anlegen" : "Speichern")</MudButton>
-            </FormActions>
-        </MudForm>
-    </MudPaper>
+    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : $"Neue {KindName}")"
+                 Heading="@(IsEdit ? "Was hat sich geändert?" : $"Wie heißt die {KindName}?")"
+                 Lead="@(IsEdit ? null : $"Wer die {KindName} anlegt, leitet sie und trägt danach die Beteiligten ein.")" Scene="Picture">
+        <FieldRow Index="0" Scene="Picture" Label="Titel" For="f-name" Error="@_titleProblem">
+            <input @ref="_titleField" class="feld" id="f-name" autocomplete="off" maxlength="200" placeholder="z. B. Schusswaffeneinsatz Carter"
+                   @bind:get="_input.Title" @bind:set="v => Set(c => c with { Title = v ?? string.Empty })" @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="1" Scene="Picture" Label="Taskforce" For="f-taskforce">
+            <select class="feld" id="f-taskforce" disabled="@(IsEdit && !_user.IsLeadership())" value="@(_input.TaskforceId ?? NoTaskforce)"
+                    @onchange="e => Set(c => c with { TaskforceId = Picked(e) })">
+                @if (_withoutTaskforce)
+                {
+                    <option value="@NoTaskforce">Keine Taskforce</option>
+                }
+                @foreach (var tf in _taskforces)
+                {
+                    <option value="@tf.Id">@tf.Label</option>
+                }
+            </select>
+            <p class="muted">@TaskforceHelp</p>
+        </FieldRow>
+        <FieldRow Index="2" Scene="Picture">
+            <ChoiceChips Label="Art" Choices="Kinds" Value="@_input.Kind.ToString()"
+                         ValueChanged="v => Set(c => c with { Kind = Enum.Parse<InvestigationKind>(v) })" />
+            <p class="muted">Infiltration: jemanden in eine Fraktion einschleusen. Eigene Liste neben den Ermittlungen.</p>
+        </FieldRow>
+        <FieldRow Index="3" Scene="Picture">
+            <ChoiceChips Label="Status" Choices="Statuses" Value="@_input.Status.ToString()"
+                         ValueChanged="v => Set(c => c with { Status = Enum.Parse<InvestigationStatus>(v) })" />
+        </FieldRow>
+        <FieldRow Index="4" Scene="Picture" Label="Az. SID" For="f-sid">
+            <input class="feld" id="f-sid" autocomplete="off" maxlength="64" placeholder="IR-9-2026-001" @bind:get="_input.SidCaseNumber" @bind:set="v => Set(c => c with { SidCaseNumber = v ?? string.Empty })"
+                   @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="5" Scene="Picture" Label="Az. 5Net" For="f-5net">
+            <input class="feld" id="f-5net" autocomplete="off" maxlength="64" placeholder="DOC-12345" @bind:get="_input.FiveNetCaseNumber" @bind:set="v => Set(c => c with { FiveNetCaseNumber = v ?? string.Empty })"
+                   @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="6" Scene="Picture" Label="Eröffnet am" For="f-opened">
+            <WhenInput Id="f-opened" Value="@_input.Opened.ToString(DateField, CultureInfo.InvariantCulture)"
+                       ValueChanged="v => Set(c => c with { Opened = Day(v, c.Opened) })" />
+        </FieldRow>
+        <FieldRow Index="7" Scene="Picture" Label="Anklage" For="f-anklage">
+            <MentionInput InputId="f-anklage" Text="@_input.Indictment" TextChanged="@(t => Set(c => c with { Indictment = t }))"
+                          MaxLength="@InvestigationService.IndictmentMaxLength" Lines="2" DraftKey='@DraftKeys.In(DraftScope, "anklage")'
+                          HelperText="@($"Wann und wo Anklage erhoben wurde, sobald es so weit ist. {MentionInput.Hint}")"
+                          MentionSource="MentionSource.InvestigationField" MentionContext="@Id" />
+        </FieldRow>
+
+        @if (_message is not null)
+        {
+            <p class="lead" role="alert" tabindex="-1" @ref="_messageLine">@_message</p>
+        }
+        <SaveBar Verb="@(IsEdit ? "Speichern" : $"{KindName} anlegen")" Save="SaveAsync" Busy="_saves" CancelHref="@BackHref" />
+    </SectionPage>
 }
 
 @code {
@@ -90,113 +90,206 @@ else
     [SupplyParameterFromQuery(Name = "art")] public string? PreKind { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
-    private MudForm _form = default!;
-    private bool _load = true;
-    private bool _saving;
-    private string? _denied;
-    private string? _loadedId = "\0";
     private const string NoTaskforce = "-";
+    private const string DateField = "yyyy-MM-dd";
+
+    // stale Id survives
+    private bool IsEdit { get; set; }
+
+    private ClaimsPrincipal _user = default!;
+    private bool _load = true;
+    private bool _saves;
+    private string? _loadedKey;
+    private string? _denied;
+    private InvestigationCover? _input;
+    // state at load
+    private InvestigationCover? _loaded;
     private List<(string Id, string Label)> _taskforces = new();
     private bool _withoutTaskforce;
-    private string _title = string.Empty;
-    private string? _taskforceId;
-    private InvestigationStatus _status;
-    private InvestigationKind _kind;
-    private string? _sid;
-    private string? _fiveNet;
-    private DateTime? _opened = DateTime.Today;
-    private string? _indictment;
+    private string? _titleProblem;
+    private string? _message;
+    private IReadOnlyList<SectionLink> _links = [];
+    private ElementReference _titleField;
+    private ElementReference _messageLine;
+    private UnsavedGuard? _guard;
+    private Func<Task>? _focus;
 
-    // both routes bind this component, so loading follows the parameter
-    protected override async Task OnParametersSetAsync()
-    {
-        if (_loadedId == Id)
-        {
-            return;
-        }
-        _loadedId = Id;
-        _load = true;
-        _denied = null;
-        _user = (await AuthStateTask).User;
-        _taskforces = await Investigations.GetCreatableTaskforcesAsync(_user);
-        _withoutTaskforce = InvestigationService.MayCreateWithoutTaskforce(_user);
-        if (Id is null)
-        {
-            if (_taskforces.Count == 0 && !_withoutTaskforce)
-            {
-                _denied = "Du darfst an keiner Taskforce eine Ermittlung anlegen. Partner brauchen eine Einheit mit Anlegerecht und eine überbehördliche Taskforce mit Beteiligung ihrer Behörde.";
-            }
-            _taskforceId = _taskforces.Any(t => t.Id == PreTaskforceId) ? PreTaskforceId
-                : _taskforces.Count > 0 ? _taskforces[0].Id : NoTaskforce;
-            _kind = InvestigationKindQuery.Parse(PreKind);
-        }
-        else
-        {
-            var detail = await Investigations.GetAsync(Id, _user);
-            if (detail is null || !detail.Access.CanEdit(InvestigationTabs.Overview))
-            {
-                _denied = "Das Deckblatt dieser Ermittlung darfst du nicht bearbeiten.";
-            }
-            else
-            {
-                _title = detail.Title;
-                _taskforceId = detail.TaskforceId ?? NoTaskforce;
-                // leadership may detach
-                _withoutTaskforce = detail.TaskforceId is null || _user.IsLeadership();
-                if (detail.TaskforceId is { } tfId && _taskforces.All(t => t.Id != tfId))
-                {
-                    _taskforces.Insert(0, (tfId, detail.TaskforceName ?? "Taskforce"));
-                }
-                _status = detail.Status;
-                _kind = detail.Kind;
-                _sid = detail.SidCaseNumber;
-                _fiveNet = detail.FiveNetCaseNumber;
-                _opened = detail.OpenedAt.ToLocalTime().Date;
-                _indictment = detail.Indictment;
-            }
-        }
-        _load = false;
-    }
+    private string KindName => InvestigationDisplay.Name(_input?.Kind ?? InvestigationKindQuery.Parse(PreKind));
 
-    private string KindName => InvestigationDisplay.Name(_kind);
+    private Scene Picture => Scenes.Figure(InvestigationRecord.Figure(_input?.Kind ?? InvestigationKind.Investigation));
 
-    private string TaskforceHelp => Id is not null ? "Umhängen darf nur die Führung."
+    private string DraftScope => IsEdit ? $"ermittlung:{Id}" : "ermittlung:neu";
+
+    private string BackHref => IsEdit
+        ? InvestigationSections.Address(Id!)
+        : $"{InvestigationSections.ListAddress}{InvestigationKindQuery.Suffix(_input?.Kind ?? InvestigationKindQuery.Parse(PreKind))}";
+
+    private string TaskforceHelp => IsEdit ? "Umhängen darf nur die Führung."
         : _withoutTaskforce ? "Optional. Ohne Taskforce bleibt die Akte beim FIB, Partner lassen sich dann nicht beteiligen."
         : "Die Ermittlung hängt an dieser Taskforce.";
 
-    private string ListHref => $"/ermittlungen{InvestigationKindQuery.Suffix(_kind)}";
+    private static IReadOnlyList<(string Key, string Label)> Kinds
+        => InvestigationDisplay.Kinds.Select(k => (k.ToString(), InvestigationDisplay.Name(k))).ToList();
 
-    private async Task SaveAsync()
+    private static IReadOnlyList<(string Key, string Label)> Statuses
+        => InvestigationDisplay.Statuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
+
+    protected override async Task OnParametersSetAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid || _taskforceId is null)
+        var edit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
+        var key = edit ? $"edit:{Id}" : $"neu:{PreTaskforceId}:{PreKind}";
+        if (_loadedKey == key)
         {
             return;
         }
-        _saving = true;
+        IsEdit = edit;
+        _loadedKey = key;
+        _load = true;
+        _input = null;
+        _loaded = null;
+        _titleProblem = null;
+        _message = null;
+        _saves = false;
+        _guard?.Arm();
+        var kind = InvestigationKindQuery.Parse(PreKind);
+        _links = [new SectionLink(InvestigationSections.List, $"Alle {InvestigationDisplay.Plural(kind)}", "", string.Empty,
+            $"{InvestigationSections.ListAddress}{InvestigationKindQuery.Suffix(kind)}")];
+        _user = (await AuthStateTask).User;
+        _taskforces = await Investigations.GetCreatableTaskforcesAsync(_user);
+        _withoutTaskforce = InvestigationService.MayCreateWithoutTaskforce(_user);
+
+        if (!edit)
+        {
+            if (_taskforces.Count == 0 && !_withoutTaskforce)
+            {
+                _denied = "An keiner Taskforce kann hier eine Ermittlung angelegt werden. Partner brauchen eine Einheit mit Anlegerecht und eine überbehördliche Taskforce mit Beteiligung ihrer Behörde.";
+                _load = false;
+                return;
+            }
+            var taskforce = _taskforces.Any(t => t.Id == PreTaskforceId) ? PreTaskforceId
+                : _taskforces.Count > 0 ? _taskforces[0].Id : null;
+            Show(InvestigationCover.Empty(kind, taskforce));
+            return;
+        }
+
+        if (await Investigations.GetAsync(Id!, _user) is not { } detail || !detail.Access.CanEdit(InvestigationTabs.Overview))
+        {
+            _denied = "Für das Deckblatt dieser Ermittlung fehlt das Schreibrecht.";
+            _load = false;
+            return;
+        }
+        // leadership may detach
+        _withoutTaskforce = detail.TaskforceId is null || _user.IsLeadership();
+        if (detail.TaskforceId is { } tfId && _taskforces.All(t => t.Id != tfId))
+        {
+            _taskforces.Insert(0, (tfId, detail.TaskforceName ?? "Taskforce"));
+        }
+        _links = InvestigationSections.For(detail);
+        Show(InvestigationCover.From(detail));
+    }
+
+    // no await after
+    private void Show(InvestigationCover cover)
+    {
+        _input = cover;
+        _loaded = cover;
+        _load = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } focus)
+        {
+            return;
+        }
+        _focus = null;
         try
         {
-            var opened = (_opened ?? DateTime.Today).ToUniversalTime();
-            var taskforceId = _taskforceId == NoTaskforce ? null : _taskforceId;
-            var input = new InvestigationInput(_title, taskforceId, _sid, _fiveNet, _status, opened, _indictment, _kind);
-            if (Id is null)
+            await focus();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            /* works without focus */
+        }
+    }
+
+    private bool Dirty() => !_load && _input is not null && _input != _loaded;
+
+    private void Set(Func<InvestigationCover, InvestigationCover> change)
+    {
+        if (_input is not null)
+        {
+            _input = change(_input);
+        }
+    }
+
+    private static string? Picked(ChangeEventArgs e) => e.Value as string is { } id && id != NoTaskforce ? id : null;
+
+    private static DateTime Day(string value, DateTime old)
+        => DateTime.TryParseExact(value, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : old;
+
+    private void Say(string message)
+    {
+        _message = message;
+        _focus = () => _messageLine.FocusAsync().AsTask();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_input is null || _saves)
+        {
+            return;
+        }
+        _message = null;
+        _titleProblem = string.IsNullOrWhiteSpace(_input.Title) ? "Bitte einen Titel angeben." : null;
+        if (_titleProblem is not null)
+        {
+            _focus = () => _titleField.FocusAsync().AsTask();
+            return;
+        }
+        if (!IsEdit && _input.TaskforceId is null && !_withoutTaskforce)
+        {
+            Say("Bitte eine Taskforce wählen.");
+            return;
+        }
+        _saves = true;
+        try
+        {
+            if (IsEdit)
             {
-                var id = await Investigations.CreateAsync(input, _user);
-                Snackbar.Add($"{KindName} angelegt. Trage jetzt die Beteiligten ein.", Severity.Success);
-                Nav.NavigateTo($"/ermittlungen/{id}?tab={InvestigationTabs.Participants}");
+                // concurrent saves
+                if (await Investigations.GetAsync(Id!, _user) is { } detail && _loaded is { } loaded)
+                {
+                    var fresh = InvestigationCover.From(detail);
+                    var (merged, conflicts) = InvestigationCover.Rebase(_input, loaded, fresh);
+                    _input = merged;
+                    _loaded = fresh;
+                    if (conflicts.Count > 0)
+                    {
+                        Say($"Inzwischen von jemand anderem geändert: {string.Join(", ", conflicts)}. Die Eingaben sind noch da. Bitte prüfen und erneut speichern.");
+                        _saves = false;
+                        return;
+                    }
+                }
+                await Investigations.UpdateAsync(Id!, _input.ToInput(), _user);
+                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+                Snackbar.Add("Deckblatt gespeichert.", Severity.Success);
+                _guard?.Release();
+                Nav.NavigateTo(InvestigationSections.Address(Id!));
             }
             else
             {
-                await Investigations.UpdateAsync(Id, input, _user);
-                Snackbar.Add("Deckblatt gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/ermittlungen/{Id}");
+                var id = await Investigations.CreateAsync(_input.ToInput(), _user);
+                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+                Snackbar.Add($"{KindName} angelegt. Jetzt fehlen die Beteiligten.", Severity.Success);
+                _guard?.Release();
+                Nav.NavigateTo(InvestigationSections.Address(id, InvestigationTabs.Participants));
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saving = false;
+            Say(ex.Message);
+            _saves = false;
         }
     }
 }

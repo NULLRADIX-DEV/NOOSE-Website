@@ -1,0 +1,60 @@
+@using NOOSE_Website.Models.Lists
+@inject IAbductionService AbductionService
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="AbductionDisplay" TFilter="AbductionFilter" TExtras="AbductionDisplay" Kind="_kind" Title="Wer wurde entführt?"
+                    Placeholder="Agent, Täter oder Aktenzeichen" Pages="AbductionRules.Pages(false)"
+                    FirstText="Wurde ein Agent entführt, halte hier den Vorfall und den Abfluss fest.">
+        <Lead>Entführungen von FIB-Agenten mit dem, was dabei abgeflossen ist.</Lead>
+        <Actions Context="list">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="neu">
+                <a class="knopf zwei" href="/entfuehrungen/neu">Neue Entführung</a>
+            </AuthorizeView>
+            <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
+                <MoreMenu Down="true">
+                    <a href="/papierkorb?tab=entfuehrungen">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private List<AbductionDisplay>? _rows;
+    private MemoryListKind<AbductionDisplay, AbductionFilter>? _kind;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await AbductionService.GetListAsync(ViewerScope.From((await AuthStateTask).User));
+        _kind = new MemoryListKind<AbductionDisplay, AbductionFilter>
+        {
+            EntityType = nameof(AgentAbduction),
+            Plural = "Entführungen",
+            NoneFound = "Dazu gibt es keine Entführung",
+            Orders = AbductionRules.Orders,
+            Everything = new(),
+            Presets = AbductionRules.Presets,
+            Pairs = filter =>
+            [
+                ("gefangen", filter.Held ? "1" : null),
+                ("abfluss", filter.Leaked ? "1" : null),
+                ("offen", filter.Open ? "1" : null),
+            ],
+            Read = query => new(QueryState.ReadFlag(query, "gefangen"), QueryState.ReadFlag(query, "abfluss"),
+                QueryState.ReadFlag(query, "offen")),
+            Source = (filter, search, order, _) => Task.FromResult(AbductionRules.Ordered(
+                (_rows ?? []).Where(r => AbductionRules.Matches(r, filter, search)), order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(AbductionRules.Presets.ToDictionary(p => p.Key,
+                p => (_rows ?? []).Count(r => AbductionRules.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+            Id = row => row.Abduction.Id,
+            View = (row, order) => AbductionRules.View(row, order == "offen", DateTime.UtcNow),
+        };
+    }
+}

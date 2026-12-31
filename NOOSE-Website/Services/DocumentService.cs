@@ -54,6 +54,25 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         return await db.Documents.OnlyVisible(db, scope).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
     }
 
+    private const int OpeningLength = 4000;
+
+    public async Task<IReadOnlyDictionary<string, string>> GetOpeningsAsync(IReadOnlyCollection<string> ids, DocumentViewerScope scope, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null)
+    {
+        if (ids.Count == 0)
+        {
+            return new Dictionary<string, string>();
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // same as list
+        var visible = partnerAgency is { } agency
+            ? db.Documents.OnlyPartnerVisible(db, agency, partnerAgentId)
+            : db.Documents.OnlyVisible(db, scope);
+        return await visible.AsNoTracking()
+            .Where(d => ids.Contains(d.Id))
+            .Select(d => new { d.Id, Html = d.ContentHtml.Substring(0, OpeningLength) })
+            .ToDictionaryAsync(d => d.Id, d => d.Html, StringComparer.Ordinal, cancellationToken);
+    }
+
     public async Task<Document> CreateAsync(DocumentInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         var title = (input.Title ?? string.Empty).Trim();

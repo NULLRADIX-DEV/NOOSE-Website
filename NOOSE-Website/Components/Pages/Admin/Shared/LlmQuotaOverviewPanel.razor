@@ -1,156 +1,49 @@
-@using System.Security.Claims
-@using NOOSE_Website.Authorization
+@inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmQuotaService Quota
 @inject ILlmRequestLogService Log
 @inject ILlmAnomalyService Anomalies
 @inject IFindingWatchService Watch
-@inject IDialogService Dialogs
-@inject ISnackbar Snackbar
 
-@if (_busy)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" />
-}
-
-@if (_maySeeCost)
-{
-    @* the bill: what the week can cost at worst, and what it is actually trending at *@
-    <MudGrid Spacing="2" Class="mb-3">
-        <MudItem xs="6" sm="6">
-            <StatTile Icon="@Icons.Material.Filled.Savings" Label="Maximalkosten pro Woche" Colour="Color.Warning"
-                      Value="@($"{LlmQuotaMath.ToCost(_maxTokens):0.00} $")"
-                      Hint="@($"{_maxTokens:N0} Token über {_rows.Count} Agenten, restlos verbraucht")" />
-        </MudItem>
-        <MudItem xs="6" sm="6">
-            <StatTile Icon="@Icons.Material.Filled.TrendingUp" Label="Erwartete Kosten pro Woche" Colour="Color.Info"
-                      Value="@(_expected is { } e ? $"{e.CostUsd:0.00} $" : "—")"
-                      Hint="@(_expected is { } h
-                          ? $"Schnitt aus {h.Weeks} abgeschlossenen Wochen · {h.Tokens:N0} Token"
-                          : "Noch keine abgeschlossene Woche")" />
-        </MudItem>
-    </MudGrid>
-}
-
-@if (_flags.Count > 0)
-{
-    <MudPaper Elevation="0" Class="pa-3 mb-3" Style="border:1px solid var(--mud-palette-warning);">
-        <MudText Typo="Typo.subtitle2" Class="mb-1">
-            <MudIcon Icon="@Icons.Material.Filled.PriorityHigh" Color="Color.Warning" Size="Size.Small" />
-            Auffälligkeiten (@_flags.Count)
-        </MudText>
-        @foreach (var flag in _flags)
+<SettingsFrame Of="this" Slug="ki-kontingente" Heading="Wer fragt wie viel?" Lead="@Sentence" Scene="@Picture(-1)">
+    @if (_maySeeCost)
+    {
+        <dl class="fakten">
+            <div><dt>Höchstens in der Woche</dt><dd>$@(LlmQuotaMath.ToCost(_maxTokens).ToString("0.00"))</dd></div>
+            <div><dt>Zu erwarten</dt><dd>@(_expected is { } e ? $"${e.CostUsd:0.00}" : "Noch offen")</dd></div>
+            <div><dt>Schnitt aus</dt><dd>@(_expected is { } h ? h.Weeks == 1 ? "1 Woche" : $"{h.Weeks} Wochen" : "Keiner Woche")</dd></div>
+        </dl>
+    }
+    <SettingsTopics Topics="@(_mayAnalyse ? [("agenten", "Agenten"), ("auffaellig", _flags.Count == 0 ? "Auffällig" : $"Auffällig ({_flags.Count})")] : [("agenten", "Agenten")])" Context="topic">
+        @if (topic == "auffaellig")
         {
-            <MudText Typo="Typo.body2">
-                <b>@flag.AgentName</b>
-                @if (_unseen.IsNew(flag.Kind.ToString(), flag.AgentId))
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled">Neu</MudChip>
-                }
-                ·
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                         Color="@(flag.Grade >= CounterIntelSeverity.High ? Color.Error : Color.Warning)"
-                         Icon="@LlmAnomalyKindDisplay.Icon(flag.Kind)">
-                    @LlmAnomalyKindDisplay.Name(flag.Kind)
-                </MudChip>
-                <span class="mud-text-secondary">@flag.Detail</span>
-            </MudText>
+            <SettingsRows TItem="LlmAnomalyFlag" Items="_flags" Drawn="false" Empty="Nichts fällt auf."
+                          Row="@(f => new EntryView(f.AgentName ?? "Unbekannt", $"{LlmAnomalyKindDisplay.Name(f.Kind)}{(_unseen.IsNew(f.Kind.ToString(), f.AgentId) ? ", neu" : string.Empty)}", f.Detail, Urgent: f.Grade >= CounterIntelSeverity.High) { Agents = NamedAgent.Of(f.AgentId, f.AgentName) })" />
         }
-    </MudPaper>
-}
-
-<div class="d-flex align-center justify-space-between mb-2 noose-kopf-umbruch">
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-        @_periodLabel@(_nextReset is { } reset ? $" · Zurücksetzung am {reset:dd.MM.yyyy HH:mm} Uhr" : string.Empty)
-    </MudText>
+        else
+        {
+            <SettingsRows TItem="LlmQuotaStatus" Items="_rows" Key="r => r.AgentId" Row="Line" Tools="@(_mayManage ? Tools : null)" Empty="Niemand hat ein Kontingent." />
+        }
+    </SettingsTopics>
     @if (!_mayManage)
     {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">Nur der KI-Eigner kann Kontingente ändern.</MudText>
+        <p class="stand">Kontingente ändert nur der KI-Eigner.</p>
     }
-</div>
-
-<MudTable Items="_rows" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Elevation="0" Loading="_busy">
-    <HeaderContent>
-        <MudTh>Agent</MudTh>
-        <MudTh Class="noose-mobil-aus">Dienstgrad</MudTh>
-        <MudTh Style="text-align:right" Class="noose-mobil-aus">Grundkontingent</MudTh>
-        <MudTh Style="text-align:right" Class="noose-mobil-aus">Übertrag</MudTh>
-        <MudTh Style="text-align:right" Class="noose-mobil-aus">Verbraucht</MudTh>
-        <MudTh Style="text-align:right">Rest</MudTh>
-        <MudTh Style="width:140px;" Class="noose-mobil-aus">Auslastung</MudTh>
-        <MudTh Style="width:130px;"></MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Agent">@context.Codename</MudTd>
-        <MudTd DataLabel="Dienstgrad" Class="noose-mobil-aus">@(context.Rank is { } r ? RankDisplay.Name(r) : "—")</MudTd>
-        <MudTd DataLabel="Grundkontingent" Style="text-align:right" Class="noose-mobil-aus">
-            @context.BaseWeekly.ToString("N0")
-            @if (context.IsOverride)
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ml-1">individuell</MudChip>
-            }
-        </MudTd>
-        <MudTd DataLabel="Übertrag" Style="text-align:right" Class="noose-mobil-aus">@context.CarryIn.ToString("N0")</MudTd>
-        <MudTd DataLabel="Verbraucht" Style="text-align:right" Class="noose-mobil-aus">@context.Consumed.ToString("N0")</MudTd>
-        <MudTd DataLabel="Rest" Style="text-align:right">
-            <MudText Typo="Typo.body2" Color="@(context.IsBlocked ? Color.Error : Color.Success)">
-                @context.Remaining.ToString("N0")
-            </MudText>
-        </MudTd>
-        <MudTd DataLabel="Auslastung" Class="noose-mobil-aus">
-            <MudProgressLinear Value="@(context.UsedShare * 100)" Size="Size.Small"
-                               Color="@(context.UsedShare >= 0.9 ? Color.Error : context.UsedShare >= 0.7 ? Color.Warning : Color.Success)" />
-        </MudTd>
-        <MudTd>
-            <span class="noose-mobil-aus">
-                @if (_mayManage)
-                {
-                    <MudIconButton Icon="@Icons.Material.Filled.Tune" Size="Size.Small" title="Kontingent anpassen" aria-label="Kontingent anpassen"
-                                   OnClick="() => OverrideAsync(context)" />
-                    <MudIconButton Icon="@Icons.Material.Filled.AddCard" Size="Size.Small" title="Aufstocken" aria-label="Aufstocken"
-                                   OnClick="() => TopUpAsync(context)" />
-                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" title="Woche zurücksetzen" aria-label="Woche zurücksetzen"
-                                   OnClick="() => ResetAsync(context)" />
-                }
-                <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" title="Personalakte" aria-label="Personalakte"
-                               Href="@($"/personal/{context.AgentId}")" />
-            </span>
-            @* phones: the same actions behind the same _mayManage in a ⋮ menu *@
-            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                     AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                @if (_mayManage)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.Tune" OnClick="() => OverrideAsync(context)">Kontingent anpassen</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.AddCard" OnClick="() => TopUpAsync(context)">Aufstocken</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.RestartAlt" OnClick="() => ResetAsync(context)">Woche zurücksetzen</MudMenuItem>
-                }
-                <MudMenuItem Icon="@Icons.Material.Filled.Person" Href="@($"/personal/{context.AgentId}")">Personalakte</MudMenuItem>
-            </MudMenu>
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <EmptyState Icon="@Icons.Material.Filled.Token" Text="Keine Agenten mit FIBI-Kontingent." />
-    </NoRecordsContent>
-</MudTable>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private ClaimsPrincipal _user = new();
     private IReadOnlyList<LlmQuotaStatus> _rows = [];
     private IReadOnlyList<LlmAnomalyFlag> _flags = [];
-    private string _periodLabel = string.Empty;
-    private DateTime? _nextReset;
+    private bool _mayAnalyse = true;
     private bool _mayManage;
 
-    /// <summary>Real money is the AI owner's alone — everyone else runs this page in tokens.</summary>
+    /// <summary>Real money is the AI owner's alone, everyone else runs this page in tokens.</summary>
     private bool _maySeeCost;
 
     private long _maxTokens;
     private (long Tokens, decimal CostUsd, int Weeks)? _expected;
-    private bool _busy = true;
 
-    /// <summary>The marks of this page visit, kept by the page: the rail rebuilds the panel on every section switch.</summary>
+    /// <summary>The marks of this page visit, kept by the page: a section is built anew on every switch.</summary>
     [Parameter] public UnseenFindings? Unseen { get; set; }
 
     [Parameter] public EventCallback<UnseenFindings> UnseenChanged { get; set; }
@@ -159,25 +52,39 @@
     private UnseenFindings _unseen = UnseenFindings.None(DateTime.UtcNow);
     private bool _fresh;
     private bool _marked;
-    private bool _loadFailed;
 
-    protected override async Task OnInitializedAsync()
+    private string Sentence
     {
-        _user = (await AuthStateTask).User;
-        _maySeeCost = _user.IsAiOwner();
-        // only the AI owner may change budgets; a control that always fails is worse than none
-        _mayManage = _maySeeCost && _user.MayWrite();
+        get
+        {
+            var empty = _rows.Count(r => r.IsBlocked);
+            var week = _rows.FirstOrDefault() is { } row
+                ? $"{row.PeriodLabel}, neu gezählt wird ab {row.NextResetLocal:dd.MM.yyyy HH:mm} Uhr. "
+                : string.Empty;
+            return week + empty switch { 0 => "Alle haben noch etwas übrig.", 1 => "Einer hat nichts mehr übrig.", _ => $"{empty} haben nichts mehr übrig." };
+        }
+    }
+
+    protected override async Task PrepareAsync()
+    {
+        _maySeeCost = User.IsAiOwner();
+        // AI owner only
+        _mayManage = _maySeeCost && User.MayWrite();
         try
         {
-            _unseen = Unseen ?? await Watch.GetUnseenAsync(_user, FindingSource.Noosei);
+            _unseen = Unseen ?? await Watch.GetUnseenAsync(User, FindingSource.Noosei);
             _fresh = Unseen is null;
         }
         catch (Exception)
         {
             /* the list stays usable without marks */
         }
-        await ReloadAsync();
-        if (_fresh && !_loadFailed)
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        if (_fresh && Loaded)
         {
             await UnseenChanged.InvokeAsync(_unseen);
         }
@@ -187,14 +94,14 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // only the visit that read the marks stamps them, and only once the list it marks has shown
-        if (!_fresh || _marked || _busy || _loadFailed)
+        if (!_fresh || _marked || !Loaded)
         {
             return;
         }
         _marked = true;
         try
         {
-            await Watch.MarkSeenAsync(_user, FindingSource.Noosei, _unseen.AsOfUtc);
+            await Watch.MarkSeenAsync(User, FindingSource.Noosei, _unseen.AsOfUtc);
         }
         catch (Exception)
         {
@@ -202,8 +109,22 @@
         }
     }
 
-    /// <summary>Worst case from the live roster, forecast from the closed weeks. Only for the AI owner: the
-    /// figures are money, and the history query refuses anyone else anyway.</summary>
+    protected override async Task ReadAsync()
+    {
+        _rows = await Quota.GetAllStatusAsync(User);
+        await LoadForecastAsync();
+        try
+        {
+            _flags = await Anomalies.GetFlagsAsync(User);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // supervision: numbers only
+            (_flags, _mayAnalyse) = ([], false);
+        }
+    }
+
+    /// <summary>Worst case from the roster, forecast from the closed weeks; money, so only for the AI owner.</summary>
     private async Task LoadForecastAsync()
     {
         if (!_maySeeCost)
@@ -213,7 +134,7 @@
         _maxTokens = LlmCostForecast.MaxTokens(_rows);
         try
         {
-            _expected = LlmCostForecast.Expected(await Log.GetWeeklySpendAsync(_user));
+            _expected = LlmCostForecast.Expected(await Log.GetWeeklySpendAsync(User));
         }
         catch (Exception)
         {
@@ -221,80 +142,42 @@
         }
     }
 
-    private async Task ReloadAsync()
-    {
-        _busy = true;
-        try
-        {
-            _rows = await Quota.GetAllStatusAsync(_user);
-            _periodLabel = _rows.FirstOrDefault()?.PeriodLabel ?? IsoWeekPeriod.Label(IsoWeekPeriod.Current().Year, IsoWeekPeriod.Current().Week);
-            _nextReset = _rows.FirstOrDefault()?.NextResetLocal;
-            await LoadForecastAsync();
-            try
-            {
-                _flags = await Anomalies.GetFlagsAsync(_user);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                _flags = []; // read-only supervision sees the numbers, never the behaviour analysis
-            }
-        }
-        catch (Exception ex)
-        {
-            _loadFailed = true;
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+    private Scene Picture(int current)
+        => SettingsScenes.Desk(_rows.Skip(Math.Max(0, current - SettingsScenes.Limit + 1)).Select(r => 1 - Math.Clamp((double)r.UsedShare, 0, 1)).ToList(), [],
+            Math.Min(current, SettingsScenes.Limit - 1));
 
-    private async Task OverrideAsync(LlmQuotaStatus row)
-    {
-        var result = await LlmQuotaOverrideDialog.ShowAsync(Dialogs, row, _user.IsAiOwner());
-        if (result is null)
-        {
-            return;
-        }
-        await RunAsync(() => Quota.SetOverrideAsync(row.AgentId, result.Value.Amount, _user),
-            "Kontingent angepasst.");
-    }
+    private EntryView Line(LlmQuotaStatus row)
+        => new(row.Codename ?? "Unbekannt", row.IsBlocked ? "Aufgebraucht" : $"{row.Remaining:N0} übrig",
+            string.Join(", ", new[]
+            {
+                row.Rank is { } rank ? RankDisplay.Name(rank) : null, $"{row.Consumed:N0} von {row.Available:N0} verbraucht",
+                row.CarryIn > 0 ? $"{row.CarryIn:N0} davon Übertrag" : null, row.IsOverride ? "eigenes Kontingent" : null,
+            }.Where(t => t is not null)), Urgent: row.IsBlocked, Scene: Picture(_rows.ToList().IndexOf(row))) { Agents = NamedAgent.Of(row.AgentId, row.Codename) };
 
-    private async Task TopUpAsync(LlmQuotaStatus row)
+    private RenderFragment<LlmQuotaStatus> Tools => row => __builder =>
     {
-        var result = await LlmQuotaTopUpDialog.ShowAsync(Dialogs, row);
-        if (result is null)
-        {
-            return;
-        }
-        await RunAsync(() => Quota.TopUpAsync(row.AgentId, result.Value.Tokens, result.Value.Reason, _user),
-            "Korrektur gebucht.");
-    }
+        <MoreMenu Down="true" Label="@($"Kontingent von {row.Codename}")">
+            <button type="button" @onclick="() => TopUpAsync(row)">Aufstocken</button>
+            <button type="button" @onclick="() => OverrideAsync(row)">Eigenes Kontingent</button>
+            <hr />
+            <button type="button" @onclick="() => ResetAsync(row)">Woche zurücksetzen</button>
+        </MoreMenu>
+    };
+
+    private Task OverrideAsync(LlmQuotaStatus row)
+        => LlmQuotaOverrideDialog.ShowAsync(DialogService, row, amount => RunAsync(() => Quota.SetOverrideAsync(row.AgentId, amount, User), "Kontingent angepasst."), _maySeeCost);
+
+    private Task TopUpAsync(LlmQuotaStatus row)
+        => LlmQuotaTopUpDialog.ShowAsync(DialogService, row, (tokens, reason) => RunAsync(() => Quota.TopUpAsync(row.AgentId, tokens, reason, User), "Korrektur gebucht."));
 
     private async Task ResetAsync(LlmQuotaStatus row)
     {
-        var reason = await ReasonDialog.ShowAsync(Dialogs, "Woche zurücksetzen",
+        var reason = await ReasonDialog.ShowAsync(DialogService, "Woche zurücksetzen?",
             $"Der Verbrauch von {row.Codename} in {row.PeriodLabel} wird auf null gesetzt.",
-            confirmText: "Zurücksetzen", mandatoryReason: true, colour: Color.Warning);
-        if (string.IsNullOrWhiteSpace(reason))
+            confirmText: "Zurücksetzen", mandatoryReason: true);
+        if (!string.IsNullOrWhiteSpace(reason))
         {
-            return;
-        }
-        await RunAsync(() => Quota.ResetAsync(row.AgentId, reason, _user), "Woche zurückgesetzt.");
-    }
-
-    private async Task RunAsync(Func<Task> action, string success)
-    {
-        try
-        {
-            await action();
-            Snackbar.Add(success, Severity.Success);
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Quota.ResetAsync(row.AgentId, reason, User), "Woche zurückgesetzt.");
         }
     }
 }

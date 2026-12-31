@@ -97,7 +97,8 @@ public sealed record RegulationVersionView(
     string ChangeNote,
     bool RequiresAcknowledgment,
     string? PublishedByName,
-    DateTime PublishedAt);
+    DateTime PublishedAt,
+    string? PublishedById = null);
 
 /// <summary>A paragraph with the shown version's text and its history.</summary>
 /// <param name="Versions">Every version, newest first.</param>
@@ -113,6 +114,7 @@ public sealed record RegulationParagraphView(
     int? MyAcknowledgedVersion,
     DateTime? MyAcknowledgedAt,
     string? RepealedByName,
+    string? RepealedById,
     bool MaySeeQuota)
 {
     public string SectionLabel => RegulationRules.SectionLabel(SectionNumber);

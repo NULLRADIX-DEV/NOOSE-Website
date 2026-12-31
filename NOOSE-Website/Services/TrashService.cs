@@ -1,6 +1,11 @@
 ﻿using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using MudBlazor;
+using NOOSE_Website.Data;
+using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Warrants;
 using NOOSE_Website.Services.Changelog;
 using NOOSE_Website.Services.Handbook;
 using NOOSE_Website.Services.Public;
@@ -51,7 +56,8 @@ public sealed class TrashService(
     Administration.IDisciplinaryService disciplinary,
     Administration.IServiceReferenceService serviceReferences,
     Administration.IParliamentService parliament,
-    IRegulationService regulation) : ITrashService
+    IRegulationService regulation,
+    IDbContextFactory<AppDbContext> dbFactory) : ITrashService
 {
     /// <summary>Loading and restoring for one record type; Restore stays a domain-service call.</summary>
     private sealed record TrashSource(
@@ -64,14 +70,22 @@ public sealed class TrashService(
         Func<CancellationToken, Task<List<T>>> load,
         Func<T, TrashItem> project,
         Func<string, ClaimsPrincipal, CancellationToken, Task> restore)
-        => new(kind, async (_, ct) => (await load(ct)).Select(project).ToList(), restore);
+        => new(kind, async (_, ct) => (await load(ct)).Select(x => Signed(x, project(x))).ToList(), restore);
 
     private static TrashSource Source<T>(
         TrashKind kind,
         Func<ViewerScope, CancellationToken, Task<List<T>>> load,
         Func<T, TrashItem> project,
         Func<string, ClaimsPrincipal, CancellationToken, Task> restore)
-        => new(kind, async (scope, ct) => (await load(scope, ct)).Select(project).ToList(), restore);
+        => new(kind, async (scope, ct) => (await load(scope, ct)).Select(x => Signed(x, project(x))).ToList(), restore);
+
+    // deleter stays hidden
+    private static TrashItem Signed<T>(T row, TrashItem item) => row switch
+    {
+        ISoftDelete record => item with { DeletedById = record.DeletedById },
+        WarrantView view => item with { DeletedById = view.Warrant.DeletedById },
+        _ => item,
+    };
 
     private readonly IReadOnlyList<TrashSource> _sources =
     [
@@ -95,7 +109,7 @@ public sealed class TrashService(
             taskforces.GetTrashAsync, TrashProjection.Taskforce, taskforces.RestoreAsync),
         Source(new TrashKind("aufgaben", "Aufgaben", Icons.Material.Filled.AssignmentTurnedIn, "/aufgaben"),
             jobs.GetTrashAsync, TrashProjection.Job, jobs.RestoreAsync),
-        Source(new TrashKind("brett", "Ankündigungen", Icons.Material.Filled.Campaign, "/brett"),
+        Source(new TrashKind("brett", "Aushänge", Icons.Material.Filled.Campaign, "/brett"),
             announcements.GetTrashAsync, TrashProjection.Announcement, announcements.RestoreAsync),
         Source(new TrashKind("kalender", "Termine", Icons.Material.Filled.CalendarMonth, "/kalender"),
             appointments.GetTrashAsync, TrashProjection.Appointment, appointments.RestoreAsync),
@@ -125,9 +139,9 @@ public sealed class TrashService(
             informants.GetTrashAsync, TrashProjection.Informant, informants.RestoreAsync),
         Source(new TrashKind("funk", "Funkkanäle", Icons.Material.Filled.SettingsInputAntenna, "/funk"),
             radio.GetTrashAsync, TrashProjection.RadioChannel, radio.RestoreAsync),
-        Source(new TrashKind("asservate-items", "Asservate (Items)", Icons.Material.Filled.Inventory2, "/asservatenkammer"),
+        Source(new TrashKind("asservate-items", "Gegenstände", Icons.Material.Filled.Inventory2, "/asservatenkammer"),
             evidence.GetItemTrashAsync, TrashProjection.EvidenceItem, evidence.RestoreItemAsync),
-        Source(new TrashKind("asservate-eintraege", "Asservate (Einträge)", Icons.Material.Filled.ReceiptLong, "/asservatenkammer"),
+        Source(new TrashKind("asservate-eintraege", "Ein- und Auslagerungen", Icons.Material.Filled.ReceiptLong, "/asservatenkammer"),
             evidence.GetEntryTrashAsync, TrashProjection.EvidenceEntry, evidence.RestoreEntryAsync),
         Source(new TrashKind("kasse-buchungen", "Kassenbuchungen", Icons.Material.Filled.AccountBalanceWallet, "/kasse"),
             kasse.GetTrashAsync, TrashProjection.KassenBuchung, kasse.RestoreAsync),
@@ -189,6 +203,43 @@ public sealed class TrashService(
     {
         var rows = await Resolve(kind).Load(ViewerScope.From(viewer), cancellationToken);
         return rows.OrderByDescending(r => r.DeletedAt).ToList();
+    }
+
+    public async Task<TrashStock> GetAllAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
+    {
+        var scope = ViewerScope.From(viewer);
+        var items = new List<TrashItem>();
+        var failed = new List<string>();
+        foreach (var source in _sources)
+        {
+            try
+            {
+                items.AddRange(await source.Load(scope, cancellationToken));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                failed.Add(source.Kind.Key);
+            }
+        }
+        var names = await DeletersAsync(items, cancellationToken);
+        return new TrashStock(items
+            .Select(i => i.DeletedById is { } id && names.TryGetValue(id, out var name) ? i with { DeletedBy = name } : i)
+            .OrderByDescending(i => i.DeletedAt)
+            .ToList(), failed);
+    }
+
+    /// <summary>Codenames of deleting agents; citizens, applicants, partners and supervision stay unnamed.</summary>
+    private async Task<Dictionary<string, string>> DeletersAsync(IReadOnlyList<TrashItem> items, CancellationToken cancellationToken)
+    {
+        var ids = items.Select(i => i.DeletedById).OfType<string>().Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Users.AsNoTracking().OnlyListable()
+            .Where(a => ids.Contains(a.Id) && a.Status != AgentStatus.Applicant && a.Status != AgentStatus.Civilian)
+            .ToDictionaryAsync(a => a.Id, a => a.Codename, cancellationToken);
     }
 
     public Task RestoreAsync(string kind, string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

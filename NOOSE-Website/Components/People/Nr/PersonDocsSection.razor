@@ -1,0 +1,198 @@
+@inject IPersonDocService DocService
+@inject IFactionService FactionService
+@inject IPersonGroupService GroupService
+@inject IPersonService PersonService
+@inject IPartnerShareService PartnerShareService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@{
+    var open = DokId is null ? null : PersonDocPage.Find(_docs, Person.Id, DokId);
+    var entries = PersonEntries.Docs(Person.Id, _docs);
+}
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@(open is null ? Link.Question : Title(open))" Notices="Notices"
+             Scene="@(open is null ? entries.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift") : Sheet(open))">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (open is not null)
+    {
+        var doc = open.Doc;
+        <FactGrid Facts="Facts(open)" />
+        @if (LongReason(doc))
+        {
+            <p class="lead"><MentionDisplay Text="@doc.Reason" User="User" /></p>
+        }
+        @if (string.IsNullOrWhiteSpace(doc.ReceivedInformation))
+        {
+            <p class="lead muted">Noch kein Text.</p>
+        }
+        else
+        {
+            <p class="lead"><MentionDisplay Text="@doc.ReceivedInformation" User="User" /></p>
+        }
+        <div class="taten">
+            @if (_mayWrite)
+            {
+                <button class="knopf" type="button" @onclick="() => EditAsync(open)">Bearbeiten</button>
+            }
+            <a class="leise" href="@($"/personen/{Person.Id}/druck")" target="_blank">Drucken</a>
+            <a class="leise" href="@PersonDocPage.List(Person.Id)">Alle Doks</a>
+            @if (_mayWrite || _canShareChildren)
+            {
+                <MoreMenu>
+                    <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(PersonDoc)" ChildId="@doc.Id" />
+                    @if (_mayWrite)
+                    {
+                        <hr />
+                        <button type="button" @onclick="() => DeleteAsync(open)">Löschen</button>
+                    }
+                </MoreMenu>
+            }
+        </div>
+    }
+    else
+    {
+        @if (DokId is not null)
+        {
+            <p class="lead" role="alert">@PersonDocPage.Gone</p>
+        }
+        <EntryList Items="entries" Empty="Noch keine Doks." />
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="NewAsync">Neues Dok</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The dok of <c>?dok=</c>; null shows the list.</summary>
+    [Parameter] public string? DokId { get; set; }
+
+    /// <summary>Reloads the record; an outcome may change the life status.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private bool _canShareChildren;
+    private List<PersonDocDisplay> _docs = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        if (User.IsLeadership())
+        {
+            _canShareChildren = (await PartnerShareService.GetForRecordAsync(nameof(Person), Person.Id))
+                .Any(s => s.Released && !s.IncludesChildren);
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _docs = await DocService.GetForPersonAsync(Person.Id, ViewerScope.From(User));
+        _load = false;
+    }
+
+    private static string Title(PersonDocDisplay display) => PersonEntries.Plain(display.Doc.Reason, 120) ?? "Dok";
+
+    private static bool LongReason(PersonDoc doc)
+        => MentionParser.Parse(doc.Reason).Count > 0 || PersonEntries.Plain(doc.Reason, int.MaxValue) != PersonEntries.Plain(doc.Reason, 120);
+
+    private static Scene Sheet(PersonDocDisplay display)
+        => Scenes.Paper("Dok", Title(display), PersonEntries.Moment(display.Doc.Timestamp),
+            PersonEntries.Plain(display.Doc.ReceivedInformation), false, null);
+
+    private List<FactView> Facts(PersonDocDisplay display)
+    {
+        var doc = display.Doc;
+        return
+        [
+            new FactView("Person", Person.Name, Href: $"/personen/{Uri.EscapeDataString(Person.Id)}"),
+            new FactView("Datum", doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")),
+            FactView.Agent("Geschrieben von", doc.CreatedById, display.CreatedByCodename),
+            new FactView("Ausgang", MeasureOutcomeDisplay.Name(doc.Outcome)),
+            new FactView("Fraktion", display.OrgName ?? doc.Faction, Href: display.OrgRoute),
+            new FactView("Wahrheitsserum", doc.TruthSerum ? "Verabreicht" : null),
+            new FactView("Gedächtnis", doc.MemoryDeleted ? "Verloren" : null),
+        ];
+    }
+
+    private async Task NewAsync()
+    {
+        var input = await DocDialog.ShowAsync(DialogService, ViewerScope.From(User), Person.Id);
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await DocService.CreateAsync(Person.Id, input, User);
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DocDialog.NewDraftScope(Person.Id));
+            Snackbar.Add("Dok gespeichert.", Severity.Success);
+            await DocMembership.EnterAsync(FactionService, GroupService, PersonService, Snackbar, Person.Id, input, User);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task EditAsync(PersonDocDisplay display)
+    {
+        var doc = display.Doc;
+        var input = await DocDialog.ShowToEditAsync(DialogService, doc, ViewerScope.From(User), display.OrgName, display.OrgCaseNumber);
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await DocService.RefreshAsync(doc.Id, input, User);
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DocDialog.EditDraftScope(doc.Id));
+            Snackbar.Add("Dok aktualisiert.", Severity.Success);
+            await DocMembership.EnterAsync(FactionService, GroupService, PersonService, Snackbar, doc.PersonId, input, User);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(PersonDocDisplay display)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Dok löschen?", "Das Dok wird in den Papierkorb verschoben."))
+        {
+            return;
+        }
+        try
+        {
+            await DocService.DeleteAsync(display.Doc.Id, User);
+            Snackbar.Add("Dok gelöscht.", Severity.Success);
+            await Changed.InvokeAsync();
+            Nav.NavigateTo(PersonDocPage.List(Person.Id));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

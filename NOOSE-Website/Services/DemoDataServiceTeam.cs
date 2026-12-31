@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Decorations;
 using NOOSE_Website.Data.Entities.Operations;
@@ -9,6 +11,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -480,13 +483,29 @@ public partial class DemoDataService
 
     private sealed record ApplicantSpec(
         string Id, string DiscordName, string Name, int Age, string Employer, string Experience,
-        BewerbungStatus Status, int SubmittedDaysAgo, string? AssignedTo, (bool FromApplicant, BewerbungMessageAudience Audience, string Text)[] Messages);
+        BewerbungStatus Status, int SubmittedDaysAgo, string? AssignedTo, (bool FromApplicant, BewerbungMessageAudience Audience, string Text)[] Messages)
+    {
+        /// <summary>Drawn in list and record; without one the question mark shows.</summary>
+        public PersonLook? Look { get; init; }
+
+        /// <summary>Why a decided application was decided that way.</summary>
+        public string? DecisionNote { get; init; }
+
+        public int DecidedDaysAgo { get; init; }
+    }
+
+    private const string Bell = "demo-bewerber-bell";
+    private const string Grant = "demo-bewerber-grant";
+    private const string Winter = "demo-bewerber-winter";
 
     private static readonly ApplicantSpec[] Applicants =
     [
         new("demo-bewerber-ward", "j.ward", "Julian Ward", 29, "Los Santos Police Department",
             "Vier Jahre Streifendienst, zuletzt in der Ermittlungsgruppe Drogen.",
-            BewerbungStatus.Eingereicht, 1, null, []),
+            BewerbungStatus.Eingereicht, 1, null, [])
+        {
+            Look = new() { Hair = HairStyle.Short, Colour = HairColour.Brown, Chin = ChinShape.Strong },
+        },
         new("demo-bewerber-sato", "emi.sato", "Emi Sato", 33, "San Andreas Medical Services",
             "Rettungsdienst, Notfallsanitäterin, Erfahrung mit Lagen mit vielen Verletzten.",
             BewerbungStatus.InSicherheitspruefung, 6, Fuchs,
@@ -494,7 +513,10 @@ public partial class DemoDataService
                 (false, BewerbungMessageAudience.Bewerber, "Vielen Dank für Ihre Bewerbung. Wir führen jetzt die Sicherheitsüberprüfung durch und melden uns."),
                 (true, BewerbungMessageAudience.Bewerber, "Danke! Brauchen Sie noch Unterlagen von mir?"),
                 (false, BewerbungMessageAudience.Intern, "Referenz beim LSMD angefragt, Rückmeldung steht aus."),
-            ]),
+            ])
+        {
+            Look = new() { Hair = HairStyle.Bun, Colour = HairColour.Black, Glasses = Eyewear.Glasses },
+        },
         new("demo-bewerber-grant", "d.grant", "Desmond Grant", 41, "Department of Justice",
             "Zwölf Jahre Staatsanwaltschaft, Schwerpunkt organisierte Kriminalität.",
             BewerbungStatus.ImVorstellungsgespraech, 14, Kranich,
@@ -503,6 +525,23 @@ public partial class DemoDataService
                 (true, BewerbungMessageAudience.Bewerber, "Gern, der vorgeschlagene Termin passt mir."),
                 (false, BewerbungMessageAudience.Intern, "Sehr erfahren, passt gut zur Taskforce Kartelle. Gespräch mit Luchs zusammen führen."),
             ]),
+        new(Bell, "n.bell", "Nora Bell", 27, "Los Santos Sheriff Department",
+            "Drei Jahre Streifendienst, davor Leitstelle.",
+            BewerbungStatus.ImTest, 9, Fuchs, []),
+        new("demo-bewerber-brenner", "k.brenner", "Kai Brenner", 31, "Los Santos Customs",
+            "Sechs Jahre Zollfahndung im Hafen.",
+            BewerbungStatus.Angenommen, 40, Kranich, [])
+        {
+            DecisionNote = "Ruhiges Gespräch, sehr gutes Testergebnis. Beginnt als Trainee.",
+            DecidedDaysAgo = 21,
+        },
+        new(Winter, "r.winter", "Rosa Winter", 35, "Weazel News",
+            "Zehn Jahre Recherche für die Lokalredaktion.",
+            BewerbungStatus.Abgelehnt, 30, Kranich, [])
+        {
+            DecisionNote = "Die Referenzen ließen sich nicht bestätigen.",
+            DecidedDaysAgo = 12,
+        },
     ];
 
     /// <summary>Create applicant accounts outside the transaction.</summary>
@@ -558,11 +597,15 @@ public partial class DemoDataService
                 CoverLetter = "Ich möchte meine Erfahrung dort einbringen, wo schwere Kriminalität bekämpft wird. "
                     + "Das FIB arbeitet behördenübergreifend und gründlich, genau so will ich arbeiten.",
                 StreamConsent = true,
+                Look = PersonLook.Stored(spec.Look),
                 Status = spec.Status,
                 AssignedAgentId = spec.AssignedTo,
                 AssignedAgentName = spec.AssignedTo is null ? null : CodenameOf(spec.AssignedTo),
                 SecurityCheckPassed = spec.Status >= BewerbungStatus.ImTest ? true : null,
                 SubmittedAt = submitted,
+                DecisionNote = spec.DecisionNote,
+                DecidedByName = spec.DecisionNote is null ? null : CodenameOf(spec.AssignedTo!),
+                DecidedAt = spec.DecisionNote is null ? null : DateTime.UtcNow.AddDays(-spec.DecidedDaysAgo),
             };
             db.Bewerbungen.Add(application);
             restamps.Add(new Restamp(typeof(Bewerbung), application.Id, submitted, spec.Id));
@@ -581,10 +624,219 @@ public partial class DemoDataService
                 };
                 db.BewerbungMessages.Add(message);
                 restamps.Add(new Restamp(typeof(BewerbungMessage), message.Id,
-                    submitted.AddHours(step++ * 9), fromApplicant ? spec.Id : spec.AssignedTo ?? DemoIdentity.AgentId));
+                    submitted.AddHours(step * 9), fromApplicant ? spec.Id : spec.AssignedTo ?? DemoIdentity.AgentId));
                 added++;
+                if (fromApplicant && spec.Status == BewerbungStatus.InSicherheitspruefung)
+                {
+                    message.ModifiedAt = submitted.AddHours(step * 9).AddMinutes(3);
+                    db.MessageVersions.Add(new MessageVersion
+                    {
+                        ApplicationMessageId = message.Id, Text = "Danke! Brauchen Sie noch was?", IsHtml = true,
+                        WrittenAt = submitted.AddHours(step * 9), ReplacedAt = message.ModifiedAt.Value,
+                    });
+                    added++;
+                }
+                step++;
             }
         }
         return added;
+    }
+
+    private sealed record QuestionSpec(
+        string Prompt, TestQuestionType Type, int Points, string? Category, bool AllowMultiple, bool? YesNo,
+        (string Label, bool Correct)[] Options);
+
+    private static readonly QuestionSpec[] ApplicantQuestions =
+    [
+        new("Wer ordnet eine Durchsuchung an, wenn keine Gefahr im Verzug ist?", TestQuestionType.MultipleChoice, 2, "Recht", false, null,
+            [("Eine Richterin oder ein Richter", true), ("Die Teamleitung", false), ("Die Pressestelle", false)]),
+        new("Was gehört in die erste Meldung über Funk?", TestQuestionType.MultipleChoice, 2, "Funk", true, null,
+            [("Ort", true), ("Anzahl der Beteiligten", true), ("Die eigene Meinung dazu", false)]),
+        new("Darf eine Quelle mit zugesagter Anonymität namentlich in den Bericht?", TestQuestionType.YesNo, 1, "Quellen", false, false, []),
+        new("Beschreibe, wie du eine Geisellage meldest.", TestQuestionType.FreeText, 4, "Funk", false, null, []),
+        new("Wie gehst du mit einem Zeugen um, der Angst hat?", TestQuestionType.FreeText, 4, "Quellen", false, null, []),
+    ];
+
+    private static readonly QuestionSpec[] RadioQuestions =
+    [
+        new("Bestätigst du jeden Funkspruch der Leitung?", TestQuestionType.YesNo, 1, "Funk", false, true, []),
+        new("Nennst du auf offenem Kanal Klarnamen?", TestQuestionType.YesNo, 1, "Funk", false, false, []),
+    ];
+
+    /// <summary>Tests, two attempts, interview ratings and a ban; each only when missing.</summary>
+    private static async Task<int> SeedRecruitingAsync(AppDbContext db, CancellationToken ct)
+    {
+        var added = 0;
+        var (entry, entryAdded) = await EnsureTestAsync(db, "Eignungstest Agent", "Grundlagen für den Dienst.", 70, 60, 1,
+            ApplicantQuestions, ct);
+        var (_, radioAdded) = await EnsureTestAsync(db, "Funkdisziplin", "Kurz und knapp.", 80, 15, 2, RadioQuestions, ct);
+        added += entryAdded + radioAdded;
+
+        var applications = await db.Bewerbungen
+            .Where(b => b.ApplicantUserId == Bell || b.ApplicantUserId == Grant || b.ApplicantUserId == Winter)
+            .ToDictionaryAsync(b => b.ApplicantUserId, ct);
+
+        if (applications.TryGetValue(Bell, out var open))
+        {
+            added += await EnsureAttemptAsync(db, open, entry, completedDaysAgo: 1, gradedDaysAgo: null,
+                [
+                    "Ich melde Ort, Zahl der Geiseln und der Täter und die Waffen, danach halte ich den Kanal frei, bis die Leitung antwortet.",
+                    "Ich suche einen ruhigen Ort, verspreche nichts, was ich nicht halten kann, und erkläre, was mit der Aussage passiert.",
+                ], ct);
+        }
+        if (applications.TryGetValue(Grant, out var graded))
+        {
+            added += await EnsureAttemptAsync(db, graded, entry, completedDaysAgo: 6, gradedDaysAgo: 5,
+                [
+                    "Ort, Lage, Zahl der Beteiligten und was ich brauche. Dann Funkdisziplin.",
+                    "Erst zuhören, dann erklären, welche Schutzmöglichkeiten es wirklich gibt.",
+                ], ct);
+            added += await EnsureRatingAsync(db, graded.Id, Kranich, [8, 9, 7, 9, 6], ct);
+            added += await EnsureRatingAsync(db, graded.Id, Luchs, [7, 8, 8, 9, 7], ct);
+        }
+        if (applications.TryGetValue(Winter, out var rejected)
+            && !await db.Bewerbungssperren.IgnoreQueryFilters().AnyAsync(s => s.AgentId == Winter, ct))
+        {
+            db.Bewerbungssperren.Add(new Bewerbungssperre
+            {
+                AgentId = Winter,
+                DiscordId = Winter,
+                ApplicantName = rejected.Name,
+                BewerbungId = rejected.Id,
+                BannedUntil = DateTime.UtcNow.AddDays(12),
+                Reason = rejected.DecisionNote,
+                CreatedByName = CodenameOf(Kranich),
+            });
+            added++;
+        }
+        return added;
+    }
+
+    private static async Task<(BewerbungTest Test, int Added)> EnsureTestAsync(AppDbContext db, string title, string description,
+        int passPercent, int minutes, int sorting, QuestionSpec[] questions, CancellationToken ct)
+    {
+        if (await db.BewerbungTests.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Title == title, ct) is { } known)
+        {
+            return (known, 0);
+        }
+        var test = new BewerbungTest
+        {
+            Title = title,
+            Description = description,
+            PassPercent = passPercent,
+            TimeLimitMinutes = minutes,
+            Sorting = sorting,
+        };
+        db.BewerbungTests.Add(test);
+        var added = 1;
+        for (var i = 0; i < questions.Length; i++)
+        {
+            var spec = questions[i];
+            var question = new BewerbungTestQuestion
+            {
+                TestId = test.Id,
+                Type = spec.Type,
+                Prompt = spec.Prompt,
+                Sorting = i + 1,
+                Points = spec.Points,
+                Category = spec.Category,
+                AllowMultiple = spec.AllowMultiple,
+                CorrectYesNo = spec.YesNo,
+            };
+            db.BewerbungTestQuestions.Add(question);
+            added++;
+            for (var o = 0; o < spec.Options.Length; o++)
+            {
+                db.BewerbungTestOptions.Add(new BewerbungTestOption
+                {
+                    QuestionId = question.Id,
+                    Label = spec.Options[o].Label,
+                    IsCorrect = spec.Options[o].Correct,
+                    Sorting = o + 1,
+                });
+                added++;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return (test, added);
+    }
+
+    private static async Task<int> EnsureAttemptAsync(AppDbContext db, Bewerbung application, BewerbungTest test, int completedDaysAgo,
+        int? gradedDaysAgo, string[] written, CancellationToken ct)
+    {
+        if (await db.BewerbungTestAssignments.IgnoreQueryFilters()
+                .AnyAsync(a => a.BewerbungId == application.Id && a.TestId == test.Id, ct))
+        {
+            return 0;
+        }
+        var completed = DateTime.UtcNow.AddDays(-completedDaysAgo);
+        var graded = gradedDaysAgo is not null;
+        var assignment = new BewerbungTestAssignment
+        {
+            BewerbungId = application.Id,
+            TestId = test.Id,
+            AssignedByName = CodenameOf(Fuchs),
+            StartedAt = completed.AddMinutes(-38),
+            DeadlineAt = completed.AddMinutes(22),
+            TimeLimitMinutes = test.TimeLimitMinutes,
+            CompletedAt = completed,
+            GradedAt = gradedDaysAgo is { } days ? DateTime.UtcNow.AddDays(-days) : null,
+            GradedByName = graded ? CodenameOf(Kranich) : null,
+            FinalPoints = graded ? 12 : null,
+            FinalMaxPoints = graded ? 13 : null,
+            FinalPassPercent = graded ? test.PassPercent : null,
+        };
+        db.BewerbungTestAssignments.Add(assignment);
+        var added = 1;
+
+        var questions = await db.BewerbungTestQuestions.Where(q => q.TestId == test.Id).OrderBy(q => q.Sorting).ToListAsync(ct);
+        var questionIds = questions.Select(q => q.Id).ToList();
+        var options = await db.BewerbungTestOptions.Where(o => questionIds.Contains(o.QuestionId)).OrderBy(o => o.Sorting).ToListAsync(ct);
+        var free = 0;
+        int[] points = [4, 3];
+        foreach (var question in questions)
+        {
+            var answer = new BewerbungTestAnswer { AssignmentId = assignment.Id, QuestionId = question.Id };
+            switch (question.Type)
+            {
+                case TestQuestionType.MultipleChoice:
+                    var own = options.Where(o => o.QuestionId == question.Id).ToList();
+                    var ticked = !graded && !question.AllowMultiple
+                        ? own.Where(o => !o.IsCorrect).Take(1).ToList()
+                        : own.Where(o => o.IsCorrect).ToList();
+                    answer.SelectedOptionId = ticked.Count == 1 ? ticked[0].Id : null;
+                    answer.SelectedOptionIds = TestGrading.JoinOptionIds(ticked.Select(o => o.Id).ToList());
+                    break;
+                case TestQuestionType.YesNo:
+                    answer.FreeTextAnswer = question.CorrectYesNo == true ? "Ja" : "Nein";
+                    break;
+                default:
+                    answer.FreeTextAnswer = free < written.Length ? written[free] : null;
+                    answer.ManualPoints = graded && free < points.Length ? points[free] : null;
+                    free++;
+                    break;
+            }
+            db.BewerbungTestAnswers.Add(answer);
+            added++;
+        }
+        return added;
+    }
+
+    private static async Task<int> EnsureRatingAsync(AppDbContext db, string applicationId, string raterId, int[] values,
+        CancellationToken ct)
+    {
+        if (await db.Bewertungsboegen.AnyAsync(s => s.BewerbungId == applicationId && s.RaterId == raterId, ct))
+        {
+            return 0;
+        }
+        var scores = RatingRules.Defaults.Select((c, i) => (c.Id, Value: values[i])).ToDictionary(x => x.Id, x => x.Value);
+        db.Bewertungsboegen.Add(new Bewertungsbogen
+        {
+            BewerbungId = applicationId,
+            RaterId = raterId,
+            RaterName = CodenameOf(raterId),
+            ScoresJson = JsonSerializer.Serialize(scores),
+        });
+        return 1;
     }
 }

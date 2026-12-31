@@ -1,0 +1,144 @@
+@inject IObservationService ObservationService
+@inject IPartnerShareService PartnerShareService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("auge")">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch keine Überwachung." OnPick="OpenAsync" Tools="@(_mayWrite || _canShareChildren ? Tools : null)" />
+    }
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="NewAsync">Überwachung eintragen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string PersonId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Reloads the record; a sighting may move "Zuletzt".</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private bool _canShareChildren;
+    private List<ObservationDisplay> _rows = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        if (User.IsLeadership())
+        {
+            _canShareChildren = (await PartnerShareService.GetForRecordAsync(nameof(Person), PersonId))
+                .Any(s => s.Released && !s.IncludesChildren);
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _rows = await ObservationService.GetForPersonAsync(PersonId, ViewerScope.From(User));
+        _entries = PersonEntries.Observations(_rows)
+            .Select((e, i) => e with { Sub = About(_rows[i]), More = Text(_rows[i]), Agents = NamedAgent.Of(_rows[i].Obs.ObservingAgentId, _rows[i].AgentCodename) })
+            .ToList();
+        _load = false;
+    }
+
+    private static string About(ObservationDisplay display)
+    {
+        var obs = display.Obs;
+        var until = obs.End is { } end ? $"bis {PersonEntries.Moment(end, KnownTime.Of(end, obs.EndHasTime))}" : null;
+        return string.Join(", ", new[] { until, display.AgentCodename, display.OrgRoute is null ? null : display.OrgName }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
+    }
+
+    private static string? Text(ObservationDisplay display)
+    {
+        var sighting = PersonEntries.Plain(display.Obs.Sighting);
+        var result = PersonEntries.Plain(display.Obs.Result);
+        return result is null ? sighting : sighting is null ? $"Ergebnis: {result}" : $"{sighting} Ergebnis: {result}";
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var obs = _rows[index].Obs;
+        <MoreMenu Down="true">
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Observation)" ChildId="@obs.Id" />
+            @if (_mayWrite)
+            {
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(obs.Id)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task OpenAsync(EntryView entry)
+    {
+        // match by reference
+        var at = _entries.FindIndex(e => ReferenceEquals(e, entry));
+        if (at < 0 || at >= _rows.Count)
+        {
+            return;
+        }
+        if (await ObservationDetailDialog.ShowAsync(DialogService, _rows[at], User, showToRecord: false, mayEdit: _mayWrite))
+        {
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task NewAsync()
+    {
+        var input = await ObservationDialog.ShowAsync(DialogService, ViewerScope.From(User), User.GetAgentId(), PersonId);
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await ObservationService.CreateAsync(PersonId, input, User);
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), ObservationDialog.NewDraftScope(PersonId));
+            Snackbar.Add("Observation gespeichert.", Severity.Success);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Observation löschen?", "Der Eintrag wird in den Papierkorb verschoben."))
+        {
+            return;
+        }
+        try
+        {
+            await ObservationService.DeleteAsync(id, User);
+            Snackbar.Add("Observation gelöscht.", Severity.Success);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

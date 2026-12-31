@@ -24,6 +24,11 @@ public class DrugRoute : IAuditable, ISoftDelete, IClassifiableRecord, IArchivab
     [Column("Substanz")]
     public string? Substance { get; set; }
 
+    /// <summary>Exactly one category, or none yet.</summary>
+    [Column("KategorieId")]
+    public string? CategoryId { get; set; }
+    public DrugRouteCategory? Category { get; set; }
+
     [Column("Beschreibung")]
     public string? Description { get; set; }
 

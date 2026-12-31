@@ -6,15 +6,11 @@
 <div @ref="_wrapper" style="display:contents">@ChildContent</div>
 @if (_found is { } zeit)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-1">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-            <MudText Typo="Typo.body2">
-                Nicht gespeicherter Entwurf vom @DateTimeOffset.FromUnixTimeMilliseconds(zeit).ToLocalTime().ToString("g") gefunden.
-            </MudText>
-            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" OnClick="RestoreAsync">Wiederherstellen</MudButton>
-            <MudButton Size="Size.Small" Color="Color.Default" OnClick="DiscardAsync">Verwerfen</MudButton>
-        </MudStack>
-    </MudAlert>
+    <p class="entwurf" role="status">
+        <span>@($"Nicht gespeicherter Entwurf vom {DateTimeOffset.FromUnixTimeMilliseconds(zeit).ToLocalTime():g} gefunden.")</span>
+        <button type="button" class="leise" @onclick="RestoreAsync">Wiederherstellen</button>
+        <button type="button" class="leise" @onclick="DiscardAsync">Verwerfen</button>
+    </p>
 }
 
 @code {
@@ -38,7 +34,8 @@
     private bool _mayKeep;
     private string? _attachedKey;
     private (string Key, string Text)? _pendingBaseline;
-    // DraftKey per browser handle, and the keys a draft was really written under
+    private IReadOnlyList<string[]> _references = [];
+    // handle to key
     private readonly Dictionary<int, string> _handleKeys = new();
     private readonly HashSet<string> _writtenKeys = new();
 
@@ -129,7 +126,11 @@
         {
             _handleKeys[_handle] = draftKey;
         }
-        // only a baseline meant for this key: one queued for a key that never attached belongs to another field
+        if (_handle != 0 && _references.Count > 0)
+        {
+            await _module.InvokeVoidAsync("feldVerweise", _handle, _references);
+        }
+        // other field's baseline
         if (!_disposed && _pendingBaseline is { } pending && pending.Key == key && _handle != 0)
         {
             await _module.InvokeVoidAsync("feldBasis", _handle, pending.Text);
@@ -170,9 +171,10 @@
         }
         try
         {
+            var references = await _module.InvokeAsync<string[][]?>("feldEntwurfVerweise", _handle);
             if (await _module.InvokeAsync<string?>("feldEntwurf", _handle) is { } text)
             {
-                await OnRestore.InvokeAsync(text);
+                await OnRestore.InvokeAsync(MentionFieldText.Restore(text, references));
             }
         }
         catch (JSDisconnectedException)
@@ -189,6 +191,47 @@
     {
         _found = null;
         await CallAsync("feldVerwerfen");
+    }
+
+    /// <summary>Which shown name stands for which token, so a restored draft links again.</summary>
+    public async Task NoteReferencesAsync(IReadOnlyList<string[]> references)
+    {
+        if (references.Count == 0 && _references.Count == 0)
+        {
+            return;
+        }
+        _references = references;
+        await PassAsync("feldVerweise", references);
+    }
+
+    /// <summary>Names arrived for what stood open: the same text, only shown differently.</summary>
+    public Task NoteNamesAsync(string shown)
+    {
+        if (_pendingBaseline is { } waiting)
+        {
+            _pendingBaseline = (waiting.Key, shown);
+        }
+        return PassAsync("feldUmbenannt", shown);
+    }
+
+    private async Task PassAsync(string function, object value)
+    {
+        if (_module is null || _handle == 0)
+        {
+            return;
+        }
+        try
+        {
+            await _module.InvokeVoidAsync(function, _handle, value);
+        }
+        catch (JSDisconnectedException)
+        {
+            /* ignore */
+        }
+        catch (Exception)
+        {
+            /* best effort */
+        }
     }
 
     /// <summary>A change made from .NET fires no input event in the browser; this saves it all the same.</summary>

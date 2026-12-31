@@ -1,18 +1,43 @@
 @page "/papierkorb"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
+@using NOOSE_Website.Components.LeadDesk.Nr
+@using NOOSE_Website.Models.LeadDesk
 @inject ITrashService TrashService
 
 <PageTitle>Papierkorb · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Delete"
-            Title="Papierkorb"
-            Subtitle="Gelöschte Akten aller Typen an einer Stelle — wiederherstellbar durch die Führung." />
+@if (_stock is not { } stock)
+{
+    <ListLoading />
+}
+else
+{
+    var kind = TrashRows.Kind(TrashService.Kinds, Tab);
+    <TrashList @key="@(kind?.Key ?? string.Empty)" Current="kind" Items="stock.Items" Failed="@(kind is not null && stock.Failed.Contains(kind.Key))"
+               AllKinds="@(Kinds == TrashRows.AllKinds)" User="_user" Version="@_round.ToString()" Restored="LoadAsync" />
+}
 
-<RecordSectionRail>
-    @foreach (var kind in TrashService.Kinds)
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    /// <summary>"alle" also lists the empty kinds.</summary>
+    [SupplyParameterFromQuery(Name = "arten")] public string? Kinds { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private TrashStock? _stock;
+    private int _round;
+
+    protected override async Task OnInitializedAsync()
     {
-        <RecordSection Slug="@kind.Key" Label="@kind.Label" Icon="@kind.Icon">
-            <TrashPanel Kind="@kind.Key" />
-        </RecordSection>
+        _user = (await AuthStateTask).User;
+        await LoadAsync();
     }
-</RecordSectionRail>
+
+    private async Task LoadAsync()
+    {
+        _stock = await TrashService.GetAllAsync(_user);
+        _round++;
+    }
+}

@@ -23,7 +23,7 @@ public sealed class ReadCalendarTool(ICalendarService calendar) : INooseiTool
 
     public string Description =>
         "Liefert die anstehenden Termine, Besprechungen, Operationen, Observationen, fälligen Aufgaben und "
-        + "Wiedervorlagen, Personen-Doks, Fraktions-Aktivitäten und Abmeldungen ab heute. Nutze es für Fragen "
+        + "Reminder, Personen-Doks, Fraktions-Aktivitäten und Abmeldungen ab heute. Nutze es für Fragen "
         + "wie „was steht diese Woche an?\", „wann ist die nächste Besprechung?\" oder „wer ist nächste Woche "
         + "abgemeldet?\". Vergangenes findest du mit letzte_aenderungen.";
 

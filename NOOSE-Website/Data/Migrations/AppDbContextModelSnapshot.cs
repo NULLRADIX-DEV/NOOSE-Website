@@ -295,6 +295,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(128)")
                         .HasColumnName("TaeterTyp");
 
+                    b.Property<bool?>("ReleaseHasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("FreilassungMitUhrzeit");
+
                     b.Property<DateTime?>("ReleasedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("FreigelassenAm");
@@ -2777,9 +2781,17 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("EskaliertAm");
 
+                    b.Property<bool>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
+
+                    b.Property<int>("Lead")
+                        .HasColumnType("int")
+                        .HasColumnName("VorlaufMinuten");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
@@ -3169,6 +3181,67 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("TargetType", "TargetId");
 
                     b.ToTable("Verknuepfungen");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.MessageVersion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AdministrationMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("AdminChatId");
+
+                    b.Property<string>("ApplicationMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("BewerbungNachrichtId");
+
+                    b.Property<string>("CommentId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("KommentarId");
+
+                    b.Property<string>("FeedbackId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("IsHtml")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstHtml");
+
+                    b.Property<DateTime>("ReplacedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErsetztAm");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("TicketMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("TicketNachrichtId");
+
+                    b.Property<string>("TipMessageId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("HinweisNachrichtId");
+
+                    b.Property<DateTime>("WrittenAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VerfasstAm");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministrationMessageId");
+
+                    b.HasIndex("ApplicationMessageId");
+
+                    b.HasIndex("CommentId");
+
+                    b.HasIndex("FeedbackId");
+
+                    b.HasIndex("TicketMessageId");
+
+                    b.HasIndex("TipMessageId");
+
+                    b.ToTable("NachrichtFassungen");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.PartnerAgencyProfile", b =>
@@ -4684,6 +4757,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(32)")
                         .HasColumnName("Aktenzeichen");
 
+                    b.Property<string>("CategoryId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("KategorieId");
+
                     b.Property<int>("Classification")
                         .HasColumnType("int")
                         .HasColumnName("Einstufung");
@@ -4770,6 +4847,8 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("CaseNumber")
                         .IsUnique();
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("Designation");
 
                     b.HasIndex("FactionId");
@@ -4779,6 +4858,41 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("LegacyClassified");
 
                     b.ToTable("Drogenrouten");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.DrugRoutes.DrugRouteCategory", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<int>("Sorting")
+                        .HasColumnType("int")
+                        .HasColumnName("Reihenfolge");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RoutenKategorien");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.DrugRoutes.DrugRoutePerson", b =>
@@ -7300,6 +7414,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
 
+                    b.Property<bool?>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
+
                     b.Property<string>("InformantId")
                         .IsRequired()
                         .HasColumnType("varchar(255)");
@@ -7526,6 +7644,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(2000)")
                         .HasColumnName("Beschreibung");
 
+                    b.Property<bool?>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
+
                     b.Property<string>("InvestigationId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -7672,6 +7794,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("DeletedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
+
+                    b.Property<bool?>("HasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("MitUhrzeit");
 
                     b.Property<DateTime?>("HeldAt")
                         .HasColumnType("datetime(6)")
@@ -10518,6 +10644,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Ende");
 
+                    b.Property<bool?>("EndHasTime")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("EndeMitUhrzeit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
@@ -10672,6 +10802,11 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<int>("LifeStatus")
                         .HasColumnType("int")
                         .HasColumnName("Lebensstatus");
+
+                    b.Property<string>("Look")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)")
+                        .HasColumnName("Aussehen");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
@@ -10954,6 +11089,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("PersonId")
                         .IsRequired()
                         .HasColumnType("varchar(255)");
+
+                    b.Property<string>("PhotoMarks")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Markierungen");
 
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint")
@@ -12718,6 +12857,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(64)")
                         .HasColumnName("HinweisId");
 
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstAutomatisch");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
@@ -13922,6 +14065,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
 
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstAutomatisch");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
@@ -14249,11 +14396,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Geburtsdatum");
 
+                    b.Property<DateTime?>("CaseClosedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VorgangGeschlossenAm");
+
                     b.Property<string>("CaseNumber")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)")
                         .HasColumnName("Aktenzeichen");
+
+                    b.Property<int?>("CaseStatusBefore")
+                        .HasColumnType("int")
+                        .HasColumnName("VorgangStatusVorher");
 
                     b.Property<string>("CoverLetter")
                         .HasColumnType("longtext")
@@ -14297,6 +14452,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
+                    b.Property<bool>("IsInternal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstIntern");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int")
                         .HasColumnName("Art");
@@ -14311,6 +14470,11 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(64)")
                         .HasColumnName("PersonId");
 
+                    b.Property<string>("Look")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)")
+                        .HasColumnName("Aussehen");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("GeaendertAm");
@@ -14323,6 +14487,15 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
+
+                    b.Property<string>("PostingId")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("StelleId");
+
+                    b.Property<string>("PostingTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("StelleTitel");
 
                     b.Property<string>("PriorExperience")
                         .HasColumnType("longtext")
@@ -14361,6 +14534,8 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("LinkedCaseId");
 
                     b.HasIndex("LinkedPersonId");
+
+                    b.HasIndex("PostingId");
 
                     b.HasIndex("Status");
 
@@ -14406,6 +14581,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("DeletedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeloeschtVonId");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstAutomatisch");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
@@ -15041,6 +15220,111 @@ namespace NOOSE_Website.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Bewertungsboegen");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.JobPosting", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int")
+                        .HasColumnName("Zielgruppe");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("Deadline")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("Frist");
+
+                    b.Property<string>("Duration")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Dauer");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("Art");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Standort");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<string>("Offer")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Angebot");
+
+                    b.Property<string>("Pay")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Verguetung");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VeroeffentlichtAm");
+
+                    b.Property<string>("RequirementsJson")
+                        .HasColumnType("longtext")
+                        .HasColumnName("AnforderungenJson");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("Kurzname");
+
+                    b.Property<int>("Sorting")
+                        .HasColumnType("int")
+                        .HasColumnName("Reihenfolge");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Steps")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Auswahlschritte");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("Kurztext");
+
+                    b.Property<string>("Tasks")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Aufgaben");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("Titel");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("Einheit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Stellenausschreibungen");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Regulation.RegulationAcknowledgment", b =>
@@ -15724,6 +16008,36 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("TaskforceId", "CreatedAt");
 
                     b.ToTable("TaskforceNachrichten");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforceMessageVersion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("NachrichtId");
+
+                    b.Property<DateTime>("ReplacedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErsetztAm");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.Property<DateTime>("WrittenAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("VerfasstAm");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId", "ReplacedAt");
+
+                    b.ToTable("TaskforceNachrichtFassungen");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforcePartnerAgency", b =>
@@ -16450,6 +16764,39 @@ namespace NOOSE_Website.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.MessageVersion", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Administration.AdministrationMessage", null)
+                        .WithMany()
+                        .HasForeignKey("AdministrationMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.BewerbungMessage", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Common.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Feedback.Feedback", null)
+                        .WithMany()
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Public.TicketNachricht", null)
+                        .WithMany()
+                        .HasForeignKey("TicketMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Public.HinweisNachricht", null)
+                        .WithMany()
+                        .HasForeignKey("TipMessageId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.PartnerUnitReleaseRule", b =>
                 {
                     b.HasOne("NOOSE_Website.Data.Entities.Common.PartnerUnit", null)
@@ -16530,10 +16877,17 @@ namespace NOOSE_Website.Data.Migrations
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.DrugRoutes.DrugRoute", b =>
                 {
+                    b.HasOne("NOOSE_Website.Data.Entities.DrugRoutes.DrugRouteCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NOOSE_Website.Data.Entities.Factions.Faction", "Faction")
                         .WithMany()
                         .HasForeignKey("FactionId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
 
                     b.Navigation("Faction");
                 });
@@ -18076,6 +18430,11 @@ namespace NOOSE_Website.Data.Migrations
                         .WithMany()
                         .HasForeignKey("LinkedPersonId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.JobPosting", null)
+                        .WithMany()
+                        .HasForeignKey("PostingId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.BewerbungMessage", b =>
@@ -18254,6 +18613,17 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Taskforce");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforceMessageVersion", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Taskforces.TaskforceMessage", "Message")
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Taskforces.TaskforcePartnerAgency", b =>

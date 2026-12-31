@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Investigations;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -301,5 +302,5 @@ public static class InvestigationReferences
     private static string Squash(string value) => string.Join(' ', value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     private static string ClipLabel(string value, int max)
-        => value.Length <= max ? value : string.Concat(value.AsSpan(0, max).TrimEnd(), "…");
+        => PageText.Cut(value, max);
 }

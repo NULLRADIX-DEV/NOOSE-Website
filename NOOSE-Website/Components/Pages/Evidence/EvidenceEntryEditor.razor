@@ -13,92 +13,78 @@
 @inject IDialogService DialogService
 @inject IJSRuntime JS
 @inject ILogger<EvidenceEntryEditor> Logger
+@using System.Globalization
+@using NOOSE_Website.Models.Organisations
 
 <PageTitle>@(IsEdit ? "Eintrag bearbeiten" : "Neuer Eintrag") · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.ReceiptLong"
-            Title="@(IsEdit ? "Eintrag bearbeiten" : "Neuer Eintrag")"
-            Subtitle="Ein- oder Auslagerung mit Gegenständen, Besitzer und Bearbeiter."
-            BackHref="@ReturnHref" />
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (IsEdit && !_isLeadership)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Einträge nachträglich ändern darf nur die Führung. Neue Einlagerungen kannst du jederzeit erfassen.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Einträge nachträglich ändern darf nur die Führung. Neue Einlagerungen kannst du jederzeit erfassen.</p>
+    </section>
 }
 else if (_draftError is not null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">@_draftError</MudAlert>
-    <MudButton Href="@ReturnHref" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Zur Asservatenkammer</MudButton>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@_draftError</p>
+        <p class="weiter"><a href="@ReturnHref">Zur Asservatenkammer</a></p>
+    </section>
 }
 else
 {
-    <MudPaper Class="pa-4" Elevation="1">
-        <MudForm @ref="_form">
-            <MudStack Spacing="4">
-                @if (_input.Source is { } source)
+    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : "Neuer Eintrag")"
+                 Heading="@Heading" Scene="Way">
+        @if (_input.Source is { } source)
+        {
+            <p class="lead muted">
+                Aus Beweismittelprotokoll #@(source.Number) der Operation @CaseNumberText.Of(source.OperationCaseNumber). Gegenstände und Mengen kannst du noch anpassen.
+                @if (source.Restricted)
                 {
-                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                        Aus Beweismittelprotokoll #@(source.Number) der Operation @(source.OperationCaseNumber). Items und Mengen kannst du noch anpassen.
-                        @if (source.Restricted)
-                        {
-                            <text>Die Operation und ein Halter ohne Personenakte stehen nicht im Eintrag, weil jeder die Asservatenkammer lesen kann.</text>
-                        }
-                    </MudAlert>
+                    <text>Die Operation und ein Halter ohne Personenakte stehen nicht im Eintrag, weil jeder die Asservatenkammer lesen kann.</text>
                 }
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">Art</MudText>
-                    @if (_mayWithdraw && _input.Source is null)
-                    {
-                        <MudRadioGroup T="EvidenceEntryType" @bind-Value="_input.Type">
-                            @foreach (var t in EvidenceEntryTypeDisplay.All)
-                            {
-                                <MudRadio T="EvidenceEntryType" Value="@t" Color="Color.Primary" Dense="true">
-                                    @EvidenceEntryTypeDisplay.Name(t)
-                                </MudRadio>
-                            }
-                        </MudRadioGroup>
-                    }
-                    else
-                    {
-                        @* withdrawal needs Senior Special Agent; the server enforces the same *@
-                        <MudChip T="string" Size="Size.Small" Color="@EvidenceEntryTypeDisplay.ChipColor(EvidenceEntryType.Deposit)"
-                                 Icon="@EvidenceEntryTypeDisplay.Icon(EvidenceEntryType.Deposit)">
-                            @EvidenceEntryTypeDisplay.Name(EvidenceEntryType.Deposit)
-                        </MudChip>
-                        @if (!_mayWithdraw)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                                Herausnahmen bucht erst ein Senior Special Agent.
-                            </MudText>
-                        }
-                    }
-                </div>
+            </p>
+        }
+        <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="PickStep" />
 
-                <MudDivider />
-                <MudText Typo="Typo.subtitle2">Besitzer</MudText>
-                <MudRadioGroup T="string" Value="_ownerKind" ValueChanged="OwnerKindChanged">
-                    <MudRadio T="string" Value="@Noose" Color="Color.Primary" Dense="true">FIB</MudRadio>
-                    <MudRadio T="string" Value="@nameof(Agent)" Color="Color.Primary" Dense="true">Agent</MudRadio>
-                    <MudRadio T="string" Value="@nameof(Person)" Color="Color.Primary" Dense="true">Personenakte</MudRadio>
-                </MudRadioGroup>
+        @* keeps scan alive *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0" Scene="Way">
+                @if (_mayWithdraw && _input.Source is null)
+                {
+                    <ChoiceChips Label="Richtung" Choices="Directions" Value="@_input.Type.ToString()" ValueChanged="PickType" />
+                }
+                else
+                {
+                    <p>Richtung: Einlagerung</p>
+                    @if (!_mayWithdraw)
+                    {
+                        <p class="muted">Herausnahmen bucht erst ein Senior Special Agent.</p>
+                    }
+                }
+            </FieldRow>
+            <FieldRow Index="1" Scene="Way">
+                <ChoiceChips Label="@(_input.Type == EvidenceEntryType.Withdrawal ? "An wen" : "Von wem")" Choices="Owners" Value="@_ownerKind"
+                             ValueChanged="OwnerKindChanged" />
                 @if (_ownerKind == nameof(Person))
                 {
-                    <MudRadioGroup T="bool" @bind-Value="_ownerNew">
-                        <MudRadio T="bool" Value="false" Color="Color.Primary" Dense="true">Bestehende Akte</MudRadio>
-                        <MudRadio T="bool" Value="true" Color="Color.Primary" Dense="true">Neue Akte anlegen</MudRadio>
-                    </MudRadioGroup>
+                    <ChoiceChips Label="Akte" Choices="Files" Value="@(_ownerNew ? "neu" : "alt")" ValueChanged="PickFile" />
                 }
                 @if (_ownerKind == nameof(Person) && _ownerNew)
                 {
-                    <MudTextField @bind-Value="_newOwnerName" Label="Name der neuen Person" Variant="Variant.Outlined"
-                                  Immediate="true" MaxLength="200" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonAddAlt1"
-                                  HelperText="Beim Speichern wird eine neue Personenakte angelegt (Aktenzeichen wird vergeben)." />
+                    <label class="zeig" for="e-neu">Name der neuen Person</label>
+                    <input class="feld" id="e-neu" autocomplete="off" maxlength="200" @bind="_newOwnerName" @bind:event="oninput" />
+                    <p class="muted">Beim Speichern wird eine neue Personenakte angelegt.</p>
                 }
                 else if (_ownerKind != Noose)
                 {
@@ -107,137 +93,121 @@ else
                                      Variant="Variant.Outlined" Clearable="true" CoerceText="true" CoerceValue="false"
                                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
                         <ItemTemplate Context="o">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudText Typo="Typo.body2">@o.Name</MudText>
-                                @if (!string.IsNullOrWhiteSpace(o.CaseNumber))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@o.CaseNumber</MudText>
-                                }
-                            </MudStack>
+                            <span>@o.Name @o.CaseNumber</span>
                         </ItemTemplate>
                     </MudAutocomplete>
                 }
+            </FieldRow>
+        </div>
 
-                <MudDivider />
-                <MudText Typo="Typo.subtitle2">Gegenstände</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Unbekannte Bezeichnungen werden beim Speichern automatisch als neues Item angelegt.
-                </MudText>
-                <InventoryScanPanel @ref="_scan" HasItems="@(_input.Lines.Any(l => !InventoryScanRules.IsBlank(l)))" Disabled="_saving" OnApply="ApplyScan" />
-                @if (IsEdit && _input.Lines.Count > LargeEntry)
-                {
-                    @* clearings produce entries far larger than this form is comfortable with *@
-                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
-                        Dieser Eintrag hat @_input.Lines.Count Positionen — vermutlich eine Räumung.
-                        Zum Rückgängigmachen den Eintrag löschen statt ihn hier zu bearbeiten.
-                    </MudAlert>
-                }
-                @foreach (var line in _input.Lines)
-                {
-                    <MudStack @key="line" Spacing="4" data-einfuegen-zone="1">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => InventoryScanRules.Rename(line, v))" SearchFunc="@SearchItemNames"
-                                             Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
-                                             CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
-                                             MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
-                            <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Label="Menge" Variant="Variant.Outlined"
-                                             Margin="Margin.Dense" Style="max-width:120px" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => RemoveLine(line))" aria-label="Position entfernen" />
-                        </MudStack>
-                        @if (Overdraw(line))
+        <div hidden="@(_step != 2)">
+            <InventoryScanPanel @ref="_scan" HasItems="@(_input.Lines.Any(l => !InventoryScanRules.IsBlank(l)))" Disabled="_saving" OnApply="ApplyScan" />
+            @if (IsEdit && _input.Lines.Count > LargeEntry)
+            {
+                <p class="lead">
+                    Dieser Eintrag hat @_input.Lines.Count Positionen, vermutlich eine Räumung.
+                    Zum Rückgängigmachen den Eintrag löschen statt ihn hier zu bearbeiten.
+                </p>
+            }
+            <h2 class="klein">Gegenstände</h2>
+            @foreach (var line in _input.Lines)
+            {
+                <div class="reihe" @key="line" data-einfuegen-zone="1">
+                    <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => InventoryScanRules.Rename(line, v))" SearchFunc="@SearchItemNames"
+                                     Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
+                                     CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
+                                     MinCharacters="0" Immediate="true" MaxLength="200" />
+                    <NumberInput Class="menge" Label="Menge" Min="1" @bind-Value="line.Quantity" Immediate="true" />
+                    <button class="leise" type="button" aria-label="Position entfernen" @onclick="() => RemoveLine(line)">Entfernen</button>
+                    @if (Overdraw(line))
+                    {
+                        <p role="alert">Von „@line.ItemName“ sind nur @OnHandFor(line.ItemName) da, du nimmst @line.Quantity heraus.</p>
+                    }
+                    @* ItemId beats name *@
+                    @if (string.IsNullOrWhiteSpace(line.ItemId) && IsNewItem(line))
+                    {
+                        <p class="muted">Neu im Katalog. Kategorie und Bild sind freiwillig.</p>
+                        <MudAutocomplete T="string" Value="@line.NewItemCategory"
+                                         ValueChanged="@(v => line.NewItemCategory = v)"
+                                         SearchFunc="@CategorySearch" Variant="Variant.Outlined" Dense="true"
+                                         Margin="Margin.Dense" CoerceText="false" CoerceValue="true"
+                                         ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true"
+                                         MaxItems="20" Clearable="true" MaxLength="300" Placeholder="Kategorie" />
+                        @if (_lineImages.TryGetValue(line, out var f))
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Warning">
-                                Bestand von „@line.ItemName" ist @OnHandFor(line.ItemName) — Herausnahme von @line.Quantity übersteigt den Bestand.
-                            </MudText>
+                            <span>@f.Name</span>
+                            <button class="leise" type="button" @onclick="() => _lineImages.Remove(line)">Doch nicht</button>
                         }
-                        @* a line that still points at an item is never a new one, even if its name no longer resolves *@
-                        @if (string.IsNullOrWhiteSpace(line.ItemId) && IsNewItem(line))
+                        else
                         {
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="ml-2" Wrap="Wrap.Wrap">
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Neues Item „@line.ItemName.Trim()" — Kategorie (optional):</MudText>
-                                <MudAutocomplete T="string" Value="@line.NewItemCategory"
-                                                 ValueChanged="@(v => line.NewItemCategory = v)"
-                                                 SearchFunc="@CategorySearch" Variant="Variant.Outlined" Dense="true"
-                                                 Margin="Margin.Dense" CoerceText="false" CoerceValue="true"
-                                                 ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true"
-                                                 MaxItems="20" Clearable="true" MaxLength="300" Placeholder="Kategorie"
-                                                 Style="max-width:220px" />
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Bild (optional):</MudText>
-                                @if (_lineImages.TryGetValue(line, out var f))
-                                {
-                                    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Image" Color="Color.Info" Class="noose-chip-umbruch"
-                                             OnClose="@(() => _lineImages.Remove(line))">@f.Name</MudChip>
-                                }
-                                else
-                                {
-                                    <PasteImageButton OnPasted="@(p => OnLineImageChangedAsync(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
-                                                      IsAllowedType="Storage.IsAllowedType" Disabled="_saving" Size="Size.Small" NeedsClick="true" />
-                                    <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChangedAsync(line, file))" Accept="image/*" Disabled="_saving">
-                                        <CustomContent>
-                                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
-                                                       OnClick="@context.OpenFilePickerAsync" Disabled="_saving">Bild wählen</MudButton>
-                                        </CustomContent>
-                                        <SelectedTemplate />
-                                    </MudFileUpload>
-                                    @if (_readingImages.Contains(line))
-                                    {
-                                        <MudText Typo="Typo.caption">Bild wird geladen…</MudText>
-                                    }
-                                }
-                            </MudStack>
-                        }
-                    </MudStack>
-                }
-                <div>
-                    <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small"
-                               OnClick="AddLine">Position hinzufügen</MudButton>
-                </div>
-
-                <MudDivider />
-                <MudGrid>
-                    <MudItem xs="12" md="6">
-                        <MudSelect T="string" Label="Bearbeiter" @bind-Value="_input.HandlerAgentId" Variant="Variant.Outlined"
-                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge">
-                            @foreach (var a in _agents)
+                            <PasteImageButton OnPasted="@(p => OnLineImageChangedAsync(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                                              IsAllowedType="Storage.IsAllowedType" Disabled="_saving" NeedsClick="true" />
+                            <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChangedAsync(line, file))" Accept="image/*" Disabled="_saving">
+                                <CustomContent>
+                                    <button class="leise" type="button" @onclick="context.OpenFilePickerAsync" disabled="@_saving">Bild wählen</button>
+                                </CustomContent>
+                                <SelectedTemplate />
+                            </MudFileUpload>
+                            @if (_readingImages.Contains(line))
                             {
-                                <MudSelectItem Value="a.Id">@a.Codename</MudSelectItem>
+                                <span class="muted">Bild wird geladen…</span>
                             }
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="12" sm="7" md="4">
-                        <MudDatePicker Label="Datum" @bind-Date="_date" Required="true"
-                                       RequiredError="Datum ist erforderlich" DateFormat="dd.MM.yyyy" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5" md="2">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
-                    </MudItem>
-                </MudGrid>
+                        }
+                    }
+                </div>
+            }
+            <button class="leise" type="button" @onclick="AddLine">Position hinzufügen</button>
+        </div>
 
-                <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
-                              Label="Zusatznotiz (optional)" Lines="2" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, NoteField)' />
+        <div hidden="@(_step != 3)">
+            <p class="kern">@Summary</p>
+            <FieldRow Index="2" Scene="Way" Label="Bearbeiter" For="e-wer">
+                <select class="feld" id="e-wer" @bind="_input.HandlerAgentId">
+                    @foreach (var a in _agents)
+                    {
+                        <option value="@a.Id">@a.Codename</option>
+                    }
+                </select>
+            </FieldRow>
+            <FieldRow Index="3" Scene="Way" Label="Datum und Uhrzeit">
+                <div class="reihe">
+                    <WhenInput Label="Datum" @bind-Value="DateText" />
+                    <TimeInput Label="Uhrzeit" Time="_time?.ToTimeSpan()" TimeChanged="t => _time = t is { } at ? TimeOnly.FromTimeSpan(at) : null" />
+                </div>
+            </FieldRow>
+            <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
+                          Label="Zusatznotiz (optional)" Lines="2" HelperText="@MentionInput.Hint"
+                          DraftKey='@DraftKeys.In(DraftScope, NoteField)' />
+        </div>
 
-                @if (_outdated)
-                {
-                    <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">
-                        @OperationEvidenceRules.Changed
-                        <div class="mt-2">
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ReloadDraftAsync" Disabled="_saving">Neu laden</MudButton>
-                        </div>
-                    </MudAlert>
-                }
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        @if (_outdated)
+        {
+            <p class="lead" role="alert">@OperationEvidenceRules.Changed</p>
+            <button class="leise" type="button" @onclick="ReloadDraftAsync" disabled="@_saving">Neu laden</button>
+        }
+        @if (_readingImages.Count > 0)
+        {
+            <p class="muted">Speichern geht, sobald die Bilder geladen sind.</p>
+        }
 
-                <FormActions Busy="@_saving">
-                    <MudButton Href="@ReturnHref">Abbrechen</MudButton>
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _readingImages.Count > 0)"
-                               StartIcon="@Icons.Material.Filled.Save">
-                        @(IsEdit ? "Änderungen speichern" : "Eintrag anlegen")
-                    </MudButton>
-                </FormActions>
-            </MudStack>
-        </MudForm>
-    </MudPaper>
+        <div class="taten">
+            @if (_step < 3 && !IsEdit)
+            {
+                <button class="knopf" type="button" @onclick="() => _step++">Weiter</button>
+            }
+            else
+            {
+                <button class="knopf" type="button" @onclick="SaveAsync" disabled="@(_saving || _readingImages.Count > 0)">
+                    @(IsEdit ? "Änderungen speichern" : "Eintrag anlegen")
+                </button>
+            }
+            <a class="leise" href="@ReturnHref">Abbrechen</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -245,6 +215,9 @@ else
 
     /// <summary>Evidence protocol to deposit; new entries only.</summary>
     [SupplyParameterFromQuery(Name = "protokoll")] public string? ProtocolId { get; set; }
+
+    /// <summary>Item the first position starts with; new entries only.</summary>
+    [SupplyParameterFromQuery(Name = EvidenceVault.ItemKey)] public string? FirstItemId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool IsEdit => !string.IsNullOrEmpty(Id);
@@ -254,7 +227,8 @@ else
     /// <summary>Above this many positions the form warns instead of pretending to be editable.</summary>
     private const int LargeEntry = 25;
 
-    private MudForm _form = default!;
+    private const string DateField = "yyyy-MM-dd";
+
     private InventoryScanPanel? _scan;
     private EvidenceEntryInput _input = new();
     private List<Agent> _agents = new();
@@ -287,7 +261,7 @@ else
     private readonly CancellationTokenSource _closed = new();
 
     private DateTime? _date = DateTime.Now;
-    private TimeSpan? _time = DateTime.Now.TimeOfDay;
+    private TimeOnly? _time = TimeOnly.FromDateTime(DateTime.Now);
 
     private bool _load = true;
     private bool _saving;
@@ -295,6 +269,88 @@ else
     private string? _loadedKey;
     private string? _draftError;
     private bool _outdated;
+
+    private int _step = 1;
+    private string? _problem;
+    private string _start = string.Empty;
+    private UnsavedGuard? _guard;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps =
+        [("1", "1. Von wem"), ("2", "2. Was"), ("3", "3. Abschluss")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Directions =
+        EvidenceEntryTypeDisplay.All.Select(t => (t.ToString(), EvidenceEntryTypeDisplay.Name(t))).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Owners =
+        [(Noose, "FIB"), (nameof(Agent), "Agent"), (nameof(Person), "Personenakte")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Files =
+        [("alt", "Bestehende Akte"), ("neu", "Neue Akte anlegen")];
+
+    private IReadOnlyList<SectionLink> Links =>
+    [
+        new(OrgSections.List, "Alle Einträge", string.Empty, string.Empty, EvidenceRoomSections.LedgerAddress),
+    ];
+
+    private string Heading => _step switch
+    {
+        1 => _input.Type == EvidenceEntryType.Withdrawal ? "An wen geht es?" : "Von wem kommt es?",
+        2 => "Was ist es?",
+        _ => "Passt alles?",
+    };
+
+    private Scene Way => Scenes.Process(
+    [
+        new SceneLabel("neben o", "Von wem"),
+        new SceneLabel("neben u", "Was"),
+        new SceneLabel("neben o", "Abschluss"),
+    ], _step - 1);
+
+    private string Summary
+    {
+        get
+        {
+            var named = _input.Lines.Where(l => !InventoryScanRules.IsBlank(l) && !string.IsNullOrWhiteSpace(l.ItemName)).ToList();
+            var owner = _ownerKind == Noose ? "FIB" : _ownerKind == nameof(Person) && _ownerNew ? _newOwnerName : _owner?.Name;
+            var what = named.Count switch
+            {
+                0 => "Noch kein Gegenstand",
+                1 => $"{named[0].Quantity}× {named[0].ItemName.Trim()}",
+                _ => $"{named.Sum(l => l.Quantity)} Stück in {named.Count} Positionen",
+            };
+            var way = _input.Type == EvidenceEntryType.Withdrawal ? "an" : "von";
+            return string.IsNullOrWhiteSpace(owner) ? $"{what}." : $"{what}, {way} {owner}.";
+        }
+    }
+
+    private string Signature()
+        => string.Join('\n', new[]
+            {
+                _input.Type.ToString(), _ownerKind, _owner?.Id, _ownerNew.ToString(), _newOwnerName, _input.HandlerAgentId,
+                _date?.ToString("yyyy-MM-dd"), _time?.ToString("HH:mm"), _input.Notes, _lineImages.Count.ToString(),
+            }
+            .Concat(_input.Lines.Select(l => $"{l.ItemName}|{l.Quantity}|{l.NewItemCategory}")));
+
+    // note drafts itself
+    private bool Dirty() => !_load && !_booked && _draftError is null && (Signature() != _start || _scan is { HasOpenWork: true });
+
+    private void PickFile(string choice) => _ownerNew = choice == "neu";
+
+    private string DateText
+    {
+        get => _date?.ToString(DateField, CultureInfo.InvariantCulture) ?? string.Empty;
+        set => _date = DateTime.TryParseExact(value, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+    }
+
+    private void PickStep(string step) => _step = int.Parse(step);
+
+    private void PickType(string type) => _input.Type = Enum.Parse<EvidenceEntryType>(type);
+
+    private void Refuse(int step, string problem)
+    {
+        _step = step;
+        _problem = problem;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -318,7 +374,10 @@ else
         _lineImages.Clear();
         _readingImages.Clear();
         _date = DateTime.Now;
-        _time = DateTime.Now.TimeOfDay;
+        _time = TimeOnly.FromDateTime(DateTime.Now);
+        _step = 1;
+        _problem = null;
+        _guard?.Arm();
 
         _user = (await AuthStateTask).User;
         _isLeadership = _user.IsLeadership();
@@ -373,14 +432,16 @@ else
                 }
                 var local = e.Timestamp.ToLocalTime();
                 _date = local.Date;
-                _time = local.TimeOfDay;
+                _time = TimeOnly.FromDateTime(local);
             }
         }
 
         if (_input.Lines.Count == 0)
         {
-            _input.Lines.Add(new EvidenceLineInput());
+            var first = IsEdit || protocolId is not null ? null : items.FirstOrDefault(i => i.Item.Id == FirstItemId)?.Item;
+            _input.Lines.Add(first is null ? new EvidenceLineInput() : new EvidenceLineInput { ItemId = first.Id, ItemName = first.Name });
         }
+        _start = Signature();
         _load = false;
     }
 
@@ -415,7 +476,7 @@ else
         var key = _loadedKey;
         var scope = DraftScope;
         if (_saving || !await ConfirmDialog.ShowAsync(DialogService, "Protokoll neu laden?", "Deine Änderungen an diesem Eintrag gehen dabei verloren.",
-                confirmText: "Neu laden", colour: Color.Warning, cancelText: "Zurück") || _loadedKey != key)
+                confirmText: "Neu laden", cancelText: "Zurück") || _loadedKey != key)
         {
             return;
         }
@@ -621,9 +682,15 @@ else
 
     private async Task SaveCoreAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _problem = null;
+        if (_date is null)
         {
+            Refuse(3, "Datum ist erforderlich.");
+            return;
+        }
+        if (_time is null)
+        {
+            Refuse(3, "Die Uhrzeit fehlt noch.");
             return;
         }
 
@@ -633,7 +700,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            Snackbar.Add(ex.Message, Severity.Warning);
+            Refuse(2, ex.Message);
             return;
         }
 
@@ -647,7 +714,7 @@ else
         {
             if (string.IsNullOrWhiteSpace(_newOwnerName))
             {
-                Snackbar.Add("Bitte einen Namen für die neue Personenakte angeben.", Severity.Warning);
+                Refuse(1, "Bitte einen Namen für die neue Personenakte angeben.");
                 return;
             }
             if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, _newOwnerName, ViewerScope.From(_user)))
@@ -661,20 +728,20 @@ else
         {
             if (_owner is null)
             {
-                Snackbar.Add("Bitte einen Besitzer (Agent oder Person) auswählen.", Severity.Warning);
+                Refuse(1, "Bitte einen Besitzer (Agent oder Person) auswählen.");
                 return;
             }
             _input.OwnerId = _owner.Id;
         }
 
         var date = (_date ?? DateTime.Now).Date;
-        _input.Timestamp = DateTime.SpecifyKind(date + (_time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
+        _input.Timestamp = DateTime.SpecifyKind(date + (_time?.ToTimeSpan() ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
 
         if (_scan is { HasOpenWork: true })
         {
             if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne das Ausgelesene speichern?",
                     "Beim Auslesen ist noch etwas offen und nicht übernommen. Trotzdem speichern?",
-                    confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
+                    confirmText: "Trotzdem speichern", cancelText: "Zurück"))
             {
                 return;
             }
@@ -691,6 +758,7 @@ else
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await ApplyNewItemImagesAsync();
                 Snackbar.Add("Eintrag aktualisiert.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo($"/asservatenkammer/eintrag/{Id}");
             }
             else
@@ -701,6 +769,7 @@ else
                 await ApplyNewItemImagesAsync();
                 var personNote = _input.NewOwnerName is null ? string.Empty : $" Neue Personenakte „{_input.NewOwnerName}“ angelegt.";
                 Snackbar.Add($"Eintrag {created.CaseNumber} angelegt.{personNote}", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo(OperationHref ?? $"/asservatenkammer/eintrag/{created.Id}");
             }
         }

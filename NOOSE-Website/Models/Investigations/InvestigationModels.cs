@@ -78,7 +78,8 @@ public sealed record InvestigationPersonInput(string? Id, string Name, string? P
     InvestigationPersonStatus Status, string? Note);
 
 public sealed record InvestigationEvidenceView(string Id, int Number, string Name, string? Description, string? Owner,
-    string? Officer, InvestigationEvidenceStatus Status, DateTime? SecuredAt, IReadOnlyList<InvestigationPhotoView>? Photos = null)
+    string? Officer, InvestigationEvidenceStatus Status, DateTime? SecuredAt, IReadOnlyList<InvestigationPhotoView>? Photos = null,
+    bool HasTime = false)
 {
     public IReadOnlyList<InvestigationPhotoView> PhotoList => Photos ?? [];
 }
@@ -90,17 +91,17 @@ public sealed record InvestigationPhotoView(string Id, string OriginalName)
 }
 
 public sealed record InvestigationEvidenceInput(string? Id, string Name, string? Description, string? Owner, string? Officer,
-    InvestigationEvidenceStatus Status, DateTime? SecuredAt);
+    InvestigationEvidenceStatus Status, DateTime? SecuredAt, bool HasTime = false);
 
 public sealed record InvestigationQa(string Question, string Answer);
 
 public sealed record InvestigationInterrogationView(string Id, string? InvestigationPersonId, string Name, string Role,
     string? Summons, DateTime? HeldAt, string? Officers, string? ProsecutorPresent, string? Summary, string? ProtocolReference,
-    bool Usable, IReadOnlyList<InvestigationQa> Entries);
+    bool Usable, IReadOnlyList<InvestigationQa> Entries, bool? HasTime = null);
 
 public sealed record InvestigationInterrogationInput(string? Id, string? InvestigationPersonId, string Name, string Role,
     string? Summons, DateTime? HeldAt, string? Officers, string? ProsecutorPresent, string? Summary, string? ProtocolReference,
-    bool Usable, IReadOnlyList<InvestigationQa> Entries);
+    bool Usable, IReadOnlyList<InvestigationQa> Entries, bool? HasTime = null);
 
 public sealed record InvestigationTaskView(string Id, string Text, bool Done, DateTime? DoneAt, string? AssigneeId,
     string? AssigneeName, DateTime? DueAt, int SortOrder);

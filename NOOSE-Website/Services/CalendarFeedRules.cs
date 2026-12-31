@@ -65,7 +65,7 @@ public static class CalendarFeedRules
         CalendarSource.Appointment => "Termin",
         CalendarSource.Meeting => "Besprechung",
         CalendarSource.Job => "Aufgabe fällig",
-        CalendarSource.Followup => "Wiedervorlage",
+        CalendarSource.Followup => "Reminder",
         CalendarSource.Operation => "Operation",
         CalendarSource.Absence => "Abgemeldet",
         _ => "Termin",

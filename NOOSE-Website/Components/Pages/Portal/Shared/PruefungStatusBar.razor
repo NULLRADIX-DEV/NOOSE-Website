@@ -4,23 +4,7 @@
    from it, so a reconnect needs no resynchronisation. Isolated from the page on purpose: the page renders
    forty watermark spans, and re-diffing those once a second for half an hour is pure waste. *@
 
-@* no chip without a deadline: an unlimited attempt still autosaves, it just has nothing to count down *@
-@if (_deadline is not null)
-{
-    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer" Color="@Colour"
-             Variant="@(Critical ? Variant.Filled : Variant.Outlined)"
-             Class="@(Critical ? "noose-restzeit-kritisch" : null)">
-        Restzeit @Clock
-    </MudChip>
-    <span class="noose-nur-vorlesen" aria-live="polite" aria-atomic="true">@Ansage</span>
-}
-<MudSpacer />
-@if (SaveText is { Length: > 0 } text)
-{
-    <MudText Typo="Typo.caption" Class="@(_failed ? "mud-warning-text" : "mud-text-secondary")">
-        <MudIcon Icon="@SaveIcon" Size="Size.Small" Class="mr-1" />@text
-    </MudText>
-}
+@Face(new TestClockView(_deadline is null ? null : Remaining, Ansage, SaveText, _failed))
 
 @code {
     /// <summary>End of the attempt in UTC; a new value arrives when HRB grants extra time.</summary>
@@ -42,6 +26,10 @@
     /// <summary>Warned once at five minutes, so the page can say it out loud.</summary>
     [Parameter]
     public EventCallback OnFiveMinutes { get; set; }
+
+    /// <summary>Draws clock and save state in the page's own way; the ticking stays here.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TestClockView> Face { get; set; } = default!;
 
     private static readonly TimeSpan SaveInterval = TimeSpan.FromSeconds(10);
     private static readonly int[] Marken = [20, 10, 5, 2, 1];
@@ -70,24 +58,12 @@
         }
     }
 
-    private string Clock => TestAttemptLogic.Clock(Remaining);
-
-    private bool Critical => Remaining <= TimeSpan.FromMinutes(1);
-
-    private Color Colour => Remaining <= TimeSpan.FromMinutes(1)
-        ? Color.Error
-        : Remaining <= TimeSpan.FromMinutes(10) ? Color.Warning : Color.Default;
-
-    private string SaveIcon => _failed
-        ? Icons.Material.Filled.CloudOff
-        : _saving ? Icons.Material.Filled.CloudSync : Icons.Material.Filled.CloudDone;
-
     /// <summary>Empty until something happened: "not saved" before the first keystroke is a false alarm.</summary>
     private string SaveText => _failed
         ? "Zwischenstand nicht gespeichert"
         : _saving
             ? "Speichere Zwischenstand …"
-            : _savedAt is { } t ? $"Zwischenstand gespeichert · {t:HH:mm}" : string.Empty;
+            : _savedAt is { } t ? $"Zwischenstand gespeichert, {t:HH:mm} Uhr" : string.Empty;
 
     /// <summary>Only the bucket changes, so the live region speaks at the milestones and stays quiet between them.</summary>
     private string Ansage
@@ -104,7 +80,7 @@
             }
             var minutes = (int)Math.Ceiling(Remaining.TotalMinutes);
             var mark = Marken.FirstOrDefault(m => minutes <= m);
-            return mark == 0 ? string.Empty : $"Restzeit {mark} Minuten.";
+            return mark == 0 ? string.Empty : mark == 1 ? "Restzeit 1 Minute." : $"Restzeit {mark} Minuten.";
         }
     }
 

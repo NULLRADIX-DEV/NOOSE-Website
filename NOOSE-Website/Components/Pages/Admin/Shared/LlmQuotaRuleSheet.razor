@@ -1,0 +1,51 @@
+@using NOOSE_Website.Models.Llm
+
+<FormSheet Title="@Title" Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Verb="Übernehmen" Save="SaveAsync" Dirty="@((_base, _carry, _daily) != (Quota.BaseWeekly, Quota.CarryOverPercent, Quota.DailyPercent))">
+    <label class="zeig" for="qr-woche">Token in der Woche</label>
+    <NumberInput TValue="long" Id="qr-woche" @bind-Value="_base" Min="0" Step="1000" />
+    <label class="zeig" for="qr-uebertrag">Übertrag in Prozent</label>
+    <NumberInput TValue="int" Id="qr-uebertrag" @bind-Value="_carry" Min="0" Max="100" Step="5" />
+    <label class="zeig" for="qr-tag">Tagesgrenze in Prozent, 0 heißt keine</label>
+    <NumberInput TValue="int" Id="qr-tag" @bind-Value="_daily" Min="0" Max="100" Step="5" />
+    <p class="stand">
+        Höchstens @LlmQuotaMath.Ceiling(_base, _carry).ToString("N0") Token in der Woche@(LlmQuotaMath.DailyLimit(_base, _daily) is > 0 and var limit ? $", {limit:N0} am Tag" : "").
+        @if (MaySeeCost)
+        {
+            <text>Das sind $@(LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(_base, _carry)).ToString("0.00")) in der Woche.</text>
+        }
+    </p>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The rule, changed in place when the sheet is taken over.</summary>
+    [Parameter, EditorRequired] public LlmRankQuota Quota { get; set; } = default!;
+
+    /// <summary>Real money is the AI owner's alone.</summary>
+    [Parameter] public bool MaySeeCost { get; set; }
+
+    [Parameter, EditorRequired] public Action Applied { get; set; } = default!;
+
+    private long _base;
+    private int _carry;
+    private int _daily;
+
+    protected override void OnInitialized() => (_base, _carry, _daily) = (Quota.BaseWeekly, Quota.CarryOverPercent, Quota.DailyPercent);
+
+    private Task<bool> SaveAsync()
+    {
+        (Quota.BaseWeekly, Quota.CarryOverPercent, Quota.DailyPercent) = (_base, _carry, _daily);
+        Applied();
+        return Task.FromResult(true);
+    }
+
+    public static Task ShowAsync(IDialogService dialogs, string title, LlmRankQuota quota, bool maySeeCost, Action applied)
+        => dialogs.ShowAsync<LlmQuotaRuleSheet>(null, new DialogParameters<LlmQuotaRuleSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Quota, quota },
+            { x => x.MaySeeCost, maySeeCost },
+            { x => x.Applied, applied },
+        }, FormSheet.Options);
+}

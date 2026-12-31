@@ -1,188 +1,213 @@
 @page "/fraktionen/neu"
 @page "/fraktionen/{Id}/bearbeiten"
+@using MudBlazor.Utilities
+@using NOOSE_Website.Components.Organisations.Nr
+@using NOOSE_Website.Models.Organisations
+@implements IOrgEditorKind<FactionInput, FactionField>
 @inject IFactionService FactionService
-@inject ISapGrantService SapGrants
-@inject IClearanceDefaults ClearanceDefaults
+@inject IPersonService PersonService
+@inject IProfileSuggestionService Suggestions
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? "Fraktion bearbeiten" : "Neue Fraktion") · FIB</PageTitle>
+<RecordEditorFrame TInput="FactionInput" TField="FactionField" Kind="this" Id="@Id">
+    <Fields Context="edit">
+        @{
+            var DraftScope = edit.DraftScope;
+        }
+            <FieldRow Index="1" Scene="edit.Scene" Label="Art, z. B. Gang, Konzern">
+                <SuggestInput Label="Art" Suggestions="_kinds" Value="@edit.Input.Kind" ValueChanged="v => edit.Input.Kind = v" />
+            </FieldRow>
+            <FieldRow Index="2" Scene="edit.Scene">
+                <ChoiceChips Label="Kennzeichen" Choices="StandingChoices" Value="@StandingOf(edit.Input).ToString()" ValueChanged="v => SetStanding(edit, v)" />
+            </FieldRow>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Fraktion nicht gefunden oder nicht zugänglich.
-    </MudAlert>
-}
-else
-{
-    @* no help button: the editor never had one *@
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Groups)"
-                Title="@(IsEdit ? "Fraktion bearbeiten" : "Neue Fraktion anlegen")" ShowHelp="false" />
+            <h2 class="klein">Erreichbarkeit</h2>
+            <FieldRow Index="3" Scene="edit.Scene" Label="Funk" For="f-radio">
+                <input class="feld" id="f-radio" autocomplete="off" maxlength="200" @bind="edit.Input.Radio" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="4" Scene="edit.Scene" Label="Darkchat" For="f-darkchat">
+                <input class="feld" id="f-darkchat" autocomplete="off" maxlength="200" @bind="edit.Input.Darkchat" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="5" Scene="edit.Scene" Label="Aufstellungszeiten" For="f-times">
+                <input class="feld" id="f-times" autocomplete="off" maxlength="200" @bind="edit.Input.IssuingTimes" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="6" Scene="edit.Scene" Label="Geschätzte Mitgliederzahl" For="f-estimate">
+                <NumberInput Id="f-estimate" Min="0" @bind-Value="edit.Input.EstimatedMemberCount" />
+            </FieldRow>
+            <FieldRow Index="7" Scene="edit.Scene" Label="Erkennungsfarbe (freiwillig)">
+                <MudColorPicker Value="_colour" ValueChanged="c => ColourSet(edit.Input, c)" Variant="Variant.Outlined" Placeholder="z. B. #71614A"
+                                Clearable="true" aria-label="Erkennungsfarbe" />
+            </FieldRow>
 
-    <MudForm @ref="_form">
-        <FactionForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="@(!IsEdit && _mayHighest)"
-                     Viewer="_viewer" ShowMembers="@(!IsEdit)" Clearance="_clearance" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Die Einstufung wird in der Akte unter „Einstufung" geändert (mit Verlauf und Rang-Prüfung).
-        </MudText>
-    }
+            <h2 class="klein">Profil</h2>
+            <FieldRow Index="8" Scene="edit.Scene" Label="Anwesen" For="f-estate">
+                <MentionInput InputId="f-estate" Text="@(edit.Input.Estate ?? string.Empty)" TextChanged="@(v => edit.Input.Estate = v)"
+                              Lines="2" DraftKey='@DraftKeys.In(DraftScope, "estate")'
+                              HelperText="Sitz der Fraktion, Adresse und Notizen." />
+            </FieldRow>
+            <FieldRow Index="9" Scene="edit.Scene" Label="Ziele" For="f-targets">
+                <MentionInput InputId="f-targets" Text="@(edit.Input.Targets ?? string.Empty)" TextChanged="@(v => edit.Input.Targets = v)"
+                              Lines="2" DraftKey='@DraftKeys.In(DraftScope, "targets")' />
+            </FieldRow>
+            <FieldRow Index="10" Scene="edit.Scene" Label="Beschreibung" For="f-description">
+                <MentionInput InputId="f-description" Text="@(edit.Input.Description ?? string.Empty)" TextChanged="@(v => edit.Input.Description = v)"
+                              Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "description")'
+                              HelperText="@MentionInput.Hint" />
+            </FieldRow>
 
-    @* pinned to the bottom of the screen below 960px; from 960px up the left-aligned row as before *@
-    @if (_conflict is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
-    }
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
-}
+            <h2 class="klein">Struktur</h2>
+            <RowList TRow="RankInput" Index="11" Scene="edit.Scene" Label="Ränge" Noun="Rang" Items="edit.Input.Ranks" Create="() => new RankInput()">
+                <Fields Context="row">
+                    <input class="feld" autocomplete="off" maxlength="100" aria-label="Rang" placeholder="Rang" @bind="row.Designation" @bind:event="oninput" />
+                    <button type="button" class="leise" disabled="@(edit.Input.Ranks.IndexOf(row) == 0)" aria-label="@($"{row.Designation} nach oben")"
+                            @onclick="() => MoveRank(edit.Input, row, -1)">Nach oben</button>
+                    <button type="button" class="leise" disabled="@(edit.Input.Ranks.IndexOf(row) == edit.Input.Ranks.Count - 1)"
+                            aria-label="@($"{row.Designation} nach unten")" @onclick="() => MoveRank(edit.Input, row, 1)">Nach unten</button>
+                </Fields>
+            </RowList>
+            <RowList TRow="StockInput" Index="12" Scene="edit.Scene" Label="Waffenbestand" Noun="Waffe" Items="edit.Input.WeaponStock" Create="() => new StockInput()">
+                <Fields Context="row">
+                    <SuggestInput Label="Waffe" Suggestions="_weapons" Taken="@edit.Input.WeaponStock.Where(w => w != row).Select(w => w.Designation)" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
+                    <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
+                </Fields>
+            </RowList>
+            <RowList TRow="StockInput" Index="13" Scene="edit.Scene" Label="Inventar" Noun="Gegenstand" Items="edit.Input.Inventory" Create="() => new StockInput()">
+                <Fields Context="row">
+                    <SuggestInput Label="Gegenstand" Suggestions="_items" Taken="@edit.Input.Inventory.Where(w => w != row).Select(w => w.Designation)" Value="@row.Designation" ValueChanged="v => row.Designation = v" />
+                    <input class="feld" autocomplete="off" maxlength="100" aria-label="Menge" placeholder="Menge (optional)" @bind="row.Quantity" @bind:event="oninput" />
+                </Fields>
+            </RowList>
+            <p class="muted">Routen haben eine eigene Akte. Du legst sie über die Fraktionsakte unter „Bestände“ oder unter Routen an.</p>
+
+            @if (!edit.IsEdit)
+            {
+                <OrgNewMembers Items="NewMembers(edit.Input)" Add="() => MemberAddAsync(edit.Input)" Remove="i => edit.Input.Members.RemoveAt(i)" />
+            }
+
+            <ClassificationField Index="14" Scene="edit.Scene" Value="edit.Input.Classification" MayHighest="_mayHighest"
+                                    ValueChanged="v => edit.Input.Classification = v"
+                                    RecordHref="@(edit.IsEdit ? $"/fraktionen/{Id}?tab=einstufung" : null)" />
+    </Fields>
+</RecordEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/fraktionen/{Id}" : "/fraktionen";
+    private static readonly IReadOnlyList<(string Key, string Label)> StandingChoices =
+        Enum.GetValues<FactionStanding>().Select(s => (s.ToString(), FactionFieldDisplay.Label(s))).ToList();
 
-    private MudForm _form = default!;
-    private FactionInput? _input;
-    // state at load
-    private FactionInput? _loaded;
-    private string? _conflict;
+    private MudColor? _colour;
     private ClaimsPrincipal _user = default!;
-
-    // one scope for every text field of the form; dropped once the save went through
-    private string DraftScope => IsEdit ? $"fraktion:{Id}" : "fraktion:neu";
     private bool _mayHighest;
-    private ViewerScope _viewer;
-    private bool _load = true;
-    private bool _saves;
-    private string? _loadedId;
-    // level and list
-    private ClearanceDraft _clearance = default!;
+    private IReadOnlyList<string> _kinds = [];
+    private IReadOnlyList<string> _weapons = [];
+    private IReadOnlyList<string> _items = [];
+
+    public string EntityType => nameof(Faction);
+
+    public string? ListProblem(FactionInput input, FactionInput loaded)
+        => FactionEditorRules.RepeatedProblem(input.WeaponStock.Select(w => w.Designation), loaded.WeaponStock.Select(w => w.Designation))
+            ?? FactionEditorRules.RepeatedProblem(input.Inventory.Select(w => w.Designation), loaded.Inventory.Select(w => w.Designation));
+
+    public string Noun => "Fraktion";
+    public string ListAddress => FactionSections.ListAddress;
+    public string DraftPrefix => "fraktion";
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => FactionSections.All;
+
+    public FactionInput New() => new();
+
+    public async Task<(FactionInput Input, FactionInput Loaded)?> LoadAsync(string id, ViewerScope scope)
+        => await FactionService.GetDetailAsync(id, scope) is { } f ? (FactionInput.From(f), FactionInput.From(f)) : null;
+
+    public void Opened(FactionInput input)
+        => _colour = FactionFieldFormat.IsColour(input.RecognitionColor) && !string.IsNullOrWhiteSpace(input.RecognitionColor)
+            ? new MudColor(input.RecognitionColor)
+            : null;
+
+    public bool IsDirty(FactionInput input, FactionInput loaded) => FactionEditorRules.IsDirty(input, loaded);
+
+    public Task<FieldPatchResult<FactionField>> SaveAsync(string id, FactionInput input, FactionInput loaded, ClaimsPrincipal actor)
+        => FactionService.RefreshAsync(id, input, loaded, actor);
+
+    public async Task<(string Id, string CaseNumber)> CreateAsync(FactionInput input, ClaimsPrincipal actor)
+    {
+        var faction = await FactionService.CreateAsync(input, actor);
+        return (faction.Id, faction.CaseNumber);
+    }
+
+    public string FieldLabel(FactionField field) => FactionFieldDisplay.Label(field);
+
+    public void Rebase(FactionInput input, FactionInput loaded, FactionInput fresh) => FactionFieldFormat.Rebase(input, loaded, fresh);
+
+    private static FactionStanding StandingOf(FactionInput input) => input switch
+    {
+        { IsStateFaction: true } => FactionStanding.State,
+        { IsBadFaction: true } => FactionStanding.Bad,
+        _ => FactionStanding.Neutral,
+    };
+
+    private static List<EntryView> NewMembers(FactionInput input)
+        => input.Members.Select(m => new EntryView(m.PersonName ?? "?", m.Rank,
+                string.Join(", ", new[] { m.IsLead ? "Leitung" : null, m.Status == FactionMemberStatus.Suspected ? "Verdacht" : null }
+                    .Where(x => x is not null))))
+            .ToList();
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _viewer = ViewerScope.From(_user);
+        _kinds = await Suggestions.GetAsync(SuggestionType.Kind);
+        _weapons = await Suggestions.GetAsync(SuggestionType.Weapon);
+        _items = await Suggestions.GetAsync(SuggestionType.Inventory);
     }
 
-    // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
-    protected override async Task OnParametersSetAsync()
+    private static void SetStanding(RecordEditorState<FactionInput> edit, string value)
     {
-        IsEdit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
-            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = IsEdit ? Id ?? string.Empty : string.Empty;
-        if (_loadedId == key)
-        {
-            return;
-        }
-        _loadedId = key;
-        _load = true;
-        _input = null;
-        _loaded = null;
-        _conflict = null;
-
-        if (!IsEdit)
-        {
-            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Faction), _user);
-            _input = new FactionInput();
-            _load = false;
-            return;
-        }
-
-        var f = await FactionService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (f is not null)
-        {
-            _input = FactionInput.From(f);
-            _loaded = FactionInput.From(f);
-        }
-        if (_input is not null)
-        {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Faction), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
-            _loaded!.SapAgentIds = _clearance.StoredIds;
-        }
-        _load = false;
+        var standing = Enum.Parse<FactionStanding>(value);
+        edit.Input.IsStateFaction = standing == FactionStanding.State;
+        edit.Input.IsBadFaction = standing == FactionStanding.Bad;
+        edit.Clearance.SetBadFaction(edit.Input.IsBadFaction);
     }
 
-    private async Task SaveAsync()
+    private void ColourSet(FactionInput input, MudColor? colour)
     {
-        if (_input is null)
-        {
-            return;
-        }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-
-        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
-        if (secrecyReason is null)
-        {
-            return;
-        }
-        _input.SecrecyReason = secrecyReason;
-        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
-
-        _saves = true;
-        try
-        {
-            if (IsEdit)
-            {
-                var result = await FactionService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
-                if (!result.Saved)
-                {
-                    await ConflictAsync(result);
-                    return;
-                }
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/fraktionen" : $"/fraktionen/{Id}");
-            }
-            else
-            {
-                var faction = await FactionService.CreateAsync(_input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Fraktion {faction.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/fraktionen/{faction.Id}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saves = false;
-        }
+        _colour = colour;
+        input.RecognitionColor = colour is null ? null : colour.ToString(MudColorOutputFormats.Hex);
     }
 
-    // keeps the input
-    private async Task ConflictAsync(FieldPatchResult<FactionField> result)
+    private static void MoveRank(FactionInput input, RankInput row, int delta)
     {
-        var fields = string.Join(", ", result.Conflicts.Select(c => FactionFieldDisplay.Label(c.Field)));
-        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
-        var fresh = await FactionService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (fresh is not null && _input is not null)
+        var index = input.Ranks.IndexOf(row);
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= input.Ranks.Count)
         {
-            var now = FactionInput.From(fresh);
-            FactionFieldFormat.Rebase(_input, _loaded ?? now, now);
-            _loaded = now;
-            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Faction), Id!, fresh.SecrecyLevel, _user));
-            _loaded.SapAgentIds = _clearance.StoredIds;
+            return;
         }
-        _saves = false;
+        (input.Ranks[index], input.Ranks[target]) = (input.Ranks[target], input.Ranks[index]);
+    }
+
+    private async Task MemberAddAsync(FactionInput input)
+    {
+        var viewer = ViewerScope.From(_user);
+        var exclusion = input.Members.Select(m => m.PersonId).ToList();
+        var ranks = input.Ranks.Where(r => !string.IsNullOrWhiteSpace(r.Designation)).Select(r => r.Designation).ToList();
+        var added = await MemberDialog.ShowAsync(DialogService, viewer, ranks, exclusion);
+        if (added is null)
+        {
+            return;
+        }
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, added.NewPersonName, viewer))
+        {
+            return;
+        }
+        var exists =
+            (!string.IsNullOrWhiteSpace(added.PersonId) && input.Members.Any(m => m.PersonId == added.PersonId))
+            || (!string.IsNullOrWhiteSpace(added.NewPersonName)
+                && input.Members.Any(m => string.Equals(m.NewPersonName, added.NewPersonName, StringComparison.OrdinalIgnoreCase)));
+        if (!exists)
+        {
+            input.Members.Add(added);
+        }
     }
 }

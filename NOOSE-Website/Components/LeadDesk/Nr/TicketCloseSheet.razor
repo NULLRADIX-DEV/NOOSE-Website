@@ -1,0 +1,37 @@
+<FormSheet Title="Womit ist es erledigt?" Hint="Der Bürger sieht nur „Abgeschlossen“ und kann nicht mehr antworten. Grund und Notiz bleiben im Haus."
+           Verb="Ticket abschließen" Save="SaveAsync" Dirty="@(_note.Length > 0)">
+    <ChoiceChips Label="Grund" Choices="Reasons" Value="@_reason.ToString()" ValueChanged="Pick" />
+    <label class="zeig" for="ta-notiz">Notiz (optional)</label>
+    <textarea class="feld" id="ta-notiz" rows="3" maxlength="@TicketRules.ClosingNoteMaxLength" @bind="_note" @bind:event="oninput"></textarea>
+</FormSheet>
+
+@code {
+    /// <summary>Receives the reason before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<Closure> Given { get; set; } = default!;
+
+    /// <summary>The picked reason and the optional internal note.</summary>
+    public sealed record Closure(TicketAbschlussgrund Reason, string? Note);
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Reasons =
+        TicketAbschlussgrundDisplay.All.Select(r => (r.ToString(), TicketAbschlussgrundDisplay.Name(r))).ToList();
+
+    private TicketAbschlussgrund _reason = TicketAbschlussgrund.Erledigt;
+    private string _note = string.Empty;
+
+    private void Pick(string key) => _reason = Enum.Parse<TicketAbschlussgrund>(key);
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new Closure(_reason, string.IsNullOrWhiteSpace(_note) ? null : _note));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<Closure?> ShowAsync(IDialogService dialog)
+    {
+        Closure? picked = null;
+        Action<Closure> take = given => picked = given;
+        var reference = await dialog.ShowAsync<TicketCloseSheet>(null, new DialogParameters<TicketCloseSheet> { { x => x.Given, take } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

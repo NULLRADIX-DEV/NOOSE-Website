@@ -1,0 +1,63 @@
+@inject IAgentManagementService AgentService
+
+@if (_all is null)
+{
+    <BlankLines Count="2" />
+}
+else
+{
+    <PickMany Label="@Label" Id="@Id" Choices="_choices" Picked="Picked" None="Niemanden" Changed="Changed" />
+    <details class="aufklapp">
+        <summary>Eine ganze Einheit dazunehmen</summary>
+        <div class="einheiten">
+            @foreach (var (name, open) in Units)
+            {
+                <button class="leise" type="button" disabled="@(open.Count == 0)" @onclick="() => AddAsync(open)">@($"{name} ({open.Count})")</button>
+            }
+        </div>
+        <p class="muted">Dazu kommen die Agenten, die jetzt gerade dort sind.</p>
+    </details>
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = "Agenten";
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>The picked ids, edited in place.</summary>
+    [Parameter, EditorRequired] public List<string> Picked { get; set; } = [];
+
+    /// <summary>Agents already on the ticket; neither offered nor counted into a unit.</summary>
+    [Parameter] public IReadOnlyList<string> Without { get; set; } = [];
+
+    /// <summary>Only who may read real names gets them beside the codename.</summary>
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private List<Agent>? _all;
+    private IReadOnlyList<(string Key, string Label)> _choices = [];
+
+    /// <summary>Divisions, the Administration and the departments with whoever is not picked yet.</summary>
+    private IEnumerable<(string Name, List<string> Open)> Units
+        => DivisionDisplay.All.Select(d => (DivisionDisplay.Short(d), Open(a => DivisionRules.IsMember(a, d))))
+            .Append((AdministrationMembershipRules.ColumnLabel, Open(a => a.IsHRB)))
+            .Concat(DepartmentDisplay.All.Select(d => (DepartmentDisplay.Short(d), Open(a => a.Department == d))));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _all = (await AgentService.GetSelectableAsync()).Where(a => !Without.Contains(a.Id)).ToList();
+        _choices = _all.Select(a => (a.Id, Named(a))).ToList();
+    }
+
+    private string Named(Agent agent)
+        => string.Join(", ", new[] { StaffWords.Name(agent), RealNames.Of(agent), StaffWords.Rank(agent) }.OfType<string>());
+
+    private List<string> Open(Func<Agent, bool> unit) => _all!.Where(a => unit(a) && !Picked.Contains(a.Id)).Select(a => a.Id).ToList();
+
+    private Task AddAsync(List<string> agents)
+    {
+        Picked.AddRange(agents);
+        return Changed.InvokeAsync();
+    }
+}

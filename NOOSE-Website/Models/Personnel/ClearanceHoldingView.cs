@@ -23,5 +23,8 @@ public sealed record ClearanceHoldingView(string Program, string Source, DateTim
     /// <summary>Codename of the granter; null once unknown.</summary>
     public string? GrantedBy { get; init; }
 
+    /// <summary>Only set together with the name.</summary>
+    public string? GrantedById { get; init; }
+
     public string? Reason { get; init; }
 }

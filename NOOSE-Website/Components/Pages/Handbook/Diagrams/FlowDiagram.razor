@@ -1,100 +1,75 @@
-@* Shared shape for every "one stage after another" drawing. Six diagrams differ only in their labels.
-   Below 600px the drawing would shrink to unreadable type, so the same steps stand as numbered cards instead
-   (the look of HandbookStepCards); from 600px up only the drawing shows. *@
+@* Shared shape for stages and kinds, each with its line of text. Below 600px the same steps stand as a numbered list. *@
+@using NOOSE_Website.Components.Handbook.Nr
 
 <svg viewBox="@($"0 0 640 {Height}")" role="img" aria-label="@Caption" class="noose-mobil-aus"
      style="width:100%;height:auto;max-width:640px;">
     <title>@Caption</title>
     <desc>@Description</desc>
 
+    @if (Ordered)
+    {
+        <line x1="20" y1="@Dot(0)" x2="20" y2="@Dot(Steps.Count - 1)" stroke="var(--far)" stroke-width="1.5" />
+    }
     @for (var i = 0; i < Steps.Count; i++)
     {
         var step = Steps[i];
-        var y = Top + (i * (BoxHeight + Gap));
         @* wrapped in a group: Razor claims a bare <text> inside a code block for its own use *@
+        @if (Ordered)
+        {
+            <g>
+                <circle cx="20" cy="@Dot(i)" r="13" fill="var(--void)" stroke="var(--far)" stroke-width="1.5" />
+                <text x="20" y="@(Dot(i) + 4)" font-size="12" font-weight="640" text-anchor="middle" fill="var(--near)">@(i + 1)</text>
+            </g>
+        }
+        else
+        {
+            <circle cx="20" cy="@Dot(i)" r="5" fill="var(--near)" />
+        }
         <g>
-            <rect x="16" y="@y" width="@Width" height="@BoxHeight" rx="6"
-                  fill="@(step.Accent ? "var(--mud-palette-primary)" : "var(--mud-palette-surface)")"
-                  opacity="@(step.Accent ? "0.22" : "1")"
-                  stroke="@(step.Accent ? "var(--mud-palette-primary)" : "var(--mud-palette-lines-default)")"
-                  stroke-width="1.5" />
-            <circle cx="44" cy="@(y + (BoxHeight / 2))" r="13"
-                    fill="none" stroke="var(--mud-palette-primary)" stroke-width="1.5" />
-            <text x="44" y="@(y + (BoxHeight / 2) + 4)" font-size="12" text-anchor="middle"
-                  fill="var(--mud-palette-primary)">@(i + 1)</text>
-            <text x="70" y="@(y + 22)" font-size="13" fill="var(--mud-palette-text-primary)">@step.Title</text>
-            <text x="70" y="@(y + 40)" font-size="11" fill="var(--mud-palette-text-secondary)">@step.Text</text>
-
-            @if (step.Note is { Length: > 0 } note)
-            {
-                @* another group: a bare <text> opening a code block is Razor's own tag, not SVG's *@
-                <g>
-                    <text x="@(Width + 8)" y="@(y + 30)" font-size="10" text-anchor="end"
-                          fill="var(--mud-palette-warning)">@note</text>
-                </g>
-            }
-
-            @if (i < Steps.Count - 1)
-            {
-                <line x1="44" y1="@(y + BoxHeight)" x2="44" y2="@(y + BoxHeight + Gap)"
-                      stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-                <path d="@($"M 40 {y + BoxHeight + Gap - 6} L 44 {y + BoxHeight + Gap} L 48 {y + BoxHeight + Gap - 6}")"
-                      fill="none" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
-            }
+            <text x="50" y="@(Dot(i) - 2)" font-size="15" font-weight="640" fill="var(--near)">@step.Title</text>
+            <text x="50" y="@(Dot(i) + 17)" font-size="12" fill="var(--muted)">@step.Text</text>
         </g>
+        @if (step.Note is { Length: > 0 } note)
+        {
+            <g>
+                <text x="632" y="@(Dot(i) - 2)" font-size="12" text-anchor="end" fill="var(--near)">@note</text>
+            </g>
+        }
     }
 
     @if (Footnote is { Length: > 0 })
     {
         <g>
-            <text x="16" y="@(Height - 8)" font-size="10"
-                  fill="var(--mud-palette-text-secondary)">@Footnote</text>
+            <text x="50" y="@(Height - 8)" font-size="12" fill="var(--muted)">@Footnote</text>
         </g>
     }
 </svg>
 
 <div class="noose-nur-handy" role="group" aria-label="@Caption">
-    <MudText Typo="Typo.subtitle2" Class="mb-2">@Caption</MudText>
-    <MudStack Spacing="2">
-        @for (var i = 0; i < Steps.Count; i++)
-        {
-            var step = Steps[i];
-            <MudPaper Elevation="0" Class="pa-3" Outlined="true"
-                      Style="@(step.Accent ? "border-color:var(--mud-palette-primary);" : null)">
-                <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Start">
-                    <MudAvatar Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">@(i + 1)</MudAvatar>
-                    <div style="flex:1;min-width:0;">
-                        <MudText Typo="Typo.body1">@step.Title</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@step.Text</MudText>
-                        @if (step.Note is { Length: > 0 } note)
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Warning">@note</MudText>
-                        }
-                    </div>
-                </MudStack>
-            </MudPaper>
-        }
-    </MudStack>
+    <h3 class="klein">@Caption</h3>
+    <StepList Steps="@(Steps.Select((s, i) => new StepList.Step(i + 1, s.Title, s.Text, s.Note)).ToList())" />
     @if (Footnote is { Length: > 0 })
     {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">@Footnote</MudText>
+        <p class="muted">@Footnote</p>
     }
 </div>
 
 @code {
-    /// <summary>One stage of the flow; <c>Note</c> is the aside that hangs off to the right.</summary>
-    public sealed record FlowStep(string Title, string Text, string? Note = null, bool Accent = false);
+    /// <summary>One stage of the flow; <c>Note</c> is the aside on the right.</summary>
+    public sealed record FlowStep(string Title, string Text, string? Note = null);
 
     [Parameter, EditorRequired] public string Caption { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
     [Parameter, EditorRequired] public IReadOnlyList<FlowStep> Steps { get; set; } = [];
     [Parameter] public string? Footnote { get; set; }
 
-    private const int Top = 16;
-    private const int Width = 608;
-    private const int BoxHeight = 54;
-    private const int Gap = 26;
+    /// <summary>False for kinds that stand beside each other instead of following one another.</summary>
+    [Parameter] public bool Ordered { get; set; } = true;
 
-    private int Height => Top + (Steps.Count * BoxHeight) + ((Steps.Count - 1) * Gap)
-                          + (Footnote is { Length: > 0 } ? 32 : 16);
+    private const int Top = 24;
+    private const int Row = 60;
+
+    private static int Dot(int index) => Top + (index * Row);
+
+    private int Height => Dot(Steps.Count - 1) + (Footnote is { Length: > 0 } ? 62 : 30);
 }

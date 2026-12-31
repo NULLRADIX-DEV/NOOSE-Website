@@ -1,0 +1,55 @@
+@inject IWarrantService WarrantService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("unterschrift")"
+             Lead="Durchsuchungs-, Beschlagnahme- und Festnahmeanordnungen dieser Ermittlung. Es zeichnet der zuständige Staatsanwalt oder die FIB-Führung; eine Unterschrift genügt.">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Keine Anordnungen." />
+        @if (_waiting > 0)
+        {
+            <p class="lead">
+                <span class="alarm">@(_waiting == 1 ? "Ein Antrag wartet" : $"{_waiting} Anträge warten")</span>
+                auf die Unterschrift. Zum Zeichnen oder Ablehnen die Anordnung öffnen.
+            </p>
+        }
+    }
+    @if (Detail.Access.CanEdit(InvestigationTabs.Warrants) && !User.IsTeamLead())
+    {
+        <div class="taten">
+            <a class="knopf" href="@($"/anordnungen/neu?ermittlung={Uri.EscapeDataString(Detail.Id)}")">Anordnung beantragen</a>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private string? _loadedId;
+    private List<EntryView> _entries = [];
+    private int _waiting;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Detail.Id)
+        {
+            return;
+        }
+        _loadedId = Detail.Id;
+        _load = true;
+        var rows = await WarrantService.GetForInvestigationAsync(Detail.Id, User);
+        _entries = PersonEntries.WarrantLines(rows, showPerson: true);
+        _waiting = rows.Count(r => r.MaySign);
+        _load = false;
+    }
+}

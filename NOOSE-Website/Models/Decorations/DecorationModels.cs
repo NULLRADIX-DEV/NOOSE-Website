@@ -53,7 +53,8 @@ public record DecorationAwardView(
     string? AwardedByName,
     DateTime? RevokedAt,
     string? RevokedByName,
-    string? RevocationReason)
+    string? RevocationReason,
+    string? AwardedById = null)
 {
     public bool IsRevoked => RevokedAt is not null;
 }

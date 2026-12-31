@@ -12,7 +12,7 @@ Live: **https://fibhq.com**. Eine Demo mit dem FIB-Stand gibt es nicht. `demo.no
 |---|---|
 | Akten | Personen, Fraktionen, Personengruppen und Parteien mit Steckbrief, Fotos, Verknüpfungen, Einstufung, Zeitstrahl und Änderungshistorie |
 | Vorgänge und Einsätze | Vorgänge, Operationen, Observationen, Taskforces mit eigenem Chat, Aufgaben-Board, Kalender, Dienstbesprechungen |
-| Personal | Personalakten, Beförderungen, Abteilungen (CID, CTD, HRT) und Board, Abmeldungen, Dienst-Aktivitäten, Schusswaffengebrauch, Recruiting mit Bewerber-Portal und Eignungstest, Bestenliste |
+| Personal | Personalakten, Beförderungen, Abteilungen (ID, HRT), Departments und Board, Abmeldungen, Dienst-Aktivitäten, Schusswaffengebrauch, Recruiting mit Bewerber-Portal und Eignungstest, Bestenliste |
 | Geld und Material | Kasse, Asservatenkammer, Finanzierungsanträge |
 | Wissen | Dokumente mit Freigabestufen, Datei-Bibliothek, Gesetzbuch, Schwarzes Brett, Informanten |
 | Suche und Analyse | Volltextsuche über alles Sichtbare, Beziehungsgraph mit Pfadsuche, Bedrohungs-Score, Dashboard, Statistik, Lageberichte |
@@ -26,7 +26,7 @@ Live: **https://fibhq.com**. Eine Demo mit dem FIB-Stand gibt es nicht. `demo.no
 
 ## Lokal starten
 
-Du brauchst das .NET 10 SDK und eine lokale MariaDB oder MySQL 8.0, etwa aus XAMPP. Kopier zuerst `NOOSE-Website/appsettings.json.template` nach `NOOSE-Website/appsettings.json`. Die Datei ist gitignored und enthält nur leere Platzhalter, die echten Werte kommen in die User Secrets des Projekts. Alle Befehle laufen im Repo-Root:
+Du brauchst das .NET 11 SDK, die ASP.NET Core Runtime 10 und eine lokale MariaDB oder MySQL 8.0, etwa aus XAMPP. Kopier zuerst `NOOSE-Website/appsettings.json.template` nach `NOOSE-Website/appsettings.json`. Die Datei ist gitignored und enthält nur leere Platzhalter, die echten Werte kommen in die User Secrets des Projekts. Alle Befehle laufen im Repo-Root:
 
 ```powershell
 # Beispiel, Server, Datenbank und Zugang an die eigene Umgebung anpassen

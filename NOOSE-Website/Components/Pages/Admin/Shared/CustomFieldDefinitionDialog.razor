@@ -1,59 +1,34 @@
-@* Dialog to create/edit a custom field definition; returns the input record. *@
-
-@* long form: full screen on phones (noose-dialog-lang) *@
-<MudDialog Class="noose-dialog-lang">
-    <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
-                <MudTextField @bind-Value="_input.Name" Label="Feld-Name" Variant="Variant.Outlined"
-                              Required="true" RequiredError="Name ist erforderlich" AutoFocus="true" Immediate="true"
-                              HelperText="Label des Felds, z. B. „Decknamen-Quelle“ oder „Risiko-Einschätzung“." />
-
-                <MudSelect T="string" Label="Aktentyp" @bind-Value="_input.EntityType" Variant="Variant.Outlined"
-                           Required="true" RequiredError="Aktentyp ist erforderlich"
-                           HelperText="Auf welchem Aktentyp das Feld erscheint.">
-                    @foreach (var t in CustomFieldRecordTypes.All)
-                    {
-                        <MudSelectItem Value="@t.TypeName">@t.Display</MudSelectItem>
-                    }
-                </MudSelect>
-
-                <MudSelect T="CustomFieldType" Label="Feld-Typ" @bind-Value="_input.FieldType" Variant="Variant.Outlined">
-                    @foreach (var ft in CustomFieldTypeDisplay.All)
-                    {
-                        <MudSelectItem Value="ft">@CustomFieldTypeDisplay.Name(ft)</MudSelectItem>
-                    }
-                </MudSelect>
-
-                @if (_input.FieldType == CustomFieldType.Selection)
-                {
-                    <MudTextField @bind-Value="_input.Options" Label="Auswahl-Optionen" Lines="4" Variant="Variant.Outlined"
-                                  HelperText="Eine Option pro Zeile." />
-                }
-
-                <MudGrid>
-                    <MudItem xs="6">
-                        <MudSwitch T="bool" @bind-Value="_input.Mandatory" Color="Color.Warning" Label="Pflichtfeld" />
-                    </MudItem>
-                    <MudItem xs="6">
-                        <MudSwitch T="bool" @bind-Value="_input.IsActive" Color="Color.Primary" Label="Aktiv (sichtbar)" />
-                    </MudItem>
-                    <MudItem xs="6">
-                        <MudNumericField T="int" @bind-Value="_input.Order" Label="Reihenfolge" Variant="Variant.Outlined"
-                                         HelperText="Kleinere Werte zuerst." />
-                    </MudItem>
-                </MudGrid>
-            </MudStack>
-        </MudForm>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)" Class="noose-dialog-lang">
+    <label class="zeig" for="z-name">Name</label>
+    <input class="feld" id="z-name" autocomplete="off" placeholder="Risiko-Einschätzung" @bind="_input.Name" @bind:event="oninput" />
+    <label class="zeig" for="z-akte">Auf welchen Akten?</label>
+    <select class="feld" id="z-akte" @bind="_input.EntityType">
+        <option value="">Bitte wählen</option>
+        @foreach (var type in CustomFieldRecordTypes.All)
+        {
+            <option value="@type.TypeName">@type.Display</option>
+        }
+    </select>
+    <ChoiceChips Label="Was wird eingetragen?" Choices="Types" Value="@_input.FieldType.ToString()" ValueChanged="v => _input.FieldType = Enum.Parse<CustomFieldType>(v)" />
+    @if (_input.FieldType == CustomFieldType.Selection)
+    {
+        <label class="zeig" for="z-auswahl">Auswahl, eine Möglichkeit je Zeile</label>
+        <textarea class="feld" id="z-auswahl" rows="4" @bind="_input.Options" @bind:event="oninput"></textarea>
+    }
+    <SwitchRow Label="Pflichtfeld" @bind-Value="_input.Mandatory" />
+    <SwitchRow Label="Sichtbar" @bind-Value="_input.IsActive" />
+    <label class="zeig" for="z-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
+    <NumberInput Id="z-ordnung" @bind-Value="_input.Order" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Types = CustomFieldTypeDisplay.All.Select(t => (t.ToString(), CustomFieldTypeDisplay.Name(t))).ToList();
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     /// <summary>Existing definition to prefill when editing; null when creating.</summary>
     [Parameter] public CustomFieldDefinition? Exists { get; set; }
@@ -61,52 +36,52 @@
     /// <summary>Optional preselected record type when creating.</summary>
     [Parameter] public string? DefaultType { get; set; }
 
-    private MudForm _form = default!;
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<CustomFieldDefinitionInput, Task<bool>> Run { get; set; } = default!;
+
     private readonly CustomFieldDefinitionInput _input = new();
+    private string _start = string.Empty;
+    private string? _error;
+
+    private string Shape() => System.Text.Json.JsonSerializer.Serialize(_input);
 
     protected override void OnInitialized()
     {
-        if (Exists is null)
+        if (Exists is not null)
         {
-            if (!string.IsNullOrWhiteSpace(DefaultType))
-            {
-                _input.EntityType = DefaultType;
-            }
-            return;
+            _input.Name = Exists.Name;
+            _input.EntityType = Exists.EntityType;
+            _input.FieldType = Exists.FieldType;
+            _input.Options = Exists.Options;
+            _input.Mandatory = Exists.Mandatory;
+            _input.Order = Exists.Order;
+            _input.IsActive = Exists.IsActive;
         }
-        _input.Name = Exists.Name;
-        _input.EntityType = Exists.EntityType;
-        _input.FieldType = Exists.FieldType;
-        _input.Options = Exists.Options;
-        _input.Mandatory = Exists.Mandatory;
-        _input.Order = Exists.Order;
-        _input.IsActive = Exists.IsActive;
+        else if (!string.IsNullOrWhiteSpace(DefaultType))
+        {
+            _input.EntityType = DefaultType;
+        }
+        _start = Shape();
     }
 
-    private async Task Save()
+    private async Task<bool> SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _error = string.IsNullOrWhiteSpace(_input.Name) ? "Das Feld braucht einen Namen." : string.IsNullOrWhiteSpace(_input.EntityType) ? "Wähle, auf welchen Akten es steht." : null;
+        if (_error is not null)
         {
-            return;
+            return false;
         }
         _input.Name = _input.Name.Trim();
-        MudDialog.Close(DialogResult.Ok(_input));
+        return await Run(_input);
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the create/edit dialog; returns null if cancelled.</summary>
-    public static async Task<CustomFieldDefinitionInput?> ShowAsync(IDialogService dialog, string title,
+    public static Task ShowAsync(IDialogService dialog, string title, Func<CustomFieldDefinitionInput, Task<bool>> run,
         CustomFieldDefinition? exists = null, string? defaultType = null)
-    {
-        var parameters = new DialogParameters<CustomFieldDefinitionDialog>
+        => dialog.ShowAsync<CustomFieldDefinitionDialog>(null, new DialogParameters<CustomFieldDefinitionDialog>
         {
+            { x => x.Title, title },
+            { x => x.Run, run },
             { x => x.Exists, exists },
             { x => x.DefaultType, defaultType },
-        };
-        var reference = await dialog.ShowAsync<CustomFieldDefinitionDialog>(title, parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: CustomFieldDefinitionInput e } ? e : null;
-    }
+        }, FormSheet.Options);
 }

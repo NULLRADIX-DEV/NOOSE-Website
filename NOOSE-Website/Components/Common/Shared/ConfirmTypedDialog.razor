@@ -1,39 +1,21 @@
-﻿<MudDialog>
-    <DialogContent>
-        @if (!string.IsNullOrWhiteSpace(Text))
-        {
-            <MudText Typo="Typo.body2" Class="mb-3">@Text</MudText>
-        }
-        <MudText Typo="Typo.body2" Class="mb-2">Tippe zur Bestätigung <b>@ConfirmPhrase</b> ein:</MudText>
-        <MudTextField @bind-Value="_typed" Variant="Variant.Outlined" AutoFocus="true" Immediate="true" />
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="@Colour" Variant="Variant.Filled"
-                   Disabled="@(_typed.Trim() != ConfirmPhrase)"
-                   OnClick="Confirm">@ConfirmText</MudButton>
-    </DialogActions>
-</MudDialog>
+﻿<FormSheet Title="@Title" Hint="@Text" Verb="@ConfirmText" Save="@(() => Task.FromResult(Typed))" Blocked="@(!Typed)" Typing="true">
+    <label class="zeig" for="bestaetigung">Tippe zur Bestätigung <b>@ConfirmPhrase</b> ein:</label>
+    <input class="feld" id="bestaetigung" autocomplete="off" @bind="_typed" @bind:event="oninput" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public string Title { get; set; } = "Bestätigen";
     [Parameter] public string? Text { get; set; }
     [Parameter] public string ConfirmPhrase { get; set; } = string.Empty;
     [Parameter] public string ConfirmText { get; set; } = "Löschen";
 
-    /// <summary>Colour of the confirm button; red is right for a deletion and wrong for everything else.</summary>
-    [Parameter] public Color Colour { get; set; } = Color.Error;
-
     private string _typed = string.Empty;
 
-    private void Confirm() => MudDialog.Close(DialogResult.Ok(true));
-    private void Cancel() => MudDialog.Cancel();
+    private bool Typed => _typed.Trim() == ConfirmPhrase;
 
     /// <summary>Shows the dialog; returns true only if the operator typed the exact confirm phrase.</summary>
     public static async Task<bool> ShowAsync(IDialogService dialog, string title, string? text,
-        string confirmPhrase, string confirmText = "Löschen", Color colour = Color.Error)
+        string confirmPhrase, string confirmText = "Löschen")
     {
         var parameters = new DialogParameters<ConfirmTypedDialog>
         {
@@ -41,9 +23,8 @@
             { x => x.Text, text },
             { x => x.ConfirmPhrase, confirmPhrase },
             { x => x.ConfirmText, confirmText },
-            { x => x.Colour, colour },
         };
-        var reference = await dialog.ShowAsync<ConfirmTypedDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<ConfirmTypedDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: true };
     }

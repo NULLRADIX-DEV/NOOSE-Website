@@ -47,7 +47,8 @@ public sealed class AbductionStatisticsServiceTests
         Assert.Equal(1, stats.WithLeak);
         Assert.Equal(1, stats.ActiveCompromised);
         Assert.False(stats.OverTime.IsEmpty);
-        // top perpetrator resolves to the seeded faction and carries both incidents
+        Assert.Equal(AbductionOutcomeDisplay.All.Select(AbductionOutcomeDisplay.Name), stats.OutcomesOverTime.Series.Select(s => s.Name));
+        Assert.Equal(["Geflohen", "Getötet"], stats.OutcomesOverTime.Series.Where(s => s.Values.Sum() == 1).Select(s => s.Name));
         Assert.Equal(2, (int)stats.TopPerpetrators.Series[0].Values.Sum());
     }
 

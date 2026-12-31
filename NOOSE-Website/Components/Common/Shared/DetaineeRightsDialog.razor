@@ -2,20 +2,19 @@
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Class="noose-min-breite-frei" Style="min-width:340px;">
+<ReadSheet Title="@Title" Class="noose-dialog-lang">
+    <ChildContent>
+        <div class="vorlesen">
             @foreach (var paragraph in Paragraphs)
             {
-                <MudText Typo="Typo.body1">@paragraph</MudText>
+                <p>@paragraph</p>
             }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyAsync">Text kopieren</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">Schließen</MudButton>
-    </DialogActions>
-</MudDialog>
+        </div>
+    </ChildContent>
+    <Actions>
+        <button class="knopf" type="button" @onclick="CopyAsync">Text kopieren</button>
+    </Actions>
+</ReadSheet>
 
 @code {
     /// <summary>Dialog title, also the button's label.</summary>
@@ -38,10 +37,6 @@
         "Haben Sie Ihre Rechte verstanden?",
     ];
 
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
-    private void Close() => MudDialog.Close();
-
     private async Task CopyAsync()
     {
         try
@@ -57,6 +52,5 @@
 
     /// <summary>Opens the caution.</summary>
     public static Task ShowAsync(IDialogService dialog)
-        => dialog.ShowAsync<DetaineeRightsDialog>(Title,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        => dialog.ShowAsync<DetaineeRightsDialog>(Title, ReadSheet.Options);
 }

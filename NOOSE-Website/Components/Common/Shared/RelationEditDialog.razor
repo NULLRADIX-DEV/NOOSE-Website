@@ -1,29 +1,20 @@
 @* Dialog for editing the type and note of an existing person relation. *@
 @inject IRelationService RelationService
-@inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.subtitle1">@OtherPersonName</MudText>
-            <MudSelect T="RelationType" @bind-Value="_type" Label="Typ" Variant="Variant.Outlined" Dense="true">
-                @foreach (var t in RelationTypeDisplay.All)
-                {
-                    <MudSelectItem T="RelationType" Value="@t">@RelationTypeDisplay.Name(t)</MudSelectItem>
-                }
-            </MudSelect>
-            <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="2" MaxLength="500"
-                          HelperText="@MentionInput.Hint" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Abbrechen</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveAsync">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@($"Wie steht {OtherPersonName} zur Person?")" Verb="Speichern" Save="SaveAsync"
+           Dirty="@(_type != InitialType || (_note ?? string.Empty) != (InitialNote ?? string.Empty))">
+    <label class="zeig" for="be-art">Art der Beziehung</label>
+    <select class="feld" id="be-art" @onchange="e => _type = Enum.Parse<RelationType>((string)e.Value!)">
+        @foreach (var t in RelationTypeDisplay.All)
+        {
+            <option value="@t" selected="@(_type == t)">@RelationTypeDisplay.Name(t)</option>
+        }
+    </select>
+    <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="2" MaxLength="500"
+                  HelperText="@MentionInput.Hint" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string RelationId { get; set; } = default!;
@@ -33,7 +24,6 @@
 
     private RelationType _type;
     private string? _note;
-    private bool _saving;
     private ClaimsPrincipal _user = default!;
 
     protected override async Task OnInitializedAsync()
@@ -43,22 +33,10 @@
         _note = InitialNote;
     }
 
-    private async Task SaveAsync()
+    private async Task<bool> SaveAsync()
     {
-        _saving = true;
-        try
-        {
-            await RelationService.UpdateAsync(RelationId, _type, _note, _user);
-            MudDialog.Close();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
+        await RelationService.UpdateAsync(RelationId, _type, _note, _user);
+        return true;
     }
 
     public static async Task<bool> ShowAsync(IDialogService dialog, string relationId, string otherPersonName,
@@ -71,8 +49,7 @@
             { x => x.InitialType, initialType },
             { x => x.InitialNote, initialNote },
         };
-        var reference = await dialog.ShowAsync<RelationEditDialog>("Beziehung bearbeiten", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var reference = await dialog.ShowAsync<RelationEditDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false };
     }

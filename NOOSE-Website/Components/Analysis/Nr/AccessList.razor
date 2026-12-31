@@ -1,0 +1,93 @@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject IAuditLogQueryService AuditQuery
+@inject IRouteAccessService RouteAccess
+@inject IAgentRealNames RealNames
+@inject IDialogService DialogService
+@inject IAuthorizationService Authorization
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <span hidden data-bestand="@_towers.Stock"></span>
+    <RecordListPage TRow="AuditAccessRow" TFilter="ProtocolFilter" TExtras="AuditAccessRow" Kind="_kind" Blocks="Blocks"
+                    Title="Wer hat was gelesen?" Placeholder="Agent oder Akte" FirstText="Noch hat niemand eine Akte geöffnet.">
+        <Lead>
+            @(_lead ?? "Hier steht nur, wer eine Akte geöffnet hat, ohne Wertung.")
+            @if (_linksCounterIntel)
+            {
+                <text> Muster darin zeigt das <a href="@AuditAccessIntro.CounterIntelRoute">Lagebild</a>.</text>
+            }
+        </Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public AuditFilterOptions Options { get; set; } = default!;
+
+    private MemoryListKind<AuditAccessRow, ProtocolFilter>? _kind;
+    private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private ProtocolFilter? _asked;
+    private IReadOnlyList<AuditAccessRow> _rows = [];
+    private AccessTowers _towers = new([]);
+    private string? _lead;
+    private bool _linksCounterIntel;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _linksCounterIntel = await AuditAccessIntro.LinksCounterIntelAsync(Authorization, User);
+        try
+        {
+            _names = await RealNames.GetAsync();
+        }
+        catch (Exception) { /* codenames do */ }
+        _kind = new MemoryListKind<AuditAccessRow, ProtocolFilter>
+        {
+            EntityType = "Zugriffsprotokoll",
+            Plural = "Zugriffe",
+            NoneFound = "Dazu gibt es keinen Zugriff",
+            Orders = ProtocolViews.Orders,
+            Everything = new(),
+            Presets = ProtocolViews.AccessPresets(DateTime.Now),
+            Pairs = ProtocolViews.Pairs,
+            Read = query => ProtocolViews.Read(query, withAction: false),
+            Pick = current => ProtocolFilterSheet.ShowAsync(DialogService, Options, current, withAction: false),
+            Source = async (filter, search, _, token) =>
+            {
+                await ReadAsync(filter, token);
+                return _rows.Where(r => ProtocolViews.Matches(r, search)).ToList();
+            },
+            // only openable links
+            Prepare = async (page, _, token) =>
+                _open.UnionWith(await RouteAccess.OpenableAsync(User, page.Select(r => AuditEntityDisplay.Route(r.EntityType, r.EntityId)), token)),
+            Id = row => $"{row.Id}",
+            View = (row, _) => ProtocolViews.View(row, _towers, DateTime.Now, _names, Href(row)),
+        };
+    }
+
+    private async Task ReadAsync(ProtocolFilter filter, CancellationToken token)
+    {
+        if (_asked == filter)
+        {
+            return;
+        }
+        var page = await AuditQuery.QueryAccessAsync(filter.Query, User, token);
+        (_asked, _rows, _towers) = (filter, page.Rows, new AccessTowers(page.Rows));
+        _lead = ProtocolViews.Cut(page.TotalCount, page.Rows.Count);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private string Href(AuditAccessRow row)
+        => AuditEntityDisplay.Route(row.EntityType, row.EntityId) is { } route && _open.Contains(route)
+            ? route
+            : AnalysisPages.Address(AnalysisPages.Evidence, AnalysisPages.Accesses, [.. ProtocolViews.Pairs(_asked ?? new())]);
+}

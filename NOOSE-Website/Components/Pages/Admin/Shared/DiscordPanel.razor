@@ -1,190 +1,84 @@
-@* Discord webhook routing: one channel per notification category. Managed by leadership. *@
+@inherits SettingsSection
 @inject IDiscordWebhookService Discord
 @inject IFactionThreatBoardService ThreatBoard
 @inject IDiscordBotRoutes Routes
-@inject ISnackbar Snackbar
 
-
-<details class="noose-erklaerung">
-    <summary>
-        <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Color="Color.Info" />
-        So funktioniert die Weiterleitung
-    </summary>
-    <div class="noose-erklaerung-inhalt">
-        <p>
-            Leite ausgewählte Ereignis-Kategorien zusätzlich in Discord-Channels weiter – pro Kategorie ein eigener
-            Channel-Webhook. Der Nachrichtentext enthält nur einen generischen Hinweis und einen login-geschützten Link –
-            <b>niemals</b> Namen, Aktenzeichen, Notizen oder eingestufte Inhalte (die sieht man erst nach Login mit den nötigen
-            Rechten). <b>Zusätzlich</b> wird angepingt: persönliche Kategorien (Erwähnung, Wiedervorlage) pingen die
-            betroffene(n) Person(en) direkt, Broadcast-Kategorien die je Kategorie konfigurierte Rolle. Der Ping verrät
-            nur <i>wer</i> bzw. <i>welche Rolle</i> gemeint ist – nicht den Inhalt.
-        </p>
-        <p>
-            Drei Kategorien sind bewusst ausführlicher, weil sie <b>Bekanntmachungen</b> sind und keine Hinweise auf eine
-            Akte: <b>Personalakte-Eintrag</b> und <b>Kündigung</b> posten ein Embed mit Name, Datum und Begründung,
-            <b>Ehrung</b> eines mit Codename, Ehrenzeichen, Verleihungstext und Verleihendem. Die Kündigung geht in ihren
-            eigenen Channel und pingt niemanden, die Ehrung pingt den Geehrten.
-        </p>
-        <p>
-            Jeder Agent legt im Profil fest, wann ihn die persönlichen Kategorien (Erwähnung, Aufgabe, Wiedervorlage, überfällige Quittierung)
-            anpingen: sofort, nie oder <b>gesammelt</b>. Gesammeltes geht einmal am Tag um @DiscordPings.DigestHour Uhr in den
-            Channel <b>Tagesüberblick</b>, eine Zeile je Agent mit Ping und der Zahl der ungelesenen Meldungen, ohne Titel.
-            Ohne diesen Channel lässt sich „gesammelt“ im Profil nicht wählen.
-        </p>
-        <p>
-            Auch <b>Gefahrenlage (Fraktionen)</b> nennt Namen, ist aber kein Hinweis, sondern eine feste Nachricht: Sie
-            listet jede Fraktion, deren Bedrohungs-Score über der eingestellten Schwelle liegt, mit Score und wird bei jeder
-            Änderung bearbeitet statt neu gepostet (geprüft wird etwa alle zwei Minuten, der Stand wird mindestens stündlich
-            erneuert). Eingestufte Akten, Staatsfraktionen und archivierte Fraktionen stehen nie darauf, gepingt wird niemand.
-            Wechselst du den Webhook, leerst ihn oder schaltest Discord aus, löscht der nächste Durchlauf die alte Nachricht.
-        </p>
-    </div>
-</details>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <dl class="noose-kennzahlen mb-4">
-        <div><dt>Weiterleitung</dt><dd class="@(_input.Enabled ? "mud-success-text" : "mud-warning-text")">@(_input.Enabled ? "aktiv" : "aus")</dd></div>
-        <div><dt>Kategorien mit Channel</dt><dd>@Configured von @_types.Count</dd></div>
-        <div><dt>Über den Bot</dt><dd>@_routes.Count(r => r.Value == BotRouteState.Bot)</dd></div>
-        <div><dt>Mit Problem</dt><dd class="@(Problems > 0 ? "mud-warning-text" : null)">@Problems</dd></div>
-    </dl>
-
-    <MudStack Spacing="4">
-        <section class="noose-karte noose-karte-akzent">
-            <SectionHeader Title="Grundeinstellungen" Icon="@Icons.Material.Filled.Tune" Class="mb-2" />
-            <MudSwitch T="bool" @bind-Value="_input.Enabled" Color="Color.Primary" Label="Discord-Weiterleitung aktiv" />
-            <MudTextField @bind-Value="_input.SiteBaseUrl" Label="Basis-URL für Links" Variant="Variant.Outlined"
-                          Class="mt-2" Placeholder="@DiscordWebhookConfig.DefaultBaseUrl"
-                          HelperText="Vorangestellt bei relativen Links in den Discord-Nachrichten." />
-            <MudSwitch T="bool" @bind-Value="_input.IncludeHeadline" Color="Color.Primary" Class="mt-2"
-                       Label="Header/Inhalt mitsenden (Ankündigung, Bewerbung inkl. Name, Terminkopf)" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Aus: nur generischer Hinweis. An: Ankündigungs-Titel bzw. Bewerbername stehen direkt in der Discord-Nachricht
-                (nur diese Kategorien; Besprechungen/Lageberichte bleiben generisch).
-            </MudText>
-        </section>
-
-        <section class="noose-karte">
-            <SectionHeader Title="Channel je Kategorie" Icon="@Icons.Material.Filled.Tag" Class="mb-1">
-                <TitleContent>
-                    <span class="noose-pille">@Configured / @_types.Count</span>
-                </TitleContent>
-            </SectionHeader>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-                Trage pro Kategorie die Webhook-URL des Ziel-Channels ein (in Discord: Channel →
-                Einstellungen → Integrationen → Webhooks). Leer lassen = diese Kategorie nicht weiterleiten.
-                Server und Kanal liest der FIB-Bot aus dem Webhook. Der Chip zeigt, wie die gespeicherte URL gerade ankommt:
-                als Karte des Bots oder per Webhook, mit dem Grund.
-            </MudText>
-            <MudStack Spacing="3">
-                @foreach (var type in _types)
+<SettingsFrame Of="this" Slug="discord" Heading="Was geht nach Discord?" Lead="@Sentence" Help="About"
+               Scene="@SettingsScenes.Desk([_types.Count == 0 ? 0 : (double)Configured / _types.Count, SettingsScenes.Share(_input.ThreatBoardThreshold, 0, 100)], [_input.Enabled, _input.IncludeHeadline])">
+    <SettingsTopics Topics="Topics" Keep="true" Context="topic">
+        @switch (topic)
+        {
+            case "grundlage":
+                <SwitchRow Label="Weiterleitung" Hint="Aus: Es geht nichts nach Discord." @bind-Value="_input.Enabled" />
+                <SwitchRow Label="Überschrift mitsenden" @bind-Value="_input.IncludeHeadline"
+                           Hint="An: Der Titel eines Aushangs, der Name eines Bewerbers und der Kopf eines Termins stehen in der Nachricht. Alles andere bleibt neutral." />
+                <SettingsText Id="d-adresse" Label="Adresse vor den Links" @bind-Value="_input.SiteBaseUrl" Placeholder="@DiscordWebhookConfig.DefaultBaseUrl" />
+                <SettingsBar Of="this" Save="SaveAsync" />
+                break;
+            case "teilen":
+                <ShareChannelsPanel />
+                break;
+            case "bot":
+                <DiscordBotPanel />
+                break;
+            case "bot-kanaele":
+                <DiscordBotChannelsPanel />
+                break;
+            default:
+                @if (Working.Count > 0)
                 {
-                    @* phones: one block per category, name on top, the fields under it at full width (measured 504px wide) *@
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
-                        <MudIcon Icon="@NotificationTypeDisplay.Icon(type)" Color="Color.Default" />
-                        <div style="min-width:190px;" class="noose-eintrag-titel noose-min-breite-frei">
-                            <MudText Typo="Typo.body2">@NotificationTypeDisplay.Name(type)</MudText>
-                            @if (IsInternal(type))
-                            {
-                                <MudTooltip Text="Der Link kann auf eine interne Akte führen. Lege die Meldung auf einen internen, zugriffsbeschränkten Channel.">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                                             Icon="@Icons.Material.Filled.Lock">intern</MudChip>
-                                </MudTooltip>
-                            }
-                        </div>
-                        <MudTextField @bind-Value="_webhooks[type]" Placeholder="https://discord.com/api/webhooks/…"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1 noose-breite-frei" />
-                        @if (type == NotificationType.FactionThreatBoard)
-                        {
-                            <MudNumericField T="int" @bind-Value="_input.ThreatBoardThreshold" Label="Score über"
-                                             Min="DiscordWebhookConfig.MinThreatBoardThreshold"
-                                             Max="DiscordWebhookConfig.MaxThreatBoardThreshold"
-                                             Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:130px;" Class="noose-breite-frei"
-                                             HelperText="Schwelle der Liste." />
-                        }
-                        @if (DiscordRouting.PingsRole(type))
-                        {
-                            <MudTextField @bind-Value="_roles[type]" Label="Rollen-ID" Placeholder="@DiscordRouting.DefaultRole(type)"
-                                          Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:220px;" Class="noose-breite-frei"
-                                          HelperText="Rolle, die bei diesem Ereignis gepingt wird." />
-                        }
-                        else if (DiscordRouting.PingsNobody(type))
-                        {
-                            <MudTooltip Text="@(type == NotificationType.FactionThreatBoard
-                                                   ? "Die Gefahrenlage pingt niemanden – die Nachricht wird nur bearbeitet."
-                                                   : "Diese Kategorie pingt niemanden – die Namen stehen als Mention im Embed, lösen aber keine Benachrichtigung aus.")">
-                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined"
-                                         Icon="@Icons.Material.Filled.NotificationsOff">ohne Ping</MudChip>
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <MudTooltip Text="Diese Kategorie pingt die betroffene(n) Person(en) direkt per Discord-Mention.">
-                                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined"
-                                         Icon="@Icons.Material.Filled.AlternateEmail">pingt Empfänger</MudChip>
-                            </MudTooltip>
-                        }
-                        @if (RouteChip(type) is { } route)
-                        {
-                            <MudTooltip Text="@route.Tip">
-                                <MudChip T="string" Size="Size.Small" Color="@route.Color" Variant="Variant.Outlined"
-                                         Icon="@route.Icon">@route.Text</MudChip>
-                            </MudTooltip>
-                        }
-                        @if (type == NotificationType.FactionThreatBoard)
-                        {
-                            @* a test post would sit in the board's channel; refreshing posts the board itself *@
-                            <MudTooltip Text="Gefahrenlage jetzt aktualisieren (verwendet die zuletzt gespeicherten Einstellungen).">
-                                <MudIconButton Icon="@Icons.Material.Filled.Refresh" Color="Color.Primary"
-                                               Disabled="@(_refreshing || !_user.MayWrite())"
-                                               OnClick="RefreshBoardAsync" aria-label="Gefahrenlage aktualisieren" />
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <MudTooltip Text="Schickt eine als Test markierte Beispielkarte dieser Kategorie, ohne jemanden zu pingen. Über den Bot mit echtem Aussehen, sonst als Text per Webhook. Verwendet die zuletzt gespeicherte URL.">
-                                <MudIconButton Icon="@Icons.Material.Filled.Send" Color="Color.Primary"
-                                               OnClick="@(() => TestAsync(type))" aria-label="Test senden" />
-                            </MudTooltip>
-                        }
-                    </MudStack>
+                    <SettingsRows TItem="NotificationType" Items="Working" Row="Line" Key="t => t" OnPick="@(MayWrite ? EventCallback.Factory.Create<NotificationType>(this, EditAsync) : default)" Tools="@(MayWrite ? Actions : null)" Compact="true" Drawn="false" />
                 }
-            </MudStack>
-        </section>
-
-        <MudStack Row="true" Justify="Justify.FlexEnd">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                       OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
-        </MudStack>
-    </MudStack>
-}
+                @if (Silent.Count > 0)
+                {
+                    <h2 class="klein">Ohne Kanal, @Silent.Count</h2>
+                    <SettingsRows TItem="NotificationType" Items="Silent" From="Working.Count" Row="Line" Key="t => t" OnPick="@(MayWrite ? EventCallback.Factory.Create<NotificationType>(this, EditAsync) : default)" Compact="true" Drawn="false" />
+                }
+                break;
+        }
+    </SettingsTopics>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics =
+        [("kanaele", "Kanäle"), ("grundlage", "Grundlage"), ("teilen", "Akten teilen"), ("bot", "Bot"), ("bot-kanaele", "Kanäle des Bots")];
+
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Jede Art von Meldung bekommt ihren eigenen Kanal. In der Nachricht stehen nur ein neutraler Hinweis und ein Link hinter dem Login, nie Namen, Aktenzeichen, Notizen oder eingestufte Inhalte.",
+        "Persönliche Meldungen wie Erwähnung und Reminder pingen die betroffenen Agenten, die übrigen eine Rolle. Der Ping verrät nur, wer gemeint ist.",
+        "Bekanntmachungen sind ausführlicher: Personalakte-Eintrag und Kündigung nennen Name, Datum und Begründung, eine Ehrung nennt Codename, Ehrenzeichen, Text und Verleihenden. Die Kündigung pingt niemanden, die Ehrung den Geehrten.",
+        $"Jeder Agent legt im Profil fest, ob ihn persönliche Meldungen sofort, nie oder gesammelt erreichen. Gesammeltes steht einmal am Tag um {DiscordPings.DigestHour} Uhr im Kanal „Tagesüberblick“. Ohne diesen Kanal lässt sich „gesammelt“ nicht wählen.",
+        "Die Gefahrenlage ist eine feste Nachricht mit allen Fraktionen über der Schwelle. Sie wird bei Änderungen bearbeitet, geprüft etwa alle zwei Minuten. Eingestufte Akten, Staatsfraktionen und das Archiv stehen nie darauf. Ohne Webhook oder mit ausgeschaltetem Discord verschwindet sie beim nächsten Durchlauf.",
+    ];
 
     private static readonly IReadOnlyList<NotificationType> _types = DiscordRouting.RoutableTypes;
 
-    private ClaimsPrincipal _user = new();
     private DiscordWebhookConfigInput _input = new();
     private readonly Dictionary<NotificationType, string?> _webhooks = new();
     private readonly Dictionary<NotificationType, string?> _roles = new();
     private readonly Dictionary<NotificationType, BotRouteState> _routes = new();
     private readonly HashSet<NotificationType> _ownChannel = [];
-    private bool _load = true;
-    private bool _saving;
     private bool _refreshing;
 
-    /// <summary>The chip of one category's route.</summary>
-    private sealed record RouteBadge(string Text, Color Color, string Icon, string Tip);
+    protected override string State => Shape(_input.Enabled, _input.IncludeHeadline, _input.SiteBaseUrl);
 
-    protected override async Task OnInitializedAsync()
+    private IReadOnlyList<NotificationType> Working => _types.Where(t => HasChannel(t) || _ownChannel.Contains(t)).ToList();
+
+    private IReadOnlyList<NotificationType> Silent => _types.Except(Working).ToList();
+
+    private bool HasChannel(NotificationType type) => !string.IsNullOrWhiteSpace(_webhooks.GetValueOrDefault(type));
+
+    private int Configured => _types.Count(HasChannel);
+
+    private int Problems => _routes.Count(r => r.Value is BotRouteState.Failing or BotRouteState.Unknown);
+
+    private string Sentence => !_input.Enabled ? "Gerade nichts, die Weiterleitung ist aus."
+        : $"{Configured} von {_types.Count} Arten von Meldungen haben einen Kanal"
+          + (Problems == 0 ? "." : Problems == 1 ? ", bei einer gibt es ein Problem." : $", bei {Problems} gibt es ein Problem.");
+
+    protected override async Task ReadAsync()
     {
-        _user = (await AuthStateTask).User;
         var config = await Discord.GetConfigAsync();
         _input = new DiscordWebhookConfigInput
         {
@@ -201,17 +95,24 @@ else
         {
             _roles[type] = config.Roles.GetValueOrDefault(type);
         }
-        _load = false;
-        // form first
-        StateHasChanged();
-        await LoadRoutesAsync(config);
+    }
+
+    // Discord answers late
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadRoutesAsync();
+            StateHasChanged();
+        }
     }
 
     /// <summary>Reads each saved webhook's route once per distinct URL.</summary>
-    private async Task LoadRoutesAsync(DiscordWebhookConfig config)
+    private async Task LoadRoutesAsync()
     {
         try
         {
+            var config = await Discord.GetConfigAsync();
             var urls = _types
                 .Select(type => config.Webhooks.GetValueOrDefault(type))
                 .Where(url => !string.IsNullOrWhiteSpace(url))
@@ -252,91 +153,110 @@ else
         }
     }
 
-    private int Configured => _types.Count(type => !string.IsNullOrWhiteSpace(_webhooks.GetValueOrDefault(type)));
-
-    private int Problems => _routes.Count(r => r.Value is BotRouteState.Failing or BotRouteState.Unknown);
-
-    private BotRouteState? RouteStateOf(NotificationType type)
-        => _routes.TryGetValue(type, out var state) && state != BotRouteState.NoWebhook ? state : null;
-
-    private RouteBadge? RouteChip(NotificationType type) => RouteStateOf(type) switch
+    private EntryView Line(NotificationType type)
     {
-        BotRouteState.Bot when _ownChannel.Contains(type) => new("Bot", Color.Success, Icons.Material.Filled.SmartToy,
-            "Der FIB-Bot postet diese Kategorie als Karte in seinen Kanal aus dem Bot-Bereich, sonst in den Kanal des Webhooks."),
-        BotRouteState.Bot => new("Bot", Color.Success, Icons.Material.Filled.SmartToy,
-            "Der FIB-Bot postet diese Kategorie als Karte in den Kanal des Webhooks."),
-        BotRouteState.BotOff => new("Webhook – Bot aus", Color.Default, Icons.Material.Filled.Link,
-            "Der Bot ist nicht eingerichtet oder abgeschaltet; der Webhook postet."),
-        BotRouteState.OtherServer => new("Webhook – anderer Server", Color.Default, Icons.Material.Filled.Link,
-            "Der Webhook gehört nicht zum Server des Bots; der Webhook postet."),
-        BotRouteState.Failing => new("Webhook – Kanalrecht fehlt", Color.Warning, Icons.Material.Filled.WarningAmber,
-            "Der Bot konnte dort zuletzt nicht schreiben („Nachrichten senden“, in Threads „In Threads senden“). Der Webhook postet zehn Minuten lang, danach versucht es der Bot erneut."),
-        BotRouteState.Unknown => new("Webhook – unbekannt", Color.Default, Icons.Material.Filled.HelpOutline,
-            "Server und Kanal des Webhooks ließen sich nicht abfragen; der Webhook postet."),
-        _ => null,
+        var (word, _) = Route(type);
+        return new EntryView(NotificationTypeDisplay.Name(type), word, Reach(type), Urgent: _routes.GetValueOrDefault(type) == BotRouteState.Failing);
+    }
+
+    /// <summary>Whom a message pings, and whether its channel has to be an internal one.</summary>
+    private static string Reach(NotificationType type)
+        => (DiscordRouting.PingsRole(type) ? "Pingt eine Rolle" : DiscordRouting.PingsNobody(type) ? "Pingt niemanden" : "Pingt die Betroffenen")
+            + (IsInternal(type) ? ", nur für interne Kanäle" : string.Empty);
+
+    /// <summary>How the saved channel is reached right now: a word for the row, a sentence for the sheet.</summary>
+    private (string? Word, string? Told) Route(NotificationType type) => _routes.GetValueOrDefault(type, BotRouteState.NoWebhook) switch
+    {
+        BotRouteState.Bot when _ownChannel.Contains(type) => ("Bot", "Der Bot postet das als Karte in seinen eigenen Kanal, sonst in den Kanal des Webhooks."),
+        BotRouteState.Bot => ("Bot", "Der Bot postet das als Karte in den Kanal des Webhooks."),
+        BotRouteState.BotOff => ("Webhook", "Der Bot ist nicht eingerichtet oder aus, deshalb postet der Webhook."),
+        BotRouteState.OtherServer => ("Webhook", "Der Webhook gehört nicht zum Server des Bots, deshalb postet er selbst."),
+        BotRouteState.Failing => ("Kanalrecht fehlt", "Der Bot konnte dort zuletzt nicht schreiben („Nachrichten senden“, in Threads „In Threads senden“). Zehn Minuten lang postet der Webhook, dann versucht es der Bot erneut."),
+        BotRouteState.Unknown => ("Webhook, ungeprüft", "Server und Kanal ließen sich nicht abfragen, der Webhook postet."),
+        _ => (HasChannel(type) ? "Webhook" : null, null),
     };
+
+    private RenderFragment<NotificationType> Actions => type => __builder =>
+    {
+        @if (type == NotificationType.FactionThreatBoard)
+        {
+            @* no test post *@
+            <button type="button" class="leise" disabled="@(_refreshing || !User.MayWrite())" aria-label="Gefahrenlage aktualisieren" @onclick="RefreshBoardAsync">Aktualisieren</button>
+        }
+        else
+        {
+            <button type="button" class="leise" aria-label="@($"Test senden: {NotificationTypeDisplay.Name(type)}")" title="Schickt eine Beispielkarte, ohne jemanden zu pingen" @onclick="() => TestAsync(type)">Testen</button>
+        }
+    };
+
+    private Task EditAsync(NotificationType type)
+        => DiscordChannelSheet.ShowAsync(DialogService, type, new DiscordChannelInput(_webhooks.GetValueOrDefault(type), _roles.GetValueOrDefault(type), _input.ThreatBoardThreshold),
+            string.Join(" ", new[] { Reach(type) + ".", Route(type).Told }.Where(t => t is not null)), input => KeepAsync(type, input));
+
+    // only the channel
+    private Task<bool> KeepAsync(NotificationType type, DiscordChannelInput input) => RunAsync(async () =>
+    {
+        var config = await Discord.GetConfigAsync();
+        var webhooks = _types.ToDictionary(t => t, t => config.Webhooks.GetValueOrDefault(t));
+        var roles = DiscordRouting.RoleRoutableTypes.ToDictionary(t => t, t => config.Roles.GetValueOrDefault(t));
+        webhooks[type] = input.Webhook;
+        if (roles.ContainsKey(type))
+        {
+            roles[type] = input.Role;
+        }
+        var threshold = type == NotificationType.FactionThreatBoard ? input.Threshold : config.ThreatBoardThreshold;
+        await Discord.SaveConfigAsync(new DiscordWebhookConfigInput
+        {
+            Enabled = config.Enabled,
+            SiteBaseUrl = config.SiteBaseUrl == DiscordWebhookConfig.DefaultBaseUrl ? null : config.SiteBaseUrl,
+            IncludeHeadline = config.IncludeHeadline,
+            ThreatBoardThreshold = threshold,
+            Webhooks = webhooks,
+            Roles = roles,
+        }, User);
+        (_webhooks[type], _input.ThreatBoardThreshold) = (input.Webhook, threshold);
+        if (_roles.ContainsKey(type))
+        {
+            _roles[type] = input.Role;
+        }
+        await LoadRoutesAsync();
+    }, "Kanal gespeichert.", reload: false);
 
     private async Task SaveAsync()
     {
-        _saving = true;
-        try
+        _input.Webhooks = new Dictionary<NotificationType, string?>(_webhooks);
+        _input.Roles = new Dictionary<NotificationType, string?>(_roles);
+        if (await RunAsync(() => Discord.SaveConfigAsync(_input, User), "Discord-Einstellungen gespeichert."))
         {
-            _input.Webhooks = new Dictionary<NotificationType, string?>(_webhooks);
-            _input.Roles = new Dictionary<NotificationType, string?>(_roles);
-            await Discord.SaveConfigAsync(_input, _user);
-            Snackbar.Add("Discord-Einstellungen gespeichert.", Severity.Success);
-            await LoadRoutesAsync(await Discord.GetConfigAsync());
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
+            await LoadRoutesAsync();
         }
     }
 
-    private async Task TestAsync(NotificationType type)
+    private Task TestAsync(NotificationType type) => RunAsync(async () =>
     {
-        try
-        {
-            var ok = await Discord.TestAsync(type, _user);
-            Snackbar.Add(ok ? "Test-Nachricht gesendet." : "Kein gespeicherter Webhook für diese Kategorie (erst speichern).",
-                ok ? Severity.Success : Severity.Warning);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+        var ok = await Discord.TestAsync(type, User);
+        Snackbar.Add(ok ? "Test-Nachricht gesendet." : "Für diese Meldung ist kein Webhook gespeichert.", ok ? Severity.Success : Severity.Warning);
+    }, reload: false);
 
     private async Task RefreshBoardAsync()
     {
         _refreshing = true;
-        try
+        await RunAsync(async () =>
         {
-            var outcome = await ThreatBoard.RefreshAsync(_user);
-            // bot board took over
+            var outcome = await ThreatBoard.RefreshAsync(User);
+            // bot took over
             var botBoard = outcome == ThreatBoardOutcome.Off && await Routes.FactionBoardChannelAsync() is not null;
             var (text, severity) = outcome switch
             {
                 ThreatBoardOutcome.Posted => ("Gefahrenlage gepostet.", Severity.Success),
                 ThreatBoardOutcome.Edited or ThreatBoardOutcome.Unchanged => ("Gefahrenlage aktualisiert.", Severity.Success),
                 ThreatBoardOutcome.Off when botBoard => ("Die Fraktionstafel des Bots hat die Gefahrenlage übernommen und aktualisiert sich von selbst. Ein Webhook wird dafür nicht mehr gebraucht.", Severity.Info),
-                ThreatBoardOutcome.Off => ("Discord ist aus oder für die Gefahrenlage ist kein Webhook gespeichert (erst speichern).", Severity.Warning),
-                _ => ("Discord hat die Gefahrenlage nicht angenommen. Webhook prüfen; der nächste Durchlauf versucht es erneut.", Severity.Error),
+                ThreatBoardOutcome.Off => ("Discord ist aus oder für die Gefahrenlage ist kein Webhook gespeichert.", Severity.Warning),
+                _ => ("Discord hat die Gefahrenlage nicht angenommen. Prüf den Webhook, der nächste Durchlauf versucht es erneut.", Severity.Error),
             };
             Snackbar.Add(text, severity);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _refreshing = false;
-        }
+        }, reload: false);
+        _refreshing = false;
     }
 
     // every routable category except the outward ones is internal (link may reach a classified record)

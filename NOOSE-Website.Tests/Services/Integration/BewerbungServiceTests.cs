@@ -7,6 +7,7 @@ using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Services;
 using NSubstitute;
@@ -20,7 +21,7 @@ public sealed class BewerbungServiceTests
     private static readonly DateTime T0 = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static (BewerbungService Svc, ISourcesStorageService Storage, IBewerbungssperreService Sperren,
-        INotificationService Notifications, BewerbungBroadcaster Broadcaster, List<string> Reported) Build(SqliteTestContext ctx)
+        INotificationService Notifications, BewerbungBroadcaster Broadcaster, List<string> Reported) Build(SqliteTestContext ctx, IDbContextFactory<AppDbContext>? factory = null)
     {
         var caseNo = Substitute.For<ICaseNumberService>();
         caseNo.NextAsync(Arg.Any<AppDbContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(CaseNo);
@@ -32,7 +33,7 @@ public sealed class BewerbungServiceTests
         broadcaster.Modified += id => reported.Add(id);
         var applicationCases = Substitute.For<IApplicationCaseService>();
         var logger = Substitute.For<ILogger<BewerbungService>>();
-        var svc = new BewerbungService(ctx.Factory, caseNo, storage, broadcaster, sperren, notifications, Substitute.For<IApplicantDmNotifier>(),
+        var svc = new BewerbungService(factory ?? ctx.Factory, caseNo, storage, broadcaster, sperren, notifications, Substitute.For<IApplicantDmNotifier>(),
             FakeDiscordMembership.Always(DiscordMembership.Unknown), Substitute.For<IDiscordDmService>(), applicationCases, FakeRecruitingAutomation.With(), logger);
         return (svc, storage, sperren, notifications, broadcaster, reported);
     }
@@ -334,7 +335,7 @@ public sealed class BewerbungServiceTests
         var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max" };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.SubmitAsync(model, null, null, null, Junior("me")));
+            () => svc.SubmitAsync(model, null, null, null, ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
 
         using var db = ctx.NewContext();
         Assert.Empty(db.Bewerbungen.ToList());
@@ -1102,10 +1103,197 @@ public sealed class BewerbungServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PostInternalAsync("b1", "text", Junior("me")));
     }
 
-    // ---------- EditInternalMessageAsync ----------
+    // ---------- editing a message ----------
+
+    /// <summary>One line of each kind; CreatedById mirrors what the audit interceptor would stamp.</summary>
+    private static async Task SeedThreadAsync(SqliteTestContext ctx, BewerbungStatus status = BewerbungStatus.Eingereicht, string applicant = "u1")
+    {
+        BewerbungMessage Line(string id, BewerbungMessageAudience audience, string by, bool fromApplicant = false, bool automatic = false)
+        {
+            var line = Msg("b1", audience, audience == BewerbungMessageAudience.Bewerber ? "<p>Erste Fassung</p>" : "Erste Fassung", T0, fromApplicant);
+            (line.Id, line.CreatedById, line.IsAutomatic) = (id, by, automatic);
+            return line;
+        }
+
+        await using var db = ctx.NewContext();
+        db.Bewerbungen.Add(Bew("b1", applicant, status: status));
+        db.BewerbungMessages.AddRange(
+            Line("notiz", BewerbungMessageAudience.Intern, "hrb"),
+            Line("spur", BewerbungMessageAudience.Intern, "hrb", automatic: true),
+            Line("brief", BewerbungMessageAudience.Bewerber, "hrb"),
+            Line("antwort", BewerbungMessageAudience.Bewerber, applicant, fromApplicant: true));
+        await db.SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData("notiz", "Zweite Fassung", "Erste Fassung")]
+    [InlineData("brief", "<p>Zweite Fassung</p>", "<p>Erste Fassung</p>")]
+    public async Task The_office_changes_its_own_line_and_the_wording_before_is_kept(string id, string text, string before)
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+        var (svc, _, _, notifications, _, reported) = Build(ctx);
+
+        await svc.EditMessageAsync(id, $"  {text}  ", Hrb());
+
+        var wordings = await svc.GetMessageVersionsAsync(id, Hrb("other"));
+        Assert.Equal([text, before], wordings.Select(w => w.Text).ToArray());
+        Assert.All(wordings, w => Assert.Equal(id == "brief", w.IsHtml));
+        Assert.Equal(T0, wordings[1].WrittenAt);
+        Assert.Equal(["b1"], reported);
+        await notifications.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default, default!, default, default);
+        await notifications.DidNotReceiveWithAnyArgs().NotifyMentionedAsync(default, default!, default, default!, default!, default!, default, default);
+    }
 
     [Fact]
-    public async Task EditInternalMessageAsync_OwnMessage_Updates_AndReports()
+    public async Task Saving_the_same_words_keeps_nothing_and_says_nothing()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+        var (svc, _, _, _, _, reported) = Build(ctx);
+
+        await svc.EditMessageAsync("brief", "<p>Erste Fassung</p>", Hrb());
+        await svc.EditAsApplicantAsync("antwort", "<p>Erste Fassung</p>", Applicant());
+
+        Assert.Empty(reported);
+        await using var db = ctx.NewContext();
+        Assert.False(await db.MessageVersions.AnyAsync());
+        Assert.All(await db.BewerbungMessages.ToListAsync(), m => Assert.Null(m.ModifiedAt));
+    }
+
+    [Theory]
+    [InlineData("notiz")]
+    [InlineData("brief")]
+    [InlineData("antwort")]
+    public async Task Nobody_restates_a_foreign_line_of_an_application(string id)
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+        var svc = Build(ctx).Svc;
+
+        foreach (var actor in new[] { Hrb("other"), Leader(), Junior(), OnlyReader("hrb"), Partner() })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditMessageAsync(id, "<p>Anders</p>", actor));
+        }
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditAsApplicantAsync(id, "<p>Anders</p>", Applicant("u2")));
+        await using var db = ctx.NewContext();
+        Assert.False(await db.MessageVersions.AnyAsync());
+    }
+
+    [Theory]
+    [InlineData("notiz")]
+    [InlineData("brief")]
+    public async Task An_applicant_changes_no_line_of_the_office(string id)
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Build(ctx).Svc.EditAsApplicantAsync(id, "<p>Anders</p>", Applicant()));
+    }
+
+    [Fact]
+    public async Task A_line_the_system_wrote_stays_as_it_is()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Build(ctx).Svc.EditMessageAsync("spur", "Anders", Hrb()));
+    }
+
+    [Fact]
+    public async Task The_applicant_reads_the_own_earlier_words_but_only_learns_that_the_office_corrected_itself()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+        var svc = Build(ctx).Svc;
+        await svc.EditMessageAsync("notiz", "Zweite Fassung", Hrb());
+        await svc.EditMessageAsync("brief", "<p>Zweite Fassung</p>", Hrb());
+        await svc.EditAsApplicantAsync("antwort", "<p>Zweite Fassung<script>x()</script></p>", Applicant());
+
+        Assert.Equal(["<p>Zweite Fassung</p>", "<p>Erste Fassung</p>"], (await svc.GetMessageVersionsAsync("antwort", Applicant())).Select(w => w.Text).ToArray());
+        Assert.Equal(2, (await svc.GetMessageVersionsAsync("antwort", Hrb())).Count);
+        foreach (var id in new[] { "notiz", "brief" })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetMessageVersionsAsync(id, Applicant()));
+        }
+        // mark only
+        Assert.All(await svc.GetMessagesAsync("b1", BewerbungMessageAudience.Bewerber, Applicant()), m => Assert.NotNull(m.ModifiedAt));
+        foreach (var stranger in new[] { Applicant("u2"), Junior(), Partner(), OnlyReader() })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetMessageVersionsAsync("antwort", stranger));
+        }
+    }
+
+    /// <summary>Staff who apply are applicants here, whatever their rights.</summary>
+    [Fact]
+    public async Task Whoever_applies_from_within_never_reads_what_the_office_corrected()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx, applicant: "insider");
+        var svc = Build(ctx).Svc;
+        await svc.EditMessageAsync("brief", "<p>Zweite Fassung</p>", Hrb());
+        await svc.EditMessageAsync("notiz", "Zweite Fassung", Hrb());
+
+        foreach (var id in new[] { "brief", "notiz" })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetMessageVersionsAsync(id, Hrb("insider")));
+        }
+        await svc.EditAsApplicantAsync("antwort", "<p>Zweite Fassung</p>", Hrb("insider"));
+        Assert.Equal(2, (await svc.GetMessageVersionsAsync("antwort", Hrb("insider"))).Count);
+    }
+
+    /// <summary>Writing stays possible after the decision, and so does correcting.</summary>
+    [Fact]
+    public async Task A_decided_application_still_takes_a_correction_like_a_message()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx, BewerbungStatus.Abgelehnt);
+        var svc = Build(ctx).Svc;
+
+        await svc.PostAsApplicantAsync("b1", "<p>Schade.</p>", Applicant());
+        await svc.EditAsApplicantAsync("antwort", "<p>Zweite Fassung</p>", Applicant());
+
+        Assert.Equal(2, (await svc.GetMessageVersionsAsync("antwort", Applicant())).Count);
+    }
+
+    /// <summary>Through barrier and audit, as in production.</summary>
+    [Fact]
+    public async Task A_partner_who_applies_corrects_the_own_line_and_the_protocol_keeps_no_wording()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx, applicant: "partner-1");
+        var options = AuditChain.Options(ctx, new AuditChain.FixedUser(new NOOSE_Website.Infrastructure.CurrentUser.CurrentUserInfo("partner-1", "Ward", false, true, false)));
+        var svc = Build(ctx, new TestDbContextFactory(options)).Svc;
+
+        await svc.EditAsApplicantAsync("antwort", "<p>Zweite Fassung</p>", Partner());
+
+        await using var db = ctx.NewContext();
+        Assert.Equal("antwort", (await db.MessageVersions.SingleAsync()).ApplicationMessageId);
+        var row = await db.AuditLogs.SingleAsync(a => a.EntityType == nameof(BewerbungMessage));
+        Assert.DoesNotContain("Fassung", row.ChangesJson ?? string.Empty);
+        Assert.False(await db.AuditLogs.AnyAsync(a => a.EntityType == nameof(NOOSE_Website.Data.Entities.Common.MessageVersion)));
+    }
+
+    [Fact]
+    public async Task A_letter_is_cleaned_and_redacted_again_when_it_is_corrected()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedThreadAsync(ctx);
+        var svc = Build(ctx).Svc;
+        await svc.PostToApplicantAsync("b1", "<p>Mit freundlichen Grüßen NAME</p><script>x()</script>", Hrb());
+        string sent;
+        await using (var db = ctx.NewContext())
+        {
+            sent = await db.BewerbungMessages.Where(m => m.Text.Contains("Grüßen")).Select(m => m.Text).SingleAsync();
+        }
+
+        var edited = await svc.EditMessageAsync("brief", "<p>Mit freundlichen Grüßen NAME</p><script>x()</script>", Hrb());
+
+        Assert.Equal(sent, edited.Text);
+    }
+
+    [Fact]
+    public async Task EditMessageAsync_OwnMessage_Updates_AndReports()
     {
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, reported) = Build(ctx);
@@ -1116,11 +1304,12 @@ public sealed class BewerbungServiceTests
         msg.CreatedById = "hrb";
         using (var db = ctx.NewContext())
         {
+            db.Bewerbungen.Add(Bew());
             db.BewerbungMessages.Add(msg);
             db.SaveChanges();
         }
 
-        var edited = await svc.EditInternalMessageAsync("m1", "  neuer Text  ", Hrb("hrb"));
+        var edited = await svc.EditMessageAsync("m1", "  neuer Text  ", Hrb("hrb"));
 
         Assert.Equal("neuer Text", edited.Text);
         using var check = ctx.NewContext();
@@ -1129,57 +1318,21 @@ public sealed class BewerbungServiceTests
     }
 
     [Fact]
-    public async Task EditInternalMessageAsync_OtherAuthor_Throws()
+    public async Task EditMessageAsync_NonHrb_Throws()
     {
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        var msg = Msg("b1", BewerbungMessageAudience.Intern, "alter Text", T0);
-        msg.Id = "m1";
-        msg.CreatedById = "other";
-        using (var db = ctx.NewContext())
-        {
-            db.BewerbungMessages.Add(msg);
-            db.SaveChanges();
-        }
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditInternalMessageAsync("m1", "text", Hrb("hrb")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditMessageAsync("m1", "text", Junior("me")));
     }
 
     [Fact]
-    public async Task EditInternalMessageAsync_BewerberAudience_Throws()
+    public async Task EditMessageAsync_Empty_Throws()
     {
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        var msg = Msg("b1", BewerbungMessageAudience.Bewerber, "alter Text", T0);
-        msg.Id = "m1";
-        msg.CreatedById = "hrb";
-        using (var db = ctx.NewContext())
-        {
-            db.BewerbungMessages.Add(msg);
-            db.SaveChanges();
-        }
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditInternalMessageAsync("m1", "text", Hrb("hrb")));
-    }
-
-    [Fact]
-    public async Task EditInternalMessageAsync_NonHrb_Throws()
-    {
-        using var ctx = new SqliteTestContext();
-        var (svc, _, _, _, _, _) = Build(ctx);
-
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditInternalMessageAsync("m1", "text", Junior("me")));
-    }
-
-    [Fact]
-    public async Task EditInternalMessageAsync_Empty_Throws()
-    {
-        using var ctx = new SqliteTestContext();
-        var (svc, _, _, _, _, _) = Build(ctx);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditInternalMessageAsync("m1", "   ", Hrb()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditMessageAsync("m1", "   ", Hrb()));
     }
 
     // ---------- PostToApplicantAsync ----------
@@ -1286,6 +1439,44 @@ public sealed class BewerbungServiceTests
         var (svc, _, _, _, _, _) = Build(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.PostAsApplicantAsync("b1", "hallo", Junior("me")));
+            () => svc.PostAsApplicantAsync("b1", "hallo", ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
+    }
+
+    [Fact]
+    public async Task The_look_never_reaches_the_applicant()
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            db.Bewerbungen.Add(Bew());
+            await db.SaveChangesAsync();
+        }
+        var svc = Build(ctx).Svc;
+
+        await svc.SetLookAsync("b1", new PersonLook { Hair = HairStyle.Short }, Hrb());
+
+        Assert.NotNull((await svc.GetForHrbAsync("b1", Hrb()))!.Look);
+        Assert.Null((await svc.GetOwnAsync(Applicant()))!.Look);
+        Assert.Null((await svc.GetForFileAccessAsync("b1", Applicant()))!.Look);
+    }
+
+    [Theory]
+    [InlineData("applicant")]
+    [InlineData("junior")]
+    [InlineData("reader")]
+    [InlineData("partner")]
+    public async Task Only_staffing_writers_set_the_look(string who)
+    {
+        using var ctx = new SqliteTestContext();
+        var actor = who switch
+        {
+            "applicant" => Applicant(),
+            "junior" => Junior(),
+            "reader" => OnlyReader(),
+            _ => Partner(),
+        };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => Build(ctx).Svc.SetLookAsync("b1", new PersonLook { Hair = HairStyle.Short }, actor));
     }
 }

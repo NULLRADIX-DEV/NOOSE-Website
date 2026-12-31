@@ -58,14 +58,14 @@ public static class CaptureRules
         "Eine Ergreifungsmeldung braucht die Ausschreibung, um die es geht.";
 
     public const string KindRefused =
-        "Zu dieser Ausschreibung lässt sich keine Ergreifung melden. Nutze das Hinweisformular.";
+        "Zu dieser Ausschreibung lässt sich keine Ergreifung melden. Nutzen Sie das Hinweisformular.";
 
     public const string SelfRefused =
         "Wer selbst ausgeschrieben ist, kann die eigene Ergreifung nicht melden.";
 
     public const string AlreadyOpen =
-        "Zu dieser Ausschreibung läuft schon eine Ergreifungsmeldung von dir.";
+        "Zu dieser Ausschreibung läuft schon eine Ergreifungsmeldung von Ihnen.";
 
     public const string LocationRequired =
-        "Gib an, wo die Person ist — ohne den Ort kann niemand übernehmen.";
+        "Geben Sie an, wo die Person ist. Ohne den Ort kann niemand übernehmen.";
 }

@@ -1,0 +1,63 @@
+@inject IParliamentService Parliament
+
+<FormSheet Title="@(Partner ? "Was möchten Sie wissen?" : "Was will das Parlament wissen?")" Verb="@(Partner ? "Anfrage stellen" : "Erfassen")" Save="SaveAsync"
+           Hint="@(Partner ? $"Die Administration Division hat {ParliamentRules.DefaultDueDays} Tage Zeit für die Antwort." : null)"
+           Dirty="@(!string.IsNullOrWhiteSpace(_title) || !string.IsNullOrWhiteSpace(_question))">
+    <label class="zeig" for="pa-titel">Titel</label>
+    <input class="feld" id="pa-titel" autocomplete="off" maxlength="@ParliamentRules.MaxTitleLength" @bind="_title" @bind:event="oninput" />
+    @if (!Partner)
+    {
+        <MudDatePicker @bind-Date="_due" Label="Frist" DateFormat="dd.MM.yyyy" />
+    }
+    <TextDraft @ref="_draft" DraftKey="@(Partner ? "parlament:anfrage" : "administration:parlament:anfrage")" OnRestore="@(t => _question = t)">
+        <MudTextField @bind-Value="_question" Label="Anfrage" Variant="Variant.Outlined" Lines="6" MaxLength="@ParliamentRules.MaxTextLength" Immediate="true" />
+    </TextDraft>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter] public bool Partner { get; set; }
+
+    /// <summary>Receives the id of the inquiry before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<string> Filed { get; set; } = default!;
+
+    private string? _title;
+    private string? _question;
+    private string? _problem;
+    private DateTime? _due = DateTime.Today.AddDays(ParliamentRules.DefaultDueDays);
+    private TextDraft? _draft;
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = string.IsNullOrWhiteSpace(_title) ? "Es fehlt der Titel." : string.IsNullOrWhiteSpace(_question) ? "Es fehlt die Anfrage." : null;
+        if (_problem is not null)
+        {
+            StateHasChanged();
+            return false;
+        }
+        // end of day
+        var due = _due is { } day ? day.Date.AddDays(1).AddSeconds(-1).ToUniversalTime() : (DateTime?)null;
+        var id = await Parliament.FileAsync(new ParliamentInput { Title = _title!, Question = _question!, DueAt = due }, (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
+        Filed(id);
+        return true;
+    }
+
+    /// <summary>Shows the sheet; the id of the new inquiry, null on cancel.</summary>
+    public static async Task<string?> ShowAsync(IDialogService dialog, bool partner)
+    {
+        string? filed = null;
+        Action<string> take = id => filed = id;
+        var parameters = new DialogParameters<InquirySheet> { { x => x.Partner, partner }, { x => x.Filed, take } };
+        var reference = await dialog.ShowAsync<InquirySheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? filed : null;
+    }
+}

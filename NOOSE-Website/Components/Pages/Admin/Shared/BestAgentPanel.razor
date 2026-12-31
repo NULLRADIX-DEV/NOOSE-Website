@@ -1,124 +1,66 @@
-@* "Bester Agent": periodic top-3 Discord announcement + optional personnel entries. Leadership-managed. *@
+@inherits SettingsSection
 @inject ITopAgentAwardService Awards
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    In einstellbarem Takt werden die drei Agenten mit den meisten Gamification-Punkten des Zeitraums in den
-    Ankündigungs-Discord-Channel gepostet (mit @@FIB-Ping). Die Überschrift folgt dem Intervall
-    („der Woche (KW 36)", „des Monats", …). Die Führungsebene wird darunter außer Wertung mitgepostet: sie
-    belegt keinen der drei Plätze und erhält keinen Vermerk. Optional erhält jeder der drei Platzierten einen
-    positiven Personalakten-Vermerk mit demselben Zeitraum. Der Discord-Post nutzt denselben Webhook +
-    dieselbe Rolle wie die Kategorie <b>Ankündigung</b> (siehe Discord-Benachrichtigungen).
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudStack Spacing="3" Style="max-width:520px;">
-        <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary" Label="Automatische Ankündigung aktiv" />
-
-        <MudNumericField T="int" @bind-Value="_intervalDays" Label="Intervall (Tage)" Min="1" Max="366"
-                         Variant="Variant.Outlined"
-                         HelperText="Alle wie viele Tage die Top 3 gepostet werden. Die Überschrift folgt: 1 = Tag, 7 = Woche (mit KW), 28–31 = Monat, 90–92 = Quartal, 365 = Jahr, sonst „letzte N Tage“." />
-
-        <MudSwitch T="bool" @bind-Value="_createNote" Color="Color.Primary"
-                   Label="Positiven Personalakten-Vermerk für die Top 3 anlegen" />
-
-        <MudStack Row="true" Spacing="2">
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save"
-                       OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
-            <MudButton Color="Color.Secondary" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Send"
-                       OnClick="RunNowAsync" Disabled="_running">Jetzt senden</MudButton>
-        </MudStack>
-
-        @if (_lastRun is not null)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Zuletzt gesendet: @_lastRun.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-            </MudText>
-        }
-    </MudStack>
-}
+<SettingsFrame Of="this" Slug="bester-agent" Heading="Wer war der Beste?" Scene="@SettingsScenes.Desk([SettingsScenes.Share(_intervalDays, 0, 31)], [_enabled, _createNote])" Help="About"
+               Lead="@(!_enabled ? "Die drei mit den meisten Punkten werden gerade nicht genannt." : _lastRun is { } last ? $"Die drei mit den meisten Punkten stehen in den Aushängen, zuletzt am {last.ToLocalTime():dd.MM.yyyy} um {last.ToLocalTime():HH:mm} Uhr." : "Die drei mit den meisten Punkten stehen in den Aushängen.")">
+    <SwitchRow Label="Von selbst ankündigen" @bind-Value="_enabled" />
+    <SettingsNumber TValue="int" Id="b-tage" Label="Alle wie viele Tage?" @bind-Value="_intervalDays" Min="1" Max="366" Hint="@($"Die Überschrift lautet dann „{Span}“.")" />
+    <SwitchRow Label="Vermerk in der Personalakte" Hint="Jeder der drei bekommt einen positiven Eintrag für den Zeitraum." @bind-Value="_createNote" />
+    <SettingsBar Of="this" Save="SaveAsync">
+        <button type="button" class="leise" disabled="@Busy" @onclick="RunNowAsync">Jetzt senden</button>
+    </SettingsBar>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Führungsebene steht darunter außer Wertung: Sie belegt keinen der drei Plätze und bekommt keinen Vermerk.",
+        "Der Beitrag nutzt den Kanal und die Rolle der Meldung „Aushang“ aus den Discord-Kanälen.",
+    ];
 
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
-    private bool _saving;
-    private bool _running;
     private bool _enabled;
     private int _intervalDays = 7;
     private bool _createNote = true;
     private DateTime? _lastRun;
 
-    protected override async Task OnInitializedAsync()
+    protected override string State => Shape(_enabled, _intervalDays, _createNote);
+
+    private string Span => _intervalDays switch
     {
-        _user = (await AuthStateTask).User;
+        1 => "des Tages",
+        7 => "der Woche",
+        >= 28 and <= 31 => "des Monats",
+        >= 90 and <= 92 => "des Quartals",
+        365 => "des Jahres",
+        var n => $"der letzten {n} Tage",
+    };
+
+    protected override async Task ReadAsync()
+    {
         var cfg = await Awards.GetConfigAsync();
-        _enabled = cfg.Enabled;
-        _intervalDays = cfg.IntervalDays;
-        _createNote = cfg.CreateNote;
-        _lastRun = cfg.LastRun;
-        _load = false;
+        (_enabled, _intervalDays, _createNote, _lastRun) = (cfg.Enabled, cfg.IntervalDays, cfg.CreateNote, cfg.LastRun);
     }
 
-    private async Task SaveAsync()
-    {
-        _saving = true;
-        try
-        {
-            await Awards.SaveConfigAsync(new TopAgentConfigInput(_enabled, _intervalDays, _createNote), _user);
-            Snackbar.Add("Einstellungen gespeichert.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
+    private Task SaveAsync() => RunAsync(() => Awards.SaveConfigAsync(new TopAgentConfigInput(_enabled, _intervalDays, _createNote), User), "Einstellungen gespeichert.");
 
-    private async Task RunNowAsync()
+    private Task RunNowAsync() => RunAsync(async () =>
     {
-        _running = true;
-        try
+        var result = await Awards.RunNowAsync(User);
+        if (result.Announced)
         {
-            var result = await Awards.RunNowAsync(_user);
-            if (result.Announced)
-            {
-                _lastRun = DateTime.UtcNow;
-            }
-            var (message, severity) = Outcome(result);
-            Snackbar.Add(message, severity);
+            _lastRun = DateTime.UtcNow;
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _running = false;
-        }
-    }
+        var (message, severity) = Outcome(result);
+        Snackbar.Add(message, severity);
+    }, reload: false);
 
     // "nothing sent" has four different reasons; reporting them as one hides a broken webhook
     private static (string Message, Severity Severity) Outcome(TopAgentRunResult result) => result switch
     {
-        { Ranked: 0, OutOfCompetition: 0 } =>
-            ("Keine Agenten mit Punkten im Zeitraum — nichts gesendet.", Severity.Info),
-        { Ranked: 0 } =>
-            ("Nur die Führungsebene hat Punkte gesammelt — sie steht außer Wertung, es wurde nichts gesendet.", Severity.Info),
-        { Posted: false, Announced: true } =>
-            ("Discord-Ankündigungen sind deaktiviert — es wurde nichts gepostet.", Severity.Info),
-        { Posted: false } =>
-            ($"Top {result.Ranked} ermittelt, aber Discord hat den Post nicht angenommen.", Severity.Warning),
-        _ =>
-            ($"Ankündigung gesendet ({result.Ranked} gewertete Agenten).", Severity.Success),
+        { Ranked: 0, OutOfCompetition: 0 } => ("Keine Agenten mit Punkten im Zeitraum, nichts gesendet.", Severity.Info),
+        { Ranked: 0 } => ("Nur die Führungsebene hat Punkte gesammelt. Sie steht außer Wertung, es wurde nichts gesendet.", Severity.Info),
+        { Posted: false, Announced: true } => ("Discord-Aushänge sind aus, es wurde nichts gepostet.", Severity.Info),
+        { Posted: false } => ($"Top {result.Ranked} ermittelt, aber Discord hat den Beitrag nicht angenommen.", Severity.Warning),
+        _ => ($"Aushang gesendet ({result.Ranked} gewertete Agenten).", Severity.Success),
     };
 }

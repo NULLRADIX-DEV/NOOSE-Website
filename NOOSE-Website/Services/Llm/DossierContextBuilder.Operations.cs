@@ -26,6 +26,7 @@ using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Search;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -394,7 +395,7 @@ public static partial class DossierContextBuilder
     static async Task<DossierContext?> BuildBewerbungAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
     {
         var b = await db.Bewerbungen.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (b is null)
+        if (b is null || (scope?.MeId is { } me && b.ApplicantUserId == me))
         {
             return null;
         }
@@ -404,6 +405,8 @@ public static partial class DossierContextBuilder
         sb.AppendLine("Bewerbung");
         Line(sb, "Aktenzeichen", b.CaseNumber);
         Line(sb, "Name", b.Name);
+        Line(sb, "Stelle", b.PostingTitle);
+        Line(sb, "Intern", b.IsInternal ? "ja, Agent im Dienst" : null);
         Line(sb, "Titel", b.AcademicDegree);
         Line(sb, "Geburtsdatum", Fmt(b.BirthDate));
         Line(sb, "Arbeitgeber", b.Employer);
@@ -494,13 +497,13 @@ public static partial class DossierContextBuilder
         var (meetings, meetingsTotal) = await TakeAsync(
             db.InformantMeetings.AsNoTracking().Where(m => m.InformantId == id)
                 .OrderByDescending(m => m.MeetingDate)
-                .Select(m => new { m.MeetingDate, m.Location, m.Content }), ct);
+                .Select(m => new { m.MeetingDate, m.HasTime, m.Location, m.Content }), ct);
         if (meetingsTotal > 0)
         {
             sb.AppendLine($"— Treffen ({meetingsTotal}) —");
             foreach (var m in meetings)
             {
-                sb.Append("• ").Append(Fmt(m.MeetingDate));
+                sb.Append("• ").Append(m.HasTime == true ? Fmt(m.MeetingDate) : KnownTime.Text(m.MeetingDate, false));
                 if (Free(m.Location) is { Length: > 0 } place)
                 {
                     sb.Append(" [").Append(place).Append(']');
@@ -529,7 +532,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Aktenzeichen", e.CaseNumber);
         Line(sb, "Betroffener Agent", Codename(codenames, e.VictimAgentId));
         Line(sb, "Zeitpunkt", Fmt(e.Timestamp));
-        Line(sb, "Freigelassen", Fmt(e.ReleasedAt));
+        Line(sb, "Freigelassen", e.ReleasedAt is { } released && !KnownTime.Of(released, e.ReleaseHasTime) ? KnownTime.Text(released, false) : Fmt(e.ReleasedAt));
         Line(sb, "Ort", e.Location);
         Line(sb, "Ausgang", AbductionOutcomeDisplay.Name(e.Outcome));
         Line(sb, "Wahrheitsserum", e.TruthSerum);
@@ -654,7 +657,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Aktenzeichen", b.CaseNumber);
         Line(sb, "Konto", KassenKontoDisplay.Name(b.Account));
         Line(sb, "Art", KassenBuchungArtDisplay.Name(b.Kind));
-        Line(sb, "Betrag", b.Amount.ToString("N0") + " $");
+        Line(sb, "Betrag", "$" + b.Amount.ToString("N0"));
         Line(sb, "Zeitpunkt", Fmt(b.Timestamp));
         Line(sb, "Gebucht von", b.BookedById is null ? null : Codename(codenames, b.BookedById));
         Line(sb, "Grund", b.Reason);
@@ -679,9 +682,9 @@ public static partial class DossierContextBuilder
         Line(sb, "Antragsteller", Codename(codenames, r.AgentId));
         Line(sb, "Status", FinancingStatusDisplay.Name(r.Status));
         Line(sb, "Begründung", r.Justification);
-        Line(sb, "Gesamtbetrag", r.RequestedGross.ToString("N0") + " $");
-        Line(sb, "Beantragter Zuschuss", r.RequestedSubsidy.ToString("N0") + " $");
-        Line(sb, "Bewilligter Zuschuss", r.ApprovedSubsidy is { } ok ? ok.ToString("N0") + " $" : null);
+        Line(sb, "Gesamtbetrag", "$" + r.RequestedGross.ToString("N0"));
+        Line(sb, "Beantragter Zuschuss", "$" + r.RequestedSubsidy.ToString("N0"));
+        Line(sb, "Bewilligter Zuschuss", r.ApprovedSubsidy is { } ok ? "$" + ok.ToString("N0") : null);
         Line(sb, "Budgetperiode", r.BudgetYear is { } year ? $"{r.BudgetMonth:00}/{year}" : null);
         Line(sb, "Entschieden am", Fmt(r.DecidedAt));
         Line(sb, "Entschieden von", r.DeciderName);
@@ -702,7 +705,7 @@ public static partial class DossierContextBuilder
                 {
                     sb.Append(" (bewilligt ×").Append(approved).Append(')');
                 }
-                sb.Append(" | ").Append(p.UnitPrice.ToString("N0")).Append(" $")
+                sb.Append(" | ").Append('$').Append(p.UnitPrice.ToString("N0"))
                     .Append(" | Zuschuss ").Append(p.SubsidyPercent).AppendLine(" %");
             }
         }
@@ -772,13 +775,13 @@ public static partial class DossierContextBuilder
         var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
 
         var sb = new StringBuilder();
-        sb.AppendLine("Ankündigung");
+        sb.AppendLine("Aushang");
         Line(sb, "Aktenzeichen", a.CaseNumber);
         Line(sb, "Titel", a.Title);
         Line(sb, "Wichtig", a.Important);
         Line(sb, "Zielgruppe", AnnouncementAudienceDisplay.Name(a.Audience));
         Line(sb, "Mindest-Dienstgrad", a.MinRank is { } rank ? RankDisplay.Name(rank) : null);
-        Line(sb, "Quittierung erforderlich", a.AcknowledgmentRequired);
+        Line(sb, "Bestätigung erforderlich", a.AcknowledgmentRequired);
         Line(sb, "Veröffentlicht", Fmt(a.CreatedAt));
         Line(sb, "Inhalt", StripHtml(a.Content));
 
@@ -789,7 +792,7 @@ public static partial class DossierContextBuilder
             var total = await db.AnnouncementAcknowledgments.CountAsync(k => k.AnnouncementId == id, ct);
             var done = await db.AnnouncementAcknowledgments
                 .CountAsync(k => k.AnnouncementId == id && k.AcknowledgedAt != null, ct);
-            Line(sb, "Quittierungen", $"{done} von {total}");
+            Line(sb, "Bestätigungen", $"{done} von {total}");
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Announcement), id, includeClassificationHistory: false, view, ct);

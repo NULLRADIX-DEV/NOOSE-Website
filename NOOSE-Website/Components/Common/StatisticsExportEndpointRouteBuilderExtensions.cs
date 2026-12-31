@@ -133,9 +133,9 @@ public static class StatisticsExportEndpointRouteBuilderExtensions
             }
             foreach (var ratio in await throughput.GetFollowupPunctualityAsync(scope, cancellationToken))
             {
-                rows.Add(["Wiedervorlagen", ratio.Label, "Anzahl",
+                rows.Add(["Reminder", ratio.Label, "Anzahl",
                     ratio.Value.ToString(CultureInfo.InvariantCulture)]);
-                rows.Add(["Wiedervorlagen", ratio.Label, "Grundgesamtheit",
+                rows.Add(["Reminder", ratio.Label, "Grundgesamtheit",
                     ratio.Total.ToString(CultureInfo.InvariantCulture)]);
             }
 

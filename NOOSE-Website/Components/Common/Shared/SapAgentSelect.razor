@@ -2,36 +2,28 @@
 
 @if (Draft.Members is null || _failed)
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+    <p class="muted">
         @(Draft.Stored == DocumentClassification.Sap
             ? "Die SAP-Liste lässt sich gerade nicht laden. Sie bleibt beim Speichern unverändert."
             : "Die Agenten lassen sich gerade nicht laden. Weitere kannst du später in der Akte aufnehmen.")
-    </MudText>
+    </p>
 }
 else if (_agents is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <p class="muted" aria-busy="true">Agenten werden geladen.</p>
 }
 else
 {
-    <MudSelect T="string" Label="Agenten auf der SAP-Liste" MultiSelection="true" Variant="Variant.Outlined"
-               SelectedValues="Draft.AgentIds" SelectedValuesChanged="Picked" MultiSelectionTextFunc="@Names"
-               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts"
-               Disabled="Disabled" HelperText="@Hint">
-        @foreach (var option in _options)
-        {
-            <MudSelectItem T="string" Value="@option.Id">@option.Label</MudSelectItem>
-        }
-    </MudSelect>
+    <label class="zeig" for="sap-agenten">Agenten auf der SAP-Liste</label>
+    <PickNames Id="sap-agenten" Choices="_choices" Picked="_picked" Changed="Taken" Disabled="Disabled" />
+    <p class="muted small">@Hint</p>
     @if (Draft.Problem(DocumentClassification.Sap) is { } problem)
     {
-        <MudText Typo="Typo.caption" Color="Color.Error">@problem</MudText>
+        <p role="alert">@problem</p>
     }
     else if (Draft.LosesAccess(DocumentClassification.Sap))
     {
-        <MudText Typo="Typo.caption" Color="Color.Warning">
-            Du stehst nicht mehr auf der Liste und verlierst mit dem Speichern den Zugriff.
-        </MudText>
+        <p role="alert">Du stehst nicht mehr auf der Liste und verlierst mit dem Speichern den Zugriff.</p>
     }
 }
 
@@ -42,7 +34,8 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private List<Agent>? _agents;
-    private IReadOnlyList<SapAgentOption> _options = [];
+    private IReadOnlyList<NameChoice> _choices = [];
+    private List<string> _picked = [];
     private string? _meId;
     private bool _joins;
     private bool _failed;
@@ -77,10 +70,11 @@ else
         // joins new lists
         Draft.EditorSelectable = _agents.Any(a => a.Id == _meId);
         _joins = Draft.Stored != DocumentClassification.Sap && Draft.EditorSelectable;
-        _options = SapAgentOptions.Build(_agents, Draft.Members ?? [], _joins ? _meId : null);
+        _choices = SapAgentOptions.Build(_agents, Draft.Members ?? [], _joins ? _meId : null)
+            .Select(o => new NameChoice(o.Id, o.Name, o.Label == o.Name ? null : o.Label[(o.Name.Length + 1)..].Trim('(', ')'))).ToList();
+        var shown = _choices.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        _picked = Draft.AgentIds.Where(shown.Contains).ToList();
     }
 
-    private void Picked(IReadOnlyCollection<string> ids) => Draft.AgentIds = ids.ToList();
-
-    private string Names(IReadOnlyList<string> ids) => SapAgentOptions.Names(_options, ids);
+    private void Taken() => Draft.AgentIds = _picked.ToList();
 }

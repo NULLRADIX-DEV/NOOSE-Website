@@ -1,0 +1,142 @@
+@typeparam TValue
+@using System.Globalization
+
+<span class="zahl @(Class)">
+    @if (Immediate)
+    {
+        <input class="feld" id="@Id" type="text" role="spinbutton" autocomplete="off" inputmode="@(Places == 0 ? "numeric" : "decimal")"
+               aria-label="@Label" aria-valuenow="@Plain(Read(Value))" aria-valuemin="@Plain(Min)" aria-valuemax="@Plain(Max)"
+               data-schritt="@Plain(Step)" data-stellen="@Places" data-leer="@(Optional ? "" : null)" disabled="@Disabled"
+               @bind:get="_text" @bind:set="TypeAsync" @bind:event="oninput" @onchange="LeaveAsync" />
+    }
+    else
+    {
+        <input class="feld" id="@Id" type="text" role="spinbutton" autocomplete="off" inputmode="@(Places == 0 ? "numeric" : "decimal")"
+               aria-label="@Label" aria-valuenow="@Plain(Read(Value))" aria-valuemin="@Plain(Min)" aria-valuemax="@Plain(Max)"
+               data-schritt="@Plain(Step)" data-stellen="@Places" data-leer="@(Optional ? "" : null)" disabled="@Disabled"
+               @bind:get="_text" @bind:set="TakeAsync" />
+    }
+    <button type="button" tabindex="-1" data-um="-1" aria-label="Verringern" disabled="@Disabled"></button>
+    <button type="button" tabindex="-1" data-um="1" aria-label="Erhöhen" disabled="@Disabled"></button>
+</span>
+
+@code {
+    /// <summary>A whole or decimal number; a nullable one may stay empty.</summary>
+    [Parameter] public TValue? Value { get; set; }
+
+    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
+
+    [Parameter] public decimal? Min { get; set; }
+
+    [Parameter] public decimal? Max { get; set; }
+
+    [Parameter] public decimal Step { get; set; } = 1;
+
+    /// <summary>Digits after the comma; cents for a decimal, none for a whole number.</summary>
+    [Parameter] public int? Decimals { get; set; }
+
+    /// <summary>Id of the field, for its label.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>Spoken name where no label points at the field.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Hands on every key instead of the finished number.</summary>
+    [Parameter] public bool Immediate { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>"menge" for a short one in a row.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    private static readonly Type Kind = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
+
+    private static readonly bool Optional = Nullable.GetUnderlyingType(typeof(TValue)) is not null;
+
+    private static readonly int Usual = Kind == typeof(decimal) ? 2 : Kind == typeof(double) || Kind == typeof(float) ? 6 : 0;
+
+    private int Places => Decimals ?? Usual;
+
+    private string _text = string.Empty;
+    private TValue? _known;
+    private bool _shown;
+
+    // keep typed text
+    protected override void OnParametersSet()
+    {
+        if (_shown && EqualityComparer<TValue?>.Default.Equals(Value, _known))
+        {
+            return;
+        }
+        (_shown, _known) = (true, Value);
+        Show();
+    }
+
+    private void Show()
+    {
+        var typed = NumberText.TryRead(_text, out var number) ? number : (decimal?)null;
+        if (typed != Read(Value) || typed is null)
+        {
+            _text = NumberText.Write(Read(Value));
+        }
+    }
+
+    private Task TypeAsync(string? text)
+    {
+        _text = text ?? string.Empty;
+        return Understood(_text, out var value) ? ValueChanged.InvokeAsync(value) : Task.CompletedTask;
+    }
+
+    private Task LeaveAsync(ChangeEventArgs e) => TakeAsync(e.Value as string);
+
+    private async Task TakeAsync(string? text)
+    {
+        _text = text ?? string.Empty;
+        if (NumberText.TryRead(_text, out var number))
+        {
+            _text = NumberText.Write(Math.Max(Min ?? decimal.MinValue, Math.Min(Max ?? decimal.MaxValue, Math.Round(number, Places, MidpointRounding.AwayFromZero))));
+        }
+        if (Understood(_text, out var value))
+        {
+            await ValueChanged.InvokeAsync(value);
+        }
+        // refused or unreadable
+        Show();
+    }
+
+    private bool Understood(string text, out TValue? value)
+    {
+        value = default;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Optional;
+        }
+        if (!NumberText.TryRead(text, out var number))
+        {
+            return false;
+        }
+        try
+        {
+            value = (TValue)Convert.ChangeType(Math.Round(number, Places, MidpointRounding.AwayFromZero), Kind, CultureInfo.InvariantCulture);
+            return true;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+    }
+
+    private static decimal? Read(TValue? value)
+    {
+        try
+        {
+            return value is null ? null : Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Plain(decimal? value) => value?.ToString("0.############", CultureInfo.InvariantCulture);
+}

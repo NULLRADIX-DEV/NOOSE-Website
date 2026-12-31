@@ -1,151 +1,121 @@
-@* Read-only viewer for a library document and the records it is attached to. *@
 @page "/dokumente/{Id}"
+@using NOOSE_Website.Models.Library
+@using NOOSE_Website.Models.Organisations
 @inject IDocumentService DocumentService
 @inject IDocumentAccessService AccessService
+@inject ITagService TagService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
 <PageTitle>@(_document?.Title ?? "Dokument") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@(_document is null ? DocumentRules.Kind : Active.Slug)" Counts="Counts" Contents="@(Reading ? _headings : [])" />
+<SectionScroll Shown="@Active.Slug" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="6" />
+    </section>
 }
 else if (_document is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Dokument nicht gefunden oder nicht zugänglich.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Dokument nicht gefunden oder nicht zugänglich.</p>
+        <p class="weiter"><a href="@DocumentRules.Address">@(_isPartner ? "Zu den Dokumenten" : "Zur Bibliothek")</a></p>
+    </section>
+}
+else if (Active.Slug == DocumentRules.Details)
+{
+    <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question" Scene="@Still">
+        <FactGrid Facts="DocumentRules.Facts(_document, _isPartner, _isPartner ? null : _tags.Select(t => t.Name).ToList())" />
+        @if (!_isPartner && _user.MayWrite())
+        {
+            <div class="taten"><button type="button" class="knopf zwei" @onclick="EditTagsAsync">Tags ändern</button></div>
+        }
+    </SectionPage>
+}
+else if (Active.Slug == DocumentRules.Records)
+{
+    <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question"
+                 Scene="@(_attachments.Count == 0 ? Still : RecordEntries.Web(_attachments.Select(a => (a.Display, a.Href)).ToList(), -1))">
+        <EntryList Items="DocumentRules.Attachments(_attachments)" Empty="An keiner Akte, die du sehen kannst." />
+    </SectionPage>
+}
+else if (Active.Slug == DocumentRules.Brief)
+{
+    <KiBriefPanel Section="Active" EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" />
+}
+else if (Active.Slug == DocumentRules.Readers)
+{
+    <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question" Scene="@Scenes.Figure("auge")">
+        <DocumentAccessList DocumentId="@_document.Id" />
+    </SectionPage>
 }
 else
 {
-    @* hand-built: chips beside the title *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/dokumente" aria-label="Zurück zur Bibliothek" />
-        <MudIcon Icon="@Icons.Material.Filled.Article" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-        <MudText Typo="Typo.h4">@_document.Title</MudText>
-        <ClearanceChip Level="_document.SecrecyLevel" />
-        @if (_document.Pinned)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Icon="@Icons.Material.Filled.PushPin" Variant="Variant.Outlined">Angepinnt</MudChip>
-        }
-        <MudSpacer />
-        <ActionDrops>
-            <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/dokumente/{Id}/druck")" Target="_blank" />
-            @if (_isLeadership)
-            {
-                <ActionDrop Icon="@(_document.Pinned ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)"
-                            Label="@(_document.Pinned ? "Lösen" : "Anpinnen")" Active="_document.Pinned" OnClick="PinToggleAsync" />
-            }
-            @if (_mayDelete)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" Color="Color.Error" OnClick="DeleteAsync" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton AsDrop="true" EntityType="@nameof(Document)" EntityId="@_document.Id" />
-            </AuthorizeView>
-        </ActionDrops>
-        @if (_mayEdit)
-        {
-            <MudButton Href="@($"/dokumente/{_document.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-        }
-    </MudStack>
-
-    @if (_document.SecrecyLevel == DocumentClassification.Sap)
+    var original = _document.ImportedHtml;
+    @if (original is not null)
     {
-        <SapMembersPanel EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" Changed="LoadAsync" />
+        <WideClaim />
     }
-
-    <MudGrid>
-        <MudItem xs="12" md="8" lg="9">
-            @if (_document.ImportedHtml is { } original)
+    <section class="kapitel seite schriftstueck @(original is null ? null : "original")" data-k="0" data-szene="@(original is null ? Sheet.ToAttribute() : null)">
+        <article class="lesen">
+            <h1 class="mittel">@_document.Title</h1>
+            <p class="stand">
+                @if (DocumentRules.Level(_document.SecrecyLevel, _isPartner) is { } level)
+                {
+                    <span class="alarm" title="@DocumentClassificationDisplay.Label(_document.SecrecyLevel)">@level</span>
+                }
+                @($"{DocumentRules.Line(_document, DateTime.UtcNow)}.")
+            </p>
+            @if (_document.SecrecyLevel == DocumentClassification.Sap)
             {
-                <ImportedDocument Html="@original" />
+                <SapMembersPanel EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" Changed="LoadAsync" />
             }
-            else
+            <div class="taten">
+                @if (_mayEdit)
+                {
+                    <a class="knopf" href="@($"{DocumentRules.AddressOf(Id)}/bearbeiten")">Bearbeiten</a>
+                }
+                <MoreMenu Down="true">
+                    <a href="@($"{DocumentRules.AddressOf(Id)}/druck")" target="_blank">Druckansicht</a>
+                    @if (_isLeadership && _user.MayWrite())
+                    {
+                        <button type="button" @onclick="PinToggleAsync">@(_document.Pinned ? "Nicht mehr anpinnen" : "In der Bibliothek anpinnen")</button>
+                    }
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                        <PartnerShareButton EntityType="@nameof(Document)" EntityId="@_document.Id" />
+                    </AuthorizeView>
+                    @if (_mayDelete)
+                    {
+                        <hr />
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    }
+                </MoreMenu>
+            </div>
+            @if (original is null && string.IsNullOrWhiteSpace(_document.ContentHtml))
             {
-                <MudPaper Class="pa-6" Elevation="2">
-                    <RichHtml Html="@_document.ContentHtml" />
-                </MudPaper>
+                <p class="lead muted">Hier steht noch nichts.</p>
             }
-            @if (!_isPartner)
+            else if (original is null)
             {
-                <MudPaper Class="pa-4 mt-4" Elevation="1">
-                    <MudText Typo="Typo.h6" GutterBottom="true" Class="d-flex align-center">
-                        <MudIcon Icon="@Icons.Material.Filled.SmartToy" Class="mr-2" />FIBI-Kurzbrief
-                    </MudText>
-                    <KiBriefPanel EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" />
-                </MudPaper>
+                <div data-mitlesen><RichHtml Html="@_document.ContentHtml" /></div>
             }
-        </MudItem>
-        <MudItem xs="12" md="4" lg="3">
-            <MudPaper Class="pa-4" Elevation="1">
-                <MudText Typo="Typo.subtitle2" Class="mb-2">Details</MudText>
-                @if (!string.IsNullOrWhiteSpace(_document.Category))
-                {
-                    <MudText Typo="Typo.body2"><b>Kategorie:</b> @_document.Category</MudText>
-                }
-                @if (_document.ImportedAt is { } imported)
-                {
-                    <MudText Typo="Typo.body2">
-                        <b>Aus Google Docs</b> importiert am @imported.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(_document.ImportedHtml is null ? " (bearbeitbare Kopie)" : "")
-                    </MudText>
-                }
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                    Erstellt: @_document.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                </MudText>
-                @if (_document.ModifiedAt is { } g)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                        Geändert: @g.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                    </MudText>
-                }
-
-                @* tags + attachments fan-out: internal only *@
-                @if (!_isPartner)
-                {
-                <MudDivider Class="my-3" />
-                <MudText Typo="Typo.subtitle2" Class="mb-2">Tags</MudText>
-                <TagChips EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" />
-                <MudDivider Class="my-3" />
-                <MudText Typo="Typo.subtitle2" Class="mb-2">Angehängt an (@_attachments.Count)</MudText>
-                @if (_attachments.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch an keine Akte angehängt.</MudText>
-                }
-                else
-                {
-                    <MudStack Spacing="1">
-                        @foreach (var a in _attachments)
-                        {
-                            @if (a.Href is not null)
-                            {
-                                <MudLink Href="@a.Href" Typo="Typo.body2">
-                                    <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />@a.Display
-                                </MudLink>
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2">@a.Display</MudText>
-                            }
-                        }
-                    </MudStack>
-                }
-                }
-            </MudPaper>
-
-            @* access list: creator, taskforce lead, or leadership manages who may see this document *@
-            @if (_canManageAccess)
-            {
-                <div class="mt-4">
-                    <DocumentAccessList DocumentId="@_document.Id" />
-                </div>
-            }
-        </MudItem>
-    </MudGrid>
+        </article>
+        @if (original is not null)
+        {
+            @* styles would bleed *@
+            <ImportedDocument Html="@original" />
+        }
+    </section>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
@@ -156,8 +126,30 @@ else
     private bool _mayEdit;
     private bool _isLeadership;
     private bool _canManageAccess;
-    private ClaimsPrincipal _user = default!;
+    private ClaimsPrincipal _user = new();
     private string? _loadedId;
+    private List<Tag> _tags = [];
+    private IReadOnlyList<(string Id, string Name)> _headings = [];
+
+    private IReadOnlyList<SectionLink> Links => _document is null
+        ? [new(OrgSections.List, "Alle Dokumente", string.Empty, string.Empty, DocumentRules.Address)]
+        : DocumentRules.Sections(Id, _isPartner, _canManageAccess);
+
+    private SectionLink Active => _document is null ? Links[0] : DocumentRules.Find(Links, Tab);
+
+    private bool Reading => _document is { ImportedHtml: null } && Active.Slug == OrgSections.Overview;
+
+    private IReadOnlyDictionary<string, int> Counts => _document is null || _isPartner
+        ? new Dictionary<string, int>()
+        : new Dictionary<string, int> { [DocumentRules.Records] = _attachments.Count };
+
+    private string Kind => _document?.Category ?? DocumentRules.Kind;
+
+    private string Changed => $"Geändert am {MonthWords.Moment(_document!.ModifiedAt ?? _document.CreatedAt)}";
+
+    private Scene Sheet => Scenes.Follow(Kind, _document!.Title, Changed);
+
+    private Scene Still => Scenes.Paper(Kind, _document!.Title, Changed, RecordEntries.Plain(_document.ContentHtml), true, null);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -181,6 +173,7 @@ else
             // creator keeps edit access even without general write rights (partners)
             _mayEdit = _user.MayWrite()
                 || (_document.CreatedById is not null && _document.CreatedById == _user.GetAgentId());
+            _headings = RichTextAnchors.Headings(_document.ContentHtml);
         }
         if (_document is not null && !_isPartner)
         {
@@ -189,8 +182,27 @@ else
             _mayDelete = _isLeadership
                 || (_document.CreatedById is not null && _document.CreatedById == _user.GetAgentId());
             _canManageAccess = await AccessService.CanManageAccessAsync(Id, _user);
+            _tags = await TagService.GetForRecordAsync(nameof(Document), Id);
         }
         _load = false;
+    }
+
+    private async Task EditTagsAsync()
+    {
+        var selected = await TagPickerDialog.ShowAsync(DialogService, _tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Document), Id, selected, _user);
+            _tags = await TagService.GetForRecordAsync(nameof(Document), Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
     private async Task PinToggleAsync()
@@ -224,7 +236,7 @@ else
         {
             await DocumentService.DeleteAsync(Id, _user);
             Snackbar.Add("Dokument gelöscht.", Severity.Success);
-            Nav.NavigateTo("/dokumente");
+            Nav.NavigateTo(DocumentRules.Address);
         }
         catch (Exception ex)
         {

@@ -9,186 +9,108 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudStack Spacing="2">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-        <MudText Typo="Typo.subtitle2">Kopfgeld</MudText>
-        <MudChip T="string" Size="Size.Small" Color="Color.Warning"
-                 Variant="@(_summary.Advertised > 0 ? Variant.Filled : Variant.Outlined)">
-            @(_summary.IsCap ? "bis " : string.Empty)@_summary.Advertised.ToString("N0") $
-        </MudChip>
-        @if (_summary.Pending > 0)
+<h2 class="klein">Kopfgeld</h2>
+<p class="kern">@((_summary.IsCap ? "bis " : string.Empty) + $"${_summary.Advertised:N0}")</p>
+@if (_summary.Pending > 0)
+{
+    <p class="muted">@($"${_summary.Pending:N0} beantragt")</p>
+}
+<p class="muted">Nach außen geht nur die Gesamtsumme. Ein beantragter Anteil zählt erst nach der Entscheidung.</p>
+@if (MayWrite)
+{
+    <SwitchRow Label="Als Obergrenze zeigen" Value="_summary.IsCap" ValueChanged="SetCapAsync" Disabled="_busy" />
+    <p class="weiter">
+        <button class="leise" type="button" disabled="@_busy" @onclick="AddAsync">Kopfgeld setzen</button>
+        @* unadvertised pays too *@
+        @if (IsLeadership && _rewards.Count == 0)
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
-                @_summary.Pending.ToString("N0") $ beantragt
-            </MudChip>
+            <button class="leise" type="button" disabled="@_busy" @onclick="PayoutAsync">Auszahlen</button>
         }
-        <MudSpacer />
-        @if (MayWrite)
+    </p>
+}
+
+@if (_shortfalls.Count > 0)
+{
+    @* all open bounties *@
+    <p class="lead">
+        Deckungslücke der Kasse (alle Ausschreibungen):
+        @string.Join(", ", _shortfalls.Select(c => $"{KassenKontoDisplay.Name(c.Account)} ${c.Shortfall:N0} zu wenig"))
+    </p>
+}
+
+@if (_load)
+{
+    <BlankLines Count="2" />
+}
+else if (_shares.Count == 0)
+{
+    <p class="lead muted">Auf diesen Kopf ist kein Kopfgeld ausgesetzt.</p>
+}
+else
+{
+    <ul class="eintraege">
+        @foreach (var share in _shares)
         {
-            <MudSwitch T="bool" Value="_summary.IsCap" ValueChanged="SetCapAsync" Color="Color.Warning"
-                       Label="Obergrenze" Disabled="_busy" />
-            <MudButton OnClick="AddAsync" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       Disabled="_busy" StartIcon="@Icons.Material.Filled.Paid">Setzen</MudButton>
-            @* deliberately not gated on an advertised bounty: the paid figure is the operator's, and a notice
-               without a bounty is rewarded straight out of the till *@
-            @if (IsLeadership && _rewards.Count == 0)
-            {
-                <MudButton OnClick="PayoutAsync" Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                           Disabled="_busy" StartIcon="@Icons.Material.Filled.Redeem">Auszahlen</MudButton>
-            }
-        }
-    </MudStack>
-
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-        Nach außen geht ausschließlich die Gesamtsumme — keine Herkunft, kein Stifter, keine Anzahl.
-        Ein beantragter Anteil zählt erst nach der Entscheidung.
-    </MudText>
-
-    @if (_shortfalls.Count > 0)
-    {
-        @* agency-wide, not this notice: the figure counts every open bounty against the account, and reading it as
-           "this head is underfunded" would be wrong *@
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-            Deckungslücke der Kasse (alle Ausschreibungen):
-            @string.Join(" · ", _shortfalls.Select(c =>
-                $"{KassenKontoDisplay.Name(c.Account)} {c.Shortfall.ToString("N0")} $ zu wenig"))
-        </MudAlert>
-    }
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_shares.Count == 0)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">Auf diesen Kopf ist kein Kopfgeld ausgesetzt.</MudText>
-    }
-    else
-    {
-        <MudSimpleTable Dense="true" Hover="true" Striped="false" Elevation="0">
-            <thead>
-                <tr>
-                    <th>Betrag</th>
-                    <th>Herkunft</th>
-                    <th class="noose-mobil-aus">Stifter</th>
-                    <th>Status</th>
-                    <th class="noose-mobil-aus">Seit</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var share in _shares)
+            var origin = BountyOriginDisplay.Name(share.Origin) + (share.Account is { } a ? $", {KassenKontoDisplay.Name(a)}" : string.Empty);
+            var note = string.Join(", ", new[] { share.DonorName, share.BookingCaseNumber, share.WithdrawnReason }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var mayPayIn = MayWrite && share.Origin == BountyOrigin.AgentPrivat && share.Status == BountyShareStatus.Zugesagt && (share.IsOwn || IsLeadership);
+            var mayWithdraw = MayWrite && share.Status is BountyShareStatus.Zugesagt or BountyShareStatus.Beantragt && (share.IsOwn || IsLeadership);
+            <li class="@(mayPayIn || mayWithdraw ? "mit-mehr" : null)" @key="share.Id">
+                <div class="eintrag">
+                    <span class="t">@($"${share.Amount:N0}")</span>
+                    <span class="m">@BountyShareStatusDisplay.Name(share.Status)</span>
+                    <span class="s">@($"{origin}, seit {share.Timestamp.ToLocalTime():dd.MM.yyyy}")</span>
+                    @if (note.Length > 0)
+                    {
+                        <span class="mehr">@note</span>
+                    }
+                </div>
+                @if (mayPayIn || mayWithdraw)
                 {
-                    <tr>
-                        <td>@share.Amount.ToString("N0") $</td>
-                        <td>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
-                                     Color="@BountyOriginDisplay.ChipColor(share.Origin)">
-                                @BountyOriginDisplay.Name(share.Origin)@(share.Account is { } a ? $" · {KassenKontoDisplay.Name(a)}" : string.Empty)
-                            </MudChip>
-                        </td>
-                        <td class="noose-mobil-aus">@share.DonorName</td>
-                        <td>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
-                                     Color="@BountyShareStatusDisplay.ChipColor(share.Status)">
-                                @BountyShareStatusDisplay.Name(share.Status)
-                            </MudChip>
-                            @if (!string.IsNullOrWhiteSpace(share.BookingCaseNumber))
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@share.BookingCaseNumber</MudText>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(share.WithdrawnReason))
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@share.WithdrawnReason</MudText>
-                            }
-                        </td>
-                        <td class="noose-mobil-aus">@share.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                        <td class="text-right">
-                            @if (MayWrite && share.Origin == BountyOrigin.AgentPrivat
-                                && share.Status == BountyShareStatus.Zugesagt && (share.IsOwn || IsLeadership))
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Savings" Size="Size.Small"
-                                               Color="Color.Success" Disabled="_busy"
-                                               OnClick="@(() => PayInAsync(share))" />
-                            }
-                            @if (MayWrite && share.Status is BountyShareStatus.Zugesagt or BountyShareStatus.Beantragt
-                                && (share.IsOwn || IsLeadership))
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small"
-                                               Color="Color.Error" Disabled="_busy"
-                                               OnClick="@(() => WithdrawAsync(share))" />
-                            }
-                        </td>
-                    </tr>
+                    <MoreMenu Down="true" Label="@($"Mehr zum Anteil über ${share.Amount:N0}")">
+                        @if (mayPayIn)
+                        {
+                            <button type="button" disabled="@_busy" @onclick="() => PayInAsync(share)">In die Kasse einzahlen</button>
+                        }
+                        @if (mayWithdraw)
+                        {
+                            <hr />
+                            <button type="button" disabled="@_busy" @onclick="() => WithdrawAsync(share)">Zurückziehen</button>
+                        }
+                    </MoreMenu>
                 }
-            </tbody>
-        </MudSimpleTable>
-    }
+            </li>
+        }
+    </ul>
+}
 
-    @if (_rewards.Count > 0)
-    {
-        @* collapsed: the paid history is a receipt trail, the shares table above is the live figure *@
-        <MudExpansionPanels Elevation="0" Outlined="true">
-            <MudExpansionPanel>
-                <TitleContent>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                        <MudText Typo="Typo.subtitle2">Ausgezahlte Belohnung</MudText>
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">
-                            @_rewards.Count · @Money.Format(_rewards.Sum(r => r.Amount))
-                        </MudChip>
-                    </MudStack>
-                </TitleContent>
-                <ChildContent>
-                    <MudSimpleTable Dense="true" Hover="true" Striped="false" Elevation="0">
-                        <thead>
-                            <tr>
-                                <th class="noose-mobil-aus">Beleg</th>
-                                <th>Hinweis</th>
-                                <th>Empfänger</th>
-                                <th>Betrag</th>
-                                <th class="noose-mobil-aus">Buchung</th>
-                                <th class="noose-mobil-aus">Am</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var reward in _rewards)
-                            {
-                                <tr>
-                                    <td class="noose-mobil-aus">@reward.ReceiptNumber</td>
-                                    <td><MudLink Href="@($"/hinweise/{reward.TipId}")">@reward.TipCaseNumber</MudLink></td>
-                                    <td>@(reward.CitizenName ?? "—")</td>
-                                    <td>@Money.Format(reward.Amount)</td>
-                                    <td class="noose-mobil-aus">
-                                        @if (reward.SelfPaid)
-                                        {
-                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">
-                                                selbst ausgezahlt
-                                            </MudChip>
-                                        }
-                                        else
-                                        {
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                                @(reward.BookingCaseNumber ?? "—")@(reward.Account is { } acc ? $" · {KassenKontoDisplay.Name(acc)}" : string.Empty)
-                                            </MudText>
-                                        }
-                                    </td>
-                                    <td class="noose-mobil-aus">@reward.PaidAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
-                </ChildContent>
-            </MudExpansionPanel>
-        </MudExpansionPanels>
-    }
-    else if (MayWrite && IsLeadership && _summary.Advertised > 0 && !IsCaptured)
-    {
-        @* not a dead button: the payout needs a captured notice, and the wanted service owns that write *@
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            Auszahlen wird möglich, sobald die Ausschreibung auf gefasst gesetzt ist.
-        </MudText>
-    }
-</MudStack>
+@if (_rewards.Count > 0)
+{
+    <details class="auf">
+        <summary>@($"Ausgezahlte Belohnung: {_rewards.Count}, {Money.Format(_rewards.Sum(r => r.Amount))}")</summary>
+        <ul class="eintraege">
+            @foreach (var reward in _rewards)
+            {
+                var booking = reward.SelfPaid
+                    ? "selbst ausgezahlt"
+                    : string.Join(", ", new[] { reward.BookingCaseNumber, reward.Account is { } acc ? KassenKontoDisplay.Name(acc) : null }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                <li>
+                    <a class="eintrag" href="@($"/hinweise/{reward.TipId}")">
+                        <span class="t">@($"{Money.Format(reward.Amount)} an {reward.CitizenName ?? "den Hinweisgeber"}")</span>
+                        <span class="m">@reward.PaidAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                        <span class="s">@($"Hinweis {reward.TipCaseNumber}, Beleg {reward.ReceiptNumber}")</span>
+                        <span class="mehr">@booking</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </details>
+}
+else if (MayWrite && IsLeadership && _summary.Advertised > 0 && !IsCaptured)
+{
+    @* wanted service writes *@
+    <p class="muted">Auszahlen wird möglich, sobald die Ausschreibung auf gefasst gesetzt ist.</p>
+}
 
 @code {
     [Parameter, EditorRequired] public string WantedId { get; set; } = default!;
@@ -291,7 +213,7 @@
     private async Task WithdrawAsync(BountyShareRow share) => await RunAsync(async () =>
     {
         var reason = await ReasonDialog.ShowAsync(DialogService, "Anteil zurückziehen?",
-            $"{share.Amount:N0} $ fallen aus der öffentlichen Summe.", "Zurückziehen", "Grund",
+            $"${share.Amount:N0} fallen aus der öffentlichen Summe.", "Zurückziehen", "Grund",
             mandatoryReason: true);
         if (reason is null)
         {
@@ -320,7 +242,7 @@
             Tips = split.Tips,
             TopUpAccount = split.TopUpAccount,
         }, User);
-        Snackbar.Add($"Belohnung ausgezahlt · {string.Join(", ", receipts)}", Severity.Success);
+        Snackbar.Add($"Belohnung ausgezahlt: {string.Join(", ", receipts)}", Severity.Success);
     });
 
     private async Task SetCapAsync(bool isCap) => await RunAsync(async () =>

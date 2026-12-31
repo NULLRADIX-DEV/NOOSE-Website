@@ -1,5 +1,6 @@
 @page "/tests/korrektur/{AssignmentId}"
 @attribute [Authorize(Policy = Policies.Staffing)]
+@using NOOSE_Website.Components.Duty.Nr
 @implements IDisposable
 @inject IAgentTestService AgentTests
 @inject AgentTestBroadcaster Broadcaster
@@ -8,92 +9,161 @@
 
 <PageTitle>Test-Korrektur · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.FactCheck" Title="Test-Korrektur" Subtitle="@_subtitle"
-            BackHref="/tests?tab=korrektur" />
+<RecordSide Links="Links" />
+<WideClaim />
 
-@if (_first)
+@if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <div aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </div>
 }
-else if (_assignment is null)
+else if (_assignment is not { } assignment)
 {
-    <EmptyState Icon="@Icons.Material.Filled.Quiz" Title="Zuweisung nicht gefunden" />
+    <div class="testseite">
+        <h1 class="mittel">Diese Zuweisung gibt es nicht</h1>
+        <p class="lead">Sie wurde zurückgezogen, oder die Adresse stimmt nicht.</p>
+        <div class="taten">
+            <a class="knopf zwei" href="@TestPages.Of(TestPages.Grading)">Alle Zuweisungen</a>
+        </div>
+    </div>
 }
 else
 {
-    <MudPaper Elevation="2" Class="pa-4">
-        @if (_assignment.CompletedAt is null)
+    <div class="testseite" data-geladen="true">
+        <h1 class="mittel">@(_row?.TestTitle ?? "Zuweisung")</h1>
+        @if (_row is { } row)
         {
-            @if (_assignment.StartedAt is null)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Zugewiesen, noch nicht begonnen.@(_assignment.DueAt is { } due ? $" Fällig bis {due.ToLocalTime():dd.MM.yyyy HH:mm} Uhr." : "")
-                </MudAlert>
-            }
-            else if (!Ueberfaellig)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Der Agent bearbeitet den Test seit @_assignment.StartedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@Restzeittext
-                </MudAlert>
-            }
-            else
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    Zeit abgelaufen. Die Abgabe wird gerade abgeschlossen; die Auswertung erscheint in Kürze.
-                </MudAlert>
-            }
+            <p class="kern">@("Zugewiesen an ")<AgentLink Id="@row.AgentId" Name="@row.AgentCodename" /></p>
         }
-        else if (_eval is not null)
+        @if (Own)
         {
-            <TestGradingView Evaluation="_eval" Attempt="_assignment" CanWrite="_canWrite" Busy="_busy" Subject="der Agent"
-                             OnSetPoints="@(p => RunAsync(() => AgentTests.SetAwardedPointsAsync(_assignment.Id, p.QuestionId, p.Points, _user)))"
-                             OnComplete="@(() => RunAsync(() => AgentTests.CompleteGradingAsync(_assignment.Id, _user)))"
-                             OnReopen="@(() => RunAsync(() => AgentTests.ReopenGradingAsync(_assignment.Id, _user)))" />
-            @if (_eval.GradedAt is not null)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-                    Das Ergebnis steht in der Personalakte; ein verknüpftes Ausbildungsmodul wurde bei Bestehen abgehakt.
-                </MudText>
-            }
+            <p class="lead">Deinen eigenen Test korrigiert jemand anders.</p>
         }
+        @if (_eval is not { } eval)
+        {
+            <section class="testfeld" role="status">
+                <h2>@TestGradingWords.Sentence(assignment, null, assignment.DueAt, _canWrite, DateTime.UtcNow)</h2>
+            </section>
+        }
+        else
+        {
+            <section class="testfeld">
+                <p class="erreicht">
+                    <span><b>@eval.TotalPoints</b>@($" von {(eval.MaxPoints == 1 ? "einem Punkt" : $"{eval.MaxPoints} Punkten")}")</span>
+                    <span>@($"{eval.Percent}\u00a0%")</span>
+                    <TestVerdict Passed="eval.Passed" />
+                    @if (assignment.TimedOut)
+                    {
+                        <span class="standwort alarm"><DotSign Kind="DotSign.Sign.Late" /> Zeit abgelaufen</span>
+                    }
+                </p>
+                <DotBar Percent="eval.Percent" Limit="eval.PassPercent" />
+                <ul class="angaben">
+                    @foreach (var (label, value) in TestGradingWords.Notes(eval, assignment))
+                    {
+                        <li>@($"{label} ")<b>@value</b></li>
+                    }
+                </ul>
+            </section>
+            @if (assignment.TimedOut)
+            {
+                <p class="lead muted">Abgegeben wurde automatisch, was bis dahin eingetragen war. Leere Antworten sind hier nicht zwingend Wissenslücken.</p>
+            }
+            @if (eval.GradedAt is { } graded)
+            {
+                <p class="lead" role="status">@($"Korrektur abgeschlossen am {MonthWords.Moment(graded)}{(string.IsNullOrWhiteSpace(eval.GradedByName) ? null : $" von {eval.GradedByName}")}. Das Ergebnis steht in der Personalakte.")</p>
+                <div class="taten">
+                    <button type="button" class="knopf zwei" aria-expanded="@(_answers ? "true" : "false")" @onclick="() => _answers = !_answers">@(_answers ? "Antworten ausblenden" : "Antworten ansehen")</button>
+                    @if (_canWrite)
+                    {
+                        <button type="button" class="leise" disabled="@_busy" @onclick="ReopenAsync">Korrektur wieder öffnen</button>
+                    }
+                </div>
+            }
+            else if (!_canWrite)
+            {
+                <p class="lead muted" role="status">@TestGradingWords.Sentence(assignment, eval, assignment.DueAt, false, DateTime.UtcNow)</p>
+            }
 
-        @if (_canWrite && _assignment.GradedAt is null)
-        {
-            <MudDivider Class="my-3" />
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                @if (Verlaengerbar)
+            @if (eval.GradedAt is null || _answers)
+            {
+                @if (eval.Items.Count > 1)
                 {
-                    <MudMenu Label="Zeit verlängern" Icon="@Icons.Material.Filled.MoreTime" Dense="true"
-                             Variant="Variant.Outlined" Size="Size.Small" Disabled="_busy">
-                        <MudMenuItem OnClick="@(() => ExtendAsync(5))">+ 5 Minuten</MudMenuItem>
-                        <MudMenuItem OnClick="@(() => ExtendAsync(10))">+ 10 Minuten</MudMenuItem>
-                        <MudMenuItem OnClick="@(() => ExtendAsync(15))">+ 15 Minuten</MudMenuItem>
-                        <MudMenuItem OnClick="@(() => ExtendAsync(30))">+ 30 Minuten</MudMenuItem>
-                    </MudMenu>
+                    <div class="testwahl testfilter">
+                        <ChoiceChips Label="Zeigen" Choices="Filters(eval)" Value="@_filter" ValueChanged="PickFilter" />
+                    </div>
                 }
-                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="ResetAsync" Disabled="_busy">
-                    Test neu freigeben
-                </MudButton>
-            </MudStack>
+                <div class="fragenliste">
+                    @foreach (var place in TestGradingWords.Places(eval, _filter, _kept))
+                    {
+                        <TestGradeCard @key="eval.Items[place].QuestionId" Item="eval.Items[place]" Number="place + 1" Editable="Grades" Busy="_busy" OnSetPoints="SetPointsAsync" />
+                    }
+                </div>
+            }
+            @if (Grades)
+            {
+                <div class="testschluss">
+                    <span role="status">@TestGradingWords.Left(eval)</span>
+                    <span class="fort"><DotBar Percent="TestGradingWords.Graded(eval)" Slim="true" /></span>
+                    @if (eval.OpenCount > 0 && _filter != TestGradingWords.Open)
+                    {
+                        <button type="button" class="leise" @onclick="() => PickFilter(TestGradingWords.Open)">Offene zeigen</button>
+                    }
+                    <button type="button" class="knopf" disabled="@(_busy || eval.OpenCount > 0)" @onclick="CompleteAsync">Korrektur abschließen</button>
+                </div>
+            }
         }
-    </MudPaper>
+        @if (_canWrite && assignment.GradedAt is null)
+        {
+            <div class="taten">
+                @if (MayExtend)
+                {
+                    <MoreMenu Title="Zeit verlängern">
+                        @foreach (var minutes in ExtraMinutes)
+                        {
+                            <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(minutes)">@($"{minutes} Minuten mehr")</button>
+                        }
+                    </MoreMenu>
+                }
+                <button type="button" class="leise" disabled="@_busy" @onclick="ResetAsync">Test neu freigeben</button>
+            </div>
+        }
+    </div>
 }
 
 @code {
+    private static readonly int[] ExtraMinutes = [5, 10, 15, 30];
+
+    private static readonly IReadOnlyList<SectionLink> Links = [new("alle", "Alle Zuweisungen", string.Empty, string.Empty, TestPages.Of(TestPages.Grading))];
+
     [Parameter] public string AssignmentId { get; set; } = string.Empty;
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    // keeps graded visible
+    private IReadOnlySet<string> _kept = new HashSet<string>(StringComparer.Ordinal);
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
-    private bool _first = true;
+    private bool _load = true;
     private bool _busy;
     private bool _canWrite;
+    private bool _answers;
     private AgentTestAssignment? _assignment;
     private TestEvaluation? _eval;
     private AgentTestRow? _row;
-    private string? _subtitle;
+    private string _filter = TestGradingWords.Everything;
+
+    private bool Own => _assignment is not null && _assignment.AgentId == _user.GetAgentId();
+
+    private bool Grades => _canWrite && _eval is { GradedAt: null };
+
+    private static IReadOnlyList<(string Key, string Label)> Filters(TestEvaluation evaluation) => TestGradingWords.Filters
+        .Select(f => (f.Key, f.Label, Count: TestGradingWords.CountOf(evaluation, f.Key)))
+        .Where(f => f.Count > 0 || f.Key == TestGradingWords.Everything)
+        .Select(f => (f.Key, $"{f.Label} ({f.Count})"))
+        .ToList();
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;
 
@@ -104,38 +174,53 @@ else
             return;
         }
         _loadedId = AssignmentId;
+        _load = true;
+        _answers = false;
+        _eval = null;
+        PickFilter(TestGradingWords.Everything);
         _user = (await AuthStateTask).User;
-        // mirrors RequireStaffingWrite; the page policy only checks access
-        _canWrite = _user.MayStaffingWrite();
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        _assignment = await AgentTests.GetAssignmentAsync(AssignmentId, _user);
-        _eval = null;
-        if (_assignment is not null)
+        // no scroll jump
+        var id = AssignmentId;
+        var assignment = await AgentTests.GetAssignmentAsync(id, _user);
+        var row = assignment is null ? null : await AgentTests.GetRowAsync(id, _user);
+        var evaluation = assignment?.CompletedAt is null ? null : await AgentTests.GetEvaluationAsync(id, _user);
+        if (id != AssignmentId)
         {
-            _row = await AgentTests.GetRowAsync(AssignmentId, _user);
-            _subtitle = _row is null ? null : $"{_row.AgentCodename} · {_row.TestTitle}";
-            if (_assignment.CompletedAt is not null)
-            {
-                _eval = await AgentTests.GetEvaluationAsync(AssignmentId, _user);
-            }
+            return;
         }
-        _first = false;
+        (_assignment, _row, _eval) = (assignment, row, evaluation);
+        // mirrors service guard
+        _canWrite = _user.MayStaffingWrite() && !Own;
+        _load = false;
     }
 
-    private bool Verlaengerbar => _assignment is not null
+    private void PickFilter(string filter)
+    {
+        _filter = filter;
+        _kept = _eval is null || filter == TestGradingWords.Everything
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : TestGradingWords.Places(_eval, filter).Select(i => _eval.Items[i].QuestionId).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private bool MayExtend => _assignment is not null
         && _row?.TimeLimitMinutes is not null
         && _assignment is not { CompletedAt: not null, TimedOut: false };
 
-    private bool Ueberfaellig => _assignment is { CompletedAt: null }
-        && TestDeadline.IsExpired(_assignment.DeadlineAt, DateTime.UtcNow);
+    private Task SetPointsAsync((string QuestionId, int? Points) given)
+        => RunAsync(() => AgentTests.SetAwardedPointsAsync(AssignmentId, given.QuestionId, given.Points, _user));
 
-    private string Restzeittext => TestAttemptLogic.RemainingMinutes(_assignment?.DeadlineAt, DateTime.UtcNow) is { } left
-        ? $" · Restzeit ca. {left} Min"
-        : _assignment?.DeadlineAt is null ? " (ohne Bearbeitungszeit)" : string.Empty;
+    private Task CompleteAsync() => RunAsync(async () =>
+    {
+        await AgentTests.CompleteGradingAsync(AssignmentId, _user);
+        PickFilter(TestGradingWords.Everything);
+    });
+
+    private Task ReopenAsync() => RunAsync(() => AgentTests.ReopenGradingAsync(AssignmentId, _user));
 
     private Task ExtendAsync(int minutes) => RunAsync(async () =>
     {
@@ -145,15 +230,12 @@ else
 
     private async Task ResetAsync()
     {
-        var reason = await ReasonDialog.ShowAsync(DialogService, "Test neu freigeben?",
-            "Die bisherigen Antworten werden verworfen. Der Test gilt wieder als nicht begonnen; die "
-            + "Bearbeitungszeit startet erneut, sobald der Agent ihn startet.",
-            confirmText: "Neu freigeben", label: "Begründung", mandatoryReason: true, colour: Color.Warning);
-        if (reason is null)
+        var parameters = new DialogParameters<TestResetSheet>
         {
-            return;
-        }
-        await RunAsync(() => AgentTests.ResetAsync(AssignmentId, reason, _user));
+            { x => x.Release, reason => AgentTests.ResetAsync(AssignmentId, reason, _user) },
+        };
+        var dialog = await DialogService.ShowAsync<TestResetSheet>(null, parameters, FormSheet.Options);
+        await dialog.Result;
     }
 
     private async Task RunAsync(Func<Task> action)

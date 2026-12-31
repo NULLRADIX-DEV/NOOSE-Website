@@ -1,0 +1,53 @@
+@using NOOSE_Website.Models.Informants
+@inject IInformantService Service
+
+<FormSheet Title="Was wurde besprochen?" Verb="Festhalten" Save="SaveAsync" Dirty="@(!string.IsNullOrEmpty(_content) || !string.IsNullOrEmpty(_location))"
+           Class="noose-dialog-lang">
+    <label class="zeig" for="t-zeit">Wann?</label>
+    <WhenInput Id="t-zeit" Clock="true" ClockOptional="true" @bind-Value="_when" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+    <label class="zeig" for="t-ort">Ort</label>
+    <input class="feld" id="t-ort" autocomplete="off" @bind="_location" @bind:event="oninput" />
+    <MentionInput @ref="_input" @bind-Text="_content" Label="Inhalt oder Meldung" Lines="3" HelperText="@MentionInput.Hint"
+                  DraftKey="@($"informant-treffen:{InformantId}")" />
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string InformantId { get; set; } = string.Empty;
+
+    private string _when = KnownTime.Field(DateTime.UtcNow, true);
+    private string? _error;
+    private string? _location;
+    private string? _content;
+    private MentionInput? _input;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (KnownTime.Read(_when) is not { } at)
+        {
+            _error = "Wähl den Tag des Treffens.";
+            return false;
+        }
+        await Service.AddMeetingAsync(InformantId, new InformantMeetingInput(at.Utc, _location, _content, at.HasTime),
+            (await AuthStateTask).User);
+        if (_input is not null)
+        {
+            await _input.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true when a meeting was added.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string informantId)
+    {
+        var parameters = new DialogParameters<InformantMeetingSheet> { { x => x.InformantId, informantId } };
+        var reference = await dialog.ShowAsync<InformantMeetingSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false };
+    }
+}

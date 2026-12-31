@@ -1,0 +1,19 @@
+<section class="testfeld">
+    <div class="kopf-zeile">
+        <h2>Ergebnis</h2>
+        <TestVerdict Passed="Result.Passed" />
+    </div>
+    <p class="grosszahl">@($"{Result.Percent}\u00a0%")</p>
+    <p class="muted">@($"{Result.Points} von {(Result.MaxPoints == 1 ? "einem Punkt" : $"{Result.MaxPoints} Punkten")}")</p>
+    <DotBar Percent="Result.Percent" Limit="Result.PassPercent"
+            Label="@($"{Result.Percent} Prozent{(Result.PassPercent is { } needed ? $", Grenze {needed} Prozent" : null)}")" />
+    @if (Result.PassPercent is { } limit)
+    {
+        <p class="muted">@($"Bestehensgrenze: {limit}\u00a0%")</p>
+    }
+    <p class="muted small">@($"Korrigiert am {TestWords.Day(Result.GradedAt)} um {TestWords.Time(Result.GradedAt)} Uhr. Fragen dazu beantwortet die Administration Division oder die Führung.")</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public AgentTestResult Result { get; set; } = default!;
+}

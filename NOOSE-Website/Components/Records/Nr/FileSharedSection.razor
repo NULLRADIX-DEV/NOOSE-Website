@@ -1,0 +1,74 @@
+@using NOOSE_Website.Data.Entities.People
+@using NOOSE_Website.Models.Organisations
+
+@switch (Link.Slug)
+{
+    case "einstufung":
+        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@ClassificationLead" Scene="Scene">
+            <ClassificationPanel Current="Head.Classification" History="ClassificationHistory" User="User"
+                                 OnSet="ClassificationSet" EntityType="@EntityType" EntityId="@Head.Id"
+                                 TargetDesignation="@($"{Head.Name} ({Head.CaseNumber})")" />
+        </SectionPage>
+        break;
+    case "zusatzfelder":
+        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(4, -1, true)"
+                     Lead="Felder, die das FIB selbst festgelegt hat.">
+            <CustomFieldsPanel EntityType="@EntityType" EntityId="@Head.Id" User="User" />
+        </SectionPage>
+        break;
+    case "quellen":
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                      Changed="SourcesChanged" />
+        break;
+    case "historie":
+        <TimelinePanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                       NewSince="Since" @key="HistoryKey" />
+        break;
+    case "kommentare":
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                      Changed="NotesChanged" />
+        break;
+    case "wiedervorlagen":
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User"
+                       Changed="FollowupsChanged" />
+        break;
+    case "ki-kurzbrief":
+        <KiBriefPanel Section="Link" Notices="Notices" EntityType="@EntityType" EntityId="@Head.Id" User="User" />
+        break;
+}
+
+@code {
+    /// <summary>The open section, already checked against the viewer's rights.</summary>
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public OrgHead Head { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public Scene? Scene { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public List<ClassificationHistory> ClassificationHistory { get; set; } = [];
+
+    [Parameter] public EventCallback<(Classification New, string? Justification)> ClassificationSet { get; set; }
+
+    /// <summary>Previous visit, for the timeline's marks.</summary>
+    [Parameter] public DateTime? Since { get; set; }
+
+    [Parameter] public Guid HistoryKey { get; set; }
+
+    private string? ClassificationLead
+        => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
+
+    /// <summary>Raised with the key of a written list.</summary>
+    [Parameter] public Func<string, Task>? ListChanged { get; set; }
+
+    private Task NotesChanged() => ListChanged?.Invoke("notes") ?? Task.CompletedTask;
+
+    private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
+
+    private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
+}

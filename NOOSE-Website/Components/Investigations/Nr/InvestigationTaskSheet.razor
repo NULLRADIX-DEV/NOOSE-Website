@@ -1,0 +1,80 @@
+@using System.Globalization
+
+<FormSheet Title="@(Initial is null ? "Aufgabe hinzufügen" : "Aufgabe bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <label class="zeig" for="a-text">Aufgabe (Enter speichert)</label>
+    <input class="feld" id="a-text" autocomplete="off" autofocus maxlength="500" @bind:get="_text" @bind:set="v => Set(ref _text, v)" @bind:event="oninput" />
+    <label class="zeig" for="a-wer">Zuständig</label>
+    <select class="feld" id="a-wer" value="@_assignee" @onchange="e => Set(ref _assignee, e.Value as string)">
+        <option value="">Niemand</option>
+        @foreach (var officer in _choices)
+        {
+            <option value="@officer.AgentId">@officer.Name</option>
+        }
+    </select>
+    <label class="zeig" for="a-bis">Fällig</label>
+    <WhenInput Id="a-bis" Optional="true" Value="@_due" ValueChanged="v => Set(ref _due, v)" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter] public InvestigationTaskView? Initial { get; set; }
+
+    [Parameter, EditorRequired] public Func<InvestigationTaskInput, Task> Store { get; set; } = default!;
+
+    private const string DateField = "yyyy-MM-dd";
+
+    private List<InvestigationOfficer> _choices = [];
+    private string _text = string.Empty;
+    private string _assignee = string.Empty;
+    private string _due = string.Empty;
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        // partners lack Participants
+        _choices = Detail.Officers.ToList();
+        if (Initial is not { } t)
+        {
+            return;
+        }
+        (_text, _assignee) = (t.Text, t.AssigneeId ?? string.Empty);
+        // keep departed assignee
+        if (t.AssigneeId is { } id && t.AssigneeName is { } name && _choices.All(o => o.AgentId != id))
+        {
+            _choices.Add(new InvestigationOfficer(id, name));
+        }
+        _due = t.DueAt is { } due
+            ? DateTime.SpecifyKind(due, DateTimeKind.Utc).ToLocalTime().ToString(DateField, CultureInfo.InvariantCulture)
+            : string.Empty;
+    }
+
+    private void Set(ref string field, string? value)
+    {
+        field = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        DateTime? due = DateTime.TryParseExact(_due, DateField, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? DateTime.SpecifyKind(day, DateTimeKind.Local).ToUniversalTime()
+            : null;
+        await Store(new InvestigationTaskInput(Initial?.Id, _text, _assignee.Length == 0 ? null : _assignee, due));
+        return true;
+    }
+
+    public static async Task<bool> ShowAsync(IDialogService dialog, InvestigationDetail detail, InvestigationTaskView? initial,
+        Func<InvestigationTaskInput, Task> store)
+    {
+        var parameters = new DialogParameters<InvestigationTaskSheet>
+        {
+            { x => x.Detail, detail },
+            { x => x.Initial, initial },
+            { x => x.Store, store },
+        };
+        var reference = await dialog.ShowAsync<InvestigationTaskSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

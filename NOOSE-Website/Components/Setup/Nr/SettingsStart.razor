@@ -1,0 +1,78 @@
+@using NOOSE_Website.Navigation
+@implements IDisposable
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<SectionPage Key="einstellungen" Name="Einstellungen" Heading="@(Group is null ? "Was willst du einstellen?" : Group.Name)"
+             Lead="@(Group is null ? "Schreib ein Stichwort oder wähle einen Bereich." : Group.About)" Scene="@SettingsScenes.Desk(Areas.Count)">
+    <div class="einstellung" data-geladen="true">
+        @if (Group is null)
+        {
+            <div class="suche">
+                <label class="visually-hidden" for="q">Einstellung suchen</label>
+                <input class="feld" id="q" type="search" autocomplete="off" placeholder="Etwa Wartung, Logo oder Webhook"
+                       @bind="_text" @bind:event="oninput" @bind:after="KeepAsync" @onkeydown="OpenFirst" />
+            </div>
+        }
+        <ul class="eintraege dicht" data-einstellungen="@(Searching ? "treffer" : Group?.Key ?? "bereiche")">
+            @if (Searching || Group is not null)
+            {
+                var entries = Searching ? SettingsPages.Find(_text, Open) : SettingsPages.In(Group!, Open);
+                @for (var i = 0; i < entries.Count; i++)
+                {
+                    var entry = entries[i];
+                    <Entry @key="entry.Slug" Index="i" Item="@(new EntryView(entry.Label, Searching ? SettingsPages.Group(entry).Name : null, entry.About,
+                                                             Href: SettingsPages.Of(entry.Slug), Scene: SettingsScenes.Desk(entries.Count, i)))" />
+                }
+            }
+            else
+            {
+                @for (var i = 0; i < Areas.Count; i++)
+                {
+                    var area = Areas[i];
+                    <Entry @key="area.Key" Index="i" Item="@(new EntryView(area.Name, null, area.About, Href: SettingsPages.OfGroup(area.Key),
+                                                           Scene: SettingsScenes.Desk(Areas.Count, i)))" />
+                }
+            }
+        </ul>
+        @if (Searching && SettingsPages.Find(_text, Open).Count == 0)
+        {
+            <p class="lead muted" role="status">Dazu gibt es keine Einstellung. Versuch ein anderes Wort.</p>
+        }
+    </div>
+</SectionPage>
+
+@code {
+    /// <summary>Set for the page of one group.</summary>
+    [Parameter] public SettingsGroup? Group { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlySet<string> Open { get; set; } = new HashSet<string>();
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private string _text = string.Empty;
+
+    private bool Searching => Group is null && !string.IsNullOrWhiteSpace(_text);
+
+    private IReadOnlyList<SettingsGroup> Areas => SettingsPages.Groups.Where(g => SettingsPages.In(g, Open).Count > 0).ToList();
+
+    protected override void OnInitialized()
+    {
+        _column = Shell?.UseColumn(ShellPageState.RecordView);
+        _text = QueryState.Read(Nav, "suche") ?? string.Empty;
+    }
+
+    private Task KeepAsync() => QueryState.WriteAsync(JS, Nav, ("suche", string.IsNullOrWhiteSpace(_text) ? null : _text.Trim()));
+
+    // the first hit
+    private void OpenFirst(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && SettingsPages.Find(_text, Open) is [var first, ..])
+        {
+            Nav.NavigateTo(SettingsPages.Of(first.Slug));
+        }
+    }
+
+    public void Dispose() => _column?.Dispose();
+}

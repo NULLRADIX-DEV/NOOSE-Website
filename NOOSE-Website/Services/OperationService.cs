@@ -131,7 +131,9 @@ public class OperationService(
             .Add("einstufung", o => o.Classification)
             .Add("verschluss", o => o.SecrecyLevel)
             .Add("aktualitaet", level)
-            .Add("zuletzt", o => o.ModifiedAt ?? o.CreatedAt);
+            .Add("zuletzt", o => o.ModifiedAt ?? o.CreatedAt)
+            .Add("phase", o => o.Status == OperationStatus.Planned || o.Status == OperationStatus.Running ? 0 : 1)
+            .Add("datum", o => o.Start ?? o.ModifiedAt ?? o.CreatedAt);
 
         var operations = VisibleOperations(db, scope).Apply(q.Archive).AsNoTracking();
         if (q.Secrecy is { } secrecy)
@@ -141,6 +143,15 @@ public class OperationService(
         if (q.Status is { } status)
         {
             operations = operations.Where(o => o.Status == status);
+        }
+        if (q.Phase is { } phase)
+        {
+            var open = phase == OperationPhase.Open;
+            operations = operations.Where(o => (o.Status == OperationStatus.Planned || o.Status == OperationStatus.Running) == open);
+        }
+        if (q.MineAgentId is { } mine)
+        {
+            operations = operations.Where(o => !partner && db.OperationAgents.Any(a => a.OperationId == o.Id && a.AgentId == mine));
         }
         if (q.Classification is { } classification)
         {
@@ -155,6 +166,7 @@ public class OperationService(
             operations = operations.Where(o => EF.Functions.Like(o.Title, pattern, ListSearch.Escape)
                 || EF.Functions.Like(o.CaseNumber, pattern, ListSearch.Escape)
                 || (o.Type != null && EF.Functions.Like(o.Type, pattern, ListSearch.Escape))
+                || (!partner && o.Location != null && EF.Functions.Like(o.Location, pattern, ListSearch.Escape))
                 || (!partner && db.OperationAgents.Any(a => a.OperationId == o.Id
                     && (EF.Functions.Like(a.Agent!.Codename, pattern, ListSearch.Escape)
                         || realNameHits.Contains(a.AgentId)))));

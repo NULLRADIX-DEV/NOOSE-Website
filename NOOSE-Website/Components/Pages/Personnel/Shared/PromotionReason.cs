@@ -19,7 +19,6 @@ public static class PromotionReason
             confirmText: approved ? "Genehmigen" : "Ablehnen",
             label: approved ? "Beförderungsgrund" : "Ablehnungsgrund",
             mandatoryReason: approved,
-            colour: approved ? Color.Success : Color.Error,
             lines: 4,
             maxLength: PromotionRules.MaxDecisionNoteLength);
 

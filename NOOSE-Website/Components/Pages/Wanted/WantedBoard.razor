@@ -1,31 +1,54 @@
 @page "/fahndung"
+@using NOOSE_Website.Components.WantedDesk.Nr
+@using NOOSE_Website.Models.WantedDesk
 
-<PageTitle>Fahndung & Überwachung · FIB</PageTitle>
+<PageTitle>Fahndung und Überwachung · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.PersonSearch"
-            Title="Fahndung & Überwachung"
-            Subtitle="Gesuchte Personen, laufende Observationen und Vernehmungsprotokolle." />
+@if (_user is null)
+{
+    <ListLoading />
+}
+else
+{
+    var internalAgent = !_user.IsPartner();
+    var page = WantedPages.Known(Tab, internalAgent);
+    var pages = WantedPages.Pages(page, internalAgent);
 
-<RecordSectionRail>
-    <RecordSection Slug="fahndung" Label="Fahndung" Icon="@Icons.Material.Filled.PersonSearch">
-        <WantedBoardPanel />
-    </RecordSection>
-    @* /fahndung carries no page policy and inherits ActiveAgent, which a partner satisfies — gate the section itself *@
-    <AuthorizeView Policy="@Policies.InternalAgent" Context="intern">
-        <RecordSection Slug="oeffentlich" Label="Öffentliche Ausschreibungen" Icon="@Icons.Material.Filled.Public">
-            <PublicWantedListPanel />
-        </RecordSection>
-        <RecordSection Slug="organisationen" Label="Öffentliche Organisationsprofile" Icon="@Icons.Material.Filled.Groups">
-            <PublicFactionProfileListPanel />
-        </RecordSection>
-        <RecordSection Slug="einsprueche" Label="Einsprüche" Icon="@Icons.Material.Filled.Balance">
-            <ObjectionListPanel />
-        </RecordSection>
-    </AuthorizeView>
-    <RecordSection Slug="observationen" Label="Observationen" Icon="@Icons.Material.Filled.Visibility">
-        <ObservationsPanel />
-    </RecordSection>
-    <RecordSection Slug="doks" Label="Vernehmungen & Maßnahmen" Icon="@Icons.Material.Filled.Description">
-        <DocsPanel />
-    </RecordSection>
-</RecordSectionRail>
+    switch (page)
+    {
+        case WantedPages.Notices when !string.IsNullOrEmpty(EntryId):
+            <PublicNoticePage @key="EntryId" Id="@EntryId" User="_user" />
+            break;
+        case WantedPages.Notices:
+            <PublicNoticeList Pages="pages" User="_user" />
+            break;
+        case WantedPages.Profiles:
+            <PublicProfileList Pages="pages" User="_user" />
+            break;
+        case WantedPages.Objections when !string.IsNullOrEmpty(EntryId):
+            <ObjectionPage @key="EntryId" Id="@EntryId" User="_user" />
+            break;
+        case WantedPages.Objections:
+            <ObjectionList Pages="pages" User="_user" />
+            break;
+        case WantedPages.Observations:
+            <ObservationList Pages="pages" User="_user" Entry="@EntryId" />
+            break;
+        case WantedPages.Docs:
+            <DocList Pages="pages" User="_user" Entry="@EntryId" />
+            break;
+        default:
+            <WantedList Pages="pages" User="_user" />
+            break;
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "eintrag")] public string? EntryId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal? _user;
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+}

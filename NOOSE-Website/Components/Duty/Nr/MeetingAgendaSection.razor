@@ -1,0 +1,471 @@
+@using System.Globalization
+@implements IDisposable
+@inject IMeetingService MeetingService
+@inject ILinkService LinkService
+@inject IMeetingMeasureService Measures
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (CanNote)
+{
+    <NavigationLock OnBeforeInternalNavigation="_ => NoteSaveIfDirtyAsync()" />
+}
+
+<div class="ganzseite sitzung">
+    <section class="punkt" aria-labelledby="punkt-titel">
+        @if (_load)
+        {
+            <h1 id="punkt-titel">&nbsp;</h1>
+            <div aria-busy="true"><BlankLines Count="4" /></div>
+        }
+        else if (Item is { } item)
+        {
+            <p class="stand">Punkt @(At(item) + 1) von @Items.Count@(item.Done ? ", erledigt" : null)@(Running ? $", die Besprechung läuft seit {WhenWords.Time(MeetingTime.Local(Meeting.Start))}" : null)</p>
+            <h1 id="punkt-titel" class="@(OverviewTopics.Long(item.Title) ? "lang" : null)">@item.Title</h1>
+
+            <div class="notiz">
+                @if (CanNote)
+                {
+                    <RichTextEditor @ref="_editor" @key="item.Id" Value="@_noteHtml" MinHeight="150px" Ai="TextAssistContext.AgendaNote" AiSubject="@item.Title"
+                                    Mentions="true" DraftKey='@($"tagesordnung:{item.Id}")' />
+                }
+                else if (!string.IsNullOrWhiteSpace(_noteHtml))
+                {
+                    <div class="lesen"><RichHtml Html="@_noteHtml" /></div>
+                }
+                else
+                {
+                    <p class="muted">Noch keine Notiz zu diesem Punkt.</p>
+                }
+            </div>
+
+            @if (CanNote)
+            {
+                <div class="taten">
+                    @if (item.Done)
+                    {
+                        <button type="button" class="knopf @(After(item) is null ? null : "zwei")" disabled="@_saves" @onclick="() => NoteSaveAsync(item)">Notiz speichern</button>
+                        @if (After(item) is { } later)
+                        {
+                            <button type="button" class="knopf" disabled="@_saves" @onclick="() => OpenAsync(later.Id)">Weiter</button>
+                        }
+                        <button type="button" class="leise" disabled="@_saves" @onclick="() => MeasureAsync(item)">Maßnahme festhalten</button>
+                        <button type="button" class="leise" disabled="@_saves" @onclick="() => DoneAsync(item, false)">Doch nicht erledigt</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="knopf" disabled="@_saves" @onclick="() => DoneAsync(item, true)">@(After(item) is null ? "Erledigt" : "Erledigt, weiter")</button>
+                        <button type="button" class="knopf zwei" disabled="@_saves" @onclick="() => MeasureAsync(item)">Maßnahme festhalten</button>
+                        <button type="button" class="leise" disabled="@_saves" @onclick="() => NoteSaveAsync(item)">Notiz speichern</button>
+                    }
+                </div>
+            }
+
+            @if (MeasuresOf(item.Id) is { Count: > 0 } decided)
+            {
+                <h2 class="klein">Beschlossen</h2>
+                <ul class="eintraege knapp lange-liste">
+                    @for (var i = 0; i < decided.Count; i++)
+                    {
+                        var entry = MeetingRecord.Measure(decided[i], DateTime.Now);
+                        <Entry @key="decided[i].Id" Item="entry" Index="i" Body="@Decided(entry)"
+                               Preview="@(entry.Agents.Count == 0 ? null : new PreviewView(entry.Title, null, [], entry.Sub))" />
+                    }
+                </ul>
+            }
+            @if (LinksOf(item.Id) is { Count: > 0 } linked)
+            {
+                <h2 class="klein">Dazu gehört</h2>
+                <ul class="eintraege knapp lange-liste">
+                    @for (var i = 0; i < linked.Count; i++)
+                    {
+                        var link = linked[i];
+                        <Entry @key="link.LinkId" Item="@(new EntryView(link.Shown, Href: Scene.LocalAddress(link.Href)))" Index="@(100 + i)"
+                               Still="@(link.Href is null)" Body="@Linked(link)" Tools="@(_mayLink ? LinkTools(link) : null)" />
+                    }
+                </ul>
+            }
+            @* participation filtered *@
+            <RecordInvestigationLinks @key="@($"datei:{item.Id}")" From="200" EntityType="@nameof(MeetingAgendaItem)" EntityId="@item.Id" User="User" MayWrite="_mayLink" />
+            @if (_mayLink)
+            {
+                <p class="weiter"><button type="button" class="leise" @onclick="() => LinkAsync(item)">Akte verknüpfen</button></p>
+            }
+        }
+        else
+        {
+            <h1 id="punkt-titel">Worüber wird gesprochen?</h1>
+            <p class="lead muted">@(CanEdit ? "Noch kein Punkt eingetragen. Fang rechts mit dem ersten an." : "Noch kein Punkt eingetragen.")</p>
+        }
+    </section>
+
+    <aside class="ablauf" aria-label="Ablauf">
+        <h2 class="klein">Tagesordnung</h2>
+        <ul class="folge">
+            @for (var i = 0; i < Items.Count; i++)
+            {
+                var entry = Items[i];
+                var place = i;
+                <li @key="entry.Id" id="@($"top-{entry.Id}")" class="@(entry.Done ? "erledigt" : null)">
+                    <button type="button" aria-current="@(entry.Id == _currentId ? "true" : null)" @onclick="() => OpenAsync(entry.Id)">
+                        <b>@(i + 1)</b><span>@entry.Title@(entry.Done ? Said("erledigt") : null)</span>
+                    </button>
+                    @if (CanEdit && entry.Id == _currentId)
+                    {
+                        <MoreMenu Down="true" Title="Ändern" Label="@($"Punkt {i + 1} ändern")">
+                            @if (place > 0)
+                            {
+                                <button type="button" @onclick="() => MoveAsync(entry.Id, -1)">Nach oben</button>
+                            }
+                            @if (place < Items.Count - 1)
+                            {
+                                <button type="button" @onclick="() => MoveAsync(entry.Id, 1)">Nach unten</button>
+                            }
+                            <hr />
+                            <button type="button" @onclick="() => RemoveAsync(entry)">Punkt löschen</button>
+                        </MoreMenu>
+                    }
+                </li>
+            }
+        </ul>
+        @if (CanEdit)
+        {
+            <form class="neuer-punkt" @onsubmit="AddAsync" @onsubmit:preventDefault>
+                <label class="visually-hidden" for="neuer-punkt">Neuer Punkt</label>
+                <input class="feld" id="neuer-punkt" autocomplete="off" maxlength="300" placeholder="Neuer Punkt" @bind="_newTitle" @bind:event="oninput" />
+                <button class="leise" type="submit" disabled="@string.IsNullOrWhiteSpace(_newTitle)">Hinzufügen</button>
+            </form>
+        }
+
+        @if (Rows.Count > 0 && Phase is MeetingPhase.Soon or MeetingPhase.Running or MeetingPhase.Unclosed)
+        {
+            <h2 class="klein">Wer ist da? <span class="muted">@Rows.Count(r => r.Status == MeetingAttendanceStatus.Present) von @Rows.Count(r => r.Status != MeetingAttendanceStatus.SignedOff)</span></h2>
+            <AttendanceHeads Rows="Seats" OnToggle="@(CanNote ? OnToggle : default)" />
+            @if (CanNote && Phase != MeetingPhase.Soon)
+            {
+                <div class="taten"><button type="button" class="knopf zwei" @onclick="FinishAsync">Besprechung beenden</button></div>
+            }
+        }
+    </aside>
+</div>
+
+@code {
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    [Parameter, EditorRequired] public Meeting Meeting { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The agenda as the service gives it to this viewer.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<MeetingAgendaItem> Items { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<MeetingAttendanceRow> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired] public MeetingPhase Phase { get; set; }
+
+    /// <summary>The item of the address.</summary>
+    [Parameter] public string? Chosen { get; set; }
+
+    /// <summary>Counts what others changed; a new one reads links, measures and a shown note again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    /// <summary>Rank 3 and up add, reorder and remove items.</summary>
+    [Parameter] public bool CanEdit { get; set; }
+
+    /// <summary>Leadership writes notes, ticks items off and marks who is there.</summary>
+    [Parameter] public bool CanNote { get; set; }
+
+    /// <summary>Something was stored; the page reads the agenda anew and tells the others.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public EventCallback<MeetingAttendanceRow> OnToggle { get; set; }
+
+    /// <summary>Closes the attendance and with it the meeting.</summary>
+    [Parameter] public EventCallback OnFinish { get; set; }
+
+    private Dictionary<string, IReadOnlyList<LinkDisplay>> _links = [];
+    private Dictionary<string, IReadOnlyList<MeetingMeasureRow>> _measures = [];
+    private RichTextEditor? _editor;
+    private string? _currentId;
+    private string _noteHtml = string.Empty;
+    private string? _newTitle;
+    private bool _load = true;
+    private bool _saves;
+    private bool _mayLink;
+    private bool _follows = true;
+    private int _revision;
+    private ViewerScope _scope;
+    private IDisposable? _wide;
+
+    private bool Running => Phase == MeetingPhase.Running;
+
+    private MeetingAgendaItem? Item => Items.FirstOrDefault(i => i.Id == _currentId);
+
+    private IReadOnlyList<MeetingAttendanceRow> Seats => Rows.OrderBy(r => r.Codename, StringComparer.CurrentCulture).ToList();
+
+    protected override void OnInitialized() => _wide = Shell?.UseWide();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _scope = ViewerScope.From(User);
+        _mayLink = User.MayWrite();
+        _revision = Revision;
+        await LoadAroundAsync();
+        await ShowAsync(MeetingRecord.Current(Items, Chosen)?.Id);
+        _load = false;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_load)
+        {
+            return;
+        }
+        if (Item is null && MeetingRecord.Current(Items, null) is { } first)
+        {
+            await ShowAsync(first.Id);
+        }
+        if (_revision == Revision)
+        {
+            return;
+        }
+        _revision = Revision;
+        await LoadAroundAsync();
+        // keep unsaved notes
+        if (!CanNote)
+        {
+            await ShowAsync(Running && _follows ? MeetingRecord.Current(Items, null)?.Id : _currentId);
+        }
+    }
+
+    private async Task LoadAroundAsync()
+    {
+        _links = await MeetingService.GetAgendaLinksAsync(Meeting.Id, _scope);
+        try
+        {
+            _measures = await Measures.GetForMeetingAsync(Meeting.Id, User);
+        }
+        catch (Exception)
+        {
+            _measures = [];
+        }
+    }
+
+    private async Task ShowAsync(string? id)
+    {
+        var html = id is null ? string.Empty : await MeetingService.GetItemNoteAsync(id, _scope) ?? string.Empty;
+        // editor reads once
+        _noteHtml = html;
+        _currentId = id;
+        _editor = null;
+    }
+
+    private int At(MeetingAgendaItem item) => Items.ToList().FindIndex(i => i.Id == item.Id);
+
+    private MeetingAgendaItem? After(MeetingAgendaItem item) => MeetingRecord.After(Items, item.Id);
+
+    private IReadOnlyList<MeetingMeasureRow> MeasuresOf(string itemId) => _measures.GetValueOrDefault(itemId) ?? [];
+
+    private List<LinkDisplay> LinksOf(string itemId) => (_links.GetValueOrDefault(itemId) ?? []).Where(l => !l.Automatic).ToList();
+
+    private static RenderFragment Said(string word) => __builder => { <span class="visually-hidden">, @word</span> };
+
+    private static RenderFragment Decided(EntryView entry) => __builder =>
+    {
+        <span class="d @(entry.Urgent ? "alarm" : null)">@entry.Meta</span>
+        <span class="t">@entry.Title</span>
+        <span class="m">@entry.Sub</span>
+    };
+
+    private static RenderFragment Linked(LinkDisplay link) => __builder =>
+    {
+        <span class="d">@RecordTypeDisplay.Name(link.OtherType)</span>
+        <span class="t">@CaseNumberText.Of(link.Shown)</span>
+        <span class="m">@CaseNumberText.Of(link.Label)</span>
+    };
+
+    private RenderFragment LinkTools(LinkDisplay link) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {link.Shown}")">
+            <button type="button" @onclick="() => UnlinkAsync(link)">Verknüpfung entfernen</button>
+        </MoreMenu>
+    };
+
+    private async Task OpenAsync(string itemId)
+    {
+        if (itemId == _currentId || _saves)
+        {
+            return;
+        }
+        await NoteSaveIfDirtyAsync();
+        await ShowAsync(itemId);
+        _follows = itemId == MeetingRecord.Current(Items, null)?.Id;
+    }
+
+    /// <summary>Stores the open note when it differs from what was loaded.</summary>
+    private async Task NoteSaveIfDirtyAsync()
+    {
+        if (!CanNote || _editor is not { } editor || Item is not { } item)
+        {
+            return;
+        }
+        var html = await editor.GetHtmlAsync();
+        // compare sanitized
+        if (string.Equals(HtmlCleanup.Clean(html), _noteHtml, StringComparison.Ordinal))
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await MeetingService.AgendaItemNoteAsync(item.Id, html, item.Done, User);
+            await editor.MarkSavedAsync();
+            _noteHtml = HtmlCleanup.Clean(html);
+            Snackbar.Add("Notiz gespeichert.", Severity.Info);
+        });
+    }
+
+    private Task NoteSaveAsync(MeetingAgendaItem item)
+        => RunAsync(async () =>
+        {
+            if (_editor is not { } editor)
+            {
+                return;
+            }
+            var html = await editor.GetHtmlAsync();
+            await MeetingService.AgendaItemNoteAsync(item.Id, html, item.Done, User);
+            await editor.MarkSavedAsync();
+            _noteHtml = HtmlCleanup.Clean(html);
+            Snackbar.Add("Notiz gespeichert.", Severity.Success);
+        });
+
+    private async Task DoneAsync(MeetingAgendaItem item, bool done)
+    {
+        var next = done ? After(item) : null;
+        var ok = await RunAsync(async () =>
+        {
+            var html = _editor is { } editor ? await editor.GetHtmlAsync() : item.NotesHtml;
+            await MeetingService.AgendaItemNoteAsync(item.Id, html, done, User);
+            if (_editor is not null)
+            {
+                await _editor.MarkSavedAsync();
+                _noteHtml = HtmlCleanup.Clean(html);
+            }
+        });
+        if (ok && next is not null)
+        {
+            await ShowAsync(next.Id);
+        }
+    }
+
+    private async Task MeasureAsync(MeetingAgendaItem item)
+    {
+        var input = await MeetingMeasureDialog.ShowAsync(DialogService, item.Title, RealNameScope.For(User));
+        if (input is null)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await Measures.CreateAsync(item.Id, input, User);
+            Snackbar.Add($"{MeetingMeasureKindDisplay.Name(input.Kind)} angelegt.", Severity.Success);
+            await LoadAroundAsync();
+        });
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newTitle))
+        {
+            return;
+        }
+        var title = _newTitle;
+        if (await RunAsync(() => MeetingService.AgendaItemCreateAsync(Meeting.Id, new MeetingAgendaItemInput { Title = title }, User)))
+        {
+            _newTitle = null;
+        }
+    }
+
+    private Task MoveAsync(string itemId, int delta) => RunAsync(() => MeetingService.AgendaItemMoveAsync(itemId, delta, User));
+
+    private async Task RemoveAsync(MeetingAgendaItem item)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Tagesordnungspunkt löschen?",
+            $"„{item.Title}“ wird entfernt. Verknüpfungen dieses Punktes gehen dabei verloren.");
+        if (!ok)
+        {
+            return;
+        }
+        if (_currentId == item.Id)
+        {
+            _editor = null;
+        }
+        await RunAsync(() => MeetingService.AgendaItemRemoveAsync(item.Id, User));
+    }
+
+    private async Task LinkAsync(MeetingAgendaItem item)
+    {
+        var choice = await LinkDialog.ShowAsync(DialogService, excluded: LinkDialog.Exclusions(LinksOf(item.Id), nameof(MeetingAgendaItem), item.Id));
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await LinkService.CreateAsync(nameof(MeetingAgendaItem), item.Id, choice.TargetType, choice.TargetId, choice.Label, User, LinkKind.Default);
+            Snackbar.Add("Akte verknüpft.", Severity.Success);
+            await LoadAroundAsync();
+        });
+    }
+
+    private async Task UnlinkAsync(LinkDisplay link)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Shown}“ wird entfernt.", "Entfernen");
+        if (!ok)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await LinkService.RemoveAsync(link.LinkId, User);
+            Snackbar.Add("Verknüpfung entfernt.", Severity.Success);
+            await LoadAroundAsync();
+        });
+    }
+
+    private async Task FinishAsync()
+    {
+        await NoteSaveIfDirtyAsync();
+        await OnFinish.InvokeAsync();
+    }
+
+    /// <summary>Runs a write, shows the service's own words when it refuses, and lets the page read again.</summary>
+    private async Task<bool> RunAsync(Func<Task> action)
+    {
+        if (_saves)
+        {
+            return false;
+        }
+        _saves = true;
+        try
+        {
+            await action();
+            await Changed.InvokeAsync();
+            return true;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            _saves = false;
+        }
+        return false;
+    }
+
+    public void Dispose() => _wide?.Dispose();
+}

@@ -49,7 +49,7 @@ public class LegacyRoutesTests
         foreach (var (key, target) in LegacyRoutes.All)
         {
             var (path, tab) = SplitTarget(target);
-            Assert.True(MergedPageSections.ByRoute.TryGetValue(path, out var slugs),
+            Assert.True(MergedPageSections.Known.TryGetValue(path, out var slugs),
                 $"'{key}' redirects to unknown page '{path}'");
             Assert.NotNull(tab);
             Assert.Contains(tab, slugs!);
@@ -119,7 +119,7 @@ public class LegacyRoutesTests
     [Fact]
     public void Merged_page_slugs_are_unique_per_page()
     {
-        foreach (var (route, slugs) in MergedPageSections.ByRoute)
+        foreach (var (route, slugs) in MergedPageSections.Known)
         {
             Assert.Equal(slugs.Length, slugs.Distinct(StringComparer.Ordinal).Count());
             Assert.All(slugs, s => Assert.False(string.IsNullOrWhiteSpace(s), $"{route} has a blank slug"));

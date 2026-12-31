@@ -15,6 +15,16 @@ public sealed class RichTextAnchorsTests
     }
 
     [Fact]
+    public void Headings_NameWhatTheTextCanJumpTo()
+    {
+        var stored = RichTextAnchors.ToStored("<h2>Lagebild</h2><p>x</p><h3>Hafen <b>bei Nacht</b></h3>");
+
+        Assert.Equal(new[] { ("lagebild", "Lagebild"), ("hafen-bei-nacht", "Hafen bei Nacht") }, RichTextAnchors.Headings(stored));
+        Assert.Empty(RichTextAnchors.Headings("<h2>Ohne Anker</h2>"));
+        Assert.Empty(RichTextAnchors.Headings(null));
+    }
+
+    [Fact]
     public void ToStored_IsIdempotent()
     {
         var once = RichTextAnchors.ToStored("<h2>Lagebild</h2>");

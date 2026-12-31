@@ -1,169 +1,123 @@
 @page "/benachrichtigungen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Own.Nr
 @using NOOSE_Website.Models.Notifications
+@using NOOSE_Website.Models.Own
 @implements IDisposable
 @inject INotificationService NotificationService
 @inject NotificationBroadcaster Broadcaster
+@inject IDialogService DialogService
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 @inject ILogger<NotificationInbox> Logger
 
-<PageTitle>Benachrichtigungen · FIB</PageTitle>
+<PageTitle>Meldungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Notifications" Title="Benachrichtigungen"
-            Subtitle="Alles, was dich persönlich erreicht hat – auch das, was aus der Glocke schon herausgefallen ist.">
-    <Drops>
-        <SavedViewButton AsDrop="true" BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ActionDrop Icon="@Icons.Material.Filled.DoneAll" Label="Alle als gelesen" Disabled="@(_unread == 0)" OnClick="AllReadAsync" />
-        <ActionDrop Icon="@Icons.Material.Filled.Tune" Label="Einstellen" Href="/profil#benachrichtigungen" />
-    </Drops>
-</PageHeader>
+<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" OpenDetailed="FilterAsync" Details="FilterState" />
 
-<MudPaper Outlined="true" Class="pa-3 mb-3">
-    @* below 600px the filters fold behind this button; from 600px up it is gone and the grid stands as before *@
-    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
-               Class="noose-nur-handy" OnClick="@(() => _filtersOpen = !_filtersOpen)">Filter (@ActiveFilters)</MudButton>
-    <MudGrid Spacing="2" Class="@($"align-center {FilterFold}")">
-        <MudItem xs="12" md="4">
-            <MudSelect T="NotificationType" MultiSelection="true" SelectedValues="_filter.Types"
-                       SelectedValuesChanged="TypesChangedAsync" Label="Art" Variant="Variant.Outlined" Margin="Margin.Dense"
-                       Dense="true" ToStringFunc="@(t => NotificationTypeDisplay.Name(t))"
-                       MultiSelectionTextFunc="@(names => TypesText(names.ToList()))" Disabled="@(TypeOptions.Count == 0)">
-                @foreach (var option in TypeOptions)
-                {
-                    <MudSelectItem T="NotificationType" Value="@option.Type">
-                        @NotificationTypeDisplay.Name(option.Type) (@option.Count)
-                    </MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="6" md="2">
-            <MudDatePicker Date="@_filter.From" DateChanged="FromChangedAsync" Label="Von" Editable="true" Clearable="true"
-                           DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Margin="Margin.Dense" />
-        </MudItem>
-        <MudItem xs="6" md="2">
-            <MudDatePicker Date="@_filter.To" DateChanged="ToChangedAsync" Label="Bis" Editable="true" Clearable="true"
-                           DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Margin="Margin.Dense" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="2">
-            <MudSwitch T="bool" Value="_filter.OnlyUnread" ValueChanged="UnreadChangedAsync" Color="Color.Primary"
-                       Label="Nur ungelesene" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="2" Class="d-flex justify-end">
-            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterAltOff"
-                       Disabled="@(!HasFilter)" OnClick="ResetFiltersAsync">Zurücksetzen</MudButton>
-        </MudItem>
-    </MudGrid>
-</MudPaper>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_loadFailed && _page.Total == 0)
-{
-    <EmptyState Icon="@Icons.Material.Filled.CloudOff" Title="Die Benachrichtigungen ließen sich nicht laden"
-                Text="Das liegt nicht an dir. Versuch es gleich noch einmal.">
-        <Actions>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh"
-                       OnClick="RefreshAsync">Neu laden</MudButton>
-        </Actions>
-    </EmptyState>
-}
-else if (_page.Total == 0)
-{
-    @if (HasFilter)
+<SectionPage Key="meldungen" Name="Meldungen" Heading="Was ist neu?" Scene="@OwnScenes.Bell(_unread)">
+    @if (_load)
     {
-        <EmptyState Icon="@Icons.Material.Filled.FilterAlt" Title="Kein Treffer für diesen Filter"
-                    Text="Lockere den Filter oder setz ihn zurück." />
+        <BlankLines Count="8" />
+    }
+    else if (_loadFailed && _list.Count == 0)
+    {
+        <p class="lead" role="alert">Die Meldungen ließen sich nicht laden. Das liegt nicht an dir.</p>
+        <div class="taten"><button class="knopf" type="button" @onclick="RefreshAsync">Neu laden</button></div>
     }
     else
     {
-        <EmptyState Icon="@Icons.Material.Filled.NotificationsNone" Title="Keine Benachrichtigungen"
-                    Text="Hier landet alles, was dich persönlich betrifft: Erwähnungen, Aufgaben, fällige Wiedervorlagen, Änderungen an beobachteten Akten." />
-    }
-}
-else
-{
-    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
-        @(_page.Total == 1 ? "1 Benachrichtigung" : $"{_page.Total} Benachrichtigungen")
-        @if (_unread > 0)
-        {
-            <text> · @_unread ungelesen insgesamt</text>
-        }
-        @if (_page.PageCount > 1)
-        {
-            <text> · Seite @_page.Page von @_page.PageCount</text>
-        }
-    </MudText>
-    <MudPaper Outlined="true">
-        <MudList T="string" Dense="true" Class="py-0">
-            @foreach (var n in _page.Items)
+        <p class="kern" role="status">@NoticePile.Sentence(_total, _unread, HasFilter)</p>
+        <div class="taten">
+            @if (_unread > 0)
             {
-                var unread = n.ReadAt is null;
-                <MudListItem T="string" Icon="@NotificationTypeDisplay.Icon(n.Type)"
-                             IconColor="@(unread ? Color.Primary : Color.Default)" OnClick="@(() => OpenAsync(n))">
-                    <div class="d-flex align-center gap-2">
-                        <div class="flex-grow-1" style="min-width:0;">
-                            <MudText Typo="Typo.body2" Style="@(unread ? "font-weight:600;" : "")">@n.Title</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @NotificationTypeDisplay.Name(n.Type) · @n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                            </MudText>
-                        </div>
-                        @* the row opens the target (click, Enter, Space); the toggle beside it must not *@
-                        <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
-                            <MudTooltip Text="@(unread ? "Als gelesen markieren" : "Als ungelesen markieren")">
-                                <MudIconButton Icon="@(unread ? Icons.Material.Filled.MarkEmailRead : Icons.Material.Filled.MarkEmailUnread)"
-                                               Size="Size.Small" Color="Color.Default" OnClick="@(() => ToggleReadAsync(n))"
-                                               aria-label="@(unread ? "Als gelesen markieren" : "Als ungelesen markieren")" />
-                            </MudTooltip>
-                        </span>
-                    </div>
-                </MudListItem>
+                <button class="knopf zwei" type="button" @onclick="AllReadAsync">Alle als gelesen</button>
             }
-        </MudList>
-    </MudPaper>
-    @if (_page.PageCount > 1)
-    {
-        <div class="d-flex justify-center mt-3">
-            <MudPagination Count="_page.PageCount" Selected="_page.Page" SelectedChanged="PageChangedAsync"
-                           Color="Color.Primary" />
+            @if (HasFilter)
+            {
+                <button class="leise" type="button" @onclick="ResetFiltersAsync">Filter zurücksetzen</button>
+            }
+            <MoreMenu>
+                <SavedViewButton BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
+                <a href="@ProfileSections.Of(ProfileSections.Notices)">Einstellen, was dich erreicht</a>
+            </MoreMenu>
         </div>
+        @if (_list.Count == 0 && !HasFilter)
+        {
+            <p class="lead muted">Hier landet, was dich persönlich betrifft: Erwähnungen, Aufgaben, fällige Reminder und Änderungen an Akten, die du beobachtest.</p>
+        }
+        <div class="meldungen">
+            @foreach (var group in NoticeGroups.Of(_list, DateTime.UtcNow))
+            {
+                <h2 class="klein" @key="group.Name">@group.Name</h2>
+                <ul class="eintraege knapp lange-liste" @key="@($"liste-{group.Name}")">
+                    @foreach (var (n, when) in group.Lines)
+                    {
+                        var unread = n.ReadAt is null;
+                        <li class="@(unread ? "mit-mehr neu" : "mit-mehr")" @key="n.Id">
+                            @if (string.IsNullOrWhiteSpace(n.Href))
+                            {
+                                <button type="button" class="eintrag" @onclick="() => OpenAsync(n)">@Line(n, when)</button>
+                            }
+                            else
+                            {
+                                <a class="eintrag" href="@n.Href" @onclick="() => OpenAsync(n)" @onclick:preventDefault>@Line(n, when)</a>
+                            }
+                            <span class="handgriff">
+                                <button type="button" class="leise" aria-label="@($"„{PageText.Commas(n.Title)}“ als {(unread ? "gelesen" : "ungelesen")} markieren")" @onclick="() => ToggleReadAsync(n)">@(unread ? "Als gelesen" : "Als ungelesen")</button>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (_more)
+        {
+            <p class="weiter"><button class="leise" type="button" disabled="@_loadsMore" @onclick="MoreAsync">Ältere laden</button></p>
+        }
     }
-}
+</SectionPage>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
+    private const string Everything = "alle";
+    private const string Unread = "ungelesen";
+
+    private IDisposable? _column;
     private ClaimsPrincipal _user = new();
     private string? _agentId;
     private bool _load = true;
     private int _loadGeneration;
     private bool _subscribed;
     private NotificationInboxFilter _filter = NotificationInboxFilter.None;
-    private int _pageNumber = 1;
-    private NotificationInboxPage _page = NotificationInboxPage.Empty;
+    private int _pages = 1;
+    private IReadOnlyList<Notification> _list = [];
+    private int _total;
+    private bool _more;
+    private bool _loadsMore;
     private List<NotificationTypeCount> _types = new();
     private int _unread;
-    private bool _filtersOpen;
-
-    private int ActiveFilters => (_filter.Types.Count > 0 ? 1 : 0) + (_filter.From is null ? 0 : 1)
-        + (_filter.To is null ? 0 : 1) + (_filter.OnlyUnread ? 1 : 0);
-    private string FilterFold => _filtersOpen ? string.Empty : "noose-filter-zu";
     private bool _loadFailed;
     // own writes signal this page too; their handler reloads already
     private int _ownWrites;
 
     private bool HasFilter => QueryState.AnySet(FilterState);
 
-    // a type chosen in the address but never received still shows, or it could not be deselected
+    private IReadOnlyList<ListPreset> Presets => [new(Everything, "Alle"), new(Unread, "Ungelesen", _load ? null : _unread)];
+
+    private string Preset => _filter.Types.Count > 0 || _filter.From is not null || _filter.To is not null ? ListFilters.CustomKey : _filter.OnlyUnread ? Unread : Everything;
+
+    // else not deselectable
     private List<NotificationTypeCount> TypeOptions => _types
         .Concat(_filter.Types.Where(t => _types.All(c => c.Type != t)).Select(t => new NotificationTypeCount(t, 0)))
         .ToList();
 
     protected override async Task OnInitializedAsync()
     {
+        _column = Shell?.UseColumn(ShellPageState.RecordView);
         _user = (await AuthStateTask).User;
         _agentId = _user.GetAgentId();
         // restore the view from the URL so back-navigation and shared links keep the filters
@@ -191,7 +145,7 @@ else
     private async Task ApplyViewAsync(string query)
     {
         ReadFilters(query);
-        _pageNumber = 1;
+        _pages = 1;
         await LoadAsync();
     }
 
@@ -200,16 +154,24 @@ else
         // a view or a live signal can land while a load still runs; only the newest may write the rows
         var generation = ++_loadGeneration;
         var (fromUtc, toUtc) = NotificationInboxUrl.ToUtcRange(_filter.From, _filter.To);
-        var query = new NotificationInboxQuery(_filter.Types, fromUtc, toUtc, _filter.OnlyUnread, _pageNumber);
+        var query = new NotificationInboxQuery(_filter.Types, fromUtc, toUtc, _filter.OnlyUnread, 1);
+        var unreadFirst = _filter.OnlyUnread ? NotificationInboxPage.Empty
+            : await NotificationService.GetInboxAsync(_user, query with { OnlyUnread = true, PageSize = NoticePile.UnreadLimit });
         var page = await NotificationService.GetInboxAsync(_user, query);
+        var rows = page.Items.ToList();
+        for (var number = 2; number <= Math.Min(_pages, page.PageCount); number++)
+        {
+            rows.AddRange((await NotificationService.GetInboxAsync(_user, query with { Page = number })).Items);
+        }
         var types = await NotificationService.GetOwnTypesAsync(_user);
         var unread = await NotificationService.GetUnreadCountAsync(_user);
         if (generation != _loadGeneration)
         {
             return;
         }
-        _page = page;
-        _pageNumber = page.Page;
+        _list = NoticePile.Merge(unreadFirst.Items, rows);
+        _total = page.Total;
+        _more = page.PageCount > _pages;
         _types = types;
         _unread = unread;
         _loadFailed = false;
@@ -234,7 +196,7 @@ else
             Logger.LogWarning(ex, "Benachrichtigungen konnten nicht geladen werden.");
             _load = false;
             _loadFailed = true;
-            Snackbar.Add("Die Benachrichtigungen ließen sich nicht laden. Versuch es gleich noch einmal.", Severity.Error);
+            Snackbar.Add("Die Meldungen ließen sich nicht laden. Versuch es gleich noch einmal.", Severity.Error);
         }
     }
 
@@ -260,26 +222,29 @@ else
     private async Task FilterChangedAsync(NotificationInboxFilter filter)
     {
         _filter = filter;
-        _pageNumber = 1;
+        _pages = 1;
         await PersistFiltersAsync();
         await RefreshAsync();
     }
 
-    private Task TypesChangedAsync(IEnumerable<NotificationType> values)
-        => FilterChangedAsync(_filter with { Types = values.Distinct().Order().ToList() });
+    private Task PickPresetAsync(string key) => FilterChangedAsync(NotificationInboxFilter.None with { OnlyUnread = key == Unread });
 
-    private Task FromChangedAsync(DateTime? value) => FilterChangedAsync(_filter with { From = value?.Date });
-
-    private Task ToChangedAsync(DateTime? value) => FilterChangedAsync(_filter with { To = value?.Date });
-
-    private Task UnreadChangedAsync(bool value) => FilterChangedAsync(_filter with { OnlyUnread = value });
+    private async Task FilterAsync()
+    {
+        if (await NoticeFilterSheet.ShowAsync(DialogService, _filter, TypeOptions) is { } filter)
+        {
+            await FilterChangedAsync(filter);
+        }
+    }
 
     private Task ResetFiltersAsync() => FilterChangedAsync(NotificationInboxFilter.None);
 
-    private async Task PageChangedAsync(int page)
+    private async Task MoreAsync()
     {
-        _pageNumber = page;
+        _loadsMore = true;
+        _pages++;
         await RefreshAsync();
+        _loadsMore = false;
     }
 
     /// <summary>The filters as query pairs: written to the address, and what a saved view keeps.</summary>
@@ -287,11 +252,11 @@ else
 
     private Task PersistFiltersAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
 
-    private static string TypesText(IReadOnlyList<string?> names) => names.Count switch
+    private static RenderFragment Line(Notification n, string when) => __builder =>
     {
-        0 => "Alle Arten",
-        <= 2 => string.Join(", ", names),
-        _ => $"{names.Count} Arten",
+        <span class="d">@when</span>
+        <span class="t">@if (n.ReadAt is null) {<span class="visually-hidden">Ungelesen </span>}@CaseNumberText.Of(PageText.Commas(n.Title))</span>
+        <span class="m">@NotificationTypeDisplay.Name(n.Type)</span>
     };
 
     private async Task OpenAsync(Notification n)
@@ -352,6 +317,7 @@ else
 
     public void Dispose()
     {
+        _column?.Dispose();
         if (_subscribed)
         {
             Broadcaster.Received -= OnReceived;

@@ -1,0 +1,46 @@
+@using NOOSE_Website.Models.Lists
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    <ChoiceChips Label="Einstufung" Choices="FilterChoices.Classes" @bind-Value="_draft.Classification" />
+    <ChoiceChips Label="Aktualität" Choices="FilterChoices.Recencies" @bind-Value="_draft.Recency" />
+    @if (!Partner)
+    {
+        <ChoiceChips Label="Aktenführung" Choices="Keepers" @bind-Value="_draft.Keeper" />
+        <ChoiceChips Label="Fahndung" Choices="Board" @bind-Value="_draft.Wanted" />
+    }
+    @if (Levels.Count > 1)
+    {
+        <ChoiceChips Label="Freigabe" Choices="FilterChoices.Levels(Levels)" @bind-Value="_draft.Secrecy" />
+    }
+    <ChoiceChips Label="Archiv" Choices="FilterChoices.Archives" @bind-Value="_draft.Archive" />
+</FormSheet>
+
+@code {
+    /// <summary>The filters the list shows now.</summary>
+    [Parameter, EditorRequired] public PersonListFilter Filter { get; set; } = new();
+
+    /// <summary>Partners get neither keeper nor wanted filter.</summary>
+    [Parameter] public bool Partner { get; set; }
+
+    /// <summary>Clearance levels this viewer can read.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DocumentClassification> Levels { get; set; } = [];
+
+    /// <summary>Receives the chosen filters before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<PersonListFilter> Picked { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Keepers =
+        [("", "Alle"), (nameof(KeeperFilter.Mine), "Meine Akten"), (nameof(KeeperFilter.Unkept), "Ohne Aktenführung")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Board =
+        [("", "Alle"), (PersonFilterDraft.WantedKey, "Zur Fahndung")];
+
+    private PersonFilterDraft _draft = new();
+
+    protected override void OnInitialized() => _draft = PersonFilterDraft.From(Filter);
+
+    private Task<bool> SaveAsync()
+    {
+        Picked(_draft.ToFilter(Partner));
+        return Task.FromResult(true);
+    }
+}

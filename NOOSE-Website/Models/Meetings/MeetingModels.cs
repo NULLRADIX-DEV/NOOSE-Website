@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Models.Meetings;
 
@@ -61,8 +62,14 @@ public class MeetingMeasureInput
     /// <summary>Empty means the person creating it, the same rule as a follow-up.</summary>
     public string? ResponsibleAgentId { get; set; }
 
-    /// <summary>Local date; required for a follow-up, optional for a job.</summary>
+    /// <summary>Local date for a job, where it is optional; the instant of a follow-up, which needs one.</summary>
     public DateTime? DueAt { get; set; }
+
+    /// <summary>A follow-up with a time of day.</summary>
+    public bool HasTime { get; set; }
+
+    /// <summary>How long before its time a follow-up is announced.</summary>
+    public ReminderLead Lead { get; set; }
 }
 
 /// <summary>A measure as the agenda shows it, read live from its job or follow-up.</summary>
@@ -74,4 +81,11 @@ public record MeetingMeasureRow(
     string Status,
     DateTime? DueAt,
     string? ResponsibleCodename,
-    string Href);
+    string Href)
+{
+    /// <summary>Who is responsible, with the ids for the personnel files.</summary>
+    public IReadOnlyList<NamedAgent> Responsible { get; init; } = [];
+
+    /// <summary>The clock of <see cref="DueAt"/> counts.</summary>
+    public bool HasTime { get; init; }
+}

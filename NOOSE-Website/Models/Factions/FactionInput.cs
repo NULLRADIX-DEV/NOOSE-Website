@@ -1,3 +1,4 @@
+using NOOSE_Website.Models.Organisations;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.People;
@@ -5,7 +6,7 @@ using NOOSE_Website.Models.People;
 namespace NOOSE_Website.Models.Factions;
 
 /// <summary>Create/edit faction input; members are maintained via their own endpoints, not here.</summary>
-public class FactionInput
+public class FactionInput : IOrgInput
 {
     public string Name { get; set; } = string.Empty;
     public string? Kind { get; set; }

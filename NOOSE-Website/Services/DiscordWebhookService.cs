@@ -879,12 +879,13 @@ public partial class DiscordWebhookService(
     }
 
     /// <summary>The channel text of a personal ping without the mention; what a direct message carries.</summary>
-    public static string PersonalText(NotificationType type, string baseUrl, string? href) => Compose(type, baseUrl, href);
+    public static string PersonalText(NotificationType type, string baseUrl, string? href, string? notice = null)
+        => Compose(type, baseUrl, href, notice);
 
     // generic per-category notice + login-gated link; NEVER the in-app title (which may carry names/notes/VS content)
-    private static string Compose(NotificationType type, string baseUrl, string? href)
+    private static string Compose(NotificationType type, string baseUrl, string? href, string? notice = null)
     {
-        var sb = new StringBuilder(Notice(type));
+        var sb = new StringBuilder(notice ?? Notice(type));
         // always deep-link to the relevant record; fall back to the category's landing page
         var link = Link(baseUrl, href) ?? Link(baseUrl, FallbackRoute(type));
         if (link is not null)
@@ -949,8 +950,8 @@ public partial class DiscordWebhookService(
 
     internal static string Notice(NotificationType type) => type switch
     {
-        NotificationType.Announcement => "📢 Neue Ankündigung im Schwarzen Brett.",
-        NotificationType.Followup => "⏰ Eine Wiedervorlage ist fällig.",
+        NotificationType.Announcement => "📢 Neuer Aushang am Schwarzen Brett.",
+        NotificationType.Followup => "⏰ Ein Reminder steht an.",
         NotificationType.SituationReport => "📊 Ein neuer Lagebericht liegt vor.",
         NotificationType.Recruiting => "📝 Neue Aktivität im Bewerbungswesen.",
         NotificationType.Mention => "💬 Es gibt eine neue Erwähnung in einer Akte.",
@@ -969,7 +970,7 @@ public partial class DiscordWebhookService(
         NotificationType.PublicCaptureReported => "🚨 Ein Bürger meldet die Ergreifung einer gesuchten Person.",
         NotificationType.PublicTipCreated => "💡 Ein neuer Bürgerhinweis liegt im Eingang.",
         NotificationType.PingDigest => "🗞️ Dein Tagesüberblick liegt bereit.",
-        NotificationType.AcknowledgmentReminder => "📋 Eine Ankündigung wartet noch auf deine Quittierung.",
+        NotificationType.AcknowledgmentReminder => "📋 Ein Aushang wartet noch auf deine Bestätigung.",
         NotificationType.SavedSearchHit => "🔍 Eine deiner gespeicherten Suchen hat neue Treffer.",
         NotificationType.InactivityNudge => "👋 Die Führung bittet dich um eine kurze Rückmeldung.",
         NotificationType.FactionThreatBoard => "🚨 Gefahrenlage der Fraktionen.",

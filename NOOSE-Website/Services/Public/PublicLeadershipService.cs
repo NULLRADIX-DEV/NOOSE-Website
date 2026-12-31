@@ -55,8 +55,7 @@ public partial class PublicLeadershipService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // whoever opted out is simply absent; nothing on the page counts or hints at them
-        var rows = (await RosterAsync(db, cancellationToken)).Where(r => !r.Hidden).ToList();
-        var leaders = rows.Where(r => r.IsLeadership).ToList();
+        var leaders = (await RosterAsync(db, cancellationToken)).Where(r => r.IsLeadership && !r.Hidden).ToList();
         var cards = await CardsAsync(db, leaders.Select(r => r.Id).ToList(), cancellationToken);
 
         var roster = new PublicRoster(
@@ -64,10 +63,6 @@ public partial class PublicLeadershipService(
                 .GroupBy(r => r.Rank)
                 .Select(g => new PublicLeadershipTier(RankDisplay.Name(g.Key),
                     g.Select(r => Card(r, cards.GetValueOrDefault(r.Id))).ToList()))
-                .ToList(),
-            rows.Where(r => !r.IsLeadership)
-                .OrderBy(r => r.Name, ByName)
-                .Select(r => new PublicRosterMember(r.Name))
                 .ToList());
 
         cache.Set(CacheKey, roster, CacheFor);

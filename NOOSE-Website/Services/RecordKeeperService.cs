@@ -59,7 +59,7 @@ public static class RecordKeeperRules
     public const string Keeper = "Aktenführer";
     public const string Deputy = "Vertretung";
     public const string InvestigationLead = "Ermittlungsleiter";
-    public const string CaseLead = "Fallführer";
+    public const string CaseLead = "Vorgangsleitung";
 
     /// <summary>Leadership, or the keeper handing on their own record.</summary>
     public static bool MayAssign(ClaimsPrincipal actor, string? keeperId)

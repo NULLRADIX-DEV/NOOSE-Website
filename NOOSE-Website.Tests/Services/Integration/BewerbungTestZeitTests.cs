@@ -264,7 +264,7 @@ public sealed class BewerbungTestZeitTests
         var (svc, _, _) = Build(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.GetTestStatusesForApplicantAsync(Hrb()));
+            () => svc.GetTestStatusesForApplicantAsync(ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
     }
 
     [Fact]

@@ -1,0 +1,23 @@
+<SettingsRows TItem="TemplateRow" Items="Items" Key="t => t.Id" Row="@(t => t.Line($"{Address}/{t.Id}/bearbeiten"))" Tools="@(MayEdit ? Tools : null)" Empty="@Empty" />
+@if (MayEdit)
+{
+    <div class="taten"><a class="knopf" href="@($"{Address}/neu")">Neue Vorlage</a></div>
+}
+
+@code {
+    [Parameter] public bool MayEdit { get; set; }
+
+    /// <summary>Address of the editor without its last part.</summary>
+    [Parameter, EditorRequired] public string Address { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<TemplateRow> Items { get; set; } = [];
+
+    [Parameter] public string Empty { get; set; } = "Noch keine Vorlage.";
+
+    [Parameter, EditorRequired] public EventCallback<TemplateRow> OnDelete { get; set; }
+
+    private RenderFragment<TemplateRow> Tools => template => __builder =>
+    {
+        <button type="button" class="leise" aria-label="@($"„{template.Name}“ löschen")" @onclick="() => OnDelete.InvokeAsync(template)">Löschen</button>
+    };
+}

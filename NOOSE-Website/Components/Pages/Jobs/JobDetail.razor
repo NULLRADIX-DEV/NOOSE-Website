@@ -1,208 +1,199 @@
 @page "/aufgaben/{Id}"
+@using NOOSE_Website.Components.Jobs.Nr
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
 @inject IJobService JobService
 @inject IRecordOpenService OpenService
+@inject ITimelineService TimelineService
+@inject ILinkService LinkService
+@inject ITagService TagService
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>@(_job?.Title ?? "Aufgabe") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_job is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Aufgabe nicht gefunden.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Aufgabe nicht gefunden.</p>
+        <p class="weiter"><a href="@JobBoardRules.Address">Alle Aufgaben</a></p>
+    </section>
 }
 else
 {
-    @* Record toolbar with the h5 title it always had (PageHeader would make it h4 on desktop). Below 960px the row wraps,
-       Bearbeiten stays, print and delete give way to the ⋮ menu behind the same checks; the d-contents wrappers add
-       no box, so from 960px up the row is the one it was. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/aufgaben" aria-label="Zurück" />
-        <MudText Typo="Typo.h5">@_job.Title</MudText>
-        @if (_job.IsRestricted)
-        {
-            <MudTooltip Text="Nur zugeteilte Agents, Ersteller und die Leitung sehen diese Aufgabe.">
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">Eingeschränkt</MudChip>
-            </MudTooltip>
-        }
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/aufgaben/{Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
+    var job = _job;
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
+    {
+        <div class="satzname">
+            <FileOverview @key="@($"{job.Id}:ueberblick")" Name="@job.Title" View="JobRecord.Overview(job, _data.Description, Today)"
+                          Chapters="JobRecord.Chapters(job, _agents, _data, Links)" Loaded="@(_data.Timeline is not null)"
+                          Urgent="JobRecord.Urgent(job, _agents.Count, Today)" Actions="@Actions" />
         </div>
-        @if (_canEdit)
-        {
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/aufgaben/{_job.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-            </div>
-        }
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/aufgaben/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-            @if (_canEdit)
+    }
+    else
+    {
+        <div @key="@($"{job.Id}:{link.Slug}")">
+            @switch (link.Slug)
             {
-                <MudDivider Class="my-1" />
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            }
-        </HeaderMenu>
-    </MudStack>
-
-    <MudPaper Class="pa-2 mb-4" Elevation="1">
-        <TagChips EntityType="@nameof(Job)" EntityId="@_job.Id" User="_user" />
-    </MudPaper>
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <MudPaper Class="pa-4" Elevation="2">
-                <MudStack Spacing="3">
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Aktenzeichen</MudText>
-                        <MudText Typo="Typo.body1">@_job.CaseNumber</MudText>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Status</MudText>
-                        <div><JobStatusChip Status="_job.Status" /></div>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Priorität</MudText>
-                        <div><JobPriorityChip Priority="_job.Priority" /></div>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Fälligkeit</MudText>
-                        @if (_job.DueDate is { } f)
+                case JobRecord.Agents:
+                    <JobAgentsSection Link="link" JobId="@job.Id" User="_user" Agents="_agents" CanManage="_mayEdit" DueDay="DueDay"
+                                      Changed="AgentsChangedAsync" />
+                    break;
+                case JobRecord.Links:
+                    <RecordLinkedSection Link="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user" AddWord="Akte verknüpfen"
+                                         Empty="Noch nichts verknüpft. Verknüpfe die Person, die Operation oder den Vorgang, um den es geht."
+                                         Changed="ReloadOverviewAsync" />
+                    break;
+                case JobRecord.Comments:
+                    <CommentPanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
+                    break;
+                case JobRecord.Sources:
+                    <SourcesPanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
+                    break;
+                case JobRecord.History:
+                    <TimelinePanel Section="link" EntityType="@nameof(Job)" EntityId="@job.Id" User="_user" @key="_historyKey" />
+                    break;
+                default:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="JobRecord.Picture(job)">
+                        @if (string.IsNullOrWhiteSpace(job.Description))
                         {
-                            <MudText Typo="Typo.body2" Color="@(Overdue ? Color.Error : Color.Default)">
-                                @f.ToLocalTime().ToString("dd.MM.yyyy")@(Overdue ? " · überfällig" : "")
-                            </MudText>
+                            <p class="lead muted">Keine Beschreibung erfasst.</p>
                         }
                         else
                         {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                            <p class="lead brief"><MentionDisplay Text="@job.Description" /></p>
                         }
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Zugewiesen</MudText>
-                        @if (_assignments.Count == 0)
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
-                        }
-                        else
-                        {
-                            <div class="d-flex flex-wrap" style="gap:.25rem;">
-                                @foreach (var z in _assignments)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Person">@z.Agent?.Codename</MudChip>
-                                }
-                            </div>
-                        }
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Angelegt</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@_job.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                    </div>
-                    @if (_job.DoneAt is { } done)
-                    {
-                        <div>
-                            <MudText Typo="Typo.overline" Class="mud-text-secondary">Abgeschlossen</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@done.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                        </div>
-                    }
-                </MudStack>
-            </MudPaper>
-        </MudItem>
-
-        <MudItem xs="12" md="8" lg="9">
-            <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4" Class="noose-reiter-handy"
-                     @bind-ActivePanelIndex="_activeTab"
-                     @bind-ActivePanelIndex:after="@(() => TabUrlState.WriteAsync(JS, Nav, _tabs, _activeTab))">
-                <MudTabPanel Text="Stammdaten" Icon="@Icons.Material.Filled.Info">
-                    <MudStack Spacing="4">
-                        <MudSelect T="JobStatus" Value="_job.Status" ValueChanged="StatusChangeAsync" Label="Status"
-                                   Variant="Variant.Outlined" Disabled="@(!_canStatusChange)" Style="max-width:280px;">
-                            @foreach (var s in JobStatusDisplay.All)
+                        <FieldRow Index="0">
+                            <ChoiceChips Label="Status" Choices="States" Value="@job.Status.ToString()" Disabled="@(!_mayStatus)"
+                                         ValueChanged="v => StatusChangeAsync(Enum.Parse<JobStatus>(v))" />
+                            @if (!_mayStatus)
                             {
-                                <MudSelectItem Value="s">@JobStatusDisplay.Name(s)</MudSelectItem>
+                                <p class="muted">Nur der Ersteller, zugeteilte Agenten oder die Führung können den Status ändern.</p>
                             }
-                        </MudSelect>
-                        @if (!_canStatusChange)
+                        </FieldRow>
+                        <FactGrid Facts="MasterFacts(job)" />
+                        @if (_mayEdit)
                         {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                Nur der Ersteller, zugewiesene Agenten oder die Führung können den Status ändern.
-                            </MudText>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_job.Description))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_job.Description" /></MudText>
+                            <div class="taten">
+                                <a class="knopf" href="@($"{JobRecord.Address(job.Id)}/bearbeiten")">Bearbeiten</a>
                             </div>
                         }
-                        else
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung erfasst.</MudText>
-                        }
-                    </MudStack>
-                </MudTabPanel>
-                <MudTabPanel Text="Beteiligte" Icon="@Icons.Material.Filled.ManageAccounts">
-                    @* the due date is a plain wall-clock day, stored as the picker wrote it *@
-                    <JobAgentsPanel JobId="@_job.Id" User="_user" CanManage="_canEdit" Changed="AssignmentsRefreshAsync"
-                                    DueDay="@(_job.DueDate is { } due ? DateOnly.FromDateTime(due) : null)" />
-                </MudTabPanel>
-                <MudTabPanel Text="Verknüpfungen" Icon="@Icons.Material.Filled.Hub">
-                    <JobContentPanel JobId="@_job.Id" User="_user" />
-                </MudTabPanel>
-                <MudTabPanel Text="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-                    <CommentPanel EntityType="@nameof(Job)" EntityId="@_job.Id" User="_user" />
-                </MudTabPanel>
-                <MudTabPanel Text="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-                    <SourcesPanel EntityType="@nameof(Job)" EntityId="@_job.Id" User="_user" />
-                </MudTabPanel>
-                <MudTabPanel Text="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                    <TimelinePanel EntityType="@nameof(Job)" EntityId="@_job.Id" User="_user" @key="_historyKey" />
-                </MudTabPanel>
-            </MudTabs>
-        </MudItem>
-    </MudGrid>
+                    </SectionPage>
+                    break;
+            }
+        </div>
+    }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> States =
+        JobStatusDisplay.All.Select(s => (s.ToString(), JobStatusDisplay.Name(s))).ToList();
 
     private bool _load = true;
     private Job? _job;
-    private List<JobAssignment> _assignments = new();
+    private List<OrgAgent> _agents = [];
+    private JobRecordData _data = JobRecordData.Loading;
     private ClaimsPrincipal _user = default!;
-    private bool _canEdit;
-    private bool _amInvolved;
+    private bool _mayEdit;
+    private bool _mayStatus;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    private RecordPhases _phases = default!;
 
-    private bool _canStatusChange => _canEdit || _amInvolved;
-    private bool Overdue => _job?.DueDate is { } f && f.Date < DateTime.Today && JobStatusDisplay.IsOpen(_job.Status);
+    private static IReadOnlyList<FactView> MasterFacts(Job job)
+        => [.. JobRecord.Facts(job, Today).Skip(1), new FactView("Aktenzeichen", job.CaseNumber)];
 
-    private int _activeTab;
-    private static readonly string[] _tabs =
+    private static DateOnly Today => MeetingTime.Day(DateTime.UtcNow);
+
+    // stored wall-clock
+    private DateOnly? DueDay => _job?.DueDate is { } due ? DateOnly.FromDateTime(due) : null;
+
+    private IReadOnlyList<SectionLink> Links => _job is { } job ? JobRecord.Sections(job.Id) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? JobRecord.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Aufgabe", string.Empty, string.Empty, JobBoardRules.Address);
+
+    private IReadOnlyDictionary<string, int> Counts
     {
-        "stammdaten", "beteiligte", "verknuepfungen", "kommentare", "quellen", "historie",
+        get
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (_job is not null)
+            {
+                counts[JobRecord.Agents] = _agents.Count;
+            }
+            if (_data.Links is { } links)
+            {
+                counts[JobRecord.Links] = links.Count(l => !l.Automatic);
+            }
+            return counts;
+        }
+    }
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_job is not { } job)
+        {
+            return;
+        }
+        var step = JobRecord.NextStep(job.Status);
+        <div class="taten">
+            @if (_mayStatus)
+            {
+                <button class="knopf" type="button" @onclick="() => StatusChangeAsync(step.Status)">@step.Verb</button>
+            }
+            @if (_mayEdit)
+            {
+                <a class="knopf zwei" href="@($"{JobRecord.Address(job.Id)}/bearbeiten")">Bearbeiten</a>
+            }
+            <MoreMenu>
+                <a href="@($"{JobRecord.Address(job.Id)}/druck")" target="_blank">Druckansicht</a>
+                @if (_user.MayWrite())
+                {
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                }
+                @if (_mayStatus)
+                {
+                    <hr />
+                    foreach (var status in JobStatusDisplay.All.Where(s => s != job.Status && s != step.Status))
+                    {
+                        <button type="button" @onclick="() => StatusChangeAsync(status)">Status: @JobStatusDisplay.Name(status)</button>
+                    }
+                }
+                @if (_mayEdit)
+                {
+                    <hr />
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                }
+            </MoreMenu>
+        </div>
     };
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-    }
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -214,57 +205,109 @@ else
         _loadedId = Id;
         _load = true;
         _job = null;
-        _activeTab = TabUrlState.Read(Nav, _tabs);
+        _agents = [];
+        _data = JobRecordData.Loading;
         var id = Id;
-        var opened = await OpenService.OpenAsync(nameof(Job), id, ViewerScope.From(_user),
-            c => JobService.GetDetailAsync(id, _user, c));
-        await ApplyAsync(opened.Head);
-    }
-
-    private async Task LoadAsync() => await ApplyAsync(await JobService.GetDetailAsync(Id, _user));
-
-    private async Task ApplyAsync(Job? job)
-    {
-        _job = job;
-        if (_job is not null)
+        var run = _phases.Begin();
+        RecordOpenResult<Job> opened;
+        try
         {
-            await AssignmentsLoadAsync();
-            var meId = _user.GetAgentId();
-            _canEdit = _user.IsLeadership() || _job.CreatedById == meId;
+            opened = await OpenService.OpenAsync(nameof(Job), id, ViewerScope.From(_user), c => JobService.GetDetailAsync(id, _user, c), run);
         }
-        _load = false;
-    }
-
-    private async Task AssignmentsLoadAsync()
-    {
-        if (_job is null)
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
             return;
         }
-        _assignments = await JobService.GetAssignmentsAsync(_job.Id);
-        var meId = _user.GetAgentId();
-        _amInvolved = meId is not null && _assignments.Any(z => z.AgentId == meId);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        await ApplyAsync(opened.Head);
+        if (_job is not null && !run.IsCancellationRequested)
+        {
+            StateHasChanged();
+            await LoadOverviewAsync(id);
+        }
     }
 
-    private async Task AssignmentsRefreshAsync()
+    private async Task ReloadAsync()
     {
-        await AssignmentsLoadAsync();
+        await ApplyAsync(await JobService.GetDetailAsync(Id, _user));
         _historyKey = Guid.NewGuid();
-        StateHasChanged();
+        await LoadOverviewAsync(Id);
     }
 
-    private async Task StatusChangeAsync(JobStatus @new)
+    private async Task ApplyAsync(Job? job)
     {
-        if (_job is null || @new == _job.Status)
+        List<OrgAgent> agents = job is null ? [] : JobRecord.Assigned(await JobService.GetAssignmentsAsync(job.Id));
+        // another task meanwhile
+        if (job is not null && job.Id != Id)
+        {
+            return;
+        }
+        _job = job;
+        _agents = agents;
+        var me = _user.GetAgentId();
+        _mayEdit = job is not null && _user.MayWrite() && (_user.IsLeadership() || job.CreatedById == me);
+        _mayStatus = _mayEdit || (_user.MayWrite() && me is not null && agents.Any(a => a.AgentId == me));
+        _load = false;
+    }
+
+    private Task ReloadOverviewAsync() => LoadOverviewAsync(Id);
+
+    private async Task LoadOverviewAsync(string id)
+    {
+        if (_job is not { } job)
+        {
+            return;
+        }
+        var scope = ViewerScope.From(_user);
+        var timeline = await TimelineService.GetNewestAsync(nameof(Job), id, _user, OverviewTopics.RowLimit);
+        var links = await LinkService.GetForRecordAsync(nameof(Job), id, scope, LinkKind.Default);
+        var tags = await TagService.GetForRecordAsync(nameof(Job), id);
+        var description = (await MentionWords.ReadAsync(Mentions, [job.Description], scope))[0];
+        if (id != Id)
+        {
+            return;
+        }
+        _data = new JobRecordData(timeline, links, tags, description);
+    }
+
+    private Task AgentsChangedAsync() => ReloadAsync();
+
+    private async Task StatusChangeAsync(JobStatus wanted)
+    {
+        if (_job is null || wanted == _job.Status)
         {
             return;
         }
         try
         {
-            await JobService.StatusSetAsync(_job.Id, @new, _user);
-            Snackbar.Add($"Status: {JobStatusDisplay.Name(@new)}.", Severity.Success);
-            await LoadAsync();
-            _historyKey = Guid.NewGuid();
+            await JobService.StatusSetAsync(_job.Id, wanted, _user);
+            Snackbar.Add($"Status: {JobStatusDisplay.Name(wanted)}.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task EditTagsAsync()
+    {
+        if (_job is not { } job)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, _data.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Job), job.Id, selected, _user);
+            await LoadOverviewAsync(job.Id);
         }
         catch (Exception ex)
         {
@@ -284,8 +327,17 @@ else
         {
             return;
         }
-        await JobService.DeleteAsync(_job.Id, _user);
-        Snackbar.Add("Aufgabe in den Papierkorb verschoben.", Severity.Success);
-        Nav.NavigateTo("/aufgaben");
+        try
+        {
+            await JobService.DeleteAsync(_job.Id, _user);
+            Snackbar.Add("Aufgabe in den Papierkorb verschoben.", Severity.Success);
+            Nav.NavigateTo(JobBoardRules.Address);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
+
+    public void Dispose() => _phases.Dispose();
 }

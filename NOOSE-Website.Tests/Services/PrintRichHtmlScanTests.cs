@@ -4,13 +4,7 @@ using System.Text.RegularExpressions;
 namespace NOOSE_Website.Tests.Services;
 
 /// <summary>Structural guard: rich text on a print page must render plain.</summary>
-/// <remarks>
-/// <c>RichHtml</c> decides on <c>Plain</c> whether to resolve mentions as links and whether to mark glossary
-/// terms. Every print page passes it today, which is the only reason a bubble cannot reach paper - and route
-/// sniffing is no substitute, because not every print page lives under a /druck address
-/// (<c>/lageberichte/{Id}</c> uses the print layout too). A new print page that forgets it turns this red
-/// instead of shipping a dotted underline into a PDF that leaves the building.
-/// </remarks>
+/// <remarks>Nothing but Plain keeps mention links and glossary marks off a PDF that leaves the building.</remarks>
 public sealed class PrintRichHtmlScanTests
 {
     private static string SourceRoot([CallerFilePath] string here = "")

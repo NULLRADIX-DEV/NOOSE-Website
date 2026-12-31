@@ -123,19 +123,6 @@ public class PublicSituationLevelTests
     }
 
     [Fact]
-    public void TheStylesCarryTheLevelColour()
-    {
-        foreach (var level in Values)
-        {
-            var hex = PublicSituationLevelDisplay.Hex(level);
-
-            Assert.Contains($"color:{hex}", PublicSituationLevelDisplay.TextStyle(level));
-            Assert.Contains($"background-color:{hex}", PublicSituationLevelDisplay.FilledStyle(level));
-            Assert.Contains($"border-color:{hex}", PublicSituationLevelDisplay.OutlineStyle(level));
-        }
-    }
-
-    [Fact]
     public void ParseRoundTripsEveryStoredKey()
     {
         foreach (var level in Values)

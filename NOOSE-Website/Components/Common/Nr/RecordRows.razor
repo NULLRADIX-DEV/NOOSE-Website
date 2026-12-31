@@ -1,0 +1,442 @@
+@typeparam TRow
+@using NOOSE_Website.Services.Lists
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<RecordRows<TRow>> Logger
+
+<p class="visually-hidden" role="status">@_announcement</p>
+<ul class="zeilen" @ref="_list" data-geladen="@_offset" data-suche="@ShownSearch">
+    @if (_failed)
+    {
+        <li class="leer" role="alert">
+            <h2>Die Liste ließ sich nicht laden</h2>
+            <p class="muted">Vielleicht hat die Verbindung kurz gehakt.</p>
+            <button class="leise" type="button" @onclick="ReloadAsync">Noch einmal versuchen</button>
+        </li>
+    }
+    else if (_lines is null)
+    {
+        for (var i = 0; i < BlankLines; i++)
+        {
+            <li aria-hidden="true">
+                <span class="zeile"><span class="name">&nbsp;</span><span class="stufe">&nbsp;</span><span class="wo">&nbsp;</span></span>
+            </li>
+        }
+    }
+    else if (_lines.Count == 0)
+    {
+        <li class="leer">
+            <h2>@EmptyTitle</h2>
+            <p class="muted">@EmptyText</p>
+            @EmptyActions
+        </li>
+    }
+    else
+    {
+        string? group = null;
+        foreach (var line in _lines)
+        {
+            var view = line.View;
+            if (view.Group != group)
+            {
+                group = view.Group;
+                if (group is not null)
+                {
+                    <li class="trenner" @key="@($"t:{view.Id}")"><h2>@group</h2></li>
+                }
+            }
+            <li @key="@($"z:{view.Id}")">
+                @if (line.Href is { } href)
+                {
+                    <a class="zeile" href="@href" target="@(NewTab ? "_blank" : null)" rel="@(NewTab ? "noopener" : null)" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</a>
+                }
+                else if (Scene.LocalAddress(view.Picture) is { } picture)
+                {
+                    <button type="button" class="zeile" data-gross="@picture" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</button>
+                }
+                else
+                {
+                    <div class="zeile" tabindex="0" data-id="@view.Id" data-szene="@line.Scene" data-vorschau="@line.Preview">@Cells(view)</div>
+                }
+                @Beside?.Invoke(line.Row)
+            </li>
+        }
+    }
+</ul>
+
+@if (!_failed && HasMore)
+{
+    <p class="weiter" @ref="_sentinel">
+        @if (_moreFailed)
+        {
+            <span class="muted" role="alert">Die nächsten Zeilen ließen sich nicht laden.</span>
+            <button class="leise" type="button" @onclick="MoreAsync">Noch einmal versuchen</button>
+        }
+        else
+        {
+            <button class="leise" type="button" @onclick="MoreAsync">Mehr laden</button>
+        }
+    </p>
+}
+
+@code {
+    private const int BlankLines = 8;
+
+    /// <summary>Loads one page of the filtered list.</summary>
+    [Parameter, EditorRequired] public Func<ListRequest, CancellationToken, Task<ListPage<TRow>>> Load { get; set; } = default!;
+
+    /// <summary>Turns a row into what it shows; applied once, when the row arrives.</summary>
+    [Parameter, EditorRequired] public Func<TRow, RowView> View { get; set; } = default!;
+
+    /// <summary>The search text handed to the request.</summary>
+    [Parameter] public string? Search { get; set; }
+
+    /// <summary>The order handed to the request.</summary>
+    [Parameter] public IReadOnlyList<ListSort> Sorts { get; set; } = [];
+
+    /// <summary>Stands for every other filter; a new value loads anew.</summary>
+    [Parameter] public string? QueryKey { get; set; }
+
+    /// <summary>First fifty rows a page already holds from its prerender.</summary>
+    [Parameter] public ListPage<TRow>? Initial { get; set; }
+
+    [Parameter, EditorRequired] public string EmptyTitle { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EmptyText { get; set; } = string.Empty;
+
+    [Parameter] public RenderFragment? EmptyActions { get; set; }
+
+    /// <summary>Writes a name or a place, to mark words in it.</summary>
+    [Parameter] public RenderFragment<string>? Written { get; set; }
+
+    /// <summary>A control beside each row.</summary>
+    [Parameter] public RenderFragment<TRow>? Beside { get; set; }
+
+    /// <summary>Rows open in a new tab.</summary>
+    [Parameter] public bool NewTab { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private ClaimsPrincipal? _viewer;
+
+    private sealed record Line(TRow Row, RowView View, string? Href, string Scene, string? Preview);
+
+    private ElementReference _list;
+    private ElementReference _sentinel;
+    private IDisposable? _column;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private DotNetObjectReference<RecordRows<TRow>>? _self;
+    private CancellationTokenSource? _load;
+    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+    private List<Line>? _lines;
+    private string _announcement = string.Empty;
+    private string? _asked;
+    private int _generation;
+    private string? _rowsSearch;
+    private int _offset;
+    private int _total;
+    private bool _failed;
+    private bool _moreFailed;
+    private bool _filling;
+    private bool _loadingMore;
+    private bool _arm;
+    private bool _restore;
+    private bool _gone;
+
+    private string? ShownSearch => _filling || _failed ? null : _rowsSearch;
+
+    private bool HasMore => _lines is not null && _offset < _total;
+
+    private string Signature => $"{QueryKey}\n{Search}\n{string.Join(';', Sorts)}";
+
+    protected override void OnInitialized()
+    {
+        _column = Shell?.UseColumn(ShellPageState.ListView);
+        _viewer = AuthStateTask is { IsCompletedSuccessfully: true } known ? known.Result.User : null;
+        if (Initial is not null)
+        {
+            _asked = Signature;
+            Replace(Initial.Items, Initial.Total);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _viewer ??= AuthStateTask is null ? null : (await AuthStateTask).User;
+        if (_asked is not null && _asked != Signature)
+        {
+            await FillAsync(RowPaging.PageSize);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await StartAsync();
+            return;
+        }
+        if (_handle is null)
+        {
+            return;
+        }
+        try
+        {
+            if (_restore)
+            {
+                _restore = false;
+                await _handle.InvokeVoidAsync("restore");
+            }
+            if (_arm && !_failed && HasMore)
+            {
+                _arm = false;
+                await _handle.InvokeVoidAsync("arm", _sentinel);
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException)
+        {
+            /* button still loads */
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        var remembered = 0;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Liste);
+            _self = DotNetObjectReference.Create(this);
+            _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _list, _self);
+            remembered = await _handle.InvokeAsync<int>("recall");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* list without memory */
+        }
+        if (_gone)
+        {
+            await ReleaseAsync();
+            return;
+        }
+        var target = RowPaging.Target(remembered);
+        // query may change
+        if (_asked is null || (Initial is not null && target > _offset && HasMore))
+        {
+            await FillAsync(target);
+        }
+        _restore = remembered > 0;
+        _arm = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Loads the rows anew, as many as are shown.</summary>
+    public async Task ReloadAsync()
+    {
+        await FillAsync(RowPaging.Target(_offset));
+        StateHasChanged();
+    }
+
+    private async Task FillAsync(int target)
+    {
+        var generation = ++_generation;
+        _load?.Cancel();
+        var source = _load = new CancellationTokenSource();
+        if (_asked != Signature)
+        {
+            _announcement = string.Empty;
+        }
+        _asked = Signature;
+        _filling = true;
+        _loadingMore = false;
+        _moreFailed = false;
+        _failed = false;
+        try
+        {
+            var items = new List<TRow>();
+            var total = 0;
+            foreach (var (page, size) in RowPaging.Requests(target))
+            {
+                var result = await Load(new ListRequest(page, size, Sorts, Search), source.Token);
+                if (generation != _generation)
+                {
+                    return;
+                }
+                items.AddRange(result.Items);
+                total = result.Total;
+                if (result.Items.Count < size)
+                {
+                    total = items.Count;
+                    break;
+                }
+            }
+            Replace(items, total);
+            _announcement = RowPaging.Hits(total);
+            _arm = true;
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested)
+        {
+            /* superseded */
+        }
+        catch (Exception ex)
+        {
+            if (generation == _generation)
+            {
+                Logger.LogWarning(ex, "Liste ließ sich nicht laden.");
+                _failed = true;
+            }
+        }
+        finally
+        {
+            if (generation == _generation)
+            {
+                _filling = false;
+            }
+        }
+    }
+
+    private async Task MoreAsync()
+    {
+        if (_filling || _loadingMore || !HasMore || _load is not { } source)
+        {
+            return;
+        }
+        var generation = _generation;
+        _loadingMore = true;
+        _moreFailed = false;
+        try
+        {
+            var request = new ListRequest(_offset / RowPaging.PageSize, RowPaging.PageSize, Sorts, Search);
+            var result = await Load(request, source.Token);
+            if (generation != _generation)
+            {
+                return;
+            }
+            Append(result.Items);
+            _offset += result.Items.Count;
+            _total = result.Items.Count < RowPaging.PageSize ? _offset : result.Total;
+            _arm = true;
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested)
+        {
+            /* superseded */
+        }
+        catch (Exception ex)
+        {
+            if (generation == _generation)
+            {
+                Logger.LogWarning(ex, "Weitere Zeilen ließen sich nicht laden.");
+                _moreFailed = true;
+            }
+        }
+        finally
+        {
+            if (generation == _generation)
+            {
+                _loadingMore = false;
+            }
+        }
+    }
+
+    /// <summary>The end of the list comes into view.</summary>
+    [JSInvokable]
+    public Task NearEndAsync() => InvokeAsync(async () =>
+    {
+        if (_gone || _moreFailed)
+        {
+            return;
+        }
+        await MoreAsync();
+        StateHasChanged();
+    });
+
+    private void Replace(IReadOnlyList<TRow> items, int total)
+    {
+        _ids.Clear();
+        _lines = [];
+        Append(items);
+        _offset = items.Count;
+        _total = total;
+        _rowsSearch = Search?.Trim() ?? string.Empty;
+    }
+
+    private void Append(IReadOnlyList<TRow> items)
+    {
+        foreach (var item in items)
+        {
+            var view = View(item);
+            // pages can shift
+            if (_ids.Add(view.Id))
+            {
+                _lines!.Add(new Line(item, view, Scene.LocalAddress(view.Href), view.Scene.ToAttribute(), view.Preview.ToAttribute(_viewer)));
+            }
+        }
+    }
+
+    private RenderFragment Cells(RowView view) => __builder =>
+    {
+        <span class="name">@Write(view.Name)</span>
+        <span class="stufe">
+            @if (view.Level is { } level)
+            {
+                <LevelBars Level="level" />
+            }
+        </span>
+        <span class="wo">
+            @if (!string.IsNullOrWhiteSpace(view.Side))
+            {
+                <b>@CaseNumberText.Of(view.Side)</b>
+                @(" ")
+            }
+            @Write(view.Place)
+        </span>
+        <span class="lage">
+            @if (view.StatusUrgent && !string.IsNullOrWhiteSpace(view.Status))
+            {
+                <span class="alarm">@view.Status</span>
+            }
+            else
+            {
+                @view.Status
+            }
+        </span>
+        <span class="kurz">@CaseNumberText.Of(view.Under)</span>
+    };
+
+    private RenderFragment Write(string text) => Written is null ? CaseNumberText.Of(text) : Written(text);
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        _generation++;
+        _load?.Cancel();
+        _column?.Dispose();
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (handle, module) = (_handle, _module);
+        (_handle, _module) = (null, null);
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
+        _self?.Dispose();
+        _self = null;
+    }
+}

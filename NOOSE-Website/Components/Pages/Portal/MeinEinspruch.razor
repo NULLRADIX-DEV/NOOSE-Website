@@ -1,4 +1,4 @@
-﻿@page "/buerger/einspruch"
+@page "/buerger/einspruch"
 @layout BuergerLayout
 @attribute [AllowAnonymous]
 @inject IObjectionService Objections
@@ -8,9 +8,6 @@
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
 @inject ICitizenDmService CitizenDm
-@using System.Security.Claims
-@using NOOSE_Website.Models.Public
-@using NOOSE_Website.Services.Public
 
 <PageTitle>Mein Einspruch · FIB</PageTitle>
 
@@ -18,124 +15,79 @@
 {
     @* reached from a public profile, so an anonymous visitor lands here: a bounce to the landing page would
        look like the link was broken *@
-    <CitizenSignInPanel Title="Einspruch gegen eine Ausschreibung"
-                        Text="Melde dich mit Discord an, um Einspruch einzulegen und die Entscheidung zu verfolgen."
+    <CitizenSignInPanel Title="Suchen wir Sie zu Unrecht?"
+                        Text="Melden Sie sich mit Discord an, um Einspruch einzulegen und die Entscheidung zu verfolgen."
                         ReturnUrl="@ReturnUrl()" />
+}
+else if (_ready && _writing && _moduleOn)
+{
+    <SectionPage @key="1" Key="einspruch" Name="Einspruch" Heading="Suchen wir Sie zu Unrecht?" Scene="@Scenes.Figure("unterschrift")"
+                 Lead="Begründen Sie es hier. Die Führungsebene prüft jeden Einspruch und antwortet mit einer Entscheidung.">
+        <form class="meldung-form" @onsubmit="SubmitAsync">
+            <div class="gruppe hoch" data-i="0" data-szene="@Pen(0)">
+                <label for="akz">Aktenzeichen der Ausschreibung</label>
+                @* typing skips parameters *@
+                <input class="feld" id="akz" autocomplete="off" placeholder="FIB-FA-2026-0001" @bind="_input.WantedCaseNumber" @bind:after="ResolveAsync" />
+                <p class="muted small" role="status">@Resolved</p>
+            </div>
+            <div class="gruppe hoch" data-i="1" data-szene="@Pen(1)">
+                <label for="begruendung"><span class="zaehler">@((_input.Text ?? string.Empty).Length) von @ObjectionRules.MaxLength</span>Ihre Begründung</label>
+                <textarea class="feld" id="begruendung" rows="6" maxlength="@ObjectionRules.MaxLength" placeholder="Was stimmt an der Ausschreibung nicht?"
+                          @bind="_input.Text" @bind:event="oninput"></textarea>
+                <p class="muted small">Mindestens @ObjectionRules.MinLength Zeichen.</p>
+            </div>
+            <div class="taten">
+                <button type="submit" class="knopf" disabled="@(_busy || (_notice is not null && !_mayObjectNotice))">Einspruch einlegen</button>
+                @if (_rows.Count > 0)
+                {
+                    <button type="button" class="leise" @onclick="@(() => _writing = false)">Meine Einsprüche</button>
+                }
+                else
+                {
+                    <a class="leise" href="/buerger">Zur Übersicht</a>
+                }
+            </div>
+        </form>
+    </SectionPage>
 }
 else if (_ready)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.h4">Einspruch gegen eine Ausschreibung</MudText>
-                <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:680px;">
-                    Wenn du einer öffentlichen Ausschreibung widersprechen willst, begründe das hier. Die
-                    Führungsebene prüft jeden Einspruch und antwortet mit einer Entscheidung.
-                </MudText>
-            </MudStack>
-
-            @if (!_moduleOn)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Einsprüche werden derzeit nicht angenommen. Bereits eingelegte kannst du weiter einsehen.
-                </MudAlert>
-            }
-            else
-            {
-                <MudDivider />
-                <MudText Typo="Typo.h6">Neuer Einspruch</MudText>
-                @* resolved on change, not in OnParametersSetAsync: typing changes no parameter, so the
-                   confirmation line below would otherwise never catch up *@
-                <MudTextField @bind-Value="_input.WantedCaseNumber" @bind-Value:after="ResolveAsync"
-                              Label="Aktenzeichen der Ausschreibung" Variant="Variant.Outlined"
-                              HelperText="Steht auf dem Steckbrief, zum Beispiel FIB-FA-2026-0001." />
-                @if (_notice is not null)
+    <SectionPage @key="2" Key="einsprueche" Name="Einspruch" Heading="Was wurde aus Ihrem Einspruch?" Scene="@Scenes.Figure("unterschrift")"
+                 Lead="@(_moduleOn ? null : "Einsprüche nehmen wir derzeit nicht an. Bereits eingelegte können Sie weiter ansehen.")">
+        @if (_loadFailed)
+        {
+            <p class="lead" role="alert">Ihre Einsprüche konnten nicht geladen werden. Bitte laden Sie die Seite neu.</p>
+        }
+        else if (_rows.Count == 0)
+        {
+            <p class="lead muted">Sie haben bisher keinen Einspruch eingelegt.</p>
+        }
+        else
+        {
+            <ul class="eintraege">
+                @for (var i = 0; i < _rows.Count; i++)
                 {
-                    <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true">
-                        Ausschreibung: <b>@_notice.DisplayName</b>
-                    </MudAlert>
-                    @if (!_mayObjectNotice)
-                    {
-                        @* said here rather than only after pressing send; the service refuses either way *@
-                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                            @(ObjectionRules.MayObject(_notice.Kind)
-                                ? ObjectionRules.NotTheNamedPerson
-                                : "Gegen eine Sachfahndung kann kein Einspruch eingelegt werden.")
-                        </MudAlert>
-                    }
+                    var row = _rows[i];
+                    <Fold @key="row.CaseNumber" Title="@($"Gegen {row.WantedDisplayName}")" Meta="@ObjectionStatusDisplay.CitizenName(row.Status)"
+                          Sub="@($"{row.CaseNumber} zu {row.WantedCaseNumber}, {PublicRows.Day(row.CreatedAt)}")" Index="i" Open="@(i == 0)">
+                        @if (!string.IsNullOrWhiteSpace(row.DecisionNote))
+                        {
+                            <p class="kern">Antwort des FIB</p>
+                            <p class="lead klartext">@row.DecisionNote</p>
+                        }
+                        <p class="lead muted klartext">@row.Text</p>
+                    </Fold>
                 }
-                else if (!string.IsNullOrWhiteSpace(_input.WantedCaseNumber))
-                {
-                    @* the negative arm TipForm already has: without it a typo, a retracted notice and a draft all
-                       looked like success, and the citizen only found out after pressing send *@
-                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                        Zu diesem Aktenzeichen gibt es keine laufende Ausschreibung. Prüfe die Schreibweise —
-                        Einspruch lässt sich nur gegen eine veröffentlichte Ausschreibung einlegen.
-                    </MudAlert>
-                }
-                <MudTextField @bind-Value="_input.Text" Label="Begründung" Variant="Variant.Outlined"
-                              Lines="8" Counter="@ObjectionRules.MaxLength"
-                              MaxLength="@ObjectionRules.MaxLength"
-                              HelperText="@($"Mindestens {ObjectionRules.MinLength} Zeichen. Schildere, was an der Ausschreibung nicht stimmt.")" />
-                <div>
-                    <MudButton OnClick="SubmitAsync" Variant="Variant.Filled" Color="Color.Primary"
-                               Disabled="@(_busy || (_notice is not null && !_mayObjectNotice))"
-                               StartIcon="@Icons.Material.Filled.Balance">Einspruch einlegen</MudButton>
-                </div>
-            }
-
-            <MudDivider />
-            <MudText Typo="Typo.h6">Meine Einsprüche</MudText>
-            @if (_loadFailed)
+            </ul>
+        }
+        <div class="taten">
+            @if (_moduleOn)
             {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                    Deine Einsprüche konnten nicht geladen werden. Bitte lade die Seite neu.
-                </MudAlert>
+                <button type="button" class="knopf" @onclick="@(() => _writing = true)">Neuer Einspruch</button>
             }
-            else if (_rows.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Du hast bisher keinen Einspruch eingelegt.
-                </MudText>
-            }
-            else
-            {
-                @foreach (var row in _rows)
-                {
-                    <MudPaper Outlined="true" Class="pa-4">
-                        <MudStack Spacing="2">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                         Color="@StatusColour(row.Status)">
-                                    @ObjectionStatusDisplay.CitizenName(row.Status)
-                                </MudChip>
-                                <MudText Typo="Typo.body2"><b>@row.CaseNumber</b></MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    gegen @row.WantedDisplayName (@row.WantedCaseNumber)
-                                </MudText>
-                                <MudSpacer />
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @row.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")
-                                </MudText>
-                            </MudStack>
-                            <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@row.Text</MudText>
-                            @if (!string.IsNullOrWhiteSpace(row.DecisionNote))
-                            {
-                                <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true">
-                                    <b>Antwort der Behörde</b>
-                                    <div style="white-space:pre-wrap;">@row.DecisionNote</div>
-                                </MudAlert>
-                            }
-                        </MudStack>
-                    </MudPaper>
-                }
-            }
-        </MudStack>
-    </MudPaper>
-}
-else
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <a class="leise" href="/buerger">Zur Übersicht</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -162,6 +114,7 @@ else
     private bool _busy;
     private bool _loaded;
     private bool _anonymous;
+    private bool _writing;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -184,6 +137,7 @@ else
             catch { /* best effort */ }
             await ResolveAsync();
             await LoadAsync();
+            _writing = !string.IsNullOrWhiteSpace(Fahndung) || (_rows.Count == 0 && !_loadFailed);
             _ready = true;
         }
     }
@@ -219,7 +173,7 @@ else
     {
         // no second dialog
         _busy = true;
-        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Einspruch") is not { } notify)
+        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "Ihrem Einspruch") is not { } notify)
         {
             _busy = false;
             return;
@@ -229,6 +183,7 @@ else
         {
             var caseNumber = await Objections.SubmitAsync(_input, _user);
             _input.Text = string.Empty;
+            _writing = false;
             Snackbar.Add($"Einspruch {caseNumber} eingelegt.", Severity.Success);
             await LoadAsync();
         }
@@ -242,16 +197,18 @@ else
         }
     }
 
+    // service refuses too
+    private string Resolved => _notice is { } notice
+        ? _mayObjectNotice ? $"Ausschreibung: {notice.DisplayName}"
+            : ObjectionRules.MayObject(notice.Kind) ? $"{notice.DisplayName}: {ObjectionRules.NotTheNamedPerson}"
+            : "Gegen eine Sachfahndung kann kein Einspruch eingelegt werden."
+        : string.IsNullOrWhiteSpace(_input.WantedCaseNumber) ? "Es steht auf dem Steckbrief."
+            : "Dazu gibt es keine laufende Ausschreibung. Bitte prüfen Sie die Schreibweise.";
+
+    private static string Pen(int field) => Scenes.Figure("unterschrift", field).ToAttribute();
+
     private string ReturnUrl()
         => string.IsNullOrWhiteSpace(Fahndung)
             ? "/buerger/einspruch"
             : $"/buerger/einspruch?fahndung={Uri.EscapeDataString(Fahndung)}";
-
-    private static Color StatusColour(ObjectionStatus status) => status switch
-    {
-        ObjectionStatus.Angenommen => Color.Success,
-        ObjectionStatus.Abgelehnt => Color.Error,
-        ObjectionStatus.InPruefung => Color.Warning,
-        _ => Color.Default,
-    };
 }

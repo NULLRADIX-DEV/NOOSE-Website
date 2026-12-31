@@ -1,9 +1,8 @@
-using MudBlazor;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Label and chip colour per audit action; shared by the log filter bar and the change table.</summary>
+/// <summary>Label per audit action; shared by the log filter and the change log.</summary>
 public static class AuditActionDisplay
 {
     /// <summary>Actions the log filter offers, in reading order.</summary>
@@ -24,18 +23,5 @@ public static class AuditActionDisplay
         AuditAction.Unarchived => "Aus dem Archiv geholt",
         AuditAction.Justified => "Begründung",
         _ => action.ToString(),
-    };
-
-    /// <summary>Chip colour for an action.</summary>
-    public static Color Colour(AuditAction action) => action switch
-    {
-        AuditAction.Created => Color.Success,
-        AuditAction.Modified => Color.Info,
-        AuditAction.Deleted => Color.Error,
-        AuditAction.Restored => Color.Warning,
-        AuditAction.Archived => Color.Default,
-        AuditAction.Unarchived => Color.Default,
-        AuditAction.Justified => Color.Secondary,
-        _ => Color.Default,
     };
 }

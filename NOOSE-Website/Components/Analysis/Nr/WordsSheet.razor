@@ -1,0 +1,31 @@
+<MudDialog AriaLabelledBy="@_headingId">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="@_headingId">@Title</h2>
+            @foreach (var paragraph in Paragraphs)
+            {
+                <p class="lead brief">@paragraph</p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="() => MudDialog.Close()">Verstanden</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Paragraphs { get; set; } = [];
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
+
+    public static Task ShowAsync(IDialogService dialog, string title, IReadOnlyList<string> paragraphs)
+    {
+        var parameters = new DialogParameters<WordsSheet> { { x => x.Title, title }, { x => x.Paragraphs, paragraphs } };
+        return dialog.ShowAsync<WordsSheet>(null, parameters, new DialogOptions { NoHeader = true });
+    }
+}

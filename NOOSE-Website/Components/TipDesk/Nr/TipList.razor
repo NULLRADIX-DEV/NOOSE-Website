@@ -1,0 +1,112 @@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.TipDesk
+@using NOOSE_Website.Services.Public
+@inject ITipService Tips
+@inject TipsBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject ILogger<TipList> Logger
+@implements IDisposable
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="TipRow" TFilter="TipFilter" TExtras="TipRow" Kind="_kind" Title="@Question" Placeholder="Aktenzeichen oder Text"
+                    Pages="TipPages.Pages(Tab, _counts)" Version="@_round.ToString()" FirstText="Hier liegt gerade nichts.">
+        <Lead>@(_counts is null ? null : TipListRules.Sentence(_counts))</Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Tab { get; set; } = TipPages.Inbox;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = default!;
+    private MemoryListKind<TipRow, TipFilter>? _kind;
+    private TipInboxCounts? _counts;
+    private LiveReload? _live;
+    private bool _disposed;
+    private int _round;
+
+    private string Question => Tab switch
+    {
+        TipPages.Working => "Was ist in Arbeit?",
+        TipPages.Done => "Was wurde entschieden?",
+        _ => "Was ist neu gemeldet?",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            await CountAsync();
+            _round++;
+            StateHasChanged();
+        }));
+        Broadcaster.ListModified += OnListModified;
+        await CountAsync();
+        var scope = TipPages.ScopeOf(Tab);
+        _kind = new MemoryListKind<TipRow, TipFilter>
+        {
+            EntityType = "Hinweis",
+            Plural = "Hinweise",
+            NoneFound = "Dazu liegt kein Hinweis vor",
+            Orders = TipListRules.Orders,
+            Everything = new(),
+            Presets = TipListRules.Presets,
+            Pairs = filter =>
+            [
+                ("tab", Tab == TipPages.Inbox ? null : Tab),
+                ("meine", filter.Mine ? "1" : null),
+                ("ergreifung", filter.Captures ? "1" : null),
+                ("dubletten", filter.Collapsed ? "1" : null),
+            ],
+            Read = query => new(QueryState.ReadFlag(query, "meine"), QueryState.ReadFlag(query, "ergreifung"),
+                QueryState.ReadFlag(query, "dubletten")),
+            Pick = current => TipFilterDialog.ShowAsync(DialogService, current),
+            Source = async (filter, search, order, token) => TipListRules.Shown(
+                await Tips.GetInboxAsync(scope, search, filter.Mine, _user, token), filter, order),
+            Counts = PresetCountsAsync,
+            Id = row => row.Id,
+            View = (row, order) => TipListRules.View(row, order == TipListRules.DefaultOrder),
+        };
+    }
+
+    private async Task<IReadOnlyDictionary<string, int>> PresetCountsAsync()
+    {
+        var rows = await Tips.GetInboxAsync(TipPages.ScopeOf(Tab), null, false, _user);
+        return TipListRules.Presets.Where(p => !p.Filter.Mine)
+            .ToDictionary(p => p.Key, p => TipListRules.Shown(rows, p.Filter, TipListRules.DefaultOrder).Count, StringComparer.Ordinal);
+    }
+
+    private async Task CountAsync()
+    {
+        try
+        {
+            _counts = await Tips.GetCountsAsync(_user);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Zahlen der Hinweise ließen sich nicht laden.");
+        }
+    }
+
+    // list-neutral events skipped
+    private void OnListModified(string rowId) => _live?.Request();
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.ListModified -= OnListModified;
+        _live?.Dispose();
+    }
+}

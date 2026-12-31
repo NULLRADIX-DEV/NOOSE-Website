@@ -1,0 +1,141 @@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IMentionService MentionService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@InvestigationEntries.PeopleWeb(Detail.People, User.IsPartner(), -1)">
+    @if (Detail.People.Count == 0)
+    {
+        <p class="lead muted">Noch niemand eingetragen.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Detail.People.Count; i++)
+            {
+                var person = Detail.People[i];
+                var view = _entries[i];
+                var href = InvestigationEntries.PersonHref(person, User.IsPartner());
+                <Entry @key="person.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(person.Id)"
+                       Current="person.Id == Highlight" Tools="@(MayEdit || Detail.Access.MayManage ? Tools(person) : null)">
+                    <Body>
+                        <span class="t">
+                            @if (href is not null)
+                            {
+                                <a href="@href">@person.Name</a>
+                            }
+                            else
+                            {
+                                @person.Name
+                            }
+                        </span>
+                        <span class="m">@view.Meta</span>
+                        <span class="s">@view.Sub</span>
+                        @if (!string.IsNullOrWhiteSpace(person.Note))
+                        {
+                            <span class="mehr"><InvestigationText Text="@person.Note" Resolved="_resolved" /></span>
+                        }
+                        @if (InvestigationEntries.LimitNote(Detail, person.Id) is { } limit)
+                        {
+                            <span class="mehr">@limit</span>
+                        }
+                    </Body>
+                </Entry>
+            }
+        </ul>
+    }
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Person eintragen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Entry a reference points at.</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    private InvestigationDetail? _resolvedFor;
+    private IReadOnlyDictionary<string, IReadOnlyList<MentionSegment>> _resolved = new Dictionary<string, IReadOnlyList<MentionSegment>>();
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.People);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries = InvestigationEntries.People(Detail, User.IsPartner()).Select(e => e with { Href = null }).ToList();
+        if (ReferenceEquals(_resolvedFor, Detail))
+        {
+            return;
+        }
+        _resolvedFor = Detail;
+        _resolved = await InvestigationTexts.ResolveAsync(MentionService, User, Detail.People.Select(p => p.Note));
+    }
+
+    private RenderFragment Tools(InvestigationPersonView person) => __builder =>
+    {
+        <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationPerson)" ItemId="@person.Id" Name="@person.Name"
+                                User="User" Changed="Changed" MayEdit="MayEdit" DeleteWord="Austragen"
+                                OnEdit="() => EditAsync(person)" OnDelete="() => DeleteAsync(person.Id)">
+            @if (MayEdit)
+            {
+                @foreach (var status in InvestigationDisplay.PersonStatuses.Where(s => s != person.Status))
+                {
+                    <button type="button" @onclick="() => SetStatusAsync(person, status)">Status: @InvestigationDisplay.Name(status)</button>
+                }
+            }
+        </InvestigationEntryMenu>
+    };
+
+    private async Task EditAsync(InvestigationPersonView? person)
+    {
+        Func<InvestigationPersonInput, Task> store = input => Investigations.SavePersonAsync(Detail.Id, input, User);
+        if (await InvestigationPersonSheet.ShowAsync(DialogService, Detail.Id, User.IsPartner(), person, store))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task SetStatusAsync(InvestigationPersonView p, InvestigationPersonStatus status)
+    {
+        try
+        {
+            await Investigations.SavePersonAsync(Detail.Id,
+                new InvestigationPersonInput(p.Id, p.Name, p.PersonId, p.Phone, p.Role, status, p.Note), User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Person austragen", "Die Person wird aus der Liste entfernt.", yesText: "Löschen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.DeleteEntryAsync(Detail.Id, nameof(InvestigationPerson), id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

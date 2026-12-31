@@ -1,106 +1,71 @@
-@* Independent axes *@
+@* The rank ladder and what stands beside it. *@
 
-<svg viewBox="0 0 640 380" role="img" aria-labelledby="rightsDiagramTitle rightsDiagramDesc"
+<svg viewBox="0 0 640 372" role="img" aria-labelledby="rightsDiagramTitle rightsDiagramDesc"
      style="width:100%;height:auto;max-width:640px;">
     <title id="rightsDiagramTitle">Dienstgrad, Division, Department und Kennzeichen</title>
     <desc id="rightsDiagramDesc">
-        Senkrecht die zehn Dienstgrade von Trainee bis Director, mit der Führungsschwelle ab
-        Deputy Section Chief und dem Board of Directors ab Assistant Director, das jede Freigabestufe liest. Waagerecht Admin, Division,
-        Department und Administration, die neben dem Dienstgrad stehen; das HRT und ein Department gibt es
-        erst ab Special Agent, die Administration Division schon ab Trainee.
+        Links die zehn Dienstgrade von Director bis Trainee. Ab Deputy Section Chief beginnt die Führung, ab Assistant
+        Director das Board. Rechts, was neben dem Dienstgrad zählt: Division, Department und Kennzeichen.
     </desc>
 
     @{
         // top-down from the ladder
-        var ranks = RankDisplay.All.Reverse().Select(r => (RankDisplay.Name(r), (int)r)).ToArray();
-        var leadershipFloor = (int)RankRules.LeadershipFloor;
-        var boardFloor = (int)DivisionRules.BoardFloor;
-        var leadershipRows = ranks.Count(r => r.Item2 >= leadershipFloor);
+        var ranks = RankDisplay.All.Reverse().Select(r => (Name: RankDisplay.Name(r), Value: (int)r)).ToArray();
+        var leadership = ranks.Count(r => r.Value >= (int)RankRules.LeadershipFloor);
+        var board = ranks.Count(r => r.Value >= (int)DivisionRules.BoardFloor);
+        var departments = ranks.Count(r => r.Value >= (int)Rank.SpecialAgent);
     }
 
-    <text x="16" y="24" font-size="12" fill="var(--mud-palette-text-secondary)">Dienstgrad</text>
-
+    <text x="0" y="16" font-size="12" fill="var(--muted)">Dienstgrad</text>
     @for (var i = 0; i < ranks.Length; i++)
     {
-        var (name, value) = ranks[i];
-        var y = 40 + (i * 26);
-        var leadership = value >= leadershipFloor;
         @* wrapped in a group: Razor claims a bare <text> inside a code block for its own use *@
         <g>
-            <rect x="16" y="@y" width="300" height="22" rx="5"
-                  fill="@(leadership ? "var(--mud-palette-primary)" : "var(--mud-palette-surface)")"
-                  opacity="@(leadership ? "0.22" : "1")"
-                  stroke="var(--mud-palette-lines-default)" />
-            <text x="30" y="@(y + 15)" font-size="12" fill="var(--mud-palette-text-primary)">@name</text>
-            @if (value >= boardFloor)
-            {
-                @* another group: a bare <text> opening a code block is Razor's own tag, not SVG's *@
-                <g>
-                    <text x="270" y="@(y + 15)" font-size="10" text-anchor="end"
-                          fill="var(--mud-palette-text-secondary)">Board</text>
-                </g>
-            }
-            <text x="298" y="@(y + 15)" font-size="11" text-anchor="end"
-                  fill="var(--mud-palette-text-secondary)">@value</text>
+            <line x1="0" y1="@Line(i)" x2="236" y2="@Line(i)" stroke="var(--line)" />
+            <text x="0" y="@(Line(i) + 21)" font-size="13" font-weight="@(i < leadership ? 640 : 400)"
+                  fill="@(i < leadership ? "var(--near)" : "var(--muted)")">@ranks[i].Name</text>
         </g>
     }
+    <line x1="0" y1="@Line(ranks.Length)" x2="236" y2="@Line(ranks.Length)" stroke="var(--line)" />
 
-    @* the leadership threshold sits right below the last leadership row *@
-    @{
-        var thresholdY = 40 + (leadershipRows * 26) - 2;
-    }
-    <line x1="10" y1="@thresholdY" x2="326" y2="@thresholdY"
-          stroke="var(--mud-palette-primary)" stroke-width="2" stroke-dasharray="6 4" />
-    <text x="332" y="@(thresholdY - 4)" font-size="11" fill="var(--mud-palette-primary)">
-        ab hier Führung
-    </text>
-    <text x="332" y="@(thresholdY + 12)" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Anträge, Personal,
-    </text>
-    <text x="332" y="@(thresholdY + 24)" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Entscheidungen
-    </text>
-
-    <text x="332" y="68" font-size="10" fill="var(--mud-palette-text-secondary)">Board liest jede</text>
-    <text x="332" y="80" font-size="10" fill="var(--mud-palette-text-secondary)">Freigabestufe</text>
-
-    <text x="428" y="24" font-size="12" fill="var(--mud-palette-text-secondary)">Zuordnung und Kennzeichen</text>
-
-    @{
-        var flags = new[]
-        {
-            ("Admin", "Alles, überall"),
-            ("Division", "ID oder HRT"),
-            ("Department", "DOA, GIU oder CIU"),
-            ("Administration", "Administration Division"),
-        };
-    }
-    @for (var i = 0; i < flags.Length; i++)
+    @foreach (var (from, to, x, name, hint) in new[]
     {
-        var (name, hint) = flags[i];
-        var y = 40 + (i * 48);
+        (0, board, 250, "Board", "liest jede Akte"),
+        (0, leadership, 340, "Führung", "entscheidet"),
+    })
+    {
         <g>
-            <rect x="428" y="@y" width="196" height="44" rx="5"
-                  fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
-            <text x="444" y="@(y + 19)" font-size="12" fill="var(--mud-palette-text-primary)">@name</text>
-            <text x="444" y="@(y + 34)" font-size="10" fill="var(--mud-palette-text-secondary)">@hint</text>
+            <line x1="@x" y1="@(Line(from) + 4)" x2="@x" y2="@(Line(to) - 4)" stroke="var(--near)" stroke-width="2" />
+            <text x="@(x + 8)" y="@(((Line(from) + Line(to)) / 2) + 1)" font-size="13" font-weight="640" fill="var(--near)">@name</text>
+            <text x="@(x + 8)" y="@(((Line(from) + Line(to)) / 2) + 17)" font-size="11" fill="var(--muted)">@hint</text>
         </g>
     }
+    <line x1="250" y1="@(Line(leadership) + 4)" x2="250" y2="@(Line(departments) - 4)" stroke="var(--far)" stroke-width="2" />
+    <text x="258" y="@(((Line(leadership) + Line(departments)) / 2) + 1)" font-size="13" font-weight="640" fill="var(--near)">Department</text>
+    <text x="258" y="@(((Line(leadership) + Line(departments)) / 2) + 17)" font-size="11" fill="var(--muted)">genau eines</text>
 
-    <rect x="428" y="234" width="196" height="66" rx="5"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" stroke-dasharray="4 3" />
-    <text x="444" y="252" font-size="11" fill="var(--mud-palette-text-primary)">Nicht frei wählbar</text>
-    <text x="444" y="267" font-size="10" fill="var(--mud-palette-text-secondary)">Ab Special Agent: HRT, Department</text>
-    <text x="444" y="280" font-size="10" fill="var(--mud-palette-text-secondary)">Ab Trainee: Administration</text>
-    <text x="444" y="293" font-size="10" fill="var(--mud-palette-text-secondary)">Ein Trainee ist immer in der ID.</text>
-
-    <rect x="16" y="306" width="608" height="58" rx="5"
-          fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" />
-    <text x="32" y="328" font-size="11" fill="var(--mud-palette-text-primary)">Zwei Sonderfälle</text>
-    <text x="32" y="345" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Aufsicht: liest alles, speichert nichts, sieht nie Klarnamen.
-    </text>
-    <text x="32" y="359" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Partnerbehörde (LSPD, DoJ, LSMD, Parlament): sieht nur freigegebene Akten.
-    </text>
+    <text x="440" y="16" font-size="12" fill="var(--muted)">Was dazukommt</text>
+    @for (var i = 0; i < Beside.Length; i++)
+    {
+        var (name, hint) = Beside[i];
+        <g>
+            <line x1="440" y1="@(28 + (i * 52))" x2="640" y2="@(28 + (i * 52))" stroke="var(--line)" />
+            <text x="440" y="@(28 + (i * 52) + 22)" font-size="14" font-weight="640" fill="var(--near)">@name</text>
+            <text x="440" y="@(28 + (i * 52) + 40)" font-size="12" fill="var(--muted)">@hint</text>
+        </g>
+    }
+    <line x1="440" y1="@(28 + (Beside.Length * 52))" x2="640" y2="@(28 + (Beside.Length * 52))" stroke="var(--line)" />
 </svg>
+
+@code {
+    private static readonly (string Name, string Hint)[] Beside =
+    [
+        ("Division", "ID oder HRT"),
+        ("Department", "DOA, GIU oder CIU"),
+        ("Administration Division", "in jedem Dienstgrad möglich"),
+        ("Teamleitung", "liest alles, ändert nichts"),
+        ("Admin", "darf alles"),
+    ];
+
+    private static int Line(int row) => 28 + (row * 33);
+}

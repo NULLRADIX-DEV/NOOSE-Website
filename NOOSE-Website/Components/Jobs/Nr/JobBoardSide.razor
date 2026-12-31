@@ -1,0 +1,64 @@
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public bool OnlyMine { get; set; }
+
+    [Parameter] public EventCallback<bool> OnlyMineChanged { get; set; }
+
+    /// <summary>Null shows every priority.</summary>
+    [Parameter] public JobPriority? Priority { get; set; }
+
+    [Parameter] public EventCallback<JobPriority?> PriorityChanged { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private (bool, JobPriority?)? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws layout
+        if (_shown == (OnlyMine, Priority))
+        {
+            return;
+        }
+        _shown = (OnlyMine, Priority);
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="wahl">
+            <h2>Zeigen</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@Pressed(!OnlyMine)" @onclick="() => OnlyMineChanged.InvokeAsync(false)"><span>Alle Aufgaben</span></button></li>
+                <li><button type="button" aria-pressed="@Pressed(OnlyMine)" @onclick="() => OnlyMineChanged.InvokeAsync(true)"><span>Nur meine</span></button></li>
+            </ul>
+        </section>
+        <section class="wahl">
+            <h2>Priorität</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@Pressed(Priority is null)" @onclick="() => PriorityChanged.InvokeAsync(null)"><span>Jede</span></button></li>
+                @foreach (var level in JobPriorityDisplay.All.Reverse())
+                {
+                    <li>
+                        <button type="button" aria-pressed="@Pressed(Priority == level)" @onclick="() => PriorityChanged.InvokeAsync(level)">
+                            <span>@JobPriorityDisplay.Name(level)</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _side?.Dispose();
+}

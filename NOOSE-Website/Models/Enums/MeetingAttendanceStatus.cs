@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Attendance state of one agent at one meeting.</summary>
@@ -15,7 +13,7 @@ public enum MeetingAttendanceStatus
     Missing = 3,
 }
 
-/// <summary>Display labels and icons.</summary>
+/// <summary>Display labels.</summary>
 public static class MeetingAttendanceStatusDisplay
 {
     public static string Name(MeetingAttendanceStatus status) => status switch
@@ -25,25 +23,6 @@ public static class MeetingAttendanceStatusDisplay
         MeetingAttendanceStatus.SignedOff => "Abgemeldet",
         MeetingAttendanceStatus.Missing => "Fehlend",
         _ => "—",
-    };
-
-    public static string Icon(MeetingAttendanceStatus status) => status switch
-    {
-        MeetingAttendanceStatus.Open => Icons.Material.Filled.HelpOutline,
-        MeetingAttendanceStatus.Present => Icons.Material.Filled.CheckCircle,
-        MeetingAttendanceStatus.SignedOff => Icons.Material.Filled.EventBusy,
-        MeetingAttendanceStatus.Missing => Icons.Material.Filled.Cancel,
-        _ => Icons.Material.Filled.HelpOutline,
-    };
-
-    /// <summary>Palette colour; missing is the only state that reads as a problem.</summary>
-    public static Color Colour(MeetingAttendanceStatus status) => status switch
-    {
-        MeetingAttendanceStatus.Open => Color.Default,
-        MeetingAttendanceStatus.Present => Color.Success,
-        MeetingAttendanceStatus.SignedOff => Color.Info,
-        MeetingAttendanceStatus.Missing => Color.Error,
-        _ => Color.Default,
     };
 
     public static readonly IReadOnlyList<MeetingAttendanceStatus> All = new[]

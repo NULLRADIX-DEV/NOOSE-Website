@@ -1,0 +1,81 @@
+@using NOOSE_Website.Models.Dashboard
+
+@if (Failed)
+{
+    <p class="lead muted">Der Bestand ließ sich nicht laden.</p>
+}
+else if (Cells is null)
+{
+    <BlankLines Count="3" />
+}
+else if (Cells.Count == 0)
+{
+    <p class="lead muted">Noch liegt keine Akte im Bestand.</p>
+}
+else
+{
+    <p class="lead">Was zu lange niemand anfasst, bröckelt aus dem Bestand. Einmal pflegen bringt die Akte zurück.</p>
+    <EntryList Items="Bands()" />
+}
+
+<h3 class="klein">Am längsten unberührt</h3>
+@if (StaleFailed)
+{
+    <p class="lead muted">Die Liste ließ sich nicht laden.</p>
+}
+else if (Stale is null)
+{
+    <BlankLines Count="6" />
+}
+else
+{
+    <EntryList Items="Oldest(Stale)" From="Ages.Count" Empty="Keine Akte braucht gerade eine Aktualisierung." />
+    if (Stale.Count > Shown)
+    {
+        if (!_all)
+        {
+            <div class="weiter"><button class="leise" type="button" @onclick="() => _all = true">Alle @Stale.Count anzeigen</button></div>
+        }
+        else if (Stale.Count >= Limit)
+        {
+            <p class="muted">Angezeigt werden die @Limit ältesten.</p>
+        }
+    }
+}
+
+@code {
+    private const int Shown = 6;
+
+    // loader's cap
+    private const int Limit = 30;
+
+    /// <summary>Null while the records are counted.</summary>
+    [Parameter] public IReadOnlyList<DashboardCell>? Cells { get; set; }
+
+    [Parameter] public bool Failed { get; set; }
+
+    /// <summary>Null while loading.</summary>
+    [Parameter] public IReadOnlyList<DashboardStaleRecord>? Stale { get; set; }
+
+    [Parameter] public bool StaleFailed { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardGroup> Ages { get; set; } = [];
+
+    private bool _all;
+
+    private IReadOnlyList<EntryView> Bands()
+        => Ages.Select((age, i) => new EntryView(age.Name,
+            DashboardWording.Number(DashboardScenes.Count(Cells ?? [], "alter", age.Id)), age.Text,
+            Scene: DashboardScenes.Upkeep(i))).ToList();
+
+    private IReadOnlyList<EntryView> Oldest(IReadOnlyList<DashboardStaleRecord> rows)
+    {
+        var today = MeetingTime.Day(DateTime.UtcNow);
+        // lights the stale
+        var scene = DashboardScenes.Upkeep(2);
+        return rows.Take(_all ? Limit : Shown).Select(r => new EntryView(r.Name,
+            $"zuletzt {DashboardWording.ShortDay(MeetingTime.Day(r.ReferenceUtc), today)}",
+            $"{RecordTypeDisplay.Name(r.Type.ToString())}, {r.CaseNumber}, {(r.Level == RecencyLevel.Stale ? "veraltet" : "wird älter")}",
+            Href: r.Href, Scene: scene)).ToList();
+    }
+}

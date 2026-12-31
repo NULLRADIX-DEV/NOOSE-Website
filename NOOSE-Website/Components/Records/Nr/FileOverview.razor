@@ -1,0 +1,26 @@
+@using NOOSE_Website.Models.Records
+
+<RecordOverview Name="@Name" Summary="@View.Summary" Named="View.Agents" Facts="OverviewTopics.Split(View.Facts).Head" Scene="View.Scene"
+                Topics="@(NothingReleased ? [] : FileTopics.For(View, Chapters, Urgent, Loaded))" Loaded="Loaded"
+                NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public FileView View { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<FileChapter> Chapters { get; set; } = [];
+
+    /// <summary>True once everything the overview shows has arrived.</summary>
+    [Parameter] public bool Loaded { get; set; }
+
+    [Parameter] public IReadOnlyList<UrgentView>? Urgent { get; set; }
+
+    /// <summary>True for a partner whose unit sees no section of this record.</summary>
+    [Parameter] public bool NothingReleased { get; set; }
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

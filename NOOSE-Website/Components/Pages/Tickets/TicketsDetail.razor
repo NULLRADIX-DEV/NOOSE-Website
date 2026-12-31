@@ -1,253 +1,187 @@
-﻿@page "/tickets/{Id}"
-@* InternalAgent, not LeadershipPage: an agent attached to one ticket has to reach that one. Which ticket they
-   may see is decided in the service — GetAsync returns null, and the empty state below does not confirm that
-   the ticket exists. *@
+@page "/tickets/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.LeadDesk.Nr
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.LeadDesk
+@using NOOSE_Website.Navigation
+@implements IDisposable
 @inject ITicketService Tickets
 @inject ITicketConversionService Conversion
 @inject TicketBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@implements IDisposable
+@inject IJSRuntime JS
 
-<PageTitle>@(_ticket?.CaseNumber ?? "Bürger-Ticket") · FIB</PageTitle>
+<PageTitle>@(_ticket?.CaseNumber ?? "Ticket") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_ticket is null)
+else if (_ticket is not { } ticket)
 {
-    <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Ticket nicht gefunden"
-                Text="Das Ticket existiert nicht oder wurde gelöscht." />
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Dieses Ticket gibt es nicht, oder es ist nicht für dich bestimmt.</p>
+        <p class="weiter"><a href="@AreaPages.Tickets.Address">Zu den Tickets</a></p>
+    </section>
 }
 else
 {
-    @* participants get no actions *@
-    @if (!_canWrite)
+    <StaffSide Pages="AreaPages.Tickets.Links(string.Empty, _user)" Choices="_parts" />
+    @if (Reminders)
     {
-        <PageHeader Icon="@Icons.Material.Filled.Forum"
-                    Title="@($"Ticket {_ticket.CaseNumber}")"
-                    Subtitle="@($"Eröffnet am {_ticket.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}")"
-                    BackHref="/tickets" />
+        <FollowupPanel Section="_reminders" EntityType="@nameof(Ticket)" EntityId="@ticket.Id" User="_user" />
     }
     else
     {
-        <PageHeader Icon="@Icons.Material.Filled.Forum"
-                    Title="@($"Ticket {_ticket.CaseNumber}")"
-                    Subtitle="@($"Eröffnet am {_ticket.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}")"
-                    BackHref="/tickets" MoreActionsLast="true">
-            <Actions>
-                @if (_canWrite && _ticket.HandlerId is null)
+        <section class="kapitel start seite ticket" id="kapitel-ticket" data-k="0" data-szene="@TicketScene(ticket).ToAttribute()">
+            <h1 class="mittel @(ticket.Subject.Length > 44 ? "lang" : null)">@ticket.Subject</h1>
+            <p class="stand">@CaseNumberText.Of($"{ticket.CaseNumber}, {(TicketWords.Internal(ticket) ? "aus dem Haus" : $"von {ticket.CitizenName}")}")</p>
+            <div class="ticket-lage">
+                <p class="kern" role="status">@TicketWords.Standing(ticket, _waitingSince, DateTime.UtcNow)</p>
+                <FactGrid Facts="TicketWords.Facts(ticket, _people)" />
+                @if (TicketWords.Closure(ticket) is { } closure)
                 {
-                    <MudButton OnClick="AssignAsync" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.AssignmentInd">Übernehmen</MudButton>
+                    <p class="lead">@closure</p>
                 }
-            </Actions>
-            <Drops>
-                @if (_canWrite)
-                {
-                    <ActionDrop Icon="@Icons.Material.Filled.PersonSearch" Label="Zuweisen" OnClick="AssignToAsync" />
-                    <ActionDrop Icon="@Icons.Material.Filled.Category" Label="Kategorie">
-                        <Menu>
-                            @foreach (var option in TicketKategorieDisplay.All)
+                <div class="taten">
+                    @switch (TicketWords.NextStep(ticket, _rights))
+                    {
+                        case TicketStep.Take:
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="AssignAsync">Übernehmen</button>
+                            break;
+                        case TicketStep.Close:
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(TicketStatus.Geschlossen)">Abschließen</button>
+                            break;
+                        case TicketStep.Reopen:
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(TicketStatus.InBearbeitung)">Wieder öffnen</button>
+                            break;
+                    }
+                    <MoreMenu>
+                        @if (_rights.Handle)
+                        {
+                            <button type="button" @onclick="AssignToAsync">Jemandem zuweisen</button>
+                            <button type="button" @onclick="SortAsync">Kategorie und Priorität</button>
+                            @foreach (var target in TicketWords.OtherMoves(ticket, _rights))
                             {
-                                <MudMenuItem OnClick="@(() => SetCategoryAsync(option))"
-                                             Disabled="@(option == _ticket.Category)">
-                                    @TicketKategorieDisplay.Name(option)
-                                </MudMenuItem>
+                                <button type="button" @onclick="() => SetStatusAsync(target)">@TicketWords.Move(target)</button>
                             }
-                        </Menu>
-                    </ActionDrop>
-                    <ActionDrop Icon="@Icons.Material.Filled.LowPriority" Label="Priorität" OnClick="SetPriorityAsync" />
-                    <ActionDrop Icon="@Icons.Material.Filled.Flag" Label="Status setzen">
-                        <Menu>
-                            @foreach (var target in TicketRules.AllowedTargets(_ticket.Status))
+                        }
+                        <button type="button" @onclick="PeopleAsync">Wer liest mit?</button>
+                        @if (_rights.Handle)
+                        {
+                            <button type="button" disabled="@_busy" @onclick="ToCaseAsync">Vorgang anlegen</button>
+                            <hr />
+                            <button type="button" @onclick="DeleteAsync">Löschen</button>
+                        }
+                    </MoreMenu>
+                </div>
+            </div>
+            @if (!TicketWords.Internal(ticket))
+            {
+                <div class="sichten" role="tablist" aria-label="Gespräch">
+                    @foreach (var (key, name, count) in Threads)
+                    {
+                        <button type="button" role="tab" id="@($"faden-{key}")" aria-controls="@($"gespraech-{key}")" aria-selected="@(key == _thread ? "true" : "false")"
+                                @key="key" @onclick="() => TurnAsync(key)">
+                            <span data-name="@name">@name</span>
+                            @if (count > 0)
                             {
-                                <MudMenuItem OnClick="@(() => SetStatusAsync(target))">
-                                    @TicketStatusDisplay.Name(target)
-                                </MudMenuItem>
+                                <b>@count</b>
                             }
-                        </Menu>
-                    </ActionDrop>
-                    <ActionDrop Icon="@Icons.Material.Filled.FolderSpecial" Label="Vorgang anlegen" OnClick="ToCaseAsync"
-                                Disabled="_busy" Color="Color.Secondary" />
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-                }
-            </Drops>
-        </PageHeader>
+                        </button>
+                    }
+                </div>
+                @* keeps half-typed answers *@
+                <div class="faden-buerger" role="tabpanel" id="gespraech-buerger" aria-labelledby="faden-buerger" hidden="@(_thread != Outside)">
+                    <TicketThread TicketId="@ticket.Id" User="_user" Audience="TicketMessageAudience.Buerger" CaseNumber="@ticket.CaseNumber"
+                                  CitizenName="@ticket.CitizenName" CanWrite="@_rights.Handle" Closed="@(!TicketRules.IsOpen(ticket.Status))" Loaded="OnAnswers" />
+                </div>
+            }
+            <div class="faden-intern" role="@(TicketWords.Internal(ticket) ? null : "tabpanel")" id="gespraech-intern" aria-labelledby="@(TicketWords.Internal(ticket) ? null : "faden-intern")"
+                 hidden="@(!TicketWords.Internal(ticket) && _thread != Inside)">
+                <TicketThread TicketId="@ticket.Id" User="_user" Audience="TicketMessageAudience.Intern" CanWrite="@_rights.Note" Loaded="OnNotes" />
+            </div>
+        </section>
     }
-
-    <MudGrid Spacing="4">
-        <MudItem xs="12" md="5">
-            <MudStack Spacing="4">
-                <MudPaper Outlined="true" Class="pa-4">
-                    <MudStack Spacing="3">
-                        <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
-                            <MudChip T="string" Size="Size.Small" Color="@StatusColour(_ticket.Status)">
-                                @TicketStatusDisplay.Name(_ticket.Status)
-                            </MudChip>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                     Color="@(_ticket.Kind == TicketArt.Intern ? Color.Secondary : Color.Default)">
-                                @TicketArtDisplay.Name(_ticket.Kind)
-                            </MudChip>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                     Icon="@Icons.Material.Filled.Category">
-                                @TicketKategorieDisplay.Name(_ticket.Category)
-                            </MudChip>
-                            @if (_ticket.PriorityOverride is { } fixedPriority)
-                            {
-                                @* only the hand-set value lives on the ticket; the automatic order is the desk's *@
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled"
-                                         Icon="@Icons.Material.Filled.LowPriority">
-                                    Priorität @fixedPriority
-                                </MudChip>
-                            }
-                            @if (_ticket.Kind != TicketArt.Intern && _ticket.CitizenIsBlocked)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined"
-                                         Icon="@Icons.Material.Filled.Block">Konto gesperrt</MudChip>
-                            }
-                        </MudStack>
-                        <MudText Typo="Typo.h6">@_ticket.Subject</MudText>
-                        @if (_ticket.Kind == TicketArt.Intern)
-                        {
-                            <MudStack Spacing="1">
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Eröffnet von</MudText>
-                                <MudText Typo="Typo.body2">@(_ticket.OpenedByCodename ?? "—")</MudText>
-                            </MudStack>
-                        }
-                        else
-                        {
-                            <MudStack Spacing="1">
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Bürger</MudText>
-                                <MudText Typo="Typo.body2">@_ticket.CitizenName</MudText>
-                            </MudStack>
-                        }
-                        <MudStack Spacing="1">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Bearbeiter</MudText>
-                            <MudText Typo="Typo.body2">
-                                @(string.IsNullOrWhiteSpace(_ticket.HandlerCodename) ? "—" : _ticket.HandlerCodename)
-                            </MudText>
-                        </MudStack>
-                        <MudStack Spacing="1">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Letzte Aktivität</MudText>
-                            <MudText Typo="Typo.body2">
-                                @_ticket.LastActivityAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                            </MudText>
-                        </MudStack>
-                        @if (_ticket.ClosedAt is not null)
-                        {
-                            <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true">
-                                <MudStack Spacing="1">
-                                    <div>
-                                        Geschlossen am @_ticket.ClosedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                        @(_ticket.ClosedByCodename is null ? string.Empty : $" von {_ticket.ClosedByCodename}")
-                                        — der Bürger kann darauf nicht mehr antworten.
-                                    </div>
-                                    @* internal wording: outward the ticket says "Abgeschlossen" and nothing else *@
-                                    @if (_ticket.ClosingReason is { } why)
-                                    {
-                                        <div>Grund: @TicketAbschlussgrundDisplay.Name(why)</div>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(_ticket.ClosingNote))
-                                    {
-                                        <MudText Typo="Typo.caption">@_ticket.ClosingNote</MudText>
-                                    }
-                                </MudStack>
-                            </MudAlert>
-                        }
-                    </MudStack>
-                </MudPaper>
-
-                <MudPaper Outlined="true" Class="pa-4">
-                    <TicketAgentsPanel TicketId="@_ticket.Id" User="@_user" CanManage="@_canManage"
-                                       Changed="ReloadQuietlyAsync" />
-                </MudPaper>
-
-                @* the one record projection a ticket gets: an agent's own reminder, not an entry on any timeline.
-                   The due notice names the case number and nothing else — RecordsReference keeps the subject out *@
-                <MudPaper Outlined="true" Class="pa-4">
-                    <FollowupPanel EntityType="@nameof(Ticket)" EntityId="@_ticket.Id" User="_user" />
-                </MudPaper>
-            </MudStack>
-        </MudItem>
-        <MudItem xs="12" md="7">
-            <MudStack Spacing="4">
-                @* the internal thread is the wide one on an internal ticket: there is no citizen side *@
-                <TicketMessagePanel TicketId="@_ticket.Id" User="@_user"
-                                    Audience="TicketMessageAudience.Intern" CanWrite="@_canWriteInternal" />
-                @if (_ticket.Kind != TicketArt.Intern)
-                {
-                    @* Closed, not folded into CanWrite: a closed ticket takes no new answer, but its own lines
-                       stay correctable *@
-                    <TicketMessagePanel TicketId="@_ticket.Id" User="@_user"
-                                        Audience="TicketMessageAudience.Buerger"
-                                        CaseNumber="@_ticket.CaseNumber" CitizenName="@_ticket.CitizenName"
-                                        CanWrite="@_canWrite" Closed="@(!TicketRules.IsOpen(_ticket.Status))" />
-                }
-            </MudStack>
-        </MudItem>
-    </MudGrid>
 }
 
 @code {
-    [Parameter]
-    public string Id { get; set; } = string.Empty;
+    private const string Outside = "buerger";
+    private const string Inside = "intern";
+    private const string RemindersTab = "wiedervorlagen";
 
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [Parameter] public string Id { get; set; } = string.Empty;
 
-    private ClaimsPrincipal _user = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private ClaimsPrincipal _user = new();
+    private TicketRights _rights = new(false, false);
     private TicketDetail? _ticket;
+    private IReadOnlyList<NamedAgent> _people = [];
+    private IReadOnlyList<StaffSideChoice> _parts = [];
+    private SectionLink _reminders = default!;
+    private DateTime? _waitingSince;
+    private int _answers;
+    private int _notes;
+    private string _thread = Outside;
     private bool _load = true;
-    /// <summary>Desk rights: status, deletion, the citizen thread, and who is attached.</summary>
-    private bool _canWrite;
-
-    /// <summary>Managing participants is a desk call, never a participant's own.</summary>
-    private bool _canManage;
-
-    /// <summary>Writing an internal note: the desk, and every agent attached to this ticket.</summary>
-    private bool _canWriteInternal;
-
-    private string? _loadedId;
     private bool _busy;
+    private string? _loadedId;
+    private IDisposable? _column;
 
-    protected override void OnInitialized() => Broadcaster.Modified += OnModified;
+    private bool Reminders => string.Equals(Tab, RemindersTab, StringComparison.OrdinalIgnoreCase);
+
+    private IEnumerable<(string Key, string Name, int Count)> Threads => [(Outside, "Mit dem Bürger", _answers), (Inside, "Nur im Haus", _notes)];
+
+    private Scene TicketScene(TicketDetail ticket)
+        => ticket.Status == TicketStatus.Geschlossen ? Scenes.Figure("haken")
+            : _waitingSince is { } since ? LeadScenes.Glass(DateTime.UtcNow - since)
+            : Scenes.Figure(TicketWords.Internal(ticket) ? "schrift" : "umschlag");
+
+    protected override void OnInitialized()
+    {
+        _column = Shell?.UseColumn(ShellPageState.ListView);
+        Broadcaster.Modified += OnModified;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         _user = (await AuthStateTask).User;
-        _canWrite = _user.MayWrite() && _user.IsLeadership();
-        _canManage = _canWrite;
-        // a participant writes notes but sets no status and answers no citizen; the service enforces the same split
-        _canWriteInternal = _user.MayWrite();
+        _rights = TicketRights.Of(_user);
+        _reminders = new SectionLink(RemindersTab, "Reminder", string.Empty, "Woran willst du erinnert werden?", $"/tickets/{Id}?tab={RemindersTab}");
+        _parts = [new StaffSideChoice("Dieses Ticket", [(string.Empty, "Gespräch"), (RemindersTab, "Reminder")], Reminders ? RemindersTab : string.Empty,
+            EventCallback.Factory.Create<string>(this, OpenPart))];
         if (_loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
+        _thread = QueryState.Read(Nav, "faden") is Outside or Inside ? QueryState.Read(Nav, "faden")! : _rights.Handle ? Outside : Inside;
+        (_load, _waitingSince, _answers, _notes) = (true, null, 0, 0);
         await LoadAsync();
         // opening is reading; the mark moves before the desk draws its unread count again
         await Tickets.MarkAgentReadAsync(Id, _user);
     }
 
-    private Task LoadAsync() => LoadAsync(showSpinner: true);
+    private void OpenPart(string part) => Nav.NavigateTo(part.Length == 0 ? $"/tickets/{Id}" : $"/tickets/{Id}?tab={part}");
 
-    /// <summary>Refresh without the spinner; swapping the page for a progress bar tears down both message panels
-    /// and throws away whatever the handler had half-typed in them.</summary>
-    private Task ReloadQuietlyAsync() => LoadAsync(showSpinner: false);
-
-    private async Task LoadAsync(bool showSpinner)
+    /// <summary>Reads the ticket quietly: both threads stay as they are, with whatever is half-typed in them.</summary>
+    private async Task LoadAsync()
     {
-        if (showSpinner)
-        {
-            _load = true;
-        }
         try
         {
-            _ticket = await Tickets.GetAsync(Id, _user);
+            var ticket = await Tickets.GetAsync(Id, _user);
+            _people = ticket is null ? [] : (await Tickets.GetParticipantsAsync(Id, _user)).Select(p => new NamedAgent(p.AgentId, p.Codename)).ToList();
+            _ticket = ticket;
         }
         catch (Exception ex)
         {
@@ -259,18 +193,39 @@ else
         }
     }
 
-    private async Task AssignAsync()
+    private void OnAnswers(IReadOnlyList<TicketMessageRow> lines) => (_answers, _waitingSince) = (lines.Count, TicketWords.WaitingSince(lines));
+
+    private void OnNotes(IReadOnlyList<TicketMessageRow> lines) => _notes = lines.Count;
+
+    private Task TurnAsync(string thread)
     {
+        _thread = thread;
+        return QueryState.WriteAsync(JS, Nav, ("faden", thread));
+    }
+
+    private async Task RunAsync(Func<Task> action, string? done = null)
+    {
+        _busy = true;
         try
         {
-            await Tickets.AssignSelfAsync(Id, _user);
+            await action();
             await LoadAsync();
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+        finally
+        {
+            _busy = false;
+        }
     }
+
+    private Task AssignAsync() => RunAsync(() => Tickets.AssignSelfAsync(Id, _user), "Du kümmerst dich jetzt darum.");
 
     /// <summary>Lifts the concern into a case and links the two; the ticket itself stays where it is.</summary>
     private async Task ToCaseAsync()
@@ -302,92 +257,65 @@ else
     private async Task AssignToAsync()
     {
         string[] exclusion = _ticket?.HandlerId is { Length: > 0 } handler ? [handler] : [];
-        var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(_user), false);
-        if (choice is null)
+        if (await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(_user), false) is { } choice)
         {
-            return;
-        }
-        try
-        {
-            await Tickets.AssignAsync(Id, choice.AgentId, _user);
-            Snackbar.Add("Bearbeiter gesetzt.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Tickets.AssignAsync(Id, choice.AgentId, _user), "Bearbeiter gesetzt.");
         }
     }
 
-    /// <summary>Sets or clears the hand-set order; an empty entry hands the row back to the automatic one.</summary>
-    private async Task SetPriorityAsync()
+    private async Task SortAsync()
     {
-        var entered = await ReasonDialog.ShowAsync(DialogService, "Priorität von Hand setzen",
-            $"Zahl von {TicketPriority.Min} bis {TicketPriority.Max}. Leer lassen setzt die Ausgabe wieder auf die "
-            + "automatische Reihenfolge aus Kategorie, Wartezeit und Vertrauen des Kontos.",
-            "Übernehmen", "Priorität", preset: _ticket?.PriorityOverride?.ToString(), lines: 1);
-        if (entered is null)
+        if (_ticket is not { } ticket)
         {
             return;
         }
-        int? wanted = null;
-        if (!string.IsNullOrWhiteSpace(entered))
+        var saved = await TicketSortSheet.ShowAsync(DialogService, new DialogParameters<TicketSortSheet>
         {
-            if (!int.TryParse(entered.Trim(), out var parsed))
+            { x => x.Category, ticket.Category },
+            { x => x.Priority, ticket.PriorityOverride },
+            { x => x.Write, (category, priority) => SortAsync(ticket, category, priority) },
+        });
+        if (saved)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task<string?> SortAsync(TicketDetail ticket, TicketKategorie category, int? priority)
+    {
+        try
+        {
+            if (category != ticket.Category)
             {
-                Snackbar.Add("Bitte eine Zahl eingeben.", Severity.Error);
-                return;
+                await Tickets.SetCategoryAsync(Id, category, _user);
             }
-            wanted = parsed;
-        }
-        try
-        {
-            await Tickets.SetPriorityAsync(Id, wanted, _user);
-            await LoadAsync();
-            Snackbar.Add(wanted is null ? "Priorität wieder automatisch." : "Priorität gesetzt.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
-
-    private async Task SetCategoryAsync(TicketKategorie category)
-    {
-        try
-        {
-            await Tickets.SetCategoryAsync(Id, category, _user);
-            await LoadAsync();
-            Snackbar.Add($"Kategorie: {TicketKategorieDisplay.Name(category)}", Severity.Success);
+            if (priority != ticket.PriorityOverride)
+            {
+                await Tickets.SetPriorityAsync(Id, priority, _user);
+            }
+            Snackbar.Add("Gespeichert.", Severity.Success);
+            return null;
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            return ex.Message;
         }
     }
 
     private async Task SetStatusAsync(TicketStatus status)
     {
-        TicketCloseDialog.Choice? closure = null;
-        if (status == TicketStatus.Geschlossen)
+        TicketCloseSheet.Closure? closure = null;
+        if (status == TicketStatus.Geschlossen && (closure = await TicketCloseSheet.ShowAsync(DialogService)) is null)
         {
-            // the service refuses a closure without a reason, so the dialog is the only way in
-            closure = await TicketCloseDialog.ShowAsync(DialogService);
-            if (closure is null)
-            {
-                return;
-            }
+            return;
         }
-        try
-        {
-            await Tickets.SetStatusAsync(Id, status, _user, closure?.Reason, closure?.Note);
-            await LoadAsync();
-            Snackbar.Add($"Status: {TicketStatusDisplay.Name(status)}", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+        await RunAsync(() => Tickets.SetStatusAsync(Id, status, _user, closure?.Reason, closure?.Note), $"Status: {TicketStatusDisplay.Name(status)}");
+    }
+
+    private async Task PeopleAsync()
+    {
+        await TicketPeopleSheet.ShowAsync(DialogService, Id, _user, _rights.Handle);
+        await LoadAsync();
     }
 
     private async Task DeleteAsync()
@@ -396,7 +324,7 @@ else
         {
             await Tickets.DeleteAsync(Id, _user);
             Snackbar.Add("Ticket in den Papierkorb verschoben.", Severity.Success);
-            Nav.NavigateTo("/tickets");
+            Nav.NavigateTo(AreaPages.Tickets.Address);
         }
         catch (Exception ex)
         {
@@ -413,20 +341,15 @@ else
         // the mark moves again: a line arriving while the handler has the ticket open has been read
         InvokeAsync(async () =>
         {
-            await ReloadQuietlyAsync();
+            await LoadAsync();
             await Tickets.MarkAgentReadAsync(Id, _user);
             StateHasChanged();
         });
     }
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
-
-    private static Color StatusColour(TicketStatus status) => status switch
+    public void Dispose()
     {
-        TicketStatus.Offen => Color.Info,
-        TicketStatus.InBearbeitung => Color.Primary,
-        TicketStatus.WartetAufBuerger => Color.Warning,
-        TicketStatus.Geschlossen => Color.Default,
-        _ => Color.Default,
-    };
+        Broadcaster.Modified -= OnModified;
+        _column?.Dispose();
+    }
 }

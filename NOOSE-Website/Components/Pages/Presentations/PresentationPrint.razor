@@ -36,7 +36,7 @@ else
         {
             var slide = _view.Slides[i];
             <section class="praesentation-druck">
-                <SlideView Slide="slide" Number="@(i + 1)" Eager="true" />
+                <SlideView Slide="slide" Number="@(i + 1)" Chapter="SlideLook.Chapter(_view.Slides, i)" Paper="true" />
                 @if (_view.MayManage && !string.IsNullOrWhiteSpace(slide.Notes))
                 {
                     <p class="praesentation-druck-notiz"><b>Notizen:</b> @slide.Notes</p>

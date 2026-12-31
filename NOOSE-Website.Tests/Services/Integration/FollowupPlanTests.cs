@@ -769,10 +769,10 @@ public sealed class FollowupPlanTests
 
         Assert.NotNull(Read(ctx, "due").NotifiedAt);
         Assert.Null(Read(ctx, "ahead").NotifiedAt);
-        await notifications.Received(1).NotifyManyAsync(
+        await notifications.Received(1).NotifyReminderAsync(
             Arg.Is<IReadOnlyCollection<string>>(ids => ids.SequenceEqual(new[] { "junior" })),
-            Arg.Is(NotificationType.Followup), Arg.Is<string>(t => t.Contains("Anna Akte")), Arg.Any<string?>(),
-            Arg.Is<string?>(t => t == null), Arg.Any<CancellationToken>());
+            Arg.Is<string>(t => t.Contains("Anna Akte")), Arg.Is<string>(t => !t.Contains("Anna")), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -800,6 +800,6 @@ public sealed class FollowupPlanTests
         var f = Read(ctx, "f");
         Assert.True(f.DueAt > Now);
         Assert.Null(f.NotifiedAt);
-        await notifications.DidNotReceiveWithAnyArgs().NotifyManyAsync(default!, default, default!, default, default, default);
+        await notifications.DidNotReceiveWithAnyArgs().NotifyReminderAsync(default!, default!, default!, default, default);
     }
 }

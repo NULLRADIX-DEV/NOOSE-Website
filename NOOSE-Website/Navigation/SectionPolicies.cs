@@ -18,16 +18,17 @@ public static class SectionPolicies
             ["/verpflegung"] = Sections(Group(Policies.LeadershipPage, "alle", "limits", "statistik", "papierkorb")),
             ["/kasse"] = Sections(Group(Policies.LeadershipPage, "vorlagen", "statistik", "papierkorb")),
             ["/fahndung"] = Sections(Group(Policies.InternalAgent, "oeffentlich", "organisationen", "einsprueche")),
-            ["/personal"] = Sections(Group(Policies.InternalAgent, "bestenliste")),
-            ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "papierkorb")),
+            ["/personal"] = Sections(
+                Group(Policies.InternalAgent, "bestenliste"),
+                Group(Policies.LeadershipPage, "inaktiv"),
+                Group(Policies.PersonnelReadPage, "gekuendigt")),
+            ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "anwesenheit", "papierkorb")),
             ["/tests"] = Sections(Group(Policies.Staffing, "korrektur", "katalog")),
             ["/tickets"] = Sections(
-                Group(Policies.TicketDesk, "offen", "bearbeitung", "wartet", "geschlossen"),
+                Group(Policies.TicketDesk, "antwort", "offen", "bearbeitung", "wartet", "geschlossen"),
                 Group(Policies.InternalAgent, "beteiligt")),
+            ["/admin/agenten"] = Sections(Group(Policies.LeadershipPage, "aktiv", "gesperrt", "teamleitung", "partner", "gekuendigt")),
             ["/dienstverordnung"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
-            ["/entfuehrungen"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
-            ["/asservatenkammer"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
-            ["/anordnungen"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
             ["/statistik"] = Sections(
                 Group(Policies.LeadershipPage, "kasse", "finanzierung", "verpflegung", "dienststelle", "lageberichte"),
                 Group(Policies.Admin, "nutzung", "ladezeiten")),

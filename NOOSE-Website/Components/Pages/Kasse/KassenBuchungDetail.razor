@@ -1,6 +1,9 @@
 @page "/kasse/buchung/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Timeline
 @inject IKassenService Kasse
+@inject ITimelineService TimelineService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -8,116 +11,101 @@
 
 <PageTitle>@(_display?.Buchung.CaseNumber ?? "Buchung") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_display is null)
+else if (_display is not { } row)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Buchung nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diese Buchung gibt es nicht oder nicht mehr.</p>
+        <p class="weiter"><a href="/kasse">Zur Kasse</a></p>
+    </section>
 }
 else
 {
-    var b = _display.Buchung;
-    var amountLabel = b.Kind == KassenBuchungArt.Auszahlung ? "Abgebucht" : b.Kind == KassenBuchungArt.Einzahlung ? "Eingezahlt" : "Korrektur";
-    <RecordHead Kind="Kassenbuchung" Title="@(b.Kind == KassenBuchungArt.Korrektur ? Money.Format(b.Amount) : Money.Signed(_display.Delta))"
-                CaseNumber="@b.CaseNumber" Subline="@KassenKontoDisplay.Name(b.Account)" Stripe="@Stripe(b.Kind)">
-        <Picture>
-            <MudIcon Icon="@KassenBuchungArtDisplay.Icon(b.Kind)" />
-        </Picture>
-        <Markers>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Color="@KassenBuchungArtDisplay.ChipColor(b.Kind)"
-                     Icon="@KassenBuchungArtDisplay.Icon(b.Kind)">@KassenBuchungArtDisplay.Name(b.Kind)</MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Color="@KassenKontoDisplay.Colour(b.Account)"
-                     Icon="@KassenKontoDisplay.Icon(b.Account)">@KassenKontoDisplay.Name(b.Account)</MudChip>
-        </Markers>
-        <Actions>
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" Class="noose-schmal-aus"
-                       Href="@($"/kasse/buchung/{b.Id}/druck")" Target="_blank">Drucken</MudButton>
-            <AuthorizeView Policy="@Policies.Leadership" Context="edit">
-                <MudButton Href="@($"/kasse/buchung/{b.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" Class="noose-schmal-aus"
-                           OnClick="DeleteAsync">Löschen</MudButton>
-            </AuthorizeView>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/kasse/buchung/{b.Id}/druck")" Target="_blank">Drucken</MudMenuItem>
-                <AuthorizeView Policy="@Policies.Leadership" Context="editMenu">
-                    <MudDivider />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
-        </Actions>
-        <Facts>
-            <RecordFact Label="@amountLabel" Icon="@KassenBuchungArtDisplay.Icon(b.Kind)" IconColour="@KassenBuchungArtDisplay.ChipColor(b.Kind)">
-                <b>@(b.Kind == KassenBuchungArt.Korrektur ? Money.Format(b.Amount) : Money.Signed(_display.Delta))</b>
-            </RecordFact>
-            <RecordFact Label="Neuer Stand" Icon="@Icons.Material.Filled.AccountBalanceWallet">
-                <b>@Money.Format(_display.BalanceAfter)</b>
-            </RecordFact>
-            <RecordFact Label="Gebucht von" Icon="@Icons.Material.Filled.Person">
-                <span>@_display.BookedByCodename</span>
-            </RecordFact>
-            <RecordFact Label="Zeitpunkt" Icon="@Icons.Material.Filled.Schedule">
-                <span>@b.Timestamp.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr</span>
-            </RecordFact>
-        </Facts>
-    </RecordHead>
-
-    @if (!string.IsNullOrWhiteSpace(b.Reason) || _display.FinancingRequestId is not null)
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
     {
-        <div class="noose-karte-stapel mb-4">
-            @if (!string.IsNullOrWhiteSpace(b.Reason))
+        <RecordOverview @key="@($"{row.Buchung.Id}:ueberblick")" Name="@BookingRecord.Name(row)" Summary="@BookingRecord.Sentence(row)"
+                        Facts="BookingRecord.Facts(row, DateTime.Now)" Topics="BookingRecord.Topics(row, _timeline, Links)" Scene="BookingRecord.Picture(row)"
+                        Loaded="@(_timeline is not null)" Notices="@Notices" Actions="@Actions" />
+    }
+    else
+    {
+        <div @key="@($"{row.Buchung.Id}:{link.Slug}")">
+            @if (link.Slug == BookingRecord.Comments)
             {
-                <section class="noose-karte">
-                    <RecordTextBlock Label="Grund" Icon="@Icons.Material.Filled.Notes" Text="@b.Reason" />
-                </section>
+                <CommentPanel Section="link" EntityType="@nameof(KassenBuchung)" EntityId="@row.Buchung.Id" User="_user" />
             }
-            @if (_display.FinancingRequestId is { } financingId)
+            else
             {
-                <section class="noose-karte noose-karte-warnung">
-                    <MudStack Spacing="1">
-                        <span class="noose-aktenkopf-label">
-                            <MudIcon Icon="@Icons.Material.Filled.RequestQuote" Size="Size.Small" />
-                            Finanzierungsantrag
-                        </span>
-                        <MudLink Href="@($"/finanzierungen/{financingId}")" Typo="Typo.body1">
-                            @(_display.FinancingCaseNumber ?? "Antrag öffnen")
-                        </MudLink>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Diese Auszahlung hat der Antrag gebucht. Rückgängig bitte dort über „Auszahlung stornieren“,
-                            sonst laufen Antrag und Kassenstand auseinander.
-                        </MudText>
-                    </MudStack>
-                </section>
+                <TimelinePanel Section="link" EntityType="@nameof(KassenBuchung)" EntityId="@row.Buchung.Id" User="_user" />
             }
         </div>
     }
-
-    <RecordSectionRail>
-        <RecordSection Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(KassenBuchung)" EntityId="@b.Id" User="_user" />
-        </RecordSection>
-        <RecordSection Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(KassenBuchung)" EntityId="@b.Id" User="_user" @key="_historyKey" />
-        </RecordSection>
-    </RecordSectionRail>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
     private KassenBuchungDisplay? _display;
+    private IReadOnlyList<TimelineEntry>? _timeline;
     private ClaimsPrincipal _user = default!;
-    private Guid _historyKey = Guid.NewGuid();
+    private bool _mayManage;
     private string? _loadedId;
     private RecordPhases _phases = default!;
 
+    private IReadOnlyList<SectionLink> Links => _display is { } row ? BookingRecord.Sections(row.Buchung) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? BookingRecord.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Buchung", string.Empty, string.Empty, "/kasse");
+
+    private RenderFragment Notices => __builder =>
+    {
+        if (_display?.FinancingRequestId is { } request)
+        {
+            <p class="lead">Diese Auszahlung hat ein <a href="@($"/finanzierungen/{request}")">Antrag</a> gebucht. Storniert wird sie dort, sonst passen Antrag und Kasse nicht mehr zusammen.</p>
+        }
+    };
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_display is not { Buchung: var booking })
+        {
+            return;
+        }
+        @if (_mayManage)
+        {
+            <a class="knopf" href="@($"{CashWords.Address(booking.Id)}/bearbeiten")">Bearbeiten</a>
+        }
+        <MoreMenu>
+            <a href="@($"{CashWords.Address(booking.Id)}/druck")" target="_blank">Druckansicht</a>
+            @if (_mayManage)
+            {
+                <hr />
+                <button type="button" @onclick="DeleteAsync">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
-    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _mayManage = _user.IsLeadership() && _user.MayWrite();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -129,11 +117,13 @@ else
         _loadedId = Id;
         _load = true;
         _display = null;
+        _timeline = null;
+        var id = Id;
         var run = _phases.Begin();
         KassenBuchungDisplay? display;
         try
         {
-            display = await Kasse.GetDisplayAsync(Id, run);
+            display = await Kasse.GetDisplayAsync(id, run);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -145,20 +135,24 @@ else
         }
         _display = display;
         _load = false;
+        if (display is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        var timeline = await TimelineService.GetNewestAsync(nameof(KassenBuchung), id, _user, OverviewTopics.RowLimit);
+        // another booking meanwhile
+        if (!run.IsCancellationRequested)
+        {
+            _timeline = timeline;
+        }
     }
 
     public void Dispose() => _phases.Dispose();
 
-    private static string Stripe(KassenBuchungArt kind) => kind switch
-    {
-        KassenBuchungArt.Einzahlung => "noose-karte-erfolg",
-        KassenBuchungArt.Auszahlung => "noose-karte-fehler",
-        _ => "noose-karte-warnung",
-    };
-
     private async Task DeleteAsync()
     {
-        if (_display is null)
+        if (_display is not { Buchung: var booking })
         {
             return;
         }
@@ -170,9 +164,9 @@ else
         }
         try
         {
-            await Kasse.DeleteAsync(_display.Buchung.Id, _user);
+            await Kasse.DeleteAsync(booking.Id, _user);
             Snackbar.Add("Buchung in den Papierkorb verschoben.", Severity.Success);
-            Nav.NavigateTo("/kasse");
+            Nav.NavigateTo(CashWords.Page(booking.Account));
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

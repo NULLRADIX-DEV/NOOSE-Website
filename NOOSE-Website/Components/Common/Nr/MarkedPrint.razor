@@ -1,0 +1,44 @@
+@using System.Globalization
+
+<figure class="druck-foto">
+    <span class="druck-foto-bild">
+        <img src="@Url" alt="@Name" />
+        @if (Marks is { Marks.Count: > 0 } marks)
+        {
+            var (width, height) = PhotoMarkGeometry.Fit(marks.Ratio, Side);
+            var bed = PhotoMarkGeometry.Outline(marks, width, height, 26);
+            var grain = PhotoMarkGeometry.Path(marks, width, height, 0.42, 3.8, 26);
+            <svg viewBox="@(string.Create(CultureInfo.InvariantCulture, $"0 0 {width:0.##} {height:0.##}"))" preserveAspectRatio="none" aria-hidden="true">
+                <path class="rand" d="@bed" />
+                <path class="licht" d="@grain" />
+            </svg>
+            @foreach (var mark in marks.Marks.Where(m => m.Text is not null))
+            {
+                <span class="druck-foto-text" style="@Place(mark)">@mark.Text</span>
+            }
+        }
+    </span>
+    <figcaption>@Name@(string.IsNullOrWhiteSpace(Note) ? null : $", {Note}")</figcaption>
+</figure>
+
+@code {
+    // near paper size
+    private const double Side = 360;
+
+    [Parameter, EditorRequired] public string Url { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public string? Note { get; set; }
+
+    [Parameter] public PhotoMarkSet? Marks { get; set; }
+
+    private static string Place(PhotoMark mark)
+    {
+        var (x, y, above) = PhotoMarkGeometry.Label(mark);
+        // edge: grow inwards
+        var shift = x < 0.2 ? "0" : x > 0.8 ? "-100%" : "-50%";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"left:{x * 100:0.##}%;top:{y * 100:0.##}%;transform:translate({shift},{(above ? "calc(-100% - 6px)" : "6px")})");
+    }
+}

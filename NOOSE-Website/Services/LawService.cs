@@ -191,25 +191,24 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
     private async Task<List<LawBookSummary>> LoadBooksAsync(PartnerAgency? partnerAgency, string? partnerAgentId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var counts = await Visible(db, partnerAgency, partnerAgentId)
-            .GroupBy(l => l.LawBook)
-            .Select(g => new { Book = g.Key, Count = g.Count() })
+        var paragraphs = await Visible(db, partnerAgency, partnerAgentId)
+            .OrderBy(l => l.SortOrder).ThenBy(l => l.Paragraph).ThenBy(l => l.Title)
+            .Select(l => new ShelfRow(l.LawBook, l.Section, l.Title, l.ModifiedAt ?? l.CreatedAt))
             .ToListAsync(cancellationToken);
         var catalog = await db.LawBooks.AsNoTracking().ToListAsync(cancellationToken);
 
         // case folded like the database collation, so "BtMG" and "BtmG" stay one book
-        var countByBook = counts
-            .GroupBy(c => c.Book, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(c => c.Count), StringComparer.OrdinalIgnoreCase);
+        var byBook = paragraphs
+            .GroupBy(p => p.Book, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
         var books = catalog
-            .Select(b => Summary(b, countByBook.GetValueOrDefault(b.Abbreviation)))
+            .Select(b => Summary(b, byBook.GetValueOrDefault(b.Abbreviation) ?? []))
             .ToList();
-        // a book only named by its paragraphs still gets a card
         var listed = new HashSet<string>(catalog.Select(b => b.Abbreviation), StringComparer.OrdinalIgnoreCase);
-        books.AddRange(countByBook
-            .Where(c => !listed.Contains(c.Key))
-            .Select(c => new LawBookSummary(null, c.Key, c.Key, null, 0, c.Value)));
+        books.AddRange(byBook
+            .Where(b => !listed.Contains(b.Key))
+            .Select(b => Described(new LawBookSummary(null, b.Key, b.Key, null, 0, b.Value.Count), b.Value)));
 
         if (partnerAgency is not null)
         {
@@ -255,9 +254,10 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         {
             return null;
         }
+        var rows = paragraphs.Select(l => new ShelfRow(l.LawBook, l.Section, l.Title, l.ModifiedAt ?? l.CreatedAt)).ToList();
         var summary = book is not null
-            ? Summary(book, paragraphs.Count)
-            : new LawBookSummary(null, paragraphs[0].LawBook, paragraphs[0].LawBook, null, 0, paragraphs.Count);
+            ? Summary(book, rows)
+            : Described(new LawBookSummary(null, paragraphs[0].LawBook, paragraphs[0].LawBook, null, 0, paragraphs.Count), rows);
         return new LawBookContent(summary, paragraphs);
     }
 
@@ -400,8 +400,20 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
     private static IQueryable<Law> Visible(AppDbContext db, PartnerAgency? partnerAgency, string? partnerAgentId)
         => partnerAgency is { } agency ? db.Laws.OnlyPartnerVisible(db, agency, partnerAgentId) : db.Laws.AsQueryable();
 
-    private static LawBookSummary Summary(LawBook book, int count)
-        => new(book.Id, book.Abbreviation, book.Name, book.Description, book.SortOrder, count);
+    /// <summary>What the shelf needs of a paragraph.</summary>
+    private sealed record ShelfRow(string Book, string? Section, string Title, DateTime Changed);
+
+    private const int TitlesShown = 3;
+
+    private static LawBookSummary Summary(LawBook book, IReadOnlyList<ShelfRow> rows)
+        => Described(new(book.Id, book.Abbreviation, book.Name, book.Description, book.SortOrder, rows.Count), rows);
+
+    private static LawBookSummary Described(LawBookSummary book, IReadOnlyList<ShelfRow> rows) => book with
+    {
+        ChangedAt = rows.Count == 0 ? null : rows.Max(r => r.Changed),
+        Sections = rows.Select(r => NullIfBlank(r.Section)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+        Titles = rows.Select(r => r.Title).Take(TitlesShown).ToList(),
+    };
 
     /// <summary>Catalog spelling of the book, created on first use.</summary>
     private static async Task<string> EnsureBookAsync(AppDbContext db, string abbreviation, CancellationToken cancellationToken)

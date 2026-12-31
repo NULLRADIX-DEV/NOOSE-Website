@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
@@ -45,6 +46,28 @@ public sealed class PersonDocServiceTests
         };
         configure?.Invoke(d);
         return d;
+    }
+
+    [Fact]
+    public async Task APartner_GetsNoPageForAWithheldDok()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1"));
+            db.PersonDocs.Add(Doc("p1", T0, d => d.Id = "free"));
+            db.PersonDocs.Add(Doc("p1", T0, d => d.Id = "held"));
+            db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Person), EntityId = "p1", Agency = PartnerAgency.DoJ });
+            db.PartnerShares.Add(new PartnerShare { EntityType = nameof(PersonDoc), EntityId = "free", Agency = PartnerAgency.DoJ });
+            db.SaveChanges();
+        }
+        var (svc, _, _) = Build(ctx);
+
+        var docs = await svc.GetForPersonAsync("p1",
+            new ViewerScope(MayClassifiedRead: false, MayAllTaskforces: false, MeId: "partner", PartnerAgency: PartnerAgency.DoJ));
+
+        Assert.NotNull(PersonDocPage.Find(docs, "p1", "free"));
+        Assert.Null(PersonDocPage.Find(docs, "p1", "held"));
     }
 
     // ---------- GetForPersonAsync ----------

@@ -1,0 +1,47 @@
+<FormSheet Title="Welche Tickets?" Verb="Zeigen" Save="SaveAsync">
+    <ChoiceChips Label="Von wem" Choices="Kinds" Value="@(TicketRows.Art(_kind) ?? Any)" ValueChanged="key => _kind = TicketRows.Kind(key)" />
+    <label class="zeig" for="tf-kategorie">Kategorie</label>
+    <select class="feld" id="tf-kategorie" value="@(_category?.ToString() ?? string.Empty)" @onchange="e => PickCategory(e.Value as string)">
+        <option value="">Alle</option>
+        @foreach (var category in TicketKategorieDisplay.All)
+        {
+            <option value="@category.ToString()">@TicketKategorieDisplay.Name(category)</option>
+        }
+    </select>
+    <SwitchRow Label="Nur meine" Hint="Tickets, die du bearbeitest." @bind-Value="_mine" />
+</FormSheet>
+
+@code {
+    private const string Any = "alle";
+
+    [Parameter] public TicketFilter Current { get; set; } = new();
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<TicketFilter> Given { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds = [(Any, "Alle"), ("extern", "Bürger"), ("intern", "Aus dem Haus")];
+
+    private TicketArt? _kind;
+    private TicketKategorie? _category;
+    private bool _mine;
+
+    protected override void OnInitialized() => (_kind, _category, _mine) = (Current.Kind, Current.Category, Current.Mine);
+
+    private void PickCategory(string? value) => _category = Enum.TryParse<TicketKategorie>(value, out var category) ? category : null;
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new TicketFilter(_kind, _category, _mine));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<TicketFilter?> ShowAsync(IDialogService dialog, TicketFilter current)
+    {
+        TicketFilter? picked = null;
+        Action<TicketFilter> take = given => picked = given;
+        var parameters = new DialogParameters<TicketFilterSheet> { { x => x.Current, current }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<TicketFilterSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

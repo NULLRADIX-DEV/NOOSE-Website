@@ -13,7 +13,7 @@ public sealed class TabLinkScanTests
 {
     // longest route first
     private static readonly Regex Link = new(
-        @"(?<![\w/.\-])(" + string.Join("|", MergedPageSections.ByRoute.Keys
+        @"(?<![\w/.\-])(" + string.Join("|", MergedPageSections.Known.Keys
             .OrderByDescending(r => r.Length).Select(Regex.Escape)) + @")\?tab=([a-z0-9-]+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -52,7 +52,7 @@ public sealed class TabLinkScanTests
 
     private static List<string> StaleLinks(string text)
         => Link.Matches(text)
-            .Where(m => !MergedPageSections.ByRoute[m.Groups[1].Value].Contains(m.Groups[2].Value))
+            .Where(m => !MergedPageSections.Known[m.Groups[1].Value].Contains(m.Groups[2].Value))
             .Select(m => m.Value)
             .ToList();
 }

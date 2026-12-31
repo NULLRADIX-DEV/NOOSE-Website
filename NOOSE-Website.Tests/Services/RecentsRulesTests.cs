@@ -10,6 +10,7 @@ public class RecentsRulesTests
     [InlineData("personen/abc/druck")]
     [InlineData("personen/abc/papierkorb")]
     [InlineData("personen/neu")]
+    [InlineData("personen/zusammenfuehren")]
     [InlineData("suche")]
     [InlineData("admin/x")]
     [InlineData("")]

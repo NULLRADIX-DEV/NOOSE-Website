@@ -61,12 +61,12 @@ public sealed class ApplicationOverviewTests
     {
         var a = Attempt(Now.AddMinutes(-20), completed: Now);
         Assert.Equal(ApplicationTestStage.ToGrade, ApplicationOverview.TestStage(a, Now));
-        Assert.Equal("Abgegeben · zu bewerten", ApplicationOverview.TestLabel(a, Now));
+        Assert.Equal("Abgegeben, zu bewerten", ApplicationOverview.TestLabel(a, Now));
     }
 
     [Fact]
     public void TestLabel_closedByTheClock_saysSo()
-        => Assert.Equal("Zeit abgelaufen · zu bewerten",
+        => Assert.Equal("Zeit abgelaufen, zu bewerten",
             ApplicationOverview.TestLabel(Attempt(Now.AddMinutes(-40), completed: Now, timedOut: true), Now));
 
     [Fact]
@@ -74,13 +74,13 @@ public sealed class ApplicationOverviewTests
     {
         var passed = Attempt(completed: Now, graded: Now, points: 17, max: 20, pass: 70);
         var failed = Attempt(completed: Now, graded: Now, points: 9, max: 20, pass: 70);
-        Assert.Equal("Bestanden · 85 %", ApplicationOverview.TestLabel(passed, Now));
-        Assert.Equal("Nicht bestanden · 45 %", ApplicationOverview.TestLabel(failed, Now));
+        Assert.Equal("Bestanden, 85 %", ApplicationOverview.TestLabel(passed, Now));
+        Assert.Equal("Nicht bestanden, 45 %", ApplicationOverview.TestLabel(failed, Now));
     }
 
     [Fact]
     public void TestLabel_gradedWithoutThreshold_hasNoVerdict()
-        => Assert.Equal("Bewertet · 50 %",
+        => Assert.Equal("Bewertet, 50 %",
             ApplicationOverview.TestLabel(Attempt(completed: Now, graded: Now, points: 5, max: 10), Now));
 
     [Theory]

@@ -1,0 +1,16 @@
+@inject IAdministrationService AdministrationService
+
+<WorkspaceList TRow="PromotionOverviewRow" Title="@Link.Question" Placeholder="Codename" Plural="Anträge" Nothing="Gerade ist kein Antrag offen. Beantragt wird in der Personalakte."
+               Blocks="Blocks" Load="@(() => AdministrationService.GetOpenPromotionsAsync(User))" Id="@(p => p.Id)" View="WorkspaceRows.Promotion" Sentence="Sentence" />
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private static string Sentence(IReadOnlyList<PromotionOverviewRow> rows)
+        => rows.Count == 0 ? "Gerade wartet niemand auf eine Beförderung."
+            : $"{WorkspaceWords.Waiting(rows.Count, "ein Antrag", "Anträge")}. Entschieden wird in der Personalakte, von Section Chief, Deputy Section Chief oder Board.";
+}

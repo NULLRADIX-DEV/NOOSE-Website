@@ -12,7 +12,7 @@ public static class CriticalReasonPrompt
     /// <summary>Asks why a record goes to the trash.</summary>
     public static Task<string?> DeleteAsync(IDialogService dialog, string title, string text)
         => ReasonDialog.ShowAsync(dialog, title, text + Trail, confirmText: "Löschen", label: "Grund",
-            mandatoryReason: true, colour: Color.Error, maxLength: CriticalChange.MaxReasonLength);
+            mandatoryReason: true, maxLength: CriticalChange.MaxReasonLength);
 
     /// <summary>Asks why a clearance level is loosened; empty when the change needs no reason.</summary>
     public static async Task<string?> SecrecyAsync(IDialogService dialog, DocumentClassification old,
@@ -25,7 +25,7 @@ public static class CriticalReasonPrompt
         return await ReasonDialog.ShowAsync(dialog, "Freigabestufe lockern?",
             $"Die Stufe ändert sich von „{DocumentClassificationDisplay.Label(old)}“ auf "
             + $"„{DocumentClassificationDisplay.Label(@new)}“; damit kann jemand die Akte lesen, der es bisher nicht durfte." + Trail,
-            confirmText: "Speichern", label: "Grund", mandatoryReason: true, colour: Color.Warning,
+            confirmText: "Speichern", label: "Grund", mandatoryReason: true,
             maxLength: CriticalChange.MaxReasonLength);
     }
 
@@ -35,7 +35,7 @@ public static class CriticalReasonPrompt
             ? string.Empty
             : await ReasonDialog.ShowAsync(dialog, "Verschlusssache aufheben?",
                 "Die Taskforce ist danach für jeden sichtbar, der sie ohne Verschluss sehen darf." + Trail,
-                confirmText: "Speichern", label: "Grund", mandatoryReason: true, colour: Color.Warning,
+                confirmText: "Speichern", label: "Grund", mandatoryReason: true,
                 maxLength: CriticalChange.MaxReasonLength);
 
     /// <summary>Asks why a wanted flag is lifted.</summary>

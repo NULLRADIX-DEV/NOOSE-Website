@@ -39,6 +39,10 @@ public interface IEmergencyAlarmService
     /// <summary>The latest 100 alarms, newest first; empty for partners.</summary>
     Task<List<EmergencyAlarmSummary>> GetListAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Location, reason, expiry and recipients of those listed alarms the caller may read.</summary>
+    Task<IReadOnlyDictionary<string, EmergencyAlarmRowExtras>> GetRowExtrasAsync(IReadOnlyList<string> alarmIds,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     /// <summary>One alarm with its answer list; null when missing or not readable.</summary>
     Task<EmergencyAlarmDetail?> GetDetailAsync(string alarmId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);

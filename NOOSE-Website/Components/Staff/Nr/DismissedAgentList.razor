@@ -1,0 +1,45 @@
+@using NOOSE_Website.Navigation.Shell
+@inject IMentionService Mentions
+
+<RecordListPage TRow="Agent" TFilter="DismissedFilter" TExtras="Agent" Kind="_kind" Title="Wer musste gehen?"
+                Placeholder="Codename oder Dienstnummer" FirstText="Noch wurde niemandem gekündigt." Pages="Pages">
+    <Lead>Die Akten bleiben, der Zugang ist gesperrt.</Lead>
+    <Actions Context="list" />
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Agents { get; set; } = [];
+
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    private MemoryListKind<Agent, DismissedFilter> _kind = default!;
+    private readonly Dictionary<string, string?> _reasons = new(StringComparer.Ordinal);
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<Agent, DismissedFilter>
+    {
+        EntityType = nameof(Agent),
+        Plural = "Gekündigten",
+        NoneFound = "Dazu gibt es niemanden",
+        Nothing = () => Agents.Any(StaffRows.IsDismissed) ? null : ("Noch niemand", "Bisher wurde niemandem gekündigt."),
+        Orders = StaffRows.DismissedOrders,
+        Everything = new(),
+        Presets = [new("alle", "Alle", new())],
+        Pairs = _ => [],
+        Read = _ => new(),
+        Source = (_, search, order, _) => Task.FromResult(StaffRows.OrderedDismissed(
+            Agents.Where(a => StaffRows.IsDismissed(a) && StaffRows.Found(a, search, RealNames)), order)),
+        Prepare = async (page, scope, token) =>
+        {
+            var words = await MentionWords.ReadAsync(Mentions, page.Select(a => a.TerminationReason).ToList(), scope, token);
+            for (var i = 0; i < page.Count; i++)
+            {
+                _reasons[page[i].Id] = words[i];
+            }
+        },
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int> { ["alle"] = Agents.Count(StaffRows.IsDismissed) }),
+        Id = agent => agent.Id,
+        View = (agent, order) => StaffRows.DismissedView(agent, order, RealNames, _reasons.GetValueOrDefault(agent.Id)),
+    };
+}

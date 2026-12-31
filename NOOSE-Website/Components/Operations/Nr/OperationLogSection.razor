@@ -1,0 +1,217 @@
+@implements IDisposable
+@inject IOperationLogService LogService
+@inject IMentionService MentionService
+@inject OperationLogBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Hint"
+             Scene="@(_rows.Count > 0 ? Scenes.Trail(0) : Scenes.Figure("schrift"))">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (_rows.Count == 0)
+    {
+        <p class="lead muted">Noch keine Meldung.</p>
+    }
+    else
+    {
+        <div data-pfad="@_dates">
+            <ul class="eintraege">
+                @for (var i = 0; i < _rows.Count; i++)
+                {
+                    @Row(_rows[i], i)
+                }
+            </ul>
+        </div>
+    }
+    @if (_access.MayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="WriteAsync">@(_access.IsAddendum ? "Nachtrag schreiben" : "Meldung schreiben")</button>
+        </div>
+    }
+    @if (_mayApply && BodyLoaded && _rows.Count > 0)
+    {
+        <p class="weiter"><button class="leise" type="button" disabled="@_applies" @onclick="ApplyAsync">In Ablauf übernehmen</button></p>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string OperationId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Current Ablauf text; decides whether taking over asks replace or append.</summary>
+    [Parameter] public string? Expiry { get; set; }
+
+    /// <summary>Whether Expiry is known yet.</summary>
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    /// <summary>Operation status; the write state is read again when it changes.</summary>
+    [Parameter] public OperationStatus Status { get; set; }
+
+    /// <summary>Raised after the log was taken over into the Ablauf.</summary>
+    [Parameter] public EventCallback Applied { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _applies;
+    private bool _mayWrite;
+    private bool _mayApply;
+    private List<OperationLogLine> _rows = [];
+    private string _dates = "[]";
+    private OperationLogAccess _access = OperationLogAccess.None;
+    private OperationStatus? _accessFor;
+    private OperationLogSheet.Sent? _last;
+
+    private string Hint => Status switch
+    {
+        OperationStatus.Planned => "Das Einsatztagebuch öffnet, sobald die Operation auf „Laufend“ steht.",
+        OperationStatus.Running => "Läuft mit: jede Meldung erscheint sofort bei allen, die die Akte offen haben.",
+        _ => "Die Operation ist beendet. Neue Zeilen werden als Nachtrag gekennzeichnet.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        _mayApply = User.MayWrite() && User.IsInternalAgent();
+        Broadcaster.Modified += OnModified;
+        await LoadAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_accessFor != Status)
+        {
+            _accessFor = Status;
+            _access = await LogService.GetAccessAsync(OperationId, User);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var scope = ViewerScope.From(User);
+        var entries = await LogService.GetEntriesAsync(OperationId, scope);
+        var segments = await MentionService.ResolveManyAsync(entries.Select(e => (string?)e.Text).ToList(), scope);
+        _rows = entries.Select((e, i) => new OperationLogLine(e, segments[i])).Reverse().ToList();
+        _dates = System.Text.Json.JsonSerializer.Serialize(_rows.Select(r => OperationEntries.LogMoment(r.Entry.CreatedAt)));
+        _load = false;
+    }
+
+    private RenderFragment Row(OperationLogLine line, int index) => __builder =>
+    {
+        var entry = line.Entry;
+        var parts = NoteText.Split(line.Segments);
+        var view = new EntryView(string.Empty, OperationEntries.LogMoment(entry.CreatedAt), Scene: Scenes.Trail(index));
+        var mayDelete = _mayWrite && (entry.CreatedById == User.GetAgentId() || User.IsLeadership());
+        <Entry @key="entry.Id" Item="view" Index="index" Still="true" Tools="@(mayDelete ? Menu(entry) : null)">
+            <Body>
+                <span class="t">
+                    @if (parts.Title.Count > 0)
+                    {
+                        <MentionText Segments="parts.Title" />
+                    }
+                    else
+                    {
+                        @OperationLogKindDisplay.Name(entry.Kind)
+                    }
+                </span>
+                <span class="m">@view.Meta</span>
+                <span class="s">@OperationEntries.LogSub(entry)</span>
+            </Body>
+            <Below>
+                @if (parts.Rest.Count > 0)
+                {
+                    <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                }
+            </Below>
+        </Entry>
+    };
+
+    private RenderFragment Menu(OperationLogEntry entry) => __builder =>
+    {
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => DeleteAsync(entry)">Meldung zurückziehen</button>
+        </MoreMenu>
+    };
+
+    private async Task WriteAsync()
+    {
+        _last = await OperationLogSheet.ShowAsync(DialogService, OperationId, _access.IsAddendum, _last) ?? _last;
+    }
+
+    private async Task DeleteAsync(OperationLogEntry entry)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Meldung zurückziehen?",
+                "Die Meldung wird aus dem Einsatztagebuch entfernt.", "Zurückziehen"))
+        {
+            return;
+        }
+        try
+        {
+            await LogService.DeleteAsync(entry.Id, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ApplyAsync()
+    {
+        var append = false;
+        if (string.IsNullOrWhiteSpace(Expiry))
+        {
+            if (!await ConfirmDialog.ShowAsync(DialogService, "In Ablauf übernehmen?",
+                    "Das Einsatztagebuch wird als Text in das Feld „Ablauf“ der Operation geschrieben.", "Übernehmen"))
+            {
+                return;
+            }
+        }
+        else
+        {
+            var choice = await DialogService.ShowMessageBoxAsync("Ablauf ist schon ausgefüllt",
+                "Soll das Einsatztagebuch unten angehängt werden oder den bisherigen Ablauf ersetzen?",
+                yesText: "Anhängen", noText: "Ersetzen", cancelText: "Abbrechen");
+            if (choice is null)
+            {
+                return;
+            }
+            append = choice.Value;
+        }
+
+        _applies = true;
+        try
+        {
+            await LogService.ApplyToExpiryAsync(OperationId, append, User);
+            Snackbar.Add("Einsatztagebuch in den Ablauf übernommen.", Severity.Success);
+            await Applied.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _applies = false;
+    }
+
+    // another circuit wrote
+    private void OnModified(string operationId)
+    {
+        if (operationId != OperationId)
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Broadcaster.Modified -= OnModified;
+}

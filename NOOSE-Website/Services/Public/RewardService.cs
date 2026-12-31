@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Kasse;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 
 namespace NOOSE_Website.Services.Public;
@@ -478,5 +479,5 @@ public class RewardService(
     }
 
     private static string Excerpt(string text)
-        => text.Length <= ExcerptLength ? text : text[..ExcerptLength] + "…";
+        => PageText.Cut(text, ExcerptLength);
 }

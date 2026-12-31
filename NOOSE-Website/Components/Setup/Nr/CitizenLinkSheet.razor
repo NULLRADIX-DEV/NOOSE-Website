@@ -1,0 +1,89 @@
+@inject IBuergerService Citizens
+@inject IPersonService People
+@inject ISnackbar Snackbar
+
+<MudDialog AriaLabelledBy="verbinden-titel">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="verbinden-titel">Wer ist @Citizen.DisplayName?</h2>
+            <p class="muted">Mit der Verknüpfung zeigt die Personenakte die nicht anonymen Hinweise dieses Kontos.</p>
+            @if (_linked is not null)
+            {
+                <p class="kern"><a href="@($"/personen/{_linked.PersonId}")">@_linked.Name</a></p>
+                <p class="muted">@_linked.CaseNumber@(_linked.ThreatScore is { } score ? $", Score {score}" : "")</p>
+                <div class="taten"><button type="button" class="leise" disabled="@_busy" @onclick="() => LinkAsync(null)">Verknüpfung entfernen</button></div>
+            }
+            else if (_hasLink)
+            {
+                <p class="lead">Es gibt eine Verknüpfung, aber die Personenakte ist für dich nicht sichtbar.</p>
+            }
+            <form class="suche" novalidate @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <label class="visually-hidden" for="bl-suche">Person suchen</label>
+                <input class="feld" id="bl-suche" type="search" autocomplete="off" placeholder="Name oder Aktenzeichen" @bind="_text" @bind:event="oninput" />
+                <button type="submit" class="knopf">Suchen</button>
+            </form>
+            @if (_found is not null)
+            {
+                <SettingsRows TItem="Person" Items="_found" Key="p => p.Id" Drawn="false" Compact="true" Empty="Niemand gefunden." Row="@(p => new EntryView(p.Name, p.CaseNumber))" OnPick="p => LinkAsync(p.Id)" />
+            }
+            <div class="taten"><button type="button" class="leise" @onclick="() => Dialog.Close()">Schließen</button></div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public CitizenRow Citizen { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Called after every change, so the list reads again.</summary>
+    [Parameter, EditorRequired] public Func<Task> Changed { get; set; } = default!;
+
+    private LinkedPersonInfo? _linked;
+    private bool _hasLink;
+    private bool _busy;
+    private string _text = string.Empty;
+    private List<Person>? _found;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _hasLink = Citizen.LinkedPersonId is not null;
+        await GuardAsync(async () => _linked = await Citizens.GetLinkedPersonAsync(Citizen.Id, User));
+    }
+
+    private Task SearchAsync() => GuardAsync(async () =>
+        _found = string.IsNullOrWhiteSpace(_text) ? null : await People.SearchAsync(_text, ViewerScope.From(User)));
+
+    private Task LinkAsync(string? personId) => GuardAsync(async () =>
+    {
+        await Citizens.LinkPersonAsync(Citizen.Id, personId, User);
+        Snackbar.Add(personId is null ? "Verknüpfung entfernt." : "Personenakte verknüpft.", Severity.Success);
+        (_found, _text, _hasLink) = (null, string.Empty, personId is not null);
+        _linked = personId is null ? null : await Citizens.GetLinkedPersonAsync(Citizen.Id, User);
+        await Changed();
+    });
+
+    private async Task GuardAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _busy = false;
+    }
+
+    public static Task ShowAsync(IDialogService dialog, CitizenRow citizen, ClaimsPrincipal user, Func<Task> changed)
+        => dialog.ShowAsync<CitizenLinkSheet>(null, new DialogParameters<CitizenLinkSheet>
+        {
+            { x => x.Citizen, citizen },
+            { x => x.User, user },
+            { x => x.Changed, changed },
+        }, new DialogOptions { NoHeader = true, CloseOnEscapeKey = true });
+}

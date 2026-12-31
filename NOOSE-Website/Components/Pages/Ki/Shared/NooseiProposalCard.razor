@@ -1,53 +1,46 @@
-@* one proposed write under a NOOSEI answer; the parent executes it with the agent's own rights *@
+@using NOOSE_Website.Models.Analysis
 
-<MudPaper Outlined="true" Class="pa-3 mt-3">
-    <div class="d-flex flex-wrap justify-space-between" style="gap:0 12px;">
-        <MudText Typo="Typo.subtitle2">@Proposal.Title</MudText>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">@StateText</MudText>
-    </div>
-    @foreach (var line in Proposal.Lines)
-    {
-        <div class="d-flex mt-1" style="gap:8px;">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary noose-min-breite-frei" Style="min-width:110px;">@line.Label</MudText>
-            <MudText Typo="Typo.body2"><MentionDisplay Text="@line.Value" /></MudText>
-        </div>
-    }
+<section class="vorhaben" aria-label="@Proposal.Title">
+    <h3>@Proposal.Title</h3>
+    <dl>
+        @foreach (var line in Proposal.Lines)
+        {
+            <div><dt>@line.Label</dt><dd><MentionDisplay Text="@line.Value" /></dd></div>
+        }
+    </dl>
     @if (Proposal.Warning is { Length: > 0 } warning)
     {
-        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@warning</MudAlert>
+        <p class="vorbehalt">@warning</p>
     }
-    @if (Proposal.IsOpen)
+    @if (Proposal.IsOpen && MayDecide)
     {
-        <div class="d-flex align-center mt-2 noose-eintrag" style="gap:8px;">
-            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
-                       Disabled="Busy" OnClick="OnExecute">Ausführen</MudButton>
-            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
-                       Disabled="Busy" OnClick="OnDismiss">Verwerfen</MudButton>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Schreibt mit deinen Rechten.</MudText>
+        <div class="taten">
+            <button type="button" class="knopf" disabled="@Busy" @onclick="OnExecute">Übernehmen</button>
+            <button type="button" class="leise" disabled="@Busy" @onclick="OnDismiss">Verwerfen</button>
+            <span class="muted">Geschrieben wird mit deinen Rechten.</span>
         </div>
     }
-    else if (Proposal.State == NooseiProposalState.Executed && Proposal.ResultHref is { } href)
+    else
     {
-        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="mt-1"
-                   Href="@href">Öffnen</MudButton>
+        <p class="muted">
+            @($"{(Proposal.IsOpen ? "Noch offen" : FibiWords.State(Proposal))} ")
+            @if (Proposal.State == NooseiProposalState.Executed && Scene.LocalAddress(Proposal.ResultHref) is { } href)
+            {
+                <a class="leise" href="@href">Öffnen</a>
+            }
+        </p>
     }
-</MudPaper>
+</section>
 
 @code {
     [Parameter, EditorRequired] public NooseiProposal Proposal { get; set; } = default!;
+
+    /// <summary>False where the click could only be refused.</summary>
+    [Parameter] public bool MayDecide { get; set; } = true;
 
     [Parameter] public bool Busy { get; set; }
 
     [Parameter] public EventCallback OnExecute { get; set; }
 
     [Parameter] public EventCallback OnDismiss { get; set; }
-
-    private string StateText => Proposal.State switch
-    {
-        NooseiProposalState.Executed => $"Ausgeführt {Decided}",
-        NooseiProposalState.Dismissed => $"Verworfen {Decided}",
-        _ => "Vorschlag",
-    };
-
-    private string Decided => Proposal.DecidedAt is { } at ? at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : string.Empty;
 }

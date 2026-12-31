@@ -1,0 +1,32 @@
+@inject IInvestigationService Investigations
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("lupe")"
+             Lead="Du siehst nur Ermittlungen, an denen du beteiligt bist.">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Keine Ermittlung, an der du beteiligt bist." />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string PersonId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _entries = User.IsPartner() ? [] : PersonEntries.Investigations(await Investigations.GetListAsync(User, personId: PersonId));
+        _load = false;
+    }
+}

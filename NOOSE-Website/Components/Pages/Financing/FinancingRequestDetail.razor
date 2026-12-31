@@ -1,7 +1,13 @@
 @page "/finanzierungen/{Id}"
+@using NOOSE_Website.Components.Supply.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Navigation
 @inject IFinancingService Financing
 @inject IFinancingBudgetService Budgets
 @inject IKassenService Kasse
+@inject IMentionService Mentions
+@inject ITimelineService TimelineService
 @inject FinancingBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject NavigationManager Nav
@@ -10,228 +16,154 @@
 
 <PageTitle>@(_request?.CaseNumber ?? "Finanzierungsantrag") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_request is null)
+else if (_request is not { } request)
 {
-    <PageHeader Icon="@Icons.Material.Filled.RequestQuote" Title="Finanzierungsantrag" BackHref="/finanzierungen" />
-    <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Nicht verfügbar"
-                Text="Dieser Antrag existiert nicht oder ist für dich nicht sichtbar." />
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diesen Antrag gibt es nicht, oder er ist nicht für dich bestimmt.</p>
+        <p class="weiter"><a href="@AreaPages.Financing.Address">Zu den Finanzierungen</a></p>
+    </section>
 }
 else
 {
-    @* the decision stays inline *@
-    <PageHeader Icon="@Icons.Material.Filled.RequestQuote"
-                Title="@_request.CaseNumber"
-                Subtitle="@($"{_agentCodename} · {FinancingStatusDisplay.Name(_request.Status)}")"
-                BackHref="/finanzierungen" MoreActionsLast="true">
-        <Actions>
-            @if (_mayDecide && _request.Status is FinancingStatus.Requested or FinancingStatus.Rejected)
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
+    {
+        <div class="satzname">
+            <RecordOverview @key="@($"{request.Id}:ueberblick")" Name="@FinancingRecord.Title(request)" Summary="@FinancingRecord.Sentence(request, Own ? null : _codename, DateTime.UtcNow)" Named="NamedAgent.Of(request.AgentId, _codename)"
+                            Facts="FinancingRecord.Facts(request, _codename, _basis)" Topics="FinancingRecord.Topics(request, _rights, _timeline, Links, PayoutPicture)"
+                            Scene="FinancingRecord.Picture(request)" Loaded="@(_timeline is not null)" Notices="@Notices" Actions="@Actions" />
+        </div>
+    }
+    else
+    {
+        <div @key="@($"{request.Id}:{link.Slug}")">
+            @switch (link.Slug)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check"
-                           Disabled="@(!_decisionReady)" OnClick="ApproveAsync">Annehmen</MudButton>
+                case FinancingRecord.Comments:
+                    <CommentPanel Section="link" EntityType="@nameof(FinancingRequest)" EntityId="@request.Id" User="_user" />
+                    break;
+                case FinancingRecord.History:
+                    <TimelinePanel Section="link" EntityType="@nameof(FinancingRequest)" EntityId="@request.Id" User="_user" />
+                    break;
+                default:
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="FinancingRecord.Picture(request)">
+                        <EntryList Items="FinancingRecord.Details(request)" Empty="Der Antrag ist leer." />
+                        <FactGrid Facts="FinancingRecord.Sums(request)" />
+                        <RequestTexts Purpose="@request.Justification" Overrun="@request.OverrunReason" Decision="@request.DecisionNote"
+                                      OverrunLabel="Warum über dem Budget" User="_user" />
+                    </SectionPage>
+                    break;
             }
-            @if (_mayDecide && _request.Status == FinancingStatus.Approved)
-            {
-                <MudTooltip Text="@PayoutHint" Disabled="@(CanPay || !_decisionReady)">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments"
-                               Disabled="@(!CanPay)" OnClick="PayAsync">Auszahlen</MudButton>
-                </MudTooltip>
-            }
-            @if (_mayDecide && _request.Status == FinancingStatus.Paid)
-            {
-                <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Undo"
-                           OnClick="CancelPaymentAsync">Auszahlung stornieren</MudButton>
-            }
-        </Actions>
-        <Drops>
-            @if (_mayDecide && _request.Status == FinancingStatus.Requested)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Close" Label="Ablehnen" OnClick="RejectAsync" Color="Color.Error" />
-            }
-            @if (_mayDecide && _request.Status == FinancingStatus.Approved)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Undo" Label="Genehmigung zurücknehmen" OnClick="RevokeAsync" />
-            }
-            @if (_mayActAsOwner && _request.Status == FinancingStatus.Requested)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Undo" Label="Zurückziehen" OnClick="WithdrawAsync" />
-            }
-            @if (_mayDelete)
-            {
-                <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Antrag löschen" OnClick="DeleteAsync" Color="Color.Error" />
-            }
-        </Drops>
-    </PageHeader>
-
-    <RecordSectionRail>
-        <RecordSection Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.Article">
-            <MudStack Spacing="3">
-                <MudPaper Class="pa-4" Elevation="1">
-                    <MudSimpleTable Dense="true" Striped="true">
-                        <thead>
-                            <tr>
-                                <th>Position</th>
-                                <th class="noose-mobil-aus" style="text-align:right">Einzelpreis</th>
-                                <th class="noose-mobil-aus" style="text-align:right">Zuschuss</th>
-                                <th style="text-align:right">Beantragt</th>
-                                <th style="text-align:right">Genehmigt</th>
-                                <th style="text-align:right">FIB zahlt</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var line in _request.Lines)
-                            {
-                                <tr>
-                                    <td>
-                                        @line.ItemName
-                                        @if (!string.IsNullOrWhiteSpace(line.Category))
-                                        {
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@line.Category</MudText>
-                                        }
-                                    </td>
-                                    <td class="noose-mobil-aus" style="text-align:right">@Money.Format(line.UnitPrice)</td>
-                                    <td class="noose-mobil-aus" style="text-align:right">@line.SubsidyPercent %</td>
-                                    <td style="text-align:right">@line.Quantity</td>
-                                    <td style="text-align:right">
-                                        @if (line.ApprovedQuantity is { } granted)
-                                        {
-                                            <MudText Typo="Typo.body2" Color="@(granted < line.Quantity ? Color.Warning : Color.Default)">@granted</MudText>
-                                        }
-                                        else
-                                        {
-                                            <span>—</span>
-                                        }
-                                    </td>
-                                    <td style="text-align:right">@Money.Format(FinancingMath.EffectiveSubsidy(line))</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
-
-                    <MudStack Spacing="1" Class="mt-3">
-                        <MudStack Row="true" Justify="Justify.SpaceBetween">
-                            <MudText Typo="Typo.body2">Warenwert</MudText>
-                            <MudText Typo="Typo.body2">@Money.Format(_request.RequestedGross)</MudText>
-                        </MudStack>
-                        <MudStack Row="true" Justify="Justify.SpaceBetween">
-                            <MudText Typo="Typo.body2">Beantragter Zuschuss</MudText>
-                            <MudText Typo="Typo.body2">@Money.Format(_request.RequestedSubsidy)</MudText>
-                        </MudStack>
-                        @if (_request.ApprovedSubsidy is { } approved)
-                        {
-                            <MudDivider Class="my-1" />
-                            <MudStack Row="true" Justify="Justify.SpaceBetween">
-                                <MudText Typo="Typo.subtitle1"><b>Genehmigter Zuschuss</b></MudText>
-                                <MudText Typo="Typo.subtitle1"><b>@Money.Format(approved)</b></MudText>
-                            </MudStack>
-                        }
-                    </MudStack>
-                </MudPaper>
-
-                <MudPaper Class="pa-4" Elevation="1">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary">Begründung</MudText>
-                    <MentionDisplay Text="@_request.Justification" User="_user" />
-                </MudPaper>
-
-                @if (_request.OverrunAmount is { } overrun)
-                {
-                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                        <b>Budget-Überschreitung um @Money.Format(overrun)</b>
-                        @if (!string.IsNullOrWhiteSpace(_request.OverrunReason))
-                        {
-                            <div><MentionDisplay Text="@_request.OverrunReason" /></div>
-                        }
-                    </MudAlert>
-                }
-
-                <MudPaper Class="pa-4" Elevation="1">
-                    <MudStack Spacing="1">
-                        <MudText Typo="Typo.body2">
-                            Gestellt am @_request.CreatedAt.ToLocalTime().ToString("dddd, d. MMMM yyyy 'um' HH:mm")
-                        </MudText>
-                        @if (_request.DecidedAt is { } decidedAt)
-                        {
-                            <MudText Typo="Typo.body2">
-                                Entschieden von @(_request.DeciderName ?? "—") am
-                                @decidedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                            </MudText>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_request.DecisionNote))
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_request.DecisionNote" /></MudText>
-                        }
-                        @if (_request.PaidAt is { } paidAt)
-                        {
-                            <MudText Typo="Typo.body2">
-                                Ausgezahlt von @(_request.PaidByName ?? "—") am
-                                @paidAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                @if (_mayDecide && !string.IsNullOrEmpty(_request.KassenBuchungId))
-                                {
-                                    <MudLink Href="@($"/kasse/buchung/{_request.KassenBuchungId}")" Class="ml-1">zur Kassenbuchung</MudLink>
-                                }
-                            </MudText>
-                        }
-                    </MudStack>
-                </MudPaper>
-            </MudStack>
-        </RecordSection>
-
-        <RecordSection Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(FinancingRequest)" EntityId="@_request.Id" User="_user" />
-        </RecordSection>
-
-        <RecordSection Slug="historie" Label="Historie" Icon="@Icons.Material.Filled.History">
-            <TimelinePanel EntityType="@nameof(FinancingRequest)" EntityId="@_request.Id" User="_user" />
-        </RecordSection>
-    </RecordSectionRail>
+        </div>
+    }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
     private ClaimsPrincipal _user = default!;
     private FinancingRequest? _request;
-    private string _agentCodename = "—";
-    private FinancingBudgetStatus _budget = FinancingBudgetStatus.Empty;
-    private decimal _gruengeld;
-    private bool _mayDecide;
-    private bool _mayWrite;
-    private bool _isOwner;
+    private string _codename = string.Empty;
+    private FinancingRights _rights = new(false, false, false, false);
+    private FinancingBasis? _basis;
+    private IReadOnlyList<IReadOnlyList<MentionSegment>>? _texts;
+    private IReadOnlyList<TimelineEntry>? _timeline;
     private string? _loadedId;
-    // gates approve, pay
-    private bool _decisionReady;
     private RecordPhases _phases = default!;
 
-    /// <summary>The requester's own controls; read-only supervision and partners never get them.</summary>
-    private bool _mayActAsOwner => _isOwner && _mayWrite;
+    private bool Own => _request?.AgentId is { } agent && agent == _user.GetAgentId();
 
-    private bool _mayDelete => _request is not null
-        && _request.Status != FinancingStatus.Paid
-        && (_mayDecide || (_mayActAsOwner && _request.Status == FinancingStatus.Requested));
+    private IReadOnlyList<SectionLink> Links => _request is { } request ? FinancingRecord.Sections(request.Id, _user.MayClassifiedRead()) : [];
 
-    private decimal PayoutAmount => _request?.ApprovedSubsidy ?? 0m;
+    private SectionLink Active => Links.Count > 0
+        ? FinancingRecord.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Antrag", string.Empty, string.Empty, AreaPages.Financing.Address);
 
-    private bool CanPay => _decisionReady && PayoutAmount > 0 && _gruengeld >= PayoutAmount;
+    private RequestStep Step => _request is { } request ? FinancingRecord.NextStep(request, _rights) : RequestStep.None;
 
-    private string PayoutHint => PayoutAmount <= 0
-        ? "Für diesen Antrag ist kein Zuschuss genehmigt."
-        : $"Grüngeld-Bestand {Money.Format(_gruengeld)} — benötigt {Money.Format(PayoutAmount)}, es fehlen {Money.Format(PayoutAmount - _gruengeld)}.";
+    private Scene? PayoutPicture => _request is { } request && Step == RequestStep.Fulfil ? FinancingRecord.PayoutPicture(request, _basis) : null;
+
+    private RenderFragment Notices => __builder =>
+    {
+        if (_request is { } written)
+        {
+            <ReasonText Text="@written.Justification" Segments="_texts?[0]" />
+            <ReasonText Text="@written.OverrunReason" Segments="_texts?[1]" Label="Warum über dem Budget" />
+            <ReasonText Text="@written.DecisionNote" Segments="_texts?[2]" Label="Zur Entscheidung" />
+        }
+        if (_request is { } request && Step == RequestStep.Fulfil && _basis is not null && FinancingRecord.PayoutProblem(request, _basis) is { } problem)
+        {
+            <p class="lead">@problem</p>
+        }
+    };
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_request is not { } request)
+        {
+            return;
+        }
+        @switch (Step)
+        {
+            case RequestStep.Decide:
+                <button class="knopf" type="button" disabled="@(_basis is null)" @onclick="DecideAsync">Entscheiden</button>
+                break;
+            case RequestStep.DecideAgain:
+                <button class="knopf" type="button" disabled="@(_basis is null)" @onclick="DecideAsync">Doch genehmigen</button>
+                break;
+            case RequestStep.Fulfil:
+                <button class="knopf" type="button" disabled="@(FinancingRecord.PayoutProblem(request, _basis) is not null)" @onclick="PayAsync">Auszahlen</button>
+                @if (FinancingRecord.PayoutSentence(request, _basis) is { } cash)
+                {
+                    <p class="vorrat" data-i="cash" data-szene="@PayoutPicture?.ToAttribute()">@cash</p>
+                }
+                break;
+            case RequestStep.AddNote:
+                <button class="knopf" type="button" @onclick="AddNoteAsync">Etwas nachreichen</button>
+                break;
+        }
+        @if (_rights.Write && (_rights.Delete || _rights.OwnOpen || (_rights.Decide && request.Status is FinancingStatus.Approved or FinancingStatus.Paid)))
+        {
+            <MoreMenu>
+                @if (_rights.OwnOpen)
+                {
+                    <button type="button" @onclick="WithdrawAsync">Zurückziehen</button>
+                }
+                @if (_rights.Decide && request.Status == FinancingStatus.Approved)
+                {
+                    <button type="button" @onclick="RevokeAsync">Genehmigung zurücknehmen</button>
+                }
+                @if (_rights.Decide && request.Status == FinancingStatus.Paid)
+                {
+                    <button type="button" @onclick="CancelPaymentAsync">Auszahlung stornieren</button>
+                }
+                @if (_rights.Delete)
+                {
+                    <hr />
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                }
+            </MoreMenu>
+        }
+    };
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        _mayWrite = _user.MayWrite();
-        _mayDecide = _user.IsLeadership() && _mayWrite;
-    }
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
-    // both routes bind the same component type, so loading belongs here with an id guard
+    // routes share instance
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
@@ -245,13 +177,10 @@ else
 
     private async Task ReloadAsync()
     {
-        // record-to-record navigation reuses this component, so blank the view while the new one loads —
-        // otherwise the old request stays on screen while the action buttons already act on the new Id.
+        // never mix requests
         _load = true;
         _request = null;
-        _decisionReady = false;
-        _budget = FinancingBudgetStatus.Empty;
-        _gruengeld = 0m;
+        (_basis, _texts, _timeline) = (null, null, null);
 
         var id = Id;
         var run = _phases.Begin();
@@ -270,27 +199,32 @@ else
         }
         if (loaded is not null)
         {
-            _agentCodename = loaded.Agent?.Codename ?? "(unbekannt)";
-            _isOwner = loaded.AgentId == _user.GetAgentId();
+            _codename = loaded.Agent?.Codename ?? "Unbekannt";
+            _rights = FinancingRights.Of(loaded, _user);
         }
         _request = loaded;
-        _decisionReady = !_mayDecide;
         _load = false;
-        if (loaded is null || !_mayDecide)
+        if (loaded is null)
         {
             return;
         }
         StateHasChanged();
-        await _phases.RunAsync(run, RecordPart.Of(c => DecisionBasisAsync(loaded.AgentId, c), basis =>
+        var parts = new List<RecordPart>
         {
-            _budget = basis.Budget;
-            _gruengeld = basis.Balance;
-            _decisionReady = true;
-        }));
+            RecordPart.Of(c => Mentions.ResolveManyAsync([loaded.Justification, loaded.OverrunReason, loaded.DecisionNote], ViewerScope.From(_user), c),
+                texts => _texts = texts),
+            RecordPart.Of(c => TimelineService.GetNewestAsync(nameof(FinancingRequest), id, _user, OverviewTopics.RowLimit, cancellationToken: c),
+                timeline => _timeline = timeline),
+        };
+        if (_rights.Decide)
+        {
+            parts.Add(RecordPart.Of(c => DecisionBasisAsync(loaded.AgentId, c), basis => _basis = basis));
+        }
+        await _phases.RunAsync(run, [.. parts]);
     }
 
     /// <summary>Requester budget and Grüngeld balance for the decisions.</summary>
-    private async Task<(FinancingBudgetStatus Budget, decimal Balance)> DecisionBasisAsync(string? agentId, CancellationToken cancellationToken)
+    private async Task<FinancingBasis> DecisionBasisAsync(string? agentId, CancellationToken cancellationToken)
     {
         // orphaned: no budget
         var budget = agentId is null
@@ -299,89 +233,120 @@ else
         // whole-ledger fold
         var balance = Kasse.GetBalanceAsync(KassenKonto.Gruengeld, cancellationToken);
         await Task.WhenAll(budget, balance);
-        return (await budget, await balance);
+        return new(await budget, await balance);
     }
 
     public void Dispose() => _phases.Dispose();
 
-    private async Task ApproveAsync()
+    private async Task DecideAsync()
     {
-        if (_request is null || !_decisionReady)
+        if (_request is not { } request || _basis is not { } basis)
         {
             return;
         }
-        var decision = await FinancingDecisionDialog.ShowAsync(DialogService, _request, _budget);
-        if (decision is null)
+        var again = request.Status == FinancingStatus.Rejected;
+        var decided = await DecisionSheet.ShowAsync(DialogService, new DialogParameters<DecisionSheet>
         {
-            return;
+            { x => x.Title, again ? "Doch genehmigen?" : $"Was bekommt {_codename}?" },
+            { x => x.Lines, FinancingRecord.Asked(request) },
+            { x => x.Purpose, request.Justification },
+            { x => x.PurposeSegments, _texts?[0] },
+            { x => x.Judge, quantities => FinancingRecord.Judge(request, basis.Budget, quantities) },
+            { x => x.Decide, draft => SettleAsync(request.Id, draft) },
+            { x => x.MayReject, !again },
+            { x => x.RejectHint, $"{_codename} wird benachrichtigt. Du kannst den Antrag später doch noch genehmigen." },
+        });
+        if (decided)
+        {
+            await ReloadAsync();
         }
-        await RunAsync(() => Financing.DecideAsync(Id, approved: true, decision, _user), "Antrag angenommen.");
     }
 
-    private async Task RejectAsync()
+    private async Task<string?> SettleAsync(string id, DecisionDraft draft)
     {
-        var note = await ReasonDialog.ShowAsync(DialogService, "Antrag ablehnen?",
-            "Der Antragsteller wird benachrichtigt. Die Ablehnung lässt sich später zurücknehmen.",
-            "Ablehnen", "Notiz", mandatoryReason: false, Color.Error);
-        if (note is null)
+        try
+        {
+            await Financing.DecideAsync(id, draft.Approved,
+                new FinancingDecisionInput { ApprovedQuantities = draft.Quantities, Note = draft.Note, OverrunReason = draft.OverrunReason }, _user);
+            Broadcaster.Report();
+            Snackbar.Add(draft.Approved ? "Antrag genehmigt." : "Antrag abgelehnt.", Severity.Success);
+            return null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            return ex.Message;
+        }
+    }
+
+    private async Task AddNoteAsync()
+    {
+        if (_request is not { } request)
         {
             return;
         }
-        await RunAsync(() => Financing.DecideAsync(Id, approved: false,
-            new FinancingDecisionInput { Note = note }, _user), "Antrag abgelehnt.");
+        var parameters = new DialogParameters<NoteSheet>
+        {
+            { x => x.EntityType, nameof(FinancingRequest) }, { x => x.EntityId, request.Id }, { x => x.Title, "Was möchtest du nachreichen?" },
+        };
+        var sheet = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
+        if (await sheet.Result is { Canceled: false })
+        {
+            await ReloadAsync();
+        }
     }
 
     private async Task RevokeAsync()
     {
         var note = await ReasonDialog.ShowAsync(DialogService, "Genehmigung zurücknehmen?",
-            "Der Antrag geht zurück auf „Beantragt“ und gibt das reservierte Budget wieder frei.",
+            "Der Antrag wartet dann wieder auf eine Entscheidung, und das reservierte Budget wird frei.",
             "Zurücknehmen", "Notiz");
-        if (note is null)
+        if (note is not null)
         {
-            return;
+            await RunAsync(() => Financing.RevokeApprovalAsync(Id, reject: false, note, _user), "Genehmigung zurückgenommen.");
         }
-        await RunAsync(() => Financing.RevokeApprovalAsync(Id, reject: false, note, _user),
-            "Genehmigung zurückgenommen.");
     }
 
     private async Task PayAsync()
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Jetzt auszahlen?",
-            $"{Money.Format(PayoutAmount)} werden als Auszahlung aus der Grüngeld-Kasse gebucht.", "Auszahlen");
-        if (!ok)
+        if (_request is not { } request || FinancingRecord.Payout(request, _basis) is not { } cash)
         {
             return;
         }
-        await RunAsync(() => Financing.PayAsync(Id, _user), "Auszahlung gebucht.");
+        if (await FulfilSheet.ShowAsync(DialogService, new DialogParameters<FulfilSheet>
+            {
+                { x => x.Title, "Jetzt auszahlen?" },
+                { x => x.Verb, "Auszahlen" },
+                { x => x.Sentence, $"{Money.Format(request.ApprovedSubsidy ?? 0m)} für {_codename} werden aus dem Grüngeld gebucht." },
+                { x => x.Facts, [new("Jetzt in der Kasse", Money.Format(cash.Now)), new("Danach", Money.Format(cash.After))] },
+                { x => x.Stock, FinancingRecord.PayoutSentence(request, _basis) },
+            }))
+        {
+            await RunAsync(() => Financing.PayAsync(Id, _user), "Auszahlung gebucht.");
+        }
     }
 
     private async Task CancelPaymentAsync()
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Auszahlung stornieren?",
-            "Die Kassenbuchung wird storniert und der Antrag geht zurück auf „Angenommen“.", "Stornieren");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Auszahlung stornieren?",
+                "Die Kassenbuchung wird storniert, und der Antrag gilt wieder als genehmigt.", "Stornieren"))
         {
-            return;
+            await RunAsync(() => Financing.CancelPaymentAsync(Id, _user), "Auszahlung storniert.");
         }
-        await RunAsync(() => Financing.CancelPaymentAsync(Id, _user), "Auszahlung storniert.");
     }
 
     private async Task WithdrawAsync()
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Antrag zurückziehen?",
-            "Der Antrag wird geschlossen und kann danach nicht mehr entschieden werden.", "Zurückziehen");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Antrag zurückziehen?",
+                "Der Antrag wird geschlossen und kann danach nicht mehr entschieden werden.", "Zurückziehen"))
         {
-            return;
+            await RunAsync(() => Financing.WithdrawAsync(Id, _user), "Antrag zurückgezogen.");
         }
-        await RunAsync(() => Financing.WithdrawAsync(Id, _user), "Antrag zurückgezogen.");
     }
 
     private async Task DeleteAsync()
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Antrag löschen?",
-            "Der Antrag landet im Papierkorb und kann von der Führung wiederhergestellt werden.");
-        if (!ok)
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Antrag löschen?",
+                "Der Antrag landet im Papierkorb und kann von der Führung wiederhergestellt werden."))
         {
             return;
         }
@@ -390,7 +355,7 @@ else
             await Financing.DeleteAsync(Id, _user);
             Broadcaster.Report();
             Snackbar.Add("Antrag gelöscht.", Severity.Success);
-            Nav.NavigateTo("/finanzierungen");
+            Nav.NavigateTo(Links[0].Href);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

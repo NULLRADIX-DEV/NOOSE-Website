@@ -11,64 +11,44 @@
              Description="Die Paragrafen, auf die sich das Federal Investigation Bureau stützt und die zur Veröffentlichung freigegeben sind." />
 
 <PublicModuleGate Module="@PublicModules.Law" Title="Recht">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudText Typo="Typo.h4">Gesetzesauszüge</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">
-            Die Paragrafen, auf die sich das Federal Investigation Bureau in seiner Arbeit stützt und die
-            zur Veröffentlichung freigegeben sind. Es handelt sich um einen Auszug, nicht um das vollständige
-            Gesetzbuch.
-        </MudText>
-
-        @if (_books.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Derzeit sind keine Gesetzesauszüge veröffentlicht.
-            </MudAlert>
-        }
-        else
-        {
-            @foreach (var book in _books)
+<SectionPage Key="recht" Name="Recht" Heading="Worauf stützen wir uns?" Scene="@(_books.Count > 0 ? Sheet(_books[0]) : Scenes.Figure("schrift"))"
+             Lead="Ein Auszug der Gesetze, nach denen das FIB arbeitet, nicht das vollständige Gesetzbuch.">
+    @if (_books.Count == 0)
+    {
+        <p class="lead muted">Derzeit sind keine Gesetzesauszüge veröffentlicht.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < _books.Count; i++)
             {
-                <MudDivider />
-                <MudText Typo="Typo.h5">
-                    @book.Name
-                    @if (book.Title is { Length: > 0 } title)
-                    {
-                        <span class="mud-text-secondary"> · @title</span>
-                    }
-                </MudText>
-                <MudStack Spacing="2">
-                    @foreach (var entry in book.Entries)
-                    {
-                        <MudPaper Outlined="true" Class="pa-4">
-                            <MudStack Spacing="1">
-                                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                                        @entry.Paragraph
-                                    </MudChip>
-                                    <MudText Typo="Typo.subtitle1">@entry.Title</MudText>
-                                </MudStack>
-                                @* raw markup, not RichHtml: that component resolves @{Typ:GUID} mentions and would print internal record names outside *@
-                                <div class="dokument-html">@((MarkupString)entry.Text)</div>
+                var book = _books[i];
+                <Fold Title="@book.Name" Sub="@book.Title" Index="i" Scene="@Sheet(book)" Open="@(_books.Count == 1)"
+                      Meta="@(book.Entries.Count == 1 ? "1 Paragraf" : $"{book.Entries.Count} Paragrafen")">
+                    <ul class="eintraege">
+                        @foreach (var entry in book.Entries)
+                        {
+                            <Fold Title="@($"{entry.Paragraph} {entry.Title}".Trim())" Index="-1">
+                                <PublicText Html="@entry.Text" />
                                 @if (entry.Sentence is { Length: > 0 } sentence)
                                 {
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space: pre-wrap;">
-                                        <b>Strafmaß:</b> @sentence
-                                    </MudText>
+                                    <p class="klartext strafe"><b>Strafmaß:</b> @sentence</p>
                                 }
-                            </MudStack>
-                        </MudPaper>
-                    }
-                </MudStack>
+                            </Fold>
+                        }
+                    </ul>
+                </Fold>
             }
-        }
-    </MudStack>
-</MudPaper>
+        </ul>
+    }
+</SectionPage>
 </PublicModuleGate>
 
 @code {
     private IReadOnlyList<PublicLawBook> _books = Array.Empty<PublicLawBook>();
+
+    private static Scene Sheet(PublicLawBook book)
+        => PublicScenes.Page("Gesetz", book.Name, book.Title, string.Join(", ", book.Entries.Take(12).Select(e => $"{e.Paragraph} {e.Title}".Trim())));
 
     protected override async Task OnInitializedAsync()
     {

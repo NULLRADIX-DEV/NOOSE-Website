@@ -348,6 +348,29 @@ public sealed class AbductionServiceTests
     }
 
     [Fact]
+    public async Task AReleaseWithoutATime_MayFallOnTheDayOfTheAbduction()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("victimA"));
+            db.Factions.Add(Seed.Faction("fac"));
+            db.SaveChanges();
+        }
+        var (svc, _, _) = Build(ctx);
+        var midnight = MeetingTime.ToUtc(MeetingTime.Local(T0).Date);
+
+        await svc.CreateAsync(Input("victimA", nameof(Faction), "fac", i => (i.ReleasedAt, i.ReleaseHasTime) = (midnight, false)), Leader());
+
+        using var check = ctx.NewContext();
+        Assert.False(check.AgentAbductions.Single().ReleaseHasTime);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateAsync(
+            Input("victimA", nameof(Faction), "fac", i => (i.ReleasedAt, i.ReleaseHasTime) = (midnight, true)), Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateAsync(
+            Input("victimA", nameof(Faction), "fac", i => (i.ReleasedAt, i.ReleaseHasTime) = (midnight.AddDays(-1), false)), Leader()));
+    }
+
+    [Fact]
     public async Task GetForVictim_And_GetForPerpetrator_Filter()
     {
         using var ctx = new SqliteTestContext();

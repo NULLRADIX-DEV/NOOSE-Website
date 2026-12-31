@@ -1,0 +1,94 @@
+@implements IDisposable
+@using NOOSE_Website.Navigation.Shell
+
+@{
+    var topic = Topics.FirstOrDefault(t => t.Key == _topic) ?? Topics[0];
+    var found = GlassPaging.Found(topic, _search);
+    var pages = GlassPaging.Pages(found.Count);
+    var page = Math.Clamp(_page, 0, pages - 1);
+    var lines = found.Skip(page * GlassPaging.PageSize).Take(GlassPaging.PageSize).ToList();
+}
+
+<section class="kapitel seite auswertung" id="kapitel-glaeser" data-k="0" data-szene="@GlassPaging.Draw(lines).ToAttribute()">
+    <h1 class="anker mittel">@Heading</h1>
+    <p class="kern">@Sentence</p>
+    @if (Topics.Count > 1)
+    {
+        <div class="sichten" role="group" aria-label="Themen">
+            @foreach (var choice in Topics)
+            {
+                <button type="button" aria-pressed="@(choice == topic ? "true" : "false")" @key="choice.Key" @onclick="() => (_topic, _page) = (choice.Key, 0)">
+                    <span data-name="@choice.Name">@choice.Name</span>
+                </button>
+            }
+        </div>
+    }
+    @if (topic.Lines.Count > GlassPaging.PageSize)
+    {
+        <label class="visually-hidden" for="g-suche">Agent suchen</label>
+        <input class="feld" id="g-suche" type="search" autocomplete="off" placeholder="Codename" @bind:get="_search" @bind:set="Search" @bind:event="oninput" />
+    }
+    @if (lines.Count > 0)
+    {
+        <ul class="eintraege knapp zahlen breit" @key="@($"{topic.Key}:{page}")">
+            @for (var i = 0; i < lines.Count; i++)
+            {
+                var (line, index) = (lines[i], i);
+                <Entry @key="line.AgentId" Item="@(new EntryView(line.Name, Href: line.Href, Scene: GlassPaging.Draw(lines, index)))" Index="index"
+                       Preview="line.Preview" Body="@Line(line)" Tools="@(OnAdjust.HasDelegate ? Menu(line) : null)" />
+            }
+        </ul>
+    }
+    else if (topic.Lines.Count > 0)
+    {
+        <p class="lead muted">Niemand heißt so.</p>
+    }
+    <div class="taten">
+        @if (pages > 1)
+        {
+            <div class="blaettern" role="group" aria-label="Zeilen">
+                <button type="button" class="leise" disabled="@(page == 0)" @onclick="() => _page = page - 1">Zurück</button>
+                <button type="button" class="leise" disabled="@(page == pages - 1)" @onclick="() => _page = page + 1">Weitere</button>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Sentence { get; set; } = string.Empty;
+
+    /// <summary>One kind of glass each, never empty.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<GlassTopic> Topics { get; set; } = [];
+
+    /// <summary>Changes one agent's limit; unset for who only reads.</summary>
+    [Parameter] public EventCallback<string> OnAdjust { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private string? _topic;
+    private string? _search;
+    private int _page;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    private void Search(string? value) => (_search, _page) = (value, 0);
+
+    private RenderFragment Menu(GlassLine line) => __builder =>
+    {
+        <MoreMenu Label="@($"Mehr zu {line.Name}")">
+            <button type="button" @onclick="() => OnAdjust.InvokeAsync(line.AgentId)">Anpassen</button>
+        </MoreMenu>
+    };
+
+    private static RenderFragment Line(GlassLine line) => __builder =>
+    {
+        <span class="d @(line.Urgent ? "alarm" : null)">@line.Figure</span>
+        <span class="t">@line.Name</span>
+        <span class="m">@line.End</span>
+    };
+
+    public void Dispose() => _column?.Dispose();
+}

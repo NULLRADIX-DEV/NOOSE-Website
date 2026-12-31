@@ -1,0 +1,11 @@
+@implements IDisposable
+
+@code {
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _wide;
+
+    protected override void OnInitialized() => _wide = Shell?.UseWide();
+
+    public void Dispose() => _wide?.Dispose();
+}

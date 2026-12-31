@@ -50,7 +50,7 @@ public class ServiceReferenceService(IDbContextFactory<AppDbContext> dbFactory) 
         var names = await AdministrationService.NamesAsync(db, rows.Select(r => r.AgentId), cancellationToken);
         return rows
             .Select(r => new ServiceReferenceRow(r.Id, r.AgentId, names.GetValueOrDefault(r.AgentId, "—"), r.Reason, r.Grade,
-                r.IssuedOn, r.IssuedByName))
+                r.IssuedOn, r.IssuedByName, r.CreatedById))
             .ToList();
     }
 

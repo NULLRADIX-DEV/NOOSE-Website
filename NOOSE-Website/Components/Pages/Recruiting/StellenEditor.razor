@@ -1,0 +1,162 @@
+@page "/bewerbungen/stellen/neu"
+@page "/bewerbungen/stellen/{Id}"
+@attribute [Authorize(Policy = Policies.Staffing)]
+@using NOOSE_Website.Models.Recruiting
+@inject IJobPostingService Postings
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>@(Edit ? "Stelle bearbeiten" : "Neue Stelle") · FIB</PageTitle>
+
+<RecordSide Links="Links" />
+
+@if (_load)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else if (Edit && _posting is null)
+{
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Stelle nicht gefunden.</p>
+    </section>
+}
+else
+{
+    <SectionPage Key="stelle" Name="Stelle" Heading="@(Edit ? "Stelle bearbeiten" : "Stelle anlegen")" Scene="JobPostingRows.Course(JobPostingRules.Lines(_input.Steps))"
+                 Lead="@(_posting is null ? "Erst als Entwurf. Ausschreiben kannst du danach." : JobPostingRows.Stand(_posting, DateTime.Now))">
+        <div data-geladen="true">
+            <FieldRow Index="0" Label="Titel" For="s-titel">
+                <input class="feld" id="s-titel" autocomplete="off" maxlength="@JobPostingRules.MaxTitle" disabled="@(!_mayWrite)" @bind="_input.Title" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1" Label="Ein Satz dazu" For="s-kurz">
+                <textarea class="feld" id="s-kurz" rows="2" maxlength="@JobPostingRules.MaxSummary" disabled="@(!_mayWrite)" @bind="_input.Summary" @bind:event="oninput"></textarea>
+            </FieldRow>
+            <FieldRow Index="2">
+                <ChoiceChips Label="Art" Choices="Kinds" Value="@_input.Kind.ToString()" ValueChanged="k => _input.Kind = Enum.Parse<JobPostingKind>(k)" Disabled="!_mayWrite" />
+            </FieldRow>
+            <FieldRow Index="3">
+                <ChoiceChips Label="Für wen?" Multiple="true" Choices="Audiences" Values="Chosen" Toggled="Toggle" Disabled="!_mayWrite" />
+            </FieldRow>
+            <FieldRow Index="4" Label="Frist, leer heißt ohne" For="s-frist">
+                <MudDatePicker InputId="s-frist" @bind-Date="_input.Deadline" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true"
+                               Variant="Variant.Outlined" Disabled="!_mayWrite" />
+            </FieldRow>
+            <div class="paar">
+                @Fact(5, "s-dauer", "Dauer", _input.Duration, v => _input.Duration = v, "Bis zu einem Monat")
+                @Fact(6, "s-geld", "Vergütung", _input.Pay, v => _input.Pay = v, "$3.000 pauschal")
+            </div>
+            <div class="paar">
+                @Fact(7, "s-ort", "Standort", _input.Location, v => _input.Location = v, null)
+                @Fact(8, "s-einheit", "Einheit", _input.Unit, v => _input.Unit = v, "Hostage Rescue Team")
+            </div>
+            <p class="muted">Ab hier steht jeder Punkt in einer eigenen Zeile.</p>
+            @List(9, "s-aufgaben", "Aufgaben", _input.Tasks, v => _input.Tasks = v)
+            @List(10, "s-auswahl", "Auswahlverfahren, die Schritte im Bild", _input.Steps, v => _input.Steps = v)
+            @List(11, "s-angebot", "Was bieten wir?", _input.Offer, v => _input.Offer = v)
+            @List(12, "s-anforderungen", "Anforderungen. Eine Zeile mit „oder“ am Anfang ist eine Alternative zur Zeile davor.", _input.Requirements, v => _input.Requirements = v)
+            <SaveBar Verb="Speichern" Save="() => SaveAsync(false)" Busy="_busy" MaySave="_mayWrite" CancelHref="@JobPostingRows.ListRoute">
+                @if (_mayWrite && _posting?.Status != JobPostingStatus.Published)
+                {
+                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="() => SaveAsync(true)">Speichern und ausschreiben</button>
+                }
+            </SaveBar>
+        </div>
+    </SectionPage>
+}
+
+<UnsavedGuard @ref="_guard" IsDirty="() => _mayWrite && !_load && _input != _saved" />
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly IReadOnlyList<SectionLink> Links =
+        [new SectionLink("zurueck", "Alle Stellen", string.Empty, string.Empty, JobPostingRows.ListRoute)];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        JobPostingRules.Kinds.Select(k => (k.ToString(), JobPostingRules.Name(k))).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Audiences =
+        JobPostingRules.Audiences.Select(a => (a.ToString(), JobPostingRules.Name(a))).ToList();
+
+    private ClaimsPrincipal _user = default!;
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayWrite;
+    private string? _loadedId;
+    private JobPosting? _posting;
+    private JobPostingInput _input = new();
+    private JobPostingInput _saved = new();
+    private UnsavedGuard? _guard;
+
+    private bool Edit => !string.IsNullOrEmpty(Id);
+
+    private IReadOnlyCollection<string> Chosen
+        => JobPostingRules.Audiences.Where(a => _input.Audience.HasFlag(a)).Select(a => a.ToString()).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_load && _loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayStaffingWrite();
+        _posting = Edit ? await Postings.GetAsync(Id!, _user) : null;
+        _input = _posting is null ? new JobPostingInput() : JobPostingRules.Editable(_posting);
+        _saved = _input with { };
+        _guard?.Arm();
+        _load = false;
+    }
+
+    private void Toggle((string Key, bool On) change)
+    {
+        var audience = Enum.Parse<JobAudience>(change.Key);
+        _input.Audience = change.On ? _input.Audience | audience : _input.Audience & ~audience;
+    }
+
+    private RenderFragment Fact(int index, string id, string label, string? value, Action<string?> set, string? example) => __builder =>
+    {
+        <FieldRow Index="index" Label="@label" For="@id">
+            <input class="feld" id="@id" autocomplete="off" maxlength="@JobPostingRules.MaxFact" placeholder="@example" disabled="@(!_mayWrite)"
+                   @bind:get="value" @bind:set="set" @bind:event="oninput" />
+        </FieldRow>
+    };
+
+    private RenderFragment List(int index, string id, string label, string? value, Action<string?> set) => __builder =>
+    {
+        <FieldRow Index="index" Label="@label" For="@id">
+            <textarea class="feld" id="@id" rows="6" disabled="@(!_mayWrite)" @bind:get="value" @bind:set="set" @bind:event="oninput"></textarea>
+        </FieldRow>
+    };
+
+    private async Task SaveAsync(bool publish)
+    {
+        _busy = true;
+        try
+        {
+            var id = await Postings.SaveAsync(Id, _input, _user);
+            _saved = _input with { };
+            if (publish)
+            {
+                await Postings.SetStatusAsync(id, JobPostingStatus.Published, _user);
+            }
+            Snackbar.Add(publish ? "Die Stelle ist ausgeschrieben." : "Stelle gespeichert.", Severity.Success);
+            _guard?.Release();
+            Nav.NavigateTo(JobPostingRows.ListRoute);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

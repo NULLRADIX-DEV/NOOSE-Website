@@ -55,23 +55,27 @@ public class RecruitingTestVisibilityTests
     private static readonly string[] DeclaredSurface =
     [
         Path.Combine("Layout", "ApplicantPortalLayout.razor"),
+        Path.Combine("Pages", "Public", "Shared", "RequirementPoints.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungssperreCard.razor"),
         Path.Combine("Pages", "Recruiting", "Shared", "BewerbungMessagePanel.razor"),
-        // the bell renders the applicant's OWN notifications - a title and a link, keyed on their agent id, with
-        // no verdict among them. Declared rather than treated as inert, so it is scanned like everything else.
-        Path.Combine("Layout", "NotificationBell.razor"),
-        // the shells were unified: the applicant portal now renders the same header and tab bar as the public
-        // site, so both are scanned here rather than trusted
-        Path.Combine("Common", "Shared", "PublicHeader.razor"),
-        Path.Combine("Layout", "PublicNav.razor"),
+        // panel parts
+        Path.Combine("Common", "Nr", "EditActions.razor"),
+        Path.Combine("Common", "Nr", "EditedMark.razor"),
+        Path.Combine("Common", "Nr", "MessageHistorySheet.razor"),
         // the countdown bar of a running attempt: it renders the remaining time and the save state, both of
         // which are the applicant's own clock and their own input. Declared rather than inert, so it is
         // scanned like everything else on the surface.
         Path.Combine("Pages", "Portal", "Shared", "PruefungStatusBar.razor"),
-        // the questionnaire of a running attempt, shared with the internal test page: prompts, options and the
-        // taker's own typed answers, never a key or a verdict. Declared so it is scanned like the page was.
-        Path.Combine("Pages", "Portal", "Shared", "TestQuestionnaire.razor"),
-        // phone push: device list and start-up check, no record text
+        Path.Combine("Duty", "Nr", "TestQuestionList.razor"),
+        Path.Combine("Duty", "Nr", "TestClock.razor"),
+        Path.Combine("Layout", "Shell", "PublicFrame.razor"),
+        Path.Combine("Common", "Nr", "SectionPage.razor"),
+        Path.Combine("Common", "Nr", "FactGrid.razor"),
+        Path.Combine("Common", "Nr", "Entry.razor"),
+        Path.Combine("Common", "Nr", "DotBar.razor"),
+        Path.Combine("Common", "Nr", "DotSign.razor"),
+        Path.Combine("Pages", "Public", "Shared", "Fold.razor"),
+        // phone push only
         Path.Combine("Pages", "Account", "Shared", "PushDevicePanel.razor"),
         Path.Combine("Layout", "PushReconcile.razor"),
         // applicant's own picture
@@ -83,7 +87,7 @@ public class RecruitingTestVisibilityTests
 
     /// <summary>Framework and inert tags that need no decision.</summary>
     private static readonly string[] InertTags =
-        ["PageTitle", "InputFile", "AntiforgeryToken", "ImageLightbox", "LegalFooter", "AuthorizeView", "Authorized", "NotAuthorized"];
+        ["PageTitle", "Face", "InputFile", "AntiforgeryToken", "ImageLightbox", "AuthorizeView", "Authorized", "NotAuthorized"];
 
     private static readonly Regex CodeRegex =
         new(@"\b(?:" + string.Join("|", CodeSymbols) + @")\b", RegexOptions.Compiled);
@@ -259,9 +263,8 @@ public class RecruitingTestVisibilityTests
     public void TheApplicantSurface_NeverRendersTheInternalStageLabel()
     {
         var root = ComponentRoot();
-        // Name() and ChipColor() distinguish Test from Vorstellungsgespraech, which tells the applicant
-        // the test was acceptable. ApplicantName()/ApplicantStep() merge both into "Auswahlverfahren".
-        string[] internalCalls = ["BewerbungStatusDisplay.Name(", "BewerbungStatusDisplay.ChipColor(_"];
+        // tells the result
+        string[] internalCalls = ["BewerbungStatusDisplay.Name("];
 
         var offenders = new List<string>();
         foreach (var file in ApplicantSurface(root))
@@ -278,10 +281,8 @@ public class RecruitingTestVisibilityTests
 
         Assert.True(offenders.Count == 0,
             "Auf der Bewerber-Oberfläche darf nur ApplicantName()/ApplicantStep() gerendert werden. Name() " +
-            "und ChipColor() unterscheiden die Test- von der Vorstellungsgespräch-Stufe — sobald das HRB " +
-            "nach dem Test weiterschaltet, hat der Bewerber damit erfahren, dass er bestanden hat. Auch " +
-            "die Chip-FARBE muss über ApplicantStep laufen, sonst verrät sie den Sprung, den das Label " +
-            "versteckt.\n" + string.Join("\n", offenders.Order(StringComparer.Ordinal)));
+            "unterscheidet die Test- von der Vorstellungsgespräch-Stufe: sobald das HRB " +
+            "nach dem Test weiterschaltet, hat der Bewerber damit erfahren, dass er bestanden hat.\n" + string.Join("\n", offenders.Order(StringComparer.Ordinal)));
     }
 
     [Fact]

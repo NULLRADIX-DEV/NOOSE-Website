@@ -1,0 +1,26 @@
+<FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="() => Run(_reason.Trim())" Dirty="@(_reason.Length > 0)">
+    <label class="zeig" for="grund-feld">Warum?</label>
+    <textarea class="feld" id="grund-feld" rows="2" @bind="_reason" @bind:event="oninput"></textarea>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;
+
+    /// <summary>Acts with the reason; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Run { get; set; } = default!;
+
+    private string _reason = string.Empty;
+
+    public static Task ShowAsync(IDialogService dialog, string title, string? hint, string verb, Func<string, Task<bool>> run)
+        => dialog.ShowAsync<ReasonSheet>(null, new DialogParameters<ReasonSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Hint, hint },
+            { x => x.Verb, verb },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

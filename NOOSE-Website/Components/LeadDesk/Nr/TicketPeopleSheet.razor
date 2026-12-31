@@ -1,0 +1,123 @@
+@inject ITicketService Tickets
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<FormSheet Title="Wer liest mit?" Hint="Die Beteiligten, der Bearbeiter, die Führungsebene und die Administration lesen die Notizen im Haus. Der Bürger sieht davon nichts."
+           Verb="@(CanManage ? "Beteiligen" : "Fertig")" Save="SaveAsync" Dirty="@(_picked.Count > 0)">
+    @if (_people is null)
+    {
+        <BlankLines Count="2" />
+    }
+    else
+    {
+        @if (_people.Count == 0)
+        {
+            <p class="lead muted">Noch ist niemand beteiligt.</p>
+        }
+        else
+        {
+            <ul class="gewaehlt">
+                @foreach (var person in _people)
+                {
+                    <li @key="person.Id">
+                        <span>@(string.IsNullOrWhiteSpace(person.RealName) ? person.Codename : $"{person.Codename}, {person.RealName}")</span>
+                        @if (CanManage)
+                        {
+                            <button type="button" class="leise" aria-label="@($"{person.Codename} entfernen")" @onclick="() => RemoveAsync(person)">Entfernen</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (CanManage)
+        {
+            <TicketAgentsPick @key="_people.Count" Label="Wer kommt dazu?" Id="tb-agent" Picked="_picked" Without="_people.Select(p => p.AgentId).ToList()"
+                              RealNames="RealNameScope.For(User)" Changed="StateHasChanged" />
+        }
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string TicketId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Only the desk attaches and detaches, never a mere participant.</summary>
+    [Parameter] public bool CanManage { get; set; }
+
+    private readonly List<string> _picked = [];
+    private IReadOnlyList<TicketParticipantRow>? _people;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _people = await Tickets.GetParticipantsAsync(TicketId, User);
+        }
+        catch (Exception ex)
+        {
+            _people = [];
+            _problem = ex.Message;
+        }
+    }
+
+    private async Task RemoveAsync(TicketParticipantRow person)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beteiligung aufheben?",
+                $"„{person.Codename}“ liest die internen Notizen dieses Tickets danach nicht mehr.", "Entfernen"))
+        {
+            return;
+        }
+        try
+        {
+            await Tickets.RemoveParticipantAsync(person.Id, User);
+            Snackbar.Add("Beteiligung aufgehoben.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _problem = ex.Message;
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (!CanManage)
+        {
+            return true;
+        }
+        if (_picked.Count == 0)
+        {
+            _problem = "Wähle zuerst, wer dazukommt.";
+            StateHasChanged();
+            return false;
+        }
+        try
+        {
+            var added = await Tickets.AddParticipantsAsync(TicketId, _picked, User);
+            Snackbar.Add(added == 1 ? "Agent beteiligt." : $"{added} Agents beteiligt.", Severity.Success);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _problem = ex.Message;
+            StateHasChanged();
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; the caller reads the ticket again afterwards.</summary>
+    public static async Task ShowAsync(IDialogService dialog, string ticketId, ClaimsPrincipal user, bool canManage)
+    {
+        var parameters = new DialogParameters<TicketPeopleSheet> { { x => x.TicketId, ticketId }, { x => x.User, user }, { x => x.CanManage, canManage } };
+        var reference = await dialog.ShowAsync<TicketPeopleSheet>(null, parameters, FormSheet.Options);
+        await reference.Result;
+    }
+}

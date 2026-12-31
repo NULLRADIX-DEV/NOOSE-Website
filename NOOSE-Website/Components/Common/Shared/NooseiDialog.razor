@@ -2,83 +2,64 @@
 @using NOOSE_Website.Models.Llm
 @inject ITextAssistService TextAssist
 
-<MudDialog>
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="fibi-frage">
     <DialogContent>
-        @if (_step == Step.Auftrag)
-        {
-            <MudTextField @bind-Value="_instruction" Label="Was soll FIBI schreiben?" Lines="4"
-                          Variant="Variant.Outlined" Immediate="true" AutoFocus="true"
-                          HelperText="Beschreibe kurz Inhalt und Zweck. FIBI erfindet keine Namen, Daten oder Aktenzeichen." />
-            @if (Request.HasSelection)
+        <div class="nr">
+            <h2 id="fibi-frage">@Question</h2>
+            @if (_step == Step.Auftrag)
             {
-                <MudSwitch T="bool" @bind-Value="_replaceSelection" Color="Color.Primary" Class="mt-2"
-                           Label="Markierten Text ersetzen" />
+                <p class="muted">Beschreibe kurz Inhalt und Zweck. FIBI erfindet keine Namen, Daten oder Aktenzeichen.</p>
+                <label class="visually-hidden" for="fibi-auftrag">Auftrag</label>
+                <textarea class="feld" id="fibi-auftrag" rows="4" @bind="_instruction" @bind:event="oninput"></textarea>
+                @if (Request.HasSelection)
+                {
+                    <SwitchRow Label="Markierten Text ersetzen" @bind-Value="_replaceSelection" />
+                }
             }
-        }
-        else if (_step == Step.Laeuft)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">FIBI arbeitet …</MudText>
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else if (_step == Step.Fehler)
-        {
-            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@_error</MudAlert>
-        }
-        else if (_result is { } result)
-        {
-            @foreach (var warning in result.Warnings)
+            else if (_step == Step.Laeuft)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">@warning</MudAlert>
+                <p class="lead" role="status" aria-busy="true">FIBI arbeitet<span class="laeuft" aria-hidden="true"><i></i><i></i><i></i></span></p>
             }
-
-            @if (result.Unchanged)
+            else if (_step == Step.Fehler)
             {
-                <MudAlert Severity="Severity.Success" Dense="true" Class="mb-2">
-                    FIBI hat nichts zu korrigieren gefunden.
-                </MudAlert>
+                <p class="lead" role="alert">@_error</p>
             }
-
-            @if (Request.Mode == NooseiMode.Correct && result.DiffHtml is { } diff)
+            else if (_result is { } result)
             {
-                <div class="d-flex align-center mb-2" style="gap:16px;flex-wrap:wrap;">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        <span class="noosei-legende noosei-legende-neu"></span> hinzugefügt
-                        <span class="noosei-legende noosei-legende-weg ml-3"></span> entfernt
-                    </MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @result.ChangedRatio.ToString("P0") des Textes berührt
-                    </MudText>
-                </div>
-                <div class="dokument-html noosei-diff">@((MarkupString)diff)</div>
+                @foreach (var warning in result.Warnings)
+                {
+                    <p role="alert">@warning</p>
+                }
+                @if (result.Unchanged)
+                {
+                    <p role="status">FIBI hat nichts zu korrigieren gefunden.</p>
+                }
+                @if (Request.Mode == NooseiMode.Correct && result.DiffHtml is { } diff)
+                {
+                    <p class="muted small">Hell unterlegt ist neu, durchgestrichen fällt weg. @result.ChangedRatio.ToString("P0") des Textes berührt.</p>
+                    <div class="dokument-html noosei-diff">@((MarkupString)diff)</div>
+                }
+                else
+                {
+                    <div class="dokument-html">@((MarkupString)result.Html)</div>
+                }
+                @* never show money *@
+                <p class="muted small">@($"{result.QuotaTokens:N0} Token verbraucht, {result.Quota.Remaining:N0} bleiben dir.")</p>
             }
-            else
-            {
-                <div class="dokument-html">@((MarkupString)result.Html)</div>
-            }
-
-            @* tokens only: an agent budgets in quota, never in money *@
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3">
-                FIBI · @result.QuotaTokens.ToString("N0") Token
-                · Restkontingent: @result.Quota.Remaining.ToString("N0")
-            </MudText>
-        }
+            <div class="taten">
+                @if (_step == Step.Auftrag)
+                {
+                    <button class="knopf" type="button" disabled="@string.IsNullOrWhiteSpace(_instruction)" @onclick="RunAsync">Schreiben lassen</button>
+                }
+                else if (_step == Step.Vorschau && _result is { } ready)
+                {
+                    <button class="@(Safe(ready) ? "knopf" : "knopf zwei")" type="button" disabled="@ready.Unchanged" @onclick="() => Accept(ready)">@(Request.Mode == NooseiMode.Correct ? "Übernehmen" : "Einfügen")</button>
+                    <button class="leise" type="button" @onclick="RunAsync">Neu versuchen (kostet erneut)</button>
+                }
+                <button class="leise" type="button" @onclick="Cancel">@(_step == Step.Vorschau ? "Verwerfen" : "Abbrechen")</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">@(_step == Step.Vorschau ? "Verwerfen" : "Abbrechen")</MudButton>
-        @if (_step == Step.Auftrag)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RunAsync"
-                       Disabled="@string.IsNullOrWhiteSpace(_instruction)">Schreiben lassen</MudButton>
-        }
-        else if (_step == Step.Vorschau && _result is { } ready)
-        {
-            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="RunAsync">Neu versuchen (kostet erneut)</MudButton>
-            <MudButton Variant="@(Safe(ready) ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
-                       OnClick="() => Accept(ready)" Disabled="ready.Unchanged">
-                @(Request.Mode == NooseiMode.Correct ? "Übernehmen" : "Einfügen")
-            </MudButton>
-        }
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -91,6 +72,14 @@
     /// lose it on every path but "übernehmen" — discard, Escape, a second attempt — and the editor would keep
     /// showing the numbers of an older, accepted turn.</remarks>
     [Parameter] public EventCallback<TextAssistResult> OnGenerated { get; set; }
+
+    private string Question => _step switch
+    {
+        Step.Auftrag => "Was soll FIBI schreiben?",
+        Step.Laeuft => "Einen Moment",
+        Step.Fehler => "Das hat nicht geklappt",
+        _ => Request.Mode == NooseiMode.Correct ? "Passt die Korrektur?" : "Passt der Text?",
+    };
 
     private enum Step { Auftrag, Laeuft, Vorschau, Fehler }
 
@@ -149,18 +138,16 @@
     {
         var options = new DialogOptions
         {
-            MaxWidth = MaxWidth.Large,
-            FullWidth = true,
+            NoHeader = true,
             CloseOnEscapeKey = true,
             BackdropClick = false,
         };
-        var title = request.Mode == NooseiMode.Correct ? "FIBI · Text korrigieren" : "FIBI · Text schreiben lassen";
         var parameters = new DialogParameters<NooseiDialog>
         {
             { x => x.Request, request },
             { x => x.OnGenerated, onGenerated },
         };
-        var reference = await dialogs.ShowAsync<NooseiDialog>(title, parameters, options);
+        var reference = await dialogs.ShowAsync<NooseiDialog>(null, parameters, options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: NooseiChoice choice } ? choice : null;
     }

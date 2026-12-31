@@ -57,7 +57,7 @@ public static class Onboarding
                 "Such dir eine Personen- oder Fraktionsakte und sieh dir ihre Abschnitte an.",
                 "FolderShared", "/personen", done.Contains(StepRecord)),
             new("menue", "Menü angepasst",
-                "Oben im Menü auf den Knopf „Navigation anpassen“ (drei Schieberegler): blende aus, was du nie brauchst, und hefte an, was du täglich öffnest.",
+                "Oben rechts auf deinen Namen, dann „Navigation anpassen“: blende aus, was du nie brauchst, und hefte an, was du täglich öffnest.",
                 "Tune", null, MenuTouched(prefs)),
         ];
     }

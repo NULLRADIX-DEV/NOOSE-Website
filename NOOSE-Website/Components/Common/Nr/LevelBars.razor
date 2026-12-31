@@ -1,0 +1,21 @@
+@if (Level.Of > 0)
+{
+    <span class="punkte" aria-hidden="true">
+        @for (var i = 0; i < Level.Of; i++)
+        {
+            <b class="@(i < Level.Filled ? "an" : null)"></b>
+        }
+    </span>
+}
+@if (Level.Urgent)
+{
+    <span class="alarm">@Level.Word</span>
+}
+else
+{
+    @Level.Word
+}
+
+@code {
+    [Parameter, EditorRequired] public LevelView Level { get; set; } = default!;
+}

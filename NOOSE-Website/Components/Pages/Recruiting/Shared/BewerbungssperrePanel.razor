@@ -2,64 +2,55 @@
 @inject IBewerbungssperreService SperreService
 @inject ISnackbar Snackbar
 
-<section class="@(_info is null ? "noose-karte" : "noose-karte noose-karte-fehler")">
-    <SectionHeader Title="Bewerbungssperre" Icon="@Icons.Material.Filled.Block" IconColour="@(_info is null ? Color.Default : Color.Error)" />
-
-    @if (_load)
+<UnsavedGuard IsDirty="() => !string.IsNullOrWhiteSpace(_reason)" />
+<h3 class="klein">Bewerbungssperre</h3>
+@if (_load)
+{
+    <BlankLines Count="1" />
+}
+else if (_info is null)
+{
+    <p class="lead muted">Keine Sperre aktiv.</p>
+    @if (_canWrite)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <label class="zeig" for="sperre-grund">Grund (optional)</label>
+        <input class="feld" id="sperre-grund" autocomplete="off" @bind:get="_reason" @bind:set="v => _reason = v" @bind:event="oninput" />
+        <div class="taten">
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="Blacklist">Auf Blacklist setzen</button>
+        </div>
     }
-    else if (_info is null)
+}
+else if (_info.IsBlacklist)
+{
+    <p class="lead"><span class="alarm">Auf der Blacklist</span></p>
+    @if (!string.IsNullOrWhiteSpace(_info.Reason))
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">Keine Sperre aktiv.</MudText>
-        @if (_canWrite)
-        {
-            <MudTextField @bind-Value="_reason" Label="Grund (optional)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
-            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" Disabled="_busy"
-                       StartIcon="@Icons.Material.Filled.PersonOff" OnClick="Blacklist">Auf Blacklist setzen</MudButton>
-        }
+        <p class="lead">Grund: @_info.Reason</p>
     }
-    else if (_info.IsBlacklist)
+    @if (_canWrite)
     {
-        <MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.PersonOff" Class="mb-2">Auf der Blacklist</MudChip>
-        @if (!string.IsNullOrWhiteSpace(_info.Reason))
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Grund: @_info.Reason</MudText>
-        }
-        @if (_canWrite)
-        {
-            <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" Disabled="_busy"
-                       StartIcon="@Icons.Material.Filled.Restore" OnClick="Lift">Von Blacklist entfernen</MudButton>
-        }
+        <div class="taten">
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="Lift">Von Blacklist entfernen</button>
+        </div>
     }
-    else
+}
+else
+{
+    <p class="lead"><span class="alarm">Gesperrt</span> befristet bis @(_info.BannedUntil?.ToLocalTime().ToString("dd.MM.yyyy"))</p>
+    @if (!string.IsNullOrWhiteSpace(_info.Reason))
     {
-        <MudText Typo="Typo.body2" Class="mb-1">
-            Befristet gesperrt bis <b>@(_info.BannedUntil?.ToLocalTime().ToString("dd.MM.yyyy"))</b>
-        </MudText>
-        @if (!string.IsNullOrWhiteSpace(_info.Reason))
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Grund: @_info.Reason</MudText>
-        }
-        @if (_canWrite)
-        {
-            <MudStack Spacing="2">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudDatePicker @bind-Date="_newUntil" Label="Sperre bis" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                   Style="min-width:160px;" />
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.Update" OnClick="Shorten">Anpassen</MudButton>
-                </MudStack>
-                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.LockOpen" OnClick="Lift">Sperre aufheben</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.PersonOff" OnClick="Blacklist">Auf Blacklist setzen</MudButton>
-                </MudStack>
-            </MudStack>
-        }
+        <p class="lead">Grund: @_info.Reason</p>
     }
-</section>
+    @if (_canWrite)
+    {
+        <MudDatePicker @bind-Date="_newUntil" Label="Sperre bis" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <div class="taten">
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="Shorten">Anpassen</button>
+            <button class="leise" type="button" disabled="@_busy" @onclick="Lift">Sperre aufheben</button>
+            <button class="leise" type="button" disabled="@_busy" @onclick="Blacklist">Auf Blacklist setzen</button>
+        </div>
+    }
+}
 
 @code {
     [Parameter, EditorRequired] public string ApplicantUserId { get; set; } = default!;
@@ -83,7 +74,6 @@
     /// <summary>Re-read the ban; public because the detail page calls it after every decision.</summary>
     public async Task RefreshAsync()
     {
-        _load = true;
         try
         {
             _info = await SperreService.GetActiveAsync(ApplicantUserId);

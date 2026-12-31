@@ -2174,7 +2174,7 @@ export async function initRichText(element, dotnetRef, initialHtml, minHeight, k
 
     const editor = new window.Quill(element, {
         theme: 'snow',
-        placeholder: 'Dokument verfassen…',
+        placeholder: 'Text verfassen',
         modules: module,
     });
 

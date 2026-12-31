@@ -1,0 +1,226 @@
+@using NOOSE_Website.Navigation.Shell
+@inject IInactivityRadarService RadarService
+@inject IPersonnelFileService PersonnelFileService
+@inject IAgentManagementService AgentService
+@inject IAgentHandoverService HandoverService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@implements IDisposable
+
+<StaffSide Pages="Pages" />
+
+@if (Row is not { } row || Radar is not { } radar)
+{
+    <section class="kapitel start seite" aria-busy="@(Loaded ? null : "true")">
+        @if (Loaded)
+        {
+            <p class="lead" role="alert">Dieser Agent hat sich inzwischen gezeigt oder steht nicht auf dem Radar.</p>
+            <p class="weiter"><a href="@StaffPages.Of(StaffPages.Inactive)">Alle Stillen</a></p>
+        }
+        else
+        {
+            <BlankLines Count="4" />
+        }
+    </section>
+}
+else
+{
+    <section class="kapitel start seite" id="kapitel-still" data-k="0" data-szene="@StaffWords.Picture(row.AgentId, null, row.Codename, null).ToAttribute()">
+        <h1 class="anker">@StaffWords.Name(row.Codename)</h1>
+        <p class="kern">@SilentRows.Silence(row), @(row.Tier == InactivityTier.Termination ? "eine Kündigung ist zu prüfen" : row.Tier == InactivityTier.Note ? "ein Vermerk ist fällig" : "jetzt hilft Nachfassen").</p>
+        <FactGrid Facts="SilentRows.Facts(row)" />
+        @if (SilentRows.Standing(row) is { } standing)
+        {
+            <p class="lead">@standing</p>
+        }
+        @if (SilentRows.Provisional(row, radar) is { } hint)
+        {
+            <p class="muted">@hint</p>
+        }
+        <div class="taten">
+            @if (_mayWrite && row.AgentId != _me)
+            {
+                switch (row.Tier)
+                {
+                    case InactivityTier.Termination:
+                        <button class="knopf" type="button" disabled="@_busy" @onclick="() => TerminateAsync(row)">Kündigen</button>
+                        break;
+                    case InactivityTier.Note:
+                        <button class="knopf" type="button" disabled="@_busy" @onclick="() => NoteAsync(row)">Vermerk schreiben</button>
+                        break;
+                    default:
+                        <button class="knopf" type="button" disabled="@(_busy || !MayNudge(row))" @onclick="() => NudgeAsync(row)">@NudgeWord(row)</button>
+                        break;
+                }
+            }
+            <a class="knopf zwei" href="@StaffPages.File(row.AgentId)">Akte öffnen</a>
+            @if (_mayWrite && row.AgentId != _me && row.Tier > InactivityTier.FollowUp)
+            {
+                <MoreMenu>
+                    @if (MayNudge(row))
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => NudgeAsync(row)">@NudgeWord(row)</button>
+                    }
+                    @if (row.Tier == InactivityTier.Termination)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => NoteAsync(row)">Vermerk schreiben</button>
+                    }
+                </MoreMenu>
+            }
+        </div>
+        @if (_mayWrite && row.AgentId != _me && !MayNudge(row))
+        {
+            <p class="muted">@(row.AbsentUntil is not null ? "Wer abgemeldet ist, bekommt keine Nachfrage." : $"Nachfassen geht wieder {ListWording.Until(row.NudgeLockedUntil!.Value, DateTime.UtcNow)}.")</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter] public InactivityRadar? Radar { get; set; }
+
+    [Parameter] public bool Loaded { get; set; }
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after an action, so the page reads the radar again.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private bool _mayWrite;
+    private string? _me;
+    private bool _busy;
+
+    private InactivityRow? Row => Radar?.Rows.FirstOrDefault(r => r.AgentId == AgentId);
+
+    protected override void OnInitialized()
+    {
+        _column = Shell?.UseColumn(ShellPageState.RecordView);
+        _mayWrite = User.MayWrite();
+        _me = User.GetAgentId();
+    }
+
+    private static bool MayNudge(InactivityRow row) => row.AbsentUntil is null && !(row.NudgeLockedUntil > DateTime.UtcNow);
+
+    private static string NudgeWord(InactivityRow row) => row.NudgedAt is null ? "Nachfassen" : "Erneut nachfassen";
+
+    private Task NudgeAsync(InactivityRow row) => ExclusiveAsync(async () =>
+    {
+        var text = row.NudgedAt is { } at
+            ? $"{row.NudgedByName ?? "Jemand"} hat am {StaffRows.Date(at.ToLocalTime())} schon nachgefasst. Noch einmal schreiben?"
+            : $"{row.Codename} bekommt eine Benachrichtigung und einen Discord-Ping mit der Bitte, sich zu melden "
+              + "oder eine Abmeldung einzutragen.";
+        if (!await ConfirmDialog.ShowAsync(DialogService, $"Bei {row.Codename} nachfassen?", text, "Nachfassen"))
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await RadarService.NudgeAsync(row.AgentId, User);
+            Snackbar.Add($"Bei {row.Codename} nachgefasst.", Severity.Success);
+        });
+    });
+
+    private Task NoteAsync(InactivityRow row) => ExclusiveAsync(async () =>
+    {
+        // may be stale
+        if (await StillDueAsync(row, InactivityTier.Note) is not { } fresh)
+        {
+            return;
+        }
+        var choice = await SilenceNoteSheet.ShowAsync(DialogService, fresh.AgentId, fresh.Codename,
+            InactivityRules.NoteHtml(MeetingTime.Day(fresh.LastTraceAt), fresh.InactiveDays));
+        if (choice is null || await StillDueAsync(fresh, InactivityTier.Note) is null)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await PersonnelFileService.NoteCreateAsync(fresh.AgentId, choice.Kind, null, DateTime.Now,
+                Array.Empty<string>(), choice.Html, User);
+            // sheet already closed
+            await RichTextEditor.DiscardDraftAsync(JS, _me, SilenceNoteSheet.DraftKeyFor(fresh.AgentId));
+            Snackbar.Add($"Vermerk für {fresh.Codename} eingetragen.", Severity.Success);
+        });
+    });
+
+    private Task TerminateAsync(InactivityRow row) => ExclusiveAsync(async () =>
+    {
+        if (await StillDueAsync(row, InactivityTier.Termination) is not { } fresh)
+        {
+            return;
+        }
+        var display = !string.IsNullOrWhiteSpace(fresh.RealName) ? $"{fresh.RealName} ({fresh.Codename})" : fresh.Codename;
+        var choice = await TerminationSheet.ShowAsync(DialogService, display,
+            InactivityRules.TerminationReason(MeetingTime.Day(fresh.LastTraceAt), fresh.InactiveDays));
+        if (choice is null || await StillDueAsync(fresh, InactivityTier.Termination) is null)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await AgentService.TerminateAsync(fresh.AgentId, choice.Reason, choice.CreateNote, choice.PostDiscord, User);
+            Snackbar.Add($"{display} wurde gekündigt.", Severity.Warning);
+            await HandoverSheet.OfferAsync(DialogService, HandoverService, Snackbar, fresh.AgentId, display,
+                RealNameScope.For(User), User, quietWhenEmpty: true);
+        });
+    });
+
+    /// <summary>One flow at a time, from the first check to the reload, so a double click cannot open two sheets.</summary>
+    private async Task ExclusiveAsync(Func<Task> flow)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await flow();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>The agent's row as of now if it still reaches the tier; otherwise says so and reads the radar again.</summary>
+    private async Task<InactivityRow?> StillDueAsync(InactivityRow row, InactivityTier tier)
+    {
+        try
+        {
+            if (await RadarService.GetRowAsync(row.AgentId, User) is { } fresh && fresh.Tier >= tier)
+            {
+                return fresh;
+            }
+            Snackbar.Add($"{row.Codename} hat sich inzwischen gezeigt oder steht nicht mehr auf dieser Stufe.", Severity.Info);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        return null;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    public void Dispose() => _column?.Dispose();
+}

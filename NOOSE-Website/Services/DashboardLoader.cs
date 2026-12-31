@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
@@ -17,7 +16,6 @@ namespace NOOSE_Website.Services;
 /// <summary>Independent parts of the dashboard page.</summary>
 public enum DashboardSection
 {
-    Metrics,
     Distributions,
     Chronicle,
     DueFollowups,
@@ -25,6 +23,8 @@ public enum DashboardSection
     FactionHazards,
     PeopleHazards,
     Sparklines,
+    Inventory,
+    Pulse,
     PartnerEntries,
     ToSign,
     MyInvestigations,
@@ -40,7 +40,6 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     private readonly int[] _state = new int[Enum.GetValues<DashboardSection>().Length];
     private readonly DashboardSection[] _expected = expected?.ToArray() ?? [];
 
-    private DashboardMetrics? _metrics;
     private DashboardDistributions? _distributions;
     private IReadOnlyList<ChronikEvent>? _chronicle;
     private List<FollowupDashboardItem>? _dueFollowups;
@@ -49,12 +48,12 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     private List<DashboardFactionHazard>? _peopleHazards;
     private IReadOnlyDictionary<string, IReadOnlyList<int>>? _factionTrends;
     private IReadOnlyDictionary<string, IReadOnlyList<int>>? _peopleTrends;
+    private IReadOnlyList<InventoryCell>? _inventory;
+    private DashboardPulse? _pulse;
     private IReadOnlyList<NavEntry>? _partnerEntries;
     private List<WarrantView>? _toSign;
     private List<InvestigationListItem>? _myInvestigations;
-    private int _mayShares;
 
-    public DashboardMetrics? Metrics { get => Volatile.Read(ref _metrics); internal set => Volatile.Write(ref _metrics, value); }
     public DashboardDistributions? Distributions { get => Volatile.Read(ref _distributions); internal set => Volatile.Write(ref _distributions, value); }
     public IReadOnlyList<ChronikEvent>? Chronicle { get => Volatile.Read(ref _chronicle); internal set => Volatile.Write(ref _chronicle, value); }
     public List<FollowupDashboardItem>? DueFollowups { get => Volatile.Read(ref _dueFollowups); internal set => Volatile.Write(ref _dueFollowups, value); }
@@ -63,12 +62,11 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     public List<DashboardFactionHazard>? PeopleHazards { get => Volatile.Read(ref _peopleHazards); internal set => Volatile.Write(ref _peopleHazards, value); }
     public IReadOnlyDictionary<string, IReadOnlyList<int>>? FactionTrends { get => Volatile.Read(ref _factionTrends); internal set => Volatile.Write(ref _factionTrends, value); }
     public IReadOnlyDictionary<string, IReadOnlyList<int>>? PeopleTrends { get => Volatile.Read(ref _peopleTrends); internal set => Volatile.Write(ref _peopleTrends, value); }
+    public IReadOnlyList<InventoryCell>? Inventory { get => Volatile.Read(ref _inventory); internal set => Volatile.Write(ref _inventory, value); }
+    public DashboardPulse? Pulse { get => Volatile.Read(ref _pulse); internal set => Volatile.Write(ref _pulse, value); }
     public IReadOnlyList<NavEntry>? PartnerEntries { get => Volatile.Read(ref _partnerEntries); internal set => Volatile.Write(ref _partnerEntries, value); }
     public List<WarrantView>? ToSign { get => Volatile.Read(ref _toSign); internal set => Volatile.Write(ref _toSign, value); }
     public List<InvestigationListItem>? MyInvestigations { get => Volatile.Read(ref _myInvestigations); internal set => Volatile.Write(ref _myInvestigations, value); }
-
-    /// <summary>Whether the viewer passes the page policy that gates the shares link.</summary>
-    public bool MayShares { get => Volatile.Read(ref _mayShares) == 1; internal set => Volatile.Write(ref _mayShares, value ? 1 : 0); }
 
     public bool IsFailed(DashboardSection section) => Volatile.Read(ref _state[(int)section]) == Failed;
 
@@ -84,7 +82,6 @@ public sealed class DashboardLoader(
     IGlobalChronikService chronik,
     IFollowupService followups,
     IThreatTrendService trends,
-    IAuthorizationService authorization,
     IPartnerVisibilityPolicyService partnerPolicy,
     IPartnerAgencyProfileService partnerProfiles,
     IInvestigationService investigations,
@@ -98,8 +95,9 @@ public sealed class DashboardLoader(
 
     private static readonly DashboardSection[] _internalSections =
     [
-        DashboardSection.Metrics, DashboardSection.Distributions, DashboardSection.Chronicle, DashboardSection.DueFollowups,
+        DashboardSection.Distributions, DashboardSection.Chronicle, DashboardSection.DueFollowups,
         DashboardSection.UpdateNeed, DashboardSection.FactionHazards, DashboardSection.PeopleHazards, DashboardSection.Sparklines,
+        DashboardSection.Inventory, DashboardSection.Pulse,
     ];
 
     private static readonly DashboardSection[] _partnerSections =
@@ -123,31 +121,24 @@ public sealed class DashboardLoader(
     {
         var snapshot = _snapshot = new DashboardSnapshot(_internalSections);
         var scope = ViewerScope.From(user);
-        // shared personal counts
         var personal = Task.Run(() => dashboard.GetPersonalRequestCountsAsync(scope, ct));
 
-        var metrics = Run(snapshot, DashboardSection.Metrics, async () =>
-        {
-            // page gate
-            var share = authorization.AuthorizeAsync(user, Policies.HighestClassificationPage);
-            var figures = dashboard.GetMetricsAsync(scope, personal, ct);
-            await Settle(share, figures);
-            ct.ThrowIfCancellationRequested();
-            snapshot.MayShares = (await share).Succeeded;
-            snapshot.Metrics = await figures;
-        }, ct);
         var distributions = Run(snapshot, DashboardSection.Distributions,
             async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(scope, personal, ct), ct);
         var chronicle = Run(snapshot, DashboardSection.Chronicle,
             async () => snapshot.Chronicle = await chronik.GetRecentAsync(ChronicleCount, user, ct), ct);
         var due = Run(snapshot, DashboardSection.DueFollowups,
-            async () => snapshot.DueFollowups = await Leaf(() => followups.GetMyDueAsync(user, ct), ct), ct);
+            async () => snapshot.DueFollowups = await Leaf(() => followups.GetMineUntilAsync(user, FollowupPlanRules.EndOfToday(DateTime.UtcNow), ct), ct), ct);
         var updateNeed = Run(snapshot, DashboardSection.UpdateNeed,
             async () => snapshot.UpdateNeed = await dashboard.GetUpdateNeedAsync(scope, cancellationToken: ct), ct);
         var factions = Run(snapshot, DashboardSection.FactionHazards,
             async () => snapshot.FactionHazards = await dashboard.GetFactionsByHazardAsync(scope, ct), ct);
         var people = Run(snapshot, DashboardSection.PeopleHazards,
             async () => snapshot.PeopleHazards = await dashboard.GetPeopleByHazardAsync(scope, ct), ct);
+        var inventory = Run(snapshot, DashboardSection.Inventory,
+            async () => snapshot.Inventory = await dashboard.GetInventoryAsync(scope, ct), ct);
+        var pulse = Run(snapshot, DashboardSection.Pulse,
+            async () => snapshot.Pulse = await dashboard.GetPulseAsync(scope, ct), ct);
         var sparklines = Run(snapshot, DashboardSection.Sparklines, async () =>
         {
             // follow visible rows
@@ -169,7 +160,8 @@ public sealed class DashboardLoader(
             snapshot.PeopleTrends = peopleTrends is null ? null : await peopleTrends;
         }, ct);
 
-        await Task.WhenAll(metrics, distributions, chronicle, due, updateNeed, factions, people, sparklines);
+        await Task.WhenAll(distributions, chronicle, due, updateNeed, factions, people, sparklines,
+            inventory, pulse);
     }
 
     private async Task LoadPartnerAsync(ClaimsPrincipal user, CancellationToken ct)
@@ -190,16 +182,6 @@ public sealed class DashboardLoader(
                 .Where(i => InvestigationDisplay.IsOpen(i.Status)).ToList(), ct);
 
         await Task.WhenAll(entries, toSign, mine);
-    }
-
-    // outcomes read afterwards
-    private static async Task Settle(params Task[] tasks)
-    {
-        try
-        {
-            await Task.WhenAll(tasks);
-        }
-        catch { /* best effort */ }
     }
 
     // ungated services

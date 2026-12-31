@@ -1,0 +1,104 @@
+@inject ITrashService Trash
+@inject ISnackbar Snackbar
+
+<RecordListPage TRow="TrashLine" TFilter="TrashFilter" TExtras="TrashLine" Kind="_kind" Title="Was kam weg?" Placeholder="Bezeichnung, Aktenzeichen oder Name"
+                FirstText="@(Current is null ? "Bisher wurde nichts gelöscht." : $"Unter „{Current.Label}“ wurde bisher nichts gelöscht.")"
+                Blocks="TrashRows.Blocks(Trash.Kinds, Items, Current?.Key, AllKinds)" Version="@Version" Beside="@(_mayRestore ? Back : null)">
+    <Lead>
+        @if (Current is not null && Failed)
+        {
+            <span role="alert">Diese Art ließ sich gerade nicht laden.</span>
+        }
+        else
+        {
+            @($"{(Current is null ? string.Empty : $"{Current.Label}: ")}{TrashRows.Sentence(_shown, DateTime.UtcNow)}")
+        }
+    </Lead>
+    <Actions Context="list">
+        @if (Current is { } kind)
+        {
+            <a class="knopf zwei" href="@kind.ListRoute">Zur Liste</a>
+        }
+    </Actions>
+</RecordListPage>
+
+@code {
+    /// <summary>The open kind; null shows all of them.</summary>
+    [Parameter] public TrashKind? Current { get; set; }
+
+    /// <summary>Everything the service returned to this viewer.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TrashItem> Items { get; set; } = [];
+
+    /// <summary>True when the open kind could not be read.</summary>
+    [Parameter] public bool Failed { get; set; }
+
+    /// <summary>Lists the empty kinds as well.</summary>
+    [Parameter] public bool AllKinds { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public string? Version { get; set; }
+
+    /// <summary>Raised after a record came back.</summary>
+    [Parameter] public EventCallback Restored { get; set; }
+
+    private MemoryListKind<TrashLine, TrashFilter> _kind = default!;
+    private bool _mayRestore;
+    private bool _busy;
+
+    private IReadOnlyList<TrashItem> _shown => Current is { } kind ? Items.Where(i => i.Kind == kind.Key).ToList() : Items;
+
+    protected override void OnInitialized()
+    {
+        // supervision only reads
+        _mayRestore = User.MayWrite();
+        _kind = new MemoryListKind<TrashLine, TrashFilter>
+        {
+            EntityType = "Papierkorb",
+            Plural = "Einträge",
+            NoneFound = "Dazu liegt hier nichts",
+            Nothing = () => _shown.Count > 0 ? null
+                : ("Nichts gelöscht", Current is null ? "Der Papierkorb ist leer." : $"Unter „{Current.Label}“ liegt gerade nichts."),
+            Orders = TrashRows.Orders,
+            Everything = new(),
+            Presets = TrashRows.Presets,
+            Pairs = filter => [("zeigen", filter.Mine ? "eigene" : filter.ThisWeek ? "woche" : null)],
+            Read = query => new(QueryState.Read(query, "zeigen") == "eigene", QueryState.Read(query, "zeigen") == "woche"),
+            Source = (filter, search, order, _) => Task.FromResult(TrashRows.Ordered(
+                _shown.Where(i => TrashRows.Matches(i, filter, User.GetAgentId(), DateTime.UtcNow) && TrashRows.Found(i, search)), Trash.Kinds, order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(TrashRows.Presets.ToDictionary(p => p.Key,
+                p => _shown.Count(i => TrashRows.Matches(i, p.Filter, User.GetAgentId(), DateTime.UtcNow)), StringComparer.Ordinal)),
+            Id = line => TrashRows.RowId(line.Item),
+            View = (line, order) => TrashRows.View(line, order, Current is null, DateTime.UtcNow),
+        };
+    }
+
+    private RenderFragment<TrashLine> Back => line => __builder =>
+    {
+        <button class="leise zurueck" type="button" disabled="@_busy" aria-label="@($"{line.Item.Title} zurückholen")" @onclick="() => RestoreAsync(line.Item)">Zurückholen</button>
+    };
+
+    private async Task RestoreAsync(TrashItem item)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Trash.RestoreAsync(item.Kind, item.Id, User);
+            var hint = item.Kind == "asservate-eintraege" ? " Der Eintrag behält seine eigenen Mengen." : string.Empty;
+            Snackbar.Add($"„{item.Title}“ ist zurück.{hint}", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await Restored.InvokeAsync();
+    }
+}

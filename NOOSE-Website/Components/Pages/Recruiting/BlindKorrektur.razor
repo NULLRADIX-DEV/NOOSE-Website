@@ -4,89 +4,72 @@
 @implements IDisposable
 @inject IBewerbungTestService TestService
 @inject BewerbungBroadcaster Broadcaster
-@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
+@* applicant stays anonymous *@
 <PageTitle>Anonyme Korrektur · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.VisibilityOff" Title="Anonyme Korrektur" Subtitle="@Subtitle"
-            BackHref="@(string.IsNullOrEmpty(AssignmentId) ? "/bewerbungen" : "/bewerbungen/korrektur")" />
+<RecordSide Links="Links" />
 
 @if (_first)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (string.IsNullOrEmpty(AssignmentId))
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-        Abgegebene Tests offener Bewerbungen, die noch korrigiert werden müssen. Name und Aktenzeichen bleiben
-        verborgen, bis die Korrektur abgeschlossen ist, damit du nur die Antworten bewertest.
-    </MudText>
-
-    @if (_queue.Count == 0)
-    {
-        <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Nichts zu korrigieren" />
-    }
-    else
-    {
-        <MudTable Items="_queue" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Style="cursor:pointer;"
-                  OnRowClick="@((TableRowClickEventArgs<BlindSubmission> e) => Open(e.Item))">
-            <HeaderContent>
-                <MudTh>Abgabe</MudTh>
-                <MudTh>Test</MudTh>
-                <MudTh>Abgegeben</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Abgabe">
-                    @BlindGrading.Label(context.Code)
-                    @if (context.TimedOut)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ml-1">Zeit abgelaufen</MudChip>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Test">@context.TestTitle</MudTd>
-                <MudTd DataLabel="Abgegeben">@context.CompletedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudTd>
-            </RowTemplate>
-        </MudTable>
-    }
-}
-else if (_assignment is null || _eval is null)
-{
-    <EmptyState Icon="@Icons.Material.Filled.Quiz" Title="Abgabe nicht gefunden" />
-}
-else
-{
-    <MudPaper Elevation="2" Class="pa-4">
-        <TestGradingView Evaluation="_eval" Attempt="_assignment" CanWrite="_canWrite" Busy="_busy"
-                         OnSetPoints="@(p => RunAsync(() => TestService.SetAwardedPointsAsync(_assignment.Id, p.QuestionId, p.Points, _user)))"
-                         OnComplete="@(() => RunAsync(() => TestService.CompleteGradingAsync(_assignment.Id, _user)))"
-                         OnReopen="@(() => RunAsync(() => TestService.ReopenGradingAsync(_assignment.Id, _user)))" />
-
-        <MudDivider Class="my-3" />
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            @if (_nextId is not null)
+    <SectionPage Key="abgaben" Name="Korrektur" Heading="@(_queue.Count == 0 ? "Alles korrigiert" : "Welche Abgabe korrigierst du?")"
+                 Lead="@QueueLead" Scene="ApplicationProcess.Correction(0, 1, _queue.Count == 0)">
+        <div data-geladen="true">
+            @if (_queue.Count == 0)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                           EndIcon="@Icons.Material.Filled.SkipNext" Href="@($"/bewerbungen/korrektur/{_nextId}")">
-                    Nächste Abgabe
-                </MudButton>
-            }
-            @if (_assignment.GradedAt is not null)
-            {
-                @* only once the grade is fixed, otherwise the name would sway it after all *@
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Visibility"
-                           Href="@($"/bewerbungen/{_assignment.BewerbungId}")">
-                    Bewerbung aufdecken
-                </MudButton>
+                <div class="taten">
+                    <a class="knopf" href="/bewerbungen">Zu den Bewerbungen</a>
+                </div>
             }
             else
             {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Wer die Abgabe geschrieben hat, siehst du nach dem Abschluss der Korrektur.
-                </MudText>
+                <EntryList Items="_queue.Select(ApplicationProcess.Submission).ToList()" />
             }
-        </MudStack>
-    </MudPaper>
+        </div>
+    </SectionPage>
+}
+else if (_assignment is null || _eval is null)
+{
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Abgabe nicht gefunden.</p>
+    </section>
+}
+else
+{
+    var closed = _assignment.GradedAt is not null;
+    <SectionPage Key="abgabe" Name="Korrektur" Heading="Wie viele Punkte gibt es dafür?" Lead="@SubmissionLead"
+                 Scene="ApplicationProcess.Correction(_eval.Items.Count - _eval.OpenCount, _eval.Items.Count, closed)">
+        <div data-geladen="true">
+            <TestGradingView @key="_assignment.Id" Evaluation="_eval" Attempt="_assignment" CanWrite="_canWrite" Busy="_busy"
+                             OnSetPoints="@(p => RunAsync(() => TestService.SetAwardedPointsAsync(_assignment.Id, p.QuestionId, p.Points, _user)))"
+                             OnComplete="@(() => RunAsync(() => TestService.CompleteGradingAsync(_assignment.Id, _user)))"
+                             OnReopen="@(() => RunAsync(() => TestService.ReopenGradingAsync(_assignment.Id, _user)))" />
+
+            <div class="taten">
+                @if (_nextId is not null)
+                {
+                    <a class="knopf zwei" href="@($"{ApplicationProcess.CorrectionRoute}/{_nextId}")">Nächste Abgabe</a>
+                }
+                @if (closed)
+                {
+                    @* after grading only *@
+                    <a class="leise" href="@($"/bewerbungen/{_assignment.BewerbungId}")">Bewerbung aufdecken</a>
+                }
+                else
+                {
+                    <span class="muted">Wer die Abgabe geschrieben hat, siehst du nach dem Abschluss der Korrektur.</span>
+                }
+            </div>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -99,14 +82,38 @@ else
     private bool _first = true;
     private bool _busy;
     private bool _canWrite;
-    private List<BlindSubmission> _queue = new();
+    private List<BlindSubmission> _queue = [];
     private BewerbungTestAssignment? _assignment;
     private TestEvaluation? _eval;
     private string? _nextId;
 
-    private string Subtitle => _assignment is null
-        ? "Tests korrigieren, ohne zu wissen, von wem sie sind."
-        : $"{BlindGrading.Label(BlindGrading.CodeFor(_assignment.Id))} · {_eval?.Title}";
+    private IReadOnlyList<SectionLink> Links
+    {
+        get
+        {
+            var links = new List<SectionLink> { new("alle", "Alle Bewerbungen", string.Empty, string.Empty, "/bewerbungen") };
+            if (!string.IsNullOrEmpty(AssignmentId))
+            {
+                links.Add(new("abgaben", "Alle Abgaben", string.Empty, string.Empty, ApplicationProcess.CorrectionRoute));
+            }
+            return links;
+        }
+    }
+
+    private string QueueLead => _queue.Count == 0
+        ? "Gerade wartet keine Abgabe. Neue erscheinen hier, sobald jemand einen Test beendet."
+        : "Abgegebene Tests offener Bewerbungen. Name und Aktenzeichen bleiben verborgen, bis die Korrektur abgeschlossen ist, damit du nur die Antworten bewertest.";
+
+    private string SubmissionLead
+    {
+        get
+        {
+            var label = BlindGrading.Label(BlindGrading.CodeFor(_assignment!.Id));
+            return _assignment.GradedAt is null
+                ? $"{label}, {_eval!.Title}. Der Name bleibt verborgen, bis du fertig bist."
+                : $"{label}, {_eval!.Title}.";
+        }
+    }
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;
 
@@ -125,25 +132,26 @@ else
 
     private async Task LoadAsync()
     {
-        _queue = await TestService.GetBlindQueueAsync(_user);
-        _assignment = null;
-        _eval = null;
-        if (!string.IsNullOrEmpty(AssignmentId))
+        // no scroll jump
+        var id = AssignmentId;
+        var queue = await TestService.GetBlindQueueAsync(_user);
+        BewerbungTestAssignment? assignment = null;
+        TestEvaluation? evaluation = null;
+        if (!string.IsNullOrEmpty(id))
         {
-            _assignment = await TestService.GetAssignmentByIdAsync(AssignmentId, _user);
+            assignment = await TestService.GetAssignmentByIdAsync(id, _user);
             // a running attempt has no evaluation, so it never shows up here
-            _eval = _assignment is null ? null : await TestService.GetEvaluationAsync(_assignment.Id, _user);
+            evaluation = assignment is null ? null : await TestService.GetEvaluationAsync(assignment.Id, _user);
         }
-        _nextId = BlindGrading.NextAfter(_queue, AssignmentId);
-        _first = false;
-    }
-
-    private void Open(BlindSubmission? s)
-    {
-        if (s is not null)
+        if (id != AssignmentId)
         {
-            Nav.NavigateTo($"/bewerbungen/korrektur/{s.AssignmentId}");
+            return;
         }
+        _queue = queue;
+        _assignment = assignment;
+        _eval = evaluation;
+        _nextId = BlindGrading.NextAfter(queue, id);
+        _first = false;
     }
 
     private async Task RunAsync(Func<Task> action)

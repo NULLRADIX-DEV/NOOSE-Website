@@ -18,7 +18,7 @@ public static class DivisionLimitConfirm
         catch (DivisionLimitExceededException ex)
         {
             var confirmed = await ConfirmDialog.ShowAsync(dialog, "Abteilungslimit überschreiten?",
-                ex.Message + " Trotzdem zuweisen?", "Trotzdem zuweisen", Color.Warning);
+                ex.Message + " Trotzdem zuweisen?", "Trotzdem zuweisen");
             if (!confirmed)
             {
                 return false;

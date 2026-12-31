@@ -1,22 +1,17 @@
 @page "/ki-assistent"
 @using NOOSE_Website.Components.Pages.Ki.Shared
+@using NOOSE_Website.Models.Analysis
 
 <PageTitle>FIBI · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.SmartToy"
-            Title="@(_isPartner ? "FIBI-Rechtsauskunft" : "FIBI")"
-            Subtitle="@(_isPartner
-                ? "Beantwortet Fragen zu den Gesetzbüchern und zitiert die Paragrafen. Antworten sind KI-generiert und ungeprüft."
-                : "Fragt die Aktendatenbank für dich ab, formuliert und fasst zusammen. Antworten sind KI-generiert und ungeprüft.")" />
-
-<RecordSectionRail>
-    <RecordSection Group="FIBI" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum">
-        <NooseiChatPanel Anchor="@(_isPartner ? null : Record)" Draft="@Question" />
-    </RecordSection>
-    <RecordSection Group="FIBI" Slug="kontingent" Label="Mein Kontingent" Icon="@Icons.Material.Filled.Token">
-        <NooseiQuotaPanel />
-    </RecordSection>
-</RecordSectionRail>
+@if (Tab == FibiWords.QuotaTab)
+{
+    <NooseiQuotaPanel />
+}
+else
+{
+    <NooseiChatPanel Anchor="@(_isPartner ? null : Record)" Draft="@Question" />
+}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
@@ -24,6 +19,10 @@
     private bool _isPartner;
 
     protected override async Task OnInitializedAsync() => _isPartner = (await AuthStateTask).User.IsPartner();
+
+    /// <summary>Page of FIBI: the chat, or <see cref="FibiWords.QuotaTab"/>.</summary>
+    [SupplyParameterFromQuery(Name = "tab")]
+    private string? Tab { get; set; }
 
     /// <summary>Record the chat was opened from, as <c>Typ:Id</c>. Whether it may be seen is decided server-side.</summary>
     [SupplyParameterFromQuery(Name = "akte")]

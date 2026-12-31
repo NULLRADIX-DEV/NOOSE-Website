@@ -2,41 +2,24 @@
 @inject IFactionService FactionService
 @inject IPersonGroupService GroupService
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:360px;" Class="noose-min-breite-frei">
-            <MudRadioGroup T="string" @bind-Value="Type">
-                <MudRadio T="string" Value="@nameof(Faction)" Color="Color.Primary" Dense="true">Fraktion</MudRadio>
-                <MudRadio T="string" Value="@nameof(PersonGroup)" Color="Color.Primary" Dense="true">Personengruppe</MudRadio>
-            </MudRadioGroup>
-
-            <MudAutocomplete T="RecordHit" Label="@(IsFaction ? "Fraktion" : "Personengruppe")" AutoFocus="true"
-                             @bind-Value="_target" SearchFunc="@Search" ToStringFunc="@(a => a?.Name ?? string.Empty)"
-                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                             Adornment="Adornment.Start" AdornmentIcon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)"
-                             HelperText="Akte auswählen, der die Person zugeordnet wird.">
-                <ItemTemplate Context="a">
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                        <MudIcon Icon="@(IsFaction ? Icons.Material.Filled.Groups : Icons.Material.Filled.Diversity3)" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.body2">@a.Name</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
-                    </MudStack>
-                </ItemTemplate>
-            </MudAutocomplete>
-
-            @* Set rank/role here to skip the org record. *@
-            <MudTextField @bind-Value="_rankRole" Label="@(IsFaction ? "Rang (optional)" : "Rolle (optional)")"
-                          Variant="Variant.Outlined" />
-            <MudSwitch T="bool" @bind-Value="_isLead" Color="Color.Primary"
-                       Label="@(IsFaction ? "Gehört zur Leaderschaft" : "Gehört zur Leitung")" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_target is null)">Hinzufügen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Zu wem gehört die Person?" Verb="Hinzufügen" Save="SaveAsync" Blocked="@(_target is null)" Dirty="@(_target is not null)">
+    <ChoiceChips Label="Art" Choices="Types" Value="@Type" ValueChanged="v => Type = v" />
+    <MudAutocomplete T="RecordHit" Label="@(IsFaction ? "Fraktion" : "Personengruppe")" AutoFocus="true"
+                     @bind-Value="_target" SearchFunc="@Search" ToStringFunc="@(a => a?.Name ?? string.Empty)"
+                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
+                     HelperText="Akte auswählen, der die Person zugeordnet wird." form="kein">
+        <ItemTemplate Context="a">
+            <span>@a.Name (@a.CaseNumber)</span>
+        </ItemTemplate>
+    </MudAutocomplete>
+    <label class="zeig" for="z-rolle">@(IsFaction ? "Rang (optional)" : "Rolle (optional)")</label>
+    <input class="feld" id="z-rolle" autocomplete="off" @bind:get="_rankRole" @bind:set="v => _rankRole = v" @bind:event="oninput" />
+    <label class="gruppe um">
+        <input class="schalter" type="checkbox" role="switch" checked="@_isLead" @onchange="e => _isLead = e.Value is true" />
+        <span class="t">@(IsFaction ? "Gehört zur Leaderschaft" : "Gehört zur Leitung")</span>
+    </label>
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -69,17 +52,18 @@
             .Select(g => new RecordHit(g.Id, g.Name, g.CaseNumber));
     }
 
-    private void Save()
-    {
-        if (_target is null)
-        {
-            return;
-        }
-        MudDialog.Close(DialogResult.Ok(new AffiliationChoice(_type, _target.Id,
-            string.IsNullOrWhiteSpace(_rankRole) ? null : _rankRole.Trim(), _isLead)));
-    }
+    private static readonly IReadOnlyList<(string Key, string Label)> Types =
+        [(nameof(Faction), "Fraktion"), (nameof(PersonGroup), "Personengruppe")];
 
-    private void Cancel() => MudDialog.Cancel();
+    private Task<bool> SaveAsync()
+    {
+        if (_target is not null)
+        {
+            MudDialog.Close(DialogResult.Ok(new AffiliationChoice(_type, _target.Id,
+                string.IsNullOrWhiteSpace(_rankRole) ? null : _rankRole.Trim(), _isLead)));
+        }
+        return Task.FromResult(false);
+    }
 
     public record RecordHit(string Id, string Name, string CaseNumber);
     public record AffiliationChoice(string Type, string TargetId, string? RankRole = null, bool IsLead = false);
@@ -93,7 +77,7 @@
             { x => x.ExclusionFactionIds, exclusionFactionIds },
             { x => x.ExclusionGroupsIds, exclusionGroupsIds },
         };
-        var reference = await dialog.ShowAsync<AffiliationDialog>("Zugehörigkeit hinzufügen", parameters);
+        var reference = await dialog.ShowAsync<AffiliationDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: AffiliationChoice w } ? w : null;
     }

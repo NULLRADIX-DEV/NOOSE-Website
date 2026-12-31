@@ -1,0 +1,75 @@
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+
+@code {
+    [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>The pages under their groups, in place of <see cref="Pages"/>.</summary>
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<StaffSideChoice> Choices { get; set; } = [];
+
+    /// <summary>Takes the column for a page whose content does not do it.</summary>
+    [Parameter] public bool Column { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private IDisposable? _column;
+    private string? _shown;
+
+    protected override void OnInitialized()
+    {
+        if (Column)
+        {
+            _column = Shell?.UseColumn(ShellPageState.RecordView);
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        // redraws the layout
+        var state = $"{string.Join('|', Pages.Concat(Blocks.SelectMany(b => b.Links)))}\n{string.Join('|', Choices.Select(c => $"{c.Title}:{c.Choice}:{string.Join(',', c.Options)}"))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        @if (Blocks.Count > 0 || Pages.Count > 0)
+        {
+            <SidePages Blocks="@(Blocks.Count > 0 ? Blocks : [new SideBlock(null, Pages)])" />
+        }
+        @foreach (var choice in Choices)
+        {
+            <section class="wahl">
+                <h2>@choice.Title</h2>
+                <ul>
+                    @foreach (var (key, label) in choice.Options)
+                    {
+                        <li>
+                            <button type="button" aria-pressed="@(key == choice.Choice ? "true" : "false")" @onclick="() => choice.Pick.InvokeAsync(key)"><span>@label</span></button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

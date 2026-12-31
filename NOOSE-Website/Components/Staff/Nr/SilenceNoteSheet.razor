@@ -1,0 +1,64 @@
+<FormSheet Title="@($"Vermerk für {Codename}")" Hint="Er steht danach in der Personalakte, wird auf Discord bekanntgegeben und pingt den Agenten."
+           Verb="Eintragen" Save="SaveAsync" Dirty="@(_html != InitialHtml)" Class="noose-dialog-lang">
+    <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<AgentNoteKind>(v)" />
+    <RichTextEditor @ref="_editor" @bind-Value="_html" MinHeight="160px" Ai="TextAssistContext.PersonnelNote" Mentions="true"
+                    DraftKey="@DraftKeyFor(AgentId)" />
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter] public string AgentId { get; set; } = string.Empty;
+    [Parameter] public string Codename { get; set; } = string.Empty;
+    [Parameter] public string InitialHtml { get; set; } = string.Empty;
+
+    /// <summary>Receives the note before the sheet closes.</summary>
+    [Parameter] public Action<Choice> Given { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds
+        = AgentNoteKindDisplay.Creatable.Select(k => (k.ToString(), AgentNoteKindDisplay.Name(k))).ToList();
+
+    private AgentNoteKind _kind = AgentNoteKind.Disciplinary;
+    private string _html = string.Empty;
+    private string? _problem;
+    private RichTextEditor _editor = default!;
+
+    /// <summary>What the operator confirmed.</summary>
+    public record Choice(AgentNoteKind Kind, string Html);
+
+    /// <summary>Draft key of this sheet; the caller drops the draft after the note is written.</summary>
+    public static string DraftKeyFor(string agentId) => $"personalnotiz:{agentId}:inaktiv";
+
+    protected override void OnInitialized() => _html = InitialHtml;
+
+    private async Task<bool> SaveAsync()
+    {
+        var html = await _editor.GetHtmlAsync();
+        if (string.IsNullOrWhiteSpace(HtmlCleanup.PlainText(html)))
+        {
+            _problem = "Der Vermerk braucht einen Text.";
+            StateHasChanged();
+            return false;
+        }
+        Given(new Choice(_kind, html));
+        return true;
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<Choice?> ShowAsync(IDialogService dialog, string agentId, string codename, string initialHtml)
+    {
+        Choice? picked = null;
+        Action<Choice> take = given => picked = given;
+        var parameters = new DialogParameters<SilenceNoteSheet>
+        {
+            { x => x.AgentId, agentId },
+            { x => x.Codename, codename },
+            { x => x.InitialHtml, initialHtml },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<SilenceNoteSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

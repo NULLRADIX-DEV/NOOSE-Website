@@ -102,7 +102,7 @@ public sealed class DossierContextBuilderTests
         Assert.EndsWith("Eingelagert als FIB-ASS-2026-0042", lines[0], StringComparison.Ordinal);
         Assert.DoesNotContain("0f8fad5b", context.Text);
         Assert.StartsWith("• Beweismittelprotokoll #2 | Person: Unbekannter | Gesichert: ", lines[1], StringComparison.Ordinal);
-        Assert.EndsWith("Bargeld 1.200 $", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith("Bargeld $1.200", lines[1], StringComparison.Ordinal);
         // named for later checks
         Assert.Contains(new RecordRef(nameof(Person), OpenMember), context.Named!);
     }

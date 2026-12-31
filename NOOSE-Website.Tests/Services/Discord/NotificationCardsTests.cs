@@ -639,7 +639,7 @@ public class NotificationCardsTests
 
         Assert.Equal(["<@&9>", content], Prose(card));
         Assert.Equal("<@&9>", Texts(card)[0]);
-        Assert.Contains("### 📢 Neue Ankündigung", Texts(card));
+        Assert.Contains("### 📢 Neuer Aushang", Texts(card));
         Assert.Equal(DiscordCards.Bronze, Accent(card));
         // no id buttons
         Assert.Empty(CustomIds(card));

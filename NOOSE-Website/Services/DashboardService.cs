@@ -13,13 +13,16 @@ using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Dashboard;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Statistics;
+using NOOSE_Website.Services.Dashboard;
 
 namespace NOOSE_Website.Services;
 
 public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IRequestService requestService,
-    IRecencyService recency, DashboardCache cache, DbFanOutGate gate) : IDashboardService
+    IRecencyService recency, DashboardCache cache, DbFanOutGate gate, TimeProvider? clock = null) : IDashboardService
 {
     private readonly DbFanOutGate _gate = gate;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private sealed record SharedMetrics(int People, int Organisations, int Operations, int OpenCases,
         int OpenRequests, int Classified, int StaleRecords);
@@ -363,7 +366,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             .ToListAsync(cancellationToken);
 
         return rows.Select(f => new DashboardFactionHazard(
-            f.Id, f.Name, f.CaseNumber, $"/fraktionen/{f.Id}", HazardLevelLogic.From(f.ThreatScore))).ToList();
+            f.Id, f.Name, f.CaseNumber, $"/fraktionen/{f.Id}", HazardLevelLogic.From(f.ThreatScore), f.ThreatScore)).ToList();
     }
 
     public async Task<List<DashboardFactionHazard>> GetPeopleByHazardAsync(ViewerScope scope,
@@ -389,8 +392,78 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             .ToListAsync(cancellationToken);
 
         return rows.Select(p => new DashboardFactionHazard(
-            p.Id, p.Name, p.CaseNumber, $"/personen/{p.Id}", HazardLevelLogic.From(p.ThreatScore))).ToList();
+            p.Id, p.Name, p.CaseNumber, $"/personen/{p.Id}", HazardLevelLogic.From(p.ThreatScore), p.ThreatScore)).ToList();
     }
+
+    public async Task<IReadOnlyList<InventoryCell>> GetInventoryAsync(ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsInside(scope))
+        {
+            return [];
+        }
+        var audience = await AudienceAsync(scope, cancellationToken);
+        var shared = cache.GetOrAddAsync("dashboard.inventory", audience,
+            ct => Leaf(() => LoadSharedInventoryAsync(audience, ct), ct), cancellationToken);
+        // never cached
+        var taskforces = Leaf(() => LoadTaskforceInventoryAsync(scope, cancellationToken), cancellationToken);
+        await Task.WhenAll(shared, taskforces);
+        return [.. await shared, .. await taskforces];
+    }
+
+    private async Task<List<InventoryCell>> LoadSharedInventoryAsync(DashboardAudience audience, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetAllSettingsAsync(cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await DashboardInventoryQuery.SharedAsync(db, audience.Clearance, audience.LeadershipRead, settings,
+            _clock.GetUtcNow().UtcDateTime, cancellationToken);
+    }
+
+    private async Task<List<InventoryCell>> LoadTaskforceInventoryAsync(ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetAllSettingsAsync(cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await DashboardInventoryQuery.TaskforcesAsync(db, scope, settings[nameof(Taskforce)],
+            _clock.GetUtcNow().UtcDateTime, cancellationToken);
+    }
+
+    public async Task<DashboardPulse> GetPulseAsync(ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        var today = MeetingTime.Day(_clock.GetUtcNow().UtcDateTime);
+        var inside = IsInside(scope);
+        var ownOnly = !inside || !scope.IsLeadership;
+        if (!inside || (ownOnly && scope.MeId is null))
+        {
+            return new DashboardPulse(ownOnly, DashboardPulseQuery.Fill(today, new Dictionary<DateOnly, int>()));
+        }
+        // nothing hidden, shareable
+        if (!ownOnly && scope.Clearance.SeesAll)
+        {
+            var audience = DashboardAudience.From(scope, onSapList: false);
+            var shared = await cache.GetOrAddAsync($"dashboard.pulse.{today.DayNumber}", audience,
+                ct => Leaf(() => LoadPulseAsync(audience.Viewer, ownId: null, today, ct), ct), cancellationToken);
+            return new DashboardPulse(ownOnly, shared);
+        }
+        var days = await Leaf(() => LoadPulseAsync(scope, ownOnly ? scope.MeId : null, today, cancellationToken), cancellationToken);
+        return new DashboardPulse(ownOnly, days);
+    }
+
+    private async Task<IReadOnlyList<ChartDay>> LoadPulseAsync(ViewerScope viewer, string? ownId, DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var hidden = await LogVisibility.HiddenAsync(db, viewer, cancellationToken);
+        var rows = db.AuditLogs.OnlyReadable(db, hidden);
+        if (ownId is not null)
+        {
+            rows = rows.Where(a => a.AgentId == ownId);
+        }
+        return await DashboardPulseQuery.DaysAsync(rows, today, cancellationToken);
+    }
+
+    // partners: no figures
+    private static bool IsInside(ViewerScope scope)
+        => !scope.IsPartner && (scope.Clearance.IsInternal || scope.Clearance.SeesAll);
 
     /// <summary>Who shares the cached parts with this viewer; the loads read nothing else.</summary>
     private async Task<DashboardAudience> AudienceAsync(ViewerScope scope, CancellationToken cancellationToken)

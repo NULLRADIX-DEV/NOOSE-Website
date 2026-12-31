@@ -11,46 +11,23 @@
              Description="Auftrag, Befugnisse und Zuständigkeiten des Federal Investigation Bureau." />
 
 <PublicModuleGate Module="@PublicModules.InfoPages" Title="Information">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudText Typo="Typo.h4">Information</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">
-            Auftrag, Befugnisse und Zuständigkeiten des Federal Investigation Bureau.
-        </MudText>
-
-        @if (_links.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Derzeit sind keine Informationsseiten veröffentlicht.
-            </MudAlert>
-        }
-        else
-        {
-            <MudDivider />
-            <MudStack Spacing="2">
-                @foreach (var link in _links)
-                {
-                    <MudPaper Outlined="true" Class="pa-0">
-                        <MudButton Href="@($"/info/{link.Slug}")" Variant="Variant.Text" Color="Color.Default"
-                                   StartIcon="@link.Icon" FullWidth="true" Class="justify-start pa-4">
-                            @link.MenuTitle
-                        </MudButton>
-                    </MudPaper>
-                }
-            </MudStack>
-        }
-    </MudStack>
-</MudPaper>
+<SectionPage Key="info" Name="Information" Heading="Was macht das FIB?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schrift"))"
+             Lead="Auftrag, Befugnisse und Zuständigkeiten des Federal Investigation Bureau.">
+    <EntryList Items="_rows" Empty="Derzeit sind keine Informationsseiten veröffentlicht." />
+</SectionPage>
 </PublicModuleGate>
 
 @code {
-    private IReadOnlyList<PublicPageLink> _links = Array.Empty<PublicPageLink>();
+    private IReadOnlyList<EntryView> _rows = [];
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _links = await Pages.GetMenuAsync();
+            _rows = (await Pages.GetMenuAsync())
+                .Select(link => new EntryView(link.MenuTitle, Href: $"/info/{link.Slug}",
+                    Scene: PublicScenes.Page("Information", link.MenuTitle, null, null, $"/info/{link.Slug}")))
+                .ToList();
         }
         catch
         {

@@ -1,0 +1,67 @@
+@inject IFirearmUseService FirearmUses
+
+<FormSheet Title="Welche Meldungen?" Verb="Zeigen" Save="SaveAsync">
+    <label class="zeig" for="f-agent">Agent</label>
+    <select class="feld" id="f-agent" @bind="_agent">
+        <option value="">Alle</option>
+        @foreach (var a in _agents)
+        {
+            <option value="@a.Id">@(string.IsNullOrWhiteSpace(a.Codename) ? "(unbenannt)" : a.Codename)</option>
+        }
+    </select>
+    <label class="zeig" for="f-abt">Abteilung</label>
+    <select class="feld" id="f-abt" @bind="_division">
+        <option value="">Alle</option>
+        @foreach (var d in DivisionDisplay.All)
+        {
+            <option value="@d.ToString()">@DivisionDisplay.Name(d)</option>
+        }
+    </select>
+    <MudDatePicker @bind-Date="_from" Label="Von" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+    <MudDatePicker @bind-Date="_to" Label="Bis" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter] public FirearmFilter Current { get; set; } = new();
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter] public Action<FirearmFilter> Given { get; set; } = default!;
+
+    private List<(string Id, string Codename)> _agents = [];
+    private string _agent = string.Empty;
+    private string _division = string.Empty;
+    private DateTime? _from;
+    private DateTime? _to;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _agent = Current.AgentId ?? string.Empty;
+        _division = Current.Division?.ToString() ?? string.Empty;
+        (_from, _to) = (Current.From, Current.To);
+        try
+        {
+            _agents = await FirearmUses.GetAgentOptionsAsync((await AuthStateTask).User);
+        }
+        catch { /* best effort */ }
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new FirearmFilter(_agent.Length == 0 ? null : _agent,
+            Enum.TryParse<Division>(_division, out var division) ? division : null, _from?.Date, _to?.Date));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<FirearmFilter?> ShowAsync(IDialogService dialog, FirearmFilter current)
+    {
+        FirearmFilter? picked = null;
+        Action<FirearmFilter> take = given => picked = given;
+        var parameters = new DialogParameters<FirearmFilterDialog> { { x => x.Current, current }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<FirearmFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

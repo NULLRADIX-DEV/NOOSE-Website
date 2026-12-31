@@ -28,7 +28,7 @@ else
                     <tr><th>Zeitpunkt</th><td>@a.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td></tr>
                     @if (a.ReleasedAt is { } rel)
                     {
-                        <tr><th>Freigelassen</th><td>@rel.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td></tr>
+                        <tr><th>Freigelassen</th><td>@KnownTime.Text(rel, KnownTime.Of(rel, a.ReleaseHasTime))</td></tr>
                     }
                     @if (!string.IsNullOrWhiteSpace(a.Location))
                     {

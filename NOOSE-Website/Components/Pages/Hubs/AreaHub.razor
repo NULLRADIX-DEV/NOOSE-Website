@@ -1,5 +1,3 @@
-@* Overview of one drawer group: every page of it the viewer may open, as tiles with their open items.
-   One component for all five groups; the route decides which. *@
 @page "/akten"
 @page "/ermittlung"
 @page "/analyse"
@@ -7,9 +5,11 @@
 @page "/leitung"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @implements IDisposable
+@using NOOSE_Website.Components.Staff.Nr
 @using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
 @using NOOSE_Website.Models.Navigation
-@using NOOSE_Website.Components.Pages.Hubs.Shared
+@using NOOSE_Website.Models.Own
 @inject NavigationManager Nav
 @inject IAuthorizationService Authorization
 @inject INavPreferencesService NavPrefs
@@ -17,35 +17,36 @@
 
 <PageTitle>@NavAreaCatalog.Name(_area) · FIB</PageTitle>
 
-<PageHeader Icon="@NavAreaCatalog.Icon(_area)" Title="@NavAreaCatalog.Name(_area)"
-            Subtitle="Alle Seiten dieses Bereichs, die du öffnen darfst" HelpNavKey="dashboard" />
+<StaffSide Pages="_areas" Column="true" />
 
-@if (_entries is null)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_entries.Count == 0)
-{
-    <EmptyState Icon="@NavAreaCatalog.Icon(_area)" Title="Hier ist nichts für dich freigegeben"
-                Text="Deine Rechte reichen für keine Seite dieses Bereichs." />
-}
-else
-{
-    <MudGrid Spacing="3">
-        @foreach (var entry in _entries)
-        {
-            <MudItem xs="12" sm="6" lg="4">
-                <HubTile Entry="entry" BadgeKey="@Badges.KeyOf(entry, _allowed)" Count="@Badges.Count(entry, _allowed)" />
-            </MudItem>
-        }
-    </MudGrid>
-}
+<SectionPage Key="bereich" Name="@NavAreaCatalog.Name(_area)" Heading="@HubWords.Question(_area)" Scene="@HubWords.Picture(_area)">
+    @if (_entries is null)
+    {
+        <BlankLines Count="6" />
+    }
+    else if (_entries.Count == 0)
+    {
+        <p class="lead">Deine Rechte reichen für keine Seite dieses Bereichs.</p>
+    }
+    else
+    {
+        <ul class="eintraege bereichsseiten">
+            @for (var i = 0; i < _entries.Count; i++)
+            {
+                var entry = _entries[i];
+                var open = Badges.Count(entry, _allowed);
+                <Entry @key="entry.Key" Index="i" Item="@(new EntryView(entry.Label, open > 0 ? $"{open} offen" : null, entry.Description, Href: entry.Route))" />
+            }
+        </ul>
+    }
+</SectionPage>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private NavArea _area;
     private IReadOnlyList<NavEntry>? _entries;
+    private IReadOnlyList<SideLink> _areas = [];
     private string? _loadedPath;
     private Func<NavEntry, bool> _allowed = _ => false;
 
@@ -75,6 +76,8 @@ else
         _entries = NavPersonalization.Apply(
             NavAreaCatalog.DrawerEntries(_area, Allowed), prefs);
         _allowed = Allowed;
+        _areas = NavAreaCatalog.Areas.Where(a => a == _area || NavAreaCatalog.DrawerEntries(a, Allowed).Count > 0)
+            .Select(a => new SideLink(NavAreaCatalog.Name(a), NavAreaCatalog.HubRoute(a)!, null, a == _area)).ToList();
 
         await Badges.InitializeAsync(user, RendererInfo.IsInteractive);
     }

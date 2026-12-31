@@ -379,7 +379,7 @@ public sealed class NooseiProposalServiceTests
     [Fact]
     public void TheStoredForm_RoundTrips_AndACorruptRowReadsEmpty()
     {
-        var proposal = new NooseiProposal("p1", NooseiProposalKind.Followup, "Wiedervorlage setzen",
+        var proposal = new NooseiProposal("p1", NooseiProposalKind.Followup, "Reminder setzen",
             [new NooseiProposalLine("Akte", "Person X")],
             new NooseiProposalArgs { EntityType = "Person", EntityId = "x", Due = new DateOnly(2026, 11, 5) });
 
@@ -433,6 +433,26 @@ public sealed class NooseiProposalServiceTests
         Assert.Equal(DateOnly.FromDateTime(DateTime.Now).AddDays(2), proposal.Args.Due);
         Assert.Equal("Anrufen", proposal.Args.Text);
         Assert.Equal([Colleague], proposal.Args.AgentIds);
+    }
+
+    [Fact]
+    public async Task AProposedTimeAndLeadAreWrittenAsShown()
+    {
+        var (ctx, personId, _, _) = await SeededAsync();
+        using var owned = ctx;
+        var draft = Followup(personId) with { Time = "18:30", LeadMinutes = 10 };
+
+        var proposal = Assert.IsType<NooseiProposal>((await ProposeAsync(Build(ctx), Leader(), draft)).Proposal);
+        Assert.Contains(proposal.Lines, l => l.Value.EndsWith(", 18:30 Uhr", StringComparison.Ordinal));
+        Assert.Contains(proposal.Lines, l => l.Value == "10 Minuten vorher");
+        await Executor(ctx).ExecuteAsync(await StoreAsync(ctx, proposal), proposal.Id, Leader());
+
+        await using var db = ctx.NewContext();
+        var followup = await db.Followups.SingleAsync();
+        Assert.Equal((true, ReminderLead.TenMinutes), (followup.HasTime, followup.Lead));
+        Assert.Equal(new TimeOnly(18, 30), TimeOnly.FromDateTime(MeetingTime.Local(followup.DueAt)));
+        Assert.Null((await ProposeAsync(Build(ctx), Leader(), draft with { Time = "halb sieben" })).Proposal);
+        Assert.Null((await ProposeAsync(Build(ctx), Leader(), draft with { LeadMinutes = 7 })).Proposal);
     }
 
     private static async Task<(string MessageId, NooseiProposal Proposal)> StoredTagAsync(SqliteTestContext ctx, string personId)

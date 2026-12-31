@@ -1,0 +1,33 @@
+<ul class="koepfe" aria-label="Anwesenheit">
+    @foreach (var row in Rows)
+    {
+        <li @key="row.AgentId">
+            @if (OnToggle.HasDelegate)
+            {
+                <button type="button" class="@(Look(row.Status))" aria-pressed="@(row.Status == MeetingAttendanceStatus.Present ? "true" : "false")"
+                        title="@Label(row)" aria-label="@Label(row)" @onclick="() => OnToggle.InvokeAsync(row)">@MeetingRecord.Initials(row.Codename)</button>
+            }
+            else
+            {
+                <span class="@(Look(row.Status))" role="img" title="@Label(row)" aria-label="@Label(row)">@MeetingRecord.Initials(row.Codename)</span>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MeetingAttendanceRow> Rows { get; set; } = [];
+
+    /// <summary>Someone is marked as there, or no longer; without a listener the heads only show.</summary>
+    [Parameter] public EventCallback<MeetingAttendanceRow> OnToggle { get; set; }
+
+    private static string Look(MeetingAttendanceStatus status) => status switch
+    {
+        MeetingAttendanceStatus.Present => "da",
+        MeetingAttendanceStatus.SignedOff => "weg",
+        MeetingAttendanceStatus.Missing => "fehlt",
+        _ => "offen",
+    };
+
+    private static string Label(MeetingAttendanceRow row) => $"{row.Codename}, {WhenWords.Lower(MeetingAttendanceStatusDisplay.Name(row.Status))}";
+}

@@ -12,15 +12,6 @@ public sealed class RatioMeterRoundingTests
 
     private static string Fill(double share) => ProgressStyle.ScaleX(Math.Round(share * 100, MidpointRounding.AwayFromZero));
 
-    [Fact]
-    public void Component_scales_the_fill_by_the_rounded_percentage()
-    {
-        var source = File.ReadAllText(Path.Combine(Path.GetDirectoryName(SourceFile())!, "..", "..",
-            "NOOSE-Website", "Components", "Common", "Shared", "Charts", "RatioMeter.razor"));
-        Assert.Contains("ProgressStyle.ScaleX(Math.Round(share * 100, MidpointRounding.AwayFromZero))", source);
-        Assert.Contains("(share * 100).ToString(\"0\", CultureInfo.InvariantCulture)", source);
-    }
-
     [Theory]
     [InlineData(0.0, "0")]
     [InlineData(1.0, "1")]

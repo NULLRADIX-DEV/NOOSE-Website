@@ -1,11 +1,11 @@
-// tooltips, rail height
+// tooltips
 (function () {
     'use strict';
 
     var BUTTON = '.mud-button-root.mud-button';
     var pending = new Set();
     var queued = false;
-    var ICON_ONLY = 'body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *)';
+    var ICON_ONLY = 'body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .mud-snackbar) *)';
     var ICON_BASE = ICON_ONLY.replace(':not(.mud-button-filled:not([data-noose-icon]))', '').replace(':not([data-noose-text])', '');
     var HAS_SUPPORT = !!(window.CSS && CSS.supports && CSS.supports('selector(:has(a))'));
     var OBVIOUS = /^(bearbeiten|abbrechen|schlie\u00dfen|l\u00f6schen|hinzuf\u00fcgen|senden|suchen|filtern|teilen|verwerfen|drucken|druck \/ pdf|zur\u00fcck)$/i;
@@ -186,38 +186,6 @@
     document.addEventListener('pointerdown', hide, true);
     document.addEventListener('scroll', hide, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hide(); } });
-
-    // true when found
-    window.nooseRailFit = function (id) {
-        var shell = document.getElementById(id);
-        if (!shell) { return false; }
-        if (shell.hasAttribute('data-noose-fit')) { return true; }
-        shell.setAttribute('data-noose-fit', '');
-        // pane scrolls
-        if (shell.parentElement.closest('.record-rail-content, .mud-dialog')) {
-            shell.style.setProperty('--record-rail-hoehe', 'auto');
-            return true;
-        }
-        var observer;
-        var fit = function () {
-            if (!shell.isConnected) {
-                observer.disconnect();
-                window.removeEventListener('resize', fit);
-                return;
-            }
-            var container = shell.closest('.mud-container') || document.body;
-            var gap = parseFloat(getComputedStyle(container).paddingBottom) || 0;
-            var top = shell.getBoundingClientRect().top + window.scrollY;
-            var height = Math.max(Math.floor(window.innerHeight - top - gap), 360);
-            shell.style.setProperty('--record-rail-hoehe', height + 'px');
-        };
-        // header may grow
-        observer = new ResizeObserver(fit);
-        observer.observe(shell.parentElement);
-        window.addEventListener('resize', fit);
-        fit();
-        return true;
-    };
 })();
 
 // import map lookup

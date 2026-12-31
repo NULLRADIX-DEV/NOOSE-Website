@@ -1,26 +1,14 @@
-@* Single-value name prompt for the value-list admin panel. *@
-<MudDialog>
-    <DialogContent>
-        @if (!string.IsNullOrWhiteSpace(Text))
-        {
-            <MudText Typo="Typo.body2" Class="mb-3">@Text</MudText>
-        }
-        <MudTextField @bind-Value="_value" Label="@Label" Variant="Variant.Outlined" AutoFocus="true"
-                      Immediate="true" MaxLength="@MaxLength" OnKeyDown="KeyDown" />
-        @if (_error)
-        {
-            <MudText Typo="Typo.caption" Color="Color.Error">Bitte einen Wert angeben.</MudText>
-        }
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Confirm">@ConfirmText</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Hint="@Text" Verb="@ConfirmText" Save="SaveAsync" Result="() => _value.Trim()"
+           Dirty="@(_value != (InitialValue ?? string.Empty))" Typing="true">
+    <label class="zeig" for="wert">@Label</label>
+    <input class="feld" id="wert" autocomplete="off" maxlength="@MaxLength" @bind="_value" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted small" role="alert">Bitte einen Wert angeben.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public string Title { get; set; } = "Wert";
     [Parameter] public string? Text { get; set; }
     [Parameter] public string Label { get; set; } = "Wert";
@@ -33,25 +21,11 @@
 
     protected override void OnInitialized() => _value = InitialValue ?? string.Empty;
 
-    private void Confirm()
+    private Task<bool> SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(_value))
-        {
-            _error = true;
-            return;
-        }
-        MudDialog.Close(DialogResult.Ok(_value.Trim()));
+        _error = string.IsNullOrWhiteSpace(_value);
+        return Task.FromResult(!_error);
     }
-
-    private void KeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            Confirm();
-        }
-    }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the dialog; returns the trimmed value or null on cancel.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, string title, string? text = null,
@@ -66,7 +40,7 @@
             { x => x.ConfirmText, confirmText },
             { x => x.MaxLength, maxLength },
         };
-        var reference = await dialog.ShowAsync<ValueNameDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<ValueNameDialog>(title, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string value } ? value : null;
     }

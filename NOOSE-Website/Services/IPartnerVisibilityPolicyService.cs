@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
@@ -13,4 +14,8 @@ public interface IPartnerVisibilityPolicyService
 
     /// <summary>Visible tab slugs for this viewer on a record, minus blocked content; null = all tabs.</summary>
     Task<IReadOnlySet<string>?> GetVisibleTabsAsync(ClaimsPrincipal user, string typeKey, string recordId, CancellationToken cancellationToken = default);
+
+    /// <summary>The same rule for a whole list of records of one type, in a fixed number of queries.</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlySet<string>?>> GetVisibleTabsManyAsync(PartnerAgency agency, string? meId,
+        string typeKey, IReadOnlyCollection<string> recordIds, CancellationToken cancellationToken = default);
 }

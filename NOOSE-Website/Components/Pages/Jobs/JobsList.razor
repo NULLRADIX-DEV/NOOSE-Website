@@ -1,4 +1,5 @@
 @page "/aufgaben"
+@using NOOSE_Website.Components.Jobs.Nr
 @inject IJobService JobService
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -6,154 +7,46 @@
 
 <PageTitle>Aufgaben-Board · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.AssignmentTurnedIn" Title="Aufgaben-Board"
-            Subtitle="Gemeinsames Team-Board: Karten per Drag & Drop zwischen den Spalten verschieben, um den Status zu ändern.">
-    <MoreActions>
-        <SavedViewButton BaseRoute="/aufgaben" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=aufgaben" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/aufgaben" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=aufgaben">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
+<JobBoardSide OnlyMine="_onlyMy" OnlyMineChanged="OnlyMySelected" Priority="_priorityFilter" PriorityChanged="PrioritySelected" />
+
+<div class="brettseite" data-spalte="@_column">
+    <PageBar Title="Was ist zu tun?">
+        <label class="visually-hidden" for="aufgaben-suche">Aufgaben suchen</label>
+        <input class="feld" id="aufgaben-suche" type="search" autocomplete="off" placeholder="Titel, Aktenzeichen oder Agent"
+               @bind:get="_search" @bind:set="SearchModified" @bind:event="oninput" />
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/aufgaben/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Aufgabe</MudButton>
+            <a class="knopf" href="/aufgaben/neu">Aufgabe anlegen</a>
         </AuthorizeView>
-    </Actions>
-</PageHeader>
+        <MoreMenu Down="true">
+            <SavedViewButton BaseRoute="/aufgaben" Filters="FilterState" OnApply="ApplyViewAsync" />
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <a href="/papierkorb?tab=aufgaben">Papierkorb</a>
+            </AuthorizeView>
+        </MoreMenu>
+    </PageBar>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @* below 600px: search over the full row, the two filters folded behind "Filter (n)" *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 flex-wrap noose-filterleiste">
-        <MudTextField T="string" Value="_search" ValueChanged="SearchModified" Placeholder="Suchen (Titel, Aktenzeichen, Agent)…"
-                      Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
-                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:360px;"
-                      Class="noose-filter-feld" />
-        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
-                   Class="noose-nur-handy" OnClick="@(() => _filtersOpen = !_filtersOpen)">Filter (@ActiveFilters)</MudButton>
-        <MudSpacer />
-        <MudSwitch T="bool" Value="_onlyMy" ValueChanged="OnlyMySelected" Color="Color.Primary" Label="Nur meine" Class="@FilterFold" />
-        <MudSelect T="JobPriority?" Value="_priorityFilter" ValueChanged="PrioritySelected" Label="Priorität" Dense="true"
-                   Clearable="true" Variant="Variant.Outlined" Style="max-width:200px;" Class="@($"noose-filter-feld {FilterFold}")">
-            <MudSelectItem T="JobPriority?" Value="@((JobPriority?)null)">Alle</MudSelectItem>
-            @foreach (var p in JobPriorityDisplay.All)
+    @if (_load)
+    {
+        <div aria-busy="true"><BlankLines Count="4" /></div>
+    }
+    else
+    {
+        var shown = _all.Where(z => JobBoardRules.Matches(z, _search, _priorityFilter)).ToList();
+        var columns = JobBoardRules.Columns(shown);
+        <p class="stand" role="status">@JobBoardRules.Sentence(shown.Count, shown.Count(z => JobBoardRules.Overdue(z, _today)))</p>
+        <div class="sichten nur-handy" role="group" aria-label="Spalte">
+            @for (var i = 0; i < columns.Count; i++)
             {
-                <MudSelectItem T="JobPriority?" Value="@p">@JobPriorityDisplay.Name(p)</MudSelectItem>
+                var at = i;
+                <button type="button" aria-pressed="@(_column == at ? "true" : "false")" @onclick="() => _column = at">
+                    <span data-name="@columns[at].Name">@columns[at].Name</span>
+                    <b>@columns[at].Cards.Count</b>
+                </button>
             }
-        </MudSelect>
-    </MudStack>
-
-    <MudGrid Class="mb-4">
-        @* below 960px the status switch under the filters carries the same counts, so only "Überfällig" stays *@
-        @foreach (var s in JobStatusDisplay.All)
-        {
-            <MudItem xs="6" md="3" Class="noose-schmal-aus">
-                <MudPaper Class="pa-3" Elevation="2">
-                    <MudText Typo="Typo.h5">@Count(s)</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@JobStatusDisplay.Name(s)</MudText>
-                </MudPaper>
-            </MudItem>
-        }
-        <MudItem xs="6" md="3">
-            <MudPaper Class="pa-3" Elevation="2">
-                <MudText Typo="Typo.h5" Color="@(CountOverdue > 0 ? Color.Error : Color.Default)">@CountOverdue</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Überfällig</MudText>
-            </MudPaper>
-        </MudItem>
-    </MudGrid>
-
-    <MudDropContainer T="JobRow" @ref="_container" Items="_all"
-                      ItemsSelector="@((item, zone) => item.Status.ToString() == zone && Matches(item))"
-                      ItemDropped="ItemDroppedAsync"
-                      CanDrop="@((item, zone) => item.MayStatusChange)"
-                      ApplyDropClassesOnDragStarted="true"
-                      CanDropClass="aufgaben-dropzone-aktiv" NoDropClass="aufgaben-dropzone-gesperrt">
-        <ChildContent>
-            @* below 960px one status column at a time, picked here; from 960px up all four stand side by side *@
-            <MudToggleGroup T="JobStatus" Value="_boardStatus" ValueChanged="@(v => _boardStatus = v)" Color="Color.Primary"
-                            Size="Size.Small" Outlined="true" CheckMark="false" Class="noose-nur-schmal mb-3">
-                @foreach (var s in JobStatusDisplay.All)
-                {
-                    <MudToggleItem Value="s">
-                        <MudIcon Icon="@Symbol(s)" Size="Size.Small" Class="mr-1" />
-                        <span class="noose-mobil-aus mr-1">@JobStatusDisplay.Name(s)</span>
-                        <span>(@Count(s))</span>
-                    </MudToggleItem>
-                }
-            </MudToggleGroup>
-            <div class="aufgaben-board">
-                @foreach (var s in JobStatusDisplay.All)
-                {
-                    <div class="@(s == _boardStatus ? "aufgaben-spalte" : "aufgaben-spalte aufgaben-spalte-zu")">
-                        <div class="aufgaben-spalte-kopf" style="@($"background-color:{Colour(s)};")">
-                            <MudIcon Icon="@Symbol(s)" Size="Size.Small" />
-                            <span>@JobStatusDisplay.Name(s)</span>
-                            <MudSpacer />
-                            <span>(@Count(s))</span>
-                        </div>
-                        <MudDropZone T="JobRow" Identifier="@s.ToString()" Class="aufgaben-spalte-body" />
-                    </div>
-                }
-            </div>
-        </ChildContent>
-        <ItemRenderer>
-            @* Navigate via @onclick: a real link would be swallowed by the drag container's preventDefault. *@
-            <MudPaper Class="aufgaben-karte pa-3" Elevation="2" @onclick="@(() => Open(context))">
-                <MudStack Spacing="2">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                        <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="noose-eintrag-titel">@context.Title</MudText>
-                        <div class="d-flex align-center">
-                            <JobPriorityChip Priority="context.Priority" />
-                            @if (context.MayStatusChange)
-                            {
-                                @* dragging needs a mouse and all four columns side by side; below 960px the status moves from
-                                   this menu instead, behind the same check the drop zones ask (CanDrop) *@
-                                <div class="noose-nur-schmal" @onclick:stopPropagation="true">
-                                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AriaLabel="Status ändern"
-                                             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                                        @foreach (var target in JobStatusDisplay.All.Where(t => t != context.Status))
-                                        {
-                                            <MudMenuItem Icon="@Symbol(target)" OnClick="@(() => ChangeStatusAsync(context, target))">Nach „@JobStatusDisplay.Name(target)“</MudMenuItem>
-                                        }
-                                    </MudMenu>
-                                </div>
-                            }
-                        </div>
-                    </MudStack>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.CaseNumber</MudText>
-                    @if (context.DueDate is { } f)
-                    {
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" Color="@(Overdue(context) ? Color.Error : Color.Default)" />
-                            <MudText Typo="Typo.caption" Color="@(Overdue(context) ? Color.Error : Color.Default)">
-                                @f.ToLocalTime().ToString("dd.MM.yyyy")@(Overdue(context) ? " · überfällig" : "")
-                            </MudText>
-                        </MudStack>
-                    }
-                    @if (context.AssignedCodenames.Count > 0)
-                    {
-                        <div class="d-flex flex-wrap" style="gap:.25rem;">
-                            @foreach (var c in context.AssignedCodenames)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Person">@c</MudChip>
-                            }
-                        </div>
-                    }
-                </MudStack>
-            </MudPaper>
-        </ItemRenderer>
-    </MudDropContainer>
-}
+        </div>
+        <Board TCard="JobRow" Columns="columns" View="z => JobBoardRules.Card(z, _today)" OnMove="MoveAsync" />
+    }
+</div>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
@@ -165,13 +58,8 @@ else
     private JobPriority? _priorityFilter;
     private List<JobRow> _all = new();
     private ClaimsPrincipal _user = default!;
-    private MudDropContainer<JobRow>? _container;
-    private bool _filtersOpen;
-    // the one column the board shows below 960px
-    private JobStatus _boardStatus = JobStatus.Open;
-
-    private int ActiveFilters => (_onlyMy ? 1 : 0) + (_priorityFilter is null ? 0 : 1);
-    private string FilterFold => _filtersOpen ? string.Empty : "noose-filter-zu";
+    private DateOnly _today = MeetingTime.Day(DateTime.UtcNow);
+    private int _column;
 
     protected override async Task OnInitializedAsync()
     {
@@ -195,7 +83,6 @@ else
         ReadFilters(query);
         if (_onlyMy == onlyMy)
         {
-            _container?.Refresh();
             return;
         }
         try
@@ -204,7 +91,7 @@ else
         }
         catch
         {
-            // no endless spinner; the button tells the agent the reload failed
+            // retry button reports
             _load = false;
             throw;
         }
@@ -218,7 +105,6 @@ else
         ("prio", _priorityFilter?.ToString()),
     ];
 
-    // the board used to keep its filters in memory only, so not even a reload survived them
     private Task PersistFiltersAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
 
     private async Task LoadAsync()
@@ -232,8 +118,8 @@ else
             return;
         }
         _all = rows;
+        _today = MeetingTime.Day(DateTime.UtcNow);
         _load = false;
-        _container?.Refresh();
     }
 
     private async Task OnlyMySelected(bool value)
@@ -243,91 +129,38 @@ else
         await LoadAsync();
     }
 
-    private Task SearchModified(string value)
+    private Task SearchModified(string? value)
     {
         _search = value ?? string.Empty;
-        _container?.Refresh();
         return PersistFiltersAsync();
     }
 
     private Task PrioritySelected(JobPriority? priority)
     {
         _priorityFilter = priority;
-        _container?.Refresh();
         return PersistFiltersAsync();
     }
 
-    /// <summary>Client-side filter; the "only mine" filter runs server-side.</summary>
-    private bool Matches(JobRow z)
+    private async Task MoveAsync(BoardMove<JobRow> move)
     {
-        if (_priorityFilter is not null && z.Priority != _priorityFilter)
-        {
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            return true;
-        }
-        var s = _search.Trim();
-        return z.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.AssignedCodenames.Any(c => c.Contains(s, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private int Count(JobStatus s) => _all.Count(z => z.Status == s && Matches(z));
-    private int CountOverdue => _all.Count(z => Matches(z) && Overdue(z));
-
-    private static bool Overdue(JobRow z)
-        => z.DueDate is { } f && f.Date < DateTime.Today && JobStatusDisplay.IsOpen(z.Status);
-
-    private async Task ItemDroppedAsync(MudItemDropInfo<JobRow> info)
-    {
-        var item = info.Item;
-        if (item is null || !Enum.TryParse<JobStatus>(info.DropzoneIdentifier, out var target))
+        var item = move.Card;
+        if (!item.MayStatusChange || !Enum.TryParse<JobStatus>(move.To, out var target) || item.Status == target)
         {
             return;
         }
-        await ChangeStatusAsync(item, target);
-    }
-
-    private async Task ChangeStatusAsync(JobRow item, JobStatus target)
-    {
-        if (item.Status == target)
-        {
-            return;
-        }
-        var alt = item.Status;
-        item.Status = target; // optimistic
-        _container?.Refresh();
+        var before = item.Status;
+        // optimistic
+        item.Status = target;
+        StateHasChanged();
         try
         {
             await JobService.StatusSetAsync(item.Id, target, _user);
         }
         catch (Exception ex)
         {
-            item.Status = alt; // roll back
-            _container?.Refresh();
+            // roll back
+            item.Status = before;
             Snackbar.Add(ex.Message, Severity.Error);
         }
     }
-
-    private void Open(JobRow z) => Nav.NavigateTo($"/aufgaben/{z.Id}");
-
-    private static string Colour(JobStatus s) => s switch
-    {
-        JobStatus.Open => "var(--mud-palette-info)",
-        JobStatus.InProcessing => "var(--mud-palette-warning)",
-        JobStatus.Done => "var(--mud-palette-success)",
-        JobStatus.Aborted => "var(--mud-palette-dark)",
-        _ => "var(--mud-palette-surface)",
-    };
-
-    private static string Symbol(JobStatus s) => s switch
-    {
-        JobStatus.Open => Icons.Material.Filled.RadioButtonUnchecked,
-        JobStatus.InProcessing => Icons.Material.Filled.Autorenew,
-        JobStatus.Done => Icons.Material.Filled.CheckCircle,
-        JobStatus.Aborted => Icons.Material.Filled.Cancel,
-        _ => Icons.Material.Filled.HelpOutline,
-    };
 }

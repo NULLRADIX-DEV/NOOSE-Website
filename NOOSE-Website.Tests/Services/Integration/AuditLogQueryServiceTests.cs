@@ -377,7 +377,7 @@ public sealed class AuditLogQueryServiceTests
 
         Assert.Equal(new[] { "Beides", "Extern", "Intern" }, result.Agents.Select(a => a.Codename).ToArray());
         Assert.Equal("LSPD", result.Agents.Single(a => a.Codename == "Extern").Marker);
-        Assert.Equal("Teamleitung · DoJ", result.Agents.Single(a => a.Codename == "Beides").Marker);
+        Assert.Equal("Teamleitung, DoJ", result.Agents.Single(a => a.Codename == "Beides").Marker);
         Assert.Null(result.Agents.Single(a => a.Codename == "Intern").Marker);
     }
 

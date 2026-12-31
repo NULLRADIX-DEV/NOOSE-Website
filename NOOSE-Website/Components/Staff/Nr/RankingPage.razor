@@ -1,0 +1,99 @@
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.Gamification
+@using NOOSE_Website.Navigation.Shell
+@inject IGamificationService Gamification
+@inject IDecorationService Decorations
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<StaffSide Pages="Pages" Choices="Choices" />
+
+@if (_view is null)
+{
+    <section class="kapitel seite auswertung" aria-busy="true">
+        <h1 class="anker mittel">Wer liegt vorn?</h1>
+        <BlankLines Count="5" />
+    </section>
+}
+else
+{
+    @* keeps every place *@
+    <div class="lange-liste">
+        <InsightPage View="_view" Topic="@_topic" TopicChanged="PickTopicAsync" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Periods
+        = Enum.GetValues<GamificationPeriod>().Select(p => (p.ToString(), GamificationPeriodDisplay.Name(p))).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Figures = RankingWords.Figures.Select(f => (f.Key, f.Label)).ToList();
+
+    private GamificationPeriod _period = GamificationPeriod.AllTime;
+    private string _figure = RankingWords.Known(null);
+    private string? _topic;
+    private LeaderboardView _board = LeaderboardView.Empty;
+    private IReadOnlyDictionary<string, IReadOnlyList<DecorationPlaqueView>> _plaques
+        = new Dictionary<string, IReadOnlyList<DecorationPlaqueView>>();
+    private InsightView? _view;
+
+    private IReadOnlyList<StaffSideChoice> Choices =>
+    [
+        new("Zeitraum", Periods, _period.ToString(), EventCallback.Factory.Create<string>(this, PickPeriodAsync)),
+        new("Neben den Punkten", Figures, _figure, EventCallback.Factory.Create<string>(this, PickFigureAsync)),
+    ];
+
+    protected override Task OnInitializedAsync()
+    {
+        _period = QueryState.ReadEnum<GamificationPeriod>(Nav, "zeitraum") ?? GamificationPeriod.AllTime;
+        _figure = RankingWords.Known(QueryState.Read(Nav, "zahl"));
+        _topic = QueryState.Read(Nav, "thema");
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _board = await Gamification.GetLeaderboardAsync(_period);
+        try
+        {
+            _plaques = await Decorations.GetPlaquesAsync(_board.Ranked.Concat(_board.OutOfCompetition).Select(e => e.AgentId).ToList(), User);
+        }
+        catch
+        {
+            /* best effort */
+        }
+        Compose();
+    }
+
+    private void Compose() => _view = RankingWords.View(_board, GamificationPeriodDisplay.Name(_period), _figure, _plaques);
+
+    private async Task PickPeriodAsync(string period)
+    {
+        _period = Enum.Parse<GamificationPeriod>(period);
+        await PersistAsync();
+        await LoadAsync();
+    }
+
+    private Task PickFigureAsync(string figure)
+    {
+        _figure = RankingWords.Known(figure);
+        Compose();
+        return PersistAsync();
+    }
+
+    private Task PickTopicAsync(string topic)
+    {
+        _topic = topic;
+        return PersistAsync();
+    }
+
+    private Task PersistAsync() => QueryState.WriteAsync(JS, Nav,
+        ("zeitraum", _period == GamificationPeriod.AllTime ? null : _period.ToString()),
+        ("zahl", _figure == RankingWords.Known(null) ? null : _figure),
+        ("thema", _topic is null or RankingWords.Ranked ? null : _topic));
+}

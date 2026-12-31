@@ -1,0 +1,62 @@
+@inject IPublicLeadershipService Leadership
+@inject ISnackbar Snackbar
+@inject ILogger<OwnRosterSection> Log
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure(_hidden ? "maske" : "auge")">
+    @if (_load)
+    {
+        <BlankLines Count="2" />
+    }
+    else
+    {
+        <p class="kern">@(_hidden ? "Nein, öffentlich findet dich niemand." : _leads ? "Ja, du stehst mit deinem Klarnamen auf der öffentlichen Seite." : "Ja, dein Dienstausweis lässt sich öffentlich prüfen.")</p>
+        <SwitchRow Label="Mich öffentlich zeigen" Value="@(!_hidden)" ValueChanged="ChangeAsync" Disabled="@(!User.MayWrite() || _busy)"
+                   Hint="@(_leads ? "Die Seite zeigt Klarname, Dienstgrad, Foto und Telefonnummer. Dein Ausweis lässt sich dann auch prüfen." : "Wer den Code auf deinem Ausweis scannt, sieht Codename und Dienstgrad. Auf der Mitarbeiterseite steht nur die Führung.")" />
+        <p class="muted">Wer fehlt, fehlt einfach. Die Seite verrät es niemandem.</p>
+        <p class="weiter"><a href="/fuehrung" target="_blank" rel="noopener">Die öffentliche Seite ansehen</a></p>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private bool _hidden;
+    private bool _load = true;
+    private bool _busy;
+
+    // same floor as the page
+    private bool _leads => User.GetRank() is { } rank && rank >= LeadershipChart.RankFloor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _hidden = await Leadership.IsOwnHiddenAsync(User);
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Roster visibility failed to load");
+        }
+        _load = false;
+    }
+
+    private async Task ChangeAsync(bool shown)
+    {
+        _busy = true;
+        try
+        {
+            await Leadership.SetOwnHiddenAsync(!shown, User);
+            _hidden = !shown;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

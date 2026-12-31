@@ -62,6 +62,14 @@ public class NavCatalogPlacementTests
         Assert.Equal("Administration", listed.Label);
     }
 
+    [Theory]
+    [InlineData("/bewerbungs-tests/abc", "bewerbungen")]
+    [InlineData("/bewerbungs-vorlagen/neu", "bewerbungen")]
+    [InlineData("/admin/vorlagen/personal-vorlage/neu", "einstellungen")]
+    [InlineData("/lageberichte/archiv", "statistik")]
+    public void Pages_with_an_address_of_their_own_belong_to_an_entry(string route, string key)
+        => Assert.Equal(key, NavCatalog.ByRoute(route)!.Key);
+
     [Fact]
     public void Organisations_share_one_drawer_entry_and_the_trail_still_names_the_list()
     {
@@ -84,6 +92,33 @@ public class NavCatalogPlacementTests
             Assert.StartsWith("/personal?tab=", entry.Route);
         }
     }
+
+    [Fact]
+    public void A_retired_page_keeps_its_address_and_is_offered_nowhere()
+    {
+        var entry = NavCatalog.ByKey("aktivitaeten")!;
+
+        Assert.True(entry.Retired);
+        Assert.Same(entry, NavCatalog.ByRoute("/aktivitaeten"));
+        Assert.Same(entry, NavCatalog.ByRoute("/aktivitaeten/abc"));
+        Assert.DoesNotContain(entry, NavAreaCatalog.ListedEntries(entry.Area));
+        Assert.DoesNotContain(entry, NavCatalog.Section(entry.Section));
+        Assert.DoesNotContain(entry, NavAreaCatalog.DrawerEntries(entry.Area, _ => true));
+    }
+
+    [Theory]
+    [InlineData("/aktivitaeten", true)]
+    [InlineData("/aktivitaeten?art=Streife", true)]
+    [InlineData("/aktivitaeten/abc", false)]
+    [InlineData("/tests", false)]
+    [InlineData(null, false)]
+    public void Only_the_list_itself_leaves_the_quick_search(string? route, bool retired)
+        => Assert.Equal(retired, NavCatalog.IsRetired(route));
+
+    [Fact]
+    public void Every_page_of_the_help_menu_stands_under_a_heading()
+        => Assert.All(NavAreaCatalog.ListedEntries(NavArea.Hilfe),
+            e => Assert.Contains(e.Group, new[] { NavAreaCatalog.LookUp, NavAreaCatalog.AboutTheApp }));
 
     [Fact]
     public void Every_drawer_group_has_an_overview_that_its_route_resolves_to()

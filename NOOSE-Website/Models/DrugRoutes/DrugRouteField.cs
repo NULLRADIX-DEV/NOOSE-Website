@@ -8,6 +8,7 @@ public enum DrugRouteField
 {
     Designation,
     Substance,
+    Category,
     Description,
     Findings,
     Remarks,
@@ -22,6 +23,7 @@ public static class DrugRouteFieldDisplay
     {
         DrugRouteField.Designation => "Bezeichnung",
         DrugRouteField.Substance => "Ware",
+        DrugRouteField.Category => "Kategorie",
         DrugRouteField.Description => "Beschreibung",
         DrugRouteField.Findings => "Erkenntnisse",
         DrugRouteField.Remarks => "Bemerkungen",
@@ -40,6 +42,7 @@ public static class DrugRouteFieldFormat
     {
         DrugRouteField.Designation => InlineEditingRules.Normalize(i.Designation),
         DrugRouteField.Substance => InlineEditingRules.Normalize(i.Substance),
+        DrugRouteField.Category => InlineEditingRules.Normalize(i.CategoryId),
         DrugRouteField.Description => InlineEditingRules.Normalize(i.Description),
         DrugRouteField.Findings => InlineEditingRules.Normalize(i.Findings),
         DrugRouteField.Remarks => InlineEditingRules.Normalize(i.Remarks),
@@ -56,6 +59,7 @@ public static class DrugRouteFieldFormat
         {
             case DrugRouteField.Designation: i.Designation = text ?? string.Empty; break;
             case DrugRouteField.Substance: i.Substance = text; break;
+            case DrugRouteField.Category: i.CategoryId = text; break;
             case DrugRouteField.Description: i.Description = text; break;
             case DrugRouteField.Findings: i.Findings = text; break;
             case DrugRouteField.Remarks: i.Remarks = text; break;

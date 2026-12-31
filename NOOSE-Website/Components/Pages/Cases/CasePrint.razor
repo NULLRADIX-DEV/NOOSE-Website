@@ -73,7 +73,7 @@ else
         @if (_case.Agents.Count > 0)
         {
             <section>
-                <h2>Fallführung &amp; zugeteilte Agenten</h2>
+                <h2>Vorgangsleitung &amp; zugeteilte Agenten</h2>
                 <table class="druck-tabelle">
                     <thead><tr><th>Agent</th><th>Funktion</th></tr></thead>
                     <tbody>
@@ -81,7 +81,7 @@ else
                         {
                             <tr>
                                 <td>@(a.Agent?.Codename ?? "—")</td>
-                                <td>@(a.IsCaseLead ? "Fallführer" : "Zugeteilt")</td>
+                                <td>@(a.IsCaseLead ? "Vorgangsleitung" : "Zugeteilt")</td>
                             </tr>
                         }
                     </tbody>

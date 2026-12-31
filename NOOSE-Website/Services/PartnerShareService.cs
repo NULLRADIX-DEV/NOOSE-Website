@@ -726,7 +726,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         try
         {
             await notifications.NotifyAsync(request.CreatedById, NotificationType.RequestDecided,
-                $"Deine Anfrage „{Clip(request.TargetDesignation)}“ wurde beantwortet: Eine Akte ist für dich freigegeben.",
+                $"Ihre Anfrage „{Clip(request.TargetDesignation)}“ wurde beantwortet: Eine Akte ist für Sie freigegeben.",
                 SearchNavigation.For(entityType, entityId), cancellationToken);
         }
         catch { /* best effort */ }
@@ -745,7 +745,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         try
         {
             await notifications.NotifyAsync(request.CreatedById, NotificationType.RequestDecided,
-                $"Deine Anfrage „{Clip(request.TargetDesignation)}“ wurde abgelehnt.", "/anfragen", cancellationToken);
+                $"Ihre Anfrage „{Clip(request.TargetDesignation)}“ wurde abgelehnt.", "/anfragen", cancellationToken);
         }
         catch { /* best effort */ }
         broadcaster?.Report();

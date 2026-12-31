@@ -1,0 +1,113 @@
+@implements IDisposable
+@using NOOSE_Website.Navigation.Shell
+
+@code {
+    /// <summary>Around one record instead of the whole net.</summary>
+    [Parameter, EditorRequired] public bool Around { get; set; }
+
+    [Parameter] public EventCallback<bool> AroundChanged { get; set; }
+
+    [Parameter, EditorRequired] public int Depth { get; set; }
+
+    [Parameter] public EventCallback<int> DepthChanged { get; set; }
+
+    /// <summary>Key of the shown threads, as saved views keep it.</summary>
+    [Parameter, EditorRequired] public string Threads { get; set; } = GraphFilters.AllThreads;
+
+    [Parameter] public EventCallback<string> ThreadsChanged { get; set; }
+
+    /// <summary>Kinds this viewer can meet.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<GraphKind> Kinds { get; set; } = [];
+
+    /// <summary>Chosen kinds; none means all.</summary>
+    [Parameter, EditorRequired] public IReadOnlyCollection<string> Picked { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyCollection<string>> PickedChanged { get; set; }
+
+    /// <summary>Records per kind in the shown net.</summary>
+    [Parameter] public IReadOnlyDictionary<string, int> Counts { get; set; } = new Dictionary<string, int>();
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws shell
+        var state = $"{Around}|{Depth}|{Threads}|{string.Join(',', Kinds.Select(k => k.Type))}|{string.Join(',', Picked)}|{string.Join(',', Counts)}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="wahl">
+            <h2>Ausschnitt</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@Pressed(Around)" @onclick="() => AroundChanged.InvokeAsync(true)"><span>Umfeld einer Akte</span></button></li>
+                <li><button type="button" aria-pressed="@Pressed(!Around)" @onclick="() => AroundChanged.InvokeAsync(false)"><span>Ganzes Netz</span></button></li>
+            </ul>
+        </section>
+        @if (Around)
+        {
+            <section class="wahl schritte">
+                <h2>Schritte</h2>
+                <ul>
+                    @foreach (var depth in GraphFilters.Depths)
+                    {
+                        <li>
+                            <button type="button" aria-pressed="@Pressed(depth == Depth)" aria-label="@(depth == 1 ? "Ein Schritt weit" : $"{depth} Schritte weit")"
+                                    @onclick="() => DepthChanged.InvokeAsync(depth)"><span>@depth</span></button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        <section class="wahl">
+            <h2>Verbindungen</h2>
+            <ul>
+                @foreach (var (key, label) in GraphFilters.Threads)
+                {
+                    <li><button type="button" aria-pressed="@Pressed(key == Threads)" @onclick="() => ThreadsChanged.InvokeAsync(key)"><span>@label</span></button></li>
+                }
+            </ul>
+        </section>
+        <section class="wahl">
+            <h2>Akten</h2>
+            <ul>
+                <li><button type="button" aria-pressed="@Pressed(Picked.Count == 0)" @onclick="() => PickedChanged.InvokeAsync([])"><span>Alle Arten</span></button></li>
+                @foreach (var kind in Kinds)
+                {
+                    <li>
+                        <button type="button" aria-pressed="@Pressed(Picked.Contains(kind.Type))" @onclick="() => ToggleAsync(kind.Type)">
+                            <span>@kind.Many</span>
+                            @if (Counts.TryGetValue(kind.Type, out var count))
+                            {
+                                <b>@count</b>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    };
+
+    private Task ToggleAsync(string type)
+        => PickedChanged.InvokeAsync(Picked.Contains(type) ? Picked.Where(t => t != type).ToList() : [.. Picked, type]);
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _side?.Dispose();
+}

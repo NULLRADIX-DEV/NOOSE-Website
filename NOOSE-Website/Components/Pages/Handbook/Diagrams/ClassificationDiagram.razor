@@ -1,16 +1,14 @@
 @* The three classification steps and the score floor each one sets. *@
 
 <FlowDiagram Caption="Die drei Einstufungen"
-             Description="Prüffall, Verdachtsfall und gesichert staatsgefährdend, mit dem Sockel, den jede Stufe im Bedrohungs-Score setzt."
-             Steps="_steps"
-             Footnote="Jede Änderung wird mit Begründung und Datum festgehalten." />
+             Description="Prüffall, Verdachtsfall und gesichert staatsgefährdend, mit dem Mindestwert, den jede Stufe im Bedrohungs-Score setzt."
+             Steps="_steps" />
 
 @code {
     private static readonly IReadOnlyList<FlowDiagram.FlowStep> _steps =
     [
-        new("Prüffall", "Es gibt Anhaltspunkte, mehr nicht. Wir schauen hin.", "Score ab 12"),
-        new("Verdachtsfall", "Der Verdacht ist belegt genug, um aktiv zu ermitteln.", "Score ab 50"),
-        new("Gesichert staatsgefährdend", "Die Bewertung ist abgeschlossen. Erst ab Senior Special Agent.",
-            "Score ab 75", Accent: true),
+        new("Prüffall", "Es gibt Anhaltspunkte. Wir schauen hin.", "Score mindestens 12"),
+        new("Verdachtsfall", "Der Verdacht ist belegt genug, um zu ermitteln.", "Score mindestens 50"),
+        new("Gesichert staatsgefährdend", "Die Bewertung ist abgeschlossen. Erst ab Senior Special Agent.", "Score mindestens 75"),
     ];
 }

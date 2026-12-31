@@ -1,0 +1,49 @@
+@using NOOSE_Website.Data.Entities.Llm
+@inject ILlmQuotaService Quota
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_status is null ? null : StaffEntries.Quota(_status))" Scene="@(_status is null ? null : StaffScenes.Left(_status.Remaining, _status.Available))">
+    @if (_error is not null)
+    {
+        <p class="lead" role="alert">@_error</p>
+    }
+    else if (_status is not { } status)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <FactGrid Facts="StaffEntries.QuotaFacts(status)" />
+        <EntryList Items="StaffEntries.Weeks(_periods)" Empty="Noch keine abgeschlossene Woche." />
+        @if (_adjustments.Count > 0)
+        {
+            <h2 class="klein">Von Hand geändert</h2>
+            <EntryList Items="StaffEntries.Corrections(_adjustments)" From="_periods.Count" />
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private LlmQuotaStatus? _status;
+    private List<LlmQuotaPeriod> _periods = [];
+    private List<LlmQuotaAdjustment> _adjustments = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Quota.GetStatusAsync(Agent.Id, User);
+            _periods = await Quota.GetPeriodsAsync(Agent.Id, User);
+            _adjustments = await Quota.GetAdjustmentsAsync(Agent.Id, User);
+            _status = status;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

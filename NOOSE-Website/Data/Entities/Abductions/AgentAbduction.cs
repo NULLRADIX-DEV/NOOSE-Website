@@ -33,6 +33,10 @@ public class AgentAbduction : IAuditable, ISoftDelete
     [Column("FreigelassenAm")]
     public DateTime? ReleasedAt { get; set; }
 
+    /// <summary>ReleasedAt carries a time of day; empty on rows from before, where midnight means none.</summary>
+    [Column("FreilassungMitUhrzeit")]
+    public bool? ReleaseHasTime { get; set; }
+
     [Column("Ort")]
     public string? Location { get; set; }
 

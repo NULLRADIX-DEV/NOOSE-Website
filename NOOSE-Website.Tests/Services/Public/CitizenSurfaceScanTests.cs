@@ -58,8 +58,8 @@ public partial class CitizenSurfaceScanTests
     /// <remarks>A dictionary rather than a list, so the next exemption is a decision with a reason.</remarks>
     private static readonly Dictionary<string, string> BackExempt = new(StringComparer.Ordinal)
     {
-        ["Privacy.razor"] = "LegalLayout carries the back button for both legal pages",
-        ["Nutzungsbedingungen.razor"] = "LegalLayout carries the back button for both legal pages",
+        ["Privacy.razor"] = "the wordmark of the frame leads back from both legal pages",
+        ["Nutzungsbedingungen.razor"] = "the wordmark of the frame leads back from both legal pages",
         ["MeinEinspruch.razor"] = "BuergerLayout carries the citizen section nav",
         ["MeineBewerbung.razor"] = "ApplicantPortalLayout carries the wordmark link and the career-page link",
         ["BuergerPortal.razor"] = "the citizen hub itself; its tiles are the navigation",
@@ -204,7 +204,7 @@ public partial class CitizenSurfaceScanTests
             + string.Join(", ", offenders));
     }
 
-    [GeneratedRegex(@"ArrowBack|BackHref|Href=""/buerger""|Href=""/portal""|Href=""/karriere""|Href=""/""",
+    [GeneratedRegex(@"ArrowBack|BackHref|[Hh]ref=""/buerger""|[Hh]ref=""/portal(/status)?""|[Hh]ref=""/karriere""|[Hh]ref=""/""",
         RegexOptions.Singleline)]
     private static partial Regex BackAffordance();
 
@@ -248,8 +248,7 @@ public partial class CitizenSurfaceScanTests
     [Fact]
     public void NoRowIsClickableWithoutBeingReachableByKeyboard()
     {
-        // these rows are the ONLY way into a detail view, so a click-only div locked out every keyboard and
-        // screen-reader user. StatTile has carried the correct shape all along.
+        // only way in
         var offenders = PortalFiles()
             .Select(f => (File: Path.GetFileName(f), Text: Code(f)))
             .Where(x => x.Text.Contains("cursor:pointer", StringComparison.Ordinal)

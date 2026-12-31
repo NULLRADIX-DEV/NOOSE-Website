@@ -5,7 +5,7 @@ namespace NOOSE_Website.Data.Entities.Taskforces;
 
 /// <summary>Taskforce team-chat message; visibility inherited from the parent taskforce.</summary>
 [Table("TaskforceNachrichten")]
-public class TaskforceMessage : IAuditable, ISoftDelete
+public class TaskforceMessage : IEditableMessage, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

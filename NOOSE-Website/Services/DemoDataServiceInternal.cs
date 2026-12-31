@@ -105,7 +105,7 @@ public partial class DemoDataService
             ("Combat Pistol", "Waffen", "Bei der Razzia im Rancho-Lagerhaus sichergestellt.", 14, 2),
             ("Pump Shotgun", "Waffen", "Aus einem Fahrzeugversteck an der Route 68.", 6, 0),
             ("Kevlarweste (FIB-Ausgabe)", "Schutzausrüstung", "Aus einer Lieferung entwendet und wieder aufgefunden.", 9, 3),
-            ("Bargeld, gebündelt", "Wertsachen", "Sicherstellung Containerhafen, Bündel zu je 10.000 $.", 32, 0),
+            ("Bargeld, gebündelt", "Wertsachen", "Sicherstellung Containerhafen, Bündel zu je $10.000.", 32, 0),
             ("Mobiltelefon, entsperrt", "Kommunikation", "Auswertung durch die Technik läuft.", 5, 1),
             ("Amnestie-Spritze", "Medizinisch", "Bestand der Behörde.", 25, 8),
             ("Funkgerät, modifiziert", "Kommunikation", "Abgehört auf einer Behördenfrequenz.", 3, 0),
@@ -128,11 +128,17 @@ public partial class DemoDataService
                 db.ProfileSuggestions.Add(new ProfileSuggestion { Type = SuggestionType.EvidenceCategory, Value = category });
                 added++;
             }
-            if (items.ContainsKey(name))
+            if (items.TryGetValue(name, out var known))
             {
+                // edited ones stay
+                if (!known.IsDeleted && known.Description == description && await DrawEvidenceAsync(known, ct))
+                {
+                    added++;
+                }
                 continue;
             }
             var item = new EvidenceItem { Name = name, Category = category, Description = description };
+            await DrawEvidenceAsync(item, ct);
             db.EvidenceItems.Add(item);
             items[name] = item;
             fresh.Add((item, deposited, withdrawn));
@@ -160,6 +166,24 @@ public partial class DemoDataService
         foreach (var (item, quantity, _) in fresh)
         {
             db.EvidenceEntryLines.Add(new EvidenceEntryLine { EntryId = deposit.Id, ItemId = item.Id, Quantity = quantity });
+            added++;
+        }
+
+        var later = new EvidenceEntry
+        {
+            CaseNumber = await caseNumbers.NextAsync(db, EvidencePrefix, ct),
+            Type = EvidenceEntryType.Deposit,
+            OwnerType = owner is null ? "NOOSE" : nameof(Person),
+            OwnerId = owner?.Id,
+            HandlerAgentId = DemoIdentity.AgentId,
+            Timestamp = DateTime.UtcNow.AddDays(-4),
+            Notes = "Nachträglich im Fahrzeug gefunden.",
+        };
+        db.EvidenceEntries.Add(later);
+        added++;
+        foreach (var (item, _, _) in fresh.Take(2))
+        {
+            db.EvidenceEntryLines.Add(new EvidenceEntryLine { EntryId = later.Id, ItemId = item.Id, Quantity = 1 });
             added++;
         }
 
@@ -545,12 +569,59 @@ public partial class DemoDataService
         return added + 1;
     }
 
+    /// <summary>A year of abducted colleagues, so the statistics show when they happened and how they ended.</summary>
+    private async Task<int> SeedColleagueAbductionsAsync(AppDbContext db, Dictionary<string, Faction> factions, CancellationToken ct)
+    {
+        var suspects = factions.Values.Where(f => !f.IsRestricted && !f.IsStateFaction).OrderBy(f => f.Name, StringComparer.Ordinal).Take(3).ToList();
+        if (suspects.Count == 0)
+        {
+            return 0;
+        }
+        (string Agent, int DaysAgo, AbductionOutcome Outcome, LeakSeverity Leak, string Location)[] cases =
+        [
+            (Fuchs, 1, AbductionOutcome.StillHeld, LeakSeverity.None, "Lagerhaus am Hafen von Paleto Bay"),
+            (Habicht, 64, AbductionOutcome.Escaped, LeakSeverity.Low, "Rohbau in Davis"),
+            (Greif, 96, AbductionOutcome.Released, LeakSeverity.None, "Werkstatt in La Mesa"),
+            (Luchs, 101, AbductionOutcome.RansomPaid, LeakSeverity.Medium, "Keller in Vinewood"),
+            (Baer, 158, AbductionOutcome.Rescued, LeakSeverity.None, "Farm in Grapeseed"),
+            (Habicht, 219, AbductionOutcome.Rescued, LeakSeverity.High, "Silo bei Sandy Shores"),
+            (Greif, 287, AbductionOutcome.Escaped, LeakSeverity.None, "Parkhaus in Pillbox Hill"),
+        ];
+        var existing = (await db.AgentAbductions.IgnoreQueryFilters().Select(a => a.Location).ToListAsync(ct)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var added = 0;
+        foreach (var (agent, daysAgo, outcome, leak, location) in cases)
+        {
+            if (!existing.Add(location))
+            {
+                continue;
+            }
+            var at = DateTime.UtcNow.AddDays(-daysAgo);
+            db.AgentAbductions.Add(new AgentAbduction
+            {
+                CaseNumber = await caseNumbers.NextAsync(db, AbductionPrefix, ct),
+                VictimAgentId = agent,
+                PerpetratorType = nameof(Faction),
+                PerpetratorId = suspects[added % suspects.Count].Id,
+                Timestamp = at,
+                ReleasedAt = outcome == AbductionOutcome.StillHeld ? null : at.AddHours(5 + added),
+                Location = location,
+                InformationLeaked = leak != LeakSeverity.None,
+                LeakCategories = leak == LeakSeverity.None ? LeakCategory.None : LeakCategory.Operations,
+                LeakSeverity = leak,
+                Outcome = outcome,
+            });
+            added++;
+        }
+        return added;
+    }
+
     private async Task<int> SeedDrugRoutesAsync(
         AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, CancellationToken ct)
     {
         var existing = (await db.DrugRoutes.IgnoreQueryFilters().Select(r => r.Designation).ToListAsync(ct))
             .Select(DrugRouteRules.Key)
             .ToHashSet();
+        var categories = await db.DrugRouteCategories.ToDictionaryAsync(c => c.Name, c => c.Id, ct);
         var added = 0;
         foreach (var spec in DemoDataSeed.DrugRoutes)
         {
@@ -563,6 +634,7 @@ public partial class DemoDataService
                 CaseNumber = await caseNumbers.NextAsync(db, "DR", ct),
                 Designation = spec.Designation,
                 Substance = spec.Substance,
+                CategoryId = spec.Category is { } category ? categories.GetValueOrDefault(category) : null,
                 Description = spec.Description,
                 Findings = spec.Findings,
                 FactionId = factions.TryGetValue(spec.Faction, out var faction) ? faction.Id : null,
@@ -619,7 +691,7 @@ public partial class DemoDataService
                 FeedbackStatus.Done, "Der Export trägt jetzt ein UTF-8-BOM.", 30),
             (FeedbackKind.Improvement, "/kalender", null,
                 "Im Kalender fehlt eine Wochenansicht mit Agentenspalten.",
-                FeedbackStatus.Deferred, "Zurückgestellt, bis FullCalendar die Ressourcenansicht in der freien Version anbietet.", 44),
+                FeedbackStatus.Deferred, "Zurückgestellt, bis klar ist, wer die Räume pflegt.", 44),
         ];
 
         var existing = (await db.Feedbacks.IgnoreQueryFilters().Select(f => f.Text).ToListAsync(ct))
@@ -723,6 +795,7 @@ public partial class DemoDataService
                 {
                     InformantId = informant.Id,
                     MeetingDate = DateTime.UtcNow.AddDays(-day),
+                    HasTime = true,
                     Location = contact,
                     Content = content,
                 });
@@ -733,7 +806,7 @@ public partial class DemoDataService
         return added;
     }
 
-    /// <summary>Two past meetings with agenda and minutes plus one upcoming; reminders pre-stamped so the worker stays quiet.</summary>
+    /// <summary>Demo meetings with agenda and minutes; reminders are pre-stamped to keep the worker quiet.</summary>
     private async Task<int> SeedMeetingsAsync(AppDbContext db, CancellationToken ct)
     {
         var existing = (await db.Meetings.IgnoreQueryFilters().Select(m => m.Title).ToListAsync(ct))
@@ -803,7 +876,53 @@ public partial class DemoDataService
                 added++;
             }
         }
-        return added;
+        return added + (existing.Add(RunningMeeting) ? await SeedRunningMeetingAsync(db, ct) : 0);
+    }
+
+    private const string RunningMeeting = "Lagerunde vor der Nachtschicht";
+
+    /// <summary>One meeting that has just begun, so the page of a running one shows something.</summary>
+    private async Task<int> SeedRunningMeetingAsync(AppDbContext db, CancellationToken ct)
+    {
+        var start = DateTime.UtcNow.AddMinutes(-20);
+        var meeting = new Meeting
+        {
+            CaseNumber = await caseNumbers.NextAsync(db, MeetingPrefix, ct),
+            Title = RunningMeeting,
+            Start = start,
+            End = start.AddHours(3),
+            Location = "Besprechungsraum 2, FIB HQ",
+            ReminderDaySentAt = start.AddDays(-1),
+            ReminderSoonSentAt = start.AddMinutes(-30),
+        };
+        db.Meetings.Add(meeting);
+
+        (string Title, string? Note, bool Done)[] agenda =
+        [
+            ("Übergabe der Tagschicht", "Ruhiger Tag, zwei offene Funksprüche. Fuchs kümmert sich.", true),
+            ("Wer übernimmt das Terminal Nord?", "Dachs und Specht lösen um 22 Uhr ab.", false),
+            ("Fahrzeuge und Ausrüstung", null, false),
+            ("Verschiedenes", null, false),
+        ];
+        for (var i = 0; i < agenda.Length; i++)
+        {
+            var (title, note, done) = agenda[i];
+            db.MeetingAgendaItems.Add(new MeetingAgendaItem
+            {
+                MeetingId = meeting.Id, Title = title, Sorting = i, NotesHtml = note is null ? null : Paragraph(note), Done = done,
+                DoneAt = done ? start.AddMinutes(8) : null,
+            });
+        }
+
+        string[] there = [Falke, Habicht, Fuchs, Dachs, Specht];
+        foreach (var agent in there)
+        {
+            db.MeetingAttendances.Add(new MeetingAttendance
+            {
+                MeetingId = meeting.Id, AgentId = agent, Status = MeetingAttendanceStatus.Present, MarkedAt = start.AddMinutes(2), MarkedById = Falke,
+            });
+        }
+        return 1 + agenda.Length + there.Length;
     }
 
     private static async Task<int> SeedAbsencesAsync(AppDbContext db, CancellationToken ct)

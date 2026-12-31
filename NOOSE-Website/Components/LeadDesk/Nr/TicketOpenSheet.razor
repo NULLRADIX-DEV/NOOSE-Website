@@ -1,0 +1,59 @@
+@inject ITicketService Tickets
+@inject ISnackbar Snackbar
+
+<FormSheet Title="Was willst du loswerden?" Hint="Dein Anliegen geht an die Führungsebene und bleibt im Haus: Nur die Führung und die Beteiligten lesen es."
+           Verb="Ticket öffnen" Save="SaveAsync" Dirty="@(_subject.Length > 0 || _text.Length > 0 || _picked.Count > 0)">
+    <label class="zeig" for="tn-betreff">Betreff</label>
+    <input class="feld" id="tn-betreff" autocomplete="off" maxlength="@TicketRules.SubjectMaxLength" @bind="_subject" @bind:event="oninput" />
+    <label class="zeig" for="tn-text">Dein Anliegen</label>
+    <TextDraft @ref="_draft" DraftKey="ticket:neu:anliegen" OnRestore="@(t => _text = t)">
+        <textarea class="feld" id="tn-text" rows="5" maxlength="@TicketRules.MaxMessageLength" @bind="_text" @bind:event="oninput"></textarea>
+    </TextDraft>
+    <TicketAgentsPick Label="Wer soll mitlesen? (optional)" Id="tn-agent" Picked="_picked" RealNames="RealNameScope.For(User)" Changed="StateHasChanged" />
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private readonly List<string> _picked = [];
+    private string _subject = string.Empty;
+    private string _text = string.Empty;
+    private string? _problem;
+    private TextDraft? _draft;
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = _subject.Trim().Length < TicketRules.SubjectMinLength ? $"Der Betreff braucht mindestens {TicketRules.SubjectMinLength} Zeichen."
+            : _text.Trim().Length < TicketRules.MinLength ? $"Beschreib es etwas genauer, mindestens {TicketRules.MinLength} Zeichen." : null;
+        if (_problem is null)
+        {
+            try
+            {
+                var caseNumber = await Tickets.OpenAsAgentAsync(new TicketInput { Subject = _subject, Text = _text }, _picked, User);
+                Snackbar.Add($"Ticket {caseNumber} eröffnet.", Severity.Success);
+                if (_draft is not null)
+                {
+                    await _draft.MarkSavedAsync();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _problem = ex.Message;
+            }
+        }
+        StateHasChanged();
+        return false;
+    }
+
+    /// <summary>Shows the sheet; true once a ticket was opened.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
+    {
+        var reference = await dialog.ShowAsync<TicketOpenSheet>(null, new DialogParameters<TicketOpenSheet> { { x => x.User, user } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

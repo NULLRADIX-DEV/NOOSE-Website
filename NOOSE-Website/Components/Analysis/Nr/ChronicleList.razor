@@ -1,0 +1,111 @@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Navigation.Shell
+@inject IGlobalChronikService Chronicle
+@inject IAgentRealNames RealNames
+@inject IDialogService DialogService
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <span hidden data-bestand="@_stock"></span>
+    <RecordListPage TRow="ChronicleRow" TFilter="ChronicleFilter" TExtras="ChronicleRow" Kind="_kind" Blocks="Blocks"
+                    Title="Was ist zuletzt passiert?" Placeholder="Akte, Ereignis oder Agent" FirstText="In dieser Zeit ist nichts passiert.">
+        <Lead>
+            @if (_state is { } state)
+            {
+                @($"{Sentence(state.Density)} ")
+                @if (state.Density.DistinctAgents > 0)
+                {
+                    <text>Dabei waren <a href="/personal">@NumberWords.Count(state.Density.DistinctAgents, "ein Agent", "Agenten")</a>. </text>
+                }
+                @if (state.Filter.Span is { } span)
+                {
+                    <text>Du siehst nur @ChronicleViews.NameOf(span, state.Density.Unit). </text>
+                }
+                @if (state.Density.Capped)
+                {
+                    <text>Das Bild zeigt nur den neuesten Teil, filtere enger für ältere.</text>
+                }
+                else if (state.Searched)
+                {
+                    <text>Das Bild zeigt die ganze Zeit, ohne deine Suche.</text>
+                }
+            }
+        </Lead>
+        <Actions Context="list">
+            @if (_state?.Filter.Span is not null)
+            {
+                <button class="knopf zwei" type="button" @onclick="() => list.ApplyViewAsync(With(list, null))">Ganze Zeit zeigen</button>
+            }
+            @* drawing clicks these *@
+            <span hidden>
+                @if (_state is { } shown)
+                {
+                    @for (var i = 0; i < shown.Density.Buckets.Count; i++)
+                    {
+                        var start = shown.Density.Buckets[i].StartLocal;
+                        <button type="button" data-i="@i" @onclick="() => list.ApplyViewAsync(With(list, start))">@ChronicleViews.NameOf(start, shown.Density.Unit)</button>
+                    }
+                }
+            </span>
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The last visit; what came after it is new.</summary>
+    [Parameter] public DateTime? LastSeenUtc { get; set; }
+
+    /// <summary>Raised once the first rows are read, with that instant.</summary>
+    [Parameter] public EventCallback<DateTime> OnOpened { get; set; }
+
+    private ChronicleKind? _kind;
+    private ChronikFilterOptions _options = new([], []);
+    private ChronicleState? _state;
+    private string? _stock;
+    private bool _opened;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _options = await Chronicle.GetFilterOptionsAsync(User);
+        IReadOnlyDictionary<string, string> names;
+        try
+        {
+            names = await RealNames.GetAsync();
+        }
+        catch (Exception)
+        {
+            names = new Dictionary<string, string>();
+        }
+        _kind = new ChronicleKind(Chronicle, User, _options, LastSeenUtc, names,
+            current => ChronicleFilterSheet.ShowAsync(DialogService, _options, current, _state?.Density), TakeAsync);
+    }
+
+    private async Task TakeAsync(ChronicleState state)
+    {
+        _state = state;
+        _stock = ChronicleViews.Stock(state.Density, LastSeenUtc?.ToLocalTime());
+        await InvokeAsync(StateHasChanged);
+        // prerender never stamps
+        if (!_opened)
+        {
+            _opened = true;
+            await OnOpened.InvokeAsync(state.ReadAtUtc);
+        }
+    }
+
+    private static string With(RecordListHandle<ChronicleRow> list, DateTime? span)
+        => QueryState.BuildRoute("", [.. list.Filters.Where(f => f.Name != "ab"), ("ab", span?.ToString("yyyy-MM-ddTHH:mm"))]);
+
+    private static string Sentence(ChronikDensity density) => density.Total == 0
+        ? "In dieser Zeit ist nichts passiert."
+        : $"{NumberWords.Start(NumberWords.Count(density.Total, "ein Ereignis", "Ereignisse"))} an {NumberWords.Count(density.DistinctRecords, "einer Akte", "Akten")}, im Schnitt {NumberWords.Of(density.AveragePerDay)} am Tag.";
+}

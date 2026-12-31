@@ -427,6 +427,8 @@ public sealed class TipServiceTests
 
         await host.Service.ReplyAsCitizenAsync(caseNumber, "Es war ein weißer Van, HB 42 XY.", Citizen());
         Assert.Equal(2, (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages.Count);
+        var empty = await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyAsCitizenAsync(caseNumber, " ", Citizen()));
+        Assert.Equal("Es fehlt noch ein Text.", empty.Message);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => SubmitAsync(host));
     }
@@ -955,6 +957,59 @@ public sealed class TipServiceTests
             () => host.Service.EditMessageAsync(message.Id, "Anders", Supervision()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => host.Service.EditMessageAsync(message.Id, "Anders", Partner()));
+    }
+
+    /// <summary>A tip with a question of the house and the citizen's answer.</summary>
+    private static async Task<(string CaseNumber, string Id, string Question, string Answer)> TalkAsync(SqliteTestContext ctx, Host host)
+    {
+        var caseNumber = await SubmitAsync(host);
+        var id = await TipIdAsync(host, caseNumber);
+        await host.Service.AskCitizenAsync(id, "Nennen Sie das Kennzeichen.", Leader());
+        await host.Service.ReplyAsCitizenAsync(caseNumber, "Es war ein weißer Van.", Citizen());
+        await using var db = ctx.NewContext();
+        var lines = await db.HinweisNachrichten.Where(m => m.HinweisId == id).ToListAsync();
+        var answer = lines.Single(m => m.AuthorIsCitizen);
+        answer.CreatedById = CitizenUserId;
+        await db.SaveChangesAsync();
+        return (caseNumber, id, lines.Single(m => !m.AuthorIsCitizen).Id, answer.Id);
+    }
+
+    [Fact]
+    public async Task The_citizen_corrects_the_own_answer_and_reads_only_its_history()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var (caseNumber, _, question, answer) = await TalkAsync(ctx, host);
+        await host.Service.EditMessageAsync(question, "Nennen Sie bitte das Kennzeichen.", Leader());
+        host.Notifications.ClearReceivedCalls();
+
+        await host.Service.EditOwnMessageAsync(caseNumber, 1, "Es war ein grauer Van.", Citizen());
+
+        Assert.Equal(["Es war ein grauer Van.", "Es war ein weißer Van."], (await host.Service.GetOwnVersionsAsync(caseNumber, 1, Citizen())).Select(w => w.Text).ToArray());
+        Assert.Equal(2, (await host.Service.GetVersionsAsync(answer, Agent())).Count);
+        Assert.Equal(2, (await host.Service.GetVersionsAsync(question, Agent())).Count);
+        Assert.Empty(host.Notifications.ReceivedCalls());
+        // marked, not opened
+        Assert.All((await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages, m => Assert.NotNull(m.EditedAt));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetOwnVersionsAsync(caseNumber, 0, Citizen()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.EditOwnMessageAsync(caseNumber, 0, "Anders", Citizen()));
+        foreach (var stranger in new[] { Citizen(), Partner(), Supervision() })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetVersionsAsync(question, stranger));
+        }
+    }
+
+    [Fact]
+    public async Task A_closed_tip_takes_no_correction_in_the_letters_from_either_side()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var (caseNumber, id, question, _) = await TalkAsync(ctx, host);
+        await host.Service.SetStatusAsync(id, TipStatus.InPruefung, Leader());
+        await host.Service.SetStatusAsync(id, TipStatus.Verworfen, Leader());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditMessageAsync(question, "Anders", Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditOwnMessageAsync(caseNumber, 1, "Anders", Citizen()));
     }
 
     // ---- status ----

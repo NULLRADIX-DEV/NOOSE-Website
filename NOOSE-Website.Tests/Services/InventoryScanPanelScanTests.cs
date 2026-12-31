@@ -16,7 +16,8 @@ public sealed class InventoryScanPanelScanTests
 
         // component and button
         var picker = Assert.Single(Regex.Matches(Editor, @"<MudFileUpload\s[\s\S]*?</MudFileUpload>")).Value;
-        Assert.Equal(2, Regex.Count(picker, "Disabled=\"_saving\""));
+        Assert.Single(Regex.Matches(picker, "Disabled=\"_saving\""));
+        Assert.Single(Regex.Matches(picker, "disabled=\"@_saving\""));
         Assert.Matches(@"if \(_saving \|\| file is null\)\s*\{\s*return;", Method(Editor, "OnLineImageChangedAsync"));
     }
 
@@ -60,14 +61,14 @@ public sealed class InventoryScanPanelScanTests
     public void ListShowsWhatWasRead_AndWhatIsNew()
     {
         Assert.Contains("gelesen als @item.ReadAs", Panel);
-        Assert.Matches(@"@if \(item\.ItemId is null\)\s*\{\s*<MudChip [^>]*>neu im Katalog</MudChip>", Panel);
+        Assert.Matches(@"@if \(item\.ItemId is null\)\s*\{\s*<span class=""s"">neu im Katalog</span>", Panel);
     }
 
     [Fact]
     public void CheckMark_NeedsAVerifiedSum()
     {
-        Assert.Matches(@"@if \(inventory\.Verified\)\s*\{\s*<MudIcon Icon=""@Icons\.Material\.Filled\.CheckCircle""", Panel);
-        Assert.Single(Regex.Matches(Panel, "CheckCircle"));
+        Assert.Matches(@"@if \(inventory\.Verified\)\s*\{\s*<p class=""muted"">Summe stimmt\.</p>", Panel);
+        Assert.Single(Regex.Matches(Panel, "Summe stimmt"));
         Assert.Contains("@foreach (var warning in inventory.Warnings)", Panel);
     }
 
@@ -141,7 +142,7 @@ public sealed class InventoryScanPanelScanTests
         Assert.True(read >= 0 && read < pick.IndexOf("_lineImages[line] = new PastedBrowserFile(", StringComparison.Ordinal));
         Assert.Matches(@"finally\s*\{\s*_readingImages\.Remove\(line\);", pick);
         Assert.Matches(@"if \(_saving \|\| _booked \|\| _readingImages\.Count > 0\)\s*\{\s*return;", Method(Editor, "SaveAsync"));
-        Assert.Contains("OnClick=\"SaveAsync\" Disabled=\"@(_saving || _readingImages.Count > 0)\"", Editor);
+        Assert.Contains("@onclick=\"SaveAsync\" disabled=\"@(_saving || _readingImages.Count > 0)\"", Editor);
         Assert.Contains("_readingImages.Remove(line);", Method(Editor, "RemoveLine"));
     }
 
@@ -198,7 +199,7 @@ public sealed class InventoryScanPanelScanTests
     [Fact]
     public void AnOutdatedDraft_IsKept_UntilTheAgentReloads()
     {
-        Assert.Matches(@"@if \(_outdated\)[\s\S]*?OnClick=""ReloadDraftAsync""", Editor);
+        Assert.Matches(@"@if \(_outdated\)[\s\S]*?@onclick=""ReloadDraftAsync""", Editor);
         Assert.Matches(@"when \(ex\.Message == OperationEvidenceRules\.Changed\)\s*\{\s*_outdated = true;", Method(Editor, "SaveCoreAsync"));
 
         var method = Method(Editor, "ReloadDraftAsync");

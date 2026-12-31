@@ -1,0 +1,85 @@
+@if (People is null && Factions is null && !PeopleFailed && !FactionsFailed)
+{
+    <BlankLines Count="10" />
+}
+else if (People is { Count: 0 } && Factions is { Count: 0 })
+{
+    <p class="lead muted">Noch ist niemand bewertet.</p>
+}
+else
+{
+    <p class="lead">Jede Spur zeigt die letzten acht Stände. Fahr über einen Namen, um seine zu sehen.</p>
+    <h3 class="klein">Personen</h3>
+    @Section(People, 0, "Noch ist keine Person bewertet.", PeopleFailed)
+    <h3 class="klein">Fraktionen</h3>
+    @Section(Factions, People?.Count ?? 0, "Noch ist keine Fraktion bewertet.", FactionsFailed)
+    if (TrendsFailed)
+    {
+        <p class="muted">Die Verläufe ließen sich nicht laden.</p>
+    }
+    if (People?.Count > 0 || Factions?.Count > 0)
+    {
+        @* no sort param *@
+        <div class="weiter">
+            <a href="/personen?ordnung=gefahr">Alle Personen nach Gefährdung</a>
+            <a href="/fraktionen">Alle Fraktionen</a>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>Null while loading.</summary>
+    [Parameter] public IReadOnlyList<DashboardHazard>? People { get; set; }
+
+    /// <summary>Null while loading.</summary>
+    [Parameter] public IReadOnlyList<DashboardHazard>? Factions { get; set; }
+
+    [Parameter] public bool PeopleFailed { get; set; }
+
+    [Parameter] public bool FactionsFailed { get; set; }
+
+    [Parameter] public bool TrendsFailed { get; set; }
+
+    /// <summary>People first, then factions; empty while the histories are unknown.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardTrace> Traces { get; set; } = [];
+
+    private RenderFragment Section(IReadOnlyList<DashboardHazard>? rows, int from, string empty, bool failed) => __builder =>
+    {
+        @if (rows is null)
+        {
+            if (failed)
+            {
+                <p class="lead muted">Das ließ sich nicht laden.</p>
+            }
+            else
+            {
+                <BlankLines />
+            }
+        }
+        else if (rows.Count == 0)
+        {
+            <p class="lead muted">@empty</p>
+        }
+        else
+        {
+            <ul class="eintraege">
+                @for (var i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    var index = from + i;
+                    var line = row.History is { } history
+                        ? $"{DashboardWording.Trend(history)}, jetzt {row.Score} von 100"
+                        : $"Jetzt {row.Score} von 100";
+                    <li>
+                        <a class="eintrag" href="@row.Href" data-i="@index"
+                           data-szene="@(index < Traces.Count ? DashboardScenes.History(Traces, index).ToAttribute() : null)">
+                            <span class="t">@row.Name</span>
+                            <span class="m stufe"><LevelBars Level="LevelView.FromScore(row.Score)" /></span>
+                            <span class="s">@line</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    };
+}

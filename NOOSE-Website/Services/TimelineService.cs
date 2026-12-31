@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.Linq.Expressions;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
@@ -23,6 +24,8 @@ using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services.Public;
 
@@ -34,7 +37,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     private sealed record Raw(
         DateTime Timestamp, TimelineCategory Category, string Title, string? Detail,
         string? ActorName, string? ActorId, string? Href,
-        IReadOnlyList<AuditDisplay.FieldChange>? Changes, DateTime? RecordedAt = null, string? ImageUrl = null);
+        IReadOnlyList<AuditDisplay.FieldChange>? Changes, DateTime? RecordedAt = null, string? ImageUrl = null,
+        PhotoMarkSet? ImageMarks = null, bool HasTime = true);
 
     private sealed record TimelineWindow(DateTime SinceUtc);
 
@@ -42,6 +46,14 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
         => LoadAsync(entityType, entityId, viewer, null, cancellationToken);
+
+    public async Task<IReadOnlyList<TimelineEntry>> GetNewestAsync(
+        string entityType, string entityId, ClaimsPrincipal viewer, int count,
+        CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadAsync(entityType, entityId, viewer, null, cancellationToken, count);
+        return loaded.Take(count).ToList();
+    }
 
     public async Task<IReadOnlyList<TimelineEntry>> GetNewSinceAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, DateTime sinceUtc,
@@ -54,12 +66,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
 
     private async Task<IReadOnlyList<TimelineEntry>> LoadAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, TimelineWindow? window,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int? newest = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var raw = new List<Raw>();
         var actorIds = new HashSet<string>();
-        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken, window);
+        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken, window, newest);
         return await MaterializeAsync(db, raw, actorIds, cancellationToken);
     }
 
@@ -81,7 +93,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     // appends the visible events of one record into raw/actorIds; no-op if the viewer may not see it
     private async Task BuildAsync(
         AppDbContext db, string entityType, string entityId, ClaimsPrincipal viewer,
-        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken, TimelineWindow? window = null)
+        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken, TimelineWindow? window = null,
+        int? newest = null)
     {
         var scope = ViewerScope.From(viewer);
         var agency = scope.PartnerAgency;
@@ -118,10 +131,10 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 && (!isPartner || a.Action != AuditAction.Justified));
             return window is null ? q : SinceWindow(q, window.SinceUtc);
         });
-        var auditRows = await auditQuery
+        var auditRows = await Newest(auditQuery, a => a.Timestamp, newest)
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
-        var (members, photos) = await AuditSubjectsAsync(
+        var (members, photos, marks) = await AuditSubjectsAsync(
             db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), scope,
             window is null, cancellationToken);
         foreach (var log in auditRows)
@@ -136,6 +149,10 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 title = $"{title}: {member.Name}";
                 href = member.Href;
             }
+            if (entityType == nameof(Person) && log.EntityType == nameof(PersonDoc))
+            {
+                href = PersonDocPage.Address(entityId, log.EntityId);
+            }
             // hidden person's details
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,
                 href, window is null && !member.Hidden
@@ -143,7 +160,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                         // shown elsewhere
                         .Where(c => log.EntityType != nameof(SapGrant) || c.Field != SapGrantService.RecordTypeField).ToList()
                     : null,
-                ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
+                ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId)),
+                ImageMarks: marks.GetValueOrDefault((log.EntityType, log.EntityId))));
         }
 
         // ---- 2) classification history ----
@@ -152,7 +170,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             history = SinceWindow(history, window.SinceUtc);
         }
-        foreach (var e in await history
+        foreach (var e in await Newest(history, e => e.Timestamp, newest)
             .Select(e => new { e.Value, e.Justification, e.Timestamp, e.AgentName, e.AgentId })
             .ToListAsync(cancellationToken))
         {
@@ -167,7 +185,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             commentQuery = SinceWindow(commentQuery, window.SinceUtc);
         }
-        var comments = await commentQuery
+        // filtered afterwards
+        var comments = await Newest(commentQuery, k => k.CreatedAt, isPartner ? null : newest)
             .Select(k => new { k.Id, k.Text, k.AuthorName, k.CreatedAt, k.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -186,7 +205,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             sourceQuery = SinceWindow(sourceQuery, window.SinceUtc);
         }
-        var sources = await sourceQuery
+        var sources = await Newest(sourceQuery, q => q.CreatedAt, isPartner ? null : newest)
             .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -218,7 +237,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             followupQuery = SinceWindow(followupQuery, window.SinceUtc);
         }
         var followups = await followupQuery
-            .Select(w => new { w.Id, w.DueAt, w.Note, w.Done, w.DoneAt, w.DoneById, w.CreatedAt, w.CreatedById })
+            .Select(w => new { w.Id, w.DueAt, w.HasTime, w.Note, w.Done, w.DoneAt, w.DoneById, w.CreatedAt, w.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
         {
@@ -227,14 +246,14 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         foreach (var w in followups)
         {
             Remember(actorIds, w.CreatedById);
-            var due = w.DueAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
-            var detail = string.IsNullOrWhiteSpace(w.Note) ? $"fällig am {due}" : $"fällig am {due} · {w.Note}";
-            raw.Add(new Raw(w.CreatedAt, TimelineCategory.Followup, "Wiedervorlage angelegt",
+            var due = ReminderTimes.Stamp(w.DueAt, w.HasTime);
+            var detail = string.IsNullOrWhiteSpace(w.Note) ? $"Fällig am {due}" : $"Fällig am {due}: {w.Note}";
+            raw.Add(new Raw(w.CreatedAt, TimelineCategory.Followup, "Reminder angelegt",
                 detail, null, w.CreatedById, null, null));
             if (w.Done && w.DoneAt is { } done)
             {
                 Remember(actorIds, w.DoneById);
-                raw.Add(new Raw(done, TimelineCategory.Followup, "Wiedervorlage erledigt",
+                raw.Add(new Raw(done, TimelineCategory.Followup, "Reminder erledigt",
                     w.Note, null, w.DoneById, null, null));
             }
         }
@@ -307,7 +326,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 observationQuery = SinceWindow(observationQuery, window.SinceUtc);
             }
-            var observations = await observationQuery
+            var observations = await Newest(observationQuery, o => o.Start, isPartner ? null : newest)
                 .Select(o => new { o.Id, o.Start, o.Location, o.Sighting, o.CreatedById, o.CreatedAt })
                 .ToListAsync(cancellationToken);
             if (isPartner)
@@ -331,7 +350,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 relationQuery = SinceWindow(relationQuery, window.SinceUtc);
             }
-            var bez = isPartner ? null : await relationQuery
+            var bez = isPartner ? null : await Newest(relationQuery, b => b.CreatedAt, newest)
                 .Select(b => new { b.PersonAId, b.PersonBId, b.Type, b.Note, b.CreatedAt, b.CreatedById })
                 .ToListAsync(cancellationToken);
             if (bez is { Count: > 0 })
@@ -371,10 +390,15 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 Remember(actorIds, a.CreatedById);
                 var title = string.IsNullOrWhiteSpace(a.Kind) ? $"Aktivität: {a.Title}" : $"Aktivität ({a.Kind}): {a.Title}";
-                raw.Add(new Raw(a.ActivityDate, TimelineCategory.Activity, title, PlainSnippet(a.ContentHtml), null, a.CreatedById, null, null, a.CreatedAt));
+                raw.Add(new Raw(a.ActivityDate, TimelineCategory.Activity, title, PlainSnippet(a.ContentHtml), null, a.CreatedById, null, null, a.CreatedAt,
+                    HasTime: KnownTime.Of(a.ActivityDate, null)));
             }
         }
     }
+
+    // always read whole
+    private static IQueryable<T> Newest<T>(IQueryable<T> query, Expression<Func<T, DateTime>> time, int? newest)
+        => newest is { } take ? query.OrderByDescending(time).Take(take) : query;
 
     // static for test
     public static IQueryable<AuditLog> SinceWindow(IQueryable<AuditLog> q, DateTime since)
@@ -416,7 +440,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
 
         return raw
             .Select(r => new TimelineEntry(r.Timestamp, r.Category, r.Title, r.Detail,
-                ActorName(r, names), r.Href, r.Changes, r.ActorId, r.RecordedAt, r.ImageUrl))
+                ActorName(r, names), r.Href, r.Changes, r.ActorId, r.RecordedAt, r.ImageUrl, r.ImageMarks, r.HasTime))
             .OrderByDescending(e => e.Timestamp)
             .ToList();
     }
@@ -430,7 +454,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
         var text = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", " "));
         text = System.Text.RegularExpressions.Regex.Replace(text, "\\s+", " ").Trim();
-        return text.Length == 0 ? null : text.Length > max ? text[..max] + "…" : text;
+        return text.Length == 0 ? null : PageText.Cut(text, max);
     }
 
     // per-type sub-queries
@@ -555,12 +579,13 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     }
 
     // the person behind a membership row and the photo behind a photo row; the audit row only carries ids
-    private static async Task<(Dictionary<(string, string), (string Name, string? Href, bool Hidden)> Members, Dictionary<(string, string), string> Photos)>
+    private static async Task<(Dictionary<(string, string), (string Name, string? Href, bool Hidden)> Members, Dictionary<(string, string), string> Photos, Dictionary<(string, string), PhotoMarkSet> Marks)>
         AuditSubjectsAsync(AppDbContext db, string recordType, IReadOnlyList<(string Type, string Id)> rows,
             ViewerScope scope, bool withPhotos, CancellationToken ct)
     {
         var members = new Dictionary<(string, string), (string Name, string? Href, bool Hidden)>();
         var photos = new Dictionary<(string, string), string>();
+        var marks = new Dictionary<(string, string), PhotoMarkSet>();
         var byType = rows.GroupBy(r => r.Type).ToDictionary(g => g.Key, g => g.Select(r => r.Id).Distinct().ToList());
         List<string> Ids(string type) => byType.TryGetValue(type, out var list) ? list : [];
 
@@ -612,15 +637,23 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
         if (!withPhotos)
         {
-            return (members, photos);
+            return (members, photos, marks);
         }
-        await AddPhotos(nameof(PersonPhoto), ids => db.PersonPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
+        await AddPhotos(nameof(PersonPhoto), async ids =>
+        {
+            var found = await db.PersonPhotos.Where(p => ids.Contains(p.Id)).Select(p => new { p.Id, p.PhotoMarks }).ToListAsync(ct);
+            foreach (var photo in found.Where(p => p.PhotoMarks != null))
+            {
+                marks[(nameof(PersonPhoto), photo.Id)] = PhotoMarkSet.Parse(photo.PhotoMarks);
+            }
+            return found.Select(p => p.Id).ToList();
+        });
         await AddPhotos(nameof(FactionPhoto), ids => db.FactionPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(PersonGroupPhoto), ids => db.PersonGroupPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(PartyPhoto), ids => db.PartyPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(DrugRoutePhoto), ids => db.DrugRoutePhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
 
-        return (members, photos);
+        return (members, photos, marks);
     }
 
     // hidden or gone

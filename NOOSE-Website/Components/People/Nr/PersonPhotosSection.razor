@@ -1,0 +1,171 @@
+@inject IPersonService PersonService
+@inject IFileStorageService FileStorage
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPartnerShareService PartnerShareService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
+    <div data-einfuegen-zone="1">
+        <EntryList Items="PersonEntries.Photos(Picture.Photos)" Empty="Noch keine Fotos." Tools="@(MayManage ? PhotoTools : null)" />
+        @if (Picture.Photos.Count > 0)
+        {
+            <p class="weiter"><button class="leise" type="button" data-do="gross">Bild ganz ansehen</button></p>
+        }
+        @if (_busy)
+        {
+            <p class="lead muted" role="status">Lädt hoch …</p>
+        }
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadAsync" Accept="image/*" MaximumFileCount="20">
+                    <CustomContent>
+                        <button class="knopf" type="button" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Fotos hochladen</button>
+                    </CustomContent>
+                    <SelectedTemplate />
+                </MudFileUpload>
+                <PasteImageButton OnPasted="AddPastedAsync" MaxBytes="FileStorage.MaxBytes" IsAllowedType="FileStorage.IsAllowedType"
+                                  Disabled="_busy" />
+            </div>
+        }
+    </div>
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PersonPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _busy;
+    private bool _mayWrite;
+    private bool _canShareChildren;
+
+    private bool MayManage => _mayWrite || _canShareChildren;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        if (User.IsLeadership())
+        {
+            _canShareChildren = (await PartnerShareService.GetForRecordAsync(nameof(Person), Person.Id))
+                .Any(s => s.Released && !s.IncludesChildren);
+        }
+    }
+
+    private RenderFragment<int> PhotoTools => index => __builder =>
+    {
+        var photo = Picture.Photos[index];
+        <MoreMenu Down="true">
+            @if (_mayWrite)
+            {
+                <button type="button" @onclick="() => EditFocalPointAsync(photo)">Ausschnitt festlegen</button>
+            }
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(PersonPhoto)" ChildId="@photo.Id" />
+            @if (_mayWrite)
+            {
+                <hr />
+                <button type="button" @onclick="() => RemoveAsync(photo)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    /// <summary>Stores a picture pasted from the clipboard as a gallery photo.</summary>
+    private async Task AddPastedAsync(PasteImageButton.Pasted image)
+    {
+        _busy = true;
+        try
+        {
+            await using var stream = new MemoryStream(image.Bytes);
+            await PersonService.PhotoAddAsync(Person.Id, stream, image.FileName, image.ContentType, image.Bytes.Length, User);
+            Snackbar.Add("Foto aus der Zwischenablage eingefügt.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Einfügen fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadAsync(IReadOnlyList<IBrowserFile> files)
+    {
+        _busy = true;
+        try
+        {
+            var uploaded = 0;
+            foreach (var file in files)
+            {
+                if (!FileStorage.IsAllowedType(file.ContentType))
+                {
+                    Snackbar.Add($"'{file.Name}': Dateityp nicht erlaubt (nur Bilder).", Severity.Warning);
+                    continue;
+                }
+                if (file.Size > FileStorage.MaxBytes)
+                {
+                    Snackbar.Add($"'{file.Name}': zu groß (max. {FileStorage.MaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+                    continue;
+                }
+                await using var stream = file.OpenReadStream(FileStorage.MaxBytes);
+                await PersonService.PhotoAddAsync(Person.Id, stream, file.Name, file.ContentType, file.Size, User);
+                uploaded++;
+            }
+
+            if (uploaded > 0)
+            {
+                Snackbar.Add(uploaded == 1 ? "Foto hochgeladen." : $"{uploaded} Fotos hochgeladen.", Severity.Success);
+                await Changed.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upload fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task EditFocalPointAsync(PersonPhoto photo)
+    {
+        var saved = await FocalPointDialog.ShowAsync(DialogService,
+            PersonEntries.PhotoUrl(photo), photo.Id, photo.FocalPointX, photo.FocalPointY);
+        if (saved)
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task RemoveAsync(PersonPhoto photo)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Foto löschen?",
+            $"'{photo.OriginalName}' wird dauerhaft gelöscht.");
+        if (!ok)
+        {
+            return;
+        }
+        try
+        {
+            await PersonService.PhotoRemoveAsync(photo.Id, User);
+            Snackbar.Add("Foto gelöscht.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

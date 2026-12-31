@@ -1,0 +1,77 @@
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@{
+    var open = Open;
+}
+
+<div class="sichten" role="tablist" aria-label="Themen" @onkeydown="StepAsync">
+    @foreach (var (key, name) in Topics)
+    {
+        <button type="button" role="tab" id="@($"thema-{key}")" aria-controls="thema" aria-selected="@(key == open ? "true" : "false")"
+                tabindex="@(key == open ? 0 : -1)" @key="key" @ref="_tabs[key]" @onclick="() => ChooseAsync(key)">
+            <span data-name="@name">@name</span>
+        </button>
+    }
+</div>
+@if (Keep)
+{
+    @foreach (var (key, _) in Topics)
+    {
+        <div id="@(key == open ? "thema" : null)" role="tabpanel" aria-labelledby="@($"thema-{key}")" hidden="@(key != open)" @key="key">@ChildContent(key)</div>
+    }
+}
+else
+{
+    <div id="thema" role="tabpanel" aria-labelledby="@($"thema-{open}")">@ChildContent(open)</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Name)> Topics { get; set; } = [];
+
+    /// <summary>Content of the open topic, by its key.</summary>
+    [Parameter, EditorRequired] public RenderFragment<string> ChildContent { get; set; } = default!;
+
+    /// <summary>Tells the section which topic is open.</summary>
+    [Parameter] public EventCallback<string> Changed { get; set; }
+
+    /// <summary>Keeps every topic on the page, so that what is typed in one survives a look at another.</summary>
+    [Parameter] public bool Keep { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _tabs = new(StringComparer.Ordinal);
+    private string? _topic;
+
+    private string Open => Topics.Any(t => t.Key == _topic) ? _topic! : Topics[0].Key;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _topic = QueryState.Read(Nav, "thema");
+        if (Open != Topics[0].Key)
+        {
+            await Changed.InvokeAsync(Open);
+        }
+    }
+
+    private async Task ChooseAsync(string key)
+    {
+        _topic = key;
+        await Changed.InvokeAsync(key);
+        await QueryState.WriteAsync(JS, Nav, ("thema", key == Topics[0].Key ? null : key));
+    }
+
+    private async Task StepAsync(KeyboardEventArgs args)
+    {
+        var by = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (by == 0)
+        {
+            return;
+        }
+        var at = Topics.ToList().FindIndex(t => t.Key == Open);
+        var next = Topics[(at + by + Topics.Count) % Topics.Count].Key;
+        await ChooseAsync(next);
+        if (_tabs.TryGetValue(next, out var tab))
+        {
+            await tab.FocusAsync();
+        }
+    }
+}

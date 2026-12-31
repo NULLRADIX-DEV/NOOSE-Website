@@ -209,7 +209,7 @@ public sealed class AgentHandoverServiceTests
         var @case = rows.Single(r => r.Kind == HandoverKind.Case);
         Assert.Equal("Hafenschmuggel", @case.Title);
         Assert.Equal("/vorgaenge/c-open", @case.Href);
-        Assert.Equal("Fallführer", @case.Role);
+        Assert.Equal("Vorgangsleitung", @case.Role);
         Assert.Equal("ID-Lead", rows.Single(r => r.Kind == HandoverKind.Taskforce).Role);
         Assert.Equal("Ermittlungsleiter", rows.Single(r => r.Kind == HandoverKind.PersonGroup).Role);
         Assert.Null(rows.Single(r => r.Kind == HandoverKind.Party).Role);
@@ -402,7 +402,7 @@ public sealed class AgentHandoverServiceTests
         await svc.ApplyAsync(Gone, choices, Leader());
 
         await notifications.Received(1).NotifyAsync("succ", NotificationType.HandoverReceived,
-            "Du hast 3 Einträge von Codename-gone übernommen: 1 Wiedervorlage, 1 Aufgabe, 1 Vorgang.", "/meine-schicht",
+            "Du hast 3 Einträge von Codename-gone übernommen: 1 Reminder, 1 Aufgabe, 1 Vorgang.", "/meine-schicht",
             Arg.Any<CancellationToken>());
         await notifications.Received(1).NotifyAsync("other", NotificationType.HandoverReceived,
             "Du hast 1 Eintrag von Codename-gone übernommen: 1 V-Person.", "/meine-schicht", Arg.Any<CancellationToken>());

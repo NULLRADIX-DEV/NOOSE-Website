@@ -1,62 +1,52 @@
-@* Sets or clears an agent's individual monthly funding budget. *@
-
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2">
-                @Status.Codename · @RankDisplay.Name(Status.Rank) · Rang-Standard gilt, solange kein eigener Wert gesetzt ist.
-            </MudText>
-            <MudSwitch T="bool" @bind-Value="_useOverride" Color="Color.Primary" Label="Individuelles Budget verwenden" />
-            @if (_useOverride)
-            {
-                <MudNumericField T="decimal" @bind-Value="_amount" Min="0" Label="Monatsbudget ($)"
-                                 Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="$"
-                                 HideSpinButtons="true" />
-            }
-            else
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Der Agent erhält wieder das Budget seines Dienstgrades.
-                </MudAlert>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="Confirm">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@($"Wie viel darf {Status.Codename} im Monat ausgeben?")" Verb="Speichern" Save="Confirm" Dirty="Changed">
+    <SwitchRow Label="Eigenes Budget" Hint="@($"Sonst gilt das Budget für {RankDisplay.Name(Status.Rank)}.")" Value="_own" ValueChanged="v => (_own, _problem) = (v, null)" />
+    @if (_own)
+    {
+        <label class="zeig" for="budget-betrag">Budget im Monat in $</label>
+        <NumberInput Id="budget-betrag" Min="0" @bind-Value="_amount" Immediate="true" />
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter, EditorRequired] public FinancingBudgetStatus Status { get; set; } = FinancingBudgetStatus.Empty;
+
+    [Parameter, EditorRequired] public Action<Choice> Chosen { get; set; } = default!;
 
     /// <summary>Null amount means "back to the rank default".</summary>
     public record Choice(decimal? Amount);
 
-    private bool _useOverride;
-    private decimal _amount;
+    private bool _own;
+    private decimal? _amount;
+    private string? _problem;
 
-    protected override void OnInitialized()
+    private bool Changed => _own != Status.IsOverride || (_own && _amount != Status.BaseBudget);
+
+    protected override void OnInitialized() => (_own, _amount) = (Status.IsOverride, Status.BaseBudget);
+
+    private Task<bool> Confirm()
     {
-        _useOverride = Status.IsOverride;
-        _amount = Status.BaseBudget;
+        _problem = _own && _amount is null ? "Wie hoch ist das Budget?" : _own && _amount < 0 ? "Ein Budget ist nie negativ." : null;
+        if (_problem is null)
+        {
+            Chosen(new Choice(_own ? _amount : null));
+        }
+        return Task.FromResult(_problem is null);
     }
-
-    private void Confirm()
-        => MudDialog.Close(DialogResult.Ok(new Choice(_useOverride ? _amount : null)));
 
     /// <summary>Asks for the individual budget; returns null when cancelled.</summary>
     public static async Task<Choice?> ShowAsync(IDialogService dialog, FinancingBudgetStatus status)
     {
+        Choice? chosen = null;
         var parameters = new DialogParameters<FinancingBudgetOverrideDialog>
         {
             { x => x.Status, status },
+            { x => x.Chosen, choice => chosen = choice },
         };
-        var reference = await dialog.ShowAsync<FinancingBudgetOverrideDialog>($"Budget von {status.Codename}", parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: Choice choice } ? choice : null;
+        var reference = await dialog.ShowAsync<FinancingBudgetOverrideDialog>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? chosen : null;
     }
 }

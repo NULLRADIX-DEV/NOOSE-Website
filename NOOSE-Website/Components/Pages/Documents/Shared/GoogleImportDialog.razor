@@ -6,73 +6,61 @@
 @inject ISnackbar Snackbar
 @inject ILogger<GoogleImportDialog> Logger
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudTabs Elevation="0" @bind-ActivePanelIndex="_sourceTab" Class="mb-1 noose-reiter-handy">
-                <MudTabPanel Text="Freigabe-Link" Icon="@Icons.Material.Filled.Link">
-                    <MudTextField @bind-Value="_link" Label="Link zum Google-Dokument" Variant="Variant.Outlined" Immediate="true"
-                                  Placeholder="https://docs.google.com/document/d/…/edit"
-                                  HelperText="In Google: Teilen → Allgemeiner Zugriff → „Jeder mit dem Link“ (Betrachter)." />
-                </MudTabPanel>
-                @if (DriveOptions.Value.IsConfigured)
-                {
-                    <MudTabPanel Text="Google-Anmeldung" Icon="@Icons.Custom.Brands.Google">
-                        <MudText Typo="Typo.body2" Class="mb-2">
-                            Melde dich bei Google an und wähle das Dokument. Geht auch mit Dokumenten, die nicht freigegeben
-                            sind; das FIB darf nur die Datei lesen, die du wählst
-                            (<MudLink Href="/datenschutz#google" Target="_blank" rel="noopener noreferrer">Datenschutz</MudLink>).
-                        </MudText>
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                            <GoogleDrivePicker Kind="GoogleFileKind.Document" Disabled="_busy" OnPicked="Picked" />
-                            @if (_drive is not null)
-                            {
-                                <MudText Typo="Typo.body2">Gewählt: <b>@_drive.Name</b></MudText>
-                            }
-                        </MudStack>
-                    </MudTabPanel>
-                }
-                <MudTabPanel Text="Datei hochladen" Icon="@Icons.Material.Filled.Upload">
-                    <MudText Typo="Typo.body2" Class="mb-2">
-                        In Google: <i>Datei → Herunterladen → Webseite (.html, gezippt)</i>. Geht auch mit Dokumenten,
-                        die nicht freigegeben sind.
-                    </MudText>
-                    <MudFileUpload T="IBrowserFile" Accept=".zip" FilesChanged="PickAsync">
-                        <CustomContent>
-                            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.FolderZip"
-                                       OnClick="@context.OpenFilePickerAsync">
-                                @(_fileName ?? "Zip-Datei wählen")
-                            </MudButton>
-                        </CustomContent>
-                    </MudFileUpload>
-                </MudTabPanel>
-            </MudTabs>
-
-            <MudRadioGroup T="GoogleImportMode" @bind-Value="_mode">
-                <MudRadio T="GoogleImportMode" Value="GoogleImportMode.Original" Color="Color.Primary">
-                    <b>Original 1:1</b> - sieht aus wie in Google, Text nur lesen, später aktualisierbar
-                </MudRadio>
-                <MudRadio T="GoogleImportMode" Value="GoogleImportMode.Editable" Color="Color.Primary">
-                    <b>Bearbeitbare Kopie</b> - im Editor änderbar, Schriften und Abstände gehen verloren
-                </MudRadio>
-            </MudRadioGroup>
-
-            <MudTextField @bind-Value="_title" Label="Titel (leer = Titel aus Google)" Variant="Variant.Outlined" MaxLength="300" />
-            <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined" MaxLength="120" />
-            @if (_clearance is { HasChoice: true })
+<FormSheet Title="Aus Google Docs holen" Verb="Importieren" Save="ImportAsync" Dirty="@Ready" Class="noose-dialog-lang">
+    <ChoiceChips Label="Woher kommt es?" Choices="Sources" Value="@_source.ToString()" ValueChanged="v => _source = Enum.Parse<Source>(v)" Disabled="_busy" />
+    @switch (_source)
+    {
+        case Source.Link:
+            <label class="zeig" for="g-link">Link zum Google-Dokument</label>
+            <input class="feld" id="g-link" autocomplete="off" placeholder="https://docs.google.com/document/d/…/edit" @bind="_link" @bind:event="oninput" />
+            <p class="muted">In Google: Teilen, dann „Allgemeiner Zugriff“ auf „Jeder mit dem Link“ stellen.</p>
+            break;
+        case Source.Drive:
+            <p>
+                Melde dich bei Google an und wähle das Dokument. Es muss nicht freigegeben sein. Das FIB liest nur die Datei, die du wählst.
+                <a href="/datenschutz#google" target="_blank" rel="noopener noreferrer">Datenschutz</a>
+            </p>
+            <GoogleDrivePicker Kind="GoogleFileKind.Document" Disabled="_busy" OnPicked="Picked" />
+            @if (_drive is not null)
             {
-                <ClearancePicker @bind-Value="_classification" Draft="_clearance" Disabled="_busy" HelperText="Bestimmt, wer das Dokument sehen darf." />
+                <p role="status">Gewählt: <strong>@_drive.Name</strong></p>
             }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_busy">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ImportAsync" Disabled="@(_busy || !Ready)"
-                   StartIcon="@Icons.Material.Filled.CloudDownload">
-            @(_busy ? "Importiere …" : "Importieren")
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+            break;
+        default:
+            <p>In Google Docs: Datei, Herunterladen, Webseite (.html, gezippt). Das geht auch ohne Freigabe.</p>
+            <MudFileUpload T="IBrowserFile" Accept=".zip" FilesChanged="PickAsync">
+                <CustomContent>
+                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="@context.OpenFilePickerAsync">@(_fileName ?? "Zip-Datei wählen")</button>
+                </CustomContent>
+                <SelectedTemplate />
+            </MudFileUpload>
+            break;
+    }
+
+    <ChoiceChips Label="Wie soll es hier liegen?" Choices="Modes" Value="@_mode.ToString()" ValueChanged="v => _mode = Enum.Parse<GoogleImportMode>(v)" Disabled="_busy" />
+    <p class="muted">
+        @(_mode == GoogleImportMode.Original
+            ? "Sieht aus wie in Google. Den Text änderst du dort und holst ihn später neu."
+            : "Lässt sich hier im Editor ändern. Schriften und Abstände gehen verloren.")
+    </p>
+
+    <label class="zeig" for="g-titel">Titel</label>
+    <input class="feld" id="g-titel" autocomplete="off" maxlength="300" placeholder="Leer: der Titel aus Google" @bind="_title" @bind:event="oninput" />
+    <label class="zeig" for="g-kategorie">Kategorie</label>
+    <input class="feld" id="g-kategorie" autocomplete="off" maxlength="120" @bind="_category" @bind:event="oninput" />
+    @if (_clearance is { HasChoice: true })
+    {
+        <ClearancePicker @bind-Value="_classification" Draft="_clearance" Disabled="_busy" HelperText="Bestimmt, wer das Dokument sehen darf." Class="mt-5" />
+    }
+    @if (_busy)
+    {
+        <p role="status">Einen Moment, das Dokument wird geholt.</p>
+    }
+    else if (_problem is not null)
+    {
+        <p role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -80,7 +68,8 @@
 
     private enum Source { Link, Drive, Upload }
 
-    private int _sourceTab;
+    private Source _source;
+    private string? _problem;
     private string? _link;
     private GoogleDriveChoice? _drive;
     private byte[]? _upload;
@@ -92,15 +81,14 @@
     private ClearanceDraft? _clearance;
     private bool _busy;
 
-    // the sign-in tab sits between link and upload only when it is configured
-    private Source Chosen => _sourceTab switch
-    {
-        0 => Source.Link,
-        1 when DriveOptions.Value.IsConfigured => Source.Drive,
-        _ => Source.Upload,
-    };
+    private IReadOnlyList<(string Key, string Label)> Sources => DriveOptions.Value.IsConfigured
+        ? [(nameof(Source.Link), "Freigabe-Link"), (nameof(Source.Drive), "Google-Anmeldung"), (nameof(Source.Upload), "Datei")]
+        : [(nameof(Source.Link), "Freigabe-Link"), (nameof(Source.Upload), "Datei")];
 
-    private bool Ready => Chosen switch
+    private static readonly IReadOnlyList<(string Key, string Label)> Modes =
+        [(nameof(GoogleImportMode.Original), "Original"), (nameof(GoogleImportMode.Editable), "Bearbeitbare Kopie")];
+
+    private bool Ready => _source switch
     {
         Source.Link => !string.IsNullOrWhiteSpace(_link),
         Source.Drive => _drive is not null,
@@ -145,17 +133,28 @@
         }
     }
 
-    private async Task ImportAsync()
+    /// <summary>True once the document lies in the library; the sheet stays open with its words otherwise.</summary>
+    private async Task<bool> ImportAsync()
     {
-        var source = Chosen;
+        _problem = null;
+        if (!Ready)
+        {
+            _problem = _source switch
+            {
+                Source.Link => "Füge den Link zum Dokument ein.",
+                Source.Drive => "Wähle zuerst ein Dokument bei Google.",
+                _ => "Wähle zuerst die Zip-Datei.",
+            };
+            return false;
+        }
         _busy = true;
         try
         {
             var document = await GoogleImport.ImportDocumentAsync(new GoogleDocImportInput
             {
-                Link = source == Source.Link ? _link : null,
-                Drive = source == Source.Drive ? _drive?.Pick : null,
-                UploadZip = source == Source.Upload ? _upload : null,
+                Link = _source == Source.Link ? _link : null,
+                Drive = _source == Source.Drive ? _drive?.Pick : null,
+                UploadZip = _source == Source.Upload ? _upload : null,
                 Mode = _mode,
                 Title = _title,
                 Category = _category,
@@ -163,30 +162,30 @@
                 SapAgentIds = _clearance?.ListToSend(_classification),
             }, User);
             MudDialog.Close(DialogResult.Ok(document.Id));
+            // already closed above
+            return false;
         }
         catch (Exception ex) when (ex is GoogleExportException or InvalidOperationException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _busy = false;
+            _problem = ex.Message;
         }
         catch (Exception ex)
         {
-            // the dialog sits outside the page's error boundary: anything escaping here would end the circuit
             Logger.LogError(ex, "Google import failed.");
-            Snackbar.Add("Der Import ist fehlgeschlagen. Versuche es später erneut.", Severity.Error);
+            _problem = "Der Import ist fehlgeschlagen. Versuche es später erneut.";
+        }
+        finally
+        {
             _busy = false;
         }
+        return false;
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Opens the dialog; returns the new document's id, or null when cancelled.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
     {
         var parameters = new DialogParameters<GoogleImportDialog> { { x => x.User, user } };
-        var reference = await dialog.ShowAsync<GoogleImportDialog>("Aus Google Docs importieren", parameters,
-            // no closing beside the dialog while it imports: the import would finish unseen and invite a second one
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = false });
+        var reference = await dialog.ShowAsync<GoogleImportDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string id } ? id : null;
     }

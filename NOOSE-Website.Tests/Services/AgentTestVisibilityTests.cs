@@ -19,7 +19,7 @@ public class AgentTestVisibilityTests
     [
         "TestEvaluation", "TestEvaluationItem", "GetEvaluationAsync", "TestGradingView", "CorrectAnswer",
         "CorrectYesNo", "IsCorrect", "Keywords", "MinKeywordHits", "AutoCorrect", "EffectiveCorrect", "ManualPoints",
-        "AwardedPoints", "MatchedKeywords", "MissedKeywords",
+        "AwardedPoints", "MatchedKeywords", "MissedKeywords", "AnswerKey", "AnswerMark", "AnswerMarks", "TestGradeCard", "TestGradingWords", "PointsPicker",
     ];
 
     private static readonly Regex KeyRegex = new(@"\b(?:" + string.Join("|", KeySymbols) + @")\b", RegexOptions.Compiled);
@@ -98,9 +98,19 @@ public class AgentTestVisibilityTests
 
     [Theory]
     [InlineData("Components/Pages/Tests/TestTake.razor")]
-    [InlineData("Components/Pages/Tests/Shared/MyAgentTestsPanel.razor")]
-    [InlineData("Components/Pages/Tests/Shared/AgentTestResultCard.razor")]
-    [InlineData("Components/Pages/Portal/Shared/TestQuestionnaire.razor")]
+    [InlineData("Components/Duty/Nr/OwnTestsPage.razor")]
+    [InlineData("Components/Duty/Nr/TestQuestionList.razor")]
+    [InlineData("Components/Duty/Nr/TestState.razor")]
+    [InlineData("Components/Duty/Nr/TestVerdict.razor")]
+    [InlineData("Components/Duty/Nr/TestCountdown.razor")]
+    [InlineData("Components/Common/Nr/DotBar.razor")]
+    [InlineData("Components/Duty/Nr/TestClock.razor")]
+    [InlineData("Components/Duty/Nr/TestOutcome.razor")]
+    [InlineData("Models/Tests/TestPaper.cs")]
+    [InlineData("Models/Tests/TestWords.cs")]
+    [InlineData("Models/Tests/OwnTests.cs")]
+    [InlineData("wwwroot/js/pruefung.js")]
+    [InlineData("Components/Pages/Portal/Test.razor")]
     public void The_taker_surface_never_names_the_evaluation(string relative)
     {
         var path = Path.Combine(Root(), relative.Replace('/', Path.DirectorySeparatorChar));

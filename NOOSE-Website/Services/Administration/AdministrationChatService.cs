@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Models.Administration;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services.Administration;
@@ -23,6 +24,12 @@ public interface IAdministrationChatService
     Task MarkReadAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task<AdministrationMessage> SendAsync(string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Changes the caller's own message at any time and keeps the wording before it.</summary>
+    Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>All wordings of a message, newest first, for whoever writes here; empty when unchanged.</summary>
+    Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 }
@@ -115,15 +122,7 @@ public class AdministrationChatService(IDbContextFactory<AppDbContext> dbFactory
         CancellationToken cancellationToken = default)
     {
         Permission.RequireAdministrationWrite(actor);
-        var content = text?.Trim();
-        if (string.IsNullOrEmpty(content))
-        {
-            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
-        }
-        if (content.Length > AdministrationChatRules.MaxLength)
-        {
-            throw new InvalidOperationException($"Höchstens {AdministrationChatRules.MaxLength} Zeichen.");
-        }
+        var content = CleanText(text);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var message = new AdministrationMessage { Text = content, AuthorName = actor.GetCodename() };
@@ -194,6 +193,62 @@ public class AdministrationChatService(IDbContextFactory<AppDbContext> dbFactory
 
         await notifications.NotifyManyInAppAsync(recipients, NotificationType.AdministrationChat,
             "Neue Nachrichten im Administration-Chat.", AdministrationChatRules.Href, authorId, cancellationToken);
+    }
+
+    /// <remarks>Author only: the Board may retract a message, never restate it. Nothing rings.</remarks>
+    public async Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireAdministrationWrite(actor);
+        var content = CleanText(text);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.AdministrationMessages.FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new InvalidOperationException("Diese Nachricht gibt es nicht mehr.");
+        if (message.CreatedById is null || message.CreatedById != actor.GetAgentId())
+        {
+            throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
+        }
+        var before = message.Text;
+        if (before == content)
+        {
+            return;
+        }
+
+        MessageVersions.Keep(db, message);
+        message.Text = content;
+        await db.SaveChangesAsync(cancellationToken);
+        broadcaster.Report(Room);
+
+        try
+        {
+            var who = string.IsNullOrWhiteSpace(actor.GetCodename()) ? "Ein Agent" : actor.GetCodename();
+            await notifications.NotifyMentionedDeltaAsync(before, content, $"{who} hat dich im Administration-Chat erwähnt.",
+                AdministrationChatRules.Href, nameof(AdministrationWorkspace), AdministrationWorkspace.SingletonId,
+                actor, cancellationToken);
+        }
+        catch { /* best effort */ }
+    }
+
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireAdministrationWrite(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.AdministrationMessages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        return message is null ? [] : await MessageVersions.ReadAsync(db, message, cancellationToken);
+    }
+
+    private static string CleanText(string? text)
+    {
+        var content = text?.Trim();
+        if (string.IsNullOrEmpty(content))
+        {
+            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
+        }
+        if (content.Length > AdministrationChatRules.MaxLength)
+        {
+            throw new InvalidOperationException($"Höchstens {AdministrationChatRules.MaxLength} Zeichen.");
+        }
+        return content;
     }
 
     public async Task DeleteAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

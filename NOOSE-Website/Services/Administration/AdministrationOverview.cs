@@ -83,5 +83,5 @@ public static class AdministrationOverview
 
     private static string? Part(int count, string label) => count == 0 ? null : $"{count} {label}";
 
-    private static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => p is not null));
+    private static string Join(params string?[] parts) => string.Join(", ", parts.Where(p => p is not null));
 }

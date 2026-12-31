@@ -4,135 +4,126 @@
 @inject ISnackbar Snackbar
 @inject IPartnerShareService PartnerShareService
 
-<MudStack Spacing="3">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-        <span class="noose-unterkopf ma-0">
-            <MudIcon Icon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" />
-            Wiedervorlagen
-            <span class="noose-pille">@_open.Count</span>
-        </span>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" OnClick="NewAsync">
-            Wiedervorlage planen
-        </MudButton>
-    </MudStack>
-
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@Scenes.Figure("wieder")">
     @if (_load)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <BlankLines Count="3" />
     }
     else
     {
         @if (_open.Count == 0)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine offenen Wiedervorlagen.</MudText>
+            <p class="lead muted">Nichts offen.</p>
         }
         else
         {
-            @foreach (var w in _open)
-            {
-                <MudPaper Class="pa-3" Elevation="1">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">
-                            <MudIcon Icon="@(w.Overdue ? Icons.Material.Filled.EventBusy : Icons.Material.Filled.Event)"
-                                     Color="@(w.Overdue ? Color.Error : Color.Primary)" Size="Size.Small" />
-                            <MudText Typo="Typo.body2"><b>@w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</b></MudText>
-                            @if (w.Overdue)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">überfällig</MudChip>
-                            }
-                        </MudStack>
-                        <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Center" Class="noose-mobil-aus">
-                            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" />
-                            @if (w.MayEdit)
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Check" Color="Color.Success" Size="Size.Small"
-                                               OnClick="@(() => CompleteAsync(w))" aria-label="Als erledigt markieren" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
-                                               OnClick="@(() => EditAsync(w))" aria-label="Bearbeiten" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                               OnClick="@(() => DeleteAsync(w))" aria-label="Löschen" />
-                            }
-                        </MudStack>
-                        @* the same actions behind the same checks, as a ⋮ menu below 600px *@
-                        @if (_canShareChildren || w.MayEdit)
-                        {
-                            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                                     AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                                <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" AsMenuItem="true" />
-                                @if (w.MayEdit)
-                                {
-                                    <MudMenuItem Icon="@Icons.Material.Filled.Check" IconColor="Color.Success"
-                                                 OnClick="@(() => CompleteAsync(w))">Als erledigt markieren</MudMenuItem>
-                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(w))">Bearbeiten</MudMenuItem>
-                                    <MudDivider />
-                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
-                                                 OnClick="@(() => DeleteAsync(w))">Löschen</MudMenuItem>
-                                }
-                            </MudMenu>
-                        }
-                    </MudStack>
-
-                    @if (!string.IsNullOrWhiteSpace(w.Note))
-                    {
-                        <MudText Typo="Typo.body2" Class="mt-1"><MentionText Segments="Segments(w)" /></MudText>
-                    }
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                        Zuständig: @(w.ResponsibleCodename ?? "—")
-                    </MudText>
-                </MudPaper>
-            }
+            <ul class="eintraege">
+                @for (var i = 0; i < _open.Count; i++)
+                {
+                    @Row(_open[i], i)
+                }
+            </ul>
         }
-
         @if (_done.Count > 0)
         {
-            <MudExpansionPanels Elevation="0" Dense="true">
-                <MudExpansionPanel Text="@($"Erledigt ({_done.Count})")">
-                    <MudStack Spacing="2">
-                        @foreach (var w in _done)
-                        {
-                            <MudPaper Class="pa-3" Elevation="0" Style="opacity:.75;">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">
-                                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
-                                        <MudText Typo="Typo.body2">@w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                                        @if (w.DoneAt is { } done)
-                                        {
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">erledigt @done.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                                        }
-                                    </MudStack>
-                                    @if (w.MayEdit)
-                                    {
-                                        <MudStack Row="true" Spacing="0">
-                                            <MudIconButton Icon="@Icons.Material.Filled.Undo" Color="Color.Default" Size="Size.Small"
-                                                           OnClick="@(() => ReopenAsync(w))" aria-label="Wieder öffnen" />
-                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                                           OnClick="@(() => DeleteAsync(w))" aria-label="Löschen" />
-                                        </MudStack>
-                                    }
-                                </MudStack>
-                                @if (!string.IsNullOrWhiteSpace(w.Note))
-                                {
-                                    <MudText Typo="Typo.body2" Class="mt-1"><MentionText Segments="Segments(w)" /></MudText>
-                                }
-                            </MudPaper>
-                        }
-                    </MudStack>
-                </MudExpansionPanel>
-            </MudExpansionPanels>
+            <p class="weiter">
+                <button type="button" class="leise" aria-expanded="@(_showDone ? "true" : "false")" @onclick="() => _showDone = !_showDone">
+                    @(_showDone ? "Erledigte ausblenden" : $"Erledigte zeigen ({_done.Count})")
+                </button>
+            </p>
+            @if (_showDone)
+            {
+                <ul class="eintraege">
+                    @for (var i = 0; i < _done.Count; i++)
+                    {
+                        @Row(_done[i], _open.Count + i)
+                    }
+                </ul>
+            }
         }
     }
-</MudStack>
+    @if (MayPlan)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="NewAsync">Reminder setzen</button>
+        </div>
+    }
+</SectionPage>
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter, EditorRequired] public SectionLink Section { get; set; } = default!;
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
 
     private bool _load = true;
     private bool _canShareChildren;
     private List<FollowupItem> _open = new();
     private List<FollowupItem> _done = new();
     private Dictionary<string, IReadOnlyList<MentionSegment>> _segments = new();
+
+    private bool _showDone;
+
+    // partners may plan
+    private bool MayPlan => User.MayWrite() || User.IsPartner();
+
+    private RenderFragment Row(FollowupItem w, int index) => __builder =>
+    {
+        var entry = PersonEntries.Followups([w])[0];
+        var menu = _canShareChildren || w.MayEdit ? Menu(w) : null;
+        var parts = NoteText.Split(Segments(w));
+        <Entry @key="w.Id" Item="entry" Index="index" Still="true" Tools="menu">
+            <Body>
+                <span class="t">
+                    @if (parts.Title.Count > 0)
+                    {
+                        <MentionText Segments="parts.Title" />
+                    }
+                    else if (parts.Rest.Count == 0)
+                    {
+                        @:Reminder
+                    }
+                </span>
+                <span class="m @(entry.Urgent ? "alarm" : null)">@entry.Meta</span>
+                <span class="s">@entry.Sub</span>
+            </Body>
+            <Below>
+                @if (parts.Rest.Count > 0)
+                {
+                    <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                }
+            </Below>
+        </Entry>
+    };
+
+    private RenderFragment Menu(FollowupItem w) => __builder =>
+    {
+        <MoreMenu Down="true">
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" />
+            @if (w.MayEdit)
+            {
+                @if (w.Done)
+                {
+                    <button type="button" @onclick="() => ReopenAsync(w)">Wieder öffnen</button>
+                }
+                else
+                {
+                    <button type="button" @onclick="() => CompleteAsync(w)">Als erledigt markieren</button>
+                    <button type="button" @onclick="() => EditAsync(w)">Bearbeiten</button>
+                }
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(w)">Löschen</button>
+            }
+        </MoreMenu>
+    };
 
     private IReadOnlyList<MentionSegment> Segments(FollowupItem w)
         => _segments.TryGetValue(w.Id, out var s) ? s : new[] { new MentionSegment(false, w.Note ?? string.Empty) };
@@ -150,7 +141,6 @@
 
     private async Task LoadAsync()
     {
-        _load = true;
         var all = await FollowupService.GetForRecordAsync(EntityType, EntityId, User);
         _open = all.Where(w => !w.Done).ToList();
         _done = all.Where(w => w.Done).ToList();
@@ -169,18 +159,18 @@
             return;
         }
         await ExecuteAsync(() => FollowupService.CreateAsync(EntityType, EntityId, input, User),
-            "Wiedervorlage geplant.");
+            "Reminder gesetzt.");
     }
 
     private async Task EditAsync(FollowupItem w)
     {
         var input = await FollowupDialog.ShowAsync(DialogService, RealNameScope.For(User),
-            "Wiedervorlage bearbeiten", w.DueAt, w.Note, w.ResponsibleAgentId);
+            "Was soll sich ändern?", w);
         if (input is null)
         {
             return;
         }
-        await ExecuteAsync(() => FollowupService.RefreshAsync(w.Id, input, User), "Wiedervorlage aktualisiert.");
+        await ExecuteAsync(() => FollowupService.RefreshAsync(w.Id, input, User), "Reminder geändert.");
     }
 
     private Task CompleteAsync(FollowupItem w)
@@ -191,13 +181,13 @@
 
     private async Task DeleteAsync(FollowupItem w)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Wiedervorlage löschen?",
-            "Die Wiedervorlage wird in den Papierkorb verschoben.");
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Reminder löschen?",
+            "Der Reminder wird in den Papierkorb verschoben.");
         if (!ok)
         {
             return;
         }
-        await ExecuteAsync(() => FollowupService.DeleteAsync(w.Id, User), "Wiedervorlage gelöscht.");
+        await ExecuteAsync(() => FollowupService.DeleteAsync(w.Id, User), "Reminder gelöscht.");
     }
 
     private async Task ExecuteAsync(Func<Task> action, string success)
@@ -207,6 +197,7 @@
             await action();
             Snackbar.Add(success, Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {

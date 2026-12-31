@@ -89,6 +89,7 @@ public class PartnerRoutesTests
     [InlineData("gesetze/neu")]
     [InlineData("parteien/neu")]
     [InlineData("personengruppen/abc/bearbeiten")]
+    [InlineData("personen/zusammenfuehren")]
     public void IsAllowed_BlockedSuffixOnAllowedPrefix_ReturnsFalse(string path)
     {
         Assert.False(PartnerRoutes.IsAllowed(path));
@@ -248,6 +249,7 @@ public class PartnerRoutesTests
     [InlineData("funk", PartnerFeature.Radio)]
     [InlineData("lageberichte/archiv", PartnerFeature.SituationReports)]
     [InlineData("lageberichte/abc", PartnerFeature.SituationReports)]
+    [InlineData("lageberichte/abc/druck", PartnerFeature.SituationReports)]
     [InlineData("anfragen", PartnerFeature.ShareRequests)]
     public void IsAllowed_FunctionPage_OnlyWithItsFunction(string path, PartnerFeature feature)
     {
@@ -260,6 +262,11 @@ public class PartnerRoutesTests
     [InlineData("fahndung")]
     [InlineData("doks")]
     [InlineData("kalender")]
+    [InlineData("kalender/abc")]
+    [InlineData("besprechungen")]
+    [InlineData("besprechungen/abc")]
+    [InlineData("praesentationen")]
+    [InlineData("praesentationen/abc/live")]
     [InlineData("statistik")]
     [InlineData("funk/neu")]
     public void IsAllowed_InternalPages_StayClosedWithEveryFunction(string path)

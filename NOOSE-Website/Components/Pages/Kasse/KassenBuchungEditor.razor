@@ -1,6 +1,7 @@
 @page "/kasse/buchung/neu"
 @page "/kasse/buchung/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.WriteAccess)]
+@using NOOSE_Website.Models.Organisations
 @inject IKassenService Kasse
 @inject IAgentManagementService Agents
 @inject NavigationManager Nav
@@ -8,157 +9,148 @@
 
 <PageTitle>@(IsEdit ? "Buchung bearbeiten" : "Neue Buchung") · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.ReceiptLong"
-            Title="@(IsEdit ? "Buchung bearbeiten" : "Neue Buchung")"
-            Subtitle="Ein- oder Auszahlung bzw. Korrektur einer FIB-Kasse."
-            BackHref="@(IsEdit ? $"/kasse/buchung/{Id}" : "/kasse")" />
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (IsEdit && !_isLeadership)
+else if ((IsEdit && !_isLeadership) || _missing)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Buchungen nachträglich ändern darf nur die Führung. Neue Einzahlungen kannst du jederzeit erfassen.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_missing ? "Diese Buchung gibt es nicht mehr." : "Buchungen nachträglich ändern darf nur die Führung. Neue Einzahlungen kannst du jederzeit eintragen.")</p>
+        <p class="weiter"><a href="@BackHref">Zurück</a></p>
+    </section>
 }
 else
 {
-    <MudPaper Class="pa-4" Elevation="1">
-        <MudForm @ref="_form">
-            <MudStack Spacing="4">
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">Kasse</MudText>
-                    <MudRadioGroup T="KassenKonto" @bind-Value="_input.Account">
-                        @foreach (var k in KassenKontoDisplay.All)
-                        {
-                            <MudRadio T="KassenKonto" Value="@k" Color="Color.Primary" Dense="true">
-                                @KassenKontoDisplay.Name(k)
-                            </MudRadio>
-                        }
-                    </MudRadioGroup>
+    <SectionPage Key="buchung" Name="@(IsEdit ? "Bearbeiten" : "Neue Buchung")" Heading="@(IsEdit ? "Was hat sich geändert?" : _step == 1 ? "Was kam rein, was ging raus?" : "Wofür und wann?")"
+                 Scene="Picture">
+        <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
+
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0">
+                <ChoiceChips Label="Kasse" Choices="Accounts" Value="@_input.Account.ToString()" ValueChanged="v => _input.Account = Enum.Parse<KassenKonto>(v)" />
+            </FieldRow>
+            <FieldRow Index="1">
+                <ChoiceChips Label="Art" Choices="Kinds" Value="@_input.Kind.ToString()" ValueChanged="v => KindChanged(Enum.Parse<KassenBuchungArt>(v))" />
+                @if (_kinds.Count < 2)
+                {
+                    @* server enforces too *@
+                    <p class="muted">Auszahlungen bucht ein Senior Special Agent, den Stand setzt die Führung.</p>
+                }
+                else if (_input.Kind == KassenBuchungArt.Korrektur)
+                {
+                    <p class="muted">Der Kassenstand wird genau dieser Betrag, etwa nach dem Abgleich im Spiel.</p>
+                }
+            </FieldRow>
+            <FieldRow Index="2" Label="@(_input.Kind == KassenBuchungArt.Korrektur ? "Neuer Stand in $" : "Betrag in $")" For="b-betrag" Error="@_amountProblem">
+                <NumberInput Id="b-betrag" Min="0" @bind-Value="_amount" Immediate="true" />
+            </FieldRow>
+        </div>
+
+        <div hidden="@(_step != 2)">
+            <FieldRow Index="3" Label="Wofür? (optional)" For="b-grund">
+                <input class="feld" id="b-grund" autocomplete="off" maxlength="500" placeholder="Etwa eine Beschlagnahme oder ein Einkauf" @bind="_input.Reason" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="4" Label="Gebucht von" For="b-wer">
+                <select class="feld" id="b-wer" disabled="@OwnNameOnly" @bind="_input.BookedById">
+                    @foreach (var agent in _agents)
+                    {
+                        <option value="@agent.Id">@agent.Codename</option>
+                    }
+                </select>
+                @if (OwnNameOnly)
+                {
+                    <p class="muted">Eine Auszahlung buchst du in deinem eigenen Namen.</p>
+                }
+            </FieldRow>
+            <FieldRow Index="5" Error="@_dateProblem">
+                <div class="paar">
+                    <MudDatePicker @bind-Date="_date" Label="Datum" DateFormat="dd.MM.yyyy" Editable="true" Variant="Variant.Outlined" />
+                    <TimeInput @bind-Time="_time" Label="Uhrzeit" />
                 </div>
+            </FieldRow>
+        </div>
 
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">Art</MudText>
-                    @if (_kinds.Count > 1)
-                    {
-                        <MudRadioGroup T="KassenBuchungArt" Value="_input.Kind" ValueChanged="KindChanged">
-                            @foreach (var a in _kinds)
-                            {
-                                <MudRadio T="KassenBuchungArt" Value="@a" Color="Color.Primary" Dense="true">
-                                    @KassenBuchungArtDisplay.Name(a)
-                                </MudRadio>
-                            }
-                        </MudRadioGroup>
-                        @if (_input.Kind == KassenBuchungArt.Korrektur)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                „Stand setzen" korrigiert den Kontostand direkt auf den eingegebenen Betrag (Abgleich mit Ingame).
-                            </MudText>
-                        }
-                    }
-                    else
-                    {
-                        @* the server enforces the same rank rule *@
-                        <MudChip T="string" Size="Size.Small" Color="@KassenBuchungArtDisplay.ChipColor(KassenBuchungArt.Einzahlung)"
-                                 Icon="@KassenBuchungArtDisplay.Icon(KassenBuchungArt.Einzahlung)">
-                            @KassenBuchungArtDisplay.Name(KassenBuchungArt.Einzahlung)
-                        </MudChip>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                            Auszahlungen bucht ein Senior Special Agent, den Stand setzt die Führung.
-                        </MudText>
-                    }
-                    @if (!_isLeadership && _input.Kind == KassenBuchungArt.Auszahlung)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                            Eine Auszahlung buchst du in deinem eigenen Namen.
-                        </MudText>
-                    }
-                </div>
-
-                <MudNumericField T="decimal" @bind-Value="_input.Amount" Min="0" Variant="Variant.Outlined"
-                                 Label="@(_input.Kind == KassenBuchungArt.Korrektur ? "Neuer Stand ($)" : "Betrag ($)")"
-                                 Adornment="Adornment.End" AdornmentText="$" HideSpinButtons="true" />
-
-                <MudTextField T="string" @bind-Value="_input.Reason" Label="Verwendungszweck (Grund)" Variant="Variant.Outlined"
-                              MaxLength="500" Placeholder="z. B. FIB-Ankündigung, Beschlagnahme TV" />
-
-                <MudGrid>
-                    <MudItem xs="12" md="6">
-                        <MudSelect T="string" Label="Gebucht von" @bind-Value="_input.BookedById" Variant="Variant.Outlined"
-                                   Disabled="@(!_isLeadership && _input.Kind == KassenBuchungArt.Auszahlung)"
-                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge">
-                            @foreach (var a in _agents)
-                            {
-                                <MudSelectItem Value="a.Id">@a.Codename</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="12" sm="7" md="4">
-                        <MudDatePicker Label="Datum" @bind-Date="_date" Required="true"
-                                       RequiredError="Datum ist erforderlich" DateFormat="dd.MM.yyyy" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5" md="2">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
-                    </MudItem>
-                </MudGrid>
-
-                <MudAlert Severity="@(_wouldUnderflow ? Severity.Error : Severity.Info)" Variant="Variant.Outlined" Dense="true">
-                    Aktueller Stand: <b>@Money.Format(BaseBalance)</b> · Voraussichtlich nachher: <b>@Money.Format(Projected)</b>
-                    @if (_wouldUnderflow)
-                    {
-                        <span> — die Buchung würde die Kasse ins Minus bringen.</span>
-                    }
-                </MudAlert>
-
-                <FormActions Busy="@_saving">
-                    <MudButton Href="@(IsEdit ? $"/kasse/buchung/{Id}" : "/kasse")">Abbrechen</MudButton>
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _wouldUnderflow)"
-                               StartIcon="@Icons.Material.Filled.Save">
-                        @(IsEdit ? "Änderungen speichern" : "Buchung anlegen")
-                    </MudButton>
-                </FormActions>
-            </MudStack>
-        </MudForm>
-    </MudPaper>
+        <p class="lead" role="status">@CashWords.Projection(_input.Account, BaseBalance, Projected)</p>
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            @if (_step == 1)
+            {
+                <button class="@(IsEdit ? "knopf zwei" : "knopf")" type="button" @onclick="() => _step = 2">Weiter</button>
+            }
+            <button class="@(IsEdit || _step == 2 ? "knopf" : "leise")" type="button" disabled="@_saving" @onclick="SaveAsync">@(IsEdit ? "Speichern" : "Buchen")</button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool IsEdit => !string.IsNullOrEmpty(Id);
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Wie viel"), ("2", "2. Wofür und wann")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Accounts = KassenKontoDisplay.All.Select(k => (k.ToString(), KassenKontoDisplay.Name(k))).ToList();
 
-    private MudForm _form = default!;
+    private bool IsEdit => !string.IsNullOrEmpty(Id);
+    private string BackHref => IsEdit ? CashWords.Address(Id!) : CashWords.Page(_input.Account);
+
+    private IReadOnlyList<SectionLink> Links => [new(OrgSections.List, IsEdit ? "Zur Buchung" : "Zur Kasse", string.Empty, string.Empty, BackHref)];
+
+    private IReadOnlyList<(string Key, string Label)> Kinds => _kinds.Select(k => (k.ToString(), KassenBuchungArtDisplay.Name(k))).ToList();
+
+    private Scene Picture => Projected < 0 ? MoneyScenes.Nothing
+        : Projected == BaseBalance ? MoneyScenes.Stacks([new CoinStack(KassenKontoDisplay.Name(_input.Account), BaseBalance, BaseBalance)])
+        : MoneyScenes.Booked(Projected - BaseBalance, Projected);
+
     private KassenBuchungInput _input = new();
-    private List<Agent> _agents = new();
+    private decimal? _amount;
+    private List<Agent> _agents = [];
     private ClaimsPrincipal _user = default!;
     private bool _isLeadership;
     private IReadOnlyList<KassenBuchungArt> _kinds = [];
 
     // per-account balance with THIS booking excluded, so the preview is correct while editing
-    private readonly Dictionary<KassenKonto, decimal> _baseBalances = new();
+    private readonly Dictionary<KassenKonto, decimal> _baseBalances = [];
 
-    private DateTime? _date = DateTime.Now;
-    private TimeSpan? _time = DateTime.Now.TimeOfDay;
+    private DateTime? _date;
+    private TimeSpan? _time;
 
+    private int _step = 1;
     private bool _load = true;
+    private bool _missing;
     private bool _saving;
     private string? _loadedKey;
+    private string? _amountProblem;
+    private string? _dateProblem;
+    private string? _problem;
+    private UnsavedGuard? _guard;
+    // state at load
+    private string _start = string.Empty;
+
+    private string Snapshot => string.Join('\u001f', _input.Account, _input.Kind, _amount, _input.Reason, _input.BookedById, _date, _time);
+
+    private bool Dirty() => !_load && !_missing && Snapshot != _start;
+
+    private bool OwnNameOnly => !_isLeadership && _input.Kind == KassenBuchungArt.Auszahlung;
 
     private decimal BaseBalance => _baseBalances.GetValueOrDefault(_input.Account);
 
     private decimal Projected => _input.Kind switch
     {
-        KassenBuchungArt.Einzahlung => BaseBalance + _input.Amount,
-        KassenBuchungArt.Auszahlung => BaseBalance - _input.Amount,
-        KassenBuchungArt.Korrektur => _input.Amount,
+        KassenBuchungArt.Einzahlung => BaseBalance + (_amount ?? 0m),
+        KassenBuchungArt.Auszahlung => BaseBalance - (_amount ?? 0m),
+        KassenBuchungArt.Korrektur => _amount ?? BaseBalance,
         _ => BaseBalance,
     };
-
-    private bool _wouldUnderflow => Projected < 0;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -169,9 +161,15 @@ else
         }
         _loadedKey = key;
         _load = true;
+        _missing = false;
+        _saving = false;
+        _step = 1;
+        (_amountProblem, _dateProblem, _problem) = (null, null, null);
+        _guard?.Arm();
 
-        _input = new KassenBuchungInput();
-        _date = DateTime.Now;
+        _input = new KassenBuchungInput { Account = KassenKonto.Gruengeld };
+        _amount = null;
+        _date = DateTime.Now.Date;
         _time = DateTime.Now.TimeOfDay;
 
         _user = (await AuthStateTask).User;
@@ -187,30 +185,32 @@ else
             _input.Account = (KassenKonto)konto;
         }
 
-        var summaries = await Kasse.GetSummariesAsync();
-        foreach (var s in summaries)
+        foreach (var s in await Kasse.GetSummariesAsync())
         {
             _baseBalances[s.Account] = s.Balance;
         }
 
         if (IsEdit)
         {
-            var display = await Kasse.GetDisplayAsync(Id!);
-            if (display is not null)
+            if (await Kasse.GetDisplayAsync(Id!) is { Buchung: var b })
             {
-                var b = display.Buchung;
                 _input.Account = b.Account;
                 _input.Kind = b.Kind;
-                _input.Amount = b.Amount;
                 _input.Reason = b.Reason;
                 _input.BookedById = b.BookedById;
+                _amount = b.Amount;
                 var local = b.Timestamp.ToLocalTime();
                 _date = local.Date;
                 _time = local.TimeOfDay;
                 // true balance excluding this booking (subtracting its delta is wrong past a later correction)
                 _baseBalances[b.Account] = await Kasse.GetBalanceExcludingAsync(b.Account, Id!);
             }
+            else
+            {
+                _missing = true;
+            }
         }
+        _start = Snapshot;
         _load = false;
     }
 
@@ -218,7 +218,7 @@ else
     {
         _input.Kind = kind;
         // the server books such a payout in the actor's name anyway
-        if (!_isLeadership && kind == KassenBuchungArt.Auszahlung)
+        if (OwnNameOnly)
         {
             _input.BookedById = _user.GetAgentId();
         }
@@ -226,34 +226,44 @@ else
 
     private async Task SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        if (_saving)
         {
             return;
         }
+        _problem = null;
+        _amountProblem = _amount is null ? "Wie viel?" : Projected < 0 ? "Die Kasse darf nie ins Minus." : null;
+        _dateProblem = _date is null ? "Wann war das?" : _time is null ? "Um wie viel Uhr war das?" : null;
+        if (_amountProblem is not null || _dateProblem is not null)
+        {
+            _step = _amountProblem is not null ? 1 : 2;
+            return;
+        }
 
-        var date = (_date ?? DateTime.Now).Date;
-        _input.Timestamp = DateTime.SpecifyKind(date + (_time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
+        _input.Amount = _amount!.Value;
+        _input.Timestamp = DateTime.SpecifyKind(_date!.Value.Date + (_time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
 
         _saving = true;
         try
         {
+            string id;
             if (IsEdit)
             {
                 await Kasse.UpdateAsync(Id!, _input, _user);
-                Snackbar.Add("Buchung aktualisiert.", Severity.Success);
-                Nav.NavigateTo($"/kasse/buchung/{Id}");
+                Snackbar.Add("Buchung geändert.", Severity.Success);
+                id = Id!;
             }
             else
             {
                 var created = await Kasse.BookAsync(_input, _user);
-                Snackbar.Add($"Buchung {created.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/kasse/buchung/{created.Id}");
+                Snackbar.Add($"Buchung {created.CaseNumber} eingetragen.", Severity.Success);
+                id = created.Id;
             }
+            _guard?.Release();
+            Nav.NavigateTo(CashWords.Address(id));
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
         }
         finally
         {

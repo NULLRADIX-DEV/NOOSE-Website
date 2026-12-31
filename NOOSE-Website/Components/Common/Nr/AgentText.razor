@@ -1,0 +1,35 @@
+@Words
+
+@code {
+    [Parameter] public string? Text { get; set; }
+
+    [Parameter] public IReadOnlyList<NamedAgent> Agents { get; set; } = [];
+
+    /// <summary>Who reads it; falls back to the signed-in account.</summary>
+    [Parameter] public ClaimsPrincipal? User { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private IReadOnlyList<(string Text, string? Href)> _parts = [];
+
+    // no stray spaces
+    private RenderFragment Words => builder =>
+    {
+        foreach (var (text, href) in _parts)
+        {
+            if (href is null)
+            {
+                CaseNumberText.Write(builder, text);
+                continue;
+            }
+            builder.OpenElement(1, "a");
+            builder.AddAttribute(2, "class", "agent");
+            builder.AddAttribute(3, "href", href);
+            builder.AddContent(4, text);
+            builder.CloseElement();
+        }
+    };
+
+    protected override async Task OnParametersSetAsync()
+        => _parts = AgentLinks.Parts(Text, Agents, Agents.Count == 0 ? null : User ?? (AuthStateTask is null ? null : (await AuthStateTask).User));
+}

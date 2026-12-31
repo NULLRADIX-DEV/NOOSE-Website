@@ -119,6 +119,7 @@ public class SnippetTriggerTests
 
         Assert.Equal(71, kurz.Length);
         Assert.EndsWith("…", kurz, StringComparison.Ordinal);
+        Assert.EndsWith("Bericht…", SnippetTrigger.Preview(string.Concat(Enumerable.Repeat("Bericht ", 20))), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -44,9 +44,9 @@ public sealed class EvidenceProtocolTextTests
 
     [Theory]
     [InlineData(0, 0, null)]
-    [InlineData(1200, 0, "Bargeld 1.200 $")]
-    [InlineData(0, 50, "Schwarzgeld 50 $")]
-    [InlineData(1200, 50, "Bargeld 1.200 $, Schwarzgeld 50 $")]
+    [InlineData(1200, 0, "Bargeld $1.200")]
+    [InlineData(0, 50, "Schwarzgeld $50")]
+    [InlineData(1200, 50, "Bargeld $1.200, Schwarzgeld $50")]
     public void Money_IsNamedOnlyAboveZero(long cash, long blackMoney, string? expected)
         => Assert.Equal(expected, EvidenceProtocolText.MoneyLine(cash, blackMoney));
 

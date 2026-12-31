@@ -1,0 +1,128 @@
+@using NOOSE_Website.Components.Recruiting.Nr
+@inject IDrugRouteCategoryService Categories
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<ApplicationProcessPage Key="routen-kategorien" Name="Routen-Kategorien" Heading="Wofür gibt es Routen?"
+                        Lead="Jede Route gehört zu einer Kategorie oder noch zu keiner. In dieser Reihenfolge steht die Liste der Routen."
+                        Scene="Picture(-1)" Loaded="!_load">
+    <EntryList Items="_entries" Tools="@(_mayEdit ? Tools : null)" Empty="Noch keine Kategorie." />
+    @if (_list.Without > 0)
+    {
+        <p class="stand">
+            @(_list.Without == 1 ? "Eine Route hat" : $"{_list.Without} Routen haben") noch keine.
+            <a href="@($"{RouteSections.ListAddress}?kategorie={DrugRouteCategoryRules.NoneKey}")">Ansehen</a>
+        </p>
+    }
+    @if (_mayEdit)
+    {
+        <div class="taten">
+            <button type="button" class="knopf" disabled="@_busy" @onclick="() => NameAsync(null)">Kategorie hinzufügen</button>
+        </div>
+    }
+</ApplicationProcessPage>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayEdit;
+    private DrugRouteCategoryList _list = DrugRouteCategoryList.Empty;
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        // service guard twin
+        _mayEdit = _user.MayWrite() && _user.IsLeadership();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _list = await Categories.GetAsync(ViewerScope.From(_user));
+            _entries = _list.Categories.Select((c, i) => new EntryView(c.Name, Words(c.Routes),
+                c.Archived == 0 ? null : $"{c.Archived} im Archiv",
+                Href: $"{RouteSections.ListAddress}?kategorie={c.Id}", Scene: Picture(i))).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _load = false;
+    }
+
+    private Scene Picture(int current) => Scenes.Lines(Math.Max(3, _list.Categories.Count), current, true);
+
+    private static string Words(int routes) => routes switch
+    {
+        0 => "Keine Route",
+        1 => "1 Route",
+        _ => $"{routes} Routen",
+    };
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var row = _list.Categories[index];
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => NameAsync(row)">Umbenennen</button>
+            <button type="button" disabled="@(_busy || index == 0)" @onclick="() => MoveAsync(row, -1)">Nach oben</button>
+            <button type="button" disabled="@(_busy || index == _list.Categories.Count - 1)" @onclick="() => MoveAsync(row, 1)">Nach unten</button>
+            <hr />
+            <button type="button" @onclick="() => RemoveAsync(row)">Entfernen</button>
+        </MoreMenu>
+    };
+
+    private Task MoveAsync(DrugRouteCategoryRow row, int step)
+        => RunAsync(() => Categories.MoveAsync(row.Id, step, _user), null);
+
+    private async Task NameAsync(DrugRouteCategoryRow? row)
+    {
+        Func<string, Task<bool>> save = name => RunAsync(
+            () => row is null ? Categories.AddAsync(name, _user) : Categories.RenameAsync(row.Id, name, _user),
+            row is null ? "Kategorie hinzugefügt." : "Kategorie umbenannt.");
+        var parameters = new DialogParameters<RouteCategorySheet> { { x => x.Name, row?.Name }, { x => x.Run, save } };
+        await DialogService.ShowAsync<RouteCategorySheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task RemoveAsync(DrugRouteCategoryRow row)
+    {
+        Func<string?, Task<bool>> remove = target => RunAsync(() => Categories.RemoveAsync(row.Id, target, _user), "Kategorie entfernt.");
+        var parameters = new DialogParameters<RouteCategoryRemoveSheet>
+        {
+            { x => x.Category, row },
+            { x => x.Others, _list.Categories.Where(c => c.Id != row.Id).ToList() },
+            { x => x.Run, remove },
+        };
+        await DialogService.ShowAsync<RouteCategoryRemoveSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task<bool> RunAsync(Func<Task> write, string? done)
+    {
+        _busy = true;
+        try
+        {
+            await write();
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+            await LoadAsync();
+            StateHasChanged();
+        }
+    }
+}

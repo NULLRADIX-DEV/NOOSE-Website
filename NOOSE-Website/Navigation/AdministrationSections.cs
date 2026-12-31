@@ -57,8 +57,8 @@ public static class AdministrationSections
             "Bürger-Tickets und interne Tickets an einer Stelle lesen"),
         new("zeitstrahl", "Zeitstrahl", Icons.Material.Filled.Timeline, History, "administration",
             "Was in der Administration zuletzt geschah"),
-        new("wiedervorlagen", "Wiedervorlagen", Icons.Material.Filled.EventRepeat, History, "administration",
-            "Wiedervorlagen der Administration"),
+        new("wiedervorlagen", "Reminder", Icons.Material.Filled.EventRepeat, History, "administration",
+            "Reminder der Administration"),
         new("kommentare", "Notizen", Icons.Material.Filled.StickyNote2, History, "administration",
             "Notizen der Administration"),
     ];

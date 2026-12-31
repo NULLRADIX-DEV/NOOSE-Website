@@ -1,0 +1,69 @@
+@inject IDialogService DialogService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
+    @if (!ProfileLoaded)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch keine Orte bekannt." OnPick="EditAsync" />
+        @if (MayInline)
+        {
+            @if (_rows.Count > 0)
+            {
+                <p class="lead muted">Ein Klick auf einen Ort ändert ihn.</p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="() => OpenAsync(null)">Ort hinzufügen</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PersonPicture Picture { get; set; } = default!;
+
+    [Parameter] public bool ProfileLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter, EditorRequired] public Func<PersonField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    // same order
+    private List<ThingRow> _rows = [];
+    private List<EntryView> _entries = [];
+
+    protected override void OnParametersSet()
+    {
+        _rows = PersonThings.Places(Person);
+        _entries = PersonEntries.Places(Person.Locations);
+    }
+
+    private Task EditAsync(EntryView entry)
+    {
+        // match by reference
+        var at = _entries.FindIndex(e => ReferenceEquals(e, entry));
+        return MayInline && at >= 0 && at < _rows.Count ? OpenAsync(_rows[at]) : Task.CompletedTask;
+    }
+
+    private async Task OpenAsync(ThingRow? row)
+    {
+        Func<PersonField, string?> current = field => PersonFieldFormat.Of(field, PersonInput.From(Person));
+        var parameters = new DialogParameters<PersonThingSheet>
+        {
+            { x => x.Fixed, ThingKind.Location },
+            { x => x.Existing, row },
+            { x => x.Current, current },
+            { x => x.Save, Patch },
+        };
+        await DialogService.ShowAsync<PersonThingSheet>(null, parameters, FormSheet.Options);
+    }
+}

@@ -32,12 +32,41 @@ public sealed class RecordPart
             var result = await load(ct);
             return () => apply(result);
         });
+
+    /// <summary>A keyed part that never takes the page down: a failed load is noted under its key.</summary>
+    public static RecordPart BestEffort<T>(string key, ISet<string> failed, Func<CancellationToken, Task<T>> load,
+        Action<T> apply, Action fail)
+        => Of(async c =>
+        {
+            try
+            {
+                return (Ok: true, Value: await load(c));
+            }
+            catch (Exception) when (!c.IsCancellationRequested)
+            {
+                return (Ok: false, Value: default(T)!);
+            }
+        }, result =>
+        {
+            if (result.Ok)
+            {
+                failed.Remove(key);
+                apply(result.Value);
+            }
+            else
+            {
+                failed.Add(key);
+                fail();
+            }
+        }).Keyed(key);
 }
 
 /// <summary>Runs the parts of a record page in parallel and drops superseded results.</summary>
 public sealed class RecordPhases(Func<Task> rerender) : IDisposable
 {
     private readonly object _gate = new();
+    // spares the pool
+    private readonly SemaphoreSlim _slots = new(6, 6);
     private CancellationTokenSource? _current;
     private readonly Dictionary<string, int> _latest = [];
     private bool _disposed;
@@ -114,7 +143,7 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
         Action apply;
         try
         {
-            apply = await part.Run(ct);
+            apply = await LoadPartAsync(part, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -125,6 +154,21 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
         apply();
         if (ct.IsCancellationRequested) return;
         await rerender();
+    }
+
+    private async Task<Action> LoadPartAsync(RecordPart part, CancellationToken ct)
+    {
+        await _slots.WaitAsync(ct);
+        try
+        {
+            // slot beat cancellation
+            ct.ThrowIfCancellationRequested();
+            return await part.Run(ct);
+        }
+        finally
+        {
+            _slots.Release();
+        }
     }
 
     private static void Retire(CancellationTokenSource? source)

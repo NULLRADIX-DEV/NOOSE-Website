@@ -1,35 +1,138 @@
 @page "/asservatenkammer"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Evidence.Nr
+@using NOOSE_Website.Models.Navigation
+@inject NavigationManager Nav
+@inject INavPreferencesService NavPrefs
+@inject IBrowserViewportService Viewport
 
 <PageTitle>Asservatenkammer · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Inventory2"
-            Title="Asservatenkammer"
-            Subtitle="Ein- und Auslagerung von Gegenständen mit Bestand, Bild und Besitzer." />
+@if (Tab == EvidenceRoomSections.EntriesTab)
+{
+    <EvidenceLedgerList />
+}
+else if (Room is null)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else if (Room == true)
+{
+    <EvidenceRoom At="Place" ToList="ToListAsync" />
+}
+else
+{
+    <EvidenceStockList ToRoom="ToRoomAsync" />
+}
 
-<MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-    Schwarzgeld und Grüngeld werden nicht hier, sondern in der <MudLink Href="/kasse" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
-</MudAlert>
+@code {
+    // 56rem phone breakpoint
+    private const int PhoneWidth = 896;
 
-<RecordSectionRail>
-    <RecordSection Slug="bestand" Label="Bestand" Icon="@Icons.Material.Filled.Inventory2">
-        <EvidenceItemsPanel />
-    </RecordSection>
-    <RecordSection Slug="eintraege" Label="Einträge" Icon="@Icons.Material.Filled.ReceiptLong">
-        <EvidenceEntriesPanel />
-    </RecordSection>
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="trash">
-        <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete">
-            <MudStack Spacing="6">
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Gelöschte Items</MudText>
-                    <TrashPanel Kind="asservate-items" />
-                </div>
-                <div>
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Gelöschte Einträge</MudText>
-                    <TrashPanel Kind="asservate-eintraege" />
-                </div>
-            </MudStack>
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = EvidenceVault.ViewKey)] public string? View { get; set; }
+    [SupplyParameterFromQuery(Name = EvidenceVault.ShelfKey)] public string? Shelf { get; set; }
+    [SupplyParameterFromQuery(Name = EvidenceVault.ItemKey)] public string? Item { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "leere")] public string? Zero { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private string? _agentId;
+    private bool _keepsList;
+    private bool _listNext;
+    private bool _known;
+    private bool? _phone;
+
+    private bool? Room => _known ? EvidenceVault.ShowsRoom(View, Shelf is not null || Item is not null, _keepsList, _phone) : null;
+
+    private VaultSpot Place => new(Shelf, Item, Search, Zero == "1");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _agentId = (await AuthStateTask).User.GetAgentId();
+        try
+        {
+            _keepsList = !string.IsNullOrEmpty(_agentId)
+                && (await NavPrefs.GetAsync(_agentId)).EvidenceView == NavPreferences.EvidenceListView;
+        }
+        catch
+        {
+            /* best effort */
+        }
+        _known = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        _phone = await IsPhoneAsync();
+        StateHasChanged();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_listNext)
+        {
+            (_keepsList, _listNext) = (true, false);
+        }
+        // bin moved there
+        if (Tab == EvidenceRoomSections.TrashTab)
+        {
+            Nav.NavigateTo("/papierkorb?tab=asservate-items", replace: true);
+        }
+    }
+
+    private async Task<bool> IsPhoneAsync()
+    {
+        try
+        {
+            return (await Viewport.GetCurrentBrowserWindowSizeAsync()).Width is > 0 and <= PhoneWidth;
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    private async Task ToListAsync(VaultSpot at)
+    {
+        // before the address
+        _listNext = _phone != true;
+        await KeepAsync(asList: true);
+        Nav.NavigateTo(EvidenceVault.ListAddress(at), replace: true);
+    }
+
+    private async Task ToRoomAsync()
+    {
+        await KeepAsync(asList: false);
+        Nav.NavigateTo(EvidenceVault.Address(new()), replace: true);
+    }
+
+    // phones never persist
+    private async Task KeepAsync(bool asList)
+    {
+        if (string.IsNullOrEmpty(_agentId) || _phone == true)
+        {
+            return;
+        }
+        if (!asList)
+        {
+            _keepsList = false;
+        }
+        try
+        {
+            await NavPrefs.SetEvidenceViewAsync(_agentId, asList);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+}

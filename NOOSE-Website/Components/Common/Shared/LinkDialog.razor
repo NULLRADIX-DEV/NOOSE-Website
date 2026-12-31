@@ -19,401 +19,76 @@
 @inject IPresentationService PresentationService
 @inject IRegulationService RegulationService
 @inject IWarrantService WarrantService
+@implements IDisposable
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:380px;" Class="noose-min-breite-frei">
-            <MudSelect T="string" Label="Aktentyp" @bind-Value="_targetType" @bind-Value:after="TypeSwitchedAsync"
-                       Variant="Variant.Outlined" Dense="true"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Category">
-                @foreach (var t in ShownTypes)
-                {
-                    <MudSelectItem Value="@t.Value">@t.Display</MudSelectItem>
-                }
-            </MudSelect>
-
-            @switch (_targetType)
+<FormSheet Title="@Title" Verb="Hinzufügen" Save="@(() => Task.FromResult(_hit is not null))" Blocked="@(_hit is null)" Result="Chosen"
+           Class="noose-dialog-lang">
+    @{ var shown = ShownTypes.ToList(); }
+    @if (shown.Count > Few)
+    {
+        <label class="zeig" for="verknuepfen-art">Was suchst du?</label>
+        <select class="feld" id="verknuepfen-art" value="@_targetType" @onchange="@(e => PickTypeAsync(e.Value as string ?? nameof(Person)))">
+            @foreach (var group in shown.GroupBy(t => t.Group))
             {
-                case nameof(Person):
-                    <MudAutocomplete T="Person" Label="Person" @bind-Value="_person" AutoFocus="true"
-                                     SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonSearch">
-                        <ItemTemplate Context="p">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@p.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Faction):
-                    <MudAutocomplete T="Faction" Label="Fraktion" @bind-Value="_faction" AutoFocus="true"
-                                     SearchFunc="@SearchFactions" ToStringFunc="@(f => f?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Groups">
-                        <ItemTemplate Context="f">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@f.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@f.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(PersonGroup):
-                    <MudAutocomplete T="PersonGroup" Label="Personengruppe" @bind-Value="_group" AutoFocus="true"
-                                     SearchFunc="@SearchGroups" ToStringFunc="@(g => g?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Diversity3">
-                        <ItemTemplate Context="g">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Diversity3" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@g.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@g.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Party):
-                    <MudAutocomplete T="Party" Label="Partei" @bind-Value="_party" AutoFocus="true"
-                                     SearchFunc="@SearchParties" ToStringFunc="@(p => p?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AccountBalance">
-                        <ItemTemplate Context="p">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@p.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(DrugRoute):
-                    <MudAutocomplete T="DrugRoute" Label="Route" @bind-Value="_drugRoute" AutoFocus="true"
-                                     SearchFunc="@SearchDrugRoutes" ToStringFunc="@(r => r?.Designation ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Route">
-                        <ItemTemplate Context="r">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@r.Designation</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@r.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Operation):
-                    <MudAutocomplete T="Operation" Label="Operation" @bind-Value="_operation" AutoFocus="true"
-                                     SearchFunc="@SearchOperations" ToStringFunc="@(o => o?.Title ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Radar">
-                        <ItemTemplate Context="o">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Radar" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@o.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@o.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Taskforce):
-                    <MudAutocomplete T="Taskforce" Label="Taskforce" @bind-Value="_taskforce" AutoFocus="true"
-                                     SearchFunc="@SearchTaskforces" ToStringFunc="@(t => t?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Groups2">
-                        <ItemTemplate Context="t">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Groups2" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@t.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@t.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Case):
-                    <MudAutocomplete T="Case" Label="Vorgang" @bind-Value="_case" AutoFocus="true"
-                                     SearchFunc="@SearchCases" ToStringFunc="@(v => v?.Title ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.FolderSpecial">
-                        <ItemTemplate Context="v">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.FolderSpecial" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@v.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@v.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Job):
-                    <MudAutocomplete T="Job" Label="Aufgabe" @bind-Value="_job" AutoFocus="true"
-                                     SearchFunc="@SearchJobs" ToStringFunc="@(a => a?.Title ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AssignmentTurnedIn">
-                        <ItemTemplate Context="a">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.AssignmentTurnedIn" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@a.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Agent):
-                    <MudAutocomplete T="Agent" Label="Agent" @bind-Value="_agent" AutoFocus="true"
-                                     SearchFunc="@SearchAgents" ToStringFunc="@(a => a?.Codename ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts">
-                        <ItemTemplate Context="a">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@a.Codename</MudText>
-                                @if (_leads && !string.IsNullOrWhiteSpace(a.RealName))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">(@a.RealName)</MudText>
-                                }
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@DivisionRules.RankName(a)</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(PersonDoc):
-                    <MudAutocomplete T="PersonDocDisplay" Label="Personen-Dok" @bind-Value="_doc" AutoFocus="true"
-                                     SearchFunc="@SearchDocs" ToStringFunc="@DocText"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Description">
-                        <ItemTemplate Context="d">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@d.Doc.Person?.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.Doc.Timestamp.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                                @if (!string.IsNullOrWhiteSpace(d.Doc.Reason))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">· @d.Doc.Reason</MudText>
-                                }
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Observation):
-                    <MudAutocomplete T="ObservationDisplay" Label="Observation" @bind-Value="_observation" AutoFocus="true"
-                                     SearchFunc="@SearchObservations" ToStringFunc="@ObsText"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Visibility">
-                        <ItemTemplate Context="o">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@o.Obs.Person?.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@o.Obs.Start.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                                @if (!string.IsNullOrWhiteSpace(o.Obs.Location))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">· @o.Obs.Location</MudText>
-                                }
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Law):
-                    <MudAutocomplete T="Law" Label="Paragraf" @bind-Value="_law" AutoFocus="true"
-                                     SearchFunc="@SearchLaws" ToStringFunc="@(g => g is null ? string.Empty : $"{g.Paragraph} {g.Title} ({g.LawBook})")"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Gavel">
-                        <ItemTemplate Context="g">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Gavel" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@g.Paragraph @g.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@g.LawBook</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Document):
-                    <MudAutocomplete T="DocumentListItem" Label="Dokument" @bind-Value="_document" AutoFocus="true"
-                                     SearchFunc="@SearchDocuments" ToStringFunc="@(d => d?.Title ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Article">
-                        <ItemTemplate Context="d">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Article" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@d.Title</MudText>
-                                @if (!string.IsNullOrWhiteSpace(d.Category))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.Category</MudText>
-                                }
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Bewerbung):
-                    <MudAutocomplete T="Bewerbung" Label="Bewerbung" @bind-Value="_bewerbung" AutoFocus="true"
-                                     SearchFunc="@SearchBewerbungen" ToStringFunc="@(b => b?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.HowToReg">
-                        <ItemTemplate Context="b">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.HowToReg" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@b.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@b.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Meeting):
-                    <MudAutocomplete T="Meeting" Label="Besprechung" @bind-Value="_meeting" AutoFocus="true"
-                                     SearchFunc="@SearchMeetings" ToStringFunc="@(m => m?.Title ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Groups">
-                        <ItemTemplate Context="m">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@m.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@m.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Hinweis):
-                    <MudAutocomplete T="TipPickRow" Label="Bürgerhinweis" @bind-Value="_tip" AutoFocus="true"
-                                     SearchFunc="@SearchTips" ToStringFunc="@TipText"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.TipsAndUpdates">
-                        <ItemTemplate Context="h">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@h.CaseNumber</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @TipStatusDisplay.Name(h.Status) · @h.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")
-                                </MudText>
-                                @if (!string.IsNullOrWhiteSpace(h.Excerpt))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">· @h.Excerpt</MudText>
-                                }
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Ticket):
-                    <MudAutocomplete T="TicketPickRow" Label="Bürger-Ticket" @bind-Value="_ticket" AutoFocus="true"
-                                     SearchFunc="@SearchTickets" ToStringFunc="@TicketText"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Forum">
-                        <ItemTemplate Context="t">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Forum" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@t.CaseNumber</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@t.Subject</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Presentation):
-                    <MudAutocomplete T="PresentationListItem" Label="Präsentation" @bind-Value="_presentation" AutoFocus="true"
-                                     SearchFunc="@SearchPresentations" ToStringFunc="@(p => p?.Title ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.CoPresent">
-                        <ItemTemplate Context="p">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.CoPresent" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@p.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.OwnerCodename · @p.AccessLabel</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(RegulationParagraph):
-                    <MudAutocomplete T="RegulationPick" Label="Absatz der Dienstverordnung" @bind-Value="_regulation" AutoFocus="true"
-                                     SearchFunc="@SearchRegulation" ToStringFunc="@RegulationText"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Gavel">
-                        <ItemTemplate Context="p">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Gavel" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@p.Label</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
-
-                case nameof(Warrant):
-                    <MudAutocomplete T="WarrantView" Label="Anordnung" @bind-Value="_warrant" AutoFocus="true"
-                                     SearchFunc="@SearchWarrants" ToStringFunc="@WarrantText"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Approval">
-                        <ItemTemplate Context="w">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Approval" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@WarrantText(w)</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@w.PersonName</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    break;
+                <optgroup label="@group.Key">
+                    @foreach (var type in group)
+                    {
+                        <option value="@type.Value">@type.Display</option>
+                    }
+                </optgroup>
             }
+        </select>
+    }
+    else if (shown.Count > 1)
+    {
+        <ChoiceChips Label="Was suchst du?" Choices="@shown.Select(t => (t.Value, t.Display)).ToList()" Value="@_targetType" ValueChanged="PickTypeAsync" />
+    }
 
-            @if (RoleContext)
+    @if (_hit is { } picked)
+    {
+        <div class="gefunden">
+            <span><b>@picked.Name</b><small>@picked.Note</small></span>
+            <button type="button" class="leise" @onclick="() => _hit = null">Andere Wahl</button>
+        </div>
+        <label class="zeig" for="verknuepfen-text">@(Roles is null ? LabelCaption : RoleCaption)</label>
+        @if (Roles is { } roles)
+        {
+            <SuggestInput Id="verknuepfen-text" Label="@RoleCaption" Placeholder="z. B. Zeuge, Beschuldigter" Suggestions="roles" Value="@_label" ValueChanged="@(v => _label = v)" />
+        }
+        else
+        {
+            <input class="feld" id="verknuepfen-text" autocomplete="off" placeholder="@LabelPlaceholder" @bind="_label" />
+        }
+    }
+    else
+    {
+        <label class="zeig" for="verknuepfen-suche">Name, Aktenzeichen oder Stichwort</label>
+        <input class="feld" id="verknuepfen-suche" type="search" autocomplete="off" @bind="_text" @bind:event="oninput" @bind:after="TypeAsync" />
+        <ul class="fundliste" aria-label="Gefunden" aria-live="polite">
+            @if (_hits is null)
             {
-                <MudAutocomplete T="string" @bind-Value="_label" Label="@RoleCaption"
-                                 SearchFunc="@RoleSearch" Variant="Variant.Outlined"
-                                 CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
-                                 MinCharacters="0" Immediate="true" MaxItems="20" Clearable="true"
-                                 Placeholder="z. B. Zeuge, Beschuldigter …" />
+                <li class="muted">Einen Moment.</li>
+            }
+            else if (_failed)
+            {
+                <li class="muted">Das lässt sich gerade nicht laden.</li>
+            }
+            else if (_hits.Count == 0)
+            {
+                <li class="muted">Nichts gefunden, was du verknüpfen kannst.</li>
             }
             else
             {
-                <MudTextField @bind-Value="_label" Label="@LabelCaption" Variant="Variant.Outlined"
-                              Placeholder="@LabelPlaceholder" />
+                @foreach (var hit in _hits)
+                {
+                    <li @key="hit.Id"><button type="button" @onclick="() => _hit = hit"><b>@hit.Name</b><small>@hit.Note</small></button></li>
+                }
             }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(CurrentTargetId is null)">Hinzufügen</MudButton>
-    </DialogActions>
-</MudDialog>
+        </ul>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
     /// <summary>Calling record type; Case + target Person switches the label to role suggestions.</summary>
@@ -424,8 +99,9 @@
     [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<string>>? Excluded { get; set; }
     /// <summary>Type the picker opens with; ignored when the viewer is not offered it.</summary>
     [Parameter] public string? InitialType { get; set; }
-    // no Designation parameter: the title is set by ShowAsync, and a documented parameter the component never
-    // read was a trap - setting it changed nothing, silently
+    /// <summary>The sheet's question.</summary>
+    [Parameter] public string Title { get; set; } = "Womit verknüpfen?";
+
     [Parameter] public string LabelCaption { get; set; } = "Bezeichnung (optional)";
     [Parameter] public string LabelPlaceholder { get; set; } = "z. B. siehe auch / Quelle für";
 
@@ -469,24 +145,31 @@
         await TypeSwitchedAsync();
     }
 
-    private record TypeOption(string Value, string Display);
+    private const string Records = "Akten";
+    private const string Work = "Vorgänge und Einsatz";
+    private const string Reading = "Nachschlagen";
+    private const string People = "Dienststelle und Bürger";
+
+    private const int Few = 6;
+
+    private record TypeOption(string Value, string Display, string Group);
     private static readonly TypeOption[] _types =
     {
-        new(nameof(Person), "Person"),
-        new(nameof(Faction), "Fraktion"),
-        new(nameof(PersonGroup), "Personengruppe"),
-        new(nameof(Party), "Partei"),
-        new(nameof(DrugRoute), "Route"),
-        new(nameof(Operation), "Operation"),
-        new(nameof(Taskforce), "Taskforce"),
-        new(nameof(Case), "Vorgang"),
-        new(nameof(Job), "Aufgabe"),
-        new(nameof(Agent), "Agent"),
-        new(nameof(PersonDoc), "Personen-Dok"),
-        new(nameof(Observation), "Observation"),
-        new(nameof(Law), "Gesetz/Paragraf"),
-        new(nameof(Document), "Dokument"),
-        new(nameof(Meeting), "Besprechung"),
+        new(nameof(Person), "Person", Records),
+        new(nameof(Faction), "Fraktion", Records),
+        new(nameof(PersonGroup), "Personengruppe", Records),
+        new(nameof(Party), "Partei", Records),
+        new(nameof(DrugRoute), "Route", Records),
+        new(nameof(Operation), "Operation", Work),
+        new(nameof(Taskforce), "Taskforce", Work),
+        new(nameof(Case), "Vorgang", Work),
+        new(nameof(Job), "Aufgabe", Work),
+        new(nameof(Agent), "Agent", People),
+        new(nameof(PersonDoc), "Personen-Dok", Work),
+        new(nameof(Observation), "Observation", Work),
+        new(nameof(Law), "Gesetz/Paragraf", Reading),
+        new(nameof(Document), "Dokument", Reading),
+        new(nameof(Meeting), "Besprechung", Work),
     };
 
     // six types are offered by audience rather than to everyone: applications are HRB/leadership-only, a citizen
@@ -500,27 +183,27 @@
             var shown = _types.AsEnumerable();
             if (_mayBewerbung)
             {
-                shown = shown.Append(new(nameof(Bewerbung), "Bewerbung"));
+                shown = shown.Append(new(nameof(Bewerbung), "Bewerbung", People));
             }
             if (_mayTip)
             {
-                shown = shown.Append(new(nameof(Hinweis), "Bürgerhinweis"));
+                shown = shown.Append(new(nameof(Hinweis), "Bürgerhinweis", People));
             }
             if (_mayTicket)
             {
-                shown = shown.Append(new(nameof(Ticket), "Bürger-Ticket"));
+                shown = shown.Append(new(nameof(Ticket), "Bürger-Ticket", People));
             }
             if (_mayPresentation)
             {
-                shown = shown.Append(new(nameof(Presentation), "Präsentation"));
+                shown = shown.Append(new(nameof(Presentation), "Präsentation", Reading));
             }
             if (_mayRegulation)
             {
-                shown = shown.Append(new(nameof(RegulationParagraph), "Dienstverordnung"));
+                shown = shown.Append(new(nameof(RegulationParagraph), "Dienstverordnung", Reading));
             }
             if (_mayWarrant)
             {
-                shown = shown.Append(new(nameof(Warrant), "Anordnung"));
+                shown = shown.Append(new(nameof(Warrant), "Anordnung", Work));
             }
             if (AllowedTypes is not null)
             {
@@ -535,41 +218,17 @@
 
     // case/operation -> person: the label becomes a role picker (free text allowed)
     private IReadOnlyList<string>? Roles => _targetType == nameof(Person) ? OperationInvolvedRoles.For(SourceType) : null;
-    private bool RoleContext => Roles is not null;
     private string RoleCaption => SourceType == nameof(Operation) ? "Rolle im Einsatz (optional)" : "Rolle im Vorgang (optional)";
 
-    private Task<IEnumerable<string>> RoleSearch(string value, CancellationToken token)
-    {
-        var roles = Roles ?? Array.Empty<string>();
-        IEnumerable<string> hit = string.IsNullOrWhiteSpace(value)
-            ? roles
-            : roles.Where(v => v.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(hit);
-    }
+    /// <summary>One thing found: how it reads in the list, and how a caller shows it before the link is stored.</summary>
+    private sealed record Hit(string Id, string Name, string? Note = null, string? Display = null);
 
-    private Person? _person;
-    private Faction? _faction;
-    private PersonGroup? _group;
-    private Party? _party;
-    private DrugRoute? _drugRoute;
-    private Operation? _operation;
-    private Taskforce? _taskforce;
-    private Case? _case;
-    private Job? _job;
-    private Agent? _agent;
-    private PersonDocDisplay? _doc;
-    private ObservationDisplay? _observation;
-    private Law? _law;
-    private DocumentListItem? _document;
-    private Bewerbung? _bewerbung;
-    private Meeting? _meeting;
-    private TipPickRow? _tip;
-    private TicketPickRow? _ticket;
-    private PresentationListItem? _presentation;
-    private RegulationPick? _regulation;
-    private WarrantView? _warrant;
+    private readonly SearchDebounce _search = new(TimeSpan.FromMilliseconds(250));
+    private IReadOnlyList<Hit>? _hits;
+    private Hit? _hit;
+    private string _text = string.Empty;
+    private bool _failed;
 
-    // loaded on demand for client-side search
     private List<Agent>? _allAgents;
     private List<PersonDocDisplay>? _allDocs;
     private List<ObservationDisplay>? _allObservations;
@@ -577,41 +236,15 @@
     private List<PresentationListItem>? _allPresentations;
     private List<WarrantView>? _allWarrants;
 
-    private string? CurrentTargetId => _targetType switch
-    {
-        nameof(Person) => _person?.Id,
-        nameof(Faction) => _faction?.Id,
-        nameof(PersonGroup) => _group?.Id,
-        nameof(Party) => _party?.Id,
-        nameof(DrugRoute) => _drugRoute?.Id,
-        nameof(Operation) => _operation?.Id,
-        nameof(Taskforce) => _taskforce?.Id,
-        nameof(Case) => _case?.Id,
-        nameof(Job) => _job?.Id,
-        nameof(Agent) => _agent?.Id,
-        nameof(PersonDoc) => _doc?.Doc.Id,
-        nameof(Observation) => _observation?.Obs.Id,
-        nameof(Law) => _law?.Id,
-        nameof(Document) => _document?.Id,
-        nameof(Bewerbung) => _bewerbung?.Id,
-        nameof(Meeting) => _meeting?.Id,
-        nameof(Hinweis) => _tip?.Id,
-        nameof(Ticket) => _ticket?.Id,
-        nameof(Presentation) => _presentation?.Id,
-        nameof(RegulationParagraph) => _regulation?.Id,
-        nameof(Warrant) => _warrant?.Warrant.Id,
-        _ => null,
-    };
-
     private async Task TypeSwitchedAsync()
     {
-        _person = null; _faction = null; _group = null; _party = null; _drugRoute = null; _operation = null; _taskforce = null;
-        _case = null; _job = null; _agent = null; _doc = null; _observation = null; _law = null; _document = null;
-        _bewerbung = null; _meeting = null; _tip = null; _ticket = null; _presentation = null;
-        _regulation = null; _warrant = null;
+        // stops old search
+        _search.Begin();
+        var type = _targetType;
+        (_hit, _hits, _text) = (null, null, string.Empty);
         if (_targetType == nameof(Agent) && _allAgents is null)
         {
-            // TeamLeads are never selectable
+            // no team leads
             _allAgents = await AgentService.GetSelectableAsync();
         }
         if (_targetType == nameof(PersonDoc) && _allDocs is null)
@@ -634,9 +267,88 @@
         {
             _allWarrants = await WarrantService.GetListAsync(null, _user);
         }
+        if (_targetType == type)
+        {
+            await FindAsync(_search.Begin());
+        }
     }
 
-    // callers hand in the already-linked ids, the picker must not offer them again
+    private Task PickTypeAsync(string type)
+    {
+        _targetType = type;
+        return TypeSwitchedAsync();
+    }
+
+    private async Task TypeAsync()
+    {
+        var token = _search.Begin();
+        if (await _search.WaitAsync(token))
+        {
+            await FindAsync(token);
+        }
+    }
+
+    private async Task FindAsync(CancellationToken token)
+    {
+        try
+        {
+            var found = (await SearchAsync(_text, token)).Take(20).ToList();
+            if (_search.IsCurrent(token))
+            {
+                (_hits, _failed) = (found, false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            /* newer search runs */
+        }
+        catch (Exception) when (_search.IsCurrent(token))
+        {
+            (_hits, _failed) = ([], true);
+        }
+    }
+
+    private static string Stamp(DateTime at) => at.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+
+    private static string? Joined(params string?[] parts)
+    {
+        var said = string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+        return said.Length == 0 ? null : said;
+    }
+
+    private async Task<IEnumerable<Hit>> SearchAsync(string value, CancellationToken token) => _targetType switch
+    {
+        nameof(Person) => (await SearchPeople(value, token)).Select(p => new Hit(p.Id, p.Name, p.CaseNumber, p.Name)),
+        nameof(Faction) => (await SearchFactions(value, token)).Select(f => new Hit(f.Id, f.Name, f.CaseNumber, f.Name)),
+        nameof(PersonGroup) => (await SearchGroups(value, token)).Select(g => new Hit(g.Id, g.Name, g.CaseNumber, g.Name)),
+        nameof(Party) => (await SearchParties(value, token)).Select(p => new Hit(p.Id, p.Name, p.CaseNumber, p.Name)),
+        nameof(DrugRoute) => (await SearchDrugRoutes(value, token)).Select(d => new Hit(d.Id, d.Designation, d.CaseNumber, d.Designation)),
+        nameof(Operation) => (await SearchOperations(value, token)).Select(o => new Hit(o.Id, o.Title, o.CaseNumber, o.Title)),
+        nameof(Taskforce) => (await SearchTaskforces(value, token)).Select(t => new Hit(t.Id, t.Name, t.CaseNumber, t.Name)),
+        nameof(Case) => (await SearchCases(value, token)).Select(v => new Hit(v.Id, v.Title, v.CaseNumber, v.Title)),
+        nameof(Job) => (await SearchJobs(value, token)).Select(a => new Hit(a.Id, a.Title, a.CaseNumber, a.Title)),
+        nameof(Agent) => (await SearchAgents(value, token)).Select(a => new Hit(a.Id, a.Codename, Joined(_leads ? a.RealName : null, DivisionRules.RankName(a)), a.Codename)),
+        nameof(PersonDoc) => (await SearchDocs(value, token)).Select(d => new Hit(d.Doc.Id, d.Doc.Person?.Name ?? "Ohne Person", Joined(Stamp(d.Doc.Timestamp), d.Doc.Reason), DocText(d))),
+        nameof(Observation) => (await SearchObservations(value, token)).Select(o => new Hit(o.Obs.Id, o.Obs.Person?.Name ?? "Ohne Person", Joined(Stamp(o.Obs.Start), o.Obs.Location), ObsText(o))),
+        nameof(Law) => (await SearchLaws(value, token)).Select(g => new Hit(g.Id, $"{g.Paragraph} {g.Title}", g.LawBook)),
+        nameof(Document) => (await SearchDocuments(value, token)).Select(d => new Hit(d.Id, d.Title, d.Category, d.Title)),
+        nameof(Bewerbung) => (await SearchBewerbungen(value, token)).Select(b => new Hit(b.Id, b.Name, b.CaseNumber, b.Name)),
+        nameof(Meeting) => (await SearchMeetings(value, token)).Select(m => new Hit(m.Id, m.Title, m.CaseNumber, m.Title)),
+        nameof(Hinweis) => (await SearchTips(value, token)).Select(h => new Hit(h.Id, h.CaseNumber, Joined(TipStatusDisplay.Name(h.Status), h.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy"), h.Excerpt), $"Bürgerhinweis {h.CaseNumber}")),
+        // subject stays inside
+        nameof(Ticket) => (await SearchTickets(value, token)).Select(t => new Hit(t.Id, t.CaseNumber, t.Subject, $"Bürger-Ticket {t.CaseNumber}")),
+        nameof(Presentation) => (await SearchPresentations(value, token)).Select(p => new Hit(p.Id, p.Title, Joined(p.OwnerCodename, p.AccessLabel), p.Title)),
+        nameof(RegulationParagraph) => (await SearchRegulation(value, token)).Select(p => new Hit(p.Id, p.Label, null, p.Label)),
+        nameof(Warrant) => (await SearchWarrants(value, token)).Select(w => new Hit(w.Warrant.Id, WarrantText(w), w.PersonName, WarrantText(w))),
+        _ => [],
+    };
+
+    private object Chosen()
+        => new LinkInput { TargetType = _targetType, TargetId = _hit!.Id, Label = _label, Display = _hit.Display };
+
+    public void Dispose() => _search.Dispose();
+
+    // linked ones drop
     private IEnumerable<T> Allowed<T>(string type, IEnumerable<T> hits, Func<T, string> id)
     {
         if (Excluded is null || !Excluded.TryGetValue(type, out var blocked) || blocked.Count == 0)
@@ -691,11 +403,6 @@
     private async Task<IEnumerable<TicketPickRow>> SearchTickets(string value, CancellationToken token)
         => Allowed(nameof(Ticket), _user is null ? Array.Empty<TicketPickRow>() : await TicketService.SearchForLinkAsync(value, _user, 20, token), t => t.Id);
 
-    // the picker shows the subject, the link never does: only the case number identifies a ticket outward
-    private static string TipText(TipPickRow? h) => h is null ? string.Empty : $"Bürgerhinweis {h.CaseNumber}";
-
-    private static string TicketText(TicketPickRow? t) => t is null ? string.Empty : $"Bürger-Ticket {t.CaseNumber}";
-
     private Task<IEnumerable<Bewerbung>> SearchBewerbungen(string value, CancellationToken token)
     {
         var all = (IEnumerable<Bewerbung>?)_allBewerbungen ?? Array.Empty<Bewerbung>();
@@ -742,8 +449,6 @@
         }
         return Task.FromResult(Allowed(nameof(Warrant), all, w => w.Warrant.Id).Take(20));
     }
-
-    private static string RegulationText(RegulationPick? p) => p is null ? string.Empty : p.Label;
 
     private static string WarrantText(WarrantView? w)
         => w is null ? string.Empty : $"{WarrantTypeDisplay.Name(w.Warrant.Type)} {w.Warrant.CaseNumber}";
@@ -792,51 +497,15 @@
     private static string ObsText(ObservationDisplay? o)
         => o is null ? string.Empty : $"{o.Obs.Person?.Name} – {o.Obs.Start.ToLocalTime():dd.MM.yyyy}";
 
-    private string? CurrentDisplay => _targetType switch
-    {
-        nameof(Person) => _person?.Name,
-        nameof(Faction) => _faction?.Name,
-        nameof(PersonGroup) => _group?.Name,
-        nameof(Party) => _party?.Name,
-        nameof(DrugRoute) => _drugRoute?.Designation,
-        nameof(Operation) => _operation?.Title,
-        nameof(Taskforce) => _taskforce?.Name,
-        nameof(Case) => _case?.Title,
-        nameof(Job) => _job?.Title,
-        nameof(Agent) => _agent?.Codename,
-        nameof(PersonDoc) => DocText(_doc),
-        nameof(Observation) => ObsText(_observation),
-        nameof(Document) => _document?.Title,
-        nameof(Bewerbung) => _bewerbung?.Name,
-        nameof(Meeting) => _meeting?.Title,
-        nameof(Hinweis) => _tip is null ? null : TipText(_tip),
-        nameof(Ticket) => _ticket is null ? null : TicketText(_ticket),
-        nameof(Presentation) => _presentation?.Title,
-        nameof(RegulationParagraph) => _regulation is null ? null : RegulationText(_regulation),
-        nameof(Warrant) => _warrant is null ? null : WarrantText(_warrant),
-        _ => null,
-    };
-
-    private void Save()
-    {
-        var id = CurrentTargetId;
-        if (id is null)
-        {
-            return;
-        }
-        MudDialog.Close(DialogResult.Ok(new LinkInput { TargetType = _targetType, TargetId = id, Label = _label, Display = CurrentDisplay }));
-    }
-
-    private void Cancel() => MudDialog.Cancel();
-
     /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
     public static async Task<LinkInput?> ShowAsync(IDialogService dialog, string? sourceType = null,
         IReadOnlyList<string>? allowedTypes = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? excluded = null,
-        string designation = "Verknüpfung", string labelCaption = "Bezeichnung (optional)",
+        string? designation = null, string labelCaption = "Bezeichnung (optional)",
         string labelPlaceholder = "z. B. siehe auch / Quelle für", string? initialType = null)
     {
         var parameters = new DialogParameters<LinkDialog>
         {
+            { x => x.Title, designation is null ? "Womit verknüpfen?" : $"{designation} hinzufügen" },
             { x => x.SourceType, sourceType },
             { x => x.AllowedTypes, allowedTypes },
             { x => x.Excluded, excluded },
@@ -844,7 +513,7 @@
             { x => x.LabelPlaceholder, labelPlaceholder },
             { x => x.InitialType, initialType },
         };
-        var reference = await dialog.ShowAsync<LinkDialog>($"{designation} hinzufügen", parameters);
+        var reference = await dialog.ShowAsync<LinkDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: LinkInput e } ? e : null;
     }

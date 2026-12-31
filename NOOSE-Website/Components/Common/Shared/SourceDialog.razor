@@ -4,152 +4,114 @@
 @inject IDocumentService DocumentService
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
-                <MudSelect T="SourceType" Label="Art der Quelle" @bind-Value="_input.Type" Variant="Variant.Outlined">
-                    @foreach (var t in SourceTypeDisplay.All)
-                    {
-                        <MudSelectItem Value="t">@SourceTypeDisplay.Name(t)</MudSelectItem>
-                    }
-                </MudSelect>
+<FormSheet Title="Worauf stützt sich das?" Class="noose-dialog-lang" Verb="Quelle speichern" Save="SaveAsync">
+    <label class="zeig" for="q-art">Art der Quelle</label>
+    <select class="feld" id="q-art" @onchange="e => _input.Type = Enum.Parse<SourceType>((string)e.Value!)">
+        @foreach (var t in SourceTypeDisplay.All)
+        {
+            <option value="@t" selected="@(_input.Type == t)">@SourceTypeDisplay.Name(t)</option>
+        }
+    </select>
+    <label class="zeig" for="q-titel">Titel</label>
+    <input class="feld" id="q-titel" autocomplete="off" @bind:get="_input.Title" @bind:set="v => _input.Title = v ?? string.Empty" @bind:event="oninput" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+    @if (ShowInternalToggle)
+    {
+        <label class="gruppe um">
+            <input class="schalter" type="checkbox" role="switch" checked="@_input.IsInternalOnly" @onchange="e => _input.IsInternalOnly = e.Value is true" />
+            <span class="t">Nur Taskforce-intern (nicht für Partner sichtbar)</span>
+        </label>
+    }
 
-                <MudTextField @bind-Value="_input.Title" Label="Titel" Variant="Variant.Outlined"
-                              Required="true" RequiredError="Titel ist erforderlich" AutoFocus="true" />
+    @switch (_input.Type)
+    {
+        case SourceType.Link:
+            <MudTextField @bind-Value="_input.Url" Label="URL" Variant="Variant.Outlined"
+                          Placeholder="https://…" />
+            <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
+                          DraftKey='@DraftKeys.In(DraftScope, "text")'
+                          Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
+            break;
 
-                @if (ShowInternalToggle)
-                {
-                    <MudSwitch @bind-Value="_input.IsInternalOnly" Label="Nur Taskforce-intern (nicht für Partner sichtbar)"
-                               Color="Color.Warning" />
-                }
+        case SourceType.FreeText:
+            <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
+                          DraftKey='@DraftKeys.In(DraftScope, "text")'
+                          Label="Inhalt" Lines="5" HelperText="@MentionInput.Hint" />
+            break;
 
-                @switch (_input.Type)
-                {
-                    case SourceType.Link:
-                        <MudTextField @bind-Value="_input.Url" Label="URL" Variant="Variant.Outlined"
-                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Link"
-                                      Placeholder="https://…" />
-                        <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                                      DraftKey='@DraftKeys.In(DraftScope, "text")'
-                                      Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
-                        break;
+        case SourceType.Document:
+            <MudAutocomplete T="DocumentListItem" Label="Vorhandenes Dokument" Value="_selectedDocument"
+                             ValueChanged="DocumentSelected" SearchFunc="@SearchDocuments"
+                             ToStringFunc="@(d => d?.Title ?? string.Empty)"
+                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
+                             HelperText="Dokument aus der Bibliothek auswählen – oder unten ein neues erstellen." form="kein">
+                <ItemTemplate Context="d">
+                    <span>@d.Title <span class="muted">@d.Category</span></span>
+                </ItemTemplate>
+            </MudAutocomplete>
+            <p class="weiter"><button class="leise" type="button" @onclick="NewDocument">Neues Dokument erstellen</button></p>
+            <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
+                          DraftKey='@DraftKeys.In(DraftScope, "text")'
+                          Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
+            break;
 
-                    case SourceType.FreeText:
-                        <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                                      DraftKey='@DraftKeys.In(DraftScope, "text")'
-                                      Label="Inhalt" Lines="5" HelperText="@MentionInput.Hint"
-                                      Required="true" RequiredError="Bitte einen Text eingeben" />
-                        break;
+        case SourceType.Internal:
+            <ChoiceChips Label="Ziel" Choices="Targets" Value="@_internalTargetMode" ValueChanged="v => _internalTargetMode = v" />
+            @if (_internalTargetMode == "Case")
+            {
+                <MudAutocomplete T="Case" Label="Ziel-Vorgang" @bind-Value="_targetCase"
+                                 SearchFunc="@SearchCases" ToStringFunc="@(c => c is null ? string.Empty : $"{c.CaseNumber} – {c.Title}")"
+                                 Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
+                                 HelperText="Verknüpften Vorgang auswählen." form="kein">
+                    <ItemTemplate Context="c">
+                        <span>@c.Title (@c.CaseNumber)</span>
+                    </ItemTemplate>
+                </MudAutocomplete>
+            }
+            else
+            {
+                <MudAutocomplete T="Person" Label="Ziel-Akte (Person)" @bind-Value="_targetPerson"
+                                 SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
+                                 Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
+                                 HelperText="Verknüpfte Person auswählen." form="kein">
+                    <ItemTemplate Context="p">
+                        <span>@p.Name (@p.CaseNumber)</span>
+                    </ItemTemplate>
+                </MudAutocomplete>
+            }
+            <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
+                          DraftKey='@DraftKeys.In(DraftScope, "text")'
+                          Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
+            break;
 
-                    case SourceType.Document:
-                        <MudAutocomplete T="DocumentListItem" Label="Vorhandenes Dokument" Value="_selectedDocument"
-                                         ValueChanged="DocumentSelected" SearchFunc="@SearchDocuments"
-                                         ToStringFunc="@(d => d?.Title ?? string.Empty)"
-                                         Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                         ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                         Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Article"
-                                         HelperText="Dokument aus der Bibliothek auswählen – oder unten ein neues erstellen.">
-                            <ItemTemplate Context="d">
-                                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                    <MudIcon Icon="@Icons.Material.Filled.Article" Size="Size.Small" Color="Color.Primary" />
-                                    <MudText Typo="Typo.body2">@d.Title</MudText>
-                                    @if (!string.IsNullOrWhiteSpace(d.Category))
-                                    {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.Category</MudText>
-                                    }
-                                </MudStack>
-                            </ItemTemplate>
-                        </MudAutocomplete>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                                   OnClick="NewDocument">
-                            Neues Dokument erstellen
-                        </MudButton>
-                        <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                                      DraftKey='@DraftKeys.In(DraftScope, "text")'
-                                      Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
-                        break;
-
-                    case SourceType.Internal:
-                        <MudRadioGroup T="string" @bind-Value="_internalTargetMode">
-                            <MudRadio Value="@("Person")" Color="Color.Primary">Person</MudRadio>
-                            <MudRadio Value="@("Case")" Color="Color.Primary">Vorgang</MudRadio>
-                        </MudRadioGroup>
-                        @if (_internalTargetMode == "Case")
-                        {
-                            <MudAutocomplete T="Case" Label="Ziel-Vorgang" @bind-Value="_targetCase"
-                                             SearchFunc="@SearchCases" ToStringFunc="@(c => c is null ? string.Empty : $"{c.CaseNumber} – {c.Title}")"
-                                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.FolderOpen"
-                                             HelperText="Verknüpften Vorgang auswählen.">
-                                <ItemTemplate Context="c">
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                        <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Small" Color="Color.Primary" />
-                                        <MudText Typo="Typo.body2">@c.Title</MudText>
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@c.CaseNumber</MudText>
-                                    </MudStack>
-                                </ItemTemplate>
-                            </MudAutocomplete>
-                        }
-                        else
-                        {
-                            <MudAutocomplete T="Person" Label="Ziel-Akte (Person)" @bind-Value="_targetPerson"
-                                             SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
-                                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonSearch"
-                                             HelperText="Verknüpfte Person auswählen.">
-                                <ItemTemplate Context="p">
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                        <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" Color="Color.Primary" />
-                                        <MudText Typo="Typo.body2">@p.Name</MudText>
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                                    </MudStack>
-                                </ItemTemplate>
-                            </MudAutocomplete>
-                        }
-                        <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                                      DraftKey='@DraftKeys.In(DraftScope, "text")'
-                                      Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
-                        break;
-
-                    case SourceType.Upload:
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
-                            <PasteImageButton OnPasted="@(p => FileSelected(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
-                                              IsAllowedType="Storage.IsAllowedType" />
-                            <MudFileUpload T="IBrowserFile" FilesChanged="FileSelected">
-                                <CustomContent>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AttachFile"
-                                               OnClick="@context.OpenFilePickerAsync">
-                                        Datei auswählen
-                                    </MudButton>
-                                </CustomContent>
-                                <SelectedTemplate />
-                            </MudFileUpload>
-                        </MudStack>
-                        @if (!string.IsNullOrEmpty(_fileName))
-                        {
-                            <MudAlert Severity="Severity.Success" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.InsertDriveFile">
-                                @_fileName
-                            </MudAlert>
-                        }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            Erlaubt: PDF, Bilder, Office-Dokumente, Text, ZIP – max. @(Storage.MaxBytes / (1024 * 1024)) MB.
-                        </MudText>
-                        <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                                      DraftKey='@DraftKeys.In(DraftScope, "text")'
-                                      Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
-                        break;
-                }
-            </MudStack>
-        </MudForm>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Quelle speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+        case SourceType.Upload:
+            <div class="taten" data-einfuegen-zone="1">
+                <PasteImageButton OnPasted="@(p => FileSelected(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                                  IsAllowedType="Storage.IsAllowedType" />
+                <MudFileUpload T="IBrowserFile" FilesChanged="FileSelected">
+                    <CustomContent>
+                        <button class="leise" type="button" @onclick="context.OpenFilePickerAsync">Datei auswählen</button>
+                    </CustomContent>
+                    <SelectedTemplate />
+                </MudFileUpload>
+            </div>
+            @if (!string.IsNullOrEmpty(_fileName))
+            {
+                <p role="status">@_fileName</p>
+            }
+            <p class="muted">Erlaubt: PDF, Bilder, Office-Dokumente, Text, ZIP, höchstens @(Storage.MaxBytes / (1024 * 1024)) MB.</p>
+            <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
+                          DraftKey='@DraftKeys.In(DraftScope, "text")'
+                          Label="Notiz (optional)" Lines="2" HelperText="@MentionInput.Hint" />
+            break;
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -165,7 +127,9 @@
     /// <summary>Show the intern toggle; set only when the parent entity is a Taskforce.</summary>
     [Parameter] public bool ShowInternalToggle { get; set; }
 
-    private MudForm _form = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Targets = [("Person", "Person"), ("Case", "Vorgang")];
+
+    private string? _error;
     private readonly SourceInput _input = new();
     private Person? _targetPerson;
     private Case? _targetCase;
@@ -228,24 +192,26 @@
         }
     }
 
-    private async Task Save()
+    private Task<bool> SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _error = string.IsNullOrWhiteSpace(_input.Title) ? "Titel ist erforderlich."
+            : _input.Type == SourceType.FreeText && string.IsNullOrWhiteSpace(_input.Description) ? "Bitte einen Text eingeben."
+            : null;
+        if (_error is not null)
         {
-            return;
+            return Task.FromResult(false);
         }
 
         switch (_input.Type)
         {
             case SourceType.Link when string.IsNullOrWhiteSpace(_input.Url):
                 Snackbar.Add("Bitte eine URL angeben.", Severity.Warning);
-                return;
+                return Task.FromResult(false);
             case SourceType.Internal when _internalTargetMode == "Case":
                 if (_targetCase is null)
                 {
                     Snackbar.Add("Bitte einen Vorgang auswählen.", Severity.Warning);
-                    return;
+                    return Task.FromResult(false);
                 }
                 _input.TargetType = nameof(Case);
                 _input.TargetId = _targetCase.Id;
@@ -258,7 +224,7 @@
                 if (_targetPerson is null)
                 {
                     Snackbar.Add("Bitte eine Ziel-Akte auswählen.", Severity.Warning);
-                    return;
+                    return Task.FromResult(false);
                 }
                 _input.TargetType = nameof(Person);
                 _input.TargetId = _targetPerson.Id;
@@ -269,12 +235,12 @@
                 break;
             case SourceType.Upload when _input.FileContent is null:
                 Snackbar.Add("Bitte eine Datei auswählen.", Severity.Warning);
-                return;
+                return Task.FromResult(false);
             case SourceType.Document:
                 if (_selectedDocument is null)
                 {
                     Snackbar.Add("Bitte ein Dokument auswählen oder ein neues erstellen.", Severity.Warning);
-                    return;
+                    return Task.FromResult(false);
                 }
                 _input.TargetType = nameof(Document);
                 _input.TargetId = _selectedDocument.Id;
@@ -286,9 +252,8 @@
         }
 
         MudDialog.Close(DialogResult.Ok(_input));
+        return Task.FromResult(false);
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Draft scope of a new source on this record.</summary>
     public static string NewDraftScope(string entityType, string entityId) => $"quelle:neu:{entityType}:{entityId}";
@@ -305,7 +270,7 @@
             { x => x.ShowInternalToggle, showInternalToggle },
             { x => x.DraftScope, draftScope },
         };
-        var reference = await dialog.ShowAsync<SourceDialog>("Quelle hinzufügen", parameters);
+        var reference = await dialog.ShowAsync<SourceDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: SourceInput e } ? e : null;
     }

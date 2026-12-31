@@ -1,22 +1,11 @@
-@* Shows a red flag on any record currently compromised by an abduction; lets a writer re-classify it as normal. *@
 @inject IAbductionService AbductionService
 @inject ISnackbar Snackbar
-@inject NavigationManager Nav
 
 @if (_active.Count > 0)
 {
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-        <MudTooltip Text="@_tooltip">
-            <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled"
-                     Icon="@Icons.Material.Filled.GppBad" OnClick="GoToSource">Kompromittiert</MudChip>
-        </MudTooltip>
-        <AuthorizeView Policy="@Policies.WriteAccess">
-            <MudTooltip Text="Alle offenen Kompromittierungen dieser Akte als bereinigt markieren">
-                <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success"
-                               OnClick="ClearAllAsync" aria-label="Wieder als normal einstufen" />
-            </MudTooltip>
-        </AuthorizeView>
-    </MudStack>
+    <AuthorizeView Policy="@Policies.WriteAccess">
+        <button type="button" @onclick="ClearAllAsync">Kompromittierung bereinigt</button>
+    </AuthorizeView>
 }
 
 @code {
@@ -32,7 +21,6 @@
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private List<CompromisedRecord> _active = new();
-    private string _tooltip = string.Empty;
     private string? _key;
     private RecordHeaderState? _applied;
 
@@ -70,18 +58,6 @@
     private void Show(List<CompromisedRecord> active)
     {
         _active = active;
-        _tooltip = _active.Count == 0
-            ? string.Empty
-            : "Kompromittiert durch: " + string.Join(", ", _active.Select(c => c.AbductionCaseNumber).Distinct());
-    }
-
-    private void GoToSource()
-    {
-        var first = _active.FirstOrDefault();
-        if (first is not null)
-        {
-            Nav.NavigateTo($"/entfuehrungen/{first.AbductionId}");
-        }
     }
 
     private async Task ClearAllAsync()

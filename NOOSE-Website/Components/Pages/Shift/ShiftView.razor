@@ -1,0 +1,211 @@
+@using NOOSE_Website.Models.Shift
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@{
+    var topic = Topics.FirstOrDefault(t => t.Key == _chosen) ?? Topics.FirstOrDefault();
+    var lines = topic?.Shown;
+    var wide = lines is not null && OverviewTopics.Wide(lines.Select(l => OverviewTopics.Row(l.Entry).Side));
+}
+
+<div class="schicht" data-geladen="@(Loaded ? "true" : "false")">
+    <Chapter View="@(new ChapterView("schicht", "Meine Schicht", Scene: topic?.Scene ?? Scenes.Figure("knoten")))" Number="0" Start="true"
+             Preview="@(topic?.Key is ToDo or Confirm ? Told(Plan.Next) : null)">
+        <p class="gruss">@Greeting</p>
+        <h1 class="anker @(OverviewTopics.Long(Name) ? "lang" : null)">@Name</h1>
+        <p class="kern">@(Sentence ?? "\u00a0")</p>
+
+        @if (!Loaded)
+        {
+            <BlankLines Count="6" />
+        }
+        else
+        {
+            @if (Plan.Next is { } next)
+            {
+                <section class="naechstes" aria-labelledby="naechstes-wort">
+                    <h2 id="naechstes-wort">Als Nächstes <span class="@(next.Pressing ? "alarm" : null)">@next.When</span></h2>
+                    <p class="was">@CaseNumberText.Of(next.Title)</p>
+                    <div class="taten">@Act(next)</div>
+                </section>
+            }
+
+            <div class="sichten" role="tablist" aria-label="Meine Schicht" @onkeydown="StepAsync">
+                @foreach (var choice in Topics)
+                {
+                    <button type="button" role="tab" id="@($"sicht-{choice.Key}")" aria-controls="sicht" aria-selected="@(choice == topic ? "true" : "false")"
+                            @key="choice.Key" @ref="_tabs[choice.Key]" @onclick="() => ChooseAsync(choice.Key)">
+                        <span data-name="@choice.Name">@choice.Name</span>
+                        @if (choice.Number > 0)
+                        {
+                            <b class="@(choice.Pressing > 0 ? "alarm" : null)">@choice.Number</b>
+                        }
+                    </button>
+                }
+            </div>
+        }
+
+        @if (Loaded && topic is not null)
+        {
+            <div role="tabpanel" id="sicht" aria-labelledby="@($"sicht-{topic.Key}")">
+                @if (!string.IsNullOrWhiteSpace(topic.Lead))
+                {
+                    <p class="lead">@topic.Lead</p>
+                }
+                @if (lines is null)
+                {
+                    <BlankLines Count="4" />
+                }
+                else if (lines.Count > 0)
+                {
+                    <ul class="eintraege knapp @(wide ? "weit" : null)" @key="topic.Key">
+                        @for (var i = 0; i < lines.Count; i++)
+                        {
+                            var line = lines[i];
+                            var row = OverviewTopics.Row(line.Entry);
+                            <Entry @key="line.Key" Item="line.Entry" Index="i" Preview="row.Preview" Body="@Words(row, line.Entry.Urgent)"
+                                   OnPick="() => PickAsync(line)" Tools="@(line.Thing is { Acknowledgment: true } thing && MayWrite ? ConfirmButton(thing) : null)" />
+                        }
+                    </ul>
+                }
+                else if (topic.Empty.Length > 0)
+                {
+                    <p class="lead muted">@topic.Empty</p>
+                }
+            </div>
+            <div class="taten">
+                @if (OfferStart)
+                {
+                    <button type="button" class="leise" @onclick="OnStart">Als Startseite</button>
+                }
+                @if (topic.Hidden > 0)
+                {
+                    <span class="muted">@topic.Hidden weitere</span>
+                }
+                <a class="leise ganz" href="@topic.Way.Href">@topic.Way.Name</a>
+            </div>
+        }
+    </Chapter>
+</div>
+
+@code {
+    /// <summary>Topic of tasks, follow-ups and tests.</summary>
+    public const string ToDo = "dran";
+
+    /// <summary>Topic of notices and paragraphs.</summary>
+    public const string Confirm = "bestaetigen";
+
+    private const string Address = "thema";
+
+    [Parameter, EditorRequired] public string Greeting { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>What is due, in one sentence.</summary>
+    [Parameter] public string? Sentence { get; set; }
+
+    [Parameter, EditorRequired] public ShiftPlan Plan { get; set; } = ShiftPlan.Empty;
+
+    /// <summary>The topics in page order; the first one is open.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ShiftTopic> Topics { get; set; } = [];
+
+    /// <summary>True once the agent's own lists are there.</summary>
+    [Parameter] public bool Loaded { get; set; }
+
+    [Parameter] public bool MayWrite { get; set; }
+
+    /// <summary>Offers the page as the first one after signing in.</summary>
+    [Parameter] public bool OfferStart { get; set; }
+
+    [Parameter] public EventCallback OnStart { get; set; }
+
+    /// <summary>A notice is opened.</summary>
+    [Parameter] public EventCallback<Notification> OnNotice { get; set; }
+
+    /// <summary>A board entry is acknowledged.</summary>
+    [Parameter] public EventCallback<ShiftThing> OnConfirm { get; set; }
+
+    /// <summary>A task is done.</summary>
+    [Parameter] public EventCallback<ShiftThing> OnFinish { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _tabs = new(StringComparer.Ordinal);
+    private string? _chosen;
+
+    protected override void OnInitialized() => _chosen = QueryState.Read(Nav, Address);
+
+    private Task ChooseAsync(string key)
+    {
+        _chosen = key;
+        return QueryState.WriteAsync(JS, Nav, (Address, Topics.Count > 0 && Topics[0].Key == key ? null : key));
+    }
+
+    private async Task StepAsync(KeyboardEventArgs args)
+    {
+        var by = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        if (by == 0 || Topics.Count < 2)
+        {
+            return;
+        }
+        var at = Math.Max(0, Topics.ToList().FindIndex(t => t.Key == _chosen));
+        var next = Topics[(at + by + Topics.Count) % Topics.Count].Key;
+        await ChooseAsync(next);
+        if (_tabs.TryGetValue(next, out var tab))
+        {
+            await tab.FocusAsync();
+        }
+    }
+
+    private Task PickAsync(ShiftLine line) => line.Notice is { } notice ? OnNotice.InvokeAsync(notice) : Task.CompletedTask;
+
+    private static PreviewView? Told(ShiftThing? thing)
+        => thing is null ? null : new PreviewView(thing.Title, null, [], OverviewTopics.Sentences(thing.When, thing.Note));
+
+    private RenderFragment Act(ShiftThing thing) => __builder =>
+    {
+        switch (thing.Kind)
+        {
+            case ShiftThingKind.Task:
+                <a class="knopf" href="@thing.Href">Aufgabe öffnen</a>
+                if (thing.MayFinish && MayWrite)
+                {
+                    <button type="button" class="knopf zwei" @onclick="() => OnFinish.InvokeAsync(thing)">Erledigt</button>
+                }
+                break;
+            case ShiftThingKind.Followup:
+                <a class="knopf" href="@thing.Href">Akte öffnen</a>
+                break;
+            case ShiftThingKind.Test:
+                <a class="knopf" href="@thing.Href">@(thing.Pressure == ShiftPressure.Running ? "Test fortsetzen" : "Test öffnen")</a>
+                break;
+            case ShiftThingKind.Notice when MayWrite:
+                <button type="button" class="knopf" @onclick="() => OnConfirm.InvokeAsync(thing)">Kenntnis nehmen</button>
+                <a class="leise" href="@thing.Href">Erst lesen</a>
+                break;
+            default:
+                <a class="knopf" href="@thing.Href">@(MayWrite ? "Lesen und bestätigen" : "Lesen")</a>
+                break;
+        }
+    };
+
+    private RenderFragment ConfirmButton(ShiftThing thing) => __builder =>
+    {
+        if (thing.Kind == ShiftThingKind.Notice)
+        {
+            <button type="button" class="leise" aria-label="@($"Kenntnis nehmen: {thing.Title}")" @onclick="() => OnConfirm.InvokeAsync(thing)">Kenntnis nehmen</button>
+        }
+        else
+        {
+            <a class="leise" href="@thing.Href" aria-label="@($"Lesen und bestätigen: {thing.Title}")">Lesen und bestätigen</a>
+        }
+    };
+
+    private static RenderFragment Words(OverviewRow row, bool urgent) => __builder =>
+    {
+        <span class="d @(urgent ? "alarm" : null)">@row.Side</span>
+        <span class="t">@CaseNumberText.Of(row.Title)</span>
+        @if (!string.IsNullOrWhiteSpace(row.End))
+        {
+            <span class="m @(row.Wordy ? "satz" : null)">@CaseNumberText.Of(row.End)</span>
+        }
+    };
+}

@@ -1,0 +1,112 @@
+@page "/karriere/{Slug}"
+@layout PublicSiteLayout
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using NOOSE_Website.Models.Recruiting
+@inject IJobPostingService Postings
+@inject IRecruitingAutomationService Automation
+
+<PageTitle>@(_posting?.Title ?? "Karriere") · FIB</PageTitle>
+
+@* the route answers every made-up address *@
+<LinkPreview NoIndex="@(_posting is null)" Title="@(_posting?.Title ?? "Karriere")" Description="@_posting?.Summary" />
+
+<PublicModuleGate Module="@PublicModules.Careers" Title="Karriere">
+@if (_posting is null)
+{
+    <SectionPage Key="fehlt" Name="Karriere" Heading="Diese Stelle ist nicht mehr offen" Scene="@Scenes.Figure("schild")"
+                 Lead="Sie wurde geschlossen, oder die Frist ist abgelaufen.">
+        <div class="taten"><a class="knopf" href="/karriere">Alle Stellen</a></div>
+    </SectionPage>
+}
+else
+{
+    <SectionPage Key="stelle" Name="@_posting.Title" Heading="@_posting.Title" Lead="@_posting.Summary" Scene="JobPostingRows.Course(_posting.Steps)">
+        <FactGrid Facts="JobPostingRows.Facts(_posting)" />
+        <AuthorizeView>
+            <NotAuthorized>
+                <BewerbenAuswahl Label="Mit Discord bewerben" Posting="@_posting.Slug" Oral="_oral" ViaLogin="true" />
+            </NotAuthorized>
+            <Authorized Context="account">
+                @if (account.User.IsCitizen())
+                {
+                    @* login promotes account *@
+                    @if (JobPostingRules.Admits(_posting.Audience, agent: false))
+                    {
+                        <BewerbenAuswahl Label="Jetzt bewerben" Posting="@_posting.Slug" Oral="_oral" ViaLogin="true" />
+                    }
+                    else
+                    {
+                        <p class="lead">@NotForYou(false)</p>
+                    }
+                }
+                else if (!account.User.MayApply())
+                {
+                    <p class="lead">Mit diesem Konto können Sie sich nicht bewerben.</p>
+                }
+                else if (JobPostingRules.Admits(_posting.Audience, account.User.AppliesInternally()))
+                {
+                    <BewerbenAuswahl Label="Jetzt bewerben" Posting="@_posting.Slug" Oral="_oral" />
+                }
+                else
+                {
+                    <p class="lead">@NotForYou(account.User.AppliesInternally())</p>
+                }
+            </Authorized>
+        </AuthorizeView>
+        @Points("Was machen Sie bei uns?", _posting.Tasks)
+        @if (_posting.Steps.Count > 0)
+        {
+            <h2 class="klein">Wie läuft die Auswahl?</h2>
+            <p class="lead">@($"{string.Join(", dann ", _posting.Steps)}.")</p>
+        }
+        @Points("Was bieten wir?", _posting.Offer)
+        @if (_posting.Requirements.Count > 0)
+        {
+            <h2 class="klein">Was müssen Sie mitbringen?</h2>
+            <p class="lead">Alles davon ist Pflicht. Fehlt etwas, lehnen wir die Bewerbung ohne weitere Prüfung ab.</p>
+            <RequirementPoints Items="_posting.Requirements" />
+        }
+        <p class="weiter"><a href="/karriere">Alle Stellen</a></p>
+        <p class="fuss">Sprechen Sie mit niemandem über Ihr Interesse oder den Stand des Verfahrens.</p>
+    </SectionPage>
+}
+</PublicModuleGate>
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private PublicJobPosting? _posting;
+    private bool _oral;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _posting = await Postings.GetOpenAsync(Slug);
+            _oral = (await Automation.GetAsync()).OralEnabled;
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    private static string NotForYou(bool agent)
+        => agent ? "Diese Stelle ist für Bewerber von außen ausgeschrieben." : "Diese Stelle ist nur für Agenten im Dienst ausgeschrieben.";
+
+    private static RenderFragment Points(string heading, IReadOnlyList<string> points) => __builder =>
+    {
+        if (points.Count > 0)
+        {
+            <h2 class="klein">@heading</h2>
+            <ul class="punkte-liste">
+                @foreach (var point in points)
+                {
+                    <li>@point</li>
+                }
+            </ul>
+        }
+    };
+}

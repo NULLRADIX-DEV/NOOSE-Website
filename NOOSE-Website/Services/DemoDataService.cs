@@ -8,7 +8,9 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure;
+using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -19,7 +21,9 @@ public partial class DemoDataService(
     ICaseNumberService caseNumbers,
     UserManager<Agent> userManager,
     Public.IPublicSituationService situation,
-    RareData rare) : IDemoDataService
+    RareData rare,
+    ITextImageStorageService? textImages = null,
+    IEvidenceImageStorageService? evidenceImages = null) : IDemoDataService
 {
     public async Task<int> SeedAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -28,6 +32,8 @@ public partial class DemoDataService(
         // identity rows first: UserManager writes on its own context and must be committed before a FK points at it
         var added = await EnsureDemoAgentAsync();
         added += await EnsureColleaguesAsync();
+        added += await EnsurePartnerAccountsAsync();
+        added += await EnsureLeadAccountsAsync();
         added += await EnsureApplicantAccountsAsync();
         added += await EnsureCitizenAccountsAsync();
 
@@ -41,7 +47,7 @@ public partial class DemoDataService(
         var mAdded = await SeedMembersAsync(db, people, factions, cancellationToken);
         var rAdded = await SeedRelationsAsync(db, people, cancellationToken);
         var lAdded = await SeedFactionLinksAsync(db, factions, cancellationToken);
-        var dAdded = SeedDocs(db, people, newPeople);
+        var dAdded = SeedDocs(db, people, newPeople, factions);
         var oAdded = SeedObservations(db, people, newPeople);
 
         added += fAdded + pAdded + mAdded + rAdded + lAdded + dAdded + oAdded;
@@ -96,28 +102,42 @@ public partial class DemoDataService(
         added += await SeedRankHistoryAsync(db, cancellationToken);
         added += await SeedPersonnelFilesAsync(db, restamps, cancellationToken);
         added += await SeedTrainingAsync(db, cancellationToken);
+        added += await SeedProbationsAsync(db, cancellationToken);
         added += await SeedFieldReportsAsync(db, cancellationToken);
         added += await SeedColleagueAbsencesAsync(db, cancellationToken);
         added += await SeedApplicationsAsync(db, restamps, cancellationToken);
+        // needs saved rows
+        await db.SaveChangesAsync(cancellationToken);
+        added += await SeedRecruitingAsync(db, cancellationToken);
+        added += await SeedMoneyAsync(db, restamps, cancellationToken);
+        added += await SeedColleagueAbductionsAsync(db, factions, cancellationToken);
 
         added += await SeedCasesAsync(db, people, factions, records, restamps, cancellationToken);
         // before record history
         added += await SeedClearancesAsync(db, people, records, restamps, cancellationToken);
         added += await SeedOperationsAsync(db, people, factions, records, restamps, cancellationToken);
         added += await SeedPartiesAndGroupsAsync(db, people, records, restamps, cancellationToken);
+        added += await SeedOrganisationFilesAsync(db, people, factions, records, restamps, cancellationToken);
         added += await SeedTaskforcesAsync(db, records, restamps, cancellationToken);
+        added += await SeedInvestigationsAsync(db, people, records, cancellationToken);
         added += await SeedJobsAsync(db, records, restamps, cancellationToken);
         added += await SeedAppointmentsAsync(db, restamps, cancellationToken);
         added += await SeedAnnouncementsAsync(db, restamps, cancellationToken);
         added += await SeedRecordNotesAsync(db, people, factions, records, restamps, cancellationToken);
+        added += await SeedFileExtrasAsync(db, records, restamps, cancellationToken);
         added += await SeedLibraryAsync(db, records, restamps, cancellationToken);
         added += await SeedNotificationsAsync(db, people, records, cancellationToken);
         added += await SeedWarrantsAsync(db, people, records, restamps, cancellationToken);
         added += await SeedRequestsAsync(db, people, factions, restamps, cancellationToken);
         added += await SeedPresentationsAsync(db, restamps, cancellationToken);
+        added += await SeedTemplateDeckAsync(db, restamps, cancellationToken);
         added += await SeedAdministrationAsync(db, restamps, cancellationToken);
         added += await SeedRecordHistoryAsync(db, people, factions, cancellationToken);
         added += await SeedMeetingMeasuresAsync(db, cancellationToken);
+        added += await SeedAnalysisAsync(db, people, factions, cancellationToken);
+        added += await SeedDutyAsync(db, people, factions, records, restamps, cancellationToken);
+        added += await SeedWaitingAsync(db, people, wanted.Notices, restamps, cancellationToken);
+        added += await SeedBinAsync(db, restamps, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await ApplyTimestampsAsync(db, stamps, cancellationToken);
@@ -257,6 +277,7 @@ public partial class DemoDataService(
                 CaseNumber = await caseNumbers.NextAsync(db, "P", ct),
                 Name = spec.Name,
                 Description = spec.Description,
+                Look = PersonLook.Stored(DemoDataSeed.Looks.GetValueOrDefault(spec.Name)),
                 Classification = spec.Classification,
                 SecrecyLevel = spec.Classified ? DocumentClassification.Leadership : DocumentClassification.None,
                 LifeStatus = spec.LifeStatus,
@@ -387,7 +408,8 @@ public partial class DemoDataService(
     }
 
     // docs/observations have no natural key; only seed them for freshly created people so re-runs don't duplicate
-    private static int SeedDocs(AppDbContext db, Dictionary<string, Person> people, HashSet<string> newNames)
+    private static int SeedDocs(AppDbContext db, Dictionary<string, Person> people, HashSet<string> newNames,
+        Dictionary<string, Faction> factions)
     {
         var added = 0;
         foreach (var spec in DemoDataSeed.Docs)
@@ -402,6 +424,8 @@ public partial class DemoDataService(
                 Timestamp = DateTime.UtcNow.AddDays(-spec.DaysAgo),
                 Reason = spec.Reason,
                 Faction = spec.Faction,
+                OrgType = factions.ContainsKey(spec.Faction) ? nameof(Faction) : null,
+                OrgId = factions.GetValueOrDefault(spec.Faction)?.Id,
                 Outcome = spec.Outcome,
                 TruthSerum = spec.TruthSerum,
                 ReceivedInformation = spec.Info,

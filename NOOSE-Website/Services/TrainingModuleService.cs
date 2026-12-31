@@ -186,12 +186,12 @@ public class TrainingModuleService(IDbContextFactory<AppDbContext> dbFactory) : 
         {
             seen.Add(module.Id);
             completionByModule.TryGetValue(module.Id, out var done);
-            result.Add(new AgentModuleStatus(module, done?.Id, done?.CompletedAt, done?.CompleterName, done?.Note));
+            result.Add(new AgentModuleStatus(module, done?.Id, done?.CompletedAt, done?.CompleterName, done?.Note, done?.CreatedById));
         }
         // keep already-completed but now-inactive modules visible as history
         foreach (var done in completions.Where(c => c.Module is not null && !seen.Contains(c.ModuleId)))
         {
-            result.Add(new AgentModuleStatus(done.Module!, done.Id, done.CompletedAt, done.CompleterName, done.Note));
+            result.Add(new AgentModuleStatus(done.Module!, done.Id, done.CompletedAt, done.CompleterName, done.Note, done.CreatedById));
         }
         return result
             .OrderBy(s => s.Module.Sorting).ThenBy(s => s.Module.Name)

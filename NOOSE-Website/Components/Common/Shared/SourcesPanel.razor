@@ -6,154 +6,72 @@
 @inject IJSRuntime JS
 @inject IPartnerShareService PartnerShareService
 
-<MudStack Spacing="3" data-einfuegen-zone="1">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-        <span class="noose-unterkopf ma-0">
-            <MudIcon Icon="@Icons.Material.Filled.AttachFile" Size="Size.Small" />
-            Quellen &amp; Anhänge
-            <span class="noose-pille">@_sources.Count</span>
-        </span>
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@(_sources.Count > 0 ? PictureOf(_sources[0]) : Scenes.Figure("klammer"))">
+    <div data-einfuegen-zone="1">
+        @if (_load)
+        {
+            <BlankLines Count="3" />
+        }
+        else if (_sources.Count == 0)
+        {
+            <p class="lead muted">Noch keine Quellen.</p>
+        }
+        else
+        {
+            <ul class="eintraege">
+                @for (var i = 0; i < _sources.Count; i++)
+                {
+                    @Row(_sources[i], i)
+                }
+            </ul>
+        }
+        @if (_busy)
+        {
+            <p class="lead muted" role="status">Lädt hoch …</p>
+        }
         @if (_mayWrite)
         {
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-kopf-umbruch">
-                <PasteImageButton OnPasted="AddPastedAsync" MaxBytes="SourcesStorage.MaxBytes" IsAllowedType="IsAllowedImage"
-                                  Disabled="_load" Size="Size.Small" />
-                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadImagesAsync"
-                               Accept="image/*" MaximumFileCount="20">
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="NewAsync">Quelle hinzufügen</button>
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadImagesAsync" Accept="image/*" MaximumFileCount="20">
                     <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Image"
-                                   Size="Size.Small" OnClick="@context.OpenFilePickerAsync" Disabled="_load">
-                            Bilder hochladen
-                        </MudButton>
+                        <button class="leise" type="button" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Bilder hochladen</button>
                     </CustomContent>
                     <SelectedTemplate />
                 </MudFileUpload>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Small"
-                           OnClick="NewAsync">
-                    Quelle hinzufügen
-                </MudButton>
-            </MudStack>
+                <PasteImageButton OnPasted="AddPastedAsync" MaxBytes="SourcesStorage.MaxBytes" IsAllowedType="IsAllowedImage"
+                                  Disabled="_busy" />
+            </div>
         }
         else if (_isPartner)
         {
             @* partners contribute documents on records released to them; created doc opens in the library *@
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Article" Size="Size.Small"
-                       OnClick="NewDocumentAsync">
-                Dokument erstellen
-            </MudButton>
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="NewDocumentAsync">Dokument erstellen</button>
+            </div>
         }
-    </MudStack>
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_sources.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Quellen erfasst.</MudText>
-    }
-    else
-    {
-        @foreach (var q in _sources)
-        {
-            <MudPaper Class="pa-3" Elevation="1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="flex-wrap:wrap;" Class="noose-eintrag-titel">
-                        <MudIcon Icon="@TypeIcon(q.Type)" Color="Color.Primary" Size="Size.Small" />
-                        <MudText Typo="Typo.body2"><b>@q.Title</b></MudText>
-                        @if (q.Pinned)
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.PushPin" Color="Color.Primary" Size="Size.Small" Title="Angepinnt" />
-                        }
-                        @if (q.IsInternalOnly)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                                     Icon="@Icons.Material.Filled.Lock">Nur intern</MudChip>
-                        }
-                    </MudStack>
-                    @if (_mayWrite)
-                    {
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Class="noose-mobil-aus">
-                            <PartnerChildShareButton Show="@(_canShareChildren && !q.IsInternalOnly)" ChildType="@nameof(Source)" ChildId="@q.Id" />
-                            <MudIconButton Size="Size.Small"
-                                           Icon="@(q.Pinned ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)"
-                                           Color="@(q.Pinned ? Color.Primary : Color.Default)"
-                                           OnClick="@(() => PinToggleAsync(q))"
-                                           aria-label="@(q.Pinned ? "Quelle lösen" : "Quelle anpinnen")" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => RemoveAsync(q))" aria-label="Quelle löschen" />
-                        </MudStack>
-                        @* the same actions, still inside the _mayWrite check, as a ⋮ menu below 600px *@
-                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                                 AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                            <PartnerChildShareButton Show="@(_canShareChildren && !q.IsInternalOnly)" ChildType="@nameof(Source)" ChildId="@q.Id" AsMenuItem="true" />
-                            <MudMenuItem Icon="@(q.Pinned ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)"
-                                         OnClick="@(() => PinToggleAsync(q))">@(q.Pinned ? "Quelle lösen" : "Quelle anpinnen")</MudMenuItem>
-                            <MudDivider />
-                            <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
-                                         OnClick="@(() => RemoveAsync(q))">Quelle löschen</MudMenuItem>
-                        </MudMenu>
-                    }
-                </MudStack>
-
-                @switch (q.Type)
-                {
-                    case SourceType.Link:
-                        <MudLink Href="@q.Url" Target="_blank" Typo="Typo.body2" Class="d-block mt-1">@q.Url</MudLink>
-                        break;
-                    case SourceType.Upload when IsImage(q.ContentType):
-                        <div @onclick="@(() => OpenImageAsync(q))" style="cursor:pointer;width:max-content;" class="mt-1">
-                            <MudImage Src="@($"/dateien/quellen/{q.Id}?inline=true")" Alt="@q.OriginalName"
-                                      Height="96" ObjectFit="ObjectFit.Cover" Class="rounded" />
-                        </div>
-                        break;
-                    case SourceType.Upload:
-                        <MudLink Href="@($"/dateien/quellen/{q.Id}")" Target="_blank" Typo="Typo.body2" Class="d-block mt-1">
-                            <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" Class="mr-1" />@(q.OriginalName ?? "Datei herunterladen")
-                        </MudLink>
-                        break;
-                    case SourceType.Internal when q.TargetType == nameof(Person) && q.TargetId is not null:
-                        <MudLink Href="@($"/personen/{q.TargetId}")" Typo="Typo.body2" Class="d-block mt-1">
-                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />Verknüpfte Akte öffnen
-                        </MudLink>
-                        break;
-                    case SourceType.Internal when q.TargetType == nameof(Case) && q.TargetId is not null:
-                        <MudLink Href="@($"/vorgaenge/{q.TargetId}")" Typo="Typo.body2" Class="d-block mt-1">
-                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />Verknüpften Vorgang öffnen
-                        </MudLink>
-                        break;
-                    case SourceType.FreeText:
-                        <MudText Typo="Typo.body2" Class="mt-1"><MentionDisplay Text="@q.Description" User="User" /></MudText>
-                        break;
-                    case SourceType.Document when q.TargetId is not null:
-                        <MudLink Href="@($"/dokumente/{q.TargetId}")" Typo="Typo.body2" Class="d-block mt-1">
-                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />Dokument öffnen
-                        </MudLink>
-                        break;
-                }
-
-                @if (q.Type != SourceType.FreeText && !string.IsNullOrWhiteSpace(q.Description))
-                {
-                    <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary"><MentionDisplay Text="@q.Description" User="User" /></MudText>
-                }
-
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                    @SourceTypeDisplay.Name(q.Type) · @q.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                </MudText>
-            </MudPaper>
-        }
-    }
-</MudStack>
+    </div>
+</SectionPage>
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter, EditorRequired] public SectionLink Section { get; set; } = default!;
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
 
     private bool _load = true;
     private bool _mayWrite;
     private bool _isPartner;
     private bool _canShareChildren;
+    private bool _busy;
     private List<Source> _sources = new();
 
     protected override async Task OnInitializedAsync()
@@ -169,15 +87,71 @@
         await LoadAsync();
     }
 
-    public async Task RefreshAsync()
+    private static string FileUrl(Source source) => $"/dateien/quellen/{source.Id}";
+
+    private static string Title(Source source) => string.IsNullOrWhiteSpace(source.Title) ? "Quelle" : source.Title;
+
+    private static string? Place(Source source) => source.Type switch
     {
-        await LoadAsync();
-        StateHasChanged();
+        SourceType.Internal when source.TargetType == nameof(Person) && source.TargetId is not null => $"/personen/{source.TargetId}",
+        SourceType.Internal when source.TargetType == nameof(Case) && source.TargetId is not null => $"/vorgaenge/{source.TargetId}",
+        SourceType.Document when source.TargetId is not null => $"/dokumente/{source.TargetId}",
+        _ => null,
+    };
+
+    private static NOOSE_Website.Models.Scenes.Scene PictureOf(Source source)
+    {
+        if (source.Type == SourceType.Upload && IsImage(source.ContentType))
+        {
+            return NOOSE_Website.Models.Scenes.Scenes.Photo($"{FileUrl(source)}?inline=true", Title(source),
+                PersonEntries.Moment(source.CreatedAt));
+        }
+        return source is { Type: SourceType.Document, TargetId: not null }
+            ? NOOSE_Website.Models.Scenes.Scenes.Paper("Dokument", Title(source), PersonEntries.Moment(source.CreatedAt),
+                PersonEntries.Plain(source.Description), false, Place(source))
+            : NOOSE_Website.Models.Scenes.Scenes.Figure("klammer");
     }
+
+    private RenderFragment Row(Source source, int index) => __builder =>
+    {
+        var image = source.Type == SourceType.Upload && IsImage(source.ContentType);
+        var file = source.Type == SourceType.Upload && !image ? FileUrl(source) : null;
+        // web links only
+        var outside = source.Type == SourceType.Link ? WebAddress.Link(source.Url) : null;
+        var about = string.Join(", ", new[]
+        {
+            PersonEntries.Moment(source.CreatedAt),
+            source.Pinned ? "Angepinnt" : null,
+            source.IsInternalOnly ? "Nur intern" : null,
+            source.Type == SourceType.Link ? source.Url : file is null ? null : source.OriginalName ?? "Datei herunterladen",
+        }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var view = new EntryView(Title(source), outside is null ? SourceTypeDisplay.Name(source.Type) : "Externer Link", about,
+            Href: Place(source), Scene: PictureOf(source), Large: image);
+        var tools = _mayWrite ? Menu(source) : null;
+        // the whole text
+        var below = string.IsNullOrWhiteSpace(source.Description) ? null : Text(source.Description);
+        <Entry @key="source.Id" Item="view" Index="index" Tools="tools" Below="below" External="@(outside ?? file)"
+               Still="@(!image && outside is null && file is null && view.Href is null)" />
+    };
+
+    private RenderFragment Text(string? text) => __builder =>
+    {
+        <p class="muted"><MentionDisplay Text="@text" User="User" /></p>
+    };
+
+    private RenderFragment Menu(Source source) => __builder =>
+    {
+        <MoreMenu Down="true">
+            <PartnerChildShareButton Show="@(_canShareChildren && !source.IsInternalOnly)" ChildType="@nameof(Source)" ChildId="@source.Id" />
+            <button type="button" @onclick="() => PinToggleAsync(source)">@(source.Pinned ? "Quelle lösen" : "Quelle anpinnen")</button>
+            <hr />
+            <button type="button" @onclick="() => RemoveAsync(source)">Quelle löschen</button>
+        </MoreMenu>
+    };
+
 
     private async Task LoadAsync()
     {
-        _load = true;
         _sources = await SourceService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User));
         _load = false;
     }
@@ -205,6 +179,7 @@
             await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), draftScope);
             Snackbar.Add("Quelle gespeichert.", Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -219,22 +194,13 @@
     private static bool IsImage(string? contentType)
         => contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
 
-    private async Task OpenImageAsync(Source clicked)
-    {
-        var imgs = _sources.Where(s => s.Type == SourceType.Upload && IsImage(s.ContentType)).ToList();
-        var list = imgs
-            .Select(s => new ImageLightbox.LightboxImage($"/dateien/quellen/{s.Id}?inline=true", s.Title))
-            .ToList();
-        var start = imgs.FindIndex(s => s.Id == clicked.Id);
-        await ImageLightbox.ShowAsync(DialogService, list, Math.Max(0, start));
-    }
 
     private bool IsAllowedImage(string contentType) => IsImage(contentType) && SourcesStorage.IsAllowedType(contentType);
 
     /// <summary>Stores a picture pasted from the clipboard as an upload source.</summary>
     private async Task AddPastedAsync(PasteImageButton.Pasted image)
     {
-        _load = true;
+        _busy = true;
         try
         {
             var input = new SourceInput
@@ -249,6 +215,7 @@
             await SourceService.CreateAsync(EntityType, EntityId, input, User);
             Snackbar.Add("Bild aus der Zwischenablage eingefügt.", Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -256,13 +223,14 @@
         }
         finally
         {
+            _busy = false;
             _load = false;
         }
     }
 
     private async Task UploadImagesAsync(IReadOnlyList<IBrowserFile> files)
     {
-        _load = true;
+        _busy = true;
         try
         {
             var uploaded = 0;
@@ -301,6 +269,7 @@
             {
                 Snackbar.Add(uploaded == 1 ? "Bild hochgeladen." : $"{uploaded} Bilder hochgeladen.", Severity.Success);
                 await LoadAsync();
+                await Changed.InvokeAsync();
             }
         }
         catch (Exception ex)
@@ -309,6 +278,7 @@
         }
         finally
         {
+            _busy = false;
             _load = false;
         }
     }
@@ -325,6 +295,7 @@
         await SourceService.RemoveAsync(source.Id, User);
         Snackbar.Add("Quelle gelöscht.", Severity.Success);
         await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     private async Task PinToggleAsync(Source source)
@@ -335,6 +306,7 @@
             await SourceService.PinSetAsync(source.Id, @new, User);
             Snackbar.Add(@new ? "Quelle angepinnt." : "Anpinnen gelöst.", Severity.Success);
             await LoadAsync();
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -342,13 +314,4 @@
         }
     }
 
-    private static string TypeIcon(SourceType type) => type switch
-    {
-        SourceType.Upload => Icons.Material.Filled.AttachFile,
-        SourceType.Link => Icons.Material.Filled.Link,
-        SourceType.Internal => Icons.Material.Filled.AccountTree,
-        SourceType.FreeText => Icons.Material.Filled.Notes,
-        SourceType.Document => Icons.Material.Filled.Article,
-        _ => Icons.Material.Filled.Description,
-    };
 }

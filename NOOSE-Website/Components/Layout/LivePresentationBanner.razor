@@ -8,24 +8,20 @@
 @foreach (var session in Shown)
 {
     var mine = session.PresenterId == _me;
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3 no-print"
-              Icon="@Icons.Material.Filled.CoPresent" ShowCloseIcon="true" CloseIconClicked="@(() => _hidden.Add(session.PresentationId))">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
+    <p class="hinweiszeile dringend no-print">
+        <span>
             @if (mine)
             {
-                <span>
-                    Du präsentierst gerade <b>@session.Title</b>. Ohne offene Vortragsseite endet die Vorführung nach
-                    @((int)PresentationLiveRegistry.PresenterGrace.TotalMinutes) Minuten.
-                </span>
+                @($"Du präsentierst gerade „{session.Title}“. Ohne offene Vortragsseite endet die Vorführung nach {(int)PresentationLiveRegistry.PresenterGrace.TotalMinutes} Minuten.")
             }
             else
             {
-                <span><b>@session.PresenterCodename</b> präsentiert jetzt: <b>@session.Title</b></span>
+                @($"{session.PresenterCodename} präsentiert jetzt „{session.Title}“.")
             }
-            <MudButton Href="@($"/praesentationen/{session.PresentationId}/live")" Size="Size.Small"
-                       Variant="Variant.Filled" Color="Color.Error">@(mine ? "Zum Vortrag" : "Zuschauen")</MudButton>
-        </MudStack>
-    </MudAlert>
+        </span>
+        <a href="@($"/praesentationen/{session.PresentationId}/live")">@(mine ? "Zum Vortrag" : "Zuschauen")</a>
+        <button type="button" class="leise" @onclick="@(() => _hidden.Add(session.PresentationId))">Ausblenden</button>
+    </p>
 }
 
 @code {

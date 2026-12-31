@@ -1,301 +1,275 @@
-@* One law book: its paragraphs grouped by section, each one opened in place. *@
 @page "/gesetze/buch/{Abbreviation}"
-@implements IAsyncDisposable
+@page "/gesetze/{Id}"
+@using NOOSE_Website.Components.Laws.Nr
+@using NOOSE_Website.Models.Laws
+@implements IDisposable
 @inject ILawService LawService
+@inject IMentionService MentionService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>@(_content?.Book.Abbreviation ?? "Gesetzbuch") · FIB</PageTitle>
+<PageTitle>@(_title ?? "Gesetzbuch") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel seite" aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
+    </section>
 }
 else if (_content is null)
 {
-    <PageHeader Icon="@Icons.Material.Filled.MenuBook" Title="Gesetzbuch" BackHref="/gesetze" BackText="Zurück zu den Gesetzen" />
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Dieses Gesetzbuch gibt es nicht (mehr).</MudAlert>
+    <section class="kapitel seite">
+        <h1 class="mittel">@(Id is null ? "Dieses Gesetzbuch gibt es nicht" : "Diesen Paragrafen gibt es nicht")</h1>
+        <p class="lead">Vielleicht wurde der Eintrag umbenannt oder gelöscht. Im Regal stehen alle Bücher.</p>
+        <div class="taten"><a class="knopf" href="@LawShelf.Route">Zum Regal</a></div>
+    </section>
 }
 else
 {
     var book = _content.Book;
-    <PageHeader Icon="@Icons.Material.Filled.MenuBook" Title="@book.Abbreviation" BackHref="/gesetze" BackText="Zurück zu den Gesetzen"
-                Subtitle="@SubtitleFor(book)">
-        <Actions>
-            @* the book's own edit and delete stay in this tighter group from 960px up (MoreActions would widen the
-               gap); below 960px they give way to the ⋮ menu, behind the same _mayWrite check *@
+    var address = LawShelf.Address(book.Abbreviation);
+    <section class="kapitel seite buchseite" data-k="0" @key="book.Abbreviation">
+        <div class="buchleiste">
+            <a class="leise zurueck" data-ins-regal="true" href="@LawShelf.Route">Zurück ins Regal</a>
+            @if (_content.Paragraphs.Count > 0)
+            {
+                <div class="funde">
+                    <output data-funde="true" role="status"></output>
+                    <button type="button" data-treffer-weg="-1" aria-label="Voriger Treffer" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" /></svg></button>
+                    <button type="button" data-treffer-weg="1" aria-label="Nächster Treffer" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" /></svg></button>
+                </div>
+                <div class="suche">
+                    <label class="visually-hidden" for="q">In diesem Buch suchen</label>
+                    <input class="feld" id="q" type="search" autocomplete="off" placeholder="Im Buch suchen" />
+                </div>
+            }
             @if (_mayWrite)
             {
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                <MoreMenu Down="true">
+                    <button type="button" @onclick="NewParagraphAsync">Neuer Paragraf</button>
                     @if (book.Id is not null)
                     {
-                        <div class="d-contents noose-schmal-aus">
-                            <MudTooltip Text="Gesetzbuch bearbeiten">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" OnClick="EditBookAsync"
-                                               aria-label="Gesetzbuch bearbeiten" />
-                            </MudTooltip>
-                            @if (_content.Paragraphs.Count == 0)
-                            {
-                                <MudTooltip Text="Gesetzbuch löschen">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteBookAsync"
-                                                   aria-label="Gesetzbuch löschen" />
-                                </MudTooltip>
-                            }
-                        </div>
+                        <button type="button" @onclick="EditBookAsync">Gesetzbuch bearbeiten</button>
+                        @if (_content.Paragraphs.Count == 0)
+                        {
+                            <hr />
+                            <button type="button" @onclick="DeleteBookAsync">Löschen</button>
+                        }
                     }
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                               OnClick="NewParagraphAsync">Paragraf hinzufügen</MudButton>
-                    @if (book.Id is not null)
-                    {
-                        <HeaderMenu>
-                            <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="EditBookAsync">Gesetzbuch bearbeiten</MudMenuItem>
-                            @if (_content.Paragraphs.Count == 0)
-                            {
-                                <MudDivider />
-                                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteBookAsync">Gesetzbuch löschen</MudMenuItem>
-                            }
-                        </HeaderMenu>
-                    }
-                </MudStack>
+                </MoreMenu>
             }
-        </Actions>
-    </PageHeader>
-
-    @if (_content.Paragraphs.Count == 0)
-    {
-        <EmptyState Icon="@Icons.Material.Filled.Gavel" Title="In diesem Gesetzbuch steht noch kein Paragraf." />
-    }
-    else
-    {
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-4" Wrap="Wrap.Wrap">
-            <MudTextField @bind-Value="_search" Placeholder="In diesem Gesetzbuch suchen…" Immediate="true" DebounceInterval="250"
-                          Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                          Variant="Variant.Outlined" Style="min-width:260px;" Class="flex-grow-1 noose-filter-feld" />
-            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.UnfoldMore" OnClick="OpenAll">Alle aufklappen</MudButton>
-            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.UnfoldLess" OnClick="CloseAll">Alle zuklappen</MudButton>
-        </MudStack>
-
-        var groups = Groups().ToList();
-        @if (groups.Count == 0)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Paragraf passt zur Suche.</MudText>
-        }
-        @foreach (var group in groups)
-        {
-            @if (!string.IsNullOrWhiteSpace(group.Section))
-            {
-                <MudText Typo="Typo.h6" Class="mt-4 mb-2">@group.Section</MudText>
-            }
-            <MudExpansionPanels MultiExpansion="true" Elevation="1" Class="mb-2">
-                @foreach (var law in group.Paragraphs)
-                {
-                    <MudExpansionPanel @key="law.Id" Expanded="@_open.Contains(law.Id)"
-                                       ExpandedChanged="@(open => Toggle(law.Id, open))">
-                        <TitleContent>
-                            @if (law.Id == _focusId)
+        </div>
+        <div class="buchplatz">
+            <div class="buch" role="group" aria-label="@book.Name" data-buch="@book.Abbreviation" data-kurz="@LawShelf.Short(book)" data-name="@book.Name"
+                 data-adresse="@address" data-p="@Id">
+                <div class="kopfzeilen" aria-hidden="true"><span class="kopf-l"></span><span class="kopf-r"></span><span class="zahl-l"></span><span class="zahl-r"></span></div>
+                <div class="fenster">
+                    <div class="fluss">
+                        <header class="titelblatt">
+                            <h1>@LawShelf.Short(book)</h1>
+                            @if (LawShelf.FullName(book) is { } name)
                             {
-                                <div @ref="_focusAnchor" style="scroll-margin-top:80px;"></div>
+                                <p class="kern">@name</p>
                             }
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                                <MudText Typo="Typo.body1"><b>@law.Paragraph</b> – @law.Title</MudText>
-                                @if (!string.IsNullOrWhiteSpace(law.Sentence))
+                            <p class="lead">@LawShelf.Summary(book)</p>
+                            <FactGrid Facts="@([new FactView("Umfang", LawShelf.Count(book.ParagraphCount)), new FactView("Zuletzt geändert", LawShelf.Changed(book))])" />
+                        </header>
+                        @if (_content.Paragraphs.Count > 0)
+                        {
+                            <nav class="verzeichnis" aria-label="Inhalt">
+                                <h2>Inhalt</h2>
+                                @foreach (var part in _parts)
                                 {
-                                    @* a long penalty breaks onto more lines on phones instead of pushing the arrow out *@
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                                             Class="noose-chip-umbruch">@law.Sentence</MudChip>
+                                    @if (part.Name is not null)
+                                    {
+                                        <h3>@part.Name</h3>
+                                    }
+                                    <ol>
+                                        @foreach (var law in part.Paragraphs)
+                                        {
+                                            <li @key="law.Id"><a href="@LawShelf.Address(book.Abbreviation, law.Id)" data-ziel="@law.Id"><b>@law.Paragraph</b> <span>@law.Title</span></a></li>
+                                        }
+                                    </ol>
                                 }
-                            </MudStack>
-                        </TitleContent>
-                        <ChildContent>
-                            @* rendered only while open: a whole book would otherwise resolve every mention at once *@
-                            @if (_open.Contains(law.Id))
+                            </nav>
+                        }
+                        @foreach (var part in _parts)
+                        {
+                            @foreach (var law in part.Paragraphs)
                             {
-                                <MudStack Spacing="3">
-                                    <RichHtml Html="@law.Text" User="@_user" Glossary="false" />
+                                <section class="para" @key="law.Id" data-p="@law.Id" data-titel="@LawShelf.Name(law)" data-teil="@part.Name">
+                                    @if (part.Name is not null && law == part.Paragraphs[0])
+                                    {
+                                        <h2 class="teil">@part.Name</h2>
+                                    }
+                                    <header>
+                                        <h3 tabindex="-1">@LawShelf.Name(law)</h3>
+                                        <button class="leise" type="button" aria-label="@($"Mehr zu {law.Paragraph}")" @onclick="() => OpenRecordAsync(law)">Mehr</button>
+                                    </header>
+                                    <div class="dokument-html">@((MarkupString)_texts.GetValueOrDefault(law.Id, string.Empty))</div>
                                     @if (!string.IsNullOrWhiteSpace(law.Sentence))
                                     {
-                                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                                            <b>Strafmaß/Rechtsfolge:</b> @law.Sentence
-                                        </MudAlert>
+                                        <p class="folge"><b>Strafmaß/Rechtsfolge:</b> @law.Sentence</p>
                                     }
-                                    <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.OpenInNew"
-                                                   Href="@($"/gesetze/{law.Id}")">Akte öffnen</MudButton>
-                                        @if (_mayWrite)
-                                        {
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                                                       StartIcon="@Icons.Material.Filled.Edit"
-                                                       OnClick="@(() => EditParagraphAsync(law))">Bearbeiten</MudButton>
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
-                                                       StartIcon="@Icons.Material.Filled.Delete"
-                                                       OnClick="@(() => DeleteParagraphAsync(law))">Löschen</MudButton>
-                                        }
-                                    </MudStack>
-                                </MudStack>
+                                </section>
                             }
-                        </ChildContent>
-                    </MudExpansionPanel>
-                }
-            </MudExpansionPanels>
-        }
-    }
+                        }
+                        <div class="ende" aria-hidden="true"></div>
+                    </div>
+                </div>
+                <div class="blaetter" aria-hidden="true"></div>
+                <button class="blattpfeil" type="button" data-blatt="zurueck" title="Zurückblättern" aria-label="Zurückblättern"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M5 15H54M5 15L18.6 3.2M5 15L18.6 26.8" /></svg></button>
+                <button class="blattpfeil" type="button" data-blatt="vor" title="Weiterblättern" aria-label="Weiterblättern"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M55 15H6M55 15L41.4 3.2M55 15L41.4 26.8" /></svg></button>
+                <p class="visually-hidden" role="status" data-stand="true"></p>
+            </div>
+        </div>
+    </section>
 }
 
 @code {
-    [Parameter] public string Abbreviation { get; set; } = string.Empty;
+    [Parameter] public string? Abbreviation { get; set; }
 
-    /// <summary>Paragraph to open and scroll to, e.g. from a search hit.</summary>
-    [SupplyParameterFromQuery(Name = "p")] public string? Focus { get; set; }
+    /// <summary>A paragraph; opens its book at the page it stands on.</summary>
+    [Parameter] public string? Id { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private sealed record Part(string? Name, List<Law> Paragraphs);
+
     private bool _load = true;
     private bool _mayWrite;
-    private string _search = string.Empty;
     private string? _loadedKey;
-    private string? _focusId;
-    private bool _scrollPending;
+    private string? _title;
     private LawBookContent? _content;
-    private Dictionary<string, string> _plain = new();
-    private readonly HashSet<string> _open = new();
+    private List<Part> _parts = [];
+    private Dictionary<string, string> _texts = [];
     private ClaimsPrincipal _user = default!;
-    private ElementReference _focusAnchor;
-    private IJSObjectReference? _module;
+    private IDisposable? _side;
 
-    private sealed record SectionGroup(string? Section, List<Law> Paragraphs);
-
-    // the same component serves every book, so a route change reuses this instance
+    // instance is reused
     protected override async Task OnParametersSetAsync()
     {
-        var key = $"{Abbreviation}|{Focus}";
+        var key = $"{Abbreviation}|{Id}";
         if (key == _loadedKey)
         {
             return;
         }
-        var bookChanged = _loadedKey is null || !_loadedKey.StartsWith(Abbreviation + "|", StringComparison.Ordinal);
         _loadedKey = key;
         _user = (await AuthStateTask).User;
         // mirrors the service guard: write check and leadership
         _mayWrite = _user.MayWrite() && _user.IsLeadership();
-        if (bookChanged)
-        {
-            _open.Clear();
-            _search = string.Empty;
-            await LoadAsync();
-        }
-        if (!string.IsNullOrEmpty(Focus) && _content?.Paragraphs.Any(l => l.Id == Focus) == true)
-        {
-            _focusId = Focus;
-            _open.Add(Focus);
-            _scrollPending = true;
-        }
+        await LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task LoadAsync(bool again = false)
     {
-        if (!_scrollPending || _focusId is null)
+        var name = Abbreviation;
+        var known = _content?.Paragraphs.FirstOrDefault(l => l.Id == Id);
+        if (Id is not null && known is null)
         {
+            name = (await LawService.GetAsync(Id, partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId()))?.LawBook;
+        }
+        else if (known is not null)
+        {
+            name = known.LawBook;
+        }
+        if (name is null)
+        {
+            Show(null, []);
             return;
         }
-        _scrollPending = false;
-        try
+        if (!again && _content is { } open && string.Equals(open.Book.Abbreviation, name.Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
-            await _module.InvokeVoidAsync("scrollToElement", _focusAnchor);
+            SetTitle();
+            return;
         }
-        catch (JSDisconnectedException)
-        {
-            /* ignore */
-        }
-        catch (Exception)
-        {
-            /* best effort */
-        }
+        var content = await LawService.GetBookAsync(name, partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
+        var texts = content is null ? []
+            : await MentionService.ResolveHtmlManyAsync(content.Paragraphs.Select(l => (string?)l.Text).ToList(), ViewerScope.From(_user));
+        Show(content, texts);
     }
 
-    private async Task LoadAsync()
+    private void Show(LawBookContent? content, IReadOnlyList<string> texts)
     {
-        _load = true;
-        _content = await LawService.GetBookAsync(Abbreviation,
-            partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
-        _plain = _content?.Paragraphs.ToDictionary(l => l.Id, l => HtmlCleanup.PlainText(l.Text)) ?? new();
+        _content = content;
+        _texts = content?.Paragraphs.Select((l, i) => (l.Id, texts[i])).ToDictionary(t => t.Id, t => t.Item2) ?? [];
+        _parts = Parts(content?.Paragraphs ?? []);
         _load = false;
+        SetTitle();
+        PublishSide();
     }
 
-    private static string? SubtitleFor(LawBookSummary book)
+    private void SetTitle()
+        => _title = _content is null ? null
+            : _content.Paragraphs.FirstOrDefault(l => l.Id == Id) is { } law ? LawShelf.Name(law) : _content.Book.Abbreviation;
+
+    private static List<Part> Parts(IReadOnlyList<Law> paragraphs)
     {
-        var name = string.Equals(book.Name, book.Abbreviation, StringComparison.OrdinalIgnoreCase) ? null : book.Name;
-        var count = book.ParagraphCount == 1 ? "1 Paragraf" : $"{book.ParagraphCount} Paragrafen";
-        return string.Join(" · ", new[] { name, book.Description, count }.Where(p => !string.IsNullOrWhiteSpace(p)));
+        var parts = new List<Part>();
+        foreach (var law in paragraphs)
+        {
+            var section = law.Section.TrimToNull();
+            if (parts.Count == 0 || !string.Equals(parts[^1].Name, section, StringComparison.Ordinal))
+            {
+                parts.Add(new Part(section, []));
+            }
+            parts[^1].Paragraphs.Add(law);
+        }
+        return parts;
     }
 
-    // consecutive runs, so a section that recurs further down keeps its place in the book
-    private IEnumerable<SectionGroup> Groups()
+    private void PublishSide()
     {
         if (_content is null)
         {
-            yield break;
+            _side?.Dispose();
+            _side = null;
         }
-        var s = _search.Trim();
-        SectionGroup? current = null;
-        foreach (var law in _content.Paragraphs)
+        else if (_side is null)
         {
-            if (s.Length > 0 && !Matches(law, s))
-            {
-                continue;
-            }
-            if (current is null || !string.Equals(current.Section, law.Section, StringComparison.Ordinal))
-            {
-                if (current is not null)
-                {
-                    yield return current;
-                }
-                current = new SectionGroup(law.Section, new List<Law>());
-            }
-            current.Paragraphs.Add(law);
-        }
-        if (current is not null)
-        {
-            yield return current;
-        }
-    }
-
-    private bool Matches(Law law, string s)
-        => law.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
-           || law.Paragraph.Contains(s, StringComparison.OrdinalIgnoreCase)
-           || (law.Section?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
-           || (law.Sentence?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
-           || _plain.GetValueOrDefault(law.Id, string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase);
-
-    private void Toggle(string id, bool open)
-    {
-        if (open)
-        {
-            _open.Add(id);
+            _side = Shell?.PublishSide(Side);
         }
         else
         {
-            _open.Remove(id);
+            Shell?.Refresh();
         }
     }
 
-    private void OpenAll()
+    private RenderFragment Side => __builder =>
     {
-        foreach (var law in Groups().SelectMany(g => g.Paragraphs))
+        if (_content is not { } content)
         {
-            _open.Add(law.Id);
+            return;
         }
-    }
+        <section class="seiten">
+            <h2>Im Buch</h2>
+            <ul>
+                <li><a href="@LawShelf.Address(content.Book.Abbreviation)" data-abschnitt=""><span>Inhalt</span></a></li>
+                @foreach (var (name, first) in LawShelf.Chapters(content.Paragraphs))
+                {
+                    <li @key="first"><a href="@LawShelf.Address(content.Book.Abbreviation, first)" data-abschnitt="@first" title="@name"><span>@name</span></a></li>
+                }
+            </ul>
+        </section>
+    };
 
-    private void CloseAll() => _open.Clear();
+    private Task ReloadAsync() => LoadAsync(again: true);
 
-    private async Task ReloadAsync()
+    private async Task OpenRecordAsync(Law law)
     {
-        _content = await LawService.GetBookAsync(Abbreviation,
-            partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
-        _plain = _content?.Paragraphs.ToDictionary(l => l.Id, l => HtmlCleanup.PlainText(l.Text)) ?? new();
+        switch (await LawRecordSheet.ShowAsync(DialogService, law))
+        {
+            case LawRecordSheet.Edit:
+                await EditParagraphAsync(law);
+                break;
+            case LawRecordSheet.Delete:
+                await DeleteParagraphAsync(law);
+                break;
+        }
     }
 
     private async Task NewParagraphAsync()
@@ -320,7 +294,8 @@ else
             var law = await LawService.CreateAsync(input, _user);
             await RichTextEditor.DiscardDraftAsync(JS, _user.GetAgentId(), LawDialog.TextDraftKey(null));
             Snackbar.Add("Paragraf angelegt.", Severity.Success);
-            await AfterParagraphWriteAsync(law.LawBook, law.Id);
+            await ReloadAsync();
+            Nav.NavigateTo(LawShelf.Address(law.LawBook, law.Id));
         }
         catch (Exception ex)
         {
@@ -340,7 +315,12 @@ else
             await LawService.RefreshAsync(law.Id, input, _user);
             await RichTextEditor.DiscardDraftAsync(JS, _user.GetAgentId(), LawDialog.TextDraftKey(law.Id));
             Snackbar.Add("Paragraf gespeichert.", Severity.Success);
-            await AfterParagraphWriteAsync(input.LawBook, law.Id);
+            if (!string.Equals(input.LawBook.Trim(), _content?.Book.Abbreviation, StringComparison.OrdinalIgnoreCase))
+            {
+                Nav.NavigateTo(LawShelf.Address(input.LawBook, law.Id));
+                return;
+            }
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -348,31 +328,25 @@ else
         }
     }
 
-    // a paragraph moved to another book is followed there
-    private async Task AfterParagraphWriteAsync(string book, string lawId)
-    {
-        if (!string.Equals(book.Trim(), Abbreviation, StringComparison.OrdinalIgnoreCase))
-        {
-            Nav.NavigateTo($"{LawsList.BookHref(book.Trim())}?p={lawId}");
-            return;
-        }
-        _open.Add(lawId);
-        await ReloadAsync();
-    }
-
     private async Task DeleteParagraphAsync(Law law)
     {
         var confirmed = await ConfirmDialog.ShowAsync(DialogService, "Paragraf löschen?",
-            $"„{law.Paragraph} {law.Title}“ in den Papierkorb verschieben? Bestehende Verknüpfungen zeigen ihn danach nicht mehr an.");
-        if (!confirmed)
+            $"„{LawShelf.Name(law)}“ in den Papierkorb verschieben? Bestehende Verknüpfungen zeigen ihn danach nicht mehr an.");
+        if (!confirmed || _content is null)
         {
             return;
         }
         try
         {
+            var book = _content.Book.Abbreviation;
             await LawService.DeleteAsync(law.Id, _user);
             Snackbar.Add("Paragraf gelöscht.", Severity.Success);
-            _open.Remove(law.Id);
+            if (Id is not null)
+            {
+                Nav.NavigateTo(LawShelf.Address(book), replace: true);
+                Id = null;
+                Abbreviation = book;
+            }
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -402,9 +376,10 @@ else
         {
             await LawService.UpdateBookAsync(id, input, _user);
             Snackbar.Add("Gesetzbuch gespeichert.", Severity.Success);
-            if (!string.Equals(input.Abbreviation.Trim(), Abbreviation, StringComparison.Ordinal))
+            if (!string.Equals(input.Abbreviation.Trim(), book.Abbreviation, StringComparison.Ordinal))
             {
-                Nav.NavigateTo(LawsList.BookHref(input.Abbreviation.Trim()), replace: true);
+                (_content, _load) = (null, true);
+                Nav.NavigateTo(LawShelf.Address(input.Abbreviation), replace: true);
                 return;
             }
             await ReloadAsync();
@@ -431,7 +406,7 @@ else
         {
             await LawService.DeleteBookAsync(id, _user);
             Snackbar.Add("Gesetzbuch gelöscht.", Severity.Success);
-            Nav.NavigateTo("/gesetze");
+            Nav.NavigateTo(LawShelf.Route);
         }
         catch (Exception ex)
         {
@@ -439,18 +414,5 @@ else
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_module is not null)
-        {
-            try
-            {
-                await _module.DisposeAsync();
-            }
-            catch (JSDisconnectedException)
-            {
-                /* ignore */
-            }
-        }
-    }
+    public void Dispose() => _side?.Dispose();
 }

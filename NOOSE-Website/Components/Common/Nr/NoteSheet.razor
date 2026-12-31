@@ -1,0 +1,70 @@
+@inject ICommentService CommentService
+@inject ISnackbar Snackbar
+
+<FormSheet Title="@Title" Hint="Steht danach als Notiz in der Akte." Verb="Festhalten" Save="SaveAsync" Dirty="@(_text.Length > 0)">
+    <MentionInput @ref="_input" @bind-Text="_text" Label="Notiz" Lines="4" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                  OnSubmit="SubmitKeyAsync" ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                  DraftKey="@($"vermerk:neu:{EntityType}:{EntityId}")" />
+    @if (_empty && string.IsNullOrWhiteSpace(_text))
+    {
+        <p class="muted" role="alert">Schreib zuerst etwas.</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    /// <summary>The sheet's question.</summary>
+    [Parameter] public string Title { get; set; } = "Was ist passiert?";
+
+    private string _text = string.Empty;
+    private MentionInput? _input;
+    private bool _saves;
+    private bool _empty;
+
+    private async Task<bool> SaveAsync()
+    {
+        _empty = string.IsNullOrWhiteSpace(_text);
+        if (_empty || _saves)
+        {
+            return false;
+        }
+        _saves = true;
+        try
+        {
+            await CommentService.CreateAsync(EntityType, EntityId, _text, (await AuthStateTask).User);
+            if (_input is not null)
+            {
+                await _input.MarkSavedAsync();
+            }
+            Snackbar.Add("Eintrag festgehalten.", Severity.Success);
+            return true;
+        }
+        finally
+        {
+            _saves = false;
+        }
+    }
+
+    // Ctrl+Enter skips form
+    private async Task SubmitKeyAsync()
+    {
+        try
+        {
+            if (await SaveAsync())
+            {
+                Dialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -250,7 +250,7 @@ public class DepartmentRulesTests
     [Fact]
     public void Display_NamesTheThreeDepartments()
     {
-        Assert.Equal("Drug Observation Administration (DOA)", DepartmentDisplay.Name(Department.Doa));
+        Assert.Equal("Drug Observation Agency (DOA)", DepartmentDisplay.Name(Department.Doa));
         Assert.Equal("Gang Investigation Unit (GIU)", DepartmentDisplay.Name(Department.Giu));
         Assert.Equal("Criminal Investigation Unit (CIU)", DepartmentDisplay.Name(Department.Ciu));
         Assert.Equal("die Gang Investigation Unit (GIU)", DepartmentDisplay.WithArticle(Department.Giu));

@@ -1,0 +1,19 @@
+<h2 class="klein">Mitglieder</h2>
+<EntryList Items="Items" Empty="Noch keine Mitglieder. Du kannst sie auch später in der Akte ergänzen." Tools="Tools" />
+<p class="weiter"><button type="button" class="leise" @onclick="() => Add.InvokeAsync()">Mitglied hinzufügen</button></p>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<EntryView> Items { get; set; } = [];
+
+    [Parameter] public EventCallback Add { get; set; }
+
+    /// <summary>Position of the entry to drop.</summary>
+    [Parameter] public EventCallback<int> Remove { get; set; }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => Remove.InvokeAsync(index)">Entfernen</button>
+        </MoreMenu>
+    };
+}

@@ -1,0 +1,52 @@
+@inject IAdministrationService AdministrationService
+@inject IAgentManagementService AgentService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<WorkspaceList @ref="_list" TRow="MemberLine" Title="@Link.Question" Placeholder="Codename" Plural="Agenten" Nothing="Noch gehört niemand zur Administration."
+               Blocks="Blocks" Load="LoadAsync" Views="WorkspaceRows.MemberViews" Id="@(m => m.Kind + m.Id)" View="WorkspaceRows.Member"
+               Sentence="WorkspaceRows.MemberSentence" Beside="@(_mayPlace ? Place : null)" />
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private WorkspaceList<MemberLine>? _list;
+    private bool _mayPlace;
+
+    protected override void OnInitialized() => _mayPlace = User.MayStaffingWrite();
+
+    private async Task<IReadOnlyList<MemberLine>> LoadAsync()
+        => WorkspaceRows.Members(await AdministrationService.GetMembersAsync(User), await AdministrationService.GetDepartmentPendingAsync(User));
+
+    private RenderFragment<MemberLine> Place => row => __builder =>
+    {
+        if (row.Kind == MemberKind.DepartmentOpen)
+        {
+            <div class="handgriffe">
+                <button type="button" class="fertig" aria-label="@($"Department für {row.Codename} wählen")" @onclick="() => PlaceAsync(row)">Department wählen</button>
+            </div>
+        }
+    };
+
+    private async Task PlaceAsync(MemberLine row)
+    {
+        if (await DepartmentSheet.ShowAsync(DialogService, row.Codename) is not { } department)
+        {
+            return;
+        }
+        try
+        {
+            await AgentService.DepartmentSetAsync(row.Id, department, User);
+            Snackbar.Add($"{row.Codename}: Department {DepartmentDisplay.Short(department)} gesetzt.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _list?.Renew();
+    }
+}

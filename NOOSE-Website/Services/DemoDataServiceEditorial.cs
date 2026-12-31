@@ -465,7 +465,7 @@ public partial class DemoDataService
         return 1;
     }
 
-    private sealed record LawSpec(string Book, string Paragraph, string Title, string Text, string Sentence);
+    private sealed record LawSpec(string Book, string Paragraph, string Title, string Text, string Sentence, string? Section = null, bool Internal = false);
 
     private static readonly LawSpec[] LawSpecs =
     [
@@ -494,6 +494,21 @@ public partial class DemoDataService
             + "richterliche Anordnung vorläufig festzunehmen, wenn er der Flucht verdächtig ist oder seine "
             + "Identität nicht sofort festgestellt werden kann.",
             "keine Strafnorm — Befugnisnorm"),
+        new("StPO", "§ 136", "Vernehmung des Beschuldigten",
+            string.Join("\n\n",
+                "(1) Zu Beginn der Vernehmung wird dem Beschuldigten eröffnet, welche Tat ihm vorgeworfen wird und welche Vorschriften in Betracht kommen.",
+                "(2) Er wird darauf hingewiesen, dass es ihm freisteht, sich zu der Sache zu äußern oder zu schweigen. Aus seinem Schweigen darf kein Schluss zu seinem Nachteil gezogen werden.",
+                "(3) Er kann jederzeit, auch schon vor der ersten Frage, einen Verteidiger hinzuziehen. Bittet er darum, wird die Vernehmung unterbrochen, bis der Verteidiger anwesend ist oder zwei Stunden vergangen sind.",
+                "(4) Versteht der Beschuldigte die Sprache nicht, wird ein Dolmetscher bestellt. Bis zu dessen Eintreffen werden nur Fragen zur Person gestellt.",
+                "(5) Die Vernehmung wird aufgezeichnet. Vor Beginn der Aufzeichnung nennt der Vernehmende Ort, Datum, Uhrzeit und alle Anwesenden.",
+                "(6) Eine Vernehmung dauert ohne Pause höchstens zwei Stunden. Zwischen 22 Uhr und 6 Uhr wird nur vernommen, wenn Gefahr im Verzug besteht oder der Beschuldigte es verlangt.",
+                "(7) Drohungen, Täuschungen und Versprechen, die das Gesetz nicht vorsieht, sind verboten. Aussagen, die so zustande kommen, dürfen nicht verwertet werden, auch wenn der Beschuldigte zustimmt.",
+                "(8) Der Beschuldigte erhält Wasser und auf Wunsch eine Mahlzeit. Verletzungen werden vor der Vernehmung versorgt und im Protokoll vermerkt.",
+                "(9) Werden mehrere Beschuldigte vernommen, geschieht das getrennt. Eine Gegenüberstellung ist zulässig, wenn sich Aussagen widersprechen und der Widerspruch anders nicht zu klären ist.",
+                "(10) Das Protokoll gibt Fragen und Antworten in ihrer Reihenfolge wieder. Der Beschuldigte darf es lesen, Fehler berichtigen und seine Unterschrift verweigern. Eine Weigerung wird mit ihrem Grund festgehalten.",
+                "(11) Aufzeichnung und Protokoll werden zur Akte genommen. Der Verteidiger erhält auf Antrag eine Abschrift, sobald der Zweck der Ermittlung dadurch nicht mehr gefährdet ist.",
+                "(12) Ein Verstoß gegen die Absätze 2, 3 oder 7 wird der vorgesetzten Stelle gemeldet. Sie prüft, ob die Vernehmung mit einem anderen Beamten wiederholt wird."),
+            "keine Strafnorm, Verfahrensvorschrift", "II. Vernehmung", Internal: true),
     ];
 
     private static readonly (string Abbreviation, string Name)[] LawBookSpecs =
@@ -531,7 +546,7 @@ public partial class DemoDataService
             var key = spec.Book + "|" + spec.Paragraph;
             if (existing.TryGetValue(key, out var law))
             {
-                if (!law.IsPublic)
+                if (!law.IsPublic && !spec.Internal)
                 {
                     law.IsPublic = true;
                     added++;
@@ -545,8 +560,9 @@ public partial class DemoDataService
                 Title = spec.Title,
                 Text = HtmlCleanup.FromPlain(spec.Text),
                 Sentence = spec.Sentence,
+                Section = spec.Section,
                 SortOrder = sortOrder,
-                IsPublic = true,
+                IsPublic = !spec.Internal,
             });
             added++;
         }

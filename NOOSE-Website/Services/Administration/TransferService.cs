@@ -77,7 +77,7 @@ public class TransferService(IDbContextFactory<AppDbContext> dbFactory, IAgentMa
         var names = await AdministrationService.NamesAsync(db, rows.Select(r => r.AgentId), cancellationToken);
         return rows
             .Select(t => new TransferHistoryRow(t.AgentId, names.GetValueOrDefault(t.AgentId, "—"), t.FromDivision,
-                t.ToDivision, t.At, t.ByName))
+                t.ToDivision, t.At, t.ByName, t.CreatedById))
             .ToList();
     }
 

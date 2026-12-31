@@ -115,7 +115,7 @@ public static class NotificationSamples
         => new(type == NotificationType.PublicWantedBountyRaised ? "🧪 Testfahndung – Kopfgeld erhöht" : "🧪 Testfahndung",
             "/gesucht", 0, [
                 new("Name", "Max Mustermann", true),
-                new("Belohnung", 5000.ToString("N0", CultureInfo.GetCultureInfo("de-DE")) + " $", true),
+                new("Belohnung", "$" + 5000.ToString("N0", CultureInfo.GetCultureInfo("de-DE")), true),
                 new("Hinweis", "Testnachricht – kein echtes Ereignis.", false),
             ], null, null, "FIB", nowUtc);
 

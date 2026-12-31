@@ -1,0 +1,19 @@
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.WantedDesk
+@inject NavigationManager Nav
+
+<RecordSide Links="Links" />
+
+<SectionPage Key="eintrag" Name="Ausschreibung" Heading="Was soll draußen stehen?" Scene="@Scenes.Figure("maske")">
+    <PublicWantedEditor Id="@Id" User="User" Closed="Back" />
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private static readonly IReadOnlyList<SectionLink> Links =
+        [new(OrgSections.List, "Alle Ausschreibungen", string.Empty, string.Empty, WantedPages.Of(WantedPages.Notices))];
+
+    private void Back() => Nav.NavigateTo(WantedPages.Of(WantedPages.Notices));
+}

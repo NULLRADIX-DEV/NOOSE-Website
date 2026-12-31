@@ -265,14 +265,18 @@ public static class AgentPrincipalExtensions
     /// <summary>Public applicant (status Applicant): portal-only access, never an internal agent.</summary>
     public static bool IsApplicant(this ClaimsPrincipal user) => user.GetStatus() == AgentStatus.Applicant;
 
-    /// <summary>May act in the applicant portal: an applicant, or a partner applying without giving up partner access.</summary>
+    /// <summary>May act in the applicant portal: an applicant, a partner without giving up partner access, or an agent in service.</summary>
     /// <remarks>
     /// A partner keeps status Active while applying — the application is a row of its own, not an account state — so
     /// the portal cannot gate on <see cref="IsApplicant"/> alone. Mirrors the partner carve-out of
     /// <c>ReadOnlyBarrierInterceptor</c> (partner, but neither supervision nor demo), so guard and interceptor agree.
     /// </remarks>
     public static bool MayApply(this ClaimsPrincipal user)
-        => user.IsApplicant() || (user.IsPartner() && !user.IsOnlyReader() && !user.IsDemo());
+        => user.IsApplicant() || (user.IsPartner() && !user.IsOnlyReader() && !user.IsDemo()) || user.AppliesInternally();
+
+    /// <summary>An agent in service who applies for another post; keeps every right meanwhile.</summary>
+    public static bool AppliesInternally(this ClaimsPrincipal user)
+        => user.GetStatus() == AgentStatus.Active && user.MayWrite();
 
     /// <summary>HRB member or leadership: handbook editing, evaluations and career requirements.</summary>
     public static bool IsHrbOrLeadership(this ClaimsPrincipal user) => user.IsHRB() || user.IsLeadership();

@@ -219,7 +219,49 @@ public sealed class TestQuestionEditorTests
 
         var row = Assert.Single(await catalog.GetCatalogAsync(Hrb()));
 
-        Assert.Equal((11, 11, (int?)6), (row.QuestionCount, row.MaxPoints, row.DrawCount));
+        Assert.Equal((11, 6, 6, (int?)6), (row.QuestionCount, row.LeastPoints, row.MaxPoints, row.DrawCount));
+    }
+
+    [Fact]
+    public async Task Catalog_rows_without_a_draw_count_every_question()
+    {
+        using var ctx = Seeded();
+
+        var row = Assert.Single(await BuildCatalog(ctx).GetCatalogAsync(Hrb()));
+
+        Assert.Equal((11, 11, 11, (int?)null), (row.QuestionCount, row.LeastPoints, row.MaxPoints, row.DrawCount));
+    }
+
+    [Theory]
+    [InlineData("", 4)]
+    [InlineData("Recht", 3)]
+    [InlineData("Recht", 40)]
+    public async Task The_catalog_promises_what_the_grading_sums(string category, int count)
+    {
+        using var ctx = Seeded();
+        using (var db = ctx.NewContext())
+        {
+            // weights matter
+            var weight = 1;
+            foreach (var question in db.BewerbungTestQuestions.OrderBy(q => q.Sorting))
+            {
+                question.Points = weight++;
+            }
+            db.SaveChanges();
+        }
+        var catalog = BuildCatalog(ctx);
+        await catalog.SaveDrawRulesAsync("p1", [new DrawRuleInput(category, count)], Hrb());
+        var row = Assert.Single(await catalog.GetCatalogAsync(Hrb()));
+        var svc = BuildAgentTests(ctx);
+        var id = await AssignAsync(svc, ctx);
+
+        var view = (await svc.OpenAsync(id, Taker("a1")))!;
+        await svc.SubmitAsync(id, view.AttemptNumber, view.Questions
+            .Select(q => new TestAnswerInput { QuestionId = q.QuestionId, SelectedOptionIds = [$"{q.QuestionId}-o1"] }).ToList(), Taker("a1"));
+        var evaluation = (await svc.GetEvaluationAsync(id, Hrb()))!;
+
+        Assert.Equal(row.DrawCount, view.Questions.Count);
+        Assert.InRange(evaluation.MaxPoints, row.LeastPoints, row.MaxPoints);
     }
 
     [Fact]

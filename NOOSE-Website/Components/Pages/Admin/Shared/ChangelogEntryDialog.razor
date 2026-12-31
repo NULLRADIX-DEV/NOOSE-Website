@@ -1,55 +1,39 @@
-@* Add or edit one changelog line. The wording rule lives in the helper text, where an author reads it. *@
-
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudSelect T="string" Value="_releaseId" ValueChanged="SelectRelease" Label="Fassung"
-                       Variant="Variant.Outlined" Required="true">
-                @foreach (var r in Releases)
-                {
-                    <MudSelectItem T="string" Value="@r.Id">@($"{r.Version} · {r.Date:dd.MM.yyyy}")</MudSelectItem>
-                }
-            </MudSelect>
-
-            <MudSelect T="ChangelogKind" @bind-Value="_kind" Label="Art" Variant="Variant.Outlined">
-                @foreach (var k in ChangelogKindDisplay.All)
-                {
-                    <MudSelectItem T="ChangelogKind" Value="@k">@ChangelogKindDisplay.Name(k)</MudSelectItem>
-                }
-            </MudSelect>
-
-            <MudTextField @bind-Value="_title" Label="Eintrag" Variant="Variant.Outlined"
-                          Required="true" RequiredError="Der Eintrag braucht einen Text."
-                          MaxLength="300" Counter="300"
-                          Placeholder="z. B. Bürger können Hinweise einreichen."
-                          HelperText="Ein kurzer Satz in Alltagssprache. Keine Fachbegriffe — der Leser will wissen, was sich für ihn ändert." />
-
-            <MudTextField @bind-Value="_area" Label="Bereich (optional)" Variant="Variant.Outlined"
-                          MaxLength="64" Placeholder="z. B. Fahndung"
-                          HelperText="Dient als Filter auf der Seite." />
-
-            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
-                <MudNumericField T="int" @bind-Value="_sortOrder" Label="Reihenfolge" Variant="Variant.Outlined"
-                                 Style="max-width:160px;" HelperText="Höhere Zahl steht weiter oben." />
-                <MudSwitch T="bool" @bind-Value="_isVisible" Color="Color.Primary" Label="Sichtbar" />
-            </MudStack>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_releaseId))">
-            Speichern
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Input != _start)">
+    <label class="zeig" for="e-text">Was ist neu?</label>
+    <textarea class="feld" id="e-text" maxlength="300" rows="3" placeholder="Bürger können Hinweise einreichen." @bind="_title" @bind:event="oninput"></textarea>
+    <p class="muted">Ein kurzer Satz in Alltagssprache, ohne Fachbegriffe.</p>
+    <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<ChangelogKind>(v)" />
+    <label class="zeig" for="e-fassung">Fassung</label>
+    <select class="feld" id="e-fassung" value="@_releaseId" @onchange="e => SelectRelease(e.Value as string ?? string.Empty)">
+        @foreach (var release in Releases)
+        {
+            <option value="@release.Id">@($"{release.Version}, {release.Date:dd.MM.yyyy}")</option>
+        }
+    </select>
+    <label class="zeig" for="e-bereich">Bereich, freiwillig</label>
+    <input class="feld" id="e-bereich" autocomplete="off" maxlength="64" placeholder="Fahndung" @bind="_area" @bind:event="oninput" />
+    <label class="zeig" for="e-ordnung">Reihenfolge, die höchste Zahl steht oben</label>
+    <NumberInput Id="e-ordnung" @bind-Value="_sortOrder" />
+    <SwitchRow Label="Sichtbar" @bind-Value="_isVisible" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Der Eintrag braucht einen Text und eine Fassung.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds = ChangelogKindDisplay.All.Select(k => (k.ToString(), ChangelogKindDisplay.Name(k))).ToList();
 
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public IReadOnlyList<ChangelogRelease> Releases { get; set; } = [];
     [Parameter] public ChangelogEntryInput? Preset { get; set; }
+
+    /// <summary>Release a new line starts in.</summary>
+    [Parameter] public string? Start { get; set; }
     [Parameter] public IReadOnlyDictionary<string, int> NextSortOrders { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<ChangelogEntryInput, Task<bool>> Run { get; set; } = default!;
 
     private string _releaseId = string.Empty;
     private ChangelogKind _kind = ChangelogKind.Neu;
@@ -57,22 +41,22 @@
     private string? _area;
     private int _sortOrder;
     private bool _isVisible = true;
+    private bool _error;
+    private ChangelogEntryInput? _start;
 
-    protected override void OnParametersSet()
+    private ChangelogEntryInput Input => new(_releaseId, _kind, _title, _area, _sortOrder, _isVisible);
+
+    protected override void OnInitialized()
     {
         if (Preset is { } p)
         {
-            _releaseId = p.ReleaseId;
-            _kind = p.Kind;
-            _title = p.Title;
-            _area = p.Area;
-            _sortOrder = p.SortOrder;
-            _isVisible = p.IsVisible;
+            (_releaseId, _kind, _title, _area, _sortOrder, _isVisible) = (p.ReleaseId, p.Kind, p.Title, p.Area, p.SortOrder, p.IsVisible);
         }
-        else if (string.IsNullOrEmpty(_releaseId) && Releases.Count > 0)
+        else if (Releases.Count > 0)
         {
-            SelectRelease(Releases[0].Id);
+            SelectRelease(Start ?? Releases[0].Id);
         }
+        _start = Input;
     }
 
     private void SelectRelease(string releaseId)
@@ -85,29 +69,21 @@
         }
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    private void Save()
-        => MudDialog.Close(DialogResult.Ok(
-            new ChangelogEntryInput(_releaseId, _kind, _title, _area, _sortOrder, _isVisible)));
-
-    /// <summary>Shows the dialog; returns the input or null if cancelled.</summary>
-    public static async Task<ChangelogEntryInput?> ShowAsync(
-        IDialogService dialog,
-        string title,
-        IReadOnlyList<ChangelogRelease> releases,
-        ChangelogEntryInput? preset = null,
-        IReadOnlyDictionary<string, int>? nextSortOrders = null)
+    private async Task<bool> SaveAsync()
     {
-        var parameters = new DialogParameters<ChangelogEntryDialog>
-        {
-            { x => x.Releases, releases },
-            { x => x.Preset, preset },
-            { x => x.NextSortOrders, nextSortOrders ?? new Dictionary<string, int>() },
-        };
-        var reference = await dialog.ShowAsync<ChangelogEntryDialog>(title, parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: ChangelogEntryInput e } ? e : null;
+        _error = string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_releaseId);
+        return !_error && await Run(Input);
     }
+
+    public static Task ShowAsync(IDialogService dialog, string title, IReadOnlyList<ChangelogRelease> releases, Func<ChangelogEntryInput, Task<bool>> run,
+        ChangelogEntryInput? preset = null, string? start = null, IReadOnlyDictionary<string, int>? nextSortOrders = null)
+        => dialog.ShowAsync<ChangelogEntryDialog>(null, new DialogParameters<ChangelogEntryDialog>
+        {
+            { x => x.Title, title },
+            { x => x.Releases, releases },
+            { x => x.Run, run },
+            { x => x.Preset, preset },
+            { x => x.Start, start },
+            { x => x.NextSortOrders, nextSortOrders ?? new Dictionary<string, int>() },
+        }, FormSheet.Options);
 }

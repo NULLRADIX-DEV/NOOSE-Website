@@ -20,61 +20,42 @@
    ever comes back from GetPreviewAsync, whose first statement is Permission.RequireClassifiedRead. *@
 @if (_faq.Page is { IsDraft: true } draft)
 {
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true">
-            Vorschau des Entwurfs — dieser Stand ist öffentlich nicht sichtbar.
-        </MudAlert>
-        <MudText Typo="Typo.h4">@draft.Title</MudText>
-        <MudDivider />
-        @* raw markup, not RichHtml: that component resolves @{Typ:GUID} mentions and would print internal record names outside *@
-        <div class="dokument-html">@((MarkupString)draft.Html)</div>
-        <PublicFaqAccordion Snapshot="_faq" Open="@OpenQuestion" />
-    </MudStack>
-</MudPaper>
+    <SectionPage Key="faq" Name="@draft.Title" Heading="@draft.Title" Scene="@Scenes.Figure("frage")">
+        <Notices><DraftNotice /></Notices>
+        <ChildContent>
+            <PublicText Html="@draft.Html" />
+            <PublicFaqAccordion Snapshot="_faq" Open="@OpenQuestion" />
+        </ChildContent>
+    </SectionPage>
 }
 else
 {
 <PublicModuleGate Module="@PublicModules.Faq" Title="Häufige Fragen">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    @if (_faq.Page is { } live)
-    {
-        <MudStack Spacing="4">
-            <MudText Typo="Typo.h4">@live.Title</MudText>
-            <MudDivider />
-            @* raw markup, not RichHtml: that component resolves @@{Typ:GUID} mentions and would print internal record names outside *@
-            <div class="dokument-html">@((MarkupString)live.Html)</div>
-            @if (_faq.IsEmpty)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Derzeit ist keine Frage veröffentlicht.
-                </MudAlert>
-            }
-            else
-            {
-                <PublicFaqAccordion Snapshot="_faq" Open="@OpenQuestion" />
-            }
-            @if (live.PublishedAt is { } published)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Stand: @published.ToLocalTime().ToString("dd.MM.yyyy")
-                </MudText>
-            }
-        </MudStack>
-    }
-    else
-    {
-        <MudStack Spacing="3" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" Color="Color.Default" />
-            <MudText Typo="Typo.h6">Noch keine Antworten</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Das FAQ ist derzeit nicht veröffentlicht.
-            </MudText>
-            <MudButton Href="/" Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
-        </MudStack>
-    }
-</MudPaper>
+@if (_faq.Page is { } live)
+{
+    <SectionPage Key="faq" Name="@live.Title" Heading="@live.Title" Scene="@Scenes.Figure("frage")">
+        <PublicText Html="@live.Html" />
+        @if (_faq.IsEmpty)
+        {
+            <p class="lead muted">Derzeit ist keine Frage veröffentlicht.</p>
+        }
+        else
+        {
+            <PublicFaqAccordion Snapshot="_faq" Open="@OpenQuestion" />
+        }
+        @if (live.PublishedAt is { } published)
+        {
+            <p class="fuss">Stand: @PublicRows.Day(published)</p>
+        }
+    </SectionPage>
+}
+else
+{
+    <SectionPage Key="faq" Name="Häufige Fragen" Heading="Noch keine Antworten" Scene="@Scenes.Figure("frage")"
+                 Lead="Die häufigen Fragen sind derzeit nicht veröffentlicht.">
+        <div class="taten"><a class="knopf" href="/">Zur Startseite</a></div>
+    </SectionPage>
+}
 </PublicModuleGate>
 }
 

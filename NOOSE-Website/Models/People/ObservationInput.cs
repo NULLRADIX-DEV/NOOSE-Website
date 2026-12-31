@@ -7,6 +7,9 @@ public class ObservationInput
 
     public DateTime? End { get; set; }
 
+    /// <summary>End carries a time of day; null on rows from before.</summary>
+    public bool? EndHasTime { get; set; }
+
     public string? Location { get; set; }
     public string? Sighting { get; set; }
     public string? Result { get; set; }

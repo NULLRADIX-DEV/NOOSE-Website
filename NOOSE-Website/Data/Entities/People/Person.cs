@@ -19,6 +19,10 @@ public class Person : IAuditable, ISoftDelete, IClassifiableRecord, IArchivable
     [Column("Beschreibung")]
     public string? Description { get; set; }
 
+    /// <summary>Stored look as JSON; read through PersonLook.Parse.</summary>
+    [Column("Aussehen")]
+    public string? Look { get; set; }
+
     [Column("Lebensstatus")]
     public LifeStatus LifeStatus { get; set; } = LifeStatus.Alive;
 

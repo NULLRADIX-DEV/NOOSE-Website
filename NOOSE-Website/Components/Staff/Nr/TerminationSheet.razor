@@ -1,0 +1,95 @@
+<FormSheet Title="@($"{AgentDisplay} kündigen?")" Hint="@(_step == 1 ? "Das geschieht sofort danach:" : null)" Verb="@(_step == 1 ? "Ja, weiter" : "Kündigen")"
+           Save="SaveAsync" Dirty="@(_step == 2 && _reason != (SuggestedReason ?? string.Empty))">
+    @if (_step == 1)
+    {
+        <ul class="folgen">
+            <li>Der Account wird gesperrt, laufende Sitzungen enden innerhalb von 30 Sekunden.</li>
+            <li>Eine erneute Anmeldung wird abgewiesen.</li>
+            <li>Admin-Rechte werden entzogen.</li>
+            <li>Eine Wiedereinstellung über eine neue Bewerbung bleibt möglich.</li>
+        </ul>
+    }
+    else
+    {
+        <MentionInput @bind-Text="_reason" Label="Begründung" Lines="3" Required="true" HelperText="@MentionInput.Hint" />
+        <SwitchRow Label="Vermerk in der Personalakte anlegen" @bind-Value="_createNote" />
+        <SwitchRow Label="Auf Discord melden" @bind-Value="_postDiscord" />
+        <div class="gruppe hoch">
+            <label for="k-wort">Tippe dieses Wort ab, es lässt sich nicht kopieren</label>
+            <div class="abtippen" role="img" aria-label="@string.Join(' ', _challenge.ToCharArray())">
+                @foreach (var letter in _challenge)
+                {
+                    <span data-c="@letter"></span>
+                }
+            </div>
+            <input class="feld" id="k-wort" autocomplete="off" spellcheck="false" @bind="_typed" @bind:event="oninput" />
+        </div>
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    private const int WordLength = 5;
+
+    [Parameter] public string AgentDisplay { get; set; } = string.Empty;
+
+    /// <summary>Starting text of the reason; the operator may change it.</summary>
+    [Parameter] public string? SuggestedReason { get; set; }
+
+    /// <summary>Receives the decision before the sheet closes.</summary>
+    [Parameter] public Action<Choice> Given { get; set; } = default!;
+
+    /// <summary>What the operator confirmed: reason plus the two opt-out side effects.</summary>
+    public record Choice(string Reason, bool CreateNote, bool PostDiscord);
+
+    private int _step = 1;
+    private string _reason = string.Empty;
+    private bool _createNote = true;
+    private bool _postDiscord = true;
+    private string _challenge = string.Empty;
+    private string _typed = string.Empty;
+    private string? _problem;
+
+    protected override void OnInitialized()
+    {
+        _reason = SuggestedReason ?? string.Empty;
+        _challenge = ChallengeWord.Generate(WordLength);
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return Task.FromResult(false);
+        }
+        _problem = string.IsNullOrWhiteSpace(_reason) ? "Es fehlt die Begründung."
+            : !ChallengeWord.Matches(_typed, _challenge) ? "Das abgetippte Wort stimmt noch nicht." : null;
+        if (_problem is not null)
+        {
+            StateHasChanged();
+            return Task.FromResult(false);
+        }
+        Given(new Choice(_reason.Trim(), _createNote, _postDiscord));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<Choice?> ShowAsync(IDialogService dialog, string agentDisplay, string? suggestedReason = null)
+    {
+        Choice? picked = null;
+        Action<Choice> take = given => picked = given;
+        var parameters = new DialogParameters<TerminationSheet>
+        {
+            { x => x.AgentDisplay, agentDisplay },
+            { x => x.SuggestedReason, suggestedReason },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<TerminationSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

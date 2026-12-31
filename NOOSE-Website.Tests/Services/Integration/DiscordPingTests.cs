@@ -132,7 +132,7 @@ public sealed class DiscordPingTests
         var discord = Substitute.For<IDiscordWebhookService>();
 
         await NewService(ctx, discord).NotifyManyAsync(["gesammelt"], NotificationType.Followup,
-            "Wiedervorlage fällig", "/personen/p1", triggerId: null);
+            "Reminder", "/personen/p1", triggerId: null);
 
         await discord.DidNotReceiveWithAnyArgs().PushAsync(default, default, default);
     }
@@ -265,7 +265,7 @@ public sealed class DiscordPingTests
         var queue = new RecordingQueue();
 
         await NewService(ctx, discord, direct: true, queue).NotifyManyAsync(["gesammelt"], NotificationType.Followup,
-            "Wiedervorlage fällig", "/personen/p1", triggerId: null);
+            "Reminder", "/personen/p1", triggerId: null);
 
         Assert.Empty(queue.Jobs);
         await discord.DidNotReceiveWithAnyArgs().PushAsync(default, default, default, default, default);
@@ -334,11 +334,11 @@ public sealed class DiscordPingTests
         var queue = new RecordingQueue();
         var service = NewService(ctx, discord, direct: true, queue);
 
-        await service.NotifyManyOnceAsync(["eins"], NotificationType.Followup, "Wiedervorlage", "/personen/p1", null);
-        await service.NotifyManyOnceAsync(["eins"], NotificationType.Followup, "Wiedervorlage", "/personen/p1", null);
+        await service.NotifyManyOnceAsync(["eins"], NotificationType.Followup, "Reminder", "/personen/p1", null);
+        await service.NotifyManyOnceAsync(["eins"], NotificationType.Followup, "Reminder", "/personen/p1", null);
 
         var job = Assert.Single(queue.Jobs);
-        Assert.Equal("⏰ Eine Wiedervorlage ist fällig.\nhttps://fibhq.com/personen/p1", job.Content);
+        Assert.Equal("⏰ Ein Reminder steht an.\nhttps://fibhq.com/personen/p1", job.Content);
         Assert.Equal(NotificationType.Followup, job.FallbackType);
     }
 
@@ -667,7 +667,7 @@ public sealed class DiscordPingTests
 
         Assert.Equal(2, listed);
         await discord.Received(1).PushDigestAsync(
-            Arg.Is<string>(c => c.Contains("<@111> 1× Erwähnung, 2× Aufgabe\n<@222> 1× Wiedervorlage fällig")
+            Arg.Is<string>(c => c.Contains("<@111> 1× Erwähnung, 2× Aufgabe\n<@222> 1× Reminder")
                 && !c.Contains("333") && !c.Contains("Geheimer")),
             Arg.Is<IReadOnlyList<string>>(ids => ids.SequenceEqual(new[] { "111", "222" })),
             "/benachrichtigungen", Arg.Any<CancellationToken>());
@@ -753,9 +753,9 @@ public sealed class DiscordPingTests
                 new DiscordDmJob("a", "111", "🗞️ Tagesüberblick: 1× Erwähnung, 2× Aufgabe\nhttps://fibhq.com/benachrichtigungen",
                     NotificationType.PingDigest, "/benachrichtigungen",
                     "🗞️ **Tagesüberblick** – ungelesen seit dem letzten Überblick:\n<@111> 1× Erwähnung, 2× Aufgabe"),
-                new DiscordDmJob("b", "222", "🗞️ Tagesüberblick: 1× Wiedervorlage fällig\nhttps://fibhq.com/benachrichtigungen",
+                new DiscordDmJob("b", "222", "🗞️ Tagesüberblick: 1× Reminder\nhttps://fibhq.com/benachrichtigungen",
                     NotificationType.PingDigest, "/benachrichtigungen",
-                    "🗞️ **Tagesüberblick** – ungelesen seit dem letzten Überblick:\n<@222> 1× Wiedervorlage fällig"),
+                    "🗞️ **Tagesüberblick** – ungelesen seit dem letzten Überblick:\n<@222> 1× Reminder"),
             ],
             queue.Jobs);
         Assert.All(queue.Jobs, j =>

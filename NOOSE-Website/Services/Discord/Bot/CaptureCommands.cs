@@ -10,7 +10,7 @@ using NOOSE_Website.Models.Operations;
 
 namespace NOOSE_Website.Services.Discord.Bot;
 
-/// <summary>/notiz, /wiedervorlage, /aufgabe, /schusswaffe, /alarm, watching, and "An Akte hängen".</summary>
+/// <summary>/notiz, /reminder, /aufgabe, /schusswaffe, /alarm, watching, and "An Akte hängen".</summary>
 public sealed class CaptureCommands(
     BotRecords records,
     BotScratch scratch,
@@ -94,12 +94,12 @@ public sealed class CaptureCommands(
         {
             return BotReply.Error(BotRecords.NotShown(call));
         }
-        await followups.CreateAsync(type, id, new FollowupInput(due.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), null), call.User, call.Ct);
-        return await ConfirmOnRecordAsync(call, type, id, "⏰", $"Wiedervorlage {DiscordCards.When(due.Value, 'f')} gesetzt");
+        await followups.CreateAsync(type, id, new FollowupInput(due.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), null, HasTime: true), call.User, call.Ct);
+        return await ConfirmOnRecordAsync(call, type, id, "⏰", $"Reminder {DiscordCards.When(due.Value, 'f')} gesetzt");
     }
 
     public static ModalProperties FollowupModal(string type, string id)
-        => new(BotIds.Make("mfu", type, id), "Wiedervorlage setzen")
+        => new(BotIds.Make("mfu", type, id), "Reminder setzen")
         {
             new LabelProperties("Wann", new TextInputProperties("wann", TextInputStyle.Short).WithPlaceholder("morgen, +7, 20.11. 18:00").WithRequired(true).WithMaxLength(30)),
             new LabelProperties("Notiz (optional)", new TextInputProperties("notiz", TextInputStyle.Paragraph).WithRequired(false).WithMaxLength(500)),

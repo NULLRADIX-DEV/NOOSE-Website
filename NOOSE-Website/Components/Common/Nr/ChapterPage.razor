@@ -1,0 +1,68 @@
+@implements IDisposable
+@inject NavigationManager Nav
+
+@for (var i = 0; i < Chapters.Count; i++)
+{
+    var view = Chapters[i];
+    <Chapter @key="view.Key" View="view" Number="i" Start="@(i == 0 && view.Heading is null)" Single="@(Chapters.Count == 1)">
+        @ChildContent(view)
+    </Chapter>
+}
+
+@code {
+    /// <summary>The chapters in page order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ChapterView> Chapters { get; set; } = [];
+
+    /// <summary>Content of one chapter.</summary>
+    [Parameter, EditorRequired] public RenderFragment<ChapterView> ChildContent { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private string? _shown;
+    private string _address = string.Empty;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0];
+        // publishing redraws layout
+        var state = $"{_address}\n{string.Join('|', Chapters.Select(c => $"{c.Key}:{c.Name}"))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        @if (Chapters.Count > 1)
+        {
+            <section class="seiten">
+                <ul>
+                    @for (var i = 0; i < Chapters.Count; i++)
+                    {
+                        <li><a href="@($"{_address}#kapitel-{Chapters[i].Key}")" data-k="@i"><span>@Chapters[i].Name</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

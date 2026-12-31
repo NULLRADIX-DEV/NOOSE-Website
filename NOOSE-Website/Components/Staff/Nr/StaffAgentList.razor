@@ -1,0 +1,64 @@
+@using NOOSE_Website.Navigation.Shell
+@inject IDecorationService Decorations
+
+<RecordListPage TRow="Agent" TFilter="StaffFilter" TExtras="Agent" Kind="_kind" Title="Wer gehört dazu?"
+                Placeholder="@(RealNames.Regular ? "Codename, Dienstnummer oder Klarname" : "Codename oder Dienstnummer")"
+                FirstText="Noch ist kein Agent freigegeben." Pages="Pages">
+    <Lead>@StaffRows.Sentence(_house, _house, _pending)</Lead>
+    <Actions Context="list">
+        <button class="knopf zwei" type="button" @onclick="OnBoard">Als Board zeigen</button>
+    </Actions>
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Agents { get; set; } = [];
+
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback OnBoard { get; set; }
+
+    private MemoryListKind<Agent, StaffFilter> _kind = default!;
+    private readonly Dictionary<string, IReadOnlyList<DecorationPlaqueView>> _plaques = new(StringComparer.Ordinal);
+
+    private int _house => Agents.Count(StaffRows.InHouse);
+
+    private int _pending => Agents.Count(a => StaffRows.InHouse(a) && DepartmentRules.IsPending(a));
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<Agent, StaffFilter>
+    {
+        EntityType = nameof(Agent),
+        Plural = "Agenten",
+        NoneFound = "Dazu gibt es keinen Agenten",
+        Orders = StaffRows.Orders(RealNames.Regular),
+        Everything = new(),
+        Presets = StaffRows.Presets,
+        Pairs = filter => [("zeigen", filter.Slice == StaffSlice.All ? null : filter.Slice.ToString())],
+        Read = query => new(QueryState.ReadEnum<StaffSlice>(query, "zeigen") ?? StaffSlice.All),
+        Source = (filter, search, order, _) => Task.FromResult(StaffRows.Ordered(
+            Agents.Where(a => StaffRows.Matches(a, filter) && StaffRows.Found(a, search, RealNames)), order, RealNames)),
+        Prepare = PrepareAsync,
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(StaffRows.Presets.ToDictionary(p => p.Key,
+            p => Agents.Count(a => StaffRows.Matches(a, p.Filter)), StringComparer.Ordinal)),
+        Id = agent => agent.Id,
+        View = (agent, order) => StaffRows.View(agent, order, RealNames, _plaques.GetValueOrDefault(agent.Id)),
+    };
+
+    private async Task PrepareAsync(IReadOnlyList<Agent> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        try
+        {
+            foreach (var (id, plaques) in await Decorations.GetPlaquesAsync(page.Select(a => a.Id).ToList(), User, cancellationToken))
+            {
+                _plaques[id] = plaques;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            /* best effort */
+        }
+    }
+}

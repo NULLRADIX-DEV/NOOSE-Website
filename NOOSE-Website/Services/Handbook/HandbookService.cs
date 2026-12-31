@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Handbook;
+using NOOSE_Website.Infrastructure.Handbook;
 using NOOSE_Website.Models.Handbook;
 
 namespace NOOSE_Website.Services.Handbook;
@@ -30,6 +31,17 @@ public sealed class HandbookService(IDbContextFactory<AppDbContext> dbFactory, I
     private sealed record CachedCard(HandbookArticleCard? Card);
 
     public async Task<List<HandbookChapterView>> GetChaptersAsync(CancellationToken cancellationToken = default)
+    {
+        var key = $"handbuch:kapitel:{Generation}";
+        if (!cache.TryGetValue(key, out List<HandbookChapterView>? chapters) || chapters is null)
+        {
+            chapters = await LoadChaptersAsync(cancellationToken);
+            cache.Set(key, chapters, CacheDuration);
+        }
+        return [.. chapters];
+    }
+
+    private async Task<List<HandbookChapterView>> LoadChaptersAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
@@ -67,6 +79,12 @@ public sealed class HandbookService(IDbContextFactory<AppDbContext> dbFactory, I
 
         var article = await db.HandbuchArtikel.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Slug == slug && a.IsVisible, cancellationToken);
+        if (article is null && HandbookContent.SuccessorOf(slug) is { } successor)
+        {
+            // old address
+            article = await db.HandbuchArtikel.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.SeedKey == successor && a.IsVisible, cancellationToken);
+        }
         if (article is null)
         {
             return null;

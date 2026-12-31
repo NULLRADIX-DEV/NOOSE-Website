@@ -219,6 +219,7 @@ builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantService(
     ImageVariantService.ResolveBasePath(sp.GetRequiredService<IWebHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FileUploadOptions>>().Value),
     sp.GetRequiredService<ILogger<ImageVariantService>>()));
+builder.Services.AddSingleton<IImageShapeService, ImageShapeService>();
 builder.Services.AddSingleton<ImagePreviewQueue>();
 builder.Services.AddSingleton<IImagePreviewQueue>(sp => sp.GetRequiredService<ImagePreviewQueue>());
 builder.Services.AddHostedService<ImagePreviewWorker>();
@@ -232,6 +233,7 @@ builder.Services.AddScoped<IDrugRoutePhotoStorageService, DrugRoutePhotoStorageS
 builder.Services.AddScoped<IInvestigationPhotoStorageService, InvestigationPhotoStorageService>();
 builder.Services.AddScoped<IOperationEvidencePhotoStorageService, OperationEvidencePhotoStorageService>();
 builder.Services.AddScoped<IEvidenceImageStorageService, EvidenceImageStorageService>();
+builder.Services.AddScoped<IEvidenceShapeService, EvidenceShapeService>();
 builder.Services.AddScoped<IAgentAvatarStorageService, AgentAvatarStorageService>();
 builder.Services.AddScoped<IPublicWantedPhotoStorageService, PublicWantedPhotoStorageService>();
 builder.Services.AddScoped<IPublicLeadershipPhotoStorageService, PublicLeadershipPhotoStorageService>();
@@ -242,7 +244,14 @@ builder.Services.AddScoped<ITicketConversionService, TicketConversionService>();
 builder.Services.AddScoped<ITextImageStorageService, TextImageStorageService>();
 builder.Services.AddScoped<ICaseNumberService, CaseNumberService>();
 builder.Services.AddScoped<IPersonService, PersonService>();
+builder.Services.AddScoped<IPhotoMarkService, PhotoMarkService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IPersonListInsightService, NOOSE_Website.Services.Lists.PersonListInsightService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IOperationListInsightService, NOOSE_Website.Services.Lists.OperationListInsightService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IOrgListInsightService, NOOSE_Website.Services.Lists.OrgListInsightService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IFileListInsightService, NOOSE_Website.Services.Lists.FileListInsightService>();
+builder.Services.AddScoped<NOOSE_Website.Services.Lists.IApplicationListInsightService, NOOSE_Website.Services.Lists.ApplicationListInsightService>();
 builder.Services.AddScoped<IPersonDocService, PersonDocService>();
+builder.Services.AddScoped<IRecordUrgencyService, RecordUrgencyService>();
 builder.Services.AddScoped<IAbductionService, AbductionService>();
 builder.Services.AddScoped<IEvidenceService, EvidenceService>();
 builder.Services.AddScoped<IKassenService, KassenService>();
@@ -267,6 +276,7 @@ builder.Services.AddScoped<IPresentationService, PresentationService>();
 builder.Services.AddScoped<IPresentationLiveService, PresentationLiveService>();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Presentations.PresentationLiveRegistry>();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Presentations.PresentationBroadcaster>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Meetings.MeetingBroadcaster>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Presentations.PresentationLiveSweeper>();
 builder.Services.AddScoped<IPresentationFileStorageService, PresentationFileStorageService>();
 // one import of the slide renderer per circuit, shared by every slide on the page
@@ -428,6 +438,7 @@ builder.Services.AddScoped<IFactionService, FactionService>();
 builder.Services.AddScoped<IPersonGroupService, PersonGroupService>();
 builder.Services.AddScoped<IPartyService, PartyService>();
 builder.Services.AddScoped<IDrugRouteService, DrugRouteService>();
+builder.Services.AddScoped<IDrugRouteCategoryService, DrugRouteCategoryService>();
 builder.Services.AddScoped<IOperationService, OperationService>();
 builder.Services.AddScoped<IAgentActivityService, AgentActivityService>();
 builder.Services.AddScoped<IActivityTemplateService, ActivityTemplateService>();
@@ -503,6 +514,7 @@ builder.Services.AddScoped<NOOSE_Website.Services.Errors.IErrorOverviewService, 
 builder.Services.AddSingleton<ILoggerProvider, NOOSE_Website.Infrastructure.Errors.ErrorLogProvider>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Errors.ErrorFlushWorker>();
 builder.Services.AddScoped<ISituationReportService, SituationReportService>();
+builder.Services.AddScoped<IStatisticsInsights, StatisticsInsights>();
 builder.Services.AddHostedService<SituationReportWorker>();
 // webhook path is the secret
 builder.Services.AddHttpClient("discord", client => client.Timeout = TimeSpan.FromSeconds(5)).RemoveAllLoggers();
@@ -570,6 +582,8 @@ builder.Services.AddScoped<INavPreferencesService, NavPreferencesService>();
 builder.Services.AddScoped<INavLabelService, NavLabelService>();
 builder.Services.AddScoped<ICurrentLocation, CurrentLocation>();
 builder.Services.AddScoped<NavBadgeState>();
+builder.Services.AddScoped<ShellPageState>();
+builder.Services.AddScoped<PhotoMarkNews>();
 builder.Services.AddScoped<NOOSE_Website.Components.Common.Shared.QuickActions>();
 builder.Services.AddScoped<NOOSE_Website.Components.Layout.LayoutSnapshotLoader>();
 builder.Services.AddSingleton<INavBadgeCounts, NavBadgeCounts>();
@@ -597,7 +611,7 @@ builder.Services.AddScoped<IBewerbungService, BewerbungService>();
 builder.Services.AddScoped<IApplicationRatingService, ApplicationRatingService>();
 builder.Services.AddScoped<IApplicationCaseService, ApplicationCaseService>();
 builder.Services.AddScoped<IRecruitingAutomationService, RecruitingAutomationService>();
-builder.Services.AddScoped<ICareerRequirementsService, CareerRequirementsService>();
+builder.Services.AddScoped<IJobPostingService, JobPostingService>();
 builder.Services.AddScoped<IRatingCategoryService, RatingCategoryService>();
 builder.Services.AddScoped<IBewerbungssperreService, BewerbungssperreService>();
 builder.Services.AddScoped<IBewerbungTestService, BewerbungTestService>();
@@ -881,6 +895,9 @@ using (var scope = app.Services.CreateScope())
     // the one workspace row comments and follow-ups hang on (idempotent)
     await SeedAsync("Administration", () => scope.ServiceProvider
         .GetRequiredService<NOOSE_Website.Services.Administration.IAdministrationService>().EnsureWorkspaceAsync());
+
+    // one time only
+    await SeedAsync("Vorgänge entschiedener Bewerbungen", () => NOOSE_Website.Services.ApplicationCaseClosing.CloseDecidedOnceAsync(db));
 
     // warm the static enum-label overrides so display classes show custom names
     var labelRows = await db.EnumLabelOverrides.Select(o => new { o.List, o.Key, o.Label }).ToListAsync();
